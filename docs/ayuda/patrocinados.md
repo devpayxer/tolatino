@@ -47,6 +47,8 @@ panel._
 | Renovar solo y el precio **bajó** | Se renueva y se cobra el precio menor, sin preguntarte nada. |
 | El precio cambia mientras estás por pagar | Si subió, no se cobra: te enseña el precio nuevo y confirmas otra vez. Si bajó, se cobra el menor y te lo dice. |
 | Renovar solo y la tarjeta no pasa (o ya no hay puesto) | Termina y te avisamos por qué: «Tu patrocinio no se renovó». Puedes comprar otro. |
+| Renovar solo y To'Latino estuvo parado unos días al terminar | La renovación empieza el día que vuelve, con su semana o su mes entero: los días que no saliste no se cobran. Igual con el de un evento. |
+| Renovar solo y las fechas que tocaban ya pasaron enteras (To'Latino estuvo parado) | No se cobra lo que no saliste: termina y te avisamos («las fechas que tocaba renovar ya pasaron y no se cobró nada»). Igual con el de un evento. |
 | Renovar solo encendido y ya compraste el siguiente («Renovar otra semana / otro mes») | No se cobra dos veces: sigue el que compraste y la renovación sola no cobra nada. Si tienes otro patrocinio en esas fechas, tampoco: «no se renovó: ya tenías otro patrocinio en esas fechas y no se cobró nada». |
 | Terminar antes (uno activo) | Dejas de salir al momento. **Lo pagado no se devuelve** (lo dice la pantalla antes de confirmar). |
 | Cancelar una reserva (no empezó) | No llega a empezar y **pedimos la devolución de todo** a tu tarjeta (así lo dice antes de confirmar). Cuando sale, te llega «Te devolvimos lo que no se usó». |
@@ -190,6 +192,8 @@ panel._
 | The price changes while you are about to pay | If it went up, nothing is charged: it shows the new price and you confirm again. If it went down, you are charged the lower one and it tells you. |
 | Auto-renew on | When it ends, the same length is charged to your card and it continues without a gap. You get «Your sponsorship renewed». |
 | Auto-renew and the card fails (or there is no slot) | It ends and we tell you why: «Your sponsorship did not renew». You can buy another. |
+| Auto-renew and To'Latino was stopped for a few days when it ended | The renewal starts the day it is back, with its full week or month: the days you did not show are not charged. Same for an event's. |
+| Auto-renew and the dates it was due for have fully passed (To'Latino was stopped) | You are not charged for time you did not show: it ends and we tell you («the dates to renew had already passed and nothing was charged»). Same for an event's. |
 | Auto-renew on and you already bought the next one («Renew another week / month») | You are not charged twice: the one you bought continues and the auto-renewal charges nothing. If you have another sponsorship on those dates, neither: «did not renew: you already had another sponsorship on those dates and nothing was charged». |
 | End early (an active one) | You stop showing right away. **What you paid is not refunded** (the screen says so before you confirm). |
 | Cancel a booking (not started) | It never starts and **we request a refund of all of it** to your card (that is what it says before you confirm). When it goes out, you get «We refunded what was not used». |

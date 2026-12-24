@@ -10,7 +10,7 @@ Te avisa cuándo toca el siguiente servicio de tu vehículo. Cada recordatorio v
 - **Rotación de llantas:** 6 meses o 6,000 mi.
 - **Inspección del estado:** 12 meses.
 
-También nacen de lo que **rechazaste en un estimado**: la línea necesaria ahora vuelve a avisarte en unos días, la que era pronto en 30 días y la que podía esperar en 90. Y puedes crear los tuyos desde el vehículo. Si anotas un servicio con **Lo hice yo**, el ciclo se reinicia.
+También nacen de lo que **rechazaste en un estimado**: la línea necesaria ahora vuelve a avisarte en unos días, la que era pronto en 30 días y la que podía esperar en 90. Y puedes crear los tuyos desde el vehículo. Para reiniciar un ciclo, toca **Ya lo hice** en ese recordatorio. Anotar un servicio en **Lo hice yo** lo guarda en el historial, pero no mueve ningún recordatorio.
 
 **Las millas.** Se calculan con tus dos últimas lecturas de millaje, de días distintos; sin lecturas, el aviso va solo por tiempo. Cuantas más lecturas des, más exacto es.
 
@@ -55,7 +55,7 @@ It tells you when your vehicle's next service is due. Each reminder falls due **
 - **Tire rotation:** 6 months or 6,000 mi.
 - **State inspection:** 12 months.
 
-They also come from what you **declined on an estimate**: a line that was needed now reminds you again in a few days, one that was soon in 30 days, and one that could wait in 90. And you can create your own from the vehicle. If you log a service with **I did it myself**, the cycle restarts.
+They also come from what you **declined on an estimate**: a line that was needed now reminds you again in a few days, one that was soon in 30 days, and one that could wait in 90. And you can create your own from the vehicle. To restart a cycle, tap **Done** on that reminder. Logging a service under **I did it myself** saves it in the history but does not move any reminder.
 
 **Miles.** They are estimated from your last two mileage readings, taken on different days; with no readings, the notice goes by time only. The more readings you give, the more exact it is.
 

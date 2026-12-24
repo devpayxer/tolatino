@@ -1,8 +1,10 @@
+import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
 import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
 import { topePersona } from "./tope-persona";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
 import { cfgSql } from "./config";
 import { CONTROL_OK } from "./visible-publico";
@@ -12,7 +14,8 @@ import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
 import { sinTasa, usd } from "./dinero-comun";
 import { cajasVuelven, cancelarEncargo, cancelarEncargoNegocio, puedeCancelar } from "./encargos";
 import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoVencido, avisarPasoEncargo, cancelarEncargoCliente, terminarAceptar, type CobroEncargo } from "./encargos-ciclo";
-import { diaTexto, esFecha, FRANJA_MIN, franjaTexto, horaPared, horasDeEntrega, horasDeRecogida, horaTexto, masDias, momentoTexto } from "./encargos-comun";
+import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, horasDeEntrega, horasDeRecogida, horaTexto, masDias, momentoTexto } from "./encargos-comun";
+import { diaReal } from "./fecha-real";
 import { cobrarAntesDeSalir } from "./encargo-salida";
 import { reglaCargos } from "./margenes";
 import { cargosDe, reglaVistaVale, type ReglaCargos } from "./margenes-calculo";
@@ -23,6 +26,7 @@ import { notaLinea } from "./nota-linea";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, topeFree } from "./pedir";
+import { EFECTIVA_SQL, SIN_LISTO_SQL } from "./pedido-tarde-comun";
 
 /* P-3 (plan docs/diseno/plan/productos-p3.md, «Los cambios de la revisión») · Mayoreo: el mayorista (NEG-MERC-17) vende por caja.
    - Un pedido de mayoreo es un pedido del mercado (M-…) con operations.mayoreo y su fila en operation_encargos: el ciclo del dinero (cobrar al aceptar, el «no» de
@@ -88,6 +92,15 @@ export async function reglasMayoreo(c: Q, negocio: string): Promise<ReglasMayore
             mayorista_estado(b.id) as confirmacion, mayoreo_comision_bp(b.id) as bp, mayoreo_comision_de(b.id, true) as "bpConfirmado", to_char(now() at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as ahora
        from businesses b join cities ci on ci.id = b.city_id left join mayoreo_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0] ?? null;
 }
+/* S-89 (docs/diseno/plan/s89-mayoreo.md, regla 10) · Quien dejó sin recoger varios pedidos al por mayor (Configuración: 3 en 90 días): cuántos fueron. 0 = no llega. Lo ve quien compra antes de
+   enviar y el mayorista antes de aceptar, que tiene que decir que lo sabe. Solo el número: ni con qué mayorista ni qué era. */
+export type SinRecogerAntes = { veces: number; dias: number };
+export async function sinRecogerAntes(c: Q, userId: string): Promise<SinRecogerAntes | null> {
+  const x = (await c.query<SinRecogerAntes & { tope: number }>(`select count(o.id)::int as veces, z.dias, z.tope from (select ${cfgSql("mayoreo_no_recogido_dias")}::int as dias, ${cfgSql("mayoreo_no_recogido_veces")}::int as tope) z
+      left join operations o on o.user_id = $1::uuid and o.mayoreo and o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and o.cancelled_at > now() - make_interval(days => z.dias) group by z.dias, z.tope`, [userId])).rows[0]!;
+  return x.veces >= x.tope ? { veces: x.veces, dias: x.dias } : null;
+}
+const FALTA_SABER = (x: SinRecogerAntes) => no(`Este cliente dejó sin recoger ${x.veces} pedidos al por mayor en ${x.dias} días. Dinos que lo sabes antes de aceptar.`, `This customer left ${x.veces} wholesale orders uncollected in ${x.dias} days. Confirm you know before accepting.`);
 const vende = (r: ReglasMayoreo | null): r is ReglasMayoreo => !!r && r.on && r.esMayorista && r.disponible;
 
 /* ── Los días y las horas: de hoy a los días de Configuración, con el horario, los días especiales y el cupo por franja del mercado ── */
@@ -113,7 +126,7 @@ async function dias(c: Q, r: ReglasMayoreo, b: Base): Promise<DiaMayoreo[]> {
 /* ── Los productos por caja, con el precio de la base ── */
 type Fila = { id: string; name: Bi; lista: number; oferta: number | null; tax: number | null /* sin tasa: no se vende */; foto: string | null; stk: string; left: number; puede: boolean; g: unknown; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; escalones: Escalon[] };
 const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | null, ids: string[] | null) => (await c.query<Fila>(
-  `select i.id::text, i.name, i.price_cents as lista, oferta_precio(i.id, $3::uuid) as oferta, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto,
+  `select i.id::text, i.name, i.price_cents as lista, oferta_precio(i.id, $3::uuid) as oferta, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, ${FOTO_ITEM("i")} as foto,
           i.stock_mode as stk, ${QUEDAN_SQL("i", "$2")} as left,
           (i.sell and not i.in_store_only and i.status = 'live' and i.stock_mode <> 'day' and i.age_min = 0 and i.alcohol_class is null and i.restricted is null and not ${AGOTADO_SQL("i", "$2")}) as puede,
           ${GRUPOS_MERC_SQL("i")} as g, m.empaque, m.trae::float as trae, m.unidad, m.sueltas, m.min_cajas as min, m.escalones
@@ -123,7 +136,7 @@ const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | nul
 export type CajaVista = { id: string; nombre: Bi; foto: string | null; cents: number; oferta: number | null; was: number | null /* el precio de siempre, solo cuando la oferta en vivo lo baja */; escalones: Escalon[]; porUnidad: number; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; tax: number | null;
   quedan: number | null; puede: boolean; grupos: GrupoMerc[] };
 export type CatalogoMayoreo = { negocio: { id: string; nombre: string; dir: string }; minimo: number; minimoEntrega: number; soloNegocios: boolean; tieneComprador: boolean; tope: number; lleno: boolean /* Gratis que llegó a su tope del mes: las cajas se ven y no se arma un pedido que se va a rechazar */; productos: CajaVista[]; dias: DiaMayoreo[];
-  formas: { tarjeta: boolean; efectivo: boolean; tarjetaLocal: boolean }; recoger: boolean; entrega: { on: boolean; fee: number; gratis: number; motivo: Bi | null; dir: { id: string; label: string; street: string } | null }; cargos: ReglaCargos; responderH: number; cancelarH: number };
+  formas: { tarjeta: boolean; efectivo: boolean; tarjetaLocal: boolean }; recoger: boolean; entrega: { on: boolean; fee: number; gratis: number; motivo: Bi | null; dir: { id: string; label: string; street: string } | null }; cargos: ReglaCargos; responderH: number; cancelarH: number; sinRecoger: SinRecogerAntes | null };
 /* Lo que necesita la ficha del mayorista y su carrito. null = ese negocio no vende al por mayor ahora. */
 export async function catalogoMayoreo(negocio: string, userId: string | null): Promise<CatalogoMayoreo | null> {
   const c = db(), r = await reglasMayoreo(c, negocio);
@@ -140,7 +153,7 @@ export async function catalogoMayoreo(negocio: string, userId: string | null): P
         quedan: x.stk === "none" ? null : x.left, puede: x.puede && x.tax !== null && !sinOpciones(grupos) && (x.stk === "none" || x.left >= x.min) && !lleno, grupos }; }),
     dias: await dias(c, r, b), formas: { tarjeta: r.app && T.on, efectivo: r.efectivo, tarjetaLocal: r.tarjetaLocal }, recoger: b.pickup,
     entrega: { on: b.delivery && r.app && T.on, fee: b.fee_cents, gratis: b.free_over_cents, motivo: E && !E.ok ? E.msg : null, dir: E?.ok ? { id: E.dir.id, label: E.dir.label, street: E.dir.street } : null },
-    cargos: await reglaCargos(c, r.ciudad), responderH: r.responderH, cancelarH: r.cancelarH,
+    cargos: await reglaCargos(c, r.ciudad), responderH: r.responderH, cancelarH: r.cancelarH, sinRecoger: userId ? await sinRecogerAntes(c, userId) : null,
   };
 }
 const tomaPedidos = (b: Base | null): b is Base => !!b && b.cat === "NEG-MERC" && (b.mods ?? []).includes("pedidos") && !(b.off ?? {}).menu && !(b.off ?? {}).pedidos;
@@ -200,7 +213,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
   if (!lineas.length) return no("Tu pedido está vacío.", "Your order is empty.");
   if (lineas.length > 30) return no("Tu pedido tiene demasiadas líneas.", "Your order has too many lines.");
   const modo = p.modo === "delivery" ? "delivery" : "pickup", fecha = String(p.fecha ?? ""), hora = String(p.hora ?? "");
-  if (!esFecha(fecha) || !/^\d{2}:\d{2}$/.test(hora)) return { ...no("Elige el día y la hora.", "Pick the day and time."), fecha: true };
+  if (!diaReal(fecha) || !/^\d{2}:\d{2}$/.test(hora)) return { ...no("Elige el día y la hora.", "Pick the day and time."), fecha: true };
   const conTarjeta = p.pago?.tipo === "tarjeta", pm = p.pago?.tipo === "tarjeta" && /^pm_[A-Za-z0-9_]{3,80}$/.test(String(p.pago.pm ?? "")) ? p.pago.pm : null, forma = p.pago?.tipo === "local" ? p.pago.forma : null;
   if (conTarjeta && !pm) return { ...no("Elige con qué tarjeta pagas.", "Choose the card you pay with."), tarjeta: true };
   if (!conTarjeta && forma !== "efectivo" && forma !== "tarjeta") return no("Elige cómo pagas.", "Choose how you pay.");
@@ -218,6 +231,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    { const cb = await llaveCambiada(c, userId, p.clave, "mercado", `may:${p.negocio}`); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);
     if (!vende(r) || !tomaPedidos(b)) return alto("Este negocio no toma pedidos al por mayor en To’Latino ahora.", "This business is not taking wholesale orders on To’Latino now.");
     const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta }); // la persona, después del negocio y antes de los productos; con tarjeta va retenido el total
@@ -309,6 +323,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: est, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     for (const x of I) if (x.stk === "qty") await c.query(`update items set stock_left = greatest(0, stock_left - $2::int), updated_at = now() where id = $1::bigint`, [x.id, cajas.get(x.id) ?? 0]);
     await ev(c, op.id, "sent", "user", userId, conTarjeta ? { es: `Se retuvieron ${usd(est)}; se cobran cuando el mayorista acepte`, en: `${usd(est)} held; charged when the wholesaler accepts` } : { es: "Paga en el local al recoger", en: "Pays at the store at pickup" });
+    await cerrarLlave(c, userId, p.clave, "mercado", `may:${p.negocio}`, { numero: num }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     await avisarEncargoNuevo(num).catch(() => undefined);
@@ -356,7 +371,7 @@ const totalCon = async (c: Q, o: Pick<Op, "id" | "envio">, L: LineaDb[], q: (l: 
 /* ── El mayorista ── */
 export type PasoMayoreo = "aceptar" | "rechazar" | "armar" | "listo" | "salio" | "entregado";
 export type PasoOut = { ok: true; cobro?: CobroEncargo } | No;
-export async function pasoMayoreo(negocio: string, numero: string, paso: PasoMayoreo, actorId: string, alGuardar?: AlGuardar): Promise<PasoOut> {
+export async function pasoMayoreo(negocio: string, numero: string, paso: PasoMayoreo, actorId: string, alGuardar?: AlGuardar, sabe = false /* que sabe lo de los pedidos sin recoger */): Promise<PasoOut> {
   if (!NUM.test(numero)) return NO_ES;
   await vencerMayoreo({ numero });
   if (paso === "salio" || paso === "entregado") await cobrarAntesDeSalir({ negocio }, numero);
@@ -374,6 +389,8 @@ export async function pasoMayoreo(negocio: string, numero: string, paso: PasoMay
       };
       if (paso === "aceptar" || paso === "rechazar") {
         if (o.status !== "pending" || !o.aTiempo) return CAMBIO;
+        const antes = paso === "aceptar" && !sabe ? await sinRecogerAntes(c, o.uid) : null;
+        if (antes) return FALTA_SABER(antes);
         if (paso === "aceptar") return o.detalle === "menos" ? no("Ya le dijiste que tienes menos: espera su respuesta.", "You already said you have fewer: wait for their answer.")
           : pon("confirmed", "accepted", "accepted", { es: "Aceptado", en: "Accepted" });
         await cajasVuelven(c, o.id);
@@ -401,12 +418,14 @@ export async function pasoMayoreo(negocio: string, numero: string, paso: PasoMay
 
 /* «Tengo menos», solo al contestar y una vez: qué cajas hay de cada línea (0 = nada). El cliente ve el nuevo total y decide; sin su «sí», vence y se suelta. El
    precio de cada caja sigue siendo el que vio, aunque con menos cajas ya no alcance el escalón. */
-export async function proponerMenos(negocio: string, numero: string, hay: { linea: string; q: number }[], actorId: string, alGuardar?: AlGuardar): Promise<{ ok: true; total: number } | No> {
+export async function proponerMenos(negocio: string, numero: string, hay: { linea: string; q: number }[], actorId: string, alGuardar?: AlGuardar, sabe = false): Promise<{ ok: true; total: number } | No> {
   await vencerMayoreo({ numero });
   const r = await conTexto(() => tx(async (c): Promise<{ ok: true; total: number; id: string } | No> => {
     const o = await tomar(c, numero, { negocio });
     if (!o) return NO_ES;
     if (o.status !== "pending" || !o.aTiempo || o.detalle === "menos") return CAMBIO;
+    const antes = sabe ? null : await sinRecogerAntes(c, o.uid); // «Tengo menos» también es aceptar: con el «sí» del cliente el pedido queda en pie
+    if (antes) return FALTA_SABER(antes);
     const L = await lineasDe(c, o.id), Q = new Map((Array.isArray(hay) ? hay : []).map((x) => [String(x?.linea ?? ""), x?.q]));
     for (const k of Q.keys()) if (!L.some((l) => l.id === k)) return no("Esa línea no existe.", "That line does not exist.");
     const q = (l: LineaDb) => (Q.has(l.id) ? Q.get(l.id)! : l.pedida);
@@ -561,7 +580,7 @@ export type LineaMayoreo = { id: string; nombre: Bi; opciones: OpcionLinea[]; no
 export type PagoMayoreo = { forma: "tarjeta" | "local"; local: FormaLocal | null; estado: "retenido" | "cobrado" | "suelto" | "en_local"; tarjeta: string | null; cobrado: number; devuelto: number; porDevolver: number; aparte: number /* lo devuelto o en camino que no es una falta anotada */ };
 export type MayoreoVista = {
   numero: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; responde: string | null; cancelable: { puede: boolean; hasta: string } | null; negocio: { id: string; nombre: string; dir: string; tel: string | null }; cliente: string | null; dir: { street: string; apt: string | null; zip: string } | null;
-  comprador: (Partial<Comprador> & { ordenCompra: string | null }) | null; lineas: LineaMayoreo[]; subtotal: number; impuesto: number; envio: number; servicio: number; pequeno: number; total: number; totalPedido: number; totalMenos: number | null; pago: PagoMayoreo; nota: string | null; eventos: { k: string; at: string; t: Bi }[] };
+  comprador: (Partial<Comprador> & { ordenCompra: string | null }) | null; lineas: LineaMayoreo[]; subtotal: number; impuesto: number; envio: number; servicio: number; pequeno: number; total: number; totalPedido: number; totalMenos: number | null; pago: PagoMayoreo; sinRecoger: SinRecogerAntes | null /* solo mientras espera respuesta */; nota: string | null; eventos: { k: string; at: string; t: Bi }[] };
 /* La calle de la entrega: a quien pidió, siempre; al mayorista, solo cuando toca (lib/lugar-pedido.ts); al equipo mirando el panel, nunca. */
 const VE_LA_ENTREGA = `($2::uuid is not null or (not $4::boolean and ${VE_AL_CLIENTE("o")}))`;
 /* El pedido, para la persona que lo hizo o para ESE mayorista. Los datos del comprador pasan por la regla de la base (operation_comprador): nadie más los lee. */
@@ -596,7 +615,7 @@ export async function vistaMayoreo(numero: string, quien: QuienVe): Promise<Mayo
     negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", tel: o.tel }, cliente: equipo ? null : o.cliente, dir: !equipo && to?.street ? { street: to.street, apt: to.apt ?? null, zip: to.zip ?? "" } : null, comprador: C.rows[0] ?? null, lineas,
     subtotal, impuesto, envio: nada ? 0 : o.envio, servicio: nada ? 0 : o.servicio, pequeno: nada ? 0 : o.pequeno, total: nada ? 0 : subtotal + impuesto + o.envio + o.servicio + o.pequeno, totalPedido: o.pedido, totalMenos: o.detalle === "menos" && o.status === "pending" ? Number(o.det.menos_cents) : null,
     pago: { forma: o.pago === "app" ? "tarjeta" : "local", local: o.pago === "app" ? null : (o.det.pago_local as FormaLocal) ?? null, estado: o.pago !== "app" ? "en_local" : cobrado ? "cobrado" : p?.st === "held" ? "retenido" : "suelto", tarjeta: p?.tarj ?? null, cobrado: cobrado ? p.monto : 0, devuelto: p?.dev ?? 0, porDevolver: p?.pend ?? 0, aparte: p?.aparte ?? 0 },
-    nota: equipo ? null : o.nota, eventos: E.rows };
+    sinRecoger: o.status === "pending" ? await sinRecogerAntes(db(), o.uid) : null, nota: equipo ? null : o.nota, eventos: E.rows };
 }
 
 /* Los datos de la factura (la página y el PDF los pinta otra pieza): solo de un pedido aceptado. Del comprador lleva su nombre, su dirección y su número de orden; nunca su teléfono. La factura dice lo que se entregó, lo que faltó, lo cobrado y lo
@@ -615,11 +634,11 @@ export async function facturaMayoreo(numero: string, quien: QuienVe): Promise<Fa
 }
 
 /* ── El panel ── */
-export type FilaMayoreo = { numero: string; quien: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; cajas: number; total: number; local: boolean; responde: string | null; sinCobrar: boolean };
+export type FilaMayoreo = { numero: string; quien: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; cajas: number; total: number; local: boolean; responde: string | null; sinCobrar: boolean; tarde: boolean /* S-89 · pasó su hora sin estar armado o sin salir */ };
 /* Lo que espera respuesta, lo aceptado por fecha y lo entregado de los últimos 7 días. equipo: el equipo mirando el panel, sin el nombre de quien compra. */
 export async function mayoreoPanel(negocio: string, equipo: boolean): Promise<FilaMayoreo[]> {
   return (await qAcceso<Omit<FilaMayoreo, "estado"> & { status: string; stage: string | null; detalle: string | null }>({ negocio },
-    `select o.number as numero, case when $2::boolean then '' else coalesce((select k.nombre from operation_comprador k where k.operation_id = o.id), nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') end as quien, o.status, o.stage, o.status_detail as detalle, o.mode as modo,
+    `select o.number as numero, case when $2::boolean then '' else coalesce((select k.nombre from operation_comprador k where k.operation_id = o.id), nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') end as quien, o.status, o.stage, (${SIN_LISTO_SQL} and now() >= ${EFECTIVA_SQL}) as tarde, o.status_detail as detalle, o.mode as modo,
             e.fecha::text as fecha, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hora, (select coalesce(sum(case when l.status = 'ok' then l.qty - m.q_falta else 0 end), 0)::int from operation_lines l join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = o.id) as cajas,
             mayoreo_debe(o.id) as total, o.pay_mode = 'local' as local, case when o.status = 'pending' then to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as responde,
             exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status = 'held') and o.status = 'confirmed' as "sinCobrar"

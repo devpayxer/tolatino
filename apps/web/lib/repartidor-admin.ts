@@ -2,7 +2,7 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { enmascarar } from "./reclamos";
-import { KIND_REPARTO } from "./reparto-comun";
+import { efectivoFaltaSql, efectivoNegocioSql, KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 
@@ -137,7 +137,7 @@ export type Rep360 = {
   /* 9w-1 · negocio y negocioId nulos: la fila independiente (de To'Latino, sin negocio). */
   equipos: { id: string; negocio: string | null; negocioId: string | null; estado: string; vehiculo: string | null; enLinea: boolean; desde: string | null; motivo: string | null }[];
   kpi: { entregas30: number; enCurso: number; problemas30: number; conPrueba30: number; ofertas30: number; aceptadas30: number };
-  entregas: { numero: string; negocio: string; estado: string; at: string; tz: string; prueba: string | null; foto: string | null; efectivo: number | null }[];
+  entregas: { numero: string; negocio: string; estado: string; at: string; tz: string; prueba: string | null; foto: string | null; efectivo: number | null; alNegocio: number | null; falto: number | null }[];
   incid: Incidencia[];
   sanciones: { id: string; kind: string; until: string | null; reason: string; at: string; por: string | null; lifted: string | null; liftReason: string | null; vigente: boolean }[];
   /* 30 nov (0258 · revisión de Fable, I2) · Es su propia persona (su cuenta, una fusionada o la cuenta en que terminó): ni sancionar ni levantar desde aquí. */
@@ -172,7 +172,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
     db().query<Rep360["entregas"][number]>(`select o.number as numero, b.name as negocio, case when o.status = 'done' then 'Entregado' when o.status = 'confirmed' then 'En curso' else 'Cancelado' end as estado,
         to_char(coalesce(o.done_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz,
         (select string_agg(p.kind, ',' order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
-        (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo
+        (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo, ${efectivoNegocioSql()} as "alNegocio", ${efectivoFaltaSql()} as falto
         from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} order by o.id desc limit 20`, [uid]),
     db().query<Incidencia>(`${INC_SQL} where i.driver_user = $1 order by i.created_at desc limit 50`, [uid]),
     db().query<Rep360["sanciones"][number]>(`select s.id::text, s.kind, to_char(s.until at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as until, s.reason, to_char(s.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,

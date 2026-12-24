@@ -10,11 +10,12 @@ import type { Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
 import { ayudaRevision } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
-const MOT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { falta: E2("Falta algo", "Something is missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Cold or poorly made"), danado: E2("Llegó dañado o derramado", "Damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No me llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Something else") }; };
+const MOT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { falta: E2("Falta algo", "Something is missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Cold or poorly made"), danado: E2("Llegó dañado o derramado", "Damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No me llegó", "It never arrived"), nolisto: E2("No estaba listo", "It was not ready"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Something else") }; };
 
 export function AyudaEstado({ numero, negocio, a, puede, es }: { numero: string; negocio: string; a: Ayuda | null; puede: boolean; es: boolean }) {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y);
@@ -41,7 +42,7 @@ export function AyudaEstado({ numero, negocio, a, puede, es }: { numero: string;
       </div>
       {a.foto && <button type="button" data-foto-ayuda aria-label={E2("Ver tu foto", "View your photo")} onClick={() => window.open(a.foto!, "_blank", "noopener")} className="size-16 flex-none rounded-[14px] bg-photo-bg bg-cover bg-center" style={{ backgroundImage: UI.fotoFondo(a.foto, 96) }} />}
       {a.status === "answered" && <button type="button" disabled={busy} onClick={revisar} className="inline-flex min-h-11 items-center self-start text-[12.5px] font-bold text-action">{E2("¿No se arregló? Pedir que To’Latino lo revise", "Not solved? Ask To’Latino to review it")}</button>}
-      {err && <div role="alert" className="text-[12px] font-semibold text-danger">{err}</div>}
+      {err && <div role="alert" ref={verAviso} className="text-[12px] font-semibold text-danger">{err}</div>}
     </div>
   );
 }

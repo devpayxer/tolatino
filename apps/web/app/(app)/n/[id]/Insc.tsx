@@ -21,7 +21,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 
 type Acc = { llamar: () => void; escribir: () => void; llegar: () => void };
-export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: Acc) {
+export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   if (!ip) return null;
@@ -119,7 +119,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
   const desde = ni?.cuidado && ni.semana ? E2(`${usdD(ni.semana)} la semana`, `${usdD(ni.semana)} a week`) : base ? `${E2("Desde ", "From ")}${precio(base)}` : ip.cursos.length ? E2("Gratis si calificas", "Free if you qualify") : E2("Pregunta el precio", "Ask for the price");
   const cta = { l: ip.negocio.telefono ? E2("Llamar", "Call") : E2("Escribir", "Message"), icon: ip.negocio.telefono ? "phone" : "bubble", go: ip.negocio.telefono ? acc.llamar : acc.escribir };
   return { ip, es, E2, nm, pro, secs, notes: notes.slice(0, 4), td, desde, linea, tabL, top, top2, hoja, acc, cta, btn,
-    abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); }, cerrar: () => setHoja(null), primeros: ip.cursos.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); }, cerrar: () => setHoja(null), primeros: ip.cursos.slice(0, tope).map(item), total: ip.cursos.length };
 }
 export type In = NonNullable<ReturnType<typeof useInsc>>;
 

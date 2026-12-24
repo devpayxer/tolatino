@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { cacheConAviso } from "./cache-aviso";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
@@ -6,6 +7,7 @@ import { sinBloqueo, sinBloqueos } from "./comunidad";
 import { leerObjeto } from "./medios";
 import { revisarImagen } from "./moderacion-img";
 import { LIMITES, MAX_NOTA, REP, type Limite, type ReglaKey } from "./moderacion-comun";
+import { MOTIVO_AUTO_BI, motivoBi, sinPunto } from "./motivos-plantilla";
 import { SANCIONES, type Sancion } from "./sanciones";
 import { fechaEn, ZONA_CASA } from "./zona";
 import { avisarOculto } from "./apelaciones";
@@ -94,7 +96,7 @@ export async function efectoSancion(c: Q, userId: string): Promise<Efecto> {
 /* El mensaje de «no puedes … hasta …: motivo» (Publicar, el hilo y Mensajes dicen hasta cuándo y por qué). */
 export function noPuede(e: Efecto, que: { es: string; en: string }): { ok: false; msg: Bi } {
   if (e.kind === "susp14" || e.kind === "ban" || !e.kind) return no("Tu cuenta no puede hacer esto ahora.", "Your account can't do this right now.");
-  return no(`No puedes ${que.es} hasta el ${fecha(e.hasta, true, e.tz)}${e.motivo ? `: ${e.motivo}` : "."}`, `You can't ${que.en} until ${fecha(e.hasta, false, e.tz)}${e.motivo ? `: ${e.motivo}` : "."}`);
+  return no(`No puedes ${que.es} hasta el ${fecha(e.hasta, true, e.tz)}${e.motivo ? `: ${motivoBi(e.motivo).es}` : "."}`, `You can't ${que.en} until ${fecha(e.hasta, false, e.tz)}${e.motivo ? `: ${motivoBi(e.motivo).en}` : "."}`);
 }
 
 /* El aviso que ve quien tiene silencio o «bloquear publicación» (banner de Publicar y del hilo): qué no puede, hasta cuándo (zona de su ciudad), por qué y lo que SÍ puede
@@ -105,9 +107,9 @@ export function avisoSancion(e: Efecto): AvisoSancion | null {
   const m = e.kind === "mute7";
   const quees = m ? "publicar ni comentar" : "publicar", quen = m ? "post or comment" : "post";
   const hasta = e.hasta ? ` hasta el ${fecha(e.hasta, true, e.tz)}` : " por ahora", hastaEn = e.hasta ? ` until ${fecha(e.hasta, false, e.tz)}` : " for now";
-  const mot = e.motivo ? `: ${e.motivo}.` : ".";
+  const b = e.motivo ? motivoBi(e.motivo) : null, mot = b ? `: ${sinPunto(b.es)}.` : ".", motEn = b ? `: ${sinPunto(b.en)}.` : ".";
   const si = m ? ["Puedes leer, votar y reportar.", "You can read, vote and report."] : ["Puedes leer, comentar, votar, escribir mensajes y reportar.", "You can read, comment, vote, message and report."];
-  return { kind: e.kind, hasta: e.hasta, puedeComentar: e.comentar, es: `No puedes ${quees}${hasta}${mot} ${si[0]}`, en: `You can't ${quen}${hastaEn}${mot} ${si[1]}` };
+  return { kind: e.kind, hasta: e.hasta, puedeComentar: e.comentar, es: `No puedes ${quees}${hasta}${mot} ${si[0]}`, en: `You can't ${quen}${hastaEn}${motEn} ${si[1]}` };
 }
 
 /* ── Marcar: mod_flags (solo inserción) + el caso en su cola ── */
@@ -204,10 +206,10 @@ export async function revisarFotosCom(postId: string): Promise<{ revision: numbe
   await Promise.all(F.map(async (f) => {
     const retenida = async (e: unknown) => { if (!(await (await import("./retencion-subida")).quedoRetenida(e, f.id))) throw e; };
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (sin rev_llave): una oculta por la revisión automática no se publica aquí.
-    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]).catch(retenida); return; }
+    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null and derechos_retenido('media', id::text) is null`, [f.id]).catch(retenida); await (await import("./derechos-retencion")).noVuelve(db(), "media", f.id, (a) => a); return; }
     const datos = await leerObjeto(f.url.replace(/^\/medios\//, "")).catch(() => null);
     const r = datos ? await revisarImagen(datos, R.img.p.umbral ?? 0.6) : { estado: "sin_servicio" as const, desnudez: null, ms: null };
-    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]).catch(retenida); return; }
+    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null and derechos_retenido('media', id::text) is null`, [f.id]).catch(retenida); await (await import("./derechos-retencion")).noVuelve(db(), "media", f.id, (a) => a); return; }
     revision++;
     await tx((c) => marcar(c, { kind: "media", id: f.id, regla: "img", autor: f.autor, ciudad: f.ciudad,
       detalle: r.estado === "marcada" ? `El modelo la marcó por desnudez (${Math.round((r.desnudez ?? 0) * 100)} %). No se ve hasta que la revises.` : "El modelo no respondió: revisión manual. No se ve hasta que la revises." }));
@@ -220,7 +222,7 @@ export type QueReporto = "post" | "comment" | "user";
 export async function reportar(viewer: string, que: QueReporto, id: string, motivo: string, nota: string, device: string | null): Promise<ResMod<{ oculto: boolean }>> {
   if (!REP.some(([k]) => k === motivo)) return no("Elige por qué lo reportas.", "Pick why you're reporting it.");
   if (que === "user" ? !UUID.test(id) : !ID.test(id)) return no("Eso ya no está.", "That is gone.");
-  const n = String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, MAX_NOTA) || null;
+  const n = tapar(String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim()).texto.slice(0, MAX_NOTA) || null;
   const dev = device && UUID.test(device) ? device : null;
   const r = await tx(async (c) => {
     const e = await efectoSancion(c, viewer);
@@ -267,7 +269,7 @@ export async function reportar(viewer: string, que: QueReporto, id: string, moti
 }
 
 /* ── Auto-ocultar: personas y dispositivos distintos, nunca cuentas del mismo teléfono ── */
-export const MOTIVO_AUTO = "Varios vecinos la reportaron. Queda oculta mientras una persona de To'Latino la revisa.";
+export const MOTIVO_AUTO = MOTIVO_AUTO_BI.es;
 export async function autoOcultar(c: Q, kind: "com_post" | "com_comment", id: string): Promise<string | null> {
   const R = await reglasMod(c);
   if (!R.autohide.on) return null;

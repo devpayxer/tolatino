@@ -127,7 +127,7 @@ export async function driveDeLaSemana(negocio: string): Promise<DriveSemana | nu
   const r = (await db().query<{ on: boolean; n: number; cubierto: number; devuelto: number; propina: number; deuda: number }>(
     `with c as (select timezone as tz, id as ciudad from cities where id = (select city_id from businesses where id = $1)),
           w as (select date_trunc('week', now() at time zone c.tz) as ini from c),
-          x as (select r.delivery_id, r.kind, r.amount_cents from drive_recoveries r, c, w where r.business_id = $1 and r.created_at at time zone c.tz >= w.ini),
+          x as (select r.delivery_id, r.kind, r.amount_cents from drive_recoveries r, c, w where r.business_id = $1 and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id)) and r.created_at at time zone c.tz >= w.ini),
           v as (select d.id, greatest(0, d.fee_cents + d.tax_cents - coalesce(s.customer_cents, 0)) as n, coalesce(d.tip_cents, 0) as tip
                   from drive_deliveries d left join operation_drive_splits s on s.operation_id = d.operation_id
                  where d.id in (select delivery_id from x where kind in ('reverse', 'carry')))

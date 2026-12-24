@@ -46,9 +46,12 @@ export function prueba(until: string | null | undefined, dias: number | null | u
 }
 
 /* Lo que se duerme el día 30 (TLTrial.inv … short), con los números reales del negocio. */
-export function seDuerme(x: { galeria: number; equipo: number; items: number; itemsW: Bi; itemsFree: number; fotosFree: number }, es: boolean) {
+/* KL (24 dic) · En Free, lo que pasa del límite de ítems: el Menú, los carros y las propiedades enseñan solo los primeros; servicios y mercados salen todos
+   (Tienda: sus productos se ven con Pro) (los primeros a la vista y el resto con «Ver todos»), y todos los servicios se reservan. Panel, alta y «se duerme» dicen lo mismo que la página. */
+export const FREE_CORTA = (cat: string | null | undefined) => ["NEG-FOOD", "NEG-DEALER", "NEG-INMUEBLE", "NEG-TIENDA"].includes(cat ?? "");
+export function seDuerme(x: { corta: boolean; galeria: number; equipo: number; items: number; itemsW: Bi; itemsFree: number; fotosFree: number }, es: boolean) {
   const sh: string[] = [];
-  if (x.items > x.itemsFree) { const n = x.items - x.itemsFree; sh.push(es ? `${n} de tus ${x.items} ${x.itemsW[0]}` : `${n} of your ${x.items} ${x.itemsW[1]}`); }
+  if (x.corta && x.items > x.itemsFree) { const n = x.items - x.itemsFree; sh.push(es ? `${n} de tus ${x.items} ${x.itemsW[0]}` : `${n} of your ${x.items} ${x.itemsW[1]}`); }
   if (x.galeria > x.fotosFree) sh.push(es ? `${x.galeria - x.fotosFree} fotos` : `${x.galeria - x.fotosFree} photos`);
   if (x.equipo > 0) sh.push(es ? "tu equipo" : "your team");
   if (!sh.length) sh.push(es ? "tus pestañas y novedades" : "your tabs and updates");

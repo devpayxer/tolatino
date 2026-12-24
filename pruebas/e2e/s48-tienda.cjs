@@ -126,17 +126,17 @@ const revisa = (r) => !r.ok && /^Revisa el precio antes de confirmar/.test(r.msg
     r = await pagar(A, L, { seq: 3, monto: 6400 }); ok(!r.ok && await cobrado(L) === 0, 'una que no es la que sigue: no se cobra', r);
     // Dos pestañas a la vez con la misma cuota; después una tercera, vieja.
     await P.sesion(A.id); const D = await Promise.all([1, 2].map(() => pagarPlan(L, A.pm, { seq: 1, monto: 6400 })));
-    ok(D.filter((x) => x.ok).length === 1 && await cobrado(L) === 6400 && await cuotas(L) === '0:paid,1:paid,2:due,3:due,4:due', 'dos pestañas a la vez: una sola cuota cobrada', [D, await cuotas(L)]);
-    r = await pagar(A, L, { seq: 1, monto: 6400 }); ok(!r.ok && r.ya === true && /ya está pagado/.test(r.msg.es) && /already paid/.test(r.msg.en) && await cobrado(L) === 6400 && (await cuotas(L)).includes('2:due'), 'una pestaña vieja: dice que ya está pagada y no cobra otra', [r, await cuotas(L)]);
+    ok(D.filter((x) => x.ok && !x.ya).length === 1 && D.every((x) => x.ok || x.msg) && await cobrado(L) === 6400 && await cuotas(L) === '0:paid,1:paid,2:due,3:due,4:due', 'dos pestañas a la vez: una sola cuota cobrada', [D, await cuotas(L)]);
+    r = await pagar(A, L, { seq: 1, monto: 6400 }); ok(r.ok && r.ya === true && r.monto === 6400 && await cobrado(L) === 6400 && (await cuotas(L)).includes('2:due'), 'una pestaña vieja: dice que ya está pagada y no cobra otra', [r, await cuotas(L)]);
     r = await pagar(A, L, { seq: 2, monto: 7000 }); ok(r.ok && r.monto === 6400 && r.bajo === true && await cobrado(L) === 12800, 'vio más de lo que es: cobra el menor y lo dice', r);
     r = await pagar(A, L, { seq: 3, monto: 6400 }); ok(r.ok && !r.bajo, 'la que sigue, con su monto: entra', r);
     r = await pagar(A, L, { seq: 4, monto: 6400 }); ok(r.ok && r.listo === true && await cobrado(L) === 25600, 'la última: plan pagado', r);
-    r = await pagar(A, L, { seq: 4, monto: 6400 }); ok(!r.ok && r.ya === true && await cobrado(L) === 25600, 'la última otra vez: ya está pagada', r);
+    r = await pagar(A, L, { seq: 4, monto: 6400 }); ok(r.ok && r.ya === true && await cobrado(L) === 25600, 'la última otra vez: ya está pagada', r);
     // La tienda anota la cuota en su mostrador mientras el toque espera.
     A = await cliente('Irma'); { const N = await nuevoPlan(A), pl = (await q1(`select lp.id::text from layaway_plans lp join operations o on o.id = lp.operation_id where o.number = $1`, [N])).id;
       const c = await db.connect(); try { await c.query('begin'); await c.query(`select 1 from layaway_plans where id = $1::bigint for update`, [pl]); await c.query(`update layaway_payments set status = 'waived', paid_at = now(), paid_where = 'store' where plan_id = $1::bigint and seq = 1`, [pl]);
         const t = pagar(A, N, { seq: 1, monto: 6400 }); await dormir(600); await c.query('commit'); r = await t; } finally { c.release(); }
-      ok(!r.ok && r.ya === true && await cobrado(N) === 0 && (await cuotas(N)).startsWith('0:paid,1:waived,2:due'), 'pagada en la tienda mientras el toque espera: no se cobra', [r, await cuotas(N)]); }
+      ok(r.ok && r.ya === true && await cobrado(N) === 0 && (await cuotas(N)).startsWith('0:paid,1:waived,2:due'), 'pagada en la tienda mientras el toque espera: no se cobra', [r, await cuotas(N)]); }
 
     // ── 3b · Cancelar el plan (S-62): lo que la pantalla dijo que se pierde ──
     console.log('3b · Cancelar el plan');

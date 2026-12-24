@@ -1,7 +1,9 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { tx } from "./db";
-import { HTTP_RECHAZADA, mensajeSubida } from "./fotos-decision";
+import type { PoolClient } from "pg";
+import { db, tx } from "./db";
+import { GRAVES, mensajeSubida, type MotivoRechazo } from "./fotos-decision";
+import { deDonde, ultimaDecision, type DeDonde } from "./foto-propia";
 import { borrarObjeto } from "./medios";
 import { anotarVeredicto, guardarNoPublicada } from "./fotos-revision";
 import { candadoRetencion, conservar, contenidoRetenido, esFotoRetenida } from "./retencion-legal";
@@ -10,19 +12,34 @@ import { candadoRetencion, conservar, contenidoRetenido, esFotoRetenida } from "
    protección de menores se rechaza con la respuesta de cualquier foto rechazada y queda retenido otra vez, con quien lo subió. Las rutas de subida la usan
    (guardián retenidoSeConserva: toda ruta que anota una foto). */
 export const huellaDe = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-const RECHAZO = { estado: "rechazada", capa: "memoria", motivo: "menores", puntaje: null } as const;
-
-/* El rechazo de una foto con ese contenido, o null si no está retenido. */
-export async function rechazoPorHuella(x: { datos: Buffer; userId: string; ancho?: number; alto?: number }): Promise<{ id: string; mensaje: { es: string; en: string } } | null> {
-  const sha = huellaDe(x.datos);
-  if (!(await contenidoRetenido(sha))) return null;
-  const id = randomUUID();
-  await guardarNoPublicada({ r: { id, d: RECHAZO, c2: null, modeloC1: null }, datos: x.datos, ancho: x.ancho ?? 1, alto: x.alto ?? 1, sha, userId: x.userId, sinC2: true });
-  return { id, mensaje: mensajeSubida(RECHAZO) };
+/* Por qué no se acepta ese contenido: está retenido, o la última decisión del libro fue un rechazo grave (GRAVES). null = se acepta. */
+async function rechazoGrave(sha: string): Promise<MotivoRechazo | null> {
+  if (await contenidoRetenido(sha)) return "menores";
+  const x = (await db().query<{ motivo: string | null }>(`select u.motivo from (${ultimaDecision("(select $1::text)", "motivo")}) u where (${ultimaDecision("(select $1::text)", "decision")}) = 'rechazar'`, [sha])).rows[0]?.motivo;
+  return x && x !== "menores" && GRAVES.includes(x) ? (x as MotivoRechazo) : null;
 }
-/* Lo que hace una ruta con su foto ya abierta: con su huella, si se puede guardar. Si ese contenido se retuvo entre medias (la base no la anota), el mismo rechazo. */
-export async function conHuella(x: { datos: Buffer; userId: string }, guardar: (sha: string) => Promise<Response>): Promise<Response> {
-  const no = async () => { const r = await rechazoPorHuella(x); return r && Response.json({ ok: false, estado: "rechazada", id: r.id, mensaje: r.mensaje }, { status: HTTP_RECHAZADA }); };
+
+/* El rechazo de una foto con ese contenido, o null si se acepta. Queda callada (guardarNoPublicada): su ruta contesta como a un archivo que no se pudo
+   procesar y para la persona no hay nada más. `aLaVista`: solo la subida que sí rechaza fotos con su aviso (api/medios). El equipo tiene siempre su registro y
+   su caso; de una misma cuenta y un mismo contenido, hasta TOPE_CALLADAS por hora (la respuesta no cambia). */
+const TOPE_CALLADAS = 30;
+export async function demasiadasCalladas(sha: string, quien: string, c: Pick<PoolClient, "query"> = db()): Promise<boolean> {
+  return ((await c.query<{ n: number }>(`select count(*)::int as n from photo_reviews where sha256 = $1 and uploader_id = $2::uuid and decision = 'rechazar' and created_at > now() - interval '1 hour'`, [sha, quien])).rows[0]?.n ?? 0) >= TOPE_CALLADAS;
+}
+export async function rechazoPorHuella(x: { datos: Buffer; userId: string; ancho?: number; alto?: number; de?: DeDonde; sinC2?: boolean; aLaVista?: boolean }): Promise<{ id: string; mensaje: { es: string; en: string } } | null> {
+  const sha = huellaDe(x.datos);
+  const motivo = await rechazoGrave(sha);
+  if (!motivo) return null;
+  const d = { estado: "rechazada", capa: "memoria", motivo, puntaje: null } as const;
+  if (!x.aLaVista && (await demasiadasCalladas(sha, x.userId))) return { id: randomUUID(), mensaje: mensajeSubida(d) };
+  const id = randomUUID();
+  await guardarNoPublicada({ r: { id, d, c2: null, modeloC1: null }, datos: x.datos, ancho: x.ancho ?? 1, alto: x.alto ?? 1, sha, userId: x.userId, sinC2: x.sinC2 ?? true, de: x.de ?? deDonde({}), callada: !x.aLaVista });
+  return { id, mensaje: mensajeSubida(d) };
+}
+/* Lo que hace una ruta con su foto ya abierta: con su huella, si se puede guardar. Si ese contenido se retuvo entre medias (la base no la anota), lo mismo.
+   `noSePudo` es la respuesta de esa ruta a una foto que no se pudo procesar: la única que da por contenido. */
+export async function conHuella(x: { datos: Buffer; userId: string; de: DeDonde; noSePudo: () => Response }, guardar: (sha: string) => Promise<Response>): Promise<Response> {
+  const no = async () => ((await rechazoPorHuella(x)) ? x.noSePudo() : null);
   const antes = await no();
   if (antes) return antes;
   try { return await guardar(huellaDe(x.datos)); } catch (e) {

@@ -2,9 +2,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { cifrarAparte, descifrarAparte } from "./cifrado";
+import { join } from "node:path";
+import { cifrarAparte, cifrarAparteArchivo, descifrarAparte, descifrarAparteArchivo } from "./cifrado";
 import { db } from "./db";
-import { borrarCopiaAparte, copiaAparte, guardarCopiaAparte, leerObjeto, mediosListos } from "./medios";
+import { bajarAArchivo, borrarCopiaAparte, copiaAparte, guardarCopiaAparte, guardarCopiaAparteArchivo, leerObjeto, mediosListos } from "./medios";
 
 /* Seguridad · S-47 · Lo retenido por protección de menores se conserva aparte (1123, retencion_legal). La fila entra sola con el veredicto «rechazar ·
    menores» (disparador de photo_reviews); aquí se hace lo que la base no puede: su copia aparte (privado/legal/<id de la retención>.jpg) y los datos de la
@@ -40,45 +41,91 @@ export function abrirCopia(b: Buffer, id: string, sha: string | null): Buffer | 
   return d && sha && huella(d) === sha ? d : null;
 }
 
-/* Los datos de la cuenta, cifrados. «sin datos» si la cuenta ya se borró. */
-async function datosDe(c: Q, quien: string | null, id: string): Promise<Buffer> {
+/* Lo mismo con un video, por partes y en la carpeta `dir`: devuelve el archivo abierto y comprobado, o null. */
+export async function abrirCopiaEnDisco(id: string, sha: string | null, dir: string): Promise<string | null> {
+  const cifrada = join(dir, "aparte"), claro = join(dir, "claro");
+  return sha && (await bajarAArchivo(copiaAparte(id), cifrada)) && (await descifrarAparteArchivo(cifrada, id, claro)) === sha ? claro : null;
+}
+/* ¿La copia abre y es la misma? Sin escribirla abierta en ningún sitio. */
+async function copiaEntera(id: string, sha: string | null, dir: string): Promise<boolean> {
+  const cifrada = join(dir, "aparte");
+  return !!sha && (await bajarAArchivo(copiaAparte(id), cifrada)) !== null && (await descifrarAparteArchivo(cifrada, id)) === sha;
+}
+const enCarpeta = async <T>(f: (dir: string) => Promise<T>): Promise<T> => {
+  const { borrarCarpetaSubida, carpetaSubida } = await import("./video-negocio"), dir = await carpetaSubida();
+  try { return await f(dir); } finally { await borrarCarpetaSubida(dir); }
+};
+/* La copia aparte de un video, desde `archivo` o desde su sitio en el almacén, sin tenerlo nunca entero en memoria. Devuelve su huella; null: no está. */
+const LLAVE_VIDEO = /^(?:\/medios\/)?((?:privado\/)?v\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[0-9a-f]{16})?\.(?:mp4|jpg))$/;
+async function copiarVideoAparte(id: string, url: string, archivo?: string): Promise<string | null> {
+  const k = LLAVE_VIDEO.exec(url)?.[1];
+  return enCarpeta(async (dir) => {
+    let claro = archivo ?? null;
+    for (const l of claro || !k ? [] : k.startsWith("privado/") ? [k] : [`privado/${k}`, k]) if (await bajarAArchivo(l, join(dir, "original"))) { claro = join(dir, "original"); break; }
+    if (!claro) return null;
+    const sha = await cifrarAparteArchivo(claro, join(dir, "aparte"), id);
+    await guardarCopiaAparteArchivo(id, join(dir, "aparte"));
+    return sha;
+  });
+}
+
+/* Su firma (lib/huella-foto.ts). */
+async function anotarFirma(c: Q, id: string, datos: Buffer): Promise<void> {
+  const f = await (await import("./retencion-papel")).firmaDeImagen(datos);
+  if (f) await c.query(`select retencion_anotar_firma($1::uuid, $2)`, [id, f]);
+}
+
+/* Los datos de la cuenta, cifrados. Si la cuenta ya se borró, los que se guardaron antes (`guardados`) o «sin datos». */
+async function datosDe(c: Q, quien: string | null, id: string, guardados: Buffer | null = null): Promise<Buffer> {
   const cifrar = (x: unknown) => cifrarAparte(Buffer.from(JSON.stringify(x)), `datos:${id}`);
   const u = quien ? (await c.query<{ phone: string | null; email: string | null; nombre: string | null; purgada: boolean }>(
     `select phone, email::text, nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), '') as nombre, purged_at is not null as purgada from users where id = $1::uuid`, [quien])).rows[0] : undefined;
-  if (!u || u.purgada) return cifrar({ v: 1, datos: "sin datos" });
+  if (!u || u.purgada) return guardados ? cifrarAparte(guardados, `datos:${id}`) : cifrar({ v: 1, datos: "sin datos" });
   const S = (await c.query<{ ip: string | null; desde: string; hasta: string; app: string; agente: string | null }>(
     `select host(ip) as ip, created_at as desde, last_seen_at as hasta, app, left(user_agent, 300) as agente from sessions where user_id = $1::uuid order by last_seen_at desc limit 200`, [quien])).rows;
   return cifrar({ v: 1, cuenta: quien, telefono: u.phone, nombre: u.nombre, correo: u.email, sesiones: S });
 }
 
+/* Lo que cifró datosDe, abierto: pasa de un papel apartado a su retención. */
+export const abrirDatos = (b: Buffer, id: string): Buffer | null => descifrarAparte(b, `datos:${id}`);
+/* De los papeles que esperan a un Admin: los datos de la cuenta que los subió (la de `cuenta`, o cualquiera). Con el sistema declarado. */
+export async function datosDePapeles(c: Q, cuenta: string | null, max: number | null): Promise<void> {
+  const F = (await c.query<{ id: string; quien: string }>(`select id::text, quien_subio::text as quien from retencion_papeles where estado = 'espera' and datos_cifrados is null and quien_subio is not null and ($1::uuid is null or quien_subio = $1::uuid) order by puesta_at limit $2::int`, [cuenta, max])).rows;
+  for (const x of F) await c.query(`update retencion_papeles set datos_cifrados = $2::bytea where id = $1::uuid and estado = 'espera' and datos_cifrados is null`, [x.id, await datosDe(c, x.quien, x.id)]);
+}
+
 /* Completa la retención de una foto, si la tiene: su copia y los datos de la cuenta. En la transacción de quien la retuvo (o la del barrido). `datos`: los
    bytes, si quien llama ya los tiene. Con `exigir`, sin copia lanza (el equipo la quita de lo público después: sin copia no cambia nada). */
-export async function conservar(c: PoolClient, mediaId: string, o: { datos?: Buffer; exigir?: boolean } = {}): Promise<"hecha" | "pendiente" | "nada"> {
+export async function conservar(c: PoolClient, mediaId: string, o: { datos?: Buffer; archivo?: string; exigir?: boolean; cuenta?: Buffer | null } = {}): Promise<"hecha" | "pendiente" | "nada"> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "retencion" });
   const r = (await c.query<{ id: string | null; copiada: boolean; con_datos: boolean; quien: string | null }>(
     `select id::text, copiada, con_datos, quien::text from retencion_por_hacer($1::uuid)`, [mediaId])).rows[0];
   if (!r?.id) return "nada";
-  if (!r.con_datos) await c.query(`select retencion_anotar_datos($1::uuid, $2::bytea)`, [r.id, await datosDe(c, r.quien, r.id)]);
+  if (!r.con_datos) await c.query(`select retencion_anotar_datos($1::uuid, $2::bytea)`, [r.id, await datosDe(c, r.quien, r.id, o.cuenta)]);
   if (r.copiada) return "hecha";
-  let datos = o.datos ?? null, falta = false;
+  let datos = o.datos ?? null, falta = false, deVideo: string | null = null;
   try {
-    if (!datos) {
+    const v = (await c.query<{ url: string }>(`select url from media where id = $1::uuid and owner_kind = 'video'`, [mediaId])).rows[0];
+    if (v) { deVideo = await copiarVideoAparte(r.id, v.url, o.archivo); falta = !deVideo; }
+    else if (!datos) {
       const m = (await c.query<{ url: string; rev: string | null }>(`select url, rev_llave as rev from media where id = $1::uuid`, [mediaId])).rows[0];
       const { llaveDeUrl } = await import("./fotos-privadas");
       const llaves = m ? [m.rev, llaveDeUrl(m.url)].filter((x): x is string => !!x) : [];
       for (const k of llaves) {
         try { datos = await leerObjeto(k); break; } catch (e) { if (!/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) throw e; }
       }
+      // Seguridad · S-84 · Una foto que ya no está en su dirección pública: la de su copia privada.
+      if (!datos && m) datos = await (await import("./archivo-publico")).leerMovida(m.url);
       falta = !datos;
     }
-    if (datos) await guardarCopiaAparte(r.id, cifrarAparte(datos, r.id));
+    if (datos) { await guardarCopiaAparte(r.id, cifrarAparte(datos, r.id)); await anotarFirma(c, r.id, datos); }
   } catch (e) {
     if (o.exigir) throw e;
     console.error("[retencion] una copia queda para el barrido");
     return "pendiente";
   }
   if (falta && o.exigir) throw new Error("almacenamiento 404: la foto no está");
-  await c.query(`select retencion_anotar_copia($1::uuid, $2::text)`, [r.id, datos ? huella(datos) : null]);
+  await c.query(`select retencion_anotar_copia($1::uuid, $2::text)`, [r.id, deVideo ?? (datos ? huella(datos) : null)]);
   return "hecha";
 }
 
@@ -87,6 +134,7 @@ export async function datosAntesDePurgar(c: PoolClient, cuenta: string): Promise
   await ponerAcceso(c, { sistema: "purga" });
   const F = (await c.query<{ id: string }>(`select id::text from retencion_legal where quien_subio = $1::uuid and estado <> 'levantada' and datos_cifrados is null`, [cuenta])).rows;
   for (const x of F) await c.query(`select retencion_anotar_datos($1::uuid, $2::bytea)`, [x.id, await datosDe(c, cuenta, x.id)]);
+  await datosDePapeles(c, cuenta, null);
 }
 
 /* El barrido (lib/barrido.ts, cada minuto): completa lo que quedó sin copia o sin datos, saca de lo público lo retenido que siga ahí, saca la copia de lo que
@@ -106,12 +154,18 @@ export async function barrerRetenciones(): Promise<{ copiadas: number; publicas:
   for (const x of V) await B.uno(`publica ${++n}`, async () => { if (await (await import("./retencion-decidir")).sacarDeLoPublico(x.m)) out.publicas++; });
   const L = (await qAcceso<{ id: string }>(S, `select id::text from retencion_legal where estado = 'levantada' and copia_fuera_at is null order by levantada_at limit ${TANDA}`)).rows;
   for (const x of L) await B.uno(`levantada ${++n}`, async () => { await sacarCopiaLevantada(x.id); out.levantadas++; });
-  const C = (await qAcceso<{ id: string; sha: string | null }>(S, `select id::text, copia_sha256 as sha from retencion_legal
+  // Un video que se ve o espera y cuyo contenido está retenido (se supo su huella después): queda retenido también.
+  const W = (await qAcceso<{ id: string }>(S, `select id::text from videos_vivos_retenidos(${TANDA})`)).rows;
+  for (const x of W) await B.uno(`igual ${++n}`, async () => { const D = await import("./retencion-decidir"); await D.despuesDeRetener(await D.retenerPorContenido(x.id)); });
+  await B.uno("papeles", async () => { await (await import("./retencion-papel")).repasarPapeles(TANDA); });
+  const C = (await qAcceso<{ id: string; sha: string | null; video: boolean; firmada: boolean }>(S, `select id::text, copia_sha256 as sha, owner_kind = 'video' as video, firma is not null as firmada from retencion_legal
       where estado <> 'levantada' and copiada_at is not null and (vista_at is null or vista_at < now() - interval '1 day' or falta_at is not null and vista_at < now() - interval '10 minutes')
       order by vista_at nulls first limit ${TANDA}`)).rows;
   for (const x of C) await B.uno(`vista ${++n}`, async () => {
-    const igual = abrirCopia(await leerObjeto(copiaAparte(x.id)).catch((e) => { if (/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) return Buffer.alloc(0); throw e; }), x.id, x.sha) !== null;
-    await txAcceso(S, (c) => c.query(`select retencion_anotar_vista($1::uuid, $2::boolean)`, [x.id, igual]));
+    let foto: Buffer | null = null;
+    const igual = x.video ? await enCarpeta((dir) => copiaEntera(x.id, x.sha, dir)) : (foto = abrirCopia(await leerObjeto(copiaAparte(x.id)).catch((e) => { if (/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) return Buffer.alloc(0); throw e; }), x.id, x.sha)) !== null;
+    // Completa su firma si le falta.
+    await txAcceso(S, async (c) => { if (foto && !x.firmada) await anotarFirma(c, x.id, foto); await c.query(`select retencion_anotar_vista($1::uuid, $2::boolean)`, [x.id, igual]); });
     out.vistas++;
   });
   const F = (await qAcceso<{ n: number }>(S, `select count(*)::int as n from retencion_legal where estado <> 'levantada' and falta_at is not null`)).rows[0]?.n ?? 0;

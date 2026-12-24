@@ -162,7 +162,7 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
     for (const [st, sigue] of [['draft', true], ['temp_closed', true], ['closed', false]]) { const bx = await negocio([DU]); await estado(bx, st); const y = await pro(bx, DU);
       ok(sigue ? y.n === 1 : y.n === 0 && y.status === 'ended', `el Pro de una página en ${st} ${sigue ? 'sigue (no se fue)' : 'termina'}`); ok(!(await q1(`select negocio_recibe($1) as r`, [bx])).r, `${st}: no recibe nada nuevo`); }
     const PM = require('../lib/negocio-nuevo.cjs').tarjeta((await q1(`select right(phone, 10) as t from users where id = $1`, [DU])).t);
-    const vp = await SUB.seguirConPro(B, DU, PM, 'month'); ok(!vp.ok && /no está recibiendo/.test(vp.msg.es), `volver a Pro tampoco cobra («${vp.msg?.es?.slice(0, 45)}»)`);
+    const vp = await SUB.seguirConPro(B, DU, PM, 'month', { total: 99999 }); ok(!vp.ok && /no está recibiendo/.test(vp.msg.es), `volver a Pro tampoco cobra («${vp.msg?.es?.slice(0, 45)}»)`);
     // Con una disputa abierta, lo que cancelar devolvería espera al banco.
     const dp = await op({ kind: 'hold', b: B2, u: CL, st: 'cancelled' });
     await db.query(`insert into layaway_plans (operation_id, city_id, total_cents, down_pct, down_cents, n_payments, every_days, cancel_pct, terms, accepted_version, status) values ($1::bigint, 'hzl', 10000, 20, 2000, 2, 14, 10, '{"es":"x","en":"x"}', 'v', 'cancelled')`, [dp.id]);
@@ -185,7 +185,7 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
       await k.query('commit'); return { e, id }; } catch (x) { await k.query('rollback'); throw x; } finally { k.release(); } };
     const trasRenovar = async (x) => { await PEV.renovacionConsultadaEvt(x.id); return q1(`select status as s, (select count(*)::int from offsession_charges where kind = 'patrocinio_evento' and ref_id = $1) as cobros, (select count(*)::int from event_sponsorships n where n.renewed_from = $1::bigint) as nuevos from event_sponsorships where id = $1::bigint`, [x.id]); };
     const PE1 = await persona('PagaEvt'), DS = await persona('SolaEvt'), PE2 = await persona('OtraPagaEvt'), pm1 = await pmDe(PE1), pm2 = await pmDe(PE2);
-    const BE = await negocio([DU]), BS = await negocio([DS]), V1 = await patEvento(BE, PE2, pm2), V2 = await patEvento(BE, PE1, pm1), V3 = await patEvento(BS, PE2, pm2);
+    const BE = await negocio([DU, PE2]), BS = await negocio([DS]), V1 = await patEvento(BE, PE2, pm2), V2 = await patEvento(BE, PE1, pm1), V3 = await patEvento(BS, PE2, pm2);
     await borrar(PE1); await borrar(DS);
     let ve = await trasRenovar(V1); ok(ve.s === 'terminado' && ve.cobros === 1 && ve.nuevos === 1, `evento: con las dos partes el patrocinio se renueva (${JSON.stringify(ve)})`);
     ve = await trasRenovar(V2); ok(ve.s === 'terminado' && !ve.cobros && !ve.nuevos, 'evento: si se va quien paga, termina sin cobrar');

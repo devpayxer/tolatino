@@ -4,6 +4,7 @@
    Cómo llegar · Cancelar · Quitarlo · Buscar otra tienda; al recogerlo, «¿Cómo te fue?» con reseña verificada.
    P-2 · Un encargo con fecha (x.encargo; con él, pagado y caja son false) dice sus estados con su fecha, lo personalizado y qué vuelve al cancelar. Se mira
    ANTES que «se paga en la caja». */
+import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { dineroAlCancelar, notaAlSoltar } from "@/lib/devolucion-cancelar";
 import { fotoFondo } from "@tolatino/ui";
@@ -16,7 +17,6 @@ import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago
 import { useVerificacion } from "../../pago/Verificacion";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +31,7 @@ const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dos
 export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null, franja = null }: { franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
-  useEffect(() => { if (x.bajo && x.st === "pending") verAviso("bajo"); }, [x.bajo, x.st]);
+  useEffect(() => { if (x.bajo && x.st === "pending") verAlerta("bajo"); }, [x.bajo, x.st]);
   // S-62 · Al cancelar un plan se manda lo que esta pantalla dice que se pierde. Si ahora cuesta más, la hoja sigue abierta, enseña el costo de ahora y pregunta otra vez.
   const [avisoCx, setAvisoCx] = useState<string | null>(null), [releyendo, releer] = useTransition();
   const hacer = async (que: "cancelar" | "quitar" | "otraTalla", ok: string) => {
@@ -108,15 +108,16 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
   const fD = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }) : "—");
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo pago otra vez (la misma clave del plan y la cuota).
   const V = useVerificacion(es, pago?.modo, pago?.pk);
-  // S-48 · Se paga la cuota que se ve (su número y su monto), nunca «la que siga». Mientras se vuelve a leer el plan no se puede tocar otra vez.
+  // S-48 · Se paga la cuota que se ve (su número y su monto), nunca «la que siga». Mientras se vuelve a leer el plan no se puede tocar otra vez.  // Seguridad · S-65
   const pagar = async () => {
+    const cuota = P?.siguiente ? { seq: P.siguiente.seq, monto: P.siguiente.monto } : null;
     if (releyendo) return;
     if (!tarjeta || ocupado || !P?.siguiente) { setHojaT(true); return; }
     setOcupado(true); setError(null);
-    const r = await pagarPlan(x.numero, tarjeta.pm, { seq: P.siguiente.seq, monto: P.siguiente.monto }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await pagarPlan(x.numero, tarjeta.pm, cuota).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(r.listo ? E2("Terminaste de pagar: pasa a recogerlo", "Fully paid: come pick it up") : "bajo" in r && r.bajo ? E2(`Listo: pagaste ${dinero(r.monto)}, menos de lo que viste`, `Done: you paid ${dinero(r.monto)}, less than you saw`) : E2(`Listo: pagaste ${dinero(r.monto)}`, `Done: you paid ${dinero(r.monto)}`)); setTimeout(() => setFlash(null), 3200); releer(() => refrescar(router)); }
-    else if (!V.pide(r, () => { void pagar(); })) { setError(es ? r.msg.es : r.msg.en); if (("ya" in r && r.ya) || ("cambio" in r && r.cambio)) { releer(() => refrescar(router)); verAviso(); } }
+    if (r.ok) { setFlash(r.ya ? E2(`Ese pago de ${dinero(r.monto)} ya estaba hecho: no se cobró otra vez`, `That ${dinero(r.monto)} payment was already made: you were not charged again`) : r.listo ? E2("Terminaste de pagar: pasa a recogerlo", "Fully paid: come pick it up") : "bajo" in r && r.bajo ? E2(`Listo: pagaste ${dinero(r.monto)}, menos de lo que viste`, `Done: you paid ${dinero(r.monto)}, less than you saw`) : E2(`Listo: pagaste ${dinero(r.monto)}`, `Done: you paid ${dinero(r.monto)}`)); setTimeout(() => setFlash(null), 3200); releer(() => refrescar(router)); }
+    else if (!V.pide(r, () => { void pagar(); })) { setError(es ? r.msg.es : r.msg.en); if (("ya" in r && r.ya) || ("cambio" in r && r.cambio)) { releer(() => refrescar(router)); verAlerta(); } }
   };
   if (P) {
     if (x.st === "pending") H.pending = ["clock", "bg-action/10", "var(--tl-action)", E2("PLAN ENVIADO", "PLAN SENT"), `${E2("Esperando a ", "Waiting for ")}${x.bname}`, E2(`Confirman que lo tienen. Se retuvo el abono de ${dinero(P.abono)}; se cobra al confirmar.`, `They confirm stock. The ${dinero(P.abono)} down payment is held; charged on confirmation.`)];
@@ -201,7 +202,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
         {x.bajo && x.st === "pending" && <div role="status" data-bajo className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`El precio bajó desde que lo viste: el total quedó en ${dinero(x.tot)}.`, `The price went down since you saw it: the total is now ${dinero(x.tot)}.`)}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Apartado · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>

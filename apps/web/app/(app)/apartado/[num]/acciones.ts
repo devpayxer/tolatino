@@ -22,7 +22,7 @@ export async function apartadoAccion(numero: string, que: "cancelar" | "quitar" 
 
 /* Layaway: pagar la cuota que la pantalla enseña (visto: su número y su monto) con la tarjeta elegida (la persona está en la app; se cobra en el acto). ya: esa
    cuota ya estaba pagada; cambio: no era ese monto. En los dos no se cobró nada. */
-export async function pagarPlan(numero: string, pm: string, visto: CuotaVista | null): Promise<{ ok: true; monto: number; listo: boolean; bajo?: true } | { ok: false; msg: Bi; ya?: true; cambio?: true }> {
+export async function pagarPlan(numero: string, pm: string, visto: CuotaVista | null): Promise<{ ok: true; monto: number; listo: boolean; bajo?: true; ya?: true } | { ok: false; msg: Bi; ya?: true; cambio?: true }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };

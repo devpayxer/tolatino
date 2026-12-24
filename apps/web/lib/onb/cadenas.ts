@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 8a3af386c24ffec7ee79021b185296d5c8a91721d7bcb7dc2d4256bfc1ebe6ac
+// fuente: sha256 de datos.ts = 2e6b5273b3decaecd0409398891e2c9efce6eb1289fb28ac542a0b77e4d20abb
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -219,8 +219,10 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Catering y eventos", "Catering and events"),
     E2("Aceptar reservaciones", "Take reservations"),
     E2("Te piden mesa en la app y tú confirmas.", "People request a table and you confirm."),
-    E2("Costo del delivery", "Delivery fee"),
-    E2("0 = delivery gratis", "0 = free delivery"),
+    E2("COSTO DEL DELIVERY", "DELIVERY FEE"),
+    E2("Gratis", "Free"),
+    E2("Te pagan en efectivo al entregar", "Cash on delivery"),
+    E2("Si no, la entrega se enciende cuando conectes tu cuenta y cobres con tarjeta.", "If not, delivery turns on once you connect your account and take cards."),
     E2("Tu menú", "Your menu"),
     E2("los restaurantes", "restaurants"),
     E2("La bandera · arroz, habichuelas y carne", "La bandera · rice, beans and meat"),
@@ -330,8 +332,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("ADEMÁS DE LA TIENDA", "BESIDES THE STORE"),
     E2("Para recoger: lo preparo y lo recogen", "Pickup: I pack it, they pick it up"),
     E2("Entrega a domicilio", "Home delivery"),
-    E2("Costo de la entrega", "Delivery fee"),
-    E2("0 = entrega gratis", "0 = free delivery"),
+    E2("COSTO DE LA ENTREGA", "DELIVERY FEE"),
     E2("Pedido mínimo", "Order minimum"),
     E2("0 = sin mínimo", "0 = no minimum"),
     E2("Aceptas EBT / SNAP", "You take EBT / SNAP"),

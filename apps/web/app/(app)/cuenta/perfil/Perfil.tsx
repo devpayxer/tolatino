@@ -5,7 +5,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { perfilDe } from "@/lib/perfil";
 import { perfilFoto, perfilGuardar, perfilVerificar } from "../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
@@ -34,7 +34,7 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
   const foto = async (fl: File | undefined) => {
     if (!fl) return;
     setBusy(true);
-    const up = await subirFoto(fl).catch(() => null);
+    const up = await subirFoto(fotoDe("profile", fl)).catch(() => null);
     const r = up?.ok && up.id ? await perfilFoto(up.id).catch(() => null) : null;
     setBusy(false);
     if (r?.ok) { ui.toast(E2("Foto lista.", "Photo updated.")); refrescar(router); } else ui.toast(up?.mensaje ? (es ? up.mensaje.es : up.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
@@ -48,7 +48,7 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
     if (r?.ok) { if (r.enlacePrueba) setPrueba(r.enlacePrueba); ui.toast(E2(`Listo: revisa ${p.email}.`, `Done: check ${p.email}.`)); return; }
     ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   };
-  const quitarFoto = async () => { const r = await perfilFoto(null).catch(() => null); if (r?.ok) { ui.toast(E2("Quitaste tu foto.", "Photo removed.")); refrescar(router); } };
+  const quitarFoto = async () => { const r = await perfilFoto(null).catch(() => null); if (r?.ok) { ui.toast(E2("Quitaste tu foto.", "Photo removed.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const B: Bloque[] = [];
   if (p.quitada) B.push({ type: "note", tone: "danger", ic: "warning", s: E2(`To'Latino quitó tu foto: ${p.quitada}. Puedes subir otra.`, `To'Latino removed your photo: ${p.quitada}. You can upload another one.`) });
   B.push({ type: "rows", rows: [{ ph: p.foto, ini: yo.ini, t: short || E2("Tu nombre", "Your name"), s: `${E2("ASÍ TE VEN LOS NEGOCIOS Y LOS VECINOS", "HOW BUSINESSES AND NEIGHBORS SEE YOU")}${f.nick ? ` · "${f.nick.toUpperCase()}"` : ""}`,

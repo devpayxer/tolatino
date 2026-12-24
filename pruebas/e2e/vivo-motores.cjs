@@ -5,6 +5,8 @@
 //   · Cancelar el plan con el negocio ido: la visita pagada que no se dio vuelve entera, una vez; hecha, en curso, en disputa o con el negocio vivo, no.
 //   · La renta que nadie recogió de un negocio que se fue se cancela sin cobrar; la recogida sigue hasta devolverse.
 //   · El precio de una solicitud y la urgencia: puedeEmpezarNuevo.
+//   · Subida 2: lo que nadie aceptó se cancela en cada motor (negocio suspendido, dueño que se va, persona que borra su cuenta), suelta lo retenido y lo que ocupaba, y avisa
+//     una vez a la otra parte sin decir por qué. Y lo aceptado de un negocio que se fue, cancelado tarde, devuelve todo; con el negocio vivo, la regla de siempre.
 // Todo en UNA transacción que se deshace (el interruptor también): no deja nada. Uso: node pruebas/e2e/vivo-motores.cjs
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), { randomUUID, randomBytes } = require('crypto');
@@ -67,11 +69,35 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(dice(r, parte, 'cliente') && a.o === d.o && a.p === d.p && vivas.size === v, `${m} · crear, ${que}: «no» con su texto, nada guardado, cobrado ni retenido`, { r, a, d, sueltas: vivas.size - v }); } };
     const aceptarSeNiega = async (m, b, num, aceptar, para = 'negocio') => { const antes = await opDe(num); for (const [que, parte, pon] of FALTA) { const v = vivas.size; await pon(b, true); let r; try { r = await aceptar(); } catch (e) { r = { ok: false, error: String(e.message) }; } await pon(b, false); const d = await opDe(num);
       ok(dice(r, parte, para) && d.st === antes.st && !d.si && d.pago === antes.pago && vivas.size === v, `${m} · aceptar, ${que}: «no» con su texto y sigue sin aceptar ni cobrar`, { r, antes, d }); } };
-    const motor = async (m, b, crear, aceptar, cancelar) => {
+    const PC = L('partes-cierre'), DELATA = /fraud|suspen|cerr|clos|borr|delet|congel|frozen|motivo|reason/i;
+    // Lo que una operación ocupa y se tiene que soltar al cancelarla.
+    const ocupa = async (b, id) => (await v1(`select ((select count(*) from party_days where operation_id = $1::bigint and removed_at is null) + (select count(*) from run_seats where operation_id = $1::bigint and status in ('held', 'confirmed'))
+        + (select count(*) from operations where id = $1::bigint and door_code is not null) + (select count(*) from change_proposals where operation_id = $1::bigint and status = 'open'))::int as n, (select coalesce(sum(seats_booked), 0)::int from class_groups where business_id = $2) as cupos`, [id, b]));
+    const loCierra = async (m, b, crear) => { await q(`update operations set status = 'cancelled' where business_id = $1 and confirmed_at is null and status in ('pending', 'change_proposed')`, [b]); // lo que ya esperaba de antes, fuera de la cuenta
+      for (const [que, parte, pon] of FALTA) {
+      const c0 = (await ocupa(b, 0)).cupos, r = await crear(), o0 = r.ok ? await opDe(r.numero) : null;
+      if (!o0) { ok(false, `${m} · cierre, ${que}: nace otra`, r); continue; } if (o0.st !== 'pending') { ok(false, `${m} · cierre, ${que}: nace esperando`, o0); continue; }
+      const n0 = avisados.length; await pon(b, true); await PC.cerrarLoNoAceptado(parte === 'persona' ? { persona: yo } : { negocio: b }); const o = await opDe(r.numero), z = await ocupa(b, o.id);
+      const av = avisados.slice(n0).filter((a) => /cierre/.test(a.tpl)), con = await v1(`select cancelled_by as por, cancel_reason as razon from operations where id = $1::bigint`, [o.id]);
+      ok(o.st === 'cancelled' && !['held', 'pending', 'captured'].includes(o.pago) && con.por === 'system' && z.n === 0 && z.cupos === c0, `${m} · nadie la aceptó y ${que}: se cancela y suelta todo (pago: ${o.pago ?? 'no hubo'})`, { o, con, z, c0 });
+      ok(av.length === 1 && (parte === 'persona' ? av[0].b === b && /^biz_/.test(av[0].tpl) : av[0].u === yo && /^(cierre_cliente|sal_cierre)$/.test(av[0].tpl)) && !DELATA.test(JSON.stringify(av[0].v ?? {})), `${m} · y la otra parte recibe un aviso, sin el porqué (${av[0]?.tpl})`, av);
+      const n1 = avisados.length; await PC.cerrarLoNoAceptado(parte === 'persona' ? { persona: yo } : { negocio: b }); ok(avisados.slice(n1).every((a) => !/cierre/.test(a.tpl)), `${m} · otra vez: nada`); await pon(b, false);
+      ok((await opDe(r.numero)).st === 'cancelled', `${m} · si vuelve, lo cancelado no revive`);
+    } };
+    // Tarde para la regla de cada motor: la cita ya casi, la fiesta y el viaje hoy, la noche pasada la hora, el curso empezado.
+    const tarde = (id) => q(`update operations set scheduled_at = now() + interval '1 minute', details = details || jsonb_build_object('cut', -99999, 'starts_on', '2020-01-01') where id = $1::bigint`, [id]);
+    const vuelto = async (id) => v1(`select p.amount_cents::int as monto, (case when p.status = 'released' then p.amount_cents else p.refunded_cents end)::int as vuelve from payments p where p.operation_id = $1::bigint order by p.id desc limit 1`, [id]);
+    const depositos = async (m, b, crear, aceptar, cancelar) => { for (const ido of [true, false]) {
+      const r = await crear(); if (!r.ok) { ok(false, `${m} · depósito: nace`, r); return; } let o = await opDe(r.numero); if (o.st === 'pending') await aceptar(r.numero); o = await opDe(r.numero); if (!o.pago) { await cancelar(r.numero); return; }
+      await tarde(o.id); if (ido) await estado(b, 'suspended'); const x = await cancelar(r.numero), d = await vuelto(o.id); if (ido) await estado(b, 'active');
+      ok(x.ok && d.monto > 0 && (ido || m === 'apartado pagado' ? d.vuelve === d.monto : d.vuelve < d.monto), `${m} · cancelar tarde ${ido ? 'con el negocio ido: vuelve todo' : 'con el negocio vivo: la regla de siempre'} (${d.vuelve} de ${d.monto})`, { x, d });
+    } };
+    const motor = async (m, b, crear, aceptar, cancelar, otra = crear) => {
       await crearSeNiega(m, b, crear);
-      const r = await crear(); ok(r.ok, `${m} · con las dos partes nace`, r); if (!r.ok) return null;
+      const r = await crear(); ok(r.ok, `${m} · con las dos partes nace`, r); if (!r.ok) return null; const espera = (await opDe(r.numero)).st === 'pending';
       if (aceptar && (await opDe(r.numero)).st === 'pending') { await aceptarSeNiega(m, b, r.numero, () => aceptar(r.numero)); const a = await aceptar(r.numero); ok(a.ok && (await opDe(r.numero)).si, `${m} · y se acepta`, a); }
-      if (cancelar) { await estado(b, 'suspended'); await borrar(DU, true); const x = await cancelar(r.numero), o = await opDe(r.numero); ok(x.ok && o.st === 'cancelled' && !['held', 'pending'].includes(o.pago), `${m} · lo aceptado se cancela aunque el negocio se haya ido (pago: ${o.pago ?? 'no hubo'})`, { x, o }); await borrar(DU, false); await estado(b, 'active'); }
+      if (cancelar) { await estado(b, 'suspended'); await borrar(DU, true); const x = await cancelar(r.numero), o = await opDe(r.numero); ok(x.ok && o.st === 'cancelled' && !['held', 'pending'].includes(o.pago), `${m} · lo aceptado se cancela aunque el negocio se haya ido (pago: ${o.pago ?? 'no hubo'})`, { x, o }); await borrar(DU, false); await estado(b, 'active'); await depositos(m, b, otra, aceptar, cancelar); }
+      if (espera) await loCierra(m, b, otra);
       return r.numero;
     };
     const intenta = async (dias, ms, f) => { let r = null; for (const d of dias) for (const m of ms) { r = await f(d, m); if (r.ok || r.tarjeta || !(r.hora || r.fecha || r.salida || r.grupo)) return r; } return r; };
@@ -83,7 +109,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const b = await negocio('NEG-HOGAR', '{svc}');
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const fecha = async () => (await PL.opcionesPlan(b, it))?.dias[0]?.fechas[0] ?? mas(9);
-      const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id() }, E);
+      const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id(), visto: { total: 14900 } }, E);
       const num = await motor('plan mensual', b, crear, null, null);
       const sub = () => v1(`select s.id::text, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
       const citas = async (st = 'confirmed') => (await q(`select (scheduled_at at time zone 'America/New_York')::date::text as d from operations where kind = 'appointment' and details->>'plan' = $1 and status = $2 order by scheduled_at`, [num, st])).rows.map((x) => x.d);
@@ -126,7 +152,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const pagado = async (cobra = true) => {
         const b = await negocio('NEG-HOGAR', '{svc}');
         const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id() }, E); if (!r.ok) throw new Error(r.msg.es);
+        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
         const num = r.numero, sub = () => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
         await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = $1`, [num, mas(5)]);
         await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date, updated_at = now() from operations o where o.id = s.operation_id and o.number = $1`, [num, mas(5), hoy]);
@@ -202,7 +228,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ['hogar', 'hermanos-diaz-multiservicios', 'visita', (s) => intenta(DI, HORAS, (i, m) => VI.enviarVisita(yo, 'hermanos-diaz-multiservicios', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, acceso: 'casa', pm: PM, clave: id() }, E)), ...cita],
       ['salud', 'centro-medico-quisqueya', 'cons', (s) => intenta(DI, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id() }, E)), ...cita],
       ['profesionales', 'bufete-almonte', 'cons', (s) => intenta(DI, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id() }, E)), ...cita],
-      ['fiestas', 'salon-imperial', 'fijo', (s) => intenta(DI.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, pm: PM, clave: id() }, E, null)), (b) => (x) => FI.responderFecha(b, x, 'confirmar', DU), () => (x) => FI.fiestaCliente(yo, x, 'cancelar')],
+      ['fiestas', 'salon-imperial', 'fijo', (s) => intenta(DI.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, pm: PM, clave: id() }, E, null)), (b) => (x) => FI.responderFecha(b, x, 'confirmar', DU), () => (x) => FI.fiestaCliente(yo, x, 'cancelar', 0)],
       ['transporte', 'van-express-nyc', 'priv', (s) => intenta(DI.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: PM, clave: id() }, E)), (b) => (x) => VJ.responderViaje(b, x, 'confirmar', DU), () => (x) => VJ.viajeCliente(yo, x, 'cancelar')],
       ['noche', 'la-terraza-night', 'mesa', (s) => intenta(DI.slice(0, 6), [540, 570, 600, 630], (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, pm: PM, clave: id() }, E)), (b) => (x) => NO.responderMesa(b, x, 'confirmar', DU), () => (x) => NO.nocheCliente(yo, x, 'cancelar'), '{"pax": 6, "tables": 4}'],
       ['educación', 'ingles-para-todos', 'curso', async (s) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', pm: PM, clave: id() }, E, null), (b) => (x) => IN.responderInsc(b, x, 'confirmar', DU), () => (x) => IN.inscCliente(yo, x, 'cancelar', { cents: 0, baja: false })],
@@ -238,7 +264,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       await q(`insert into restaurant_tables (business_id, name, seats, area) values ($1, '1', 4, 'salon'), ($1, '2', 4, 'salon'), ($1, '3', 4, 'salon')`, [b]).catch(() => undefined);
       const mesa = async () => { for (const i of [2, 3, 4]) for (const h of [720, 780, 1080, 1140]) { const s = await RS.rsvRetener(yo, b, i, h, 2, ''); if (s.ok) return s.hold; if (!/hora|ocup/i.test(s.msg.es)) return Promise.reject(new Error(s.msg.es)); } throw new Error('sin mesa'); };
       let hold = null; try { hold = await mesa(); } catch (e) { ok(false, `mesa · se guarda una hora (${e.message})`); }
-      if (hold) await motor('mesa', b, () => RS.rsvEnviar(yo, hold, {}, E), (x) => RS.rsvPaso(b, x, 'confirmar', DU), (x) => RS.rsvCliente(yo, x, 'cancelar'));
+      if (hold) await motor('mesa', b, () => RS.rsvEnviar(yo, hold, {}, E), (x) => RS.rsvPaso(b, x, 'confirmar', DU), (x) => RS.rsvCliente(yo, x, 'cancelar'), async () => RS.rsvEnviar(yo, await mesa(), {}, E));
 
       const EP = L('evento-privado'), EC = L('evento-privado-comun'), menu = [{ k: 'buffet', es: 'Buffet', en: 'Buffet', des: 'Arroz', desEn: 'Rice', cents: 2600 }];
       await q(`insert into private_event_settings select (jsonb_populate_record(s, jsonb_build_object('business_id', $1::text, 'city_id', 'hzl', 'menus', $2::jsonb))).* from private_event_settings s where s.business_id = 'sabor-dominicano'`, [b, JSON.stringify(menu)]);
@@ -269,6 +295,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const S = L('solicitudes'), h = await negocio('NEG-HOGAR', '{svc}'); await q(`insert into trade_settings (business_id, h24) values ($1, true) on conflict (business_id) do update set h24 = true`, [h]);
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, sell, status) values ($1, 'svc', '{"es":"Urgencia","en":"Emergency"}', 9000, 'emer', true, 'live') returning id::text`, [h])).id;
       const sol = async (pre, modo, form) => { const x = await v1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, home_id) values ($1 || nextval('service_request_seq'), $2, $3, 'hzl', 'NEG-HOGAR', 'hogar', $4::jsonb, now() + interval '20 minutes', $5) returning id::text, number`, [pre, modo, yo, JSON.stringify(form), casa]); await q(`insert into request_targets (request_id, business_id, item_id) values ($1::bigint, $2, $3::bigint)`, [x.id, h, it]); return x.number; };
+      { const n = await sol('P-', 'pre', { nota: 'Se va' }); await borrar(yo, true); await PC.cerrarLoNoAceptado({ persona: yo }); await borrar(yo, false); const z = await v1(`select r.status as st, t.status as t from service_requests r join request_targets t on t.request_id = r.id where r.number = $1`, [n]); ok(z.st === 'cancelled' && z.t === 'cancelled', 'solicitud de precio · quien la pidió borra su cuenta: se cancela y el negocio deja de verla', z); }
       const em = await sol('E-', 'em', { ek: 'agua', nota: '', acceso: null, casa: { dir: '100 W Broad St', tenure: 'dueno' } });
       const rr = async (x) => (await v1(`select r.status as st, r.accepted_business_id as neg, t.status as t from service_requests r join request_targets t on t.request_id = r.id where r.number = $1`, [x]));
       for (const [que, parte, pon] of FALTA) { await pon(h, true); const a = await S.aceptarEm(h, em, DU, E).catch((e) => ({ ok: false, error: e.message })); await pon(h, false); const z = await rr(em); ok(dice(a, parte, 'negocio') && z.st === 'sent' && !z.neg, `urgencia · tomarla, ${que}: «no» con su texto y sigue libre`, { a, z }); }

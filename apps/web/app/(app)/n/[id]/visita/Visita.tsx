@@ -4,6 +4,7 @@
    (cómo se cobra, «Guárdame las piezas viejas», depósito). Hogar: 1 Tu casa (¿dónde es?, qué pasa, fotos) → 2 Franja de
    llegada de 2 h + ¿vas a estar en casa? → 3 Revisa y envía (permiso del landlord si alquilas). En el teléfono un paso a la
    vez; en escritorio, todo en una página con la columna de pago. Las horas y el precio los decide el servidor. */
+import { verAviso } from "@/lib/ver-aviso";
 import { esGratis, totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -11,16 +12,18 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { HorasVisita } from "@/lib/visitas";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
-import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName, zipMalo } from "../Oficios";
+import { AvisoServicio, HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName, zipMalo } from "../Oficios";
 import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, precioL as tarifaL, puedeNoSaber, rangoCot, seDescuenta, unidadDe } from "@/lib/oficios-texto";
+import { conVisitaCot } from "@/lib/solicitudes-comun";
+import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, precioL as tarifaL, puedeNoSaber, rangoCot, gratisSiL, seDescuenta, siNoDe, unidadDe, unidadNota, type Unidad } from "@/lib/oficios-texto";
+import { nombresElegidos } from "@/lib/opciones-svc";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { LugarCarro, claveLugar, textoLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
@@ -31,7 +34,7 @@ type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" |
 const { Icon, Button, Chip, StepHeader, DateStrip, TimeSlots, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-import { usd as dinero } from "@/lib/dinero-comun";
+import { usd as dinero, leerEntero, numeroDe, tecleo } from "@/lib/dinero-comun";
 const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
@@ -40,9 +43,12 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
+/* Un ejemplo de cantidad por unidad, para el campo de «¿cuánto mide?». */
+const EJ: Partial<Record<Unidad, number>> = { pie2: 500, pie: 100, cuarto: 2, cuadro: 20, yarda: 5, punto: 6 };
+
 export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null, pide = null, dom = false, dirs = [], trLugares = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null; n?: number | null }; es: boolean;
-  pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean } | null; warr?: string | null;
+  pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean; visita?: number | null } | null; warr?: string | null;
   dom?: boolean; dirs?: DirGuardada[]; // Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro»
   trLugares?: { origen: string; destino: string; millas: number | null } | null; // C-2b · con un traslado (pre tr): los dos lugares de la solicitud, sin editar; no se manda lugar
   pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil: todo como siempre)
@@ -50,7 +56,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const v = useOficio(op, es, yo)!;
-  const s = op.servicios.find((x) => x.id === svcId)!, a = s.a ?? {}, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
+  const visitaCot = pre?.visita ?? null; // H-2 · con un presupuesto de Hogar se reserva la visita, a lo que se comparó
+  const s = conVisitaCot(op.servicios.find((x) => x.id === svcId)!, visitaCot), a = s.a ?? {}, auto = op.rubro === "auto", nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const tamId = useId(), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasVisita | null>(null), [cargando, setCargando] = useState(true);
   const [luces, setLuces] = useState<string[]>([]), [area, setArea] = useState<string | null>(null), [nota, setNota] = useState(pre?.nota ?? ""), [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false);
   const [resp, setResp] = useState<string[]>([]), [seguro, setSeguro] = useState<boolean | null>(null), [zSel, setZSel] = useState<number | null>(inicial.z);
@@ -58,7 +65,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const [lugar, setLugar] = useState<EntradaLugar | null>(null), [zona, setZona] = useState<ZonaLugar | null>(null);
-  const clave = useRef(uuid()), fileRef = useRef<HTMLInputElement>(null);
+  const llave = useLlave("cita", op.negocio.id, es, yo), clave = llave.clave; // Seguridad · S-65
+  const fileRef = useRef<HTMLInputElement>(null);
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. Con el vehículo «no se pide», el vehículo guardado no cuenta para el precio:
   // si el precio va por tamaño, se elige aquí y se manda z (el servidor calcula con lo mismo que ve la persona).
@@ -66,11 +74,14 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const vehU = auto && vehM === "no" ? null : v.veh;
   // Cierre de Auto (CT) · Un servicio por goma, sensor o eje pide cuántas (4 en llantas y sensores, 1 en ejes; con garantía, 1 y sin selector). El servidor valida y cobra.
   // Hogar H-1a · Por medida (pie², cuartos, salidas) y por hora también se pide; con garantía, pre-estimado o presupuesto no: esa cantidad la pone el negocio.
-  const uni0 = unidadDe(s), libre = puedeNoSaber(uni0), uni = warr || (pre && libre) ? null : unidadDe(s), tope = uni ? TOPE_UNIDAD[uni] : 1, minU = minimoUnidad(s), mide = porMedida(uni);
+  const uni0 = unidadDe(s), libre = puedeNoSaber(uni0), uni = warr || (pre && libre) ? null : unidadDe(s), tope = uni ? TOPE_UNIDAD[uni] : 1, minU = minimoUnidad(s), mide = porMedida(uni), notaU = unidadNota(uni, es);
   const [cantE, setCant] = useState(() => (uni && !mide ? Math.max(minU, Math.min(tope, inicial.n ?? cantidadInicial(uni))) : 1));
   // La medida se escribe; «No la sé» la deja sin decir y el total es el mínimo del servicio.
   const [midT, setMidT] = useState(mide && inicial.n ? String(inicial.n) : ""), [sinMid, setSinMid] = useState(false), midId = useId();
-  const midN = /^\d{1,5}$/.test(midT) ? Number(midT) : 0, okMide = !mide || sinMid || (midN >= 1 && midN <= tope), cant = mide ? (sinMid || !okMide ? 1 : midN) : cantE;
+  const midN = numeroDe(midT, leerEntero, 0) || 0, okMide = !mide || sinMid || (midN >= 1 && midN <= tope), cant = mide ? (sinMid || !okMide ? 1 : midN) : cantE;
+  // H-2 · Si al revisar el precio el negocio ya cobra por otra unidad, lo escrito se borra: 500 pie² no son 500 yardas.
+  const uniAntes = useRef(uni0);
+  useEffect(() => { if (uniAntes.current === uni0) return; uniAntes.current = uni0; setMidT(""); setSinMid(false); }, [uni0]);
   // C-2b · La medida de las llantas (solo en un servicio por llanta): precargada con la del vehículo; «No la sé» la deja vacía y el precio no cambia. El servidor la normaliza y decide si vale.
   const [medidaT, setMedidaT] = useState<string | null>(null), [noSe, setNoSe] = useState(false), medidaId = useId();
   const pideMedida = uni === "goma", medida = medidaT ?? (vehM === "no" ? null : v.veh?.tire) ?? "";
@@ -107,10 +118,11 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const okVeh = vehM === "no" || (vehM === "opt" && !dato) || (!!dato && !!cp?.ok), okTam = !a.sz || szI != null, okFoto = fotosM !== "req" || fotos.length > 0, zonaOk = !!lugar && zona?.k === claveLugar(lugar) && zona.e === "ok", okLugar = !dom || !!pre?.lugar || zonaOk, ok0 = !sinTotal && !muyGrande && okMide && okVeh && okTam && okFoto && okLugar;
   const pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no", verPlaca = !!P && P.ask.vin !== "no" && !!(vehU?.placa || vehU?.vin);
   // 23 dic · Con una cotización de este servicio, el precio que se dice es el cotizado, no el «desde» del catálogo. Una visita o un diagnóstico para verlo cuesta lo suyo.
-  const extrasC = al.reduce((m, x) => m + x.p, 0), cot = pre && !seDescuenta(s.k) ? rangoCot(pre.lo + extrasC, pre.hi + extrasC) : null;
+  const extrasC = al.reduce((m, x) => m + x.p, 0), cot = pre && visitaCot == null && !seDescuenta(s.k) ? rangoCot(pre.lo + extrasC, pre.hi + extrasC) : null;
+  const siNo = warr || sinTotal ? 0 : siNoDe(s, baseC); // 24 dic · «gratis si lo arreglan»: lo que paga si no aprueba nada
   // CZ · Lo que sale gratis se dice «Gratis»: nunca «$0», ni «Desde $0» (22 dic, revisión de Hogar).
   const gratis = !cot && s.k !== "cotiza" && !sinTotal && total === 0, totalV = sinTotal ? E2("No disponible", "Not available") : cot ? cot : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
-  const precioL = sinTotal ? E2("No disponible", "Not available") : cot && pre ? rangoCot(pre.lo, pre.hi) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${total ? dinero(total) : E2("Gratis", "Free")}`;
+  const precioL = sinTotal ? E2("No disponible", "Not available") : cot && pre ? rangoCot(pre.lo, pre.hi) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis && visitaCot == null ? E2("Desde ", "From ") : ""}${total ? dinero(total) : E2("Gratis", "Free")}`;
   const ymd = H?.dias[i]?.ymd ?? op.hoy, dowN = new Date(`${ymd}T12:00:00Z`).getUTCDay(), diaL = `${DL(es)[dowN]} ${Number(ymd.slice(8))}`;
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
   const hora = auto && !dom; // a domicilio la cita es una franja de 2 h (como Hogar), no una hora
@@ -123,7 +135,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); return; }
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("appointment", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const extraT = al.reduce((m, x) => m + x.p, 0), unitL = uni && cant > 0 ? dinero(Math.round((total - extraT) / cant)) : "";
@@ -141,9 +153,11 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirVisita(op.negocio.id, { ...q, n: mide ? (sinMid ? null : cant) : q.n, vistoGratis: !warr && esGratis(s), visto: { total, dep }, ...(pideMedida ? { medida: noSe ? null : medida.trim() || null } : {}), i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom && pre?.mode !== "tr" ? { lugar } : {}),
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
+    const r = await pedirVisita(op.negocio.id, { ...q, n: mide ? (sinMid ? null : cant) : q.n, vistoGratis: !warr && esGratis(s), vistoSiNo: siNo, visto: { total, dep, u: uni0, o: nombresElegidos(ol.map((x) => ({ g: x.g.t, o: x.o!.n })), al) }, ...(pideMedida ? { medida: noSe ? null : medida.trim() || null } : {}), i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom && pre?.mode !== "tr" ? { lugar } : {}),
       ...(P ? { resp: resp.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/cita/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
@@ -171,7 +185,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       <div className="min-w-0 flex-1">
         <div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(s.name)}</div>
         {(ol.length > 0 || al.length > 0) && <div className="mt-[3px] text-[12px] font-medium leading-[1.4] text-ink/60">{[...ol.map((x) => nm(x.o!.n)), ...al.map((x) => nm(x.n))].join(" · ")}</div>}
-        <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${warr ? (auto ? E2("Garantía · sin cargo", "Warranty · no charge") : E2("Sin cargo", "No charge")) : libre ? tarifaL(s, es) : precioL}${dep ? ` · ${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(dep)}` : ""}`.toUpperCase()}</div>
+        <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${warr ? (auto ? E2("Garantía · sin cargo", "Warranty · no charge") : E2("Sin cargo", "No charge")) : libre ? tarifaL({ ...s, cents: unitC }, es) : precioL}${dep ? ` · ${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(dep)}` : ""}`.toUpperCase()}</div>
       </div>
       <button type="button" onClick={volver} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</button>
     </div>
@@ -200,10 +214,11 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
         <div>
           <div className="flex items-center justify-between gap-2.5"><label htmlFor={midId} className={K}>{cantidadPregunta(uni!, es)}</label>
             <Chip variant={sinMid ? "selected" : "filter"} onClick={() => setSinMid(!sinMid)}>{E2("No sé la medida", "I don't know")}</Chip></div>
-          <input id={midId} data-mide value={sinMid ? "" : midT} disabled={sinMid} onChange={(e) => setMidT(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder={`${E2("Ej.: ", "E.g. ")}${uni === "pie2" ? 500 : uni === "cuarto" ? 2 : 10}`} inputMode="numeric" autoComplete="off"
+          <input id={midId} data-mide value={sinMid ? "" : midT} disabled={sinMid} onChange={(e) => setMidT(tecleo(e.target.value).slice(0, 8))} placeholder={`${E2("Ej.: ", "E.g. ")}${EJ[uni!] ?? 10}`} inputMode="numeric" autoComplete="off"
             className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[14px] font-semibold tabular-nums outline-none disabled:bg-ink/[.04]" />
           <div data-cant-total className="mt-1.5 text-pretty text-[12px] font-semibold leading-[1.45] text-ink/60">{muyGrande ? E2("Para un trabajo de ese tamaño, pide un presupuesto.", "For a job that size, request a quote.") : sinMid ? E2(`Desde ${dinero(baseC)}. El negocio mide cuando llega.`, `From ${dinero(baseC)}. The business measures when they arrive.`)
             : midN && okMide ? `${midN.toLocaleString("en-US")} × ${dinero(unitC)}${conMin ? ` = ${dinero(unitC * midN)} · ${E2("mínimo del negocio", "business minimum")}: ${dinero(baseC)}` : ` = ${dinero(baseC)}`}` : midN > tope ? falta : cobroMinimo(s) ? E2(`Mínimo del negocio: ${dinero(cobroMinimo(s))}`, `Business minimum: ${dinero(cobroMinimo(s))}`) : E2("Un aproximado basta.", "An estimate is enough.")}</div>
+          {notaU && <div data-nota-unidad className="mt-1 text-pretty text-[11.5px] font-medium leading-[1.45] text-ink/60">{notaU.larga}</div>}
           <div className="mt-1 text-pretty text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2("Es un estimado: lo final se aprueba en tu casa.", "This is an estimate: you approve the final price at your home.")}</div>
         </div>
       )}
@@ -245,6 +260,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
           </div></div>
       )}
       {P && <PreguntasServicio es={es} pide={P} resp={resp} setResp={setResp} seguro={seguro} setSeguro={setSeguro} />}
+      {/* H-2 · Hogar: el aviso del trabajo (Auto lo lleva dentro de sus preguntas). */}
+      {!auto && pide?.aviso && <AvisoServicio es={es} aviso={pide.aviso} />}
     </div>
   );
   // Auto C1 · A domicilio: dónde está el carro (guardadas primero, luego buscar una nueva); sin cuenta se mira y al elegir se manda a entrar.
@@ -295,6 +312,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     : [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : gratis ? E2("No se cobra nada.", "Nothing is charged.") : zipM ? zipM.t : E2("$0. No se cobra nada.", "$0. Nothing is charged.")],
       [E2("Al llegar", "On arrival"), desdeK ? E2("Revisa o mide y te manda el precio completo; tú decides.", "They check or measure and send the full price; you decide.") : E2("El precio cerrado, el publicado.", "The fixed price, as posted.")],
       [E2("Al terminar", "When done"), E2("Revisas el trabajo y se cobra lo final.", "You check the work and the final amount is charged.")]];
+  if (siNo) como[como.length - 1]![1] = `${gratisSiL(auto, siNo, E2)} ${como[como.length - 1]![1]}`;
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{auto ? E2("TU CITA", "YOUR BOOKING") : E2("TU VISITA", "YOUR VISIT")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{op.negocio.nombre}</div></div>
@@ -304,7 +322,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const rest = Math.max(0, total - dep);
   const pay = {
     screenLabel: "Booking · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), sub: ol.map((x) => `${nm(x.g.t)}: ${nm(x.o!.n).toLowerCase()}`).join(" · ") || undefined, value: precioL }, ...al.map((x) => ({ label: nm(x.n), value: dinero(x.p) }))],
-    totalLabel: cot ? E2("Según tu cotización", "Per your quote") : uni && libre && !(mide && (sinMid || !midN)) ? E2("Total estimado", "Estimated total") : desdeK && !gratis ? E2("Desde", "From") : E2("Total del servicio", "Service total"), total: totalV, howLabel: E2("CÓMO SE COBRA", "HOW YOU PAY"),
+    totalLabel: cot ? E2("Según tu cotización", "Per your quote") : visitaCot != null ? E2("Costo de la visita", "Visit cost") : uni && libre && !(mide && (sinMid || !midN)) ? E2("Total estimado", "Estimated total") : desdeK && !gratis ? E2("Desde", "From") : E2("Total del servicio", "Service total"), total: totalV, howLabel: E2("CÓMO SE COBRA", "HOW YOU PAY"),
     bar: dep > 0 && rest > 0 ? { a: dep, b: rest } : null,
     rows: como.map(([label, sub], k) => ({ label, sub, value: gratis && k !== 1 ? E2("Gratis", "Free") : k === 0 ? dinero(dep) : k === 2 && !desdeK && !cot ? dinero(rest) : "—", dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
     card: necesitaTarjeta ? { screenLabel: "Booking · método de pago", kind: (yo && tarjeta ? "brand" : "none") as "brand" | "none", brand: tarjeta ? marcaB(tarjeta.marca) : "", label: yo && tarjeta ? tarjetaL(tarjeta) : !yo ? E2("Tu tarjeta", "Your card") : sinGuardadas ? E2("Agregar tarjeta", "Add a card") : E2("Elegir tarjeta", "Choose a card"),
@@ -330,9 +348,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       {toggle(sms, setSms, E2("Recordatorio", "Reminder"), E2("Te recordamos la cita en Avisos.", "We remind you of the booking in Alerts."))}
     </div>
   );
-  // Auto C1 · A domicilio: un mensaje del servidor (fuera de la zona, etc.) llega a la vista aunque la barra fija lo tape.
-  useEffect(() => { if (error && dom) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-pieza="error-envio"]')].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" })); }, [error, dom]);
-  const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const antes = op.pol.auto ? null : <PlazoAntes negocio={op.negocio.id} i={i} m={hSel} quien={op.negocio.nombre} resp={op.pol.resp} es={es} />;
   const enviarL = op.pol.auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
@@ -382,6 +398,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       <HojaVehiculo v={v} vin={pideVin} />
       <HojaCasa v={v} />
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${dinero(dep)}${E2(". ", " deposit. ")}${op.pol.auto ? E2("Se cobra al confirmar.", "Charged on confirmation.") : E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}

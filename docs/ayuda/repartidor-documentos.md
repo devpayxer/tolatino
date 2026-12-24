@@ -8,7 +8,7 @@ necesitan: a ellos los invita su negocio.
 - **Los tres documentos:** tu **licencia de conducir**, el **seguro del vehículo** y el **registro del vehículo**. Cada uno tiene su fecha de
   vencimiento y tiene que estar **aprobado y vigente** para que recibas ofertas.
 - **Quién los revisa:** una persona del equipo de To'Latino, nunca una regla automática ni el mismo dueño del papel. El archivo se guarda privado y
-  solo lo ve esa persona del equipo (con un enlace que dura 5 minutos). Nunca va en un aviso ni en un correo.
+  solo lo ven tú y quienes del equipo de To'Latino tienen permiso para revisar repartidores en tu ciudad (con un enlace que dura 5 minutos). Nunca va en un aviso ni en un correo.
 - **Cómo se ve cada papel en Documentos:**
   - **En revisión:** ya lo tenemos y una persona lo está mirando.
   - **Aprobado:** vale hasta la fecha que dice. Si faltan 30 días o menos, marca **Por vencer** y te avisamos.
@@ -23,9 +23,11 @@ necesitan: a ellos los invita su negocio.
   y recibes ofertas. Mira «Ser repartidor independiente».
 
 ## Cómo se usa
-1. Abre **Perfil › Documentos**. Arriba, si algo falta, ves una nota: «Falta tu licencia de conducir aprobada y vigente», «Tu seguro no está al día:
-   súbelo para volver a recibir», «Falta el registro del vehículo aprobado y vigente» o «Falta tu verificación de antecedentes».
-2. Para **subir o cambiar un papel**, toca su fila y **Subir uno nuevo**: elige o toma la foto (JPG, PNG o WebP) o un PDF de hasta 10 MB, escribe la
+1. Abre **Perfil › Documentos**. Mientras no estés activo ves tus cinco pasos; después, la lista de tus papeles. Si tu cuenta está en pausa,
+   arriba ves qué falta: «Falta tu licencia de conducir aprobada y vigente», «Tu seguro no está al día: súbelo para volver a recibir», «Falta
+   el registro del vehículo aprobado y vigente» o «Falta tu verificación de antecedentes».
+2. Para **subir o cambiar un papel**, toca su fila: si aún no lo subiste se abre la subida; si ya está, toca **Subir uno nuevo** (o
+   **Reemplazar**, si está en revisión o le faltan más de 30 días). En la subida, elige o toma la foto (JPG, PNG o WebP) o un PDF de hasta 10 MB, escribe la
    fecha de vencimiento que dice el documento (año-mes-día, una fecha que todavía no pasó) y toca **Subir documento**. Pasa a **En revisión** y te
    avisamos del resultado. **Ver mi documento** abre un enlace que dura 5 minutos y solo sirve en tu cuenta. Toma la foto con buena luz, sin reflejos y
    con el documento completo (las dos caras o todas las páginas).
@@ -37,27 +39,27 @@ necesitan: a ellos los invita su negocio.
 | Un documento está por vencer | A los **30, 7 y 1 día** te llega un aviso con la fecha. Sube el nuevo antes de que venza. |
 | Un documento venció | Te avisamos el mismo día. Tu estado pasa a **En pausa** y no recibes ofertas hasta que el nuevo esté aprobado. |
 | Subes un documento nuevo del mismo tipo | El anterior queda reemplazado cuando aprueban el nuevo. Mientras tanto sigue valiendo el anterior si no ha vencido. |
-| Te rechazan un documento | Ves el motivo en la fila. Sube otro y vuelve a revisarse. |
+| Te rechazan un documento | Ves el motivo en la fila. El archivo que no se aprobó ya no se abre desde tu cuenta. Sube otro y vuelve a revisarse. |
 | El documento ya venció al subirlo | No se acepta: «Ese documento ya venció. Sube el vigente.» |
 | La verificación de antecedentes necesita revisión | La revisa una persona del equipo de Confianza. Mientras tanto dice **En revisión**. |
 | El resultado de antecedentes te puede perjudicar | Antes de decidir te mandamos un aviso previo con el reporte y un plazo (de fábrica, 7 días hábiles) para disputarlo. Solo después se manda el aviso final y se decide. |
 | Tu verificación está por renovarse | A los **30 y 7 días** antes de su fecha te llega un aviso (app, SMS) y, en **Perfil › Documentos › Antecedentes**, ves cuántos días faltan y **Renovar ahora**. Pides la nueva con un aviso y un consentimiento nuevos; la que tienes sigue valiendo hasta su fecha. Si ya pediste la nueva, no te volvemos a avisar. |
 | Se vence la verificación | Dice **Vencida**, te avisamos, pasas a **En pausa** y tienes que dar un consentimiento nuevo para renovarla (**Pedir una nueva**). |
-| Documentos aprobados, pero sin cuenta de pagos | No eres **Activo** todavía: Documentos dice «Conecta tu cuenta de pagos.» Conéctala en Perfil › Cobros. |
-| Un documento queda reemplazado, rechazado o vencido, o cierras la cuenta | El archivo se borra del almacenamiento a los 90 días; queda solo el tipo y la fecha. |
+| Documentos aprobados, pero sin cuenta de pagos | No eres **Activo** todavía: Documentos dice «Falta conectar tu cuenta de pagos.» Conéctala en el paso 5 o en Perfil › Cobros. |
+| Un documento queda reemplazado, rechazado o vencido, o cierras la cuenta | El archivo se borra del almacenamiento a los 90 días; si cierras la cuenta, los 90 días cuentan desde que queda borrada del todo (30 días después de pedirlo), y lo que estaba en revisión se borra en ese momento. Queda solo el tipo y la fecha. |
 
 ## Preguntas frecuentes
 **¿Dónde subo mi licencia?** En Perfil › Documentos, toca la licencia y **Subir documento**: una persona del equipo la recibe y la revisa.
 
 **¿Los repartidores de un negocio necesitan estos papeles?** No. Solo quien reparte como independiente de To'Latino.
 
-**¿Quién ve mi licencia?** Solo una persona del equipo de To'Latino con permiso para revisar repartidores, en su ciudad. No se manda por avisos ni
+**¿Quién ve mi licencia?** Tú y quienes del equipo de To'Latino tienen permiso para revisar repartidores en tu ciudad. No se manda por avisos ni
 correos y no se publica.
 
 **¿To'Latino ve mi historial?** To'Latino ve el estado de la verificación (**Al día**, **En revisión**…). Lo que dice el reporte lo ve solo quien lo
 decide en el equipo de Confianza y a ti se te manda tu copia si hay una decisión en tu contra.
 
-**¿Por qué estoy «En pausa»?** Porque un documento venció o dejó de valer. Documentos te dice cuál. Al aprobarse el nuevo, vuelves a **Activo** solo.
+**¿Por qué estoy «En pausa»?** Porque un documento venció o dejó de valer, o tu verificación de antecedentes venció o se canceló. Documentos te dice qué falta. Cuando vuelve a estar en regla, pasas a **Activo** solo.
 
 **¿Puedo ver el motivo de un rechazo?** Sí, está en la fila del documento.
 
@@ -73,10 +75,9 @@ de antecedentes y 5. cuenta de pagos. **Empezar** pide tu nombre en la app (de 2
 también marca, modelo, año desde 1980, color y placa; la placa no la ve quien recibe). Guardar el vehículo crea tu perfil; mirar la lista no crea nada.
 - **Antecedentes:** primero se lee el **aviso**, que sale solo en su pantalla; después, en otra pantalla, tocas **Autorizo y seguir** (queda con la versión del
   aviso y la fecha) y te llevamos a la página del servicio. La verificación se pide con tus documentos aprobados y tu cuenta de pagos lista: si no, la
-  pantalla lo dice («Primero necesitamos tus documentos aprobados.»).
-- **Cuenta de pagos:** **Conectar con Stripe** te lleva a su página; To'Latino no ve tu banco ni tu SSN. **Impuestos** (en Perfil) explica qué recibes y qué te toca.
-- **Unirme a un negocio** (con el código que te dio) sigue ahí, con **ahora no** en el alta. Si el interruptor de tu ciudad está apagado, no ves nada de esto y
-  el servidor no deja subir papeles: «Esto todavía no está disponible en tu ciudad.»
+  pantalla lo dice («Antes necesitamos tus tres documentos aprobados y tu cuenta de pagos lista.»).
+- **Cuenta de pagos:** **Conectar con Stripe** te lleva a su página; To'Latino nunca ve tu SSN y de tu banco solo guarda los últimos 4 dígitos. **Impuestos** (en Perfil) explica qué recibes y qué te toca.
+- **Unirme a un negocio** (con el código que te dio) sigue ahí, con **ahora no** en el alta. Si el interruptor de tu ciudad está apagado, esto solo lo sigues viendo si ya subiste algún papel; y con él apagado el servidor no deja subir papeles: «Esto todavía no está disponible en tu ciudad.»
 
 ## English
 
@@ -85,8 +86,8 @@ To'Latino asks for three documents and a background check from anyone who delive
 their business invites them.
 - **The three documents:** your **driver's license**, **vehicle insurance** and **vehicle registration**. Each has an expiration date and has to be
   **approved and valid** for you to receive offers.
-- **Who reviews them:** a person on the To'Latino team, never an automatic rule or the owner of the paper. The file is stored privately and only that
-  team member sees it (with a link that lasts 5 minutes). It never goes in a notice or an email.
+- **Who reviews them:** a person on the To'Latino team, never an automatic rule or the owner of the paper. The file is stored privately and only you and
+  To'Latino team members with permission to review drivers in your city can see it (with a link that lasts 5 minutes). It never goes in a notice or an email.
 - **How each paper shows in Documents:**
   - **In review:** we have it and a person is looking at it.
   - **Approved:** valid until the date shown. With 30 days or less left it says **Expiring** and we let you know.
@@ -101,10 +102,11 @@ their business invites them.
   becomes **Active** and you receive offers. See "Being an independent driver".
 
 ### How to use it
-1. Open **Profile › Documents**. At the top, if something is missing, you see a note: "Your driver's license is missing, not approved or expired",
-   "Your insurance is not up to date: upload it to receive orders again", "Your vehicle registration is missing, not approved or expired" or "Your
-   background check is missing".
-2. To **upload or change a paper**, tap its row and **Upload a new one**: choose or take the photo (JPG, PNG or WebP) or a PDF up to 10 MB, type the
+1. Open **Profile › Documents**. Until you are active you see your five steps; after that, the list of your papers. If your account is paused,
+   the top says what is missing: "Your driver's license is missing, not approved or expired", "Your insurance is not up to date: upload it to
+   receive orders again", "Your vehicle registration is missing, not approved or expired" or "Your background check is missing".
+2. To **upload or change a paper**, tap its row: if you have not uploaded it yet the upload opens; otherwise tap **Upload a new one** (or
+   **Replace**, if it is in review or has more than 30 days left). In the upload, choose or take the photo (JPG, PNG or WebP) or a PDF up to 10 MB, type the
    expiration date printed on the document (year-month-day, a date that has not passed yet) and tap **Upload document**. It goes to **In review** and we let
    you know the result. **See my document** opens a link that lasts 5 minutes and only works in your account. Take the photo in good light, without glare and
    with the whole document (both sides or every page).
@@ -116,25 +118,25 @@ their business invites them.
 | A document is about to expire | At **30, 7 and 1 day** you get a notice with the date. Upload the new one before it expires. |
 | A document expired | We tell you the same day. Your status becomes **Paused** and you receive no offers until the new one is approved. |
 | You upload a new document of the same type | The old one is replaced when the new one is approved. Meanwhile the old one keeps counting if it has not expired. |
-| A document is rejected | You see the reason in the row. Upload another and it is reviewed again. |
+| A document is rejected | You see the reason in the row. The file that was not approved can no longer be opened from your account. Upload another and it is reviewed again. |
 | The document was already expired when uploaded | It is not accepted: "That document is already expired. Upload the current one." |
 | The background check needs review | A person on the Trust team reviews it. Meanwhile it says **In review**. |
 | The background result could count against you | Before deciding we send you a pre-adverse notice with the report and a period (by default 7 business days) to dispute it. Only then is the final notice sent and a decision made. |
 | Your check is about to renew | **30 and 7 days** before its date you get a notice (app, SMS) and, in **Profile › Documents › Background check**, you see how many days are left and **Renew now**. You request the new one with a new notice and consent; the one you have keeps counting until its date. If you already requested the new one, we do not warn you again. |
 | The check expires | It says **Expired**, we let you know, you become **Paused** and you give a new consent to renew it (**Request a new one**). |
-| Documents approved, but no payout account | You are not **Active** yet: Documents says "Connect your payout account." Connect it in Profile › Payouts. |
-| A document is replaced, rejected or expired, or you close the account | The file is deleted from storage after 90 days; only the type and date remain. |
+| Documents approved, but no payout account | You are not **Active** yet: Documents says "Your payout account still needs to be connected." Connect it in step 5 or in Profile › Payouts. |
+| A document is replaced, rejected or expired, or you close the account | The file is deleted from storage after 90 days; if you close the account, the 90 days count from when it is fully deleted (30 days after you ask), and anything still in review is deleted at that point. Only the type and date remain. |
 
 ### FAQ
 **Where do I upload my license?** In Profile › Documents, tap the license and **Upload document**: a team member receives and reviews it.
 
 **Do a business's drivers need these papers?** No. Only people who deliver as independents for To'Latino.
 
-**Who sees my license?** Only a To'Latino team member with permission to review drivers, in their city. It is not sent in notices or emails and it is not published.
+**Who sees my license?** You and To'Latino team members with permission to review drivers in your city. It is not sent in notices or emails and it is not published.
 
 **Does To'Latino see my record?** To'Latino sees the status of the check (**Up to date**, **In review**…). What the report says is seen only by whoever decides it on the Trust team, and you are sent your copy if there is a decision against you.
 
-**Why am I "Paused"?** Because a document expired or stopped being valid. Documents tells you which one. When the new one is approved you go back to **Active** by itself.
+**Why am I "Paused"?** Because a document expired or stopped being valid, or your background check expired or was canceled. Documents tells you what is missing. When it is in order again you go back to **Active** by itself.
 
 **Can I see why a document was rejected?** Yes, it is in the document's row.
 
@@ -151,7 +153,6 @@ engine, also make, model, year from 1980, color and plate; the plate is not show
 looking at the list creates nothing.
 - **Background check:** first you read the **notice**, which appears alone on its own screen; then, on another screen, you tap **I authorize and continue** (it is
   saved with the notice version and the date) and we take you to the service's page. The check is requested with your documents approved and your payout
-  account ready: if not, the screen says so ("First we need your documents approved.").
-- **Payout account:** **Connect with Stripe** takes you to its page; To'Latino sees neither your bank nor your SSN. **Taxes** (in Profile) explains what you receive and what is up to you.
-- **Join a business** (with the code you were given) is still there, as **Not now** in the sign-up. If your city's switch is off, you see none of this and the
-  server does not accept papers: "This is not available in your city yet."
+  account ready: if not, the screen says so ("First we need your three documents approved and your payout account ready.").
+- **Payout account:** **Connect with Stripe** takes you to its page; To'Latino never sees your SSN and keeps only the last 4 digits of your bank. **Taxes** (in Profile) explains what you receive and what is up to you.
+- **Join a business** (with the code you were given) is still there, as **Not now** in the sign-up. If your city's switch is off, you only keep seeing this if you already uploaded a paper; and while it is off the server does not accept papers: "This is not available in your city yet."

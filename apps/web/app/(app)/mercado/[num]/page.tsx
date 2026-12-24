@@ -10,6 +10,7 @@ import { MercadoEstado } from "./MercadoEstado";
 import { vistaMayoreo } from "@/lib/mayoreo";
 import { MayoreoEstado } from "./MayoreoEstado";
 import { db } from "@/lib/db";
+import { cierreTarde, guardaDelCliente, tardeDelCliente } from "@/lib/pedido-tarde";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
@@ -29,7 +30,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const may = await vistaMayoreo(num, { userId: u.id });
   if (may) {
     const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [may.negocio.id])).rows[0]!.tz;
-    return <MayoreoEstado v={may} es={lang === "es"} tz={tz} />;
+    // S-89 · Pasó su hora (o el mayorista propuso otra), y cómo quedó si se cerró por eso.
+    const vivo = ["aceptado", "armando", "listo"].includes(may.estado), [tarde, cierre] = await Promise.all([vivo ? tardeDelCliente(u.id, num) : null, may.estado === "cancelado" ? cierreTarde({ usuario: u.id }, num) : null]);
+    const guarda = may.estado === "listo" && may.modo !== "delivery" ? await guardaDelCliente(u.id, num) : null;
+    return <MayoreoEstado guarda={guarda} v={may} es={lang === "es"} tz={tz} tarde={tarde} cierre={cierre?.cliente ?? null} />;
   }
   const v = await vistaMercado(num, { userId: u.id });
   if (!v) notFound();

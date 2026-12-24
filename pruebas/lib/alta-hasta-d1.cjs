@@ -1,5 +1,16 @@
 // 22 dic (CA-7a) · Publica tu negocio por la pantalla hasta D1 (lo que vende), para una categoría. La usan las pruebas de los catálogos cargados.
+/* 24 dic · Un oficio de Hogar a domicilio no se publica sin su punto base en el mapa (H-3), y las tablas de direcciones están vacías en una base recién sembrada: la dirección que
+   escriben estas pruebas («412 N Wyoming St») se pone aquí, una vez, y se quita al terminar. */
+let puesta = false;
+function direccionDePrueba() {
+  if (puesta) return; puesta = true;
+  const { sql } = require('./negocio-nuevo.cjs'), quita = `delete from geo_points where source = 'prueba' and hash = 'alta-hogar-412'`;
+  sql(quita);
+  sql(`insert into geo_points (num, num_i, street, norm, state, zip, place, source, hash, geom) values ('412', 412, 'N Wyoming St', dir_abrev('N Wyoming St'), 'PA', '18201', 'Hazleton', 'prueba', 'alta-hogar-412', st_setsrid(st_point(-75.97531, 40.96208), 4326))`);
+  process.on('exit', () => { try { sql(quita); } catch (e) { console.error('dirección de prueba sin quitar:', e.message); } });
+}
 async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = [], { marca = true } = {}) {
+  if (cat === 'Hogar') direccionDePrueba();
   const seguir = () => p.getByText('Seguir', { exact: true }).last().click();
   await p.goto(B + '/publica'); await p.getByText('Publica tu negocio en 5 minutos').waitFor();
   await p.getByPlaceholder('(570) 555-0134').fill(tel); await p.getByText('Enviarme el código').click();

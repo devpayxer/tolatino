@@ -2,7 +2,6 @@
 /* P-3 · Ficha del mercado de agricultores: el próximo día, la temporada, los puestos con lo de «Esta semana» y la hoja para apartar. No cobra nada:
    se paga en el puesto, y SNAP y vales solo informan. El servidor decide qué hay y si se puede (lib/puestos.ts). Las tarjetas y la hoja son las de
    Mercados (./Mercado.tsx). */
-import { uuid } from "@/lib/uuid";
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -14,6 +13,8 @@ import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
 import { puestoApartar } from "../../puesto/acciones";
+import { useLlave } from "../../llave/useLlave"; // Seguridad · S-65
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "Chip" | "QtyStepper";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -109,8 +110,8 @@ function Hoja({ m, p, es, sesion, onClose }: { m: MercadoPuestos; p: PuestoPubli
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), router = useRouter();
   const d = p.proximo!;
   const [q, setQ] = useState<Record<string, number>>({}), [nota, setNota] = useState(""), [aviso, setAviso] = useState<string | null>(null), [busy, setBusy] = useState(false), [precios, setPrecios] = useState<Record<string, number>>({});
-  const clave = useRef<string>("");
-  if (!clave.current) clave.current = uuid();
+  // Seguridad · S-65 · La llave la da el servidor; si cambió lo que se aparta desde el último envío, otra.
+  const mandado = useRef<string | null>(null), llave = useLlave("puesto", p.id, es, sesion, () => { mandado.current = null; });
   const precio = (x: ProductoPuesto) => precios[x.id] ?? x.cents;
   const lineas = p.semana.filter((x) => (q[x.id] ?? 0) > 0), total = lineas.reduce((a, x) => a + precio(x) * q[x.id]!, 0), aprox = lineas.some(aproximado);
   const poner = (x: ProductoPuesto, n: number) => setQ((s) => ({ ...s, [x.id]: Math.max(0, Math.min(Math.min(CANT_MAX, x.quedan ?? CANT_MAX), n)) }));
@@ -118,7 +119,13 @@ function Hoja({ m, p, es, sesion, onClose }: { m: MercadoPuestos; p: PuestoPubli
   const apartar = async () => {
     if (!sesion) { entrar(); return; }
     setBusy(true); setAviso(null);
-    const r = await puestoApartar({ puesto: p.id, fecha: d.fecha, clave: clave.current, nota, lineas: lineas.map((x) => ({ producto: x.id, q: q[x.id]!, visto: precio(x) })) }).catch(() => null);
+    const lleva = { fecha: d.fecha, nota, lineas: lineas.map((x) => ({ producto: x.id, q: q[x.id]!, visto: precio(x) })) }, firma = JSON.stringify(lleva);
+    let falta = await llave.lista();
+    if (!falta && mandado.current !== null && mandado.current !== firma) falta = await llave.otra();
+    if (falta) { setAviso(nm(falta)); setBusy(false); return; }
+    mandado.current = firma;
+    const r = await puestoApartar({ puesto: p.id, clave: llave.clave.current, ...lleva }).catch(() => null);
+    if (r && !(await llave.contesto(r, r.ok ? `/puesto/apartado/${r.numero}` : null))) { setBusy(false); return; }
     if (r?.ok) { router.push(`/puesto/apartado/${r.numero}`); return; }
     setBusy(false);
     if (!r) { setAviso(E2("No se pudo apartar. Revisa tu conexión.", "Could not reserve. Check your connection.")); return; }
@@ -153,12 +160,14 @@ function Hoja({ m, p, es, sesion, onClose }: { m: MercadoPuestos; p: PuestoPubli
             {E2(`La app no cobra nada. Puedes apartar y cancelar hasta el ${d.corte.es}. El puesto confirma antes de que abra el mercado.`, `The app charges nothing. You can reserve and cancel until ${d.corte.en}. The stall confirms before the market opens.`)}
           </div>
         </div>
-        {aviso && <div role="alert" className="mx-4 mb-2 rounded-[13px] bg-ink px-3.5 py-[11px] text-[12.5px] font-bold text-white">{aviso}</div>}
+        {aviso && <div role="alert" ref={verAviso} className="mx-4 mb-2 rounded-[13px] bg-ink px-3.5 py-[11px] text-[12.5px] font-bold text-white">{aviso}</div>}
+        {!lineas.length && <div data-te-falta="" className="flex-none px-4 pb-2 text-center text-[12px] font-bold text-pro-ink">{E2("Falta: elige qué apartar", "Still needed: pick what to reserve")}</div>}
         <div className="flex flex-none items-center gap-3 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
           <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{aprox ? E2("APROXIMADO", "APPROXIMATE") : "TOTAL"}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{usd(total)}</div></div>
           <div className="flex min-w-0 flex-1"><Button block icon="bag" disabled={!lineas.length || busy} onClick={apartar}>{sesion ? E2("Apartar", "Reserve") : E2("Entra para apartar", "Sign in to reserve")}</Button></div>
         </div>
       </div>
+      {llave.hoja}
     </div>
   );
 }

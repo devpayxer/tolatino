@@ -4,6 +4,7 @@ import { registroDelCaso, type RegistroEquipo } from "./reportar";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { tapar } from "./compa/tapar";
+import { anotarLectura, lecturasDe, type Lectura } from "./lecturas-equipo";
 import { db, tx } from "./db";
 import { telefonoBonito } from "./panel";
 import { NUM_TK, avisarCaso, horario, prometido } from "./soporte";
@@ -46,7 +47,7 @@ const SUYO_N = (E2: E2T) => E2("Este caso es de un negocio tuyo (eres su dueño 
 /* ── Lista (Abiertos · Míos · Escalados · Resueltos) ── */
 export type TabSop = "open" | "mine" | "esc" | "res";
 export type FilaSop = {
-  num: string; tema: Tema; status: string; priority: string; escalado: string | null; quien: string; negocio: string | null; titulo: string;
+  num: string; tema: Tema; status: string; priority: string; escalado: string | null; quien: string; negocio: string | null; // S-73 · la fila dice tema y número; el texto, al abrir el caso
   at: string; due: string; equipo: boolean; vencido: boolean; asignado: string | null; mio: boolean; r: number;
   suyo: boolean;   // 30 nov («Fusión 0260: lo que queda», (2)) · el caso es de su persona o de un negocio suyo: sale con el candado
 };
@@ -56,7 +57,6 @@ export async function listaSoporte(s: Staff, f: { tab: TabSop; q?: string; alta?
   const L = (await qAcceso<Omit<FilaSop, "suyo"> & { id: string; cuentas: string[]; negocios: string[] }>({ equipo: s.id }, 
     `select /* pantalla */ c.id::text, c.number as num, c.topic as tema, c.status, c.priority, c.escalated_to as escalado,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino') as quien, b.name as negocio,
-            coalesce((select left(m.body, 100) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo,
             ${ISO("c.created_at")} as at, ${ISO("c.sla_due_at")} as due, soporte_toca_equipo(c.status) as equipo,
             soporte_toca_equipo(c.status) and c.sla_due_at < now() as vencido, a.first_name as asignado, coalesce(c.assigned_staff_id = $2, false) as mio,
             case when soporte_toca_equipo(c.status) then extract(epoch from now() - coalesce(q.opened_at, c.created_at)) / greatest(extract(epoch from c.sla_due_at - coalesce(q.opened_at, c.created_at)), 60) else 0 end::float8 as r,
@@ -104,25 +104,28 @@ export async function kpisSoporte(s: Staff) {
 /* ── La ficha ── */
 export type MsjEquipo = { id: string; sender: "user" | "staff" | "system"; body: string | null; oculto: boolean; motivoOculto: string | null; foto: string | null; internal: boolean; sys_key: string | null; vars: Record<string, string> | null; at: string; quien: string | null; macro: string | null };
 export type CasoEquipo = {
+  alergia: import("./alergia-pedido").Peticion | null; // C-6 · la petición de alergia del pedido ligado
   id: string; num: string; tema: Tema; status: string; priority: string; origin: string; escalado: string | null; at: string; due: string; equipo: boolean; vencido: boolean;
   ciudad: string;   // 7g · la ciudad del caso (los interruptores del copiloto por ciudad)
   asignado: { id: string; nombre: string } | null; mio: boolean; primeraRespuesta: string | null; resuelto: { por: string | null; at: string | null }; csat: string | null;
   persona: { id: string; nombre: string; tel: string; ciudad: string | null; lang: string; desde: string; casos: number; estado: string };
   negocio: { id: string; name: string } | null; device: string | null; version: string | null; summary: string | null;
   op: { num: string; kind: string; status: string; total: number; biz: string } | null; ayuda: { num: string; status: string; opnum: string } | null;
-  pago: { id: string; status: string; amount: number; devuelto: number; tarjeta: string | null } | null;
+  pago: { id: string; status: string; amount: number; devuelto: number; tarjeta: string | null; disputa: boolean; banco: number; queda: number } | null;
   tope: number | null; devueltoCaso: number; puedeDevolver: boolean; suya: boolean; suyoNeg: boolean;
   suyoP: boolean; suyoN: boolean;   // 30 nov («Fusión 0260: lo que queda», (2)) · de su persona o de un negocio suyo (las partes de abrirAjeno): sin ninguna acción
   devoluciones: { monto: number; quien: string | null; rol: string | null; status: string; at: string }[];
   unidoA: string | null; unidos: string[]; enlazado: string | null; msjs: MsjEquipo[]; historial: { quien: string | null; action: string; before: unknown; after: unknown; reason: string | null; at: string }[];
   macros: Macro[]; horas: number;
+  tapado: boolean;   // S-73 · resuelto y sin motivo vigente: en msjs va solo la última respuesta del equipo
+  lecturas: Lectura[];   // S-55 · quién del equipo abrió este caso (staff_reads)
   registro: RegistroEquipo;   // 8f · «Reportar un problema»: el registro técnico y de dónde salió la captura (support_case_logs)
 };
 export type Macro = { key: string; title: Bi; body: Bi; topic: Tema | null; on: boolean; at: string; quien: string | null };
 
 export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo | null> {
   if (!puedeVer(s) || !NUM_TK.test(numero)) return null;
-  const c = (await db().query<Omit<CasoEquipo, "persona" | "op" | "ayuda" | "pago" | "msjs" | "historial" | "macros" | "tope" | "devoluciones" | "unidos" | "puedeDevolver" | "horas" | "asignado" | "suyoP" | "suyoN"> & {
+  const c = (await db().query<Omit<CasoEquipo, "persona" | "op" | "ayuda" | "pago" | "msjs" | "historial" | "macros" | "tope" | "devoluciones" | "unidos" | "puedeDevolver" | "horas" | "asignado" | "suyoP" | "suyoN" | "tapado"> & {
     cuentas: string[]; negocios: string[];
     aid: string | null; anom: string | null; uid: string; unom: string; utel: string; uciudad: string | null; ulang: string; udesde: string; ucasos: number; uest: string;
     opnum: string | null; opk: string | null; opst: string | null; optot: number | null; opbiz: string | null; opbid: string | null; hnum: string | null; hst: string | null; hop: string | null; bid: string | null; bname: string | null }>(
@@ -141,14 +144,21 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
        left join businesses b on b.id = c.business_id
       where c.number = $1 and ${CIUDAD("$2")} and not caso_reservado(c.id, $3::uuid)`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
-  const [M, P, R, H, mac, U, tope, hs] = await Promise.all([
+  await anotarLectura(s, "support_case", c.num, c.ciudad);
+  await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "support_thread", id: c.num, city: c.ciudad, por: `Soporte · ${c.num}` }); // S-73 · el rastro, antes de leer
+  // S-73 · Resuelto (o unido a otro): el resumen y cómo se resolvió; el hilo, con el motivo vigente de quien mira.
+  const tapado = ["resolved", "merged"].includes(c.status) && !(await (await import("./rastro-lectura")).motivoVigente(s.id, c.num));
+  const [lecturas, M, P, R, H, mac, U, tope, hs] = await Promise.all([
+    lecturasDe("support_case", c.num),
     qAcceso<MsjEquipo>({ equipo: s.id }, 
-      `select m.id::text, m.sender, case when m.purged_at is not null then '(Se borró: la cuenta se cerró hace más de 30 días.)' else m.body end as body, m.hidden_at is not null as oculto, m.hidden_reason as "motivoOculto",
+      `select m.id::text, m.sender, case when m.purged_at is not null and exists (select 1 from support_cases k join users u on u.id = k.user_id where k.id = m.case_id and u.status <> 'deleted') then '(Se borró: traía un dato que no se guarda.)' when m.purged_at is not null then '(Se borró: la cuenta se cerró hace más de 30 días.)' else m.body end as body, m.hidden_at is not null as oculto, m.hidden_reason as "motivoOculto",
               case when m.photo_media_id is not null then '/api/ayuda/foto/' || m.photo_media_id::text end as foto, m.internal, m.sys_key, m.vars, ${ISO("m.at")} as at,
               coalesce(st.first_name, us.first_name) as quien, m.macro_key as macro
-         from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id where m.case_id = $1 order by m.at, m.id`, [c.id]),
-    qAcceso<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>({ equipo: s.id }, 
-      `select p.id::text, p.status, p.amount_cents as amount,
+         from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id
+        where m.case_id = $1 and (not $2::boolean or m.id = (select x.id from support_messages x where x.case_id = $1 and x.sender = 'staff' and not x.internal and x.hidden_at is null order by x.at desc, x.id desc limit 1))
+        order by m.at, m.id`, [c.id, tapado]),
+    qAcceso<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null; disputa: boolean; banco: number; queda: number }>({ equipo: s.id }, 
+      `select p.id::text, p.status, p.amount_cents as amount, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco, cobro_tope_equipo(p.id) as queda,
               cobro_devuelto(p.id) as devuelto, p.card_brand as brand, p.card_last4 as l4
          from support_cases c join payments p on p.operation_id = c.operation_id and p.user_id = c.user_id
         where c.id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') order by (p.status <> 'refunded') desc, p.id desc limit 1`, [c.id]),
@@ -162,7 +172,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     db().query<{ t: number | null }>(`select soporte_tope_devolver($1) as t`, [s.role]),
     db().query<{ h: number }>(`select cfg_int('soporte_sla_h') as h`),
   ]);
-  const registro = c.origin === "reporte_app" ? await registroDelCaso(c.id) : null;
+  const registro = !tapado && c.origin === "reporte_app" ? await registroDelCaso(c.id) : null;
   const p = P.rows[0];
   const devueltoCaso = R.rows.filter((x) => x.status !== "failed").reduce((a, x) => a + x.monto, 0);
   // null = sin tope del rol (hasta lo cobrado); 0 = su rol no devuelve. Nunca se confunden.
@@ -173,26 +183,27 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   // 30 nov («Fusión 0260: lo que queda», (2)) · El caso entero: de su persona o de un negocio suyo, con las mismas partes que abrirAjeno (que lo exige en cada
   // acción): la pantalla no ofrece tomar, responder, resolver, pasar, ligar, unir, ocultar ni reabrir, y lo dice; si lo tenía asignado, «Soltar».
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...c.cuentas), esSuNegocio(db(), s.id, ...c.negocios)]);
+  // C-6 · La petición de alergia del pedido ligado (dato de salud): solo con el permiso y la ciudad que comprueba peticionDe, y nunca en un caso suyo.
+  const alergia = !tapado && c.opnum && c.opk === "order" && !suyoP && !suyoN ? await (await import("./alergia-pedido")).peticionDePedido(c.opnum, { equipo: s.id, cities: s.cities }) : null;
   return {
-    id: c.id, num: c.num, tema: c.tema, status: c.status, priority: c.priority, origin: c.origin, escalado: c.escalado, at: c.at, due: c.due, equipo: c.equipo, vencido: c.vencido, ciudad: c.ciudad,
+    alergia, id: c.id, num: c.num, tema: c.tema, status: c.status, priority: c.priority, origin: c.origin, escalado: c.escalado, at: c.at, due: c.due, equipo: c.equipo, vencido: c.vencido, ciudad: c.ciudad,
     asignado: c.aid ? { id: c.aid, nombre: c.anom ?? "Equipo" } : null, mio: c.mio, primeraRespuesta: c.primeraRespuesta, resuelto: c.resuelto, csat: c.csat,
     persona: { id: c.uid, nombre: c.unom, tel: telefonoBonito(c.utel), ciudad: c.uciudad, lang: c.ulang, desde: c.udesde, casos: c.ucasos, estado: c.uest },
     negocio: c.bid ? { id: c.bid, name: c.bname ?? "" } : null, device: c.device, version: c.version, summary: c.summary,
     op: c.opnum ? { num: c.opnum, kind: c.opk ?? "", status: c.opst ?? "", total: c.optot ?? 0, biz: c.opbiz ?? "" } : null,
     ayuda: c.hnum ? { num: c.hnum, status: c.hst ?? "", opnum: c.hop ?? "" } : null,
-    pago: p ? { id: p.id, status: p.status, amount: p.amount, devuelto: p.devuelto, tarjeta: p.brand && p.l4 ? `${p.brand.toUpperCase()} ·· ${p.l4}` : null } : null,
+    pago: p ? { id: p.id, status: p.status, amount: p.amount, devuelto: p.devuelto, disputa: p.disputa, banco: p.banco, queda: p.queda, tarjeta: p.brand && p.l4 ? `${p.brand.toUpperCase()} ·· ${p.l4}` : null } : null,
     // 30 nov (0258 · segunda revisión de Fable) · «suya»: el caso es de su propia persona; la pantalla no ofrece «Resolver y devolver» (resolverYDevolver lo exige).
     tope: t, devueltoCaso, puedeDevolver: puedeDevolverRol(s) && t !== 0 && !suyoNeg, suya: await esSuPersona(db(), s.id, c.uid), suyoNeg, suyoP, suyoN, devoluciones: R.rows,
-    unidoA: c.unidoA, unidos: U.rows.map((x) => x.num), enlazado: c.enlazado, msjs: M.rows, historial: H.rows, macros: mac, horas: hs.rows[0]?.h ?? 8, registro,
+    unidoA: c.unidoA, unidos: U.rows.map((x) => x.num), enlazado: c.enlazado, tapado, msjs: M.rows, historial: H.rows, lecturas, macros: mac, horas: hs.rows[0]?.h ?? 8, registro,
   };
 }
 
 /* Los casos de una persona o de un negocio (Usuarios 360° y Negocios 360° › Soporte). */
 export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }) {
   if (!puedeVer(s)) return [];
-  return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string; titulo: string }>({ equipo: s.id }, 
-    `select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at,
-            coalesce((select left(m.body, 80) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo
+  return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string }>({ equipo: s.id }, 
+    `select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at
        from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
       order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows;
 }
@@ -379,6 +390,8 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     `select r.id::text, r.status, r.amount_cents as amount, r.payment_id::text as pid, r.fail_reason as fail, r.created_at < now() - interval '30 seconds' as viejo,
             (select d.id::text from refunds d where d.idem_key = r.idem_key) as rf
        from support_refunds r join support_cases c on c.id = r.case_id where r.idem_key = $1 and c.number = $2 and r.staff_id = $3`, [idem, numero, s.id])).rows[0];
+  // Seguridad · S-65 · la misma llave con otro monto no es la misma devolución
+  if (fila && cents > 0 && fila.amount !== cents) { const o = (await import("./llave-servidor")).otroMonto(fila.amount); return no(E2(o.es, o.en)); }
   if (fila?.status === "done") return { ok: true, mensaje: "Ya se devolvió." };
   if (fila?.status === "failed") return no(fila.fail ?? "No se pudo devolver.");
   if (fila && !fila.viejo) return no("La devolución ya está en camino. Actualiza en un momento.");
@@ -389,6 +402,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0470 y 0471)
       const k = await abrir(c, s, numero);
+      { const cb = await (await import("./llave-servidor")).llaveCambiada(c, s.id, clave, "devolucion_caso", numero); if (cb) return E2(cb.es, cb.en); } // Seguridad · S-65
       if (typeof k === "string") return k;
       if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");
       // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un caso de su propio negocio (el que lo abrió desde su panel o el
@@ -503,7 +517,7 @@ export async function cerrarCasoDevuelto(c: PoolClient, idem: string, amt: numbe
 export async function pasarAFinanzas(s: Staff, numero: string, a: string, motivo: string): Promise<ResE> {
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
   if (a !== "finanzas" && a !== "admin") return no("Elige a quién se pasa.");
-  const m = limpio(motivo, 300);
+  const m = tapar(limpio(motivo, 300)).texto.slice(0, 300);
   if (m.length < 3) return no("Escribe el motivo.");
   return txAcceso({ equipo: s.id }, async (c) => {
     const k = await abrirAjeno(c, s, numero);
@@ -518,7 +532,7 @@ export async function pasarAFinanzas(s: Staff, numero: string, a: string, motivo
 /* Unir un duplicado a otro caso de la MISMA persona (y el mismo negocio). El duplicado queda «unido» con un enlace; nada se borra. */
 export async function unir(s: Staff, numero: string, destino: string, motivo: string): Promise<ResE> {
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
-  const m = limpio(motivo, 300), dst = limpio(destino, 20).toUpperCase();
+  const m = tapar(limpio(motivo, 300)).texto.slice(0, 300), dst = limpio(destino, 20).toUpperCase();
   if (m.length < 3) return no("Escribe el motivo.");
   if (!NUM_TK.test(dst) || dst === numero) return no("Escribe el número del otro caso (TK-…).");
   return txAcceso({ equipo: s.id }, async (c) => {
@@ -544,7 +558,7 @@ export async function unir(s: Staff, numero: string, destino: string, motivo: st
 /* Reabrir un caso resuelto (vuelve a la cola con plazo nuevo). */
 export async function reabrir(s: Staff, numero: string, motivo: string): Promise<ResE> {
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
-  const m = limpio(motivo, 300);
+  const m = tapar(limpio(motivo, 300)).texto.slice(0, 300);
   if (m.length < 3) return no("Escribe el motivo.");
   return txAcceso({ equipo: s.id }, async (c) => {
     const k = await abrirAjeno(c, s, numero);
@@ -556,11 +570,24 @@ export async function reabrir(s: Staff, numero: string, motivo: string): Promise
     return { ok: true, mensaje: "Reabierto. Volvió a la cola." };
   });
 }
+/* S-73 · Volver a leer un caso resuelto: con motivo, solo para quien lo da y durante 10 minutos (motivoVigente). El caso sigue resuelto. */
+export async function releer(s: Staff, numero: string, motivo: string): Promise<ResE> {
+  if (!puedeVer(s)) return no("Tu rol no ve Soporte.");
+  const m = limpio(motivo, 300);
+  if (m.length < 10) return no("Escribe por qué necesitas leerlo (al menos 10 letras).");
+  return txAcceso({ equipo: s.id }, async (c) => {
+    const k = await abrirAjeno(c, s, numero);
+    if (typeof k === "string") return no(k);
+    if (k.status !== "resolved" && k.status !== "merged") return no("Este caso está abierto: ya se lee.");
+    await audit(c, s, k, "soporte.releer", null, { minutos: 10 }, m);
+    return { ok: true, mensaje: "Puedes leerlo durante 10 minutos. Queda en la auditoría con tu motivo." };
+  });
+}
 /* Ligar el caso a una operación (#1234, C-…, B-…) o a una «Ayuda con …» (H-…) de la misma persona (o del mismo negocio). */
 export async function ligar(s: Staff, numero: string, ref: string, motivo: string): Promise<ResE> {
   if (!puedeEditar(s)) return no("Tu rol solo puede ver Soporte.");
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const r = limpio(ref, 24).replace(/^#/, "").toUpperCase(), m = limpio(motivo, 300);
+  const r = limpio(ref, 24).replace(/^#/, "").toUpperCase(), m = tapar(limpio(motivo, 300)).texto.slice(0, 300);
   if (!/^([A-Z]{1,3}-)?\d{1,12}$/.test(r)) return no("Escribe el número del pedido, la cita o la ayuda (por ejemplo 1234, C-5678 o H-90).");
   if (m.length < 3) return no("Escribe el motivo.");
   return txAcceso({ equipo: s.id }, async (c) => {
@@ -590,7 +617,7 @@ export async function ligar(s: Staff, numero: string, ref: string, motivo: strin
 /* Ocultar el texto de un mensaje (datos que no debían quedar): queda «Mensaje oculto por el equipo» y el motivo en la auditoría. */
 export async function ocultarMensaje(s: Staff, numero: string, id: string, motivo: string): Promise<ResE> {
   if (!s.puede("sop", "aprobar")) return no("Solo quien aprueba en Soporte oculta un mensaje.");
-  const m = limpio(motivo, 300);
+  const m = tapar(limpio(motivo, 300)).texto.slice(0, 300);
   if (m.length < 3) return no("Escribe el motivo.");
   if (!/^\d{1,18}$/.test(String(id))) return no("Ese mensaje no existe.");
   return txAcceso({ equipo: s.id }, async (c) => {
@@ -614,7 +641,7 @@ const SIN_HTML = /<[A-Za-z!/?]|<\s*\/|javascript:|on\w+\s*=/i;
 const LLAVES_MALAS = /\{(?!nombre\}|name\})/;
 export async function guardarMacro(s: Staff, x: { key?: string | null; tituloEs: string; tituloEn: string; textoEs: string; textoEn: string; tema?: string | null }, motivo: string): Promise<ResE> {
   if (!s.puede("sop", "aprobar")) return no("Solo quien aprueba en Soporte cambia las macros.");
-  const t = { es: limpio(x?.tituloEs, 60), en: limpio(x?.tituloEn, 60) }, b = { es: limpio(x?.textoEs, 1000), en: limpio(x?.textoEn, 1000) }, m = limpio(motivo, 300);
+  const t = { es: limpio(x?.tituloEs, 60), en: limpio(x?.tituloEn, 60) }, b = { es: limpio(x?.textoEs, 1000), en: limpio(x?.textoEn, 1000) }, m = tapar(limpio(motivo, 300)).texto.slice(0, 300);
   if (t.es.length < 2 || t.en.length < 2) return no("Escribe el título en español y en inglés.");
   if (b.es.length < 10 || b.en.length < 10) return no("Escribe el texto en español y en inglés (10 letras o más).");
   if ([t.es, t.en, b.es, b.en].some((v) => SIN_HTML.test(v))) return no("Las macros son texto: sin etiquetas ni código.");
@@ -635,7 +662,7 @@ export async function guardarMacro(s: Staff, x: { key?: string | null; tituloEs:
 }
 export async function estadoMacro(s: Staff, key: string, on: boolean, motivo: string): Promise<ResE> {
   if (!s.puede("sop", "aprobar")) return no("Solo quien aprueba en Soporte cambia las macros.");
-  const m = limpio(motivo, 300);
+  const m = tapar(limpio(motivo, 300)).texto.slice(0, 300);
   if (m.length < 3) return no("Escribe el motivo.");
   return tx(async (c) => {
     const u = await c.query(`update support_macros set status = $2, updated_by = $3, updated_at = now() where key = $1 and status <> $2`, [limpio(key, 40), on ? "on" : "off", s.id]);
@@ -663,8 +690,8 @@ export async function barrerSoporte(): Promise<number> {
 }
 
 /* Lo que dice la ficha del plazo («vence hoy antes de las 4:30 PM»). */
-export async function plazoDicho(due: string, ciudad: string | null) {
+export async function plazoDicho(due: string, ciudad: string | null, es = true) {
   const tz = (await db().query<{ tz: string }>(`select coalesce((select timezone from cities where id = $1), 'America/New_York') as tz`, [ciudad])).rows[0]!.tz;
-  return prometido(due, tz, true);
+  return prometido(due, tz, es);
 }
 export { horario };

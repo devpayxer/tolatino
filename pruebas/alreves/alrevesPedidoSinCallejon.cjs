@@ -67,7 +67,7 @@ const casos = [
   [NE, "cancelled_by = 'business', cancel_reason = $2,", "cancelled_by = 'business',", 'queda quién lo cerró'],
   [NE, "'not_delivered', 'member', $2, $3::jsonb)`, [o0.id, x.userId,", "'not_delivered', 'member', $2, $3::jsonb)`, [o0.id, null,", 'queda quién lo cerró'],
   [NE, 'if (h.hecho) await avisarNormal(o0.id, d);', '', 'recibe el aviso al cerrarse'],
-  [NE, 'if (o.drv) await A.avisar(o.drv, "drv_cx",', 'if (!o.drv) await A.avisar(o.uid, "drv_cx",', 'avisarNormal:'],
+  [NE, 'if (o.drv) await A.avisar(o.drv, o.salio ? "drv_devuelve" : "drv_cx",', 'if (!o.drv) await A.avisar(o.uid, "drv_cx",', 'avisarNormal:'],
   [PC, 'const ETAPAS = ["accepted", "preparing", "ready"];', 'const ETAPAS = ["accepted", "preparing", "ready", "on_the_way"];', 'lo que ya salió'],
   [AP, " and stage <> 'on_the_way'`, [x.op]);", '`, [x.op]);', 'no se cancela ni vence'],
   [AP, "(ready_at < now() and stage is distinct from 'on_the_way')", 'ready_at < now()', 'no se cancela ni vence'],
@@ -82,7 +82,7 @@ const casos = [
   [L + 'llamada.ts', 'e.direccion === "outgoing" ? "colgada_salida" : "colgada"', '"colgada_salida"', 'se dice aparte'],
   [NC, 'if (antes !== null && k.ini - antes < separa)', 'if (antes === -1)', 'contarLlamadas:'],
   // (10) DoorDash.
-  [PC, 'llevado: z.llevado, disputa: z.disputa }, q)', 'disputa: z.disputa }, q)', 'lo que DoorDash recogió'],
+  [PC, 'llevado: z.llevado, disputa: z.disputa, tarde: z.tarde }, q)', 'disputa: z.disputa, tarde: z.tarde }, q)', 'lo que DoorDash recogió'],
   [PC, '  if (o.llevado) return {', '  if (o.llevado && o.merc) return {', 'lo que DoorDash recogió'],
   [PC, '    if (hecho) await avisarCierreSinCancelar(o.id);\n', '', 'el pedido vivo'],
   [BA, '["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],', '', 'el pedido vivo'],

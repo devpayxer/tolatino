@@ -18,7 +18,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) notFound();
   if (await esDelNegocio(db(), id, u.id)) redirect(`/n/${id}`); // dueño o equipo activo: no reseña su propio negocio
   const numero = typeof sp.pedido === "string" && /^[A-Z0-9-]{1,20}$/i.test(sp.pedido) ? sp.pedido : null;
-  const d = await paraEscribir(id, u.id, numero);
+  const d = await paraEscribir(id, u.id, numero, lang);
   if (!d) notFound();
   if (d.mia && !d.mia.puede) redirect(`/n/${id}/resena/tuya`);
   const e = Number(sp.e);

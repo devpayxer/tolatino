@@ -95,6 +95,7 @@ export function MayCatalogo({ v, desk }: { v: May; desk: boolean }) {
           );
         })}
       </div>
+      {!cat.lleno && !C.n && <div data-te-falta="" className="text-center text-[12px] font-bold text-pro-ink">{cat.productos.some((x) => x.puede) ? E2("Falta: elige al menos una caja", "Still needed: pick at least one case") : E2("Ahora no hay cajas para pedir", "No cases to order right now")}</div>}
       {cat.lleno ? null : <div className="flex"><Button block icon="bag" disabled={!C.n} onClick={v.ordenar}>{C.n ? `${E2("Ordenar", "Order")} · ${money(C.sub)}` : E2("Ordenar", "Order")}</Button></div>}
       {p && <HojaMerc key={p.id} es={es} p={{ name: p.nombre, cents: p.cents, grp: p.grupos, k: "unid", nota: true, foto: p.foto }} linea={null} puede foto={p.foto} onClose={v.cerrar} cta={E2("Agregar al pedido", "Add to order")}
         cantidades={Array.from({ length: 6 }, (_, i) => p.min + i).filter((n) => n <= Math.min(99, p.quedan ?? 99))} unidadDe={(q) => precioCaja(p.cents, p.escalones, q + (C.son.get(p.id) ?? 0), p.oferta).cents}

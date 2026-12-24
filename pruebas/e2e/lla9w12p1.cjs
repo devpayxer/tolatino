@@ -214,6 +214,16 @@ async function parteB() {
         if (ruta === 'ajeno') { await dormir(2500); ok((await boton.count()) === 0, `${pantalla} · ${nom}: sin «${etiqueta}» (no es su pedido)`); await ctx.close(); continue; }
         const hay = await espera(async () => (await boton.count()) > 0);
         if (!hay) { ok(false, `${pantalla} · ${nom}: no encontré «${etiqueta}»`); await pg.screenshot({ path: `${OUT}${ruta}-sin-boton-${corto}.png`, fullPage: true }); await ctx.close(); continue; }
+        // 24 dic · Sin señal, el porqué sale junto al botón y se trae a la vista (lib/ver-aviso.ts); con señal, la llamada sigue como siempre.
+        if (!ruta.startsWith('repartidor')) {
+          await ctx.setOffline(true); await boton.first().click().catch(() => null);
+          const mal = pg.getByRole('alert').filter({ visible: true, hasText: en ? 'Could not. Check your signal.' : 'No se pudo. Revisa tu señal.' });
+          const sale = await espera(async () => (await mal.count()) === 1, 15000); await dormir(1200);
+          const [c, b] = [await mal.first().boundingBox().catch(() => null), await boton.first().boundingBox().catch(() => null)];
+          await pg.screenshot({ path: `${OUT}${ruta}-sin-senal-${corto}.png` });
+          ok(sale && c && b && c.y >= 0 && c.y + c.height <= o.viewport.height && Math.abs(c.y - b.y) < 400, `${pantalla} · ${nom}: sin señal, el porqué sale cerca de «${etiqueta}» y a la vista`);
+          await ctx.setOffline(false);
+        }
         const antes = await intentos(ped);
         await boton.first().click().catch(() => null);
         const re = /PIN(?: de esta llamada:| for this call:)? (\d{2})/;

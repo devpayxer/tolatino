@@ -149,7 +149,11 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     const gr = await q1(`select name->>'es' as n, required, max_pick, options from option_groups where id = $1::bigint`, [g1.id]);
     ok(gr.n === 'Término' && gr.required === true && gr.max_pick === 1 && gr.options.length === 2 && gr.options[1].cents === 150, 'el grupo guarda nombre, «obligatorio», tope y opciones (la segunda con +$1.50)');
     igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by items.id`, [g1.id])).map((x) => x.id), [p1.id, p3.id].sort((a, b) => a - b), 'lo usan los dos platos');
-    const g1b = await M.grupoGuardar(B, g1.id, { es: 'Término de la carne', en: 'Doneness', req: false, max: 2, o: [op('Medio', 0), op('Bien cocido', 0), op('Poco cocido', 0)], use: [p3.id, p2.id] });
+    const e1b = { es: 'Término de la carne', en: 'Doneness', req: false, max: 2, o: [op('Medio', 0), op('Bien cocido', 0), op('Poco cocido', 0)], use: [p3.id, p2.id] };
+    // 24 dic (ADM-10) · «Bien cocido» pasa de $1.50 a $0: se confirma con su antes y su después, y sin confirmar no se guarda nada.
+    const g1a = await M.grupoGuardar(B, g1.id, e1b);
+    ok(!g1a.ok && g1a.confirma?.length === 1 && g1a.confirma[0].antes === 150 && g1a.confirma[0].ahora === 0 && (await q1(`select name->>'es' as n from option_groups where id = $1::bigint`, [g1.id])).n === 'Término', 'bajar una opción a $0 pide confirmar y no guarda');
+    const g1b = await M.grupoGuardar(B, g1.id, e1b, g1a.confirma);
     ok(g1b.ok, 'editar el grupo: nombre, 3 opciones y otros platos');
     igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by items.id`, [g1.id])).map((x) => x.id), [p3.id, p2.id].sort((a, b) => a - b), 'entra «Arroz», sale «Pollo», «Tostones» sigue');
     igual(await q1(`select name->>'es' as n, required, max_pick, jsonb_array_length(options) as k from option_groups where id = $1::bigint`, [g1.id]), { n: 'Término de la carne', required: false, max_pick: 2, k: 3 }, 'el grupo quedó editado');

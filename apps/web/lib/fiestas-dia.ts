@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, type Acceso, txAcceso } from "./acceso-db";
-import { devolverTodo } from "./citas-salidas";
+import { devolverTodo } from "./fiestas-devolver";
 import { COLA_AYUDA_SQL } from "./colas";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
@@ -213,7 +213,7 @@ async function cancelarNoLlego(userId: string, numero: string): Promise<ResD> {
 }
 /* Todo lo pagado vuelve, con la llave de la cancelación del cliente (una sola devolución por fiesta, la pida quien la pida). */
 type Pago = Pick<Dia, "id" | "num" | "pay" | "pid" | "amount" | "refunded">;
-const MOTIVO_DEV: Record<string, string> = { no_llego: "El negocio no llegó a la fiesta", no_estaba: "El cliente no estaba: su política devuelve el depósito", equipo: "Lo decidió el equipo de To'Latino", a_tiempo: "Cancelación a tiempo", arrepentirse: "Cancelación en las primeras 24 horas", solicitud: "Cancelada antes de confirmar" };
+const MOTIVO_DEV: Record<string, string> = { no_llego: "El negocio no llegó a la fiesta", no_estaba: "El cliente no estaba: su política devuelve el depósito", equipo: "Lo decidió el equipo de To'Latino", a_tiempo: "Cancelación a tiempo", arrepentirse: "Cancelación en las primeras 24 horas", solicitud: "Cancelada antes de confirmar", tarde: "Cancelación sin costo: el depósito se cobró a la vez" };
 const devolver = (o: Pago, actorId: string | null, cx: string): Promise<DevCancelar> => devolverTodo(o, { actorId, motivo: MOTIVO_DEV[cx] ?? "Cancelación", idem: `fcx-${o.num}`, por: "policy" });
 export async function cerrarCaso(c: PoolClient, op: string, motivo: string): Promise<void> {
   const h = (await c.query<{ id: string }>(`update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now(), updated_at = now(), resolution = $2 where operation_id = $1::bigint and reason = 'nollego' and status <> 'resolved' returning id::text`, [op, motivo])).rows[0];
@@ -297,7 +297,7 @@ export async function barrerDia(numero: string | null = null): Promise<void> {
   const R = (await qAcceso<Pago & { neg: boolean; cx: string }>({ sistema: "cobros" },
     `select o.id::text, o.number as num, o.cancel_reason = 'negocio' as neg, o.cancel_reason as cx, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded
        from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where o.kind = 'party' and o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego', 'no_estaba', 'equipo', 'a_tiempo', 'arrepentirse', 'solicitud') and not coalesce((o.details->>'perdio')::boolean, false)
+      where o.kind = 'party' and o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego', 'no_estaba', 'equipo', 'a_tiempo', 'arrepentirse', 'solicitud', 'tarde') and not coalesce((o.details->>'perdio')::boolean, false)
         and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes' and ($1::text is null or o.number = $1) and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('fcx-' || o.number, 'fbx-' || o.number)))
       order by o.cancelled_at limit 50`, [numero])).rows;

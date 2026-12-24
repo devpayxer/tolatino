@@ -26,11 +26,11 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (!/x\.rub === "salud" && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
   // (3)
   const tx = sinComent(TX);
-  if (!/case when o\.details->>'rubro' = 'salud'(?: or \$\{OPERACION_DELICADA\("o"\)\})? then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
+  if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
   if (/details->'seguro'/.test(tx)) falla(G, TX, 0, "Transacciones no dice nada del seguro de la persona");
-  if (!/case when o\.details->>'rubro' = 'salud' then null else coalesce\(o\.details->'svc'->>'es'/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no dice el servicio de una cita de Doctores");
+  if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else coalesce\(o\.details->'svc'->>'es'/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no dice el servicio de una cita de Doctores");
   // el importe también lo dice: en Doctores solo hay total cuando va sin seguro
-  const SIN = /case when o\.details->>'rubro' = 'salud' then (?:0|null)(?: when o\.kind = 'enrollment' then coalesce\(o\.deposit_cents, 0\))? else (?:o\.total_cents|case when o\.mayoreo then mayoreo_debe\(o\.id\) else o\.total_cents end) end as total/g, BU = "apps/web/lib/admin-buscar.ts";
+  const SIN = /case when o\.details->>'rubro' = 'salud' or (?:b\.category_id = 'NEG-SALUD'|\$\{AYUDA_SALUD\}) then (?:0|null)(?: when o\.kind = 'enrollment' then coalesce\(o\.deposit_cents, 0\))?(?: when o\.kind = 'appointment' and o\.status = 'confirmed' and coalesce\(o\.details->>'rubro', ''\) in \('auto', 'hogar'\) then \(select t\.total from cita_total_final\(o\.id\) t\))? else (?:o\.total_cents|case when o\.mayoreo then mayoreo_debe\(o\.id\) else o\.total_cents end) end as total/g, BU = "apps/web/lib/admin-buscar.ts";
   if ((tx.match(SIN) ?? []).length !== 2) falla(G, TX, 0, "Transacciones y su archivo no llevan el importe de una cita de Doctores");
   if ((sinComent(CO).match(SIN) ?? []).length !== 1 || !/coalesce\(o\.details->>'rubro', ''\) <> 'salud' then \(select t\.total from cita_total_final/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no lleva el importe de una cita de Doctores");
   if (!existsSync(BU) || (sinComent(BU).match(SIN) ?? []).length !== 1) falla(G, BU, 0, "el buscador del equipo no lleva el importe de una cita de Doctores");
@@ -39,6 +39,8 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (/noseguro: "[^"]*seguro/i.test(ac) || !/`cita\.\$\{paso === "noseguro" \? "por_decidir" : paso\}`/.test(ac)) falla(G, AC, 0, "la auditoría no dice que la cita espera por el seguro");
   if (!/=== "NEG-SALUD" \? \{\} : \{ total_cents: q\.total \}/.test(ac)) falla(G, AC, 0, "la auditoría no guarda el importe de una cita de Doctores");
   if (!/\{\} : \{ respuesta: String\(texto\)/.test(ac)) falla(G, AC, 0, "lo que contesta un consultorio no va a la auditoría");
+  const AQ = "apps/web/app/admin/acciones-colas.ts", aq = existsSync(AQ) ? cuerpoFn(sinComent(AQ), "decidirSop") : "";
+  if ((aq.match(/reason: (?:await enAuditoria\(c\)|razon) \}/g) ?? []).length !== 5 || !aq.includes("const razon = await enAuditoria(c);") || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
   // (5) la última versión escrita de cada plantilla, y ninguna migración nueva que lo vuelva a nombrar
   const B = `${MIG}/1076_avisos_de_salud_sin_seguro.sql`;
   if (!existsSync(B)) falla(G, B, 0, "falta la migración que deja neutros los avisos de Doctores");

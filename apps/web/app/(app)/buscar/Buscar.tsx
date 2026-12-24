@@ -3,7 +3,7 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -13,6 +13,7 @@ import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import { marcaAnfitrion } from "@/lib/comunidad-comun";
 import { vacantesAvisame, vecinosMas } from "./acciones";
 import { useVoz } from "./voz";
+import { Peligro, type PeligroBuscar } from "./Peligro";
 import type { FilaVecino } from "./vecinos";
 import type { FilaPlato } from "./platos";
 import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
@@ -23,6 +24,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { T } from "@/lib/textos";
 import { fotoFondo } from "@tolatino/ui";
 import { usarTeclado } from "./teclado";
+import { useAvisoFallo } from "../AvisoFallo";
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "Tabs" | "SearchResultRow" | "UnderstoodBar" | "NotYetCard" | "EventCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,6 +47,8 @@ export type VistaBuscar = {
     titulo: string; eb: string; palabras: string[]; mostrarEntendido: boolean;
     intenciones: { k: string; label: string; quitar: string }[]; rapidos: { k: string; l: string; on: boolean; href: string }[];
     top: { img: string | null; eb: string; t: string; meta: string; href: string } | null;
+    /* H-2 · Lo peligroso del hogar (911 y urgencia primero) y el oficio que hace falta y aún no hay. */
+    peligro?: PeligroBuscar | null; falta?: { t: string; slug: string | null } | null;
     notYet: { t: string; primero: boolean } | null; nadaT: string; dym: string | null;
     tarjetas: Tarjeta[]; filas: { id: string; pro: boolean; parts: [string, string, string]; image: string | null; meta: string; status: string; statusColor: string; why: [string, string, string] | null }[];
     subsLado: { l: string; m: string; href: string }[]; probar: { l: string; slug: string }[]; catDominante: string | null;
@@ -70,7 +74,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
   const f = (s: string, x: Record<string, string | number>) => Object.entries(x).reduce((a, [k, val]) => a.replaceAll(`{${k}}`, String(val)), s);
   const [q, setQ] = useState(v.q);
   const [foco, setFoco] = useState(false);
-  const [sug, setSug] = useState<{ filas: Fila[]; intenciones: string[]; total: number; conteos?: { items: number; evts: number } } | null>(null);
+  const [sug, setSug] = useState<{ filas: Fila[]; intenciones: string[]; total: number; peligro?: PeligroBuscar | null; conteos?: { items: number; evts: number } } | null>(null);
   const [rec, setRec] = useState<string[]>([]);
   const [alerta, setAlerta] = useState(false);
   const [ordenAbierto, setOrdenAbierto] = useState(false);
@@ -115,10 +119,13 @@ export function Buscar({ v }: { v: VistaBuscar }) {
     for (const [k, val] of Object.entries(p)) val == null || val === "" ? u.searchParams.delete(k) : u.searchParams.set(k, String(val));
     router.push(`${u.pathname}?${u.searchParams}`);
   };
+  const recomendar = `/recomendar?${new URLSearchParams(v.res?.falta || v.q ? { q: v.res?.falta?.t ?? v.q } : {})}`;
+  const [fallo, decir] = useAvisoFallo();
   const pedirAlerta = async () => {
-    const r = await conRed(() => avisameBusqueda(v.q, v.cat?.slug ?? null));
+    const r = await conRed(() => avisameBusqueda(v.res?.falta?.t ?? v.q, v.res?.falta?.slug ?? v.cat?.slug ?? null));
     if (r.ok) setAlerta(true);
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
+    else decir(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
   // 9m · Buscar con la voz (L95): el aviso la primera vez, la respuesta en Mi cuenta (o en este teléfono sin cuenta); 9t-2 · la misma lógica
   // que el desplegable de escritorio (./voz.ts). Lo que se oye se busca como si se hubiera escrito.
@@ -208,8 +215,9 @@ export function Buscar({ v }: { v: VistaBuscar }) {
   const [alertaVac, setAlertaVac] = useState(!!VA?.alerta);
   const avisame = async () => {
     if (!v.conSesion) { router.push(`/entrar?volver=${encodeURIComponent(`/buscar?q=${encodeURIComponent(v.q)}`)}`); return; }
-    const r = await vacantesAvisame().catch(() => ({ ok: false }));
+    const r = await conRed(() => vacantesAvisame());
     if (r.ok) setAlertaVac(true);
+    else decir(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
   const seccionVacantes = VA && VA.items.length > 0 && (
     <div data-screen-label="APP-BUSCAR · empleos" className="flex flex-col gap-2.5">
@@ -249,6 +257,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
   );
   const sugerencias = sug && (
     <div data-screen-label="APP-BUSCAR · sugerencias" className="flex-1 bg-white px-2 pb-6 pt-1.5">
+      {sug.peligro && <div className="px-2 py-2" onMouseDown={(e) => e.preventDefault()}><Peligro p={sug.peligro} es={es} ir={(h) => router.push(h)} /></div>}
       {sug.intenciones.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-3 pb-1.5 pt-2.5">
           <span className="mr-0.5 font-mono text-[9.5px] font-extrabold tracking-[0.14em] text-ink/60">{t.und}</span>
@@ -320,6 +329,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
             </div>
           </aside>
           <div className="min-w-0">
+            {R.peligro && <div className="px-5 pb-3.5 pt-3.5 lg:px-0 lg:pt-0"><Peligro p={R.peligro} es={es} ir={(h) => router.push(h)} /></div>}
             {!R.nada || R.intenciones.length > 0 ? (
               <div className="flex flex-col gap-3 border-b border-ink/[.07] bg-white px-5 pb-3.5 pt-3 lg:rounded-[20px] lg:border lg:border-line lg:p-5">
                 <div className="hidden flex-col gap-1 lg:flex">
@@ -386,11 +396,11 @@ export function Buscar({ v }: { v: VistaBuscar }) {
               <div data-screen-label="APP-BUSCAR · sin resultados" className="flex flex-col items-center gap-3.5 px-6 pb-12 pt-9 text-center lg:items-start lg:px-0 lg:text-left">
                 <span className="grid size-16 place-items-center rounded-[22px] border border-line bg-white lg:hidden"><Icon name="search" size={26} color="rgba(11,14,18,.6)" /></span>
                 <span className="max-w-full text-balance font-display text-[22px] font-extrabold leading-[1.2] tracking-[-0.035em] [overflow-wrap:anywhere]">{R.nadaT}</span>
-                <span className="max-w-[320px] text-pretty text-[13.5px] font-medium leading-[1.6] text-ink/60 lg:max-w-[520px]">{f(t.noneB, { c: v.ciudad })}</span>
+                <span className="max-w-[320px] text-pretty text-[13.5px] font-medium leading-[1.6] text-ink/60 lg:max-w-[520px]">{R.falta ? t.notYetB : f(t.noneB, { c: v.ciudad })}</span>
                 {R.dym && <button type="button" onClick={() => buscar(R.dym!)} className="inline-flex min-h-11 max-w-full items-center text-[14px] font-bold text-action [overflow-wrap:anywhere]">{f(t.dym, { x: R.dym })}</button>}
                 <div className="mt-1.5 flex w-full flex-col gap-2 lg:w-auto lg:flex-row">
                   <div className="flex"><Button block icon="bell" variant={alerta ? "secondary" : "primary"} onClick={alerta ? undefined : pedirAlerta}>{alerta ? t.alertaOn : t.alerta}</Button></div>
-                  <div className="flex"><Button block variant="secondary" icon="store" onClick={() => router.push(`/recomendar?${new URLSearchParams(v.q ? { q: v.q } : {})}`)}>{t.rec}</Button></div>
+                  <div className="flex"><Button block variant="secondary" icon="store" onClick={() => router.push(recomendar)}>{t.rec}</Button></div>
                   <div className="flex"><Button block variant="soft" icon="users" onClick={preguntar}>{E2("Pregúntale al barrio", "Ask the neighborhood")}</Button></div>
                 </div>
                 {seccionEventos && <div className="mt-3 w-full text-left">{seccionEventos}</div>}
@@ -421,7 +431,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
               </div>
             ) : (
               <div className="flex flex-col gap-[26px] px-5 pb-12 pt-[18px] lg:px-0">
-                {R.notYet?.primero && <div className="grid"><NotYetCard layout="stack" kicker={t.notYet} title={R.notYet.t} body={t.notYetB} alertLabel={alerta ? t.alertaOn : t.alerta} alertVariant={alerta ? "secondary" : "primary"} onAlert={alerta ? undefined : pedirAlerta} recLabel={t.rec} onRec={() => router.push(`/recomendar?${new URLSearchParams(v.q ? { q: v.q } : {})}`)} /></div>}
+                {R.notYet?.primero && <div className="grid"><NotYetCard layout="stack" kicker={t.notYet} title={R.notYet.t} body={t.notYetB} alertLabel={alerta ? t.alertaOn : t.alerta} alertVariant={alerta ? "secondary" : "primary"} onAlert={alerta ? undefined : pedirAlerta} recLabel={t.rec} onRec={() => router.push(recomendar)} /></div>}
                 {R.top && (
                   <button type="button" onClick={() => router.push(R.top!.href)} className="relative h-32 overflow-hidden rounded-[20px] bg-ink bg-cover bg-center text-left" style={R.top.img ? { backgroundImage: fotoFondo(R.top.img, 540) } : undefined}>
                     <span className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,14,18,.82),rgba(11,14,18,.25))]" />
@@ -448,14 +458,14 @@ export function Buscar({ v }: { v: VistaBuscar }) {
                 {seccionPlatos}
                 {seccionEventos}
                 {seccionVacantes}
-                {R.notYet && !R.notYet.primero && <div className="grid"><NotYetCard layout="row" kicker={t.notYet} title={R.notYet.t} body={t.notYetB} alertLabel={alerta ? t.alertaOn : t.alerta} alertVariant={alerta ? "secondary" : "primary"} onAlert={alerta ? undefined : pedirAlerta} recLabel={t.rec} onRec={() => router.push(`/recomendar?${new URLSearchParams(v.q ? { q: v.q } : {})}`)} /></div>}
+                {R.notYet && !R.notYet.primero && <div className="grid"><NotYetCard layout="row" kicker={t.notYet} title={R.notYet.t} body={t.notYetB} alertLabel={alerta ? t.alertaOn : t.alerta} alertVariant={alerta ? "secondary" : "primary"} onAlert={alerta ? undefined : pedirAlerta} recLabel={t.rec} onRec={() => router.push(recomendar)} /></div>}
                 {seccionVecinos}
                 <div className="flex flex-col gap-3 rounded-[20px] border border-line bg-white p-4">
                   <span className="font-display text-[15px] font-extrabold tracking-[-0.02em]">{t.notFound}</span>
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" icon="bell" variant={alerta ? "secondary" : "primary"} onClick={alerta ? undefined : pedirAlerta}>{alerta ? t.alertaOn : t.alerta}</Button>
                     <Button size="sm" variant="soft" icon="users" onClick={preguntar}>{E2("Pregúntale al barrio", "Ask the neighborhood")}</Button>
-                    <Button size="sm" variant="secondary" icon="store" onClick={() => router.push(`/recomendar?${new URLSearchParams(v.q ? { q: v.q } : {})}`)}>{t.rec}</Button>
+                    <Button size="sm" variant="secondary" icon="store" onClick={() => router.push(recomendar)}>{t.rec}</Button>
                   </div>
                   <span className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Pregúntale al barrio: los vecinos recomiendan y el orden lo ponen sus votos.", "Ask the neighborhood: neighbors recommend and their votes set the order.")}</span>
                 </div>
@@ -545,6 +555,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
           </div>
         </div>
       )}
+      {fallo}
     </div>
   );
 }

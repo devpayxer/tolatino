@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
@@ -77,7 +78,7 @@ export const MIN_TEXTO = 20, MAX_TEXTO = 1000, MAX_FOTOS = 6, EDITAR_H = 48, PAG
 import { PII, PRIVADO, publicable } from "./resenas-filtro";
 import { normalizarDatos } from "./texto-datos";
 import { puntosResena, recalcularRango } from "./puntos";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 export { PII, PRIVADO };
 const VERIFICADA_DIAS = 30;
 
@@ -341,12 +342,12 @@ export async function listaResenas(negocio: string, userId: string | null, q: { 
 
 /* Escribir / editar (APP-NEG-RESENA): el negocio, la visita verificada que se puede reseñar, la reseña propia (para
    editar) y los platos para «¿Qué recomiendas?» (los del pedido; si no, los del menú). */
-export async function paraEscribir(negocio: string, userId: string, numero: string | null) {
+export async function paraEscribir(negocio: string, userId: string, numero: string | null, lang: "es" | "en" = "es") {
   const b = (await db().query<{ id: string; name: string; pro: boolean; food: boolean; logo: string | null; subs: string | null; ciudad: string; cat: string }>(
     `select b.id, b.name, coalesce(s.plan, 'free') = 'pro' as pro, b.category_id = 'NEG-FOOD' as food, ci.name as ciudad, b.category_id as cat,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as logo,
-            (select string_agg(sc.name->>'es', ' · ' order by array_position(b.subcategory_ids, sc.id)) from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 2) sc) as subs
-       from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
+            (select string_agg(coalesce(nullif(sc.name->>$2, ''), sc.name->>'es'), ' · ' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 2) sc) as subs
+       from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio, lang])).rows[0];
   if (!b) return null;
   const mia = (await db().query<FilaT & { op: string | null; numero: string | null; puede: boolean; hasta: string }>(
     `select ${TARJETA_SQL}, r.operation_id::text as op, o.number as numero, r.created_at > now() - interval '${EDITAR_H} hours' as puede,
@@ -385,10 +386,11 @@ async function hechosDe(c: PoolClient | Pool, opId: string): Promise<Hechos> {
   const o = (await c.query<{ prom: number | null; real: number | null; late: number | null }>(
     `with o as (
        select o.*, ci.timezone as tz,
+              coalesce(o.promised_at, -- C-4a · la primera promesa: los minutos que el negocio pidió de más no la mueven
               case when o.mode = 'delivery' and exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then o.scheduled_at + interval '${FRANJA_MIN} minutes' -- P-2b: el final de su franja, en su día
                    when o.mode = 'delivery' and o.details ? 'eta'
                    then (date_trunc('day', o.sent_at at time zone ci.timezone) + make_interval(mins => (o.details->'eta'->>'d2')::int)) at time zone ci.timezone
-                   else coalesce(o.scheduled_at, o.ready_at) end as prom,
+                   else coalesce(o.scheduled_at, o.ready_at) end) as prom,
               coalesce((select e.at from operation_events e where e.operation_id = o.id and e.kind = case when o.mode = 'delivery' then 'delivered' else 'ready' end order by e.at limit 1), o.done_at) as real
          from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint and o.kind = 'order')
      select extract(hour from prom at time zone tz)::int * 60 + extract(minute from prom at time zone tz)::int as prom,
@@ -459,14 +461,16 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /^(\$|Gratis)/.test(z.precio.es) ? { pago: z.precio } : {}) };
     return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
   }
-  const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(
+  const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; min: number; xtra: boolean; total: number }>(
     `select (select greatest(0, round(extract(epoch from e.at - (o.scheduled_at + interval '120 minutes')) / 60))::int from operation_events e where e.operation_id = o.id and e.kind = 'arrived' order by e.at limit 1) as win,
             (select sum(l.line_total_cents)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as ok,
             (select sum(coalesce(l.final_cents, l.line_total_cents))::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as cob,
+            coalesce((select max(e.credit_cents) from estimates e where e.operation_id = o.id and e.status = 'answered' and e.visit_min), 0)::int as min,
             exists (select 1 from estimate_lines l where l.operation_id = o.id and l.is_extra and l.decision = 'ok') as xtra, o.total_cents as total
        from operations o where o.id = $1::bigint and o.kind = 'appointment'`, [opId])).rows[0];
   if (!o) return {};
-  const ok = o.ok ?? o.total, cob = o.cob ?? o.total;
+  // Con la visita como mínimo (0733), lo aprobado y lo cobrado nunca son menos que ella.
+  const ok = o.ok == null ? o.total : Math.max(o.ok, o.min), cob = o.cob == null ? o.total : Math.max(o.cob, o.min);
   return { ...(rubro === "hogar" && o.win != null ? { win: o.win } : {}), ok, cob, ...(o.xtra ? { xtra: true } : {}) };
 }
 
@@ -640,7 +644,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`resena:${rid}`]).catch(() => ({ rowCount: 0 }))).rowCount) {
       const n = (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [p.negocio]).catch(() => ({ rows: [] }))).rows[0]?.n ?? "";
       const dueños = (await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [p.negocio]).catch(() => ({ rows: [] as { id: string }[] }))).rows;
-      for (const d of dueños) await (await import("./avisos")).avisar(d.id, "biz_resena", { negocio: n, estrellas: stars }, { href: `/panel/${p.negocio}/resenas`, ref: ["review", rid], actor: userId });
+      for (const d of dueños) await (await import("./avisos")).avisar(d.id, "biz_resena", { negocio: n, estrellas: stars }, { href: `/panel/${p.negocio}/pagina/resenas?det=rev:${rid}`, ref: ["review", rid], actor: userId });
     }
   }
   return res;
@@ -682,7 +686,7 @@ export const MOTIVOS = ["fake", "off", "pii", "spam", "coi", "otro"] as const;
 export async function reportarResena(userId: string, id: string, motivo: string, nota: string): Promise<Res> {
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   if (!(MOTIVOS as readonly string[]).includes(motivo)) return no("Elige qué pasa con esta reseña.", "Pick what is wrong with it.");
-  const n = String(nota ?? "").trim().slice(0, 300) || null;
+  const n = tapar(String(nota ?? "").trim()).texto.slice(0, 300) || null;
   return tx(async (c) => {
     // 29 nov (0254) · «suya»: la reseña es de su otra cuenta (la que To'Latino juntó con esta, en cadena: cuenta_que_queda de las dos es la misma).
     const r = (await c.query<{ user_id: string; business_id: string; city_id: string; suya: boolean }>(
@@ -796,14 +800,27 @@ export async function responderResena(negocio: string, id: string, texto: string
   if (t.length > 300) return no("Máximo 300 letras.", "300 characters max.");
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   const pro = (await db().query<{ pro: boolean }>(`select coalesce(plan, 'free') = 'pro' as pro from business_stats_cache where business_id = $1`, [negocio])).rows[0]?.pro;
-  if (!pro) return no("Responder reseñas es de Pro.", "Replying to reviews is a Pro feature.");
+  if (!pro) return no("Responder reseñas no está en tu plan.", "Replying to reviews is not in your plan.");
   const det = await detectarIdioma(t); // 5h: si no se sabe, el idioma de la app de quien responde
-  return txAuditada(alGuardar, async (c): Promise<Res> => {
+  const hecho = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query<{ id: string }>(
       `update reviews set reply = $3, reply_at = now(), reply_by = $4, reply_offer = $6, reply_lang = coalesce($5, (select case when u.lang = 'en' then 'en' else 'es' end from users u where u.id = $4), 'es')
         where business_id = $1 and id = $2::bigint and status = 'visible' and reply is null returning id::text`, [negocio, id, t, actorId, det, !!oferta]);
     return r.rows[0] ? { ok: true, id } : no("Esta reseña ya tiene respuesta o ya no está.", "This review already has a reply or is gone.");
   });
+  if (hecho.ok) await avisarRespuesta(id);
+  return hecho;
+}
+/* COM-22 · El negocio respondió: un aviso a quien escribió la reseña, uno por respuesta (editarla no avisa otra vez). En Doctores, y si la reseña salió de algo delicado,
+   el neutro: sin negocio y sin decir que es una reseña. Nunca rompe la respuesta. */
+async function avisarRespuesta(id: string): Promise<void> {
+  try {
+    const x = (await db().query<{ u: string; b: string; negocio: string; neutro: boolean }>(
+      `select r.user_id::text as u, r.business_id as b, b.name as negocio,
+              b.category_id = 'NEG-SALUD' or coalesce(o.details->>'rubro' = 'salud', false) or coalesce(o.details->>'neutro' = 'true', false) or (r.operation_id is not null and o.id is null) as neutro
+         from reviews r join businesses b on b.id = r.business_id left join operations o on o.id = r.operation_id where r.id = $1::bigint and persona_recibe(r.user_id)`, [id])).rows[0];
+    if (x) await (await import("./avisos")).avisar(x.u, x.neutro ? "sal_resena_resp" : "resena_resp", x.neutro ? {} : { negocio: x.negocio }, { href: `/n/${x.b}/resena/tuya`, ref: ["review", id], unaVez: `resena_resp:${id}` });
+  } catch (e) { console.error(`[resenas] el aviso de la respuesta a ${id} no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
 
 /* «Pedir revisión a To'Latino»: la reseña sigue visible; entra a la cola Reportes de contenido (48 h). */

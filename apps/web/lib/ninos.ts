@@ -16,15 +16,15 @@ import { edadTexto, esCuidado, kindNinosDe, libresNinos, porQueNoRecibe, usdN0, 
 type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
 
-/* Seguridad · S-36 · La licencia del DHS y si sigue vigente hoy en la ciudad del negocio (el día en que vence todavía vale). La fecha se decide SOLO aquí: la que puso el equipo
-   (expires_on) o, si no la hay, la de su próxima revisión, que es la que muestra la herramienta. Sin ninguna de las dos sigue valiendo, como siempre, hasta que la función común de licencias diga qué fecha manda. */
+/* Seguridad · S-36 y S-58 · La licencia del DHS y si sigue vigente hoy: lo dice licencia_vale() (1239), la misma cuenta que en todo lo demás, y ADEMÁS, por ser cuidado de niños, que la que
+   todavía no tiene su fecha no haya pasado la de su próxima revisión. La que toca volver a comprobar (1236) no se dice vencida: está en revisión. */
 async function licenciaCuidado(c: Q, negocio: string): Promise<LicNinos> {
-  const L = (await c.query<{ status: string; number: string | null; vence: string | null; vigente: boolean }>(
-    `select l.status, l.number, coalesce(l.expires_on, l.next_review)::text as vence, l.status = 'valid' and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente
+  const L = (await c.query<{ status: string; number: string | null; vence: string | null; vigente: boolean; comprobar: boolean }>(
+    `select l.status, l.number, l.expires_on::text as vence, l.recomprobar as comprobar, l.status = 'valid' and licencia_vale(l.id) and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente
        from licenses l join businesses b on b.id = l.business_id
-      where l.business_id = $1 and l.kind = 'pa_dhs_childcare' and l.status not in ('withdrawn', 'not_found', 'revoked') order by vigente desc, (l.status = 'valid') desc, l.id desc limit 1`, [negocio])).rows[0];
+      where l.business_id = $1 and l.kind = 'pa_dhs_childcare' and l.status not in ('withdrawn', 'not_found', 'revoked') order by vigente desc, (l.status = 'review') desc, (l.status = 'valid') desc, l.id desc limit 1`, [negocio])).rows[0];
   if (!L) return { estado: "none", numero: null, vence: null };
-  return { estado: L.vigente ? "valid" : L.status === "valid" || L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };
+  return { estado: L.vigente ? "valid" : (L.status === "valid" && !L.comprobar) || L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };
 }
 /* Lo que pregunta quien va a recibir a alguien (inscribir, lista de espera, ofrecer un cupo), dentro de su transacción. */
 export async function noRecibeNinos(c: Q, negocio: string, kind: KindNinos): Promise<ReturnType<typeof porQueNoRecibe>> {

@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { herramientaTrans, kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transporte-comun";
 
@@ -21,7 +21,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[];
     cat: string; zone: number | null; casa: boolean; ciudad: string; pro: boolean }>(
     `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad,
+            b.modules_on as mods, b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad,
             coalesce(st.plan, 'free') = 'pro' as pro
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-TRANS" || (b.off ?? {}).svc) return null;
@@ -36,7 +36,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   if (!I.rows.length) return null;
   const L = await db().query<{ kind: string; titulo: Bi; numero: string | null; status: string }>(
     `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.number as numero, l.status from licenses l join license_kinds lk on lk.key = l.kind
-      where l.business_id = $1 and l.member_id is null and l.status in ('valid', 'review') order by l.sort`, [negocio]);
+      where l.business_id = $1 and l.member_id is null and (l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id))) order by l.sort`, [negocio]);
   const h0 = await herramientaTrans(negocio);
   // La próxima salida con asientos de cada ruta: hoy (las que faltan) o mañana.
   let prox: Record<string, { m: number; hoy: boolean; quedan: number }> = {};

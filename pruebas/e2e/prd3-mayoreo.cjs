@@ -67,9 +67,10 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
       return { ...s, serv, peq: tarj && s.sub < k.bajo ? k.pequeno : 0, total: s.sub + s.tax + serv + (tarj && s.sub < k.bajo ? k.pequeno : 0) + (o.envio ?? 0) }; };
     // MER-0b · Su tope por persona ya cuenta también aquí: lo terminado se manda a ayer (lo que espera respuesta sí cuenta).
     const ayerDe = (u) => q(`update operations set sent_at = sent_at - interval '25 hours' where user_id = $1 and status <> 'pending' and sent_at > now() - interval '24 hours'`, [u]);
+    let otroDia = false; // el tope de solicitudes por persona (8 al día al mismo negocio, tope_persona): lo que sigue a «DF» son más; se corre un día hacia atrás lo ya enviado, que es lo que mira el tope
     const pedir = async (ls, o = {}) => { if (!o.sinAyer) await ayerDe(o.u ?? U); return pedirYa(ls, o); };
-    const pedirYa = (ls, o = {}) => M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
-      direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas');
+    const pedirYa = async (ls, o = {}) => { if (otroDia) await q(`update operations set sent_at = sent_at - interval '1 day' where kind = 'market_order' and user_id = $1::uuid and sent_at > now() - interval '1 day'`, [o.u ?? U]); return M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
+      direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas'); };
     const cola = (n, visto) => ({ item: COLA, q: n, visto: visto ?? (n >= 10 ? 1600 : n >= 5 ? 1700 : 1800) });
     // Los topes por persona (0720) son los de todas las categorías y los prueba tope-persona: aquí se contesta lo que quede esperando y, al empezar cada sección, lo ya enviado pasa a ser de ayer.
     const ayer = () => q(`update operations set sent_at = sent_at - interval '25 hours' where business_id = $1 and sent_at > now() - interval '24 hours'`, [B]);
@@ -206,6 +207,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(r.ok && (await pago(a1.id)).dev === nuevo && P.devueltas.filter((x) => x.llave.startsWith(`ccx-${a1.id}`)).length === 1 && (await quedan(COLA)) === qa + 3, 'si después cancela, vuelve el resto del dinero una vez y al inventario solo las 3 que había');
     ok((await M.cancelarMayoreoNegocio(B, A1, 'otro', DUENA)).ok && (await pago(a1.id)).dev === nuevo, 'un segundo toque no devuelve otra vez');
 
+    otroDia = true;
     console.log('DF · El cargo de servicio baja con las cajas, y nunca sube');
     await ayer();
     const PANC = await item('Pan en caja prd3', { cents: 500 }); await caja(PANC); cat.productos.push((await M.catalogoMayoreo(B, U)).productos.find((p) => p.id === PANC));
