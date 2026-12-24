@@ -3,6 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'garantiaSeReclama', F = 'apps/web/lib/garantia-reclamo.ts', A = 'apps/web/lib/ayuda-cita.ts', GP = 'apps/web/lib/garantia-plan.ts', AA = 'apps/web/app/(app)/cita/[num]/ayuda/acciones.ts';
+const AQ = 'apps/web/app/admin/acciones-colas.ts';
 const casos = [
   [F, 'at time zone ci.timezone)::date + make_interval', 'at time zone \'UTC\')::date + make_interval'], // otra zona
   [F, '`${HASTA(meses)} >= (now()', '`${HASTA(meses)} > (now()'], // pierde el último día
@@ -24,6 +25,11 @@ const casos = [
   [GP, "0, 0, 'none',", "0, 0, 'app',"], // como si se pagara
   [GP, 'where l.number = $1 and l.kind = \'plan\' for update of s`', 'where l.number = $1 and l.kind = \'plan\'`'], // sin el candado del plan
   [A, 'h.wants === "reponer" && h.dada) vuelve', 'h.dada) vuelve'], // nace aunque pidiera otra cosa
+  [GP, '...copiaDeLugar(d, s) };', '...copiaDeLugar(d, s), ...d };'], // copia también lo del plan
+  ['apps/web/lib/planes.ts', 'landlord: d.landlord ?? null };\n}', 'landlord: d.landlord ?? null, plan: (d as { plan?: string }).plan };\n}'], // por dentro de la copia
+  [GP, "h.wants = 'reponer' and h.status = 'resolved' and h.closed_by = 'admin'))", "h.wants = 'reponer'))"], // el equipo sin su «sí» escrito
+  [AQ, 'const antes = G ? await cerrar() : null;', 'const antes = null as Awaited<ReturnType<typeof cerrar>> | null;'], // el «sí», después
+  [AQ, 'if (G) await G.candadosDeGarantia(c, q.op);', ''], // la solicitud antes que la visita y el plan
 ];
 let bien = 0;
 for (const [f, a, b] of casos) {

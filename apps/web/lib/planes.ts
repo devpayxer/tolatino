@@ -184,6 +184,13 @@ export async function franjaLibre(c: PoolClient, biz: string, mem: string, fecha
   for (const [a, z] of R) for (let k = min(a), fin = min(z) || 1440; k + 120 <= fin; k += 30) if (cabe(k)) L.push(k);
   return L.sort((a, b) => Math.abs(a - m) - Math.abs(b - m) || a - b)[0] ?? m;
 }
+/* HGR-3 · La casa, cómo entrar y si es rentada, tal como las copia una visita del Hogar. La usan el alta de una visita del plan y la visita sin cargo (garantia-plan), que copia la visita
+   hecha: si ya se borró cómo entrar y es la misma casa, la del plan (s). Nadie más lee esa nota; guardián direccionDelCliente. */
+type Lugar = { casa?: { id?: string | null } | null; acceso?: unknown; accesoNota?: string | null; landlord?: boolean | null };
+export function copiaDeLugar(d: Lugar, s: { home: string | null; access: string | null } | null = null) {
+  const llave = d.acceso === "llave";
+  return { casa: d.casa ?? null, acceso: llave ? "llave" : "casa", accesoNota: llave ? d.accesoNota ?? (s && d.casa?.id === s.home ? s.access : null) ?? null : null, landlord: d.landlord ?? null };
+}
 async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno: string, repone?: { numero: string; por: MotivoReponer; de: string }): Promise<string | null> {
   const p = (await c.query<{ op: string; biz: string; city: string; uid: string; win: number; fijo: boolean; tz: string; plan: Record<string, unknown>; note: string | null; access: string | null; home: string | null; mes: string | null }>(
     `select o.id::text as op, o.business_id as biz, o.city_id as city, o.user_id::text as uid, s.window_m as win, s.visit_months is not null as fijo, ci.timezone as tz, o.details as plan, s.note, s.access, s.home_id::text as home,
@@ -200,8 +207,8 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [p.biz])).rows[0]?.id ?? null;
   const pl = p.plan as { svc: Bi; svcId: string; casa: { dir: string; tenure: string } };
   const cita = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
-  const det = { rubro: "hogar", svc: pl.svc, svcId: pl.svcId, k: "plan", plan: numero, sel: {}, opts: [], adds: [], sms: true, casa: { id: p.home, dir: pl.casa.dir, tenure: pl.casa.tenure },
-    win: p.win + 120, area: null, acceso: p.access ? "llave" : "casa", accesoNota: p.access, landlord: pl.casa.tenure === "inq" ? true : null, ...(p.mes ? { mes: p.mes } : {}), ...(repone ? { repone: repone.numero, reponePor: repone.por, reponeDe: repone.de, ...(p.fijo ? { fija: true } : {}) } : {}) };
+  const det = { rubro: "hogar", svc: pl.svc, svcId: pl.svcId, k: "plan", plan: numero, sel: {}, opts: [], adds: [], sms: true, win: p.win + 120, area: null,
+    ...copiaDeLugar({ casa: { id: p.home, dir: pl.casa.dir, tenure: pl.casa.tenure } as Lugar["casa"], acceso: p.access ? "llave" : "casa", accesoNota: p.access, landlord: pl.casa.tenure === "inq" ? true : null }), ...(p.mes ? { mes: p.mes } : {}), ...(repone ? { repone: repone.numero, reponePor: repone.por, reponeDe: repone.de, ...(p.fijo ? { fija: true } : {}) } : {}) };
   // HGR-16 · Esa hora ya es de otra visita de la misma persona del equipo: la franja libre más cercana de ese día. Si el día está lleno, a su hora (el negocio la ve y la mueve).
   const m = mem ? await franjaLibre(c, p.biz, mem, fecha, p.win, p.tz) : p.win;
   if (m !== p.win) det.win = m + 120;
