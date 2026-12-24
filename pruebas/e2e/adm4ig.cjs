@@ -96,12 +96,15 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   ok(await espera(() => Number(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550433' and n.tpl = 'biz_mayores_ok'`)) === m0 + 1), 'el negocio recibe «Vivienda para mayores confirmada»');
 
   // ── 3 · Licencias de las tres: por vencer y vencida vuelven a la cola; «Verificada» mueve la revisión ──
+  // S-58 · El dealer de ejemplo ya lleva su licencia (0075) y solo cabe una viva de cada tipo: se aparta mientras dura la prueba y vuelve al final; sin ella sus carros no salen.
+  const L0 = sql(`update licenses set status = 'withdrawn' where business_id = '${DEA}' and kind = 'pa_dealer' and status = 'valid' and source = 'semilla' returning id`).split('\n')[0];
+  const vuelve = () => L0 && sql(`update licenses set status = 'valid' where id = ${L0} and status = 'withdrawn'`);
   const L1 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_dealer', '{}', 'valid', 'panel', 'PRUEBA-4IG-1', current_date + 5, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${DEA}' returning id`).split('\n')[0];
   const L2 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_corredor', '{}', 'valid', 'panel', 'PRUEBA-4IG-2', current_date - 2, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${INM}' returning id`).split('\n')[0];
   // 9b-3 · Si la prueba se cae a la mitad, sus licencias de prueba igual se retiran: verificadas, autos4ic e inm4ib (barajadas después) no veían «sin verificar».
   // 9n-7 · y la de cualquier otra categoría con licencia (aquí Transporte: la CDL de un chofer), no solo las tres de 4ig.
   const L3 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'cdl', '{}', 'valid', 'panel', 'PRUEBA-9N7-1', current_date + 3, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = 'aeropuerto-seguro' returning id`).split('\n')[0];
-  process.on('exit', () => { try { sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2}, ${L3}) and status <> 'withdrawn'`); } catch { /* la base ya no está */ } });
+  process.on('exit', () => { try { sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2}, ${L3}) and status <> 'withdrawn'`); vuelve(); } catch { /* la base ya no está */ } });
   barrer();
   ok(sql(`select priority from queue_items where queue = 'lic' and subject_id = '${L3}' and status = 'open'`) === 'normal', '9n-7 · el barrido también reabre la licencia por vencer de otra categoría (Transporte)');
   sql(`update licenses set status = 'withdrawn', updated_at = now() where id = ${L3}`); sql(`update queue_items set status = 'decided', decision = 'retirada', reason = 'prueba 9n-7', decided_at = now() where queue = 'lic' and subject_id = '${L3}' and status = 'open'`);
@@ -269,7 +272,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
 
   // ── Deja todo como estaba ──
   sql(`update sanctions set lifted_at = now(), lift_reason = 'Prueba 4ig' where target_kind = 'business' and target_id = '${INM}' and reason like 'Vivienda justa:%' and lifted_at is null`);
-  sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2})`);
+  sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2})`); vuelve();
   sql(`update queue_items set status = 'decided', decision = 'prueba', decided_at = now() where queue = 'lic' and status = 'open' and subject_id in ('${L1}', '${L2}')`);
   if (sinArchivo.size) console.log(`  · aviso: ${sinArchivo.size} fotos de barberías de pruebas anteriores sin archivo en el almacenamiento local (no son de este grupo)`);
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

@@ -115,7 +115,8 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
       select 't viejo' where anuncio_permitido('${I}', 'inm'); update businesses set created_at = now() + interval '1 second' where id = '${I}'; select anuncio_permitido('${I}', 'inm'); insert into licenses (business_id, city_id, kind, title, status, source, number, expires_on, checked_at, verified_at) values ('${I}', 'hzl', 'pa_corredor', '{"es":"C","en":"C"}', 'valid', 'panel', 'RB-1', '${dia(1)}', now(), now()); select anuncio_permitido('${I}', 'inm'), anuncio_permitido('${I}', 'inm', now() + interval '3 days'); rollback;`).split('\n').filter((x) => /^[tf]/.test(x)).join(' ');
     ok(vis === 't viejo f t|f' && await P(), 'donde la subcategoría la pide: quien ya estaba sigue; el nuevo, sin ella no, con ella sí, y al vencer deja de salir', vis); }
 
-  await q(`update businesses set status = 'hidden' where id like $1`, [`anu-${RUN}-%`]);
+  // Deja la base como estaba para las demás: ocultos y con su derivado del día (autos4ic cuenta los que faltan).
+  await q(`update businesses set status = 'hidden' where id like $1`, [`anu-${RUN}-%`]); await q(`update dealer_settings set derived_on = $2::date where business_id like $1`, [`anu-${RUN}-%`, HOY]);
   console.log(`\nanuncio-licencia: ${bien} bien · ${mal} mal`);
   process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error('✗', e); process.exit(1); });
