@@ -22,8 +22,10 @@ import { bloquesNadie } from "./nadie-bloques";
 import type { PruebasNadie } from "@/lib/nadie-abre";
 import { bloquesMiRamp, type MiRampVista } from "./alcohol-bloques";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
+import { bloquesPase } from "./pase-bloques";
+import type { PaseRep } from "@/lib/repartidor-pase-comun";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaseResponder, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
@@ -53,7 +55,7 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
+export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pases = [] }: {
   yo: string; es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
@@ -63,6 +65,8 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; altaOn?: boolean; aviso?: { version: string; texto: { es: string; en: string } } | null; simInv?: string | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
   // 9al-13 · Su constancia RAMP por negocio (estado, vencimiento y motivo; la sube el negocio, nunca el archivo).
   ramp?: MiRampVista[];
+  // repartidor2-6 · Un pedido que ya salió y cambia de repartidor: los que te pasan y los que pasas.
+  pases?: PaseRep[];
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -93,7 +97,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   // 9n · La cuenta regresiva de las ofertas: los segundos los da el servidor; aquí solo se descuentan desde que llegaron.
   const [t0, setT0] = useState(0), [tick, setTick] = useState(0);
   useEffect(() => { setT0(Date.now()); setTick(Date.now()); }, [ofertas, ofertasViaje]);
-  const hayOfertas = ofertas.length + ofertasViaje.length;
+  const hayOfertas = ofertas.length + ofertasViaje.length + pases.length;
   useEffect(() => {
     if (!hayOfertas) return;
     const i = setInterval(() => setTick(Date.now()), 1000);
@@ -416,6 +420,16 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     else { setToast(E2("Es tuyo. Ve a recogerlo.", "It is yours. Go pick it up.")); router.push("/repartidor"); }
     refrescar(router);
   });
+  const contestarPase = (x: PaseRep, tengo: boolean) => start(async () => {
+    setErr("");
+    if (sinRed()) { setErr(E2("Para confirmarlo necesitas conexión.", "You need a connection to confirm it.")); return; }
+    const r = await repPaseResponder(x.id, tengo).catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    if (tengo) { if (r.ruta) iniciar(r.ruta); setToast(E2("Es tuyo. Ya lo saben el negocio y el cliente.", "It is yours. The business and the customer know.")); router.push(`/repartidor?p=${x.numero}`); }
+    else setToast(E2("Listo. El negocio ya lo sabe.", "Done. The business knows."));
+    refrescar(router);
+  });
   const rechazarOferta = (o: OfertaVista) => start(async () => {
     setErr("");
     const r = await (o.clase === "viaje" ? repTramoRechazar(o.id, motivoR) : repOfertaRechazar(o.id, motivoR)).catch(() => null);
@@ -661,6 +675,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   } else if (t === "inicio") {
     const hoy = ganancias[0] && ganancias[0].dia === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
     // 9w-7 · R-001 «Desconectado» y «Buscando pedidos»: de dónde recibe, conectarse, lo de hoy. Las ofertas abiertas van ARRIBA de todo (con su cuenta regresiva).
+    for (const x of pases) B.push(...bloquesPase({ E2, x, pend, tengo: () => contestarPase(x, true), noPuedo: () => contestarPase(x, false), llamar: x.negocio.tel ? () => { window.location.href = `tel:${x.negocio.tel}`; } : null }));
     if (vistas.length) {
       const o = vistas[0]!;
       B.push(...bloquesOferta({ E2, o, quedan: quedan(o), pend, rechazando: rechazando === o.id, motivo: motivoR, motivos: MOTIVOS_RECHAZO(E2),

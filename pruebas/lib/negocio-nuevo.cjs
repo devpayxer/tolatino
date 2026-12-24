@@ -156,6 +156,16 @@ function sinTopeDeAyuda(tel) {
   sql(`update help_requests set created_at = created_at - interval '1 day' where user_id = (select id from users where phone = '+1${tel}') and created_at > now() - interval '1 day'`);
   sql(`set session_replication_role = replica; update compa_messages set at = at - interval '2 days' where user_id = (select id from users where phone = '+1${tel}') and sender = 'user' and at > now() - interval '1 day'`);
 }
+/* 24 dic · El tope de solicitudes de cita por persona (0720: 8 al día al mismo negocio y 15 en total, tope_persona). Marisol pide citas en cit3b, cit3c, cit3e, vi4b, pro4l, sal4j…:
+   seguidas en la misma base pasaban de 8 a Barbería El Primo y la siguiente veía «Puedes enviar hasta 8 solicitudes». Como sinTopeDeAyuda: antes de pedir la suya, cada prueba corre
+   1 día hacia atrás lo que ESA persona envió en las últimas 24 h (solo sent_at, que es lo que mira el tope). El tope en sí lo prueba tope-persona. */
+function sinTopeDeCitas(tel) {
+  sql(`update operations set sent_at = sent_at - interval '1 day' where kind = 'appointment' and user_id = (select id from users where phone = '+1${tel}') and sent_at > now() - interval '1 day'`);
+}
+/* Lo mismo para mesas y eventos privados (reservas.ts y evento-privado.ts pasan por el tope desde el 24 dic). */
+function sinTopeDe(kind, ...tels) {
+  for (const tel of tels) sql(`update operations set sent_at = sent_at - interval '1 day' where kind = '${kind}' and user_id = (select id from users where phone = '+1${tel}') and sent_at > now() - interval '1 day'`);
+}
 /* El estado del SMS que la app le pone AHORA a un aviso de esa plantilla en modo pruebas, con la regla del servidor (lib/avisos.ts): lo
    crítico (y biz_req) siempre sale («pruebas»); lo demás, entre las 10 PM y las 7 AM de Hazleton, espera («silencio»). Antes las pruebas
    esperaban «pruebas» siempre y fallaban de noche. `quien` (una expresión SQL con el id: '${U}' o (select …)): si esa persona apagó las
@@ -223,4 +233,4 @@ function abiertoTodoElDia(biz) {
   sql(`update business_hours set open = true, ranges = '[["00:00","00:00"]]'::jsonb where business_id = '${biz}' and module = ''`);
   return () => { for (const [d, o, r] of JSON.parse(antes)) sql(`update business_hours set open = ${o}, ranges = '${JSON.stringify(r)}'::jsonb where business_id = '${biz}' and module = '' and weekday = ${d}`); };
 }
-module.exports = { abiertoTodoElDia, lejosDeMedianoche, lejosDelCambioDeNoche, publicarBarberia, negocioSinDueno, entrarComo, telLibre, tarjeta, sinTopeDeAyuda, sinTopesComunidad, smsEsperado, equipo, direccion, medios, servirMedio, delAlmacen, PUERTO_MEDIOS, sql };
+module.exports = { abiertoTodoElDia, lejosDeMedianoche, lejosDelCambioDeNoche, publicarBarberia, negocioSinDueno, entrarComo, telLibre, tarjeta, sinTopeDeAyuda, sinTopeDeCitas, sinTopeDe, sinTopesComunidad, smsEsperado, equipo, direccion, medios, servirMedio, delAlmacen, PUERTO_MEDIOS, sql };

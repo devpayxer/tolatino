@@ -51,7 +51,7 @@ const citas = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/w
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null }, './cobros': cobros, './lugar-auto': { lugarMio: async () => null }, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
 const comun = cargar('apps/web/lib/evento-privado-comun.ts', { '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts') });
 const mensajes = [];
-const EP = cargar('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './citas': citas, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './config': config, './db': D,
+const EP = cargar('apps/web/lib/evento-privado.ts', { './vista-equipo': { soloLectura: () => false }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './citas': citas, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './config': config, './db': D,
   './evento-privado-comun': comun, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null }, './avisos': avisos,
   './mensajes': { enviarCliente: async (...a) => { mensajes.push(a); return { ok: true }; } } });
 

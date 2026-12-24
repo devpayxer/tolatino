@@ -1,14 +1,14 @@
 "use client";
 /* S-89 · Un pedido aceptado que pasó su hora, en el panel del negocio: qué ve el cliente, «Proponer otra hora» (solo las horas que da el servidor) y, si está listo y nadie viene,
-   «Nadie lo recogió». Como el tablero de DoorDash (ajustar el tiempo por pasos) y Uber Eats (avisar del retraso). Decide lib/pedido-tarde.ts. */
+   hasta cuándo se guarda, «Guardarlo hasta…» y «Nadie lo recogió». Como el tablero de DoorDash (ajustar el tiempo por pasos) y Uber Eats (avisar del retraso). Decide lib/pedido-tarde.ts. */
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { DetallePed } from "@/lib/pedidos";
 import { aLas, MOTIVO_TARDE_L } from "@/lib/pedido-tarde-comun";
 import type { Ctx } from "./Panel";
 import { puedeCerrar } from "./NoEntrega";
-import { pedidoNoRecogido, pedidoOtraHora } from "./acciones-pedidos";
+import { pedidoGuardarMas, pedidoNoRecogido, pedidoOtraHora } from "./acciones-pedidos";
 
-export function tardeBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
+export function tardeBloques(c: Ctx, x: Pick<DetallePed, "numero" | "otraHora" | "sinRecoger" | "cierreTarde"> & { pago: unknown }): (Bloque | null)[] {
   const { E2, es } = c, L = (b: { es: string; en: string }) => (es ? b.es : b.en), out: (Bloque | null)[] = [];
   const t = x.otraHora, kH = `hora:${x.numero}`, kN = `norec:${x.numero}`;
   if (t) {
@@ -29,12 +29,15 @@ export function tardeBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
   }
   const s = x.sinRecoger;
   if (s) {
-    out.push({ type: "note", tone: s.puede ? "warn" : "info", icon: "clock", t: s.alcohol ? E2("Está listo y nadie lo ha recogido. Lleva alcohol: si no vienen, cancélalo y se devuelve todo.", "It is ready and nobody has picked it up. It has alcohol: if they do not come, cancel it and everything is refunded.")
-      : s.puede ? E2(`Está listo y nadie lo ha recogido. Ya se lo recordamos al cliente. Llámalo antes de cerrarlo; si nadie viene, se cierra solo ${L(aLas(s.hasta))}.`, `It is ready and nobody has picked it up. We already reminded the client. Call them before closing it; if nobody comes, it closes automatically ${L(aLas(s.hasta))}.`)
-      : E2(`Está listo y todavía no pasan por él. Desde ${L(s.desde)} puedes marcar «Nadie lo recogió».`, `It is ready and they have not come yet. From ${L(s.desde)} you can mark “Nobody picked it up”.`) });
-    if (s.puede && !s.alcohol && puedeCerrar(c)) {
+    const h = s.hasta && L(s.hasta), alc = s.alcohol ? E2(" El alcohol vuelve al estante, no se da a otra persona, y se devuelve su parte.", " The alcohol goes back on the shelf, is not given to anyone else, and its part is refunded.") : "";
+    out.push({ type: "note", tone: s.puede ? "warn" : "info", icon: "clock", t: s.puede ? `${E2("Está listo y nadie lo recogió. Ya pasó la hora que le dijimos al cliente.", "It is ready and nobody picked it up. The time we told the client has passed.")}${alc}`
+      : h ? `${E2(`Está listo y todavía no pasan por él. Ya se lo recordamos: se le guarda hasta ${h}. ${s.devuelve ? x.pago ? "Después se cancela, tus cajas vuelven al inventario y se le devuelve lo que pagó. Si ya se lo llevó, márcalo." : "Después se cancela y tus cajas vuelven al inventario. Si ya se lo llevó, márcalo." : "Después queda como no recogido y no se devuelve, porque se preparó."}`, `It is ready and they have not come yet. We reminded them: it is held until ${h}. ${s.devuelve ? x.pago ? "After that it is cancelled, your cases go back to stock and they get back what they paid. If they already took it, mark it." : "After that it is cancelled and your cases go back to stock. If they already took it, mark it." : "After that it is marked as not picked up and is not refunded, because it was prepared."}`)}${alc}`
+      : E2("Está listo y todavía no pasan por él. Se lo recordamos nosotros.", "It is ready and they have not come yet. We will remind them.") });
+    if (s.mas) out.push({ type: "acts", pt: "4px", items: [{ l: E2(`Guardarlo hasta ${L(s.mas)}`, `Hold it until ${L(s.mas)}`), v: "secondary", icon: "clock", off: c.pending,
+      onClick: () => c.run(() => pedidoGuardarMas(c.d.id, x.numero), (r: { hora?: { es: string; en: string } }) => E2(`Se guarda hasta ${r?.hora ? L(r.hora) : ""}. Ya se lo dijimos al cliente.`, `Held until ${r?.hora ? L(r.hora) : ""}. We told the client.`)) }] });
+    if (s.puede && puedeCerrar(c)) {
       if (!c.ui[kN]) out.push({ type: "acts", pt: "4px", items: [{ l: E2("Nadie lo recogió", "Nobody picked it up"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [kN]: true }) }] });
-      else out.push({ type: "note", tone: "danger", icon: "warning", t: `${x.pago ? E2("El pedido se cierra y no se le devuelve nada: se preparó.", "The order is closed and nothing is refunded: it was prepared.") : E2("El pedido se cierra. Pagaba en el local: no se cobra nada.", "The order is closed. They were paying at the store: nothing is charged.")} ${E2("Queda anotado que lo dices tú, y el cliente puede pedir ayuda durante 7 días si no estaba listo. No se puede deshacer.", "It is recorded that you said so, and the client can ask for help for 7 days if it was not ready. This cannot be undone.")}` },
+      else out.push({ type: "note", tone: "danger", icon: "warning", t: `${s.devuelve ? `${E2("El pedido se cancela y tus cajas vuelven al inventario.", "The order is cancelled and your cases go back to stock.")}${x.pago ? E2(" Se le devuelve todo lo que pagó.", " They get back everything they paid.") : ""}` : x.pago ? s.alcohol ? E2("El pedido se cierra y solo se le devuelve lo del alcohol: lo demás se preparó.", "The order is closed and only the alcohol is refunded: the rest was prepared.") : E2("El pedido se cierra y no se le devuelve nada: se preparó.", "The order is closed and nothing is refunded: it was prepared.") : E2("El pedido se cierra. Pagaba en el local: no se cobra nada.", "The order is closed. They were paying at the store: nothing is charged.")}${s.devuelve ? E2(" Queda anotado que lo dices tú. No se puede deshacer.", " It is recorded that you said so. It cannot be undone.") : ` ${E2("Queda anotado que lo dices tú, y el cliente puede pedir ayuda durante 7 días si no estaba listo. No se puede deshacer.", "It is recorded that you said so, and the client can ask for help for 7 days if it was not ready. This cannot be undone.")}`}` },
         { type: "acts", items: [{ l: E2("Confirmar y cerrar", "Confirm and close"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => pedidoNoRecogido(c.d.id, x.numero), (r: { dinero?: { es: string; en: string } }) => `${E2("Pedido cerrado.", "Order closed.")}${r?.dinero ? ` ${L(r.dinero)}` : ""}`, () => c.setUi({ [kN]: null })) },
           { l: E2("Volver", "Go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [kN]: null }) }] });
     }

@@ -10,7 +10,7 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 - **Suscripciones:** cada negocio de tus ciudades con su estado (en prueba, Pro, pasa a Free, cobro fallido, cortesía,
   Free), cuándo termina o se cobra y el dueño. Acciones con motivo: **Extender prueba** (1 a 60 días), **Cortesía** (Pro sin
   cobro N días), **Quitar cortesía** (pasa a Free; nada se borra), **Reintentar cobro**.
-- **Comisiones:** la vigente por tipo (pedidos 10 %, citas 8 %, boletos 5 % + $1, apartados 6 %, reservaciones $0) y las
+- **Comisiones:** la vigente por tipo (pedidos 10 %, citas 8 %, boletos 5 % + $1, apartados 6 %, pedidos al por mayor de un mayorista confirmado 5 %, reservaciones $0) y las
   programadas. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia.
 
 ## Qué pasa en cada caso

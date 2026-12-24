@@ -103,7 +103,7 @@ export type ClaveConfig =
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
   | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
   // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
-  | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_cierra_h"
+  | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
   // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
   | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)
@@ -127,8 +127,11 @@ export type ClaveConfig =
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  | "plazo_min_abierto_h" // 23 dic · en los plazos de 24 y 48 h, las horas que el negocio tiene siempre con el local abierto (0596)
+  // 23 dic · cuántas solicitudes puede tener una persona (0720; las lee la base: tope_persona)
+  | "tope_persona_esperando_negocio" | "tope_persona_esperando_total" | "tope_persona_vivas_negocio" | "tope_persona_vivas_total" | "tope_persona_dia_negocio" | "tope_persona_dia_total" | "tope_persona_cupo_pct"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
-  | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
+  | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
   | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)
@@ -136,7 +139,7 @@ export type ClaveConfig =
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)
   // C-6 · leer la carta de una foto: gasto al día y veces por negocio (0856; Configuración › El Compa)
   | "carta_tope_dia_cents" | "carta_negocio_dia"
-  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h"
+  | "encargo_anticipacion_min" | "encargo_anticipacion_max" | "encargo_dias_max" | "encargo_responder_h" | "mayoreo_tope_cents" | "mayoreo_responder_h" | "mayoreo_dias_max" | "mayoreo_cancelar_h" | "mayoreo_no_recogido_veces" | "mayoreo_no_recogido_dias" | "puestos_corte_h" | "puestos_responder_h" | "puestos_pendientes_max" | "puestos_puesto_dia" | "puestos_persona_dia" | "puestos_pide_pro"
   // 9t · «Avísame si se libera» de una mesa: cuántos minutos se guarda la mesa que se libera (0180; Configuración › Avisos)
   | "rsv_espera_min"
   // 9t · Fotos que se suben: a la vez, lugar y espera del turno por proceso (0212; Configuración › Apps; los lee lib/subida.ts)

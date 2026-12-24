@@ -71,6 +71,8 @@ function cargar(rel, stubs = {}) {
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
+    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 22 dic · El filtro de las notas (lib/nota-linea.ts), con sus dos piezas sin importaciones: las reales, sin stub (un doble dejaría pasar un teléfono).
@@ -102,6 +104,11 @@ function cargar(rel, stubs = {}) {
       const falta = (f) => async () => { throw new Error(`retencion-subida usó fotos-revision › ${f}: pásalo en stubs`); };
       return cargar('apps/web/lib/retencion-subida.ts', { ...stubs, './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'),
         './fotos-revision': de('fotos-revision') ?? { anotarVeredicto: falta('anotarVeredicto'), guardarNoPublicada: falta('guardarNoPublicada') }, './fotos-decision': de('fotos-decision') ?? cargar('apps/web/lib/fotos-decision.ts', stubs) }); }
+    // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
+    // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
+    if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
+    // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
+    if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

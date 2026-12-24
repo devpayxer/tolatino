@@ -7027,6 +7027,10 @@ const guardianes = {
       ["apps/web/lib/ninos-privado.ts", "leerNotaFe", /return r && !soloLectura\(\) \? descifrar\(r\.enc\) : null;/, "la nota de consejería no se abre en la vista del equipo"],
       ["apps/web/lib/envios.ts", "destinatarioDe", /const t = soloLectura\(\) \? null : descifrar\(/, "el destinatario cifrado no se abre en la vista del equipo"],
       ["apps/web/lib/visitas-inm.ts", "visDetalle", /const t = r && !soloLectura\(\) \? descifrar\(r\.enc\) : null;/, "la dirección de la casa no se abre en la vista del equipo"],
+      ["apps/web/lib/noche-reservas.ts", "nocheHoy", /\(\{ \.\.\.z, nota: soloLectura\(\) \? null : z\.nota,/, "la nota de una reserva de noche no sale en la vista del equipo"],
+      ["apps/web/lib/reservas.ts", "mesasPanel", /const NOTA = soloLectura\(\) \? "false" : VE_LA_NOTA_FECHA\("o"\);[\s\S]*case when \$\{NOTA\} then o\.details->>'occ' end as occ, case when \$\{NOTA\} then coalesce\(o\.details->'needs', '\[\]'::jsonb\) else '\[\]'::jsonb end as needs, case when \$\{NOTA\} then o\.customer_note end as nota,/, "la nota de una reservación no sale en la vista del equipo (la lista)"],
+      ["apps/web/lib/reservas.ts", "mesaDetalle", /const lee = !soloLectura\(\) && [\s\S]*\$\{VE_LA_NOTA_FECHA\("o"\)\}[\s\S]*return \{ \.\.\.v, \.\.\.\(lee \? \{\} : \{ nota: null, occ: null, needs: \[\], otro: null \}\),/, "la nota de una reservación no sale en la vista del equipo (el detalle)"],
+      ["apps/web/lib/evento-privado.ts", "evpPanel", /const lee = !soloLectura\(\) && [\s\S]*\$\{VE_LA_NOTA_FECHA\("o"\)\}[\s\S]*nota: lee \? o\.nota : null[\s\S]*asks: lee \? A\.rows : A\.rows\.map/, "la nota de un evento privado no sale en la vista del equipo ni cuando el restaurante ya no la necesita"],
     ]) { if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; } if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, m); }
     const cp = cuerpoFn(sinComent("apps/web/lib/citas-panel.ts"), "citaPanel");
     if ((cp.match(/descifrar\(/g) ?? []).length !== (cp.match(/\? descifrar\(p\?\.note_enc\) : null/g) ?? []).length || !/sit: priv \? p\?\.reason \?\? null : null/.test(cp) || !/motivo: !soloLectura\(\) \? p\?\.reason \?\? null : null/.test(cp)) falla("panelEquipoSoloLectura", "apps/web/lib/citas-panel.ts", 0, "la nota y el motivo privados de una cita de salud o de un trámite no salen en la vista del equipo");
@@ -7801,7 +7805,7 @@ const guardianes = {
       if (!/const partes = m\.kind === "owner" \? \["all"\] : m\.access \?\? \[\];/.test(cp) || !/\(puedeAbrir\(partes, s\.parte\) \? secciones : prohibidas\)\.set\(s\.code, s\)/.test(cp)) falla(G, P, 0, "la guía del panel se reparte con la regla de accesoPanel (dueño todo; equipo sus partes)");
       if (!/export const puedeAbrir = \(partes: string\[\], parte: string \| null\) => !parte \|\| partes\.includes\("all"\) \|\| partes\.includes\(parte\);/.test(t)) falla(G, P, 0, "puedeAbrir = la regla de accesoPanel");
       if (!/puedes_abrir: \[\.\.\.secciones\.values\(\)\]/.test(cp) || /prohibidas\.values\(\)\]\.map/.test(cp)) falla(G, P, 0, "el modelo recibe solo las secciones que esa persona puede abrir");
-      if (!/ve\("ord"\) \? db\(\)/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
+      if (!/ve\("ord"\) \? db\(\)\.query<\{ n: number \}>/.test(cp) || !/ve\("ord"\) \? db\(\)\.query<\{ t: Limite \}>/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
     } else falla(G, P, 0, "falta el contexto del panel");
     if (!/const s = \/\^\[a-z\]\+\(\\\/\[a-z\]\+\)\?\$\/\.test\(a\.ref\) \? x\.secciones\.get\(a\.ref\) : undefined;/.test(val)) falla(G, A, 0, "go_to_panel: solo una sección del mapa del servidor (las que esa persona puede abrir)");
     if (existsSync(C)) {
@@ -10656,7 +10660,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|retencion-legal|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|retencion-legal|plazo-negocio|citas-tope|tope-persona|cita-recibo|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -10971,6 +10975,11 @@ const guardianes = {
         "Licencias: la próxima revisión, a 3 meses de HOY (no de un fin anterior ni es dinero)"],
       ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then least\(\(now\(\) \+ interval '3 months'\)::date, coalesce\(\$6::date, expires_on\)\) else next_review end$/,
         "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy, o el día que vence si es antes"],
+      // 23 dic (Hogar H-7) · Mi casa: ninguna es dinero ni se encadena.
+      ["apps/web/lib/mi-casa.ts", /^\s*'(?:hasta|vigente)', \(\(o\.done_at at time zone ci\.timezone\)::date \+ make_interval\(months => w\.months\)\)::date(?:::text,| >= \(now\(\) at time zone ci\.timezone\)::date\) end as garantia)$/,
+        "Mi casa: hasta cuándo vale la garantía de un trabajo, contada UNA vez desde el día en que se terminó (no se renueva)"],
+      ["apps/web/lib/recordatorios-casa.ts", /^\s*due_on = case when every_months is null then due_on else \(hoy_de_persona\(\$2\) \+ make_interval\(months => every_months\)\)::date end$/,
+        "Mi casa: el próximo recordatorio cuenta desde HOY, el día en que la persona dijo «Ya lo hice» (no desde el anterior)"],
     ];
     const MES = /\binterval\s*'\s*\d+\s*(?:mons?|months?|years?|y)\b|make_interval\(\s*(?:years|months)\s*=>|'\s*\d+\s*(?:mons?|months?|years?)\s*'::interval/i;
     for (const f of codigo) {
@@ -11932,7 +11941,7 @@ const guardianes = {
     }
     // La página de categoría saca Patrocinados de la vitrina del servidor, y la tarjeta no lleva una etiqueta propia. C-018 → C-021 (Comida.tsx y CategoriaVista.tsx,
     // las 17 categorías): Patrocinados se esconde al filtrar; sin nada elegido sale SOLO de vitrinaCategoria (nunca de otra lista) y cada tarjeta lleva su sid.
-    for (const [f, fil] of [[CO, /const filtrando = !!sub \|\| f\.length > 0 \|\| pais\.length > 0 \|\| tipo\.length > 0;/], [CV, /const filtrando = !!sub \|\| E\.dist != null \|\| E\.precio\.length > 0 \|\| Object\.values\(E\.sel\)\.some\(\(v\) => v\.length > 0\);/]]) {
+    for (const [f, fil] of [[CO, /const filtrando = !!sub \|\| f\.length > 0 \|\| pais\.length > 0 \|\| tipo\.length > 0 \|\| need\.length > 0;/], [CV, /const filtrando = !!sub \|\| E\.dist != null \|\| E\.precio\.length > 0 \|\| Object\.values\(E\.sel\)\.some\(\(v\) => v\.length > 0\);/]]) {
       const t = sinComent(f);
       if (!/filtrando \? Promise\.resolve\(\[\]\) : vitrinaCategoria\(loc, cat, null, \[\]\)/.test(t) || (t.match(/vitrinaCategoria\(/g) ?? []).length !== 1) falla(G, f, 0, "Patrocinados sale solo de vitrinaCategoria y se esconde al filtrar (con un filtro, un antojo, un país o un tipo elegidos no hay vitrina)");
       if (!fil.test(t)) falla(G, f, 0, "«filtrando» cuenta todo lo que se puede elegir (subcategoría, filtros, distancia, precio, país, tipo): sin uno, la vitrina sale sin respetarlo");
@@ -18557,7 +18566,7 @@ const guardianes = {
     if (!/^const POR = \{ negocio: "business", equipo: "admin" \} as const;$/m.test(pc)) falla(G, PC, 0, "POR: cancela «business» el negocio y «admin» el equipo");
     // A-1 · Con DoorDash vivo, el equipo y Mercados no cancelan (el dueño en Comida, sí: con el viaje); y una disputa viva no deja cancelar a nadie.
     if (!/if \(o\.drive && \(q\.k === "equipo" \|\| o\.merc\)\) return \{ ok: false, msg: DRIVE_VIVO \};/.test(fn) || !/\?\? \(z\.drive \? DRIVE_VIVO : null\)/.test(cuerpoTx)) falla(G, PC, 0, "cancelar: con DoorDash vivo, el equipo y Mercados cancelan primero el viaje, y se mira otra vez con el pedido bloqueado");
-    if (!/if \(o\.disputa\) return /.test(cuerpoFn(pc, "porQueNo")) || !/disputa: z\.disputa, tarde: z\.tarde \}, q\)/.test(cuerpoTx)) falla(G, PC, 0, "porQueNo: con una disputa viva del cobro no se cancela (y se mira otra vez con el pedido bloqueado)");
+    if (!/\n  if \(o\.disputa\) return /.test(cuerpoFn(pc, "porQueNo")) || !/disputa: z\.disputa, tarde: z\.tarde \}, q\)/.test(cuerpoTx)) falla(G, PC, 0, "porQueNo: con una disputa viva del cobro no se cancela (y se mira otra vez con el pedido bloqueado)");
     // A-1 · Mercados: lo cobrado se anota en la transacción que cancela, con la llave de lib/mercado.ts (una sola fuente: aquí no se escribe «mcx-»).
     const anm = cuerpoTx.search(/for \(const d of await porDevolverCancelado\(c, o\.id\)\) await anota\(d\);/);
     if (anm < 0 || anm < cuerpoTx.search(/update operations set status = 'cancelled'/) || /mcx-/.test(pc)) falla(G, PC, 0, "cancelar: la devolución de Mercados se anota DENTRO de la transacción que cancela (porDevolverCancelado, con la llave de lib/mercado.ts, nunca copiada)");
@@ -20967,7 +20976,7 @@ const guardianes = {
       [AN, "hacer", N, String.raw`c, e\.s\.id, b\.id`, /return fn\(c, e\.s, b, e\.m\)/], [AN, "pedirFusion", N, String.raw`c, s\.id, o\.id`, /encolarCambio\(/],
       [AN, "noEsDuplicado", N, String.raw`c, s\.id, b`, /insert into business_dup_decisions/], [AN, "resenaOcultar", P, String.raw`c, s\.id, r\.autor`, /update reviews/],
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
-      [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
+      [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       // C-2a · Cerrar una cotización o una pieza desde el equipo: ni la de su propia cuenta ni la que va a un negocio suyo.
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
@@ -21162,11 +21171,11 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "cocinaCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
-      [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
+      [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
-      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
+      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"], decidirGarantiaTx: ["decidirGarantia"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
@@ -22261,6 +22270,8 @@ const guardianes = {
     if (!dc || !dn) falla(G, X, 0, "faltan datosDeCuenta o datosDeNegocio");
     else {
       if (!/order by \$\{await ordenDe\(f\.tabla, c\)\}/.test(dc)) falla(G, X, 0, "datosDeCuenta: la consulta de cada tabla del mapa lleva «order by» por su llave (ordenDe): sin él el archivo sale en el orden del plan de Postgres");
+      // 24 dic · Con la conexión de quien llama, nada pide otra desde dentro de su transacción (sin conexiones libres se quedaba esperando para siempre).
+      if (/await (?:qAcceso|db\(\)\.query)\(/.test(dc.replace(/\(c \? await c\.query[^;]*;/g, "")) || !/const leer = \(q: string, v: unknown\[\]\) => \(c \? c\.query\(q, v\) : qAcceso\(/.test(dc)) falla(G, X, 0, "datosDeCuenta: con la conexión de quien llama, no pide otra");
       for (const q of dc.match(/sql: `[^`]*`/g) ?? []) if (!/\border by\b/.test(q)) falla(G, X, 0, "datosDeCuenta: una parte sin «order by» (el archivo no sale siempre igual): " + q.slice(0, 60));
       for (const q of dn.split(/\bL\("/).slice(1)) if (!/^negocio"/.test(q) && !/\border by\b/.test(q)) falla(G, X, 0, "datosDeNegocio: la parte «" + q.slice(0, q.indexOf('"')) + "» sin «order by» (el archivo no sale siempre igual)");
     }
@@ -24521,7 +24532,10 @@ const guardianes = {
         falla(G, f, 0, "la ficha no abre la hoja del plato de ?plato= una sola vez, ya hidratada");
     }
     const mc = existsSync(MC) ? sinComent(MC) : "";
-    if (!/const open = \(id: string, desk = false\): boolean => \{\s*const it = m\.items\[id\]; if \(!it \|\| offOf\(it\) \|\| !puede\(it\)\) return false;/.test(mc) || !/const puede = \(it: PItem\) => canOrd \|\| \(est\.encargos\.on && !!it\.encargo\);/.test(mc)) falla(G, MC, 0, "abrir un plato desde fuera del menú tiene que respetar agotado, horario y pedidos (y decir si lo abrió)");
+    // El plato se abre SIEMPRE (24 dic: fuera de su hora no hacía nada al tocarlo); lo que no se puede pedir ahora lo dice su botón, apagado, y ni «Agregar» ni el «+» lo meten en el pedido.
+    if (!/const open = \(id: string, desk = false\): boolean => \{\s*const it = m\.items\[id\]; if \(!it\) return false;/.test(mc)) falla(G, MC, 0, "un plato de la carta se abre siempre, y uno que no es de ella no abre nada");
+    if (!/const puede = \(it: PItem\) => canOrd \|\| \(est\.encargos\.on && !!it\.encargo\);/.test(mc) || !/if \(!it \|\| ms\.length \|\| subiendo \|\| noSePide\(it\)\) return;/.test(mc) || !/disabled: ms\.length > 0 \|\| subiendo \|\| !!noSePide\(it\),/.test(mc)
+      || !/const quick = \(id: string, desk = false\) => \{\s*const it = m\.items\[id\]; if \(!it \|\| offOf\(it\) \|\| !puede\(it\)\) return;/.test(mc) || !/: offOf\(it\) \? \([^\n]*: !puede\(it\) \? /.test(mc)) falla(G, MC, 0, "agregar un plato tiene que respetar agotado, horario y si el negocio toma pedidos (noSePide en la hoja y en «Agregar», offOf/puede en el «+»)");
   },
 
   /* 9t-2 · vozDelDesplegable: el micrófono del desplegable de escritorio es el MISMO de la página de Buscar (./voz.ts): el aviso la primera vez (lo procesan
@@ -24642,7 +24656,7 @@ const guardianes = {
     const vuelta = f.slice(f.indexOf("for (const b of r.rows)"));
     if (/\bawait\b|\bdb\(\)/.test(vuelta)) falla(G, R, 0, "otrosConMesa: nada de lecturas dentro de la vuelta por candidato (N+1): se leen juntas antes");
     const P = "apps/web/app/(app)/reserva/[num]/page.tsx";
-    if (existsSync(P) && !/const lost = \(r\.st === "no" \|\| r\.st === "exp"\) && r\.dia >= 0;/.test(sinComent(P))) falla(G, P, 0, "«Otros restaurantes con mesa» solo en «no pudo» o «sin respuesta» de un día que no pasó");
+    if (existsSync(P) && !/const lost = \(r\.st === "no" \|\| r\.st === "exp" \|\| !!r\.cxNeg\) && r\.dia >= 0;/.test(sinComent(P))) falla(G, P, 0, "«Otros restaurantes con mesa» solo en «no pudo», «sin respuesta» o cancelada por el restaurante, de un día que no pasó");
   },
 
   /* 9t · medirDesdeTuDireccion (Mi cuenta › Direcciones → «Desde dónde medimos» › Casa / Trabajo, LAUNCH «Mi ciudad — lo que queda de 1f-2»): el punto de
@@ -25091,6 +25105,12 @@ const guardianes = {
     if (entro < 0 || entro > cierre || !/yaEntro = \(o: Pick<Op, "det">\) => o\.det\.llego === true \|\| Number\(o\.det\.in_n \?\? 0\) > 0;/.test(t)) falla(G, F, 0, "se puede cerrar como «no llegó» una mesa que ya entró");
     if (!/if \(!lista && k === 0 && yaEntro\(o\)\) return YA_ENTRO;/.test(f)) falla(G, F, 0, "la entrada de una mesa se puede borrar para cerrarla después");
     if (!/avisarCliente\(numero, que === "noid" \? "noche_noid" : "noche_nollego", \{ dinero: await depositoAlCerrar\(o\) \}\)/.test(f) || !/^  if \(r\.ok && despues\) await /m.test(f)) falla(G, F, 0, "se cierra la mesa sin avisar al cliente con lo que pasó con su depósito");
+    // 23 dic · La misma regla en las reservaciones de restaurante (rsvPaso): «No llegaron», con el reloj del servidor y después de lo que se guarda la mesa.
+    const FR = "apps/web/lib/reservas.ts", ER = "pruebas/e2e/reserva-no-llego.cjs", tr = readFileSync(FR, "utf8"), ir = tr.indexOf("export async function rsvPaso("), fr = ir < 0 ? "" : tr.slice(ir, tr.indexOf("\n}\n", ir));
+    if (!existsSync(ER)) falla(G, ER, 0, "falta la prueba de «No llegaron» en las reservaciones");
+    const cr = fr.indexOf("set status = 'done', status_detail = 'noshow'"), hr = fr.indexOf('\n    if (paso === "nollegaron" && !o.detail && !o.yaPaso) {');
+    if (cr < 0 || hr < 0 || hr > cr || !fr.includes(`coalesce(now() >= o.scheduled_at + make_interval(mins => coalesce(rs.hold_min, 15)), false) as "yaPaso"`)) falla(G, FR, 0, "una reservación se marca «No llegaron» sin comprobar antes que pasó su hora y lo que se guarda la mesa");
+    if (!fr.includes('\n    if (paso === "llegaron" && !o.esDia) return')) falla(G, FR, 0, "una reservación se marca «Llegaron» antes de su día");
     // Nadie más cierra así una reserva de noche.
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
@@ -26925,7 +26945,7 @@ const guardianes = {
     // público (falla cerrado) hasta que se agregue a DESTINO_PRIVADO; una consulta que exige private (soporte, repartidor) es de un destino privado.
     const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim"]);
     // (b) que toman la foto de la persona para un destino PRIVADO sin exigir private: el daño de una renta (su permiso sale de la renta).
-    const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts"]);
+    const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts", "apps/web/lib/foto-nueva.ts" /* la balanza y el daño de una renta: los ven el cliente y el negocio de ESE pedido */]);
     const exige = (q) => /\bnot (?:[a-z]\.)?private\b/.test(q) && /\bnot (?:[a-z]\.)?rev_sin_c2\b/.test(q), pidePrivada = (q) => /\band (?:[a-z]\.)?private\b/.test(q.replace(/\bnot (?:[a-z]\.)?private\b/g, ""));
     for (const x of codigo) {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x)) continue;
@@ -31049,6 +31069,7 @@ const guardianes = {
       ["apps/web/lib/encargo-no-entregado.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv", "A-1 · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se cerró, fijo o independiente"],
       ["apps/web/lib/nadie-abre.ts", "with r as (select o.id, o.city_id, d.user_id as uid, d.display_name as rep", "A-1 · las tres pruebas de «nadie abre» son de quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio no se lee del repartidor"],
       ["apps/web/lib/nadie-abre.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep, o.stage, o.alcohol from operations o join delivery_drivers d", "A-1 · avisa «nadie abre» quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],
+      ["apps/web/lib/pedido-tarde.ts", "nullif(trim(d.display_name), '') as rep, 'biz_rep_no_llega:'", "S-89 · al negocio, que quien lleva ESE pedido (d.id = o.driver_id) no pasa por él, fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
       ["apps/web/lib/cobro-tardio.ts", "from delivery_drivers dm where dm.id = o.driver_id and cuenta_que_queda(dm.user_id)", "¿el que figura en el pedido es la misma persona que declaró el cobro? (0829): por persona, sea su fila fija o independiente"],
       ["apps/web/lib/reparto-comun.ts", "from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id)", "¿el que figura en el pedido es la misma persona que declaró el cobro? (0829): por persona, sea su fila fija o independiente"],
@@ -32149,7 +32170,7 @@ const guardianes = {
       ["apps/web/lib/repartidor.ts|pasoRepartidor", [9, `${INTENTO} (recogida_intentos); los demás: ${OTRA_RAMA} (S-10: la prueba que piden las señales de ubicación, como la que pide el negocio: sin prueba no se escribió nada de la entrega)`]],
       ["apps/web/lib/resenas.ts|guardarResena", [2, `${OTRA_RAMA}; el insert de la reseña es on conflict do nothing (${SIN_FILAS})`]],
       ["apps/web/lib/resenas.ts|quitarResena", [1, SIN_FILAS]],
-      ["apps/web/lib/reservas.ts|rsvCliente", [4, OTRA_RAMA]],
+      ["apps/web/lib/reservas.ts|rsvCliente", [7, `${OTRA_RAMA}, también el monto del cargo al cancelar (antes de escribir nada en su rama); «Sí fuimos» y «No estoy de acuerdo» (C-11a): ${SIN_FILAS}`]],
       ["apps/web/lib/reservas.ts|rsvEnviar", [2, `${OTRA_RAMA}; el update de la reservación pendiente: ${SIN_FILAS}`]],
       ["apps/web/lib/soporte-equipo.ts|estadoMacro", [1, SIN_FILAS]],
       ["apps/web/lib/soporte-equipo.ts|ocultarMensaje", [1, SIN_FILAS]],
@@ -39048,7 +39069,7 @@ const guardianes = {
       "payments"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "legal", "alergia"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo, legal o alergia)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "legal", "alergia", "comprador", "persona_sola", "mercado", "puesto", "puesto_producto", "puesto_invitacion", "puesto_apartado", "puesto_linea"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo, legal, alergia o una de los puestos)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -39064,6 +39085,16 @@ const guardianes = {
       encargo: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from operations o where o\\.id = operation_line_encargo\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
       // 23 dic (C-6, 0855) · alergia: como encargo, y el equipo SOLO con un caso de Soporte abierto de esa operación (no nombra acceso_ve_todo()).
       alergia: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from operations o where o\\.id = operation_allergies\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\)\\)\\) or \\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'equipo:%', false\\) and exists \\(select 1 from support_cases c where c\\.operation_id = operation_allergies\\.operation_id and c\\.status in \\('new', 'in_progress', 'waiting', 'reopened'\\)\\)\\)\\)$`),
+      // 22 dic (P-3, 0557) · tan estrechas como la de los encargos (el equipo no entra): la copia del comprador en un pedido de mayoreo y su perfil.
+      comprador: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from operations o where o\\.id = operation_comprador\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      persona_sola: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(user_id = ${US}, false\\)\\)$`),
+      // 22 dic (P-3, 0558) · los puestos: el vendedor, el suyo; el mercado, los suyos. El equipo ve puestos y productos (los oculta), nunca invitaciones ni apartados.
+      mercado: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto: new RegExp(`^${VT} or coalesce\\(vendedor_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto_producto: new RegExp(`^${VT} or exists \\(select 1 from mercado_puestos p where p\\.id = puesto_productos\\.puesto_id and \\(coalesce\\(p\\.vendedor_id = ${US}, false\\) or coalesce\\(p\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      puesto_invitacion: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto_apartado: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\) or exists \\(select 1 from mercado_puestos p where p\\.id = puesto_apartados\\.puesto_id and coalesce\\(p\\.vendedor_id = ${US}, false\\)\\)\\)$`),
+      puesto_linea: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from puesto_apartados a where a\\.id = puesto_apartado_lineas\\.apartado_id\\)\\)$`),
       persona: new RegExp(`^${VT} or user_id = ${US}\\)$`), sistema: new RegExp(`^${VT}\\)$`),
       operacion: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = op_private\\.operation_id and \\(o\\.user_id = ${US} or o\\.business_id = ${NE}\\)\\)\\)$`),
       // Seguridad · S-02 · las de dos personas (mensajes entre vecinos), con la comparación cerrada: sin declaración, ninguna fila.

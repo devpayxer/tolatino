@@ -8,7 +8,6 @@ import type { AjustesPed, DetallePed, Fila as FilaPed, FilaHoy, FiltroPed, pedid
 import { menuAjustes } from "./acciones-menu";
 import { horaLocal } from "./Menu";
 import type { Ayuda } from "@/lib/ayuda";
-import { horasTxt } from "@/lib/plazo-txt";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
@@ -16,11 +15,13 @@ import type { DriveVista } from "@/lib/drive-panel";
 import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoNoEntregado, pedidoDevolver, pedidoAjuste, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo } from "./acciones-pedidos";
 import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
-import { clientesTabs, hoyMesas } from "./Reservas";
+import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
+import { filaHoyBloques } from "./FilaHoy";
 import { hoyCitas } from "./Citas";
 import { uuid } from "@/lib/uuid";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
+import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CX_ROJO_PCT, type AvisoCx } from "@/lib/cancelaciones-umbral";
 
@@ -49,23 +50,28 @@ const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
 });
 
 /* Responder o mover un pedido; el aviso dice lo que ve el cliente. */
-function paso(c: Ctx, x: FilaPed, p: "aceptar" | "rechazar" | "listo" | "encamino" | "entregado", peticion = false) {
+function paso(c: Ctx, x: FilaPed, p: "aceptar" | "rechazar" | "listo" | "encamino" | "entregado", peticion = false, porQue?: { m: string; t: string }) {
   const { E2, es } = c, n = nombreVisible(x.who, es).split(" ")[0];
   const t = { aceptar: E2(`${n} ya lo ve en su pedido.`, `${n} now sees it in their order.`), rechazar: E2(`${n} ya ve que no se pudo.`, `${n} now sees it could not be done.`),
     listo: x.modo === "Delivery" && !x.encargo ? E2("Anotado: la comida está lista y espera al Dasher.", "Noted: the food is ready and waiting for the Dasher.") : x.encargo?.entrega ? E2(`${n} ya ve que su encargo está listo.`, `${n} now sees their special order is ready.`) : E2(`${n} ya ve que está listo para recoger.`, `${n} now sees it is ready for pickup.`), encamino: E2(`${n} ya ve que va en camino.`, `${n} now sees it is on the way.`),
     entregado: E2("Anotado · Entregado.", "Noted · Delivered.") }[p];
   // 9v (sexta tanda) · «Rechazar» con la retención que la pasarela no soltó todavía: se dice, nunca como si se hubiera soltado.
   // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: r.soltada, con la nota del aviso (devolucion-cancelar › notaAlSoltar).
-  c.run(() => pedidoPaso(c.d.id, x.numero, p, peticion), p === "rechazar" ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2, { es: `${n} ya ve que no se pudo.`, en: `${n} now sees it could not be done.` }) : t)
+  c.run(() => pedidoPaso(c.d.id, x.numero, p, peticion, porQue), p === "rechazar" ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2, { es: `${n} ya ve que no se pudo.`, en: `${n} now sees it could not be done.` }) : t)
     : p === "aceptar" && x.encargo ? (r) => avisoAceptado(c, r?.cobro, money(x.amt), es ? x.encargo!.dia.es : x.encargo!.dia.en) : t);
 }
 
-/* 24 dic · Rechazar se confirma en el pedido: dice qué pasa con el dinero y con el cliente, y se puede volver. */
+/* 24 dic · Rechazar se confirma en el pedido: dice qué pasa con el dinero y con el cliente, y se puede volver. dueno-7 · Con el motivo, que el cliente lee: la misma lista que al
+   cancelar uno aceptado (DoorDash Merchant y Uber Eats Manager lo piden al rechazar). Lo de la entrega sale solo en un delivery. */
 function rechazarBloques(c: Ctx, x: FilaPed & { pago?: { estado: string } | null }): Bloque[] {
-  const { E2 } = c, k = `noPed:${x.numero}`, tarjeta = x.pago?.estado === "held";
-  return [{ type: "note", tone: "danger", icon: "warning", t: `${E2("¿Rechazas este pedido? El cliente lee que no pudiste tomarlo y no se puede deshacer.", "Decline this order? The client reads that you could not take it, and it cannot be undone.")}${tarjeta ? E2(` Se sueltan los ${money(x.amt)} retenidos en su tarjeta.`, ` The ${money(x.amt)} held on their card is released.`) : ""}` },
-    { type: "acts", pt: "4px", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending, onClick: () => { c.setUi({ [k]: null }); paso(c, x, "rechazar"); } },
-      { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [k]: null }) }] }];
+  const { E2, es } = c, k = `noPed:${x.numero}`, km = `noPedM:${x.numero}`, tarjeta = x.pago?.estado === "held", h = (c.ui[km] ?? { m: null, t: "" }) as { m: MotivoCxNeg | null; t: string };
+  const cerrar = () => c.setUi({ [k]: null, [km]: null }), tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
+  return [{ type: "chips", k: E2("¿POR QUÉ NO PUEDES? · LO VE EL CLIENTE", "WHY CAN’T YOU? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => x.modo === "Delivery" || (m !== "sin_reparto" && m !== "fuera_zona"))
+      .map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [km]: { ...h, m } }) })) },
+    ...(h.m === "otro" ? [{ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, ph: E2("Ej.: se fue la luz en la cocina", "E.g. the kitchen lost power"), onChange: (v: string) => c.setUi({ [km]: { ...h, t: v.slice(0, OTRO_MAX) } }) } as Bloque] : []),
+    { type: "note", tone: "danger", icon: "warning", t: `${E2("Al rechazar, el cliente lee el motivo y no se puede deshacer.", "When you decline, the client reads the reason and it cannot be undone.")}${tarjeta ? E2(` Se sueltan los ${money(x.amt)} retenidos en su tarjeta.`, ` The ${money(x.amt)} held on their card is released.`) : ""}` },
+    { type: "acts", pt: "4px", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { cerrar(); paso(c, x, "rechazar", false, { m: h.m ?? "", t: h.t }); } },
+      { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: cerrar }] }];
 }
 
 /* Fila de un pedido (reqRow): pendiente con Aceptar / Rechazar; los demás con su etiqueta. Abre el detalle. */
@@ -95,7 +101,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
     + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length // 4ie: visitas y pruebas de manejo
     + (c.ped?.ayudas ?? []).length; // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
-  const nDia = pend.length + (H?.nPend ?? 0) + otros, nPend = nDia + (c.enc?.pend ?? 0); // P-2 · los encargos por contestar también esperan; su plazo es otro (hasta 24 h)
+  const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
+    nPend = nDia + (c.enc?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
     { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (nDia > (c.ped?.ayudas?.length ?? 0) && (c.ped || c.mped) ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
     { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
@@ -114,9 +121,11 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
       `You cancelled ${x.cancelados} of ${x.aceptados} accepted orders in the last 30 days (${t} %). To’Latino reviews it when it goes over ${CX_ROJO_PCT} %: cancel only if there is no other way.`),
       cta: E2("Cómo funciona", "How it works"), onCta: () => window.open("/ayuda/panel-cancelar-pedido-aceptado", "_blank", "noopener") }); }
   out.push(filaEncargos(c, "hoy")); // P-2 · los encargos se cuentan aparte de los del día
-  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
+  if (nPst) out.push({ type: "rows", k: E2("PUESTOS DEL MERCADO", "MARKET STALLS"), items: [{ icon: "store", t: E2("Apartados en tus puestos", "Reservations at your stalls"), s: E2(`${nPst} ${nPst === 1 ? "espera" : "esperan"} tu respuesta`, `${nPst} waiting for your reply`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(`/panel/${d.id}/hoy/puestos`) }] });
+  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !nMay && !nPst)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
   if (H) out.push(...hoyTablero(c));
+  out.push(...filaHoyBloques(c)); // C-11a · quien quiere mesa ahora
   if (agenda.length) out.push({ type: "rows", k: E2("HOY EN TU AGENDA", "TODAY’S AGENDA"), link: E2("Ver Clientes", "See Clients"), onLink: () => c.go("cli"), cols: cols2, items: agenda });
   return out;
 }
@@ -184,6 +193,8 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
 /* Detalle de un pedido (detBlocks): cliente, prometido, pago, nota, platos, total, historial y lo que sigue. */
 const MOT_AY = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { falta: E2("Falta algo", "Something is missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Cold or poorly made"), danado: E2("Llegó dañado o derramado", "Damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No le llegó", "It never arrived"), nolisto: E2("No estaba listo", "It was not ready"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Something else") }; };
 const QUIERE_AY = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { reponer: E2("Pide que se lo repongan", "Asks for a replacement"), devolver: E2("Pide que le devuelvan lo de esos platos", "Asks for a refund of those dishes"), avisar: E2("Solo quiere que lo sepan", "Just wants you to know") }; };
+/* Hasta cuándo se contesta una ayuda (respond_by), con su día, en la hora de la ciudad del negocio. */
+const hastaAyuda = (iso: string, es: boolean, tz: string) => fechaEn(iso, es, tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM");
 /* Ayuda con el pedido en el detalle (diseño Mi cuenta · solicitud; el negocio responde en las horas de Configuración · ayuda_negocio_h). */
 function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
   const { E2, es, d } = c, a = c.ped?.ayuda;
@@ -193,7 +204,7 @@ function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
     { type: "kv", items: [{ k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: m }, ...(a.items.length ? [{ k: E2("PLATOS", "DISHES"), v: a.items.map((x) => `${x.q} × ${x.n}`).join(" · ") }] : []), { k: E2("QUÉ QUIERE", "WANTS"), v: q }, ...(a.body ? [{ k: E2("SU NOTA", "THEIR NOTE"), v: a.body }] : [])] }];
   if (a.foto) out.push({ type: "photos", k: E2("SU FOTO", "THEIR PHOTO"), cols: 3, items: [{ key: a.foto, bg: `url("${a.foto}")`, onClick: () => window.open(a.foto!, "_blank", "noopener") }] });
   if (a.status === "open") out.push(
-    { type: "note", tone: "warn", icon: "clock", t: E2(`Respóndele en ${horasTxt(a.plazoH, true)}. Si no, To’Latino revisa el caso. Si pagó con tarjeta, puedes devolverle dinero desde el pedido; si pagó en el local, la devolución la arreglan ustedes.`, `Reply within ${horasTxt(a.plazoH, false)}. If not, To’Latino reviews the case. If they paid by card, you can refund from the order; if they paid in store, you settle the refund yourselves.`) },
+    { type: "note", tone: "warn", icon: "clock", t: E2(`Respóndele antes del ${hastaAyuda(a.vence, true, d.hoy.tz)}. Si no, To’Latino revisa el caso. Si pagó con tarjeta, puedes devolverle dinero desde el pedido; si pagó en el local, la devolución la arreglan ustedes.`, `Reply by ${hastaAyuda(a.vence, false, d.hoy.tz)}. If not, To’Latino reviews the case. If they paid by card, you can refund from the order; if they paid in store, you settle the refund yourselves.`) },
     { type: "field", area: true, rows: 3, max: 500, k: E2("TU RESPUESTA · LA VE EN SU PEDIDO", "YOUR REPLY · SHOWN ON THEIR ORDER"), val: txt, count: `${txt.length}/500`, ph: a.encargo ? E2("Ej. Disculpa. Te devolvemos esa parte o lo acordamos contigo.", "e.g. Sorry. We'll refund that part or work it out with you.") : E2("Ej. Disculpa, te mandamos el plato que faltó en 30 minutos.", "e.g. Sorry, we'll send the missing dish in 30 minutes."), onChange: (v) => c.setUi({ ayT: v.slice(0, 500) }) },
     { type: "acts", items: [{ l: E2("Enviar respuesta", "Send reply"), v: "primary", icon: "check", off: txt.trim().length < 5 || c.pending, onClick: () => c.run(() => ayudaResponder(d.id, numero, txt), E2("Respuesta enviada. La ve en su pedido.", "Reply sent. They see it on their order."), () => c.setUi({ ayT: "" })) },
       // 9n-4 · Reponer sin costo: un pedido nuevo de $0 con esos platos, a la misma dirección; entra aceptado a tu cocina (y al Repartidor).
@@ -294,6 +305,9 @@ export function pedidoDetalle(c: Ctx): Sec {
   ] });
   if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: es ? t.t.es : t.t.en, s: t.at, now: i === x.tl.length - 1 }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), future: true } as never] : []) });
+  // C-11a · «Escribirle» al cliente, también en el que se recoge (antes solo se podía contestar). Lo cerrado hace más de 7 días, no.
+  const msgPed = escribirle(c, x.numero);
+  if (msgPed) out.push({ type: "acts", items: [msgPed] });
   // 9n-2 · «Pedir reseña» (L248): en un pedido entregado, el negocio le pregunta al cliente «¿Cómo estuvo?». Una vez por pedido.
   if (x.resena) {
     const z = x.resena, n1 = nombreVisible(x.who, es).split(" ")[0];
@@ -422,6 +436,7 @@ export function pedidoDetalle(c: Ctx): Sec {
    «Hoy y pedidos» + «Cobros»; con DoorDash vivo, solo el dueño. */
 function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
   const { E2, es } = c, out: (Bloque | null)[] = [];
+  if (x.st === "no" && x.rechazo) { const m = motivoCxNegTexto(x.rechazo.m, x.rechazo.t); out.push({ type: "note", tone: "ink", icon: "close", t: E2(`Lo rechazaste: ${m.es}. El cliente leyó el motivo.`, `You declined it: ${m.en}. The client read the reason.`) }); return out; }
   if (x.st === "cx" && x.cxNeg) {
     const m = motivoCxNegTexto(x.cxNeg.m, x.cxNeg.t);
     // M1 · Lo que dice del dinero sale de lo que de verdad pasó (la base), nunca de lo decidido.
@@ -561,7 +576,7 @@ export function pedidosModBloques(c: Ctx): Sec {
 export function hoyAyudas(c: Ctx): Bloque[] {
   const { E2, es, d } = c, L = c.ped?.ayudas ?? [];
   if (!L.length) return [];
-  return [{ type: "rows", k: E2(`AYUDA CON PEDIDOS · RESPONDE EN ${L[0]!.plazoH} H`, `ORDER HELP · REPLY WITHIN ${L[0]!.plazoH} H`), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${E2("Pedido", "Order")} #${a.num}`,
-    s: `${(MOT_AY(es)[a.reason] ?? MOT_AY(es).otro!)}${a.items.length ? ` · ${a.items.map((x) => `${x.q} × ${x.n}`).join(", ")}` : ""}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action",
+  return [{ type: "rows", k: E2("AYUDA CON PEDIDOS", "ORDER HELP"), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${E2("Pedido", "Order")} #${a.num}`,
+    s: `${(MOT_AY(es)[a.reason] ?? MOT_AY(es).otro!)}${a.items.length ? ` · ${a.items.map((x) => `${x.q} × ${x.n}`).join(", ")}` : ""} · ${E2("hasta el", "until")} ${hastaAyuda(a.vence, es, d.hoy.tz)}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action",
     onClick: () => c.nav(`/panel/${d.id}/hoy?det=ped:${a.num}`) })) }];
 }

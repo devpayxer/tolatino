@@ -63,10 +63,10 @@ export async function modoDeOperacion(numero: string): Promise<ModoPago> {
    que no, no hay pedido), así que la operación todavía no existe para leer operations.alcohol: la base lo cierra al confirmar (0441, payments_alcohol_obo:
    un pedido con alcohol cuyo cobro no salió a nombre del negocio, o uno sin alcohol que sí, no se guarda). La comisión y el cargo de servicio son los de
    siempre (F4, 13 dic: iguales mientras contesta el abogado; el valor separado lo trae 0444). Sin alcohol, lo de siempre byte a byte. */
-export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
+export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean; bp?: number /* P-3 · la comisión de mayoreo, congelada en su pedido */ }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471): el motor de cobros; respeta lo ya declarado
   const tipo = x.tipo ?? "ped", cargos = Math.max(0, Math.round(x.cargos ?? 0));
-  const com = tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
+  const com = x.bp != null ? Math.max(0, Math.floor((Math.round(x.subtotal) * x.bp + 5000) / 10000)) : tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
   const fee = Math.min(com + cargos, x.total), servicio = Math.min(cargos, fee);
   const aNombreDe = x.alcohol === true ? await vendedorDelNegocio(c, x.negocio) : null;
   if (x.alcohol === true && aNombreDe !== x.cuenta) return { ok: false, codigo: "a_nombre_de", mensaje: { es: "Este negocio no puede cobrar este pedido ahora. Prueba más tarde o elige otro.", en: "This business cannot charge this order right now. Try later or choose another." }, comision: fee, servicio };
@@ -112,6 +112,11 @@ async function vendedorDelNegocio(c: Q, negocio: string): Promise<string | null>
    lo exige: 0441). */
 export async function vendedorDeOperacion(c: Q, opId: string): Promise<string | null> {
   return (await c.query<{ obo: string | null }>(`select stripe_on_behalf_of as obo from payments where operation_id = $1::bigint order by id limit 1`, [opId])).rows[0]?.obo ?? null;
+}
+/* DF · La persona aceptó menos antes del cobro: lo que se va a cobrar, la comisión y la parte del cargo de servicio bajan juntos en lo retenido. */
+export async function bajarLoRetenido(c: Q, opId: string, total: number, comision: number, servicio: number): Promise<void> {
+  await c.query(`update payments set amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int), updated_at = now()
+    where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId, total, comision, servicio]);
 }
 export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
   // Seguridad · S-02 (0471) · El cobro y la tarjeta son de quien paga (RLS): ANTES de anotarlo, si la transacción aún no declara a nadie, declara a esa
@@ -1543,16 +1548,18 @@ export async function misTarjetas(userId: string, modo: ModoPago = pasarela.modo
 /* 23 dic (revisión de Comida: dinero-4 y admin-avisos-2) · «Vendido hoy», una sola cuenta para todo negocio, con pedidos o con citas.
    Entra lo que se CERRÓ hoy, en la hora de su ciudad: el pedido entregado o recogido y la cita o visita terminada, con su total final (lo cobrado en la app si fue más, por un extra).
    Sale, como en Cobros (lib/cobros.ts › cobrosPanel): lo devuelto, menos lo que To'Latino puso de su bolsillo (refunds.keep_transfer), y la parte de los cargos de To'Latino al cliente
-   que no se devolvió. La comisión no se resta: es un gasto del negocio y Cobros la enseña aparte. Nunca baja de $0. */
+   que no se devolvió. La comisión no se resta: es un gasto del negocio y Cobros la enseña aparte. Nunca baja de $0.
+   S-89 · El que nadie recogió entra el día que se cerró, solo con lo cobrado en la app que el negocio se queda; sin cobro en la app no entró dinero y no cuenta. */
 export const VENDIDO_SQL = `
   select coalesce(sum(greatest(0, x.total - x.dev - case when x.pagado > 0 then round(x.cargos::numeric * greatest(0, x.pagado - x.dev) / x.pagado) else x.cargos end)), 0)::int as cents, count(*)::int as n
-    from (select greatest(o.total_cents, p.pagado) as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
+    from (select case when o.status = 'cancelled' then p.pagado else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
             from operations o join cities c on c.id = o.city_id
             cross join lateral (select coalesce(sum(y.amount_cents), 0)::int as pagado,
                                        coalesce(sum(y.refunded_cents - least(y.refunded_cents, coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = y.id and k.keep_transfer and k.status = 'done'), 0))), 0)::int as dev
                                   from payments y where y.operation_id = o.id and y.status in ('captured', 'partially_refunded', 'refunded')) p
-           where o.business_id = $1 and o.status = 'done' and o.kind not in ('plan', 'quote', 'tickets')
-             and o.done_at > now() - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date) x`;
+           where o.business_id = $1 and o.kind not in ('plan', 'quote', 'tickets')
+             and (o.status = 'done' and o.done_at > now() - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date
+               or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and not o.mayoreo and p.pagado > 0 and o.cancelled_at > now() - interval '26 hours' and (o.cancelled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date)) x`;
 export async function vendidoHoy(negocio: string): Promise<{ cents: number; n: number }> {
   return (await qAcceso<{ cents: number; n: number }>({ negocio }, VENDIDO_SQL, [negocio])).rows[0] ?? { cents: 0, n: 0 };
 }

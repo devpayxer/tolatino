@@ -48,16 +48,18 @@ const diasL = (d: number[], es: boolean) => {
 };
 /* Horario propio de un plato o su categoría (Panel · Menú): fuera de la ventana = no se puede pedir; la etiqueta como el
    prototipo (TLMenu.hrs): otro día → los días; antes → DESDE; durante, si termina antes de medianoche → HASTA. */
-function ventana(av: Av | null, dow: number, now: number, es: boolean): { off: boolean; l: string | null; hasta: number | null } | null {
+function ventana(av: Av | null, dow: number, now: number, es: boolean): { off: boolean; l: string | null; hasta: number | null; cuando: string } | null {
   if (!av || !Array.isArray(av.d)) return null;
   const inDay = av.d.includes(dow), off = !inDay || now < av.f || now >= av.t;
   const l = !inDay ? diasL(av.d, es) : now < av.f ? `${es ? "DESDE" : "FROM"} ${horaCorta(av.f)}` : av.t < 1440 ? `${es ? "HASTA" : "UNTIL"} ${horaCorta(av.t)}` : null;
-  return { off, l: l || null, hasta: inDay && av.t < 1440 ? av.t : null };
+  // Lo que dice el plato al abrirlo fuera de su hora: «Se sirve de 11 AM a 3 PM» y, si no es todos los días, cuáles.
+  const dias = av.d.length < 7 ? ` · ${diasL(av.d, es)}` : "", cuando = `${av.f <= 0 && av.t >= 1440 ? (es ? "Se sirve todo el día" : "Served all day") : av.f <= 0 ? `${es ? "Se sirve hasta las" : "Served until"} ${horaCorta(av.t)}` : av.t >= 1440 ? `${es ? "Se sirve desde las" : "Served from"} ${horaCorta(av.f)}` : es ? `Se sirve de ${horaCorta(av.f)} a ${horaCorta(av.t)}` : `Served from ${horaCorta(av.f)} to ${horaCorta(av.t)}`}${dias}`;
+  return { off, l: l || null, hasta: inDay && av.t < 1440 ? av.t : null, cuando };
 }
 
 export type PItem = {
   id: string; sec: string; name: string; desc: string; cents: number; tax: number | null /* porción C · su tasa en %; null = sin tasa: se ve y no se pide */; alc: boolean /* es alcohol: su impuesto va aparte y el cupón no lo toca */; img: string | null; tags: string[]; grp: string[];
-  ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; sinCobro: boolean; hrsOff: boolean; hrsL: string | null; hasta: number | null;
+  ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; sinCobro: boolean; hrsOff: boolean; hrsL: string | null; hrsC: string | null /* fuera de su hora: cuándo se sirve */; hasta: number | null;
   pick: boolean; dlv: boolean; // se pide para pickup / para delivery (Panel · Menú › Se piden)
   was: number | null; // C-008 · el precio del menú cuando una oferta en vivo (Novedades) lo baja: sale tachado. Nunca un número escrito a mano.
   encargo: ReglaItem | null; // P-2 · se hace por encargo (días antes, paquete, mínimo y lo que se personaliza): se pide con fecha (PedidoIn.encargo)
@@ -271,7 +273,7 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     items[i.id] = {
       id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, alc: i.es_alc, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
-      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null, sinCobro: i.sin_cobro, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
+      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null, sinCobro: i.sin_cobro, edad: i.edad, hrsOff: !!own?.off, hrsC: own?.off ? own.cuando : null, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
       was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
@@ -325,7 +327,7 @@ async function ponerEncargos(b: Base, F: Awaited<ReturnType<typeof filas>>, m: R
   for (const { id, nunca, ...r } of L) {
     const it = m.items[id];
     if (!it) continue;
-    it.encargo = r; it.left = null; it.hrsOff = false; it.hasta = null;
+    it.encargo = r; it.left = null; it.hrsOff = false; it.hrsC = null; it.hasta = null;
     it.ago = nunca || it.grp.some((k) => m.grps[k]!.req && m.grps[k]!.o.every((o) => o.off));
     if (!(on && it.pick) && !(entrega && it.dlv)) it.nosell = true;
   }
@@ -748,7 +750,7 @@ export type PedidoVista = {
   // entrega (P-2b): lo llevan a su dirección entre `franja` («10:00 AM–11:00 AM»); noSalio: esa franja ya pasó y no ha salido (puede pedir ayuda «No llegó»).
   encargo: { entrega: boolean; franja: string | null; noSalio: boolean; fecha: string; para: string; responde: string | null; futuro: boolean; cancela: { puede: boolean; hasta: string }; sinCobro: boolean; personal: Personalizado[] } | null;
   noEntregado: NoEntrega | null; // P-2b · un encargo que salió y no se entregó (cxNeg trae el motivo escrito)
-  cxNeg: string | null; // BX · el negocio lo canceló ya aceptado: el motivo, en el idioma de la persona
+  cxNeg: string | null; // BX · el negocio lo rechazó o lo canceló ya aceptado: el motivo, en el idioma de la persona
   // Delivery: a dónde, cómo, cuánto el envío y la propina, cuándo llega y el enlace de la app externa.
   delivery: boolean; envio: string | null; propina: string | null;
   servicio: string | null; pequeno: string | null; // BO · cargo de servicio y pedido pequeño (congelados al pedir; solo con tarjeta)
@@ -829,7 +831,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     taxL: taxes.length === 1 ? (es ? `Impuestos (${taxes[0]}%)` : `Taxes (${taxes[0]}%)`) : es ? "Impuestos" : "Taxes", count: ls.rows.reduce((a, l) => a + l.q, 0),
     subC: o.subtotal_cents, taxC: o.tax_cents, tiempos, canceladoPor: o.cancelled_by,
     noEntregado: o.status === "cancelled" && o.enc && esNoEntrega(o.cxr) ? o.cxr : null,
-    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
+    cxNeg: (o.status === "declined" || (o.status === "cancelled" && o.cancelled_by === "business")) && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
     delivery: o.mode === "delivery", envio: o.mode === "delivery" ? money(o.delivery_cents) : null, propina: o.tip_cents ? money(o.tip_cents) : null,
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,
     servicioL: es ? "Cargo de servicio (To'Latino)" : "Service fee (To'Latino)", pequenoL: es ? "Pedido pequeño (To'Latino)" : "Small order fee (To'Latino)",

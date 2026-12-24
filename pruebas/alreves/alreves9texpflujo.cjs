@@ -92,6 +92,8 @@ const casos = [
   [G, X, 'await armarADisco(await datosDeCuenta(userId), false, ruta)', '{ ...(await armarZip(await datosDeCuenta(userId), false)), sha256: "", bytes: 0 }'],
   [G, X, '  } finally {\n    if (ruta) await rm(ruta, { force: true }).catch(() => undefined);\n  }\n}\n/* Bajarlo', '  } finally {\n    void ruta;\n  }\n}\n/* Bajarlo'],
   [G, X, 'export const EQUIPO_VENCE_MIN = 10;', 'export const EQUIPO_VENCE_MIN = 1440;'],
+  // datosDeCuenta pide otra conexión desde dentro de la transacción de quien llama.
+  [G, X, 'const comp = (await leer(`', 'const comp = (await qAcceso({ sistema: "exportar" }, `'],
   // Lo de la persona ve o cuenta las filas del equipo.
   [G, X, "and requested_by is null order by requested_at desc", "order by requested_at desc"],
   [G, X, "status in ('pendiente', 'armando', 'listo') and requested_by is null", "status in ('pendiente', 'armando', 'listo')"],

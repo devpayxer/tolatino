@@ -12,6 +12,7 @@ const PIDE = /\bretener(?:Pedido|Plataforma|Mas|Falta|Tramo|OtraVez)?\(|\banotar
 const OTRA = {
   "pedir.ts:crearPedido": /if \(!precioVistoVale\(p\.visto, precio\)\) \{/,
   "apartados-encargo.ts:encargar": /if \(f\.visto !== cta\.total\) return no\(/,
+  "mayoreo.ts:crearPedidoMayoreo": /if \(p\.total !== est\) alto\(/,
   "envios.ts:aceptarPrecio": /if \(t\.v !== Math\.round\(Number\(version\)\)\) \{/,
   "evento-privado.ts:aceptarEvp": /if \(q\.v !== Math\.round\(Number\(version\)\) \|\|/,
   "mandao-cliente.ts:reintentarMandao": /if \(p\.cents !== precioVistoCents\) return \{ ok: false/,
@@ -23,7 +24,7 @@ const PIEZA = new Set([
   "cobros.ts:retenerPedido", "estimados.ts:retenerFalta", "mercado.ts:retenerMas", "patrocinio.ts:cobrar", "cobro-fuera.ts:terminarCobro", "cobro-fuera.ts:reanotar",
   "repartidor-dinero.ts:retenerTramo", "repartidor-dinero.ts:cobrarAlRepartidor", "mandao-cliente.ts:cobrarYAbrir", "mandao-cliente.ts:seguir", "mandao-cliente.ts:trasLaDireccion", "mandao-cliente.ts:retenerOtraVez",
   // Repiten o completan un monto que la persona ya aceptó y quedó escrito (una retención que se renueva, el mes de un plan, el día de una renta, un tramo, los boletos apartados).
-  "renovar-retencion.ts:renovarRetencion", "boletos.ts:pagarBoletos", "planes.ts:unPlan", "planes.ts:cobrarPeriodo", "rentas.ts:terminarCobroRenta", "rentas.ts:rentaCliente", "rentas.ts:rentaNegocio",
+  "mesa-garantia.ts:empezarCobro" /* C-11a · la garantía: el monto que leyó y aceptó al reservar (tarjetaParaGarantia lo compara) */, "renovar-retencion.ts:renovarRetencion", "boletos.ts:pagarBoletos", "planes.ts:unPlan", "planes.ts:cobrarPeriodo", "rentas.ts:terminarCobroRenta", "rentas.ts:rentaCliente", "rentas.ts:rentaNegocio",
   "mandao-barrido.ts:retenerVuelta", "mandao-cliente.ts:cobrarSemana", "mandao-cliente.ts:terminarCancelacion",
   // El monto lo escribe la persona (la propina de después) o es una constante del código (Pro).
   "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",

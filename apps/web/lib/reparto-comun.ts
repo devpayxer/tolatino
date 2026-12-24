@@ -9,7 +9,7 @@ export const esMercado = (n: string) => n.startsWith("M-");
 /* Los tipos de pedido que lleva el Repartidor (SQL). */
 export const KIND_REPARTO = `('order', 'market_order')`;
 /* Un delivery que lleva el Repartidor (SQL sobre el alias de operations). */
-export const repartoSql = (a = "o") => `${a}.kind in ${KIND_REPARTO} and coalesce(${a}.mode, 'pickup') = 'delivery'`;
+export const repartoSql = (a = "o") => `${a}.kind in ${KIND_REPARTO} and not ${a}.mayoreo and coalesce(${a}.mode, 'pickup') = 'delivery'`;
 /* El pedido del mercado sale con el repartidor solo cuando el mercado lo marcó «Está listo» (después de pesar y del OK del cliente si hacía falta);
    el de comida, desde que se acepta (como siempre). */
 export const listoParaRepartoSql = (a = "o") => `(${a}.kind = 'order' or ${a}.status_detail = 'listo')`;
@@ -39,6 +39,9 @@ export const propinaSinEntregar = `(o.status = 'cancelled' and o.cancel_reason =
    mismo), se marca otra vez. a: el alias de operations; uid: su cuenta (uuid). */
 export const llegoSql = (a: string, uid: string) => `exists (select 1 from operation_events e where e.operation_id = ${a}.id and e.kind = 'driver_arrived' and e.actor_id = ${uid}::text
   and e.at >= coalesce((select max(x.at) from operation_events x where x.operation_id = ${a}.id and x.kind = 'driver_assigned'), '-infinity'))`;
+/* repartidor2-6 · «Va por el pedido» es de quien lo lleva ahora: lo que tocó el repartidor de antes no cuenta. */
+export const empezoSql = (a: string) => `exists (select 1 from operation_events e where e.operation_id = ${a}.id and e.kind = 'driver_started'
+  and e.at >= coalesce((select max(x.at) from operation_events x where x.operation_id = ${a}.id and x.kind = 'driver_assigned'), '-infinity'))`;
 /* JW (23 dic) · El efectivo de un pedido que se cobra al entregar, con el equipo del negocio: la propina es de quien lo lleva y se la queda en el momento; al negocio
    le entrega el resto. LA cuenta, una sola: la usan la pantalla de cobro, el paso «Entregado», el corte del negocio, Ganancias y el Super Admin.
    · Lo del negocio es el total sin la propina. Si dieron menos, lo que falta sale primero de la propina; solo si no alcanza le falta al negocio (`falta`).
@@ -65,6 +68,8 @@ export const efectivoFaltaSql = (a = "o") => `(${suyoSql(a)} - ${efectivoNegocio
 export const propinaRealSql = (a = "o") => `case when ${a}.pay_mode = 'entrega' and ${a}.cash_collected_cents is not null then ${a}.cash_collected_cents - ${efectivoNegocioSql(a)} else ${a}.tip_cents end`;
 /* ¿El pedido espera que alguien decida un cobro en efectivo que subió tarde? Con el pedido ya bloqueado y en su propia consulta: ve lo que se guardó mientras esperaba. */
 export const COBRO_ABIERTO: { es: string; en: string } = { es: "Un repartidor dice que ya cobró este pedido. Primero decide qué pasó con ese cobro.", en: "A driver says they already collected cash for this order. First decide what happened with that payment." };
+/* Lo mismo, para el repartidor que lo iba a tomar. */
+export const COBRO_ESPERA = { es: "El negocio está aclarando un cobro de este pedido. Por ahora no se puede tomar.", en: "The business is sorting out a payment on this order. It cannot be taken for now." };
 export const cobroPorAclarar = async (c: Pick<import("pg").PoolClient, "query">, op: string): Promise<boolean> => !!(await c.query<{ x: boolean }>(`select op_cobro_por_aclarar($1::bigint) as x`, [op])).rows[0]?.x;
 /* 0829 · Por pedido y repartidor cuenta UN efectivo: el que quedó en el pedido. Lo que se le dio por cobrado aparte (l: delivery_late_steps) suma solo si el pedido (o) no tiene ya
    efectivo suyo (de su cuenta o de una juntada con la suya), y una sola vez. Todo el que sume lo anotado aparte pregunta con esto. */

@@ -41,7 +41,7 @@ const casos = [
   [PC, ': anotarDevolucionPago(c, { ...d, por: "business", actorId: q.id, motivo: nota, nadieMira: true })', ': anotarDevolucionPago(c, { ...d, por: "business", actorId: q.id, motivo: nota })', 'la devolución se anota en la transacción (c), con quién la pidió'],
   [PC, '  if (o.merc) return dineroDelCancelado(', '  if (false) return dineroDelCancelado(', 'Mercados por dineroDelCancelado'],
   [PC, '    if (o.drive && (q.k === "equipo" || o.merc)) return', '    if (false) return', 'con DoorDash vivo, el equipo y Mercados cancelan primero el viaje'],
-  [PC, '  if (o.disputa) return ', '  if (false) return ', 'con una disputa viva del cobro no se cancela'],
+  [PC, '\n  if (o.disputa) return ', '\n  if (false) return ', 'con una disputa viva del cobro no se cancela'],
   [PC, '  if (!s.puede("tx", "aprobar")) return no(', '  if (false) return no(', 'el permiso tx:aprobar y la ciudad de su rol'],
   [PC, 'ciudades: s.ciudadesRol }', 'ciudades: [] }', 'el permiso tx:aprobar y la ciudad de su rol'],
   [PC, '  if (await esSuNegocio(db(), s.id, o.bid)) return no(', '  if (false) return no(', 'nadie del equipo cancela un pedido suyo ni de su negocio'],

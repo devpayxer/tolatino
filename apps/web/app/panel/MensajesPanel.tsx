@@ -17,7 +17,7 @@ import { compaSugerir } from "./acciones-compa";
 import { mensajeAsignar, mensajeAuto, mensajeBloquear, mensajeReportarNeg, mensajeResponder, mensajeTelefono } from "./acciones-mensajes";
 import type { Ctx, Sec } from "./Panel";
 
-export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number;
+export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number; op?: string | null; escribe?: boolean;
   compa?: { pro: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
 
 function hace(c: Ctx, iso: string, ahora: number) {
@@ -41,15 +41,15 @@ function fila(c: Ctx, x: HiloNeg) {
 }
 
 export function mensajesBloques(c: Ctx): Sec {
-  const { E2, d } = c, L = c.msj?.lista;
+  const { E2, d } = c, L = c.msj?.lista, food = d.cat === "NEG-FOOD"; // los textos de restaurante, solo en Comida
   const out: (Bloque | null)[] = [
     { type: "head", t: E2("Mensajes", "Messages"), s: E2("Tu teléfono no se muestra: todo pasa por aquí hasta que tú lo compartas.", "Your phone stays hidden: everything goes through here until you share it.") },
     { type: "rows", items: [{ icon: "clock", t: E2("Respuesta automática fuera de horario", "Auto-reply when closed"), s: E2("«Gracias. Te contestamos cuando abramos.»", "“Thanks. We reply when we open.”"),
       tgOn: !!L?.auto, onTg: () => c.run(() => mensajeAuto(d.id, !L?.auto), L?.auto ? E2("Respuesta automática apagada.", "Auto-reply off.") : E2("Encendida: cuando estés cerrado, contesta sola (una vez cada 12 horas por cliente).", "On: when you are closed, it replies (once every 12 hours per client).")) },
       ...(c.msj?.compa ? [((k) => ({ icon: "help", t: E2("El Compa contesta por ti", "El Compa replies for you"),
         s: k.pro ? (k.on ? E2(`Encendido · ${k.cuando.es}`, `On · ${k.cuando.en}`) : k.apagadoPor ? E2("Lo apagó To’Latino. Escríbele a Soporte.", "Turned off by To’Latino. Write to Support.")
-          : k.enabled ? E2("Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre.", "On, but El Compa is not replying right now: your usual reply goes out.") : E2("Apagado. Contesta horario, menú y cómo pedir con los datos de tu página.", "Off. Answers hours, menu and how to order from your page."))
-          : E2("Con Pro: contesta horario, menú y cómo pedir cuando tú no puedes.", "With Pro: answers hours, menu and how to order when you can’t."),
+          : k.enabled ? E2("Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre.", "On, but El Compa is not replying right now: your usual reply goes out.") : food ? E2("Apagado. Contesta horario, menú y cómo pedir con los datos de tu página.", "Off. Answers hours, menu and how to order from your page.") : E2("Apagado. Contesta horario, servicios y cómo reservar con los datos de tu página.", "Off. Answers hours, services and how to book from your page."))
+          : food ? E2("Con Pro: contesta horario, menú y cómo pedir cuando tú no puedes.", "With Pro: answers hours, menu and how to order when you can’t.") : E2("Con Pro: contesta horario, servicios y cómo reservar cuando tú no puedes.", "With Pro: answers hours, services and how to book when you can’t."),
         tag: k.pro ? (k.on ? E2("ENCENDIDO", "ON") : null) : "PRO", tone: k.on ? "signal" : "neutral", onClick: () => c.go("cpa") }))(c.msj.compa)] : []),
     ] },
   ];
@@ -103,7 +103,7 @@ export function mensajeDetalle(c: Ctx): Sec {
       }) },
     F.d.foto ? { type: "note", tone: F.d.rev ? "warn" : "info", icon: "image", t: F.d.rev ? E2("To’Latino la revisa antes de que el cliente la vea. Toca la foto para quitarla.", "To’Latino reviews it before the client sees it. Tap the photo to remove it.") : E2("Sale con tu mensaje. Toca la foto para quitarla.", "It goes with your message. Tap the photo to remove it.") }
       : c.ui.msjSube ? { type: "note", tone: "info", icon: "image", t: E2("Subiendo la foto…", "Uploading the photo…") } : null,
-    { type: "acts", items: [{ l: E2("Enviar", "Send"), v: "primary", icon: "right", off: c.pending || !!c.ui.msjSube || (!t.trim() && !F.d.foto), onClick: () => c.run(() => mensajeResponder(d.id, x.id, t, F.d.foto || null), (r: { revision?: boolean }) => (r?.revision ? E2("Enviado. Tu foto se ve cuando To’Latino la revise.", "Sent. Your photo shows once To’Latino reviews it.") : E2("Enviado.", "Sent.")), () => F.set({ txt: "", foto: "", fotoUrl: "", rev: "" })) }] },
+    { type: "acts", items: [{ l: E2("Enviar", "Send"), v: "primary", icon: "right", off: c.pending || !!c.ui.msjSube || (!t.trim() && !F.d.foto), onClick: () => c.run(() => mensajeResponder(d.id, x.id, t, F.d.foto || null, c.msj?.op), (r: { revision?: boolean }) => (r?.revision ? E2("Enviado. Tu foto se ve cuando To’Latino la revise.", "Sent. Your photo shows once To’Latino reviews it.") : E2("Enviado.", "Sent.")), () => F.set({ txt: "", foto: "", fotoUrl: "", rev: "" })) }] },
   );
   // 7f · «Sugerir respuesta con El Compa» (Pro): el borrador va al campo; lo envía la persona, con su nombre. Nunca se envía solo.
   if (c.msj?.sugerir) {

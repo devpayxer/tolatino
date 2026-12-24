@@ -214,6 +214,8 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   // Un plato que es solo pickup no se pide en delivery (y al revés): sale atenuado con su etiqueta.
   const offOf = (it: PItem) => (it.encargo ? !it.pick && !(est.encargos.entrega && it.dlv) : dl ? !it.dlv : !it.pick) || it.ago || it.nosell || it.hrsOff;
   const { unit } = calc(m, []);
+  const noSePide = (it: PItem): string => it.ago ? E2("Agotado hoy", "Sold out today") : it.sinCobro ? E2("No se puede pedir ahora", "Can’t be ordered now") : it.nosell ? E2("Solo en el local", "In store only") : it.hrsOff ? it.hrsC ?? E2("Fuera de su horario", "Outside its hours")
+    : offOf(it) ? (it.pick ? E2("Solo para recoger", "Pickup only") : it.dlv ? E2("Solo con entrega", "Delivery only") : E2("No se puede pedir ahora", "Can’t be ordered now")) : !puede(it) ? est.closedT || E2("Sin pedidos en línea", "No online orders") : "";
   const miss = (it: PItem, c: Record<string, number[]>) => it.grp.filter((gk) => m.grps[gk]!.req && !(c[gk] || []).length);
   const sumTxt = (it: PItem, c: Record<string, number[]>) => it.grp.flatMap((gk) => (c[gk] || []).map((i) => m.grps[gk]!.o[i]?.l ?? "")).join(" · ");
   const capOf = (it: PItem) => Math.min(it.left ?? 99, it.maxQ || 99);
@@ -232,9 +234,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     return c1;
   };
   const expand = (id: string, desk = false) => { setAbierto(id); if (desk) return; clearTimeout(to.current); to.current = setTimeout(() => setAbierto(null), 3500); };
-  // 9t-2 · Dice si la abrió: desde Buscar (?plato=), un plato que no se puede pedir ahora deja la ficha en su menú.
+  // 9t-2 · Dice si la abrió: desde Buscar (?plato=), uno que ya no está en la carta deja la ficha en su menú.
   const open = (id: string, desk = false): boolean => {
-    const it = m.items[id]; if (!it || offOf(it) || !puede(it)) return false;
+    const it = m.items[id]; if (!it) return false; // el plato se abre siempre: si no se puede pedir, su botón dice por qué
     setSel(id); setCh({}); setQty(Math.max(1, (it.encargo?.min ?? 1) - qOf(id))); setNote(""); setEdit(null); setCustom(false); setAsk(null); setCartOpen(false); setVista(desk ? "dlg" : "sheet");
     setCampos({}); setCampoErr(null); setSubiendo(false); setOtraVez(false);
     return true;
@@ -305,7 +307,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const ms = it ? miss(it, ch) : [], u = it ? unit(it, ch) : 0;
   const shortN = (gk: string) => m.grps[gk]!.name.replace(/^(Elige (la |el )?|Choose (the )?)/i, "").toLowerCase();
   const add = () => {
-    if (!it || ms.length || subiendo) return;
+    if (!it || ms.length || subiendo || noSePide(it)) return;
     const nt = note.trim();
     let cp: Record<string, string> | undefined;
     if (it.encargo) {
@@ -353,8 +355,8 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
         },
       };
     }),
-    disabled: ms.length > 0 || subiendo,
-    cta: ms.length === 1 ? `${E2("Elige: ", "Choose: ")}${shortN(ms[0]!)}` : ms.length ? E2(`Elige ${ms.length} opciones`, `Choose ${ms.length} options`) : `${edit != null ? E2("Guardar cambios · ", "Save changes · ") : E2("Agregar · ", "Add · ")}${money(u * qty)}`,
+    no: noSePide(it), disabled: ms.length > 0 || subiendo || !!noSePide(it),
+    cta: noSePide(it) || (ms.length === 1 ? `${E2("Elige: ", "Choose: ")}${shortN(ms[0]!)}` : ms.length ? E2(`Elige ${ms.length} opciones`, `Choose ${ms.length} options`) : `${edit != null ? E2("Guardar cambios · ", "Save changes · ") : E2("Agregar · ", "Add · ")}${money(u * qty)}`),
     onNote: (v: string) => setNote(v.slice(0, 200)),
     onInc: () => { const c2 = Math.min(20, capOf(it)); if (qty + 1 > c2) { flash(it.maxQ && it.maxQ === c2 ? E2(`Máximo ${c2} por pedido.`, `Up to ${c2} per order.`) : E2(`Solo quedan ${c2}.`, `Only ${c2} left.`)); return; } setQty(qty + 1); },
     onDec: () => setQty(Math.max(1, (it.encargo?.min ?? 1) - (qOf(it.id) - (edit != null ? cart[edit]?.q ?? 0 : 0)), qty - 1)), onAdd: add,
@@ -550,7 +552,7 @@ export function MenuMovil({ mn, card = false }: { mn: Mn; card?: boolean }) {
           </div>
           {c.items.map((it) => (
             <div key={it.id} className={card ? "mt-2.5 grid min-w-0" : "grid min-w-0"}>
-              <MenuItemRow lang={mn.es ? "ES" : "EN"} card={card} name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} selected={it.selected} open={it.open}
+              <MenuItemRow lang={mn.es ? "ES" : "EN"} card={card} name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} abre selected={it.selected} open={it.open}
                 onOpen={it.onOpen} onPlus={it.onPlus} onMinus={it.onMinus} onExpand={it.onExp} />
             </div>
           ))}
@@ -641,7 +643,7 @@ export function MenuDesk({ mn, unaColumna, pegaEn = 20 }: { mn: Mn; unaColumna: 
               <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5">
                 {c.items.map((it) => (
                   <div key={it.id} className="grid min-w-0">
-                    <MenuItemRow lang={mn.es ? "ES" : "EN"} card name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} selected={it.selected} open={it.open}
+                    <MenuItemRow lang={mn.es ? "ES" : "EN"} card name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} abre selected={it.selected} open={it.open}
                       onOpen={it.onDesk} onPlus={it.onPlusD} onMinus={it.onMinusD} onExpand={it.onExp} onEnter={it.onEnter} onLeave={it.onLeave} />
                   </div>
                 ))}
@@ -724,8 +726,8 @@ function Plato({ mn }: { mn: Mn }) {
     <div className={`flex flex-none items-center gap-[11px] border-t border-line bg-white ${sh.desk ? "px-5 py-3.5" : "px-4 pb-[22px] pt-3"}`}>
       {/* 9t · Guardar el plato: el cuadro del corazón de la barra de la vacante (50 px), a la izquierda del contador (decisión del 19 nov). */}
       <CorazonGuardar etiqueta={E2("Guardar plato", "Save dish")} guardado={sh.saved} onClick={sh.onSave} />
-      <div className="flex-none"><QtyStepper decLabel={mn.E2("Uno menos", "One less")} incLabel={mn.E2("Uno más", "One more")} value={sh.qty} onDec={sh.onDec} onInc={sh.onInc} /></div>
-      <div className="flex min-w-0 flex-1"><Button block disabled={sh.disabled} onClick={sh.onAdd}>{sh.cta}</Button></div>
+      {!sh.no && <div className="flex-none"><QtyStepper decLabel={mn.E2("Uno menos", "One less")} incLabel={mn.E2("Uno más", "One more")} value={sh.qty} onDec={sh.onDec} onInc={sh.onInc} /></div>}
+      <div data-no-se-pide={sh.no ? "" : undefined} className="flex min-w-0 flex-1"><Button block disabled={sh.disabled} onClick={sh.onAdd}>{sh.cta}</Button></div>
     </div>
   );
   if (sh.desk) return (

@@ -20,3 +20,22 @@ export const antesDe = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `antes de
 export const hastaEl = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `hasta ${laHora(x.h)}` : x.dias === 1 ? `hasta mañana a ${laHora(x.h)}` : `hasta el ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
   : x.dias <= 0 ? `until ${x.h}` : x.dias === 1 ? `until tomorrow at ${x.h}` : `until ${diaMes(x.ymd, false)} at ${x.h}`;
 export const limiteAviso = (x: Limite) => (x.dias <= 0 ? { es: x.h, en: x.h } : { es: `${x.h} del ${diaMes(x.ymd, true)}`, en: `${x.h} on ${diaMes(x.ymd, false)}` });
+/* 23 dic (Hogar H-1b, reglas 6 y 7) · Los momentos de una solicitud de cita, dichos al cliente antes de enviar y en su cita. Solo pinta lo que calculó la base (lib/plazo-negocio.ts):
+   abierto; fuera de su horario (nunca «está cerrado»: también vale para un local de 24 horas de noche); poco margen; y sin horario de apertura a la vista. */
+export type PlazoVista = { hasta: Limite; abierto: boolean; abre: Limite | null; poco: boolean };
+const desdeEl = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `a partir de ${laHora(x.h)}` : x.dias === 1 ? `a partir de mañana a ${laHora(x.h)}` : `a partir del ${diaMes(x.ymd, true)} a ${laHora(x.h)}`)
+  : x.dias <= 0 ? `from ${x.h}` : x.dias === 1 ? `from tomorrow at ${x.h}` : `from ${diaMes(x.ymd, false)} at ${x.h}`;
+/* El mismo día de la apertura no se repite: «a partir de mañana a las 8:00 AM, antes de las 10:00 AM». */
+const antesTras = (h: Limite, abre: Limite, es: boolean) => antesDe(h.ymd === abre.ymd ? { ...h, dias: 0 } : h, es);
+/* cambio: se pide otra hora para una cita ya confirmada. Lo que vence es el cambio: la cita (y su depósito) sigue. */
+export function plazoFrase(p: PlazoVista, quien: string, es: boolean, cambio = false): string {
+  const fin = cambio ? (es ? "tu cita sigue a la hora de ahora" : "your booking stays at its current time") : es ? "la solicitud vence y no se cobra nada" : "the request expires and nothing is charged";
+  if (p.poco && cambio) return es ? `Puede que ${quien} no alcance a confirmar el cambio. Si no contesta, ${fin}.` : `${quien} may not be able to confirm the change. If there is no reply, ${fin}.`;
+  if (p.poco) return es ? `Puede que ${quien} no alcance a confirmarte antes de tu cita. Si no contesta, ${fin}.` : `${quien} may not be able to confirm before your appointment. If there is no reply, ${fin}.`;
+  if (p.abierto) return es ? `${quien} te contesta ${antesDe(p.hasta, true)}.` : `${quien} replies ${antesDe(p.hasta, false)}.`;
+  if (p.abre) return es ? `${quien} te contesta ${desdeEl(p.abre, true)}, ${antesTras(p.hasta, p.abre, true)}.` : `${quien} replies ${desdeEl(p.abre, false)}, ${antesTras(p.hasta, p.abre, false)}.`;
+  return es ? `${quien} no abre en los próximos días. Si no contesta ${antesDe(p.hasta, true)}, ${fin}.` : `${quien} does not open in the next few days. If there is no reply ${antesDe(p.hasta, false)}, ${fin}.`;
+}
+export const sueleContestar = (min: number, es: boolean) => { const t = min >= 60 ? `${Math.round(min / 60)} h` : `${min} min`; return es ? `Suele contestar en ${t}.` : `Usually replies in ${t}.`; };
+/* C-11a · Lo mismo para una mesa que se pide fuera de horario. poco: abre a la hora de la mesa, o casi. */
+export const plazoMesaFrase = (p: PlazoVista, quien: string, es: boolean) => p.poco ? (es ? `Puede que ${quien} no alcance a confirmarte antes de tu mesa. Si no contesta, la solicitud vence.` : `${quien} may not be able to confirm before your table. If there is no reply, the request expires.`) : plazoFrase(p, quien, es);

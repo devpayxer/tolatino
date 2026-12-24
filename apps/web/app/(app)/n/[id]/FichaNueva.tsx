@@ -16,6 +16,7 @@ import { PestanasFicha } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import type { ficha } from "@/lib/ficha";
+import { telBonito } from "@/lib/tel-bonito";
 import type { CitasPublica, HorasCita } from "@/lib/citas";
 import type { ResumenResenas } from "@/lib/resenas";
 import type { NovedadesFicha } from "@/lib/novedades";
@@ -53,6 +54,8 @@ import type { ArticuloRenta } from "@/lib/rentas";
 import type { ArticuloVenta } from "@/lib/apartados";
 import { MenuCapas, MenuDesk, MenuMovil, MenuResumen, PedidoTarjeta, useMenu } from "./MenuCliente";
 import { RsvBarra, RsvRiel, RsvTab, useRsv, RsvRapida } from "./Reservar";
+import { FilaTarjeta } from "./FilaTarjeta";
+import type { FilaPublica } from "@/lib/fila-hoy";
 import { HojaCasa, HojaVehiculo, OfBarra, OfHoja, OfRiel, OfTab, useOficio, OfResumen } from "./Oficios";
 import { SaBarra, SaHoja, SaRiel, SaSeguro, SaTab, useSalud, SaResumen } from "./Salud";
 import { PrBarra, PrHoja, PrRiel, PrTab, usePro, PrResumen } from "./Pro";
@@ -63,6 +66,8 @@ import { InBarra, InHoja, InRiel, InTab, useInsc, InResumen } from "./Insc";
 import { FeBarra, FeContacto, FeHoja, FeRiel, FeTab, useFe, FeResumen } from "./Fe";
 import { InmBarra, InmHoja, InmRiel, InmTab, useInm, InmResumen } from "./Inmueble";
 import { DlBarra, DlHoja, DlRiel, DlTab, useDealer, DlResumen } from "./Dealer";
+import { PuestosFicha } from "./Puestos";
+import type { MercadoPuestos } from "@/lib/puestos";
 import { MeBarra, MeHoja, MeRiel, useMerc, MeResumen, MeMenu, MeOrderBar } from "./Mercado";
 import { TiendaTab } from "./Tienda";
 import { HojaEntrar } from "../../HojaEntrar";
@@ -86,9 +91,10 @@ type Fila = { id: string; name: string; meta: string; price: string };
 type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
-type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan">;
-export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
-  f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
+type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
+export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+  puestos?: MercadoPuestos | null;
+  fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
   inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: (TiendaP & { L: ArticuloRenta[]; V: ArticuloVenta[]; pop?: string[]; g?: string[] }) | null;
   resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string };
@@ -144,7 +150,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     return { id: p.id, name: p.nombre, short: p.corto, foto: p.foto, owner: p.kind === "owner", silla: p.silla,
       role: p.kind === "owner" ? E2("Dueño", "Owner") : p.silla ? `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)} · ${sv.w.silla} ${p.silla}` : `${sv.w.uno.charAt(0).toUpperCase()}${sv.w.uno.slice(1)}`,
       // Lo que daba «Por barbero»: si confirma al instante o en cuánto responde, y su próxima hora.
-      spec: [sv.cp.can ? aprL(p, es) : null, nx ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(nx)}`.toUpperCase() : null].filter(Boolean).join(" · ") };
+      spec: [sv.cp.can ? aprL(p, es, sv.cp.abierto) : null, nx ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(nx)}`.toUpperCase() : null].filter(Boolean).join(" · ") };
   }) : [];
   if (!sv) for (const p of f.equipo) gente.push({ id: p.id, name: p.name, short: primerNombre(p.name), role: p.role, spec: "", foto: p.foto, owner: p.owner, silla: null });
   const staffBook = !!sv && sv.cp.can && (sv.silla || (sv.cp.pol.pick && gente.length > 1));
@@ -155,7 +161,13 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   // Computadora: la tarjeta de la derecha guarda su propia elección; elegir a alguien del equipo la ilumina un momento.
   const [dsk, setDsk] = useState<Bk>(() => (sv ? nuevaBk(sv) : { who: "any", svc: null, opts: {}, i: 0, h: null, step: 1 }));
   const [pulso, setPulso] = useState(false);
-  const elegirDesk = (o: Partial<Bk>) => { setDsk((d) => ({ ...d, ...o, h: null })); setPulso(true); setTimeout(() => setPulso(false), 900); };
+  // Quien no hace ese servicio y el servicio elegido no se quedan juntos: se suelta lo que no se acaba de tocar.
+  const elegirDesk = (o: Partial<Bk>) => {
+    if (!sv) return;
+    const hace = (svc: string | null, who: string | null) => !svc || !who || who === "any" || !!sv.cp.servicios.find((x) => x.id === svc)?.hacen.some((h) => h.id === who);
+    setDsk((d) => { const n = { ...d, ...o, ...("svc" in o ? { opts: {} } : {}), h: null }; return hace(n.svc, n.who) ? n : "svc" in o ? { ...n, who: nuevaBk(sv).who } : { ...n, svc: null, opts: {} }; });
+    setPulso(true); setTimeout(() => setPulso(false), 900);
+  };
 
   // ── C-006 · Lo que vende de las demás categorías: su pestaña, su barra, su hoja y su columna de siempre ──
   type ItemV = { id: string; name: string; meta?: string; price?: string; k?: string };
@@ -185,8 +197,8 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     if (fv) return X(fv, { resumen: (d) => <FeResumen v={fv} desk={d} onAll={irCat} />, tab: (d) => <FeTab v={fv} desk={d} />, riel: <FeRiel v={fv} />, barra: <FeBarra v={fv} />, capas: <><FeHoja v={fv} /><FeContacto v={fv} /></>, pick: (id) => fv.abrir(id), hoy: deTd(fv.td, f.hoy.sub || fv.linea) });
     if (iv) return X(iv, { resumen: (d) => <InmResumen v={iv} desk={d} onAll={irCat} />, tab: (d) => <InmTab v={iv} desk={d} />, riel: <InmRiel v={iv} />, barra: <InmBarra v={iv} />, capas: <InmHoja v={iv} />, pick: (id) => iv.abrir(id), hoy: deTd(iv.td, f.hoy.sub || iv.linea) });
     if (dv) return X(dv, { resumen: (d) => <DlResumen v={dv} desk={d} onAll={irCat} />, tab: (d) => <DlTab v={dv} desk={d} />, riel: <DlRiel v={dv} />, barra: <DlBarra v={dv} />, capas: <DlHoja v={dv} />, pick: (id) => dv.abrir(id), hoy: deTd(dv.td, f.hoy.sub || dv.linea) });
-    if (me) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
-      top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
+    if (me && !(puestos && !me.mp.prods.length && !me.may)) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
+      top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0) + (me.may?.cat.productos.length ?? 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
     // C-1 · Sin pedidos en línea (ni encargos) la barra no ofrece «Ordenar»: ofrece llamar.
     const sePide = !!mn && (mn.m.pide || mn.est.encargos.on);
     if (mn) return { tab: (d) => (d ? <MenuDesk mn={mn} unaColumna={false} pegaEn={CAB_DESK + NOMBRE_DESK + 76} /> : <MenuMovil mn={mn} card />), riel: <PedidoTarjeta mn={mn} />,
@@ -198,8 +210,8 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
         </div>) : null,
       capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>,
       top: [], n: 1, pick: () => setTab("cat"), hoy: null };
-    if (tienda && f.cat === "NEG-TIENDA" && (tienda.L.length || tienda.V.length)) return { tab: () => <TiendaTab L={tienda.L} V={tienda.V} mia={tienda.mia} auto={false} tienda horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />,
-      riel: null, barra: null, capas: null, top: [], n: tienda.L.length + tienda.V.length, pick: () => setTab("cat"), hoy: null };
+    if (tienda && f.cat === "NEG-TIENDA" && (tienda.L.length || tienda.V.length || tienda.local?.arts.length)) return { tab: () => <TiendaTab local={tienda.local} L={tienda.L} V={tienda.V} mia={tienda.mia} auto={false} tienda horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />,
+      riel: null, barra: null, capas: null, top: [], n: tienda.L.length + tienda.V.filter((x) => x.k !== "plan" || !!tienda.plan).length + (tienda.local?.arts.length ?? 0), pick: () => setTab("cat"), hoy: null };
     return null;
   }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -277,8 +289,6 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   // 23 nov · Cabecera según la referencia del fundador: nombre + sello (la palomita), una fila de datos y el estado; la dirección vive en Ubicación.
   const metaD = [...metaL, f.ciudad ? f.ciudad.toUpperCase() : null].filter(Boolean) as string[];
   const [contacto, setContacto] = useState(false);
-  // El teléfono como se dice en EE. UU.: +15705550100 → (570) 555-0100; cualquier otro, tal cual.
-  const telBonito = (t: string) => { const m = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(t.replace(/[\s().-]/g, "")); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : t; };
   const contactos = [
     llamar ? { k: "llamar", icon: "phone", t: E2("Llamar", "Call"), s: telBonito(f.telefono ?? ""), go: llamar } : null,
     escribir ? { k: "escribir", icon: "chat", t: E2("Escribir", "Message"), s: E2("Un mensaje por To'Latino", "A message on To'Latino"), go: escribir } : null,
@@ -293,7 +303,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || (mn && !mn.est.canOrd && !mn.est.encargos.on ? mn.est.closedT : "") || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
     const cp = sv.cp, todosAuto = cp.gente.length > 0 && cp.gente.every((p) => p.auto), resp = Math.min(...cp.gente.map((p) => p.resp).concat(cp.pol.resp));
     const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : E2("Pide tu hora por teléfono", "Call for your time"))
-      : todosAuto ? E2("Confirman al instante", "Instant confirmation") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
+      : todosAuto ? E2("Confirman al instante", "Instant confirmation") : !cp.abierto ? E2("Contestan al abrir", "They reply once open") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
     const deps = [...new Set(cp.gente.map((p) => p.dep))];
     const cols = [
       ...(cp.can ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` }] : []),
@@ -322,9 +332,11 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   const nCat = sv ? nItems : vende?.n ?? 0;
   const verRes = () => setTab("rev");
   const pick = (id: string, k?: string) => (sv ? abrirReserva({ svc: id }) : vende?.pick(id, k));
+  // CAT-1 (23 dic) · En computadora no hay hoja de reserva (es solo del teléfono): tocar un servicio de la lista lo elige en la tarjeta de la derecha.
+  const pickDesk = (id: string, k?: string) => (sv ? elegirDesk({ svc: id }) : pick(id, k));
 
   /* ── Bloques que comparten teléfono y computadora ── */
-  const filaSvc = (x: Fila & { k?: string }, on = false) => <ServiceRow key={x.id} name={x.name} meta={x.meta} price={x.price} selected={on} onClick={() => pick(x.id, x.k)} />;
+  const filaSvc = (x: Fila & { k?: string }, on = false, desk = false) => <ServiceRow key={x.id} name={x.name} meta={x.meta} price={x.price} selected={on} onClick={() => (desk ? pickDesk : pick)(x.id, x.k)} />;
   const oferta = f.oferta ? (
     <button type="button" onClick={() => setTab(novedades?.posts.length ? "nov" : nItems ? "cat" : "res")} className="flex w-full items-center gap-3 rounded-[17px] bg-action/[.07] px-4 py-3.5 text-left">
       <Icon name="bolt" size={17} color="var(--tl-action)" /><span className="min-w-0 flex-1 text-[13.5px] font-bold leading-[1.45] text-action-hover">{f.oferta}</span><Icon name="chevronRight" size={16} color="var(--tl-action)" />
@@ -392,7 +404,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   );
   const depRows = sv && dep ? [
     { label: E2("Llegas a tu cita", "You show up"), value: E2("Se descuenta", "Taken off the total"), color: "var(--tl-open-text)" },
-    { label: E2(`El negocio rechaza o no responde en ${sv.cp.pol.exp} h`, `The business declines or does not reply in ${sv.cp.pol.exp} h`), value: E2("Se libera", "Released"), color: "var(--tl-open-text)" },
+    { label: E2("El negocio rechaza o no responde a tiempo", "The business declines or does not reply in time"), value: E2("Se libera", "Released"), color: "var(--tl-open-text)" },
     { label: E2(`Cancelas con ${sv.cp.pol.cxh} h o más`, `You cancel ${sv.cp.pol.cxh} h or more ahead`), value: E2("Se libera", "Released"), color: "var(--tl-open-text)" },
     { label: E2(`Cancelas con menos de ${sv.cp.pol.cxh} h o no llegas`, `You cancel under ${sv.cp.pol.cxh} h or do not show`), value: `${E2("Se cobra", "Charged")} ${dinero(dep)}`, color: "var(--tl-danger)" },
   ] : [];
@@ -519,7 +531,9 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
               </div>
               {dueno(false)}
               {ley}
+              {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}
               {!sv && mn ? <MenuResumen mn={mn} desk={false} onAll={() => setTab("cat")} /> : null}
+              <FilaTarjeta fila={fila} negocio={f.id} es={es} />
               {rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /> : null}
               {vende?.resumen ? vende.resumen(false) : popular.length ? (
                 <div className="flex flex-col gap-2.5">
@@ -639,7 +653,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_372px] items-start gap-12 pt-8">
           <div className="flex min-w-0 flex-col gap-16">
-            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}<div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>{oferta}{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
+            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}<div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
             {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (
@@ -648,7 +662,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
                 {gruposF.map((g) => (
                   <div key={g.k} className="flex flex-col gap-2.5">
                     <div className="pt-1.5 font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{g.label}</div>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-2.5">{g.items.map((x) => <div key={x.id} className="flex min-w-0 flex-col">{filaSvc(x, bk?.svc === x.id)}</div>)}</div>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-2.5">{g.items.map((x) => <div key={x.id} className="flex min-w-0 flex-col">{filaSvc(x, dsk.svc === x.id, true)}</div>)}</div>
                   </div>
                 ))}
               </div>
@@ -817,8 +831,8 @@ function HojaCita({ v, bk, setBk, cfg, es }: { v: Svc; bk: Bk; setBk: (b: Bk | n
 const depositoTexto = (v: Svc, own: string | null, es: boolean) => {
   const p = own ? v.cp.gente.find((x) => x.id === own) : null, dep = p?.dep ?? Math.max(0, ...v.cp.gente.map((x) => x.dep));
   const E2 = (a: string, c: string) => dosIdiomas(es, a, c);
-  return dep ? E2(`Todavía no es una cita: el negocio acepta en unos ${v.cp.pol.resp} min. Si rechaza o no responde en ${v.cp.pol.exp} h, el depósito de ${dinero(dep)} se libera.`, `Not a booking yet: the business accepts in about ${v.cp.pol.resp} min. If it declines or does not reply in ${v.cp.pol.exp} h, the ${dinero(dep)} deposit is released.`)
-    : E2(`Todavía no es una cita: el negocio la confirma en unos ${v.cp.pol.resp} min.`, `Not a booking yet: the business confirms in about ${v.cp.pol.resp} min.`);
+  return dep ? E2(`Todavía no es una cita: el negocio tiene que aceptarla. Si rechaza o no responde a tiempo, el depósito de ${dinero(dep)} se libera.`, `Not a booking yet: the business has to accept it. If it declines or does not reply in time, the ${dinero(dep)} deposit is released.`)
+    : E2("Todavía no es una cita: el negocio tiene que confirmarla.", "Not a booking yet: the business has to confirm it.");
 };
 
 /* Computadora: la tarjeta pegada a la derecha (con quién, servicio, día y hora) y «Continuar» a Booking. */

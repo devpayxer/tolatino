@@ -9,7 +9,7 @@ import { herramientaFiesta } from "./fiestas";
 import { resumenFiesta } from "./fiestas-comun";
 import { herramientaTrans } from "./transporte";
 import { resumenTrans, tituloTrans } from "./transporte-comun";
-import { herramientaNoche, historialNoche } from "./noche";
+import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { db } from "./db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
@@ -205,11 +205,16 @@ export async function negocio360(s: Staff, id: string) {
               (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas
          from items i left join item_sections s on s.id = i.section_id where i.business_id = $1 and i.module in ('menu', 'svc', 'shop') and i.removed_at is null order by i.module, s.sort, i.sort, i.id`, [id]),
     // Pedidos en línea de este mes (mes de la ciudad): los que cuentan para el techo Free y todos.
-    db().query<{ off: Record<string, { reason: string; at: string }>; mes: number; free: number; cap: number | null; rmes: number; rpend: number; rsv: boolean }>(
+    db().query<{ off: Record<string, { reason: string; at: string }>; mes: number; free: number; cap: number | null; rmes: number; rpend: number; rsv: boolean; fon: boolean; fviva: number; fhoy: number; fsent: number; fsal: number }>(
       `select b.modules_off as off,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'order' and o.sent_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone) as mes,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'table' and o.sent_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone) as rmes,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'table' and o.status = 'pending') as rpend, 'rsv' = any(b.modules_on) as rsv,
+              coalesce((select r.queue_on from reservation_settings r where r.business_id = b.id), false) as fon,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.status in ('waiting', 'called', 'coming')) as fviva,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.joined_at >= date_trunc('day', now() at time zone c.timezone) at time zone c.timezone) as fhoy,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.status = 'seated' and q.joined_at >= date_trunc('day', now() at time zone c.timezone) at time zone c.timezone) as fsent,
+              (select count(*)::int from walkin_queue q where q.business_id = b.id and q.status in ('left', 'removed') and q.joined_at >= date_trunc('day', now() at time zone c.timezone) at time zone c.timezone) as fsal,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind = 'order' and o.free_quota_month = to_char(now() at time zone c.timezone, 'YYYY-MM')) as free,
               cfg_int('free_ops_cap') as cap
          from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id]),
@@ -257,34 +262,43 @@ export async function negocio360(s: Staff, id: string) {
     herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = await (await import("./fe")).herramientaFe(id); if (!h) return null;
       const C = await import("./fe-comun");
       return { titulo: h.kind === "tienda" ? "Por contacto" : C.tituloFe(h, true), resumen: C.resumenFe(h, true), kind: h.kind, forzado: h.forzado,
-        horarios: h.horarios.map((x) => `${x.label.es} · ${C.cortoFe(x.dow, x.min, true)} · ${C.LANG_FE[x.lang].es}`), linea: C.lineaFe(h.kind, h.subs).es }; })() : null,
+        horarios: h.horarios.map((x) => `${x.label.es} · ${C.cortoFe(x.dow, x.min, true)} · ${C.LANG_FE[x.lang].es}`), linea: C.lineaFe(h.kind, h.subs).es,
+        // Ig-1 e Ig-4 · Lo que su página dice de más: fechas, ayuda, transmisión, cuándo confirmó y qué contestó (lo no contestado se cuenta).
+        mas: [...h.fechas.map((x) => ({ t: C.fechaFeTexto(x, true), k: "fecha" as const })), ...h.ayudaHor.map((x) => ({ t: `${x.que === "ropa" ? "Ropa" : "Despensa"} · ${C.DIA_FE(true)[x.dow]![1]} ${C.rangoFe(x.min, x.fin, true)}`, k: "ayuda" as const })),
+          ...(h.transmision ? [{ t: h.transmision, k: "video" as const }] : []), ...(C.conHorarios(h.kind) ? [{ t: h.confirmado ?? "Sin confirmar", k: "confirmado" as const }] : []),
+          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const }))] }; })() : null,
     // Bienes Raíces (4ib): «Propiedades y visitas» y sus variantes en solo lectura (summary L319), cada propiedad con su estado y sus montos
     // (calculados por el servidor), la línea fija y la declaración de mayores por revisar. La dirección exacta no sale aquí.
     herramientaInm: b.cat_id === "NEG-INMUEBLE" ? await (async () => { const h = await (await import("./inmuebles")).herramientaInm(id); if (!h) return null;
+      const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./inmuebles-comun");
       return { titulo: C.sinPropiedades(h.kind) ? "Por servicios" : C.tituloInm(h, true), resumen: C.resumenAdminInm(h), kind: h.kind, forzado: h.forzado, linea: C.lineaInm(h.kind, h.subs).es,
-        props: h.props.map((p) => ({ id: p.id, name: p.name.es, adm: p.adm, senior: p.senior ? p.seniorSt : null,
+        props: h.props.map((p) => ({ id: p.id, name: p.name.es, adm: p.adm, espera: esp[p.id] ?? 0, senior: p.senior ? p.seniorSt : null,
           sub: [C.PROP[p.kind].es, p.rent != null ? `${C.usd(p.rent)}${C.porL(p.kind, true)}` : p.price != null ? C.usd(p.price) : "", p.moveIn != null ? `Para mudarte ${C.usd(p.moveIn)}` : "",
             p.cuota != null ? C.cuotaTexto(p.cuota, p.downPct, true) : "", C.ESTADO(ES)[p.status], p.deal === "renta" ? (p.ssnReq ? "piden seguro social" : "sin seguro social") : "",
             p.addrPublic ? "dirección en su página" : "solo la zona", `${p.horas} horas de visita`].filter(Boolean).join(" · ") })) }; })() : null,
     // Venta de Autos (4ic): «Inventario del lote» en solo lectura (summary L321), cada vehículo con su total en la puerta (del servidor), la
     // línea fija y el cargo del dealer con el tope de PA.
     herramientaAutos: b.cat_id === "NEG-DEALER" ? await (async () => { const h = await (await import("./autos")).herramientaAutos(id); if (!h) return null;
+      const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./autos-comun");
       return { titulo: C.conInventario(h.kind) ? C.tituloAutos(h, true) : "Por servicios", resumen: C.resumenAutos(h, true), kind: h.kind, forzado: h.forzado, linea: C.lineaAutos(h.kind, h.pro).es,
         cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
-        carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
+        carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, espera: esp[x.id] ?? 0, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
           C.puertaTexto(x.puerta, true), x.est ? C.pagoTexto(x.est, true) : "", x.bhph ? C.bhphTexto(x.bhph, true) : "", x.title === "salvage" ? C.SALVAGE.es : "", C.ESTADO_CARRO(ES)[x.status]].filter(Boolean).join(" · ") })) }; })() : null,
     herramientaDep: b.cat_id === "NEG-DEPORTE" ? await (async () => { const h = await (await import("./deporte")).herramientaDeporte(id); if (!h) return null;
       const C = await import("./deporte-comun");
       return { titulo: h.memb || h.liga ? C.tituloDep(h, true) : "Por contacto", resumen: h.memb || h.liga ? C.resumenDep(h, true) : "Visita, club, tiro o nutrición: la gente llama o escribe", kind: h.kind,
         contrato: h.memb ? C.contratoTexto(h, true) : null }; })() : null,
     herramientaNoche: b.cat_id === "NEG-NOCHE" ? await (async () => { const h = await herramientaNoche(id); if (!h) return null;
-      const H = await historialNoche(id, null, 12);
-      return { resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
+      const H = await historialNoche(id, null, 12), S = await programaSemana(id, h.hoy);
+      // La semana anunciada (quién toca), en solo lectura.
+      const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
+      return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
     herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,
+    filaOn: !!mods.rows[0]?.fon, filaViva: mods.rows[0]?.fviva ?? 0, filaHoy: mods.rows[0]?.fhoy ?? 0, filaSent: mods.rows[0]?.fsent ?? 0, filaSal: mods.rows[0]?.fsal ?? 0, // C-11a · la fila de hoy: cuántos, nunca quiénes
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio (su persona es la dueña o es de su equipo con algo del panel): sin
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },

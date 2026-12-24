@@ -373,7 +373,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   const notaPago = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
       <span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-pro-ink)" /></span>
-      <span className="text-pretty text-[12.5px] font-medium leading-[1.55] text-pro-ink">{hold}</span>
+      <span className="text-pretty text-[12.5px] font-medium leading-[1.55] text-pro-ink">{hold}{!dl && conTarjeta && <span data-no-recogido className="mt-1 block">{hayEnc ? E2("Se te guarda hasta el cierre del día siguiente.", "It is held until closing time the next day.") : E2("Se te guarda hasta que cierre el local.", "It is held until the business closes.")} {E2("Si nadie lo recoge, no se devuelve, porque ya se preparó", "If nobody picks it up, it is not refunded, because it was already prepared")}{conAlcohol ? E2("; solo vuelve lo del alcohol.", "; only the alcohol is refunded.") : "."}</span>}</span>
     </div>
   );
   // 9e · El primer pedido (o el primero después de una versión nueva): «Al enviar aceptas…»; queda anotado en legal_acceptances al enviar.
@@ -547,7 +547,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
             {OD && (
               <div className={caja} data-avisos-drive>
                 <div className={K}>{E2("ENTREGA POR DOORDASH", "DOORDASH DELIVERY")}</div>
-                <p className="m-0 mt-2 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo.", "If DoorDash delivers it, it receives your name, phone and address only to deliver it.")}</p>
+                <p className="m-0 mt-2 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo.", "If DoorDash delivers it, it receives your name, phone, address and delivery instructions to deliver it.")}</p>
                 <button type="button" role="checkbox" aria-checked={avisosDD} onClick={() => { setAvisosDD(!avisosDD); setError(null); }} className="mt-3 flex w-full items-start gap-2.5 border-t border-ink/[.07] pt-3 text-left">
                   <span className={`mt-px grid size-5 flex-none place-items-center rounded-md ${avisosDD ? "bg-ink" : "border-[1.5px] border-ink/20 bg-white"}`}>{avisosDD && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.8} />}</span>
                   <span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2("Acepto recibir por mensaje de texto los avisos de DoorDash y de quien lleve mi pedido sobre esta entrega.", "I agree to receive text messages from DoorDash and whoever delivers my order about this delivery.")}</span>

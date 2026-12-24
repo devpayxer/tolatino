@@ -5,9 +5,11 @@
 // (3) El detalle del pedido del panel lee details y el teléfono solo por ahí, y la vista de solo lectura del equipo nunca los trae.
 // (4) Las pantallas del cliente que enseñan la casa de quien trabaja desde casa (pedido, mercado, apartado, renta, mesa, evento, recibo, cita, fiesta, noche, viaje e inscripción) preguntan VE_LA_CASA.
 // (5) La nota general del pedido pasa por la misma regla que la de cada plato (notaLinea).
+// (6) VE_LA_NOTA y VE_LA_NOTA_FECHA (la nota de la persona, para el negocio) son exactamente su regla: quien use otra, cambia esto y su prueba (pruebas/e2e/nota-para-negocio.cjs).
 // Al revés: pruebas/alreves/alrevesDireccionPedido.cjs. De punta a punta: pruebas/e2e/direccion-pedido.cjs.
 export const NOMBRE = "direccionDelPedido";
 
+const cuerpoFactura = (t) => { const i = t.indexOf("export async function facturaMayoreo("); return i < 0 ? "telefono:" : t.slice(i, t.indexOf("\n}", i)); };
 export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   const G = NOMBRE, L = "apps/web/lib/lugar-pedido.ts", P = "apps/web/lib/pedidos.ts", V = "apps/web/app/panel/[id]/[[...r]]/page.tsx", C = "apps/web/lib/pedir.ts";
   if (!existsSync(L)) return falla(G, L, 0, "falta el lugar único de la regla");
@@ -18,6 +20,14 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   if (!l.includes("export const VE_LA_CASA = (o: string) => `coalesce(${o}.status = 'confirmed' or (${UN_DIA_MAS(o)}), false)`;")) falla(G, L, 0, "VE_LA_CASA: aceptado y un día más; un nulo es «no»");
   if (!l.includes("`case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`"))
     falla(G, L, 0, "DETALLES_PARA_NEGOCIO: sin permiso, solo el código postal y las millas");
+  // (6)
+  for (const [t, m] of [
+    ["${o}.status in ('pending', 'change_proposed') or (${enMarcha}) or (${UN_DIA_MAS(o)}) or (${SIN_PAGAR(o)}), false) or ${CASO_ABIERTO(o)}`;", "sin contestar, en marcha, un día más, sin pagar o con un caso abierto; un nulo es «no»"],
+    ["`${o}.status = 'done' and ${o}.local_paid = 'unpaid' and ${o}.done_at > now() - interval '30 days'`", "lo que el negocio anotó sin pagar, hasta 30 días"],
+    ["hr.reply_at > now() - interval '24 hours'))) or exists (select 1 from disputes dp where dp.operation_id = ${o}.id and dp.status in ('needs_response', 'under_review'))`", "una ayuda abierta (un día más tras contestarla) o una disputa sin cerrar"],
+    ["export const VE_LA_NOTA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed'`)})`;", "en marcha es confirmado"],
+    ["export const VE_LA_NOTA_FECHA = (o: string) => `(${NOTA(o, `${o}.status = 'confirmed' and ${o}.scheduled_at > now() - interval '48 hours'`)})`;", "lo que nadie cierra, hasta dos días después de su hora"],
+  ]) if (!l.includes(t)) falla(G, L, 0, `VE_LA_NOTA: ${m}`);
   // (3)
   const p = sinComent(P), i = p.indexOf("export async function pedidoNegocio("), cuerpo = i < 0 ? "" : p.slice(i, p.indexOf("\nexport ", i + 10));
   if (!/const VE = soloVer \? "false" : VE_AL_CLIENTE\("o"\);/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio pregunta VE_AL_CLIENTE, y la vista del equipo nunca ve la dirección");
@@ -36,8 +46,14 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   const A = "apps/web/lib/apartados.ts", a = sinComent(A);
   if (!a.includes('const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o");') || !a.includes("nullif(case when ${VE} then concat_ws(") || (a.match(/'street'/g) ?? []).length !== 1) falla(G, A, 0, "la calle de un envío sale a la tienda solo con VE_AL_CLIENTE, y al equipo nunca");
   if (!/apartadoPanel\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a apartadoPanel que es la vista de solo lectura del equipo");
+  // (6b) Mayoreo (P-3): la calle de la entrega y el teléfono del comprador, al mayorista solo cuando toca y al equipo nunca; la calle del comprador, con el pedido aceptado (va en la factura). La factura no lleva teléfono.
+  const MY = "apps/web/lib/mayoreo.ts", my = sinComent(MY);
+  if (!my.includes('const VE_LA_ENTREGA = `($2::uuid is not null or (not $4::boolean and ${VE_AL_CLIENTE("o")}))`;') || !my.includes('${DETALLES_PARA_NEGOCIO("o", VE_LA_ENTREGA)} as det,') || !my.includes('"negocio" in quien ? quien.negocio : null, equipo]') || /\bo\.details as det\b/.test(my)) falla(G, MY, 0, "vistaMayoreo: la calle de la entrega sale al mayorista solo con VE_AL_CLIENTE, y al equipo nunca");
+  if (!my.includes("case when $4::boolean then telefono end as telefono, case when $3::boolean then calle end as calle") || !my.includes('[o.id, equipo, "userId" in quien || o.status === "confirmed" || o.status === "done", o.veTel]') || !my.includes('${VE_LA_ENTREGA} as "veTel"')) falla(G, MY, 0, "vistaMayoreo: el teléfono del comprador sale al mayorista solo con VE_AL_CLIENTE; la calle, con el pedido aceptado");
+  if (/telefono/.test(/export type FacturaMayoreo = [^\n]*/.exec(my)?.[0] ?? "telefono") || /telefono:/.test(cuerpoFactura(my)) || /c\.telefono/.test(sinComent("apps/web/lib/mayoreo-factura.ts"))) falla(G, MY, 0, "la factura no lleva el teléfono del comprador");
+  if (!my.includes('b.works_from_home and not ${VE_LA_CASA("o")} then null')) falla(G, MY, 0, "la casa de quien trabaja desde casa sale solo con VE_LA_CASA");
   // (7) Quién lee la calle o el apartamento de un pedido: lista cerrada (quien lo hizo, quien lo lleva y el panel con su regla).
-  const LEE = new Set(["app/(app)/pedido/[num]/Pedido.tsx", "app/panel/Pedidos.tsx", "lib/apartados.ts", "lib/drive-despacho.ts", "lib/pedidos.ts", "lib/pedir.ts", "lib/repartidor-ofertas.ts", "lib/repartidor.ts"].map((x) => `apps/web/${x}`));
+  const LEE = new Set(["app/(app)/pedido/[num]/Pedido.tsx", "app/panel/Pedidos.tsx", "lib/apartados.ts", "lib/drive-despacho.ts", "lib/mayoreo.ts", "lib/pedidos.ts", "lib/pedir.ts", "lib/repartidor-ofertas.ts", "lib/repartidor.ts"].map((x) => `apps/web/${x}`));
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && !LEE.has(x))) if (/'to'\s*->>?\s*'(street|apt)'|\bto(!|\?)?\.(street|apt)\b/.test(sinComent(f))) falla(G, f, 0, "lee la calle del cliente de un pedido: por lib/lugar-pedido.ts, y a la lista cerrada con su motivo");
   // (7b) Lo ofrecido y sin aceptar: la calle sin número (la completa, al aceptar), como en los envíos.
   const RO = "apps/web/lib/repartidor-ofertas.ts", ro = sinComent(RO);

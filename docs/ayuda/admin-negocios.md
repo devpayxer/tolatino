@@ -37,6 +37,7 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Nota interna | 360 › Resumen | neg · editar | Nunca la ve el negocio |
 | Pausar / Reanudar Menú o Pedidos en línea (Comida) | 360 › Lo que vende | neg · retirar | Menú: la pestaña sale de su página. Pedidos: el menú se ve, sin poder pedir. Aviso con el motivo en su panel. El módulo dice cuántos pedidos en línea lleva este mes (y, con Free, cuántos de su techo) |
 | Ocultar / Volver a mostrar un plato | 360 › Lo que vende | neg · retirar | El plato sale de su menú; «OCULTO POR TO’LATINO» con el motivo en su panel |
+| Pausar / Ocultar una propiedad o un carro | 360 › Lo que vende | neg · retirar | Pausar: sale de su página mientras se revisa y sus visitas esperan (sin dirección ni recordatorio; las que faltan 2 horas o menos se cancelan). Ocultar: además cancela sus visitas y avisa a las dos partes, sin acusar a nadie. Volver a mostrar: las visitas en espera siguen · *Pause: off their page while we review; visits wait. Hide: also cancels its visits and tells both sides. Show again: waiting visits go on* |
 | Mantener / Ocultar / Ocultar y sancionar (advertencia, silencio 7 días, bloquear publicación 30 días, suspender 14 días) | Reportes de contenido (reseñas, 24 h) | colas · aprobar | Mantener: la reseña se queda; si el negocio pidió revisarla, el cliente ve «Revisada». Ocultar: sale de la página y de las ★; el autor ve OCULTA y el motivo en «Tu reseña» |
 | Ocultar / Restaurar una reseña | 360 › Contenido | neg · retirar | Igual que Ocultar en Reportes de contenido; Restaurar la devuelve a la página y a las ★ |
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
@@ -68,7 +69,8 @@ modelos. Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias
 público y cada vez que se abre queda en la auditoría. Más en `recuperar-negocio.md` y `licencia.md`.
 
 ### Lo que vende · Reservaciones
-En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta.
+En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta. Si tiene
+la **fila de hoy** encendida, también cuántos grupos hay ahora y cuántos se anotaron en el día (nunca quiénes). **Pausar** Reservaciones pausa las dos.
 **Pausar** (con motivo, permiso de retirar) quita la pestaña de su página; las reservaciones hechas siguen y el dueño ve el
 motivo en su panel. **Reanudar** la devuelve. Los pedidos del mes ya no cuentan las reservaciones.
 
@@ -274,7 +276,8 @@ operation (orders, bookings, reservations…) can go out by SMS if they have the
 opened it goes to the audit log. More in `recuperar-negocio.md` and `licencia.md`.
 
 #### What it sells · Reservations
-In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply.
+In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply. If it
+has **today's list** on, it also shows how many groups are on it now and how many joined today (never who). **Pausing** Reservations pauses both.
 **Pause** (with a reason, remove permission) takes the tab off its page; reservations already made continue and the owner sees the reason in
 their dashboard. **Resume** brings it back. The month's orders no longer count reservations.
 

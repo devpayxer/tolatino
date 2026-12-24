@@ -78,7 +78,7 @@ async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
             ${q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false"} as tarde, ${MOTIVO_TARDE_SQL} as "motivoTarde",
             case when $5::text is not null then o.status = 'cancelled' and o.details ? $5::text else exists (select 1 from order_business_cancellations x where x.operation_id = o.id) end as cx
        from operations o join businesses b on b.id = o.business_id
-      where o.number = $2 and o.kind in ('order', 'market_order') and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))
+      where o.number = $2 and o.kind in ('order', 'market_order') and not o.mayoreo and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))
         and ($6::uuid is null or o.user_id = $6::uuid) and (not $7::boolean or o.kind = 'order')`,
     [q.k === "negocio" ? q.negocio : null, numero, q.k !== "negocio", q.k === "equipo" ? q.ciudades : [], q.k === "negocio" ? null : CX[q.k], q.k === "cliente" ? q.id : null, esTarde(q)])).rows[0] ?? null;
 }
@@ -196,9 +196,9 @@ async function avisar(o: Op, numero: string, q: Quien, m: Bi, L: DevCancelar[]) 
 async function avisarTarde(A: typeof import("./avisos"), o: Op, numero: string, q: Quien, motivo: Bi, d: DevCancelar) {
   const mi = (t: string) => (t.startsWith("DoorDash") ? t : t.charAt(0).toLowerCase() + t.slice(1)), mot = { es: mi(motivo.es), en: mi(motivo.en) };
   const din = dineroAlCancelar(d), dinNeg = dineroAlCancelarVarios([d], "negocio"), ref: [string, string] = ["order", numero], con = (t: Bi): Bi => ({ es: t.es.trim() ? ` ${t.es.trim()}` : "", en: t.en.trim() ? ` ${t.en.trim()}` : "" });
-  await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: numero, motivo: mot, dinero: con(din) }, { href: `/pedido/${numero}`, ref, unaVez: `ord_cx_tarde:${o.id}` }).catch(() => undefined);
+  await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: `#${numero}`, motivo: mot, dinero: con(din) }, { href: `/pedido/${numero}`, ref, unaVez: `ord_cx_tarde:${o.id}` }).catch(() => undefined);
   if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref, unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
-  await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: numero, motivo: mot, dinero: con(dinNeg), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
+  await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: `#${numero}`, motivo: mot, dinero: con(dinNeg), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
     { href: `/panel/${o.bid}/hoy?det=ped:${numero}`, ref, unaVez: `biz_cx_tarde:${o.id}` }).catch(() => undefined);
 }
 /* A-1 · Los avisos de Mercados y del equipo: el número con su forma (#1051, M-…). Al cliente, al repartidor que lo tenía y, si canceló el equipo, al negocio. */
@@ -217,11 +217,16 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
   return cancelar({ k: "negocio", id: x.userId, negocio: x.negocio, puedeDrive: x.puedeDrive }, String(x.numero ?? ""), mo);
 }
 /* S-89 · Pasó su hora: lo cancela quien lo pidió, o el reloj si nadie contestó. El motivo sale de la base. */
-export const cancelarTardeCliente = (userId: string, numero: string): Promise<ResCxNeg> => cancelar({ k: "cliente", id: userId }, numero, null);
-export const cancelarTardeSolo = (numero: string): Promise<ResCxNeg> => cancelar({ k: "sistema" }, numero, null);
+export const cancelarTardeCliente = async (userId: string, numero: string): Promise<ResCxNeg> => (numero.startsWith("M-") ? (await import("./mayoreo-tarde")).cancelarMayoreoTardeCliente(userId, numero) : cancelar({ k: "cliente", id: userId }, numero, null)); // M- · mayoreo, por el motor de los encargos
+export const cancelarTardeSolo = async (numero: string): Promise<ResCxNeg> => (numero.startsWith("M-") ? (await import("./mayoreo-tarde")).cancelarMayoreoTardeSolo(numero) : cancelar({ k: "sistema" }, numero, null));
 /* A-1 · El equipo de To'Latino cancela un pedido aceptado (Comida o Mercados). Su puerta: el permiso de dinero (tx:aprobar), la ciudad de su rol, nunca un
    pedido suyo ni de su negocio, y el motivo. interno: el que escribió en DoorDash › «Cancelar» (queda en la auditoría; el cliente lee «Otro motivo»). */
 export async function cancelarAceptadoEquipo(s: Staff, x: { numero: string; motivo: unknown; texto?: unknown; interno?: string }): Promise<ResCxNeg> {
+  // P-3 · Uno al por mayor, por su motor (lib/mayoreo-equipo.ts, con esta misma puerta).
+  if ((await db().query(`select 1 from operations where number = $1 and mayoreo`, [String(x.numero ?? "")])).rowCount) {
+    const MQ = await import("./mayoreo-equipo");
+    return MQ.cancelarMayoreoEquipo(s, { numero: String(x.numero), motivo: x.motivo, texto: x.texto });
+  }
   const p = await puedeEquipo(s, String(x.numero ?? ""));
   if (!p.ok) return p;
   const interno = String(x.interno ?? "").trim(), mo = interno.length >= 3 ? { ok: true as const, m: "otro", t: null } : leerMotivoCxEq(x.motivo, x.texto);

@@ -4,7 +4,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 
 ## Qué hace
 - **Al pagar pagas lo mismo venga quien venga.** No sabemos todavía si lo lleva el equipo del negocio o DoorDash. El cargo de entrega que ves es el que se cobra; no cambia después.
-- **Una línea de privacidad:** «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo». Además de eso, DoorDash recibe las indicaciones de entrega que escribas (y si es para dejar en la puerta), el número del pedido, el monto de los productos, la propina y cuántos artículos son. No se mandan los nombres de los platos.
+- **Una línea de privacidad:** «Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo». Con eso van también el número del pedido, lo que suma la comida (sin impuestos ni cargos), la propina, cuántos artículos son y si pediste que lo dejen en la puerta. No se mandan los nombres de los platos.
 - **Avisos de DoorDash:** marca la casilla para aceptar recibir por mensaje de texto los avisos de DoorDash y de quien lleve tu pedido. Sin marcarla no se envía el pedido.
 - **El cargo de servicio y el precio final.** El total que ves antes de pagar ya incluye el cargo de servicio de To'Latino (ver «Cargo de servicio y pedido pequeño»); no cambia porque lo lleve el equipo o DoorDash. Si entre tanto cambia un precio, el envío o la propina, no se envía ni se retiene nada: sale «**El precio cambió: ahora son $X**», ves el total nuevo y decides.
 - **Si DoorDash no lleva algo de tu pedido** (por ejemplo, alcohol), y el negocio solo entrega con DoorDash, el pago dice «**Este pedido lleva … : solo para recoger**» y el botón **Cambiar a recoger**. Si el negocio tiene su propio equipo, el pedido sale con el envío del negocio y no ves ningún aviso.
@@ -36,7 +36,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 
 ### What it does
 - **You pay the same whoever delivers.** We don't know yet if the business's own team or DoorDash will carry it. The delivery fee you see is the one charged; it does not change later.
-- **A privacy line:** "If DoorDash delivers it, it receives your name, phone and address only to deliver it". It also receives any delivery instructions you write (and whether to leave it at the door), the order number, the amount of the items, the tip and how many items there are. Dish names are not sent.
+- **A privacy line:** "If DoorDash delivers it, it receives your name, phone, address and delivery instructions to deliver it". It also gets the order number, the food subtotal (without taxes or fees), the tip, how many items there are and whether you asked to leave it at the door. Dish names are not sent.
 - **DoorDash messages:** check the box to accept text messages from DoorDash and whoever delivers your order. Without it the order is not sent.
 - **The service fee and the final price.** The total you see before paying already includes To'Latino's service fee (see "Service fee and small order fee"); it does not change whether the team or DoorDash delivers. If a price, the delivery fee or the tip changes meanwhile, nothing is sent or held: you see "**The price changed: it is now $X**", the new total, and you decide.
 - **If DoorDash can't carry something in your order** (for example alcohol) and the business only delivers with DoorDash, checkout says "**This order has …: pickup only**" with the **Switch to pickup** button. If the business has its own team, the order goes out with the business's delivery fee and you see no notice.

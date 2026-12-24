@@ -70,7 +70,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     const rechazar = async (P) => {
       await pd.goto(B + `/panel/${BF}/hoy?det=ped:${P.num}`);
       const det = pd.locator('aside[data-screen-label="Panel v2 · detalle"]');
-      await det.getByText('Rechazar', { exact: true }).first().click(); await det.getByText('Sí, rechazar', { exact: true }).click();
+      await det.getByText('Rechazar', { exact: true }).first().click(); await det.getByText('Cierre imprevisto', { exact: true }).click(); await det.getByText('Sí, rechazar', { exact: true }).click();
     };
 
     // ── 1 · Rechazar un pedido pagado con tarjeta: la retención se suelta ──
@@ -83,13 +83,13 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     ok(await espera(() => pago(P1.num) === 'released|0') && holdStuck(P1.num) === '0', `la retención se soltó (${pago(P1.num)}) y sin alerta hold_stuck`);
     ok(sql(`select status from sim_intents where id = 'pi_sim_9w_${RUN}_${P1.op}'`) === 'canceled', 'en la pasarela (simulador), la intención quedó cancelada: la retención salió de la tarjeta');
     const a1 = aviso(P1.num, 'ord_no');
-    ok(a1.includes(`no pudo aceptar tu pedido #${P1.num}. No se te cobró nada: se soltó la retención de $15 de tu tarjeta.`) && !/todavía no se soltó|\{d/.test(a1), `ord_no dice lo que pasó: «se soltó la retención de $15» (${a1})`);
+    ok(a1.includes(`no pudo aceptar tu pedido #${P1.num}. Motivo: Cierre imprevisto. No se te cobró nada: se soltó la retención de $15 de tu tarjeta.`) && !/todavía no se soltó|\{d/.test(a1), `ord_no dice lo que pasó: «se soltó la retención de $15» (${a1})`);
     ok(sql(`select count(*) from notifications where tpl = 'pay_released' and ref_id = '${P1.num}'`) === '1', '«Liberamos …» (pay_released), una vez');
     const m1 = await (await telefono(b)).newPage(); m1.on('pageerror', (e) => err.push(e.message));
     await entrarComo(m1, P1.tel); await m1.goto(B + `/pedido/${P1.num}`);
-    await m1.getByText('no pudo aceptarlo.', { exact: false }).first().waitFor();
+    await m1.getByText('no pudo aceptarlo: Cierre imprevisto.', { exact: false }).first().waitFor();
     const t1 = await texto(m1);
-    ok(/no pudo aceptarlo\. No se cobró nada\./.test(t1) && !/todavía no se soltó|Se cobraron/.test(t1), 'la pantalla del cliente: «no pudo aceptarlo. No se cobró nada.»');
+    ok(/no pudo aceptarlo: Cierre imprevisto\. No se cobró nada\./.test(t1) && !/todavía no se soltó|Se cobraron/.test(t1), 'la pantalla del cliente: «no pudo aceptarlo: Cierre imprevisto. No se cobró nada.»');
     await m1.screenshot({ path: OUT + 'd9w-pedido-rechazado-m.png' });
     await m1.context().close();
 

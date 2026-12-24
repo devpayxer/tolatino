@@ -4,7 +4,7 @@ import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
-import { cancelarEncargo, devolverEncargo } from "./encargos";
+import { cajasVuelven, cancelarEncargo, devolverEncargo } from "./encargos";
 import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cobrarAntesDeSalir } from "./encargo-salida";
 import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
@@ -15,9 +15,9 @@ import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./en
      respuesta de la pasarela queda «cobro pendiente» y el barrido insiste.
    - Los avisos llevan la fecha y lo que de verdad pasó con el dinero; nunca el texto ni la foto. Guardián encargoConFecha. */
 type Bi = { es: string; en: string };
-type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean; entrega: boolean };
+type D = { id: string; numero: string; uid: string; cliente: string; biz: string; negocio: string; status: string; fecha: string; hora: string; responde: string | null; total: number; apartado: boolean; sms: boolean; entrega: boolean; mayoreo: boolean; local: string | null };
 const DATO = `select o.id::text, o.number as numero, o.user_id::text as uid, coalesce(nullif(u.first_name, ''), '') as cliente, o.business_id as biz, b.name as negocio, o.status,
-          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, o.total_cents as total, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms, e.modo = 'delivery' as entrega
+          e.fecha::text as fecha, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, e.mayoreo, case when o.pay_mode = 'local' then o.details->>'pago_local' end as local, o.kind = 'hold' as apartado, coalesce((o.details->>'sms')::boolean, true) as sms, e.modo = 'delivery' as entrega
      from operations o join operation_encargos e on e.operation_id = o.id join users u on u.id = o.user_id join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
     where true`;
 const porId = async (id: string): Promise<D | null> => (await db().query<D>(`${DATO} and o.id = $1::bigint`, [id])).rows[0] ?? null;
@@ -25,12 +25,16 @@ const porNumero = async (n: string): Promise<D | null> => (await db().query<D>(`
 const conEspacio = (x: Bi): Bi => ({ es: ` ${x.es}`, en: ` ${x.en}` });
 const base = (d: D) => ({ negocio: d.negocio, num: d.numero, dia: diaTexto(d.fecha), hora: d.entrega ? { es: `entrega de ${franjaTexto(d.hora)}`, en: `delivery ${franjaTexto(d.hora)}` } : horaPared(d.hora), franja: franjaTexto(d.hora) });
 /* A dónde lleva el aviso: la página del pedido (1051) o la del apartado (A-12). */
-const sitio = (d: D) => ({ cliente: `/${d.apartado ? "apartado" : "pedido"}/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=${d.apartado ? "apt" : "ped"}:${d.numero}`, ref: [d.apartado ? "apartado" : "order", d.numero] as [string, string] });
+const sitio = (d: D) => d.mayoreo ? { cliente: `/mercado/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=merc:${d.numero}`, ref: ["order", d.numero] as [string, string] } : ({ cliente: `/${d.apartado ? "apartado" : "pedido"}/${d.numero}`, panel: `/panel/${d.biz}/hoy?det=${d.apartado ? "apt" : "ped"}:${d.numero}`, ref: [d.apartado ? "apartado" : "order", d.numero] as [string, string] });
+/* P-3 · Un pedido de mayoreo dice lo mismo con sus palabras (siempre con el día). La llave de «una vez» es la del encargo: los barridos miran esa. */
+const MAYOREO: Record<string, string> = { enc_ok: "may_ok", enc_no: "may_no", enc_exp: "may_exp", enc_cx: "may_cx", enc_cx_neg: "may_cx_neg", enc_tarjeta: "may_tarjeta", enc_cobro: "may_cobro", enc_listo: "may_listo", enc_camino: "may_camino",
+  biz_enc_req: "biz_may_req", biz_enc_cx: "biz_may_cx", biz_enc_tarjeta: "biz_may_tarjeta", biz_enc_prep: "biz_may_prep", biz_enc_tarde: "biz_may_tarde", biz_enc_camino: "biz_may_camino" };
+const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : tpl);
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
-  return (await import("./avisos")).avisar(d.uid, tpl, { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
+  return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
 async function alNegocio(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
-  return (await import("./avisos")).avisarNegocio(d.biz, tpl, { ...base(d), ...x }, { href: sitio(d).panel, ref: sitio(d).ref, unaVez: `${tpl}:${d.id}` });
+  return (await import("./avisos")).avisarNegocio(d.biz, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).panel, ref: sitio(d).ref, unaVez: `${tpl}:${d.id}` });
 }
 
 /* Entró un encargo: el negocio lo sabe, con su fecha y hasta cuándo contesta. */
@@ -42,7 +46,12 @@ export async function avisarEncargoNuevo(numero: string): Promise<void> {
 export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way"): Promise<boolean> {
   const d = await porNumero(numero);
   if (!d) return false;
-  if (tpl === "ord_no") await alCliente(d, "enc_no", { dinero: dineroAlCancelar(await devolverEncargo(d.id, null)) });
+  if (tpl === "ord_no") {
+    // dueno-7 · Primero por qué no pudo (si lo dijo) y después lo del dinero, como en un pedido del día (avisos › avisarPedido).
+    const cx = (await db().query<{ cx: { m: string; t: string | null } | null }>(`select details->'cxNeg' as cx from operations where id = $1::bigint and kind = 'order'`, [d.id])).rows[0]?.cx, dv = dineroAlCancelar(await devolverEncargo(d.id, null));
+    const m = cx ? (await import("./pedido-cancelar-comun")).motivoCxNegTexto(cx.m, cx.t) : null;
+    await alCliente(d, "enc_no", { dinero: m ? { es: `Motivo: ${m.es}. ${dv.es}`, en: `Reason: ${m.en}. ${dv.en}` } : dv });
+  }
   // P-2b · Con entrega, «Listo» es del negocio (puede marcarse días antes): quien encargó se entera cuando sale.
   if (tpl === "ord_ready" && !d.entrega) await alCliente(d, "enc_listo");
   if (tpl === "ord_way") await alCliente(d, "enc_camino");
@@ -110,6 +119,7 @@ export async function cobrarEncargo(opId: string): Promise<CobroEncargo> {
       await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', cancel_reason = 'tarjeta', updated_at = now() where id = $1::bigint`, [opId]);
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'card_declined', 'system', $2::jsonb)`,
         [opId, JSON.stringify({ es: "La tarjeta no se dejó cobrar: el encargo no quedó en pie", en: "The card could not be charged: the special order did not go through" })]);
+      await cajasVuelven(c, opId);
       return true;
     });
     if (quitado) return "rechazada";
@@ -135,11 +145,12 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
   await alCliente(d, "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
     : e === "pendiente" ? { es: "El cobro de tu tarjeta está pendiente; te avisamos cuando pase.", en: "Your card charge is pending; we will let you know when it goes through." }
+    : d.local === "tarjeta" ? { es: `Pagas ${usd(d.total)} con tarjeta en el local al recoger.`, en: `You pay ${usd(d.total)} by card at the store at pickup.` }
     : { es: "Pagas en efectivo al recoger.", en: "You pay cash at pickup." }) });
   if (e === "cobrado" && (await una(`enc_cobrado:${opId}`))) {
     if (antes) await alCliente(d, "enc_cobro", { monto: usd(d.total) });
     const R = await import("./correo/recibos");
-    await (d.apartado ? R.reciboEncargoApartado(opId) : R.reciboPedido(opId));
+    if (!d.mayoreo) await (d.apartado ? R.reciboEncargoApartado(opId) : R.reciboPedido(opId));
   }
   return e;
 }
@@ -152,7 +163,7 @@ export async function prepararEncargos(): Promise<number> {
       `with v as (select o.id from operation_encargos e join operations o on o.id = e.operation_id
                    where e.prep_from <= now() and e.prep_from > now() - interval '90 days' and o.status = 'confirmed' and o.stage = 'accepted'
                    order by e.prep_from, o.id limit 200 for update of o skip locked)
-       update operations o set stage = 'preparing', updated_at = now() from v where o.id = v.id and o.kind in ('order', 'hold') returning o.id::text`)).rows;
+       update operations o set stage = 'preparing', updated_at = now() from v where o.id = v.id and o.kind in ('order', 'hold', 'market_order') returning o.id::text`)).rows;
     for (const x of L) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'preparing', 'system', $2::jsonb)`,
       [x.id, JSON.stringify({ es: "Empezó la preparación", en: "Preparation started" })]);
     return L.length;
@@ -216,7 +227,7 @@ async function avisarEnCamino(): Promise<void> {
   });
   const C = (await db().query<{ s: string }>(
     `select a.subject_id as s from money_alerts a where a.kind = 'encargo_stuck' and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
-        and exists (select 1 from operations o where o.id = entero_o_nulo(substr(a.subject_id, 9)) and o.kind = 'order' and o.status <> 'confirmed') order by a.id limit 200`)).rows;
+        and exists (select 1 from operations o where o.id = entero_o_nulo(substr(a.subject_id, 9)) and o.kind in ('order', 'market_order') and o.status <> 'confirmed') order by a.id limit 200`)).rows;
   await B.cada(C, (x) => x.s, async (x) => { await (await import("./dinero-alertas")).cerrarAlertaSola("encargo_stuck", x.s, { es: "Cerrada sola: el encargo ya terminó.", en: "Closed by itself: the special order is finished." }); });
   B.fin();
 }

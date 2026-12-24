@@ -78,6 +78,8 @@ export async function guardarTarde(c: Q, x: { userId: string; op: string; efecti
       select a.operation_id, a.business_id, a.city_id, a.id, a.driver_id, a.driver_user, $2::int, $3::timestamptz from delivery_assignments a where a.id = $1::bigint returning id::text, clock_ok as reloj`, [a.id, cents, hora])).rows[0]!;
   // Nadie lo puede tomar mientras se aclara: la oferta que estuviera abierta se cierra.
   await c.query(`update delivery_offers f set status = 'cancelled' where f.operation_id = $1::bigint and f.leg_id is null and f.status = 'open' and op_cobro_por_aclarar($1::bigint)`, [x.op]);
+  // Y si se lo iban a pasar a otra persona, ese cambio también se cierra: el pedido se queda con quien lo tenga ahora. A los dos se lo dice el barrido de los pases.
+  await c.query(`update delivery_handoffs h set status = 'cancelled' where h.operation_id = $1::bigint and h.status = 'open' and op_cobro_por_aclarar($1::bigint)`, [x.op]);
   await anota({ cobro: n.id, monto: cents, ...(a.anotado !== null ? { corrige: a.anotado } : {}), ...(n.reloj ? {} : { horaTelefono: hora, horaCambiada: true }) });
   return { ok: true, id: n.id, nuevo: true, msg };
 }

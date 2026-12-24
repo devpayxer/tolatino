@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { db, tx } from "../db";
-import { ponerAcceso } from "../acceso-db";
+import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
 import { zipPorPartes } from "../pases/zip";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
@@ -114,6 +114,8 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
   const M = await mapa(c), refs = await columnasDePersona(c);
   const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
   const fusionadas = (c ? await c.query<{ id: string }>(qf, [cuenta]) : await db().query<{ id: string }>(qf, [cuenta])).rows.map((x) => x.id);
+  // Con la conexión de quien llama (que ya declaró quién pide), también lo que se lee aquí: pedir otra desde dentro de su transacción se queda esperando cuando no hay libres.
+  const leer = (q: string, v: unknown[]) => (c ? c.query(q, v) : qAcceso({ sistema: "exportar" }, q, v));
   const out: Consulta[] = [];
   for (const [i, k] of [cuenta, ...fusionadas].entries()) {
     const pre = i ? `${FUSIONADA}${i}/` : "", siHay = i > 0;
@@ -126,6 +128,12 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
     }
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
+    // P-3 · Lo suyo que cuelga de un pedido o de un apartado (su tabla no tiene columna de persona): los datos de su negocio en cada pedido al por mayor y lo que apartó en el mercado.
+    // Se leen aquí con el acceso declarado y van al archivo ya leídos.
+    const comp = (await leer(`select o.number as pedido, k.nombre, k.giro, k.telefono, k.calle, k.ciudad, k.estado, k.zip, k.orden_compra from operation_comprador k join operations o on o.id = k.operation_id where o.user_id = $1::uuid order by o.id`, [k])).rows;
+    out.push({ nombre: pre + "datos_de_tu_negocio_en_tus_pedidos", sql: `select x.pedido, x.nombre, x.giro, x.telefono, x.calle, x.ciudad, x.estado, x.zip, x.orden_compra from rows from (jsonb_to_recordset($1::jsonb) as (pedido text, nombre text, giro text, telefono text, calle text, ciudad text, estado text, zip text, orden_compra text)) with ordinality as x(pedido, nombre, giro, telefono, calle, ciudad, estado, zip, orden_compra, orden) order by x.orden`, args: [JSON.stringify(comp)], fuera: new Set(), siHay });
+    const apar = (await leer(`select a.numero as apartado, l.nombre as producto, l.detalle, l.por, l.price_cents, l.qty as cantidad, l.falta as ya_no_habia from puesto_apartado_lineas l join puesto_apartados a on a.id = l.apartado_id where a.user_id = $1::uuid order by a.id, l.id`, [k])).rows;
+    out.push({ nombre: pre + "lo_que_apartaste_en_el_mercado", sql: `select x.apartado, x.producto, x.detalle, x.por, x.price_cents, x.cantidad, x.ya_no_habia from rows from (jsonb_to_recordset($1::jsonb) as (apartado text, producto jsonb, detalle jsonb, por text, price_cents int, cantidad int, ya_no_habia boolean)) with ordinality as x(apartado, producto, detalle, por, price_cents, cantidad, ya_no_habia, orden) order by x.orden`, args: [JSON.stringify(apar)], fuera: new Set(), siHay });
   }
   return out;
 }
@@ -142,12 +150,13 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     // hidden_by: quién del equipo lo ocultó (una cuenta del equipo) no sale; el Panel tampoco lo dice.
     L("catalogo", `select i.*${banderasDeNotas("items")} from items i where i.business_id = $1 order by i.id`, "items", ["hidden_by"]),
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
-                             o.cancelled_at as cancelado, o.subtotal_cents, o.delivery_cents, o.tip_cents, o.tax_cents, o.discount_cents, o.total_cents, o.pay_mode as pago,
+                             o.cancelled_at as cancelado, case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end as subtotal_cents, case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end as delivery_cents, o.tip_cents, case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end as tax_cents,
+                             o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
                              o.customer_note as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),
-    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(o.total_cents)::int as total_cents
+    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end)::int as total_cents
                      from operations o join users u on u.id = o.user_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),

@@ -42,7 +42,7 @@ export function Citas({ d, f, es, yo, pagina, otros = [] }: { d: MisReservas; f:
       insc_started: ["EN CURSO", "IN PROGRESS", "signal"], insc_cancel_req: ["CANCELACIÓN PEDIDA", "CANCELLATION REQUESTED", "action"], insc_done: ["TERMINADA", "FINISHED", "ink"], insc_declined: ["NO PUDO", "NOT POSSIBLE", "danger"],
       insc_expired: ["SIN RESPUESTA", "NO REPLY", "neutral"], insc_cancelled: ["CANCELADA", "CANCELLED", "neutral"],
       // 4ie · Visitas, pruebas de manejo, citas, precalificaciones y ofertas (D-…).
-      vis_pending: ["PENDIENTE", "PENDING", "action"], vis_change_proposed: ["TE PROPONEN UN CAMBIO", "CHANGE PROPOSED", "action"], vis_confirmed: ["CONFIRMADA", "CONFIRMED", "signal"],
+      vis_pausa: ["EN ESPERA", "ON HOLD", "action"], vis_pending: ["PENDIENTE", "PENDING", "action"], vis_change_proposed: ["TE PROPONEN UN CAMBIO", "CHANGE PROPOSED", "action"], vis_confirmed: ["CONFIRMADA", "CONFIRMED", "signal"],
       vis_done: ["PASÓ", "HAPPENED", "ink"], vis_noshow: ["NO FUISTE", "MISSED", "neutral"], vis_declined: ["NO PUDO", "NOT POSSIBLE", "danger"], vis_expired: ["SIN RESPUESTA", "NO REPLY", "neutral"], vis_cancelled: ["CANCELADA", "CANCELLED", "neutral"],
       pending: ["ENVIADO", "SENT", "action"], change_proposed: ["FALTA ALGO", "ITEM MISSING", "action"], confirmed: ["TE LO GUARDAN", "HELD", "signal"], declined: ["NO LO TIENEN", "NOT IN STOCK", "danger"], done: ["RECOGIDO", "PICKED UP", "ink"] };
     const K = { plan: [E2("Plan", "Plan"), "calendar", "/plan/"], rental: [E2("Renta", "Rental"), "wrench", "/renta/"], hold: [E2("Apartado", "Hold"), "bag", "/apartado/"], enrollment: [E2("Inscripción", "Enrollment"), "calendar", "/insc/"], visit: [E2("Visita", "Visit"), "key", "/vis/"] } as const;
