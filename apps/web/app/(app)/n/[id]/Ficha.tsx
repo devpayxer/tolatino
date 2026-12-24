@@ -16,6 +16,8 @@ import { guardarNegocio } from "../../acciones";
 import { contarToque } from "@/lib/contar-toque";
 import { MenuCapas, MenuDesk, MenuMovil, MenuResumen, PedidoTarjeta, useMenu } from "./MenuCliente";
 import { RsvBarra, RsvRapida, RsvRiel, RsvTab, useRsv } from "./Reservar";
+import { FilaTarjeta } from "./FilaTarjeta";
+import type { FilaPublica } from "@/lib/fila-hoy";
 import { SvcBarra, SvcHoja, SvcResumen, SvcRiel, SvcTab, useSvc } from "./Servicios";
 import { HojaCasa, HojaVehiculo, OfBarra, OfHoja, OfResumen, OfRiel, OfTab, useOficio } from "./Oficios";
 import { SaBarra, SaHoja, SaResumen, SaRiel, SaSeguro, SaTab, useSalud } from "./Salud";
@@ -68,7 +70,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const h2 = "font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]";
 
 export type SillaFicha = { k: string; name: string; meta: string; logo: string | null; href: string; miembro: string };
-export function Ficha({ puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, silla }: { puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
+export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, silla }: { fila?: FilaPublica | null; puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
   const router = useRouter();
   const [tab, setTabS] = useState(tabInicial === "menu" || (tabInicial === "svc" && (svc || ofi || salud || prof || merc || fiesta || trans || noche || insc || fe || inm || dl) && f.pro) || (tabInicial === "rsv" && rsv) || (tabInicial === "rev" && f.pro && resenas) || (tabInicial === "nov" && novedades) || (tabInicial === "jobs" && jobs.length) || (tabInicial === "evt" && eventos.length && f.pro) || (tabInicial === "shop" && tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro) ? tabInicial : "res");
   // Sin sesión: «Entra» y vuelve al pago con el carrito igual (vive en el teléfono).
@@ -575,6 +577,7 @@ export function Ficha({ puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, f
               <div className="px-5 pt-3.5 lg:hidden">{hoy(false)}</div>
               {ley && <div className="mx-5 mt-3.5 lg:mx-0 lg:mt-0">{ley}</div>}
               <div className="hidden lg:block">{hoy(true)}</div>
+              {fila && <div className="mx-5 mt-3.5 lg:hidden"><FilaTarjeta fila={fila} negocio={f.id} es={es} /></div>}
               {rv && <div className="mx-5 mt-3.5 lg:hidden"><RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /></div>}
               {oferta && <div className="mx-5 mt-3.5 lg:mx-0 lg:mt-0">{oferta}</div>}
               {mn && (f.pro || freeOn) && mn.tiles.length > 0 && (
@@ -697,6 +700,7 @@ export function Ficha({ puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, f
               {preguntas && <div className="px-5 pt-[26px] lg:px-0 lg:pt-0">{preguntas}</div>}
             </div>
             <aside className="hidden lg:flex lg:flex-col lg:gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">
+              <FilaTarjeta fila={fila} negocio={f.id} es={es} />
               {rv && <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} />}
               {sv && <SvcRiel v={sv} onCta={irSvc} />}
               {ov && <OfRiel v={ov} onCta={irSvc} />}

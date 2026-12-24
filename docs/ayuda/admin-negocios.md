@@ -69,7 +69,8 @@ modelos. Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias
 público y cada vez que se abre queda en la auditoría. Más en `recuperar-negocio.md` y `licencia.md`.
 
 ### Lo que vende · Reservaciones
-En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta.
+En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta. Si tiene
+la **fila de hoy** encendida, también cuántos grupos hay ahora y cuántos se anotaron en el día (nunca quiénes). **Pausar** Reservaciones pausa las dos.
 **Pausar** (con motivo, permiso de retirar) quita la pestaña de su página; las reservaciones hechas siguen y el dueño ve el
 motivo en su panel. **Reanudar** la devuelve. Los pedidos del mes ya no cuentan las reservaciones.
 
@@ -275,7 +276,8 @@ operation (orders, bookings, reservations…) can go out by SMS if they have the
 opened it goes to the audit log. More in `recuperar-negocio.md` and `licencia.md`.
 
 #### What it sells · Reservations
-In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply.
+In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply. If it
+has **today's list** on, it also shows how many groups are on it now and how many joined today (never who). **Pausing** Reservations pauses both.
 **Pause** (with a reason, remove permission) takes the tab off its page; reservations already made continue and the owner sees the reason in
 their dashboard. **Resume** brings it back. The month's orders no longer count reservations.
 

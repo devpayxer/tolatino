@@ -26,6 +26,10 @@ negocio. Tema: panel._
   - **Reglas:** confirmar al instante si hay mesa, cuánto les guardas la mesa (10–30 min), aviso para cancelar gratis
     (1 h a 1 día), con cuánta anticipación mínima (1 h, 2 h, 1 día), hasta cuánto antes (1 semana, 2, 1 mes) y en cuánto
     respondes (lo ve el cliente). **Así lo ve el cliente** y **Guardar**.
+- **Fila de hoy** (para quien quiere mesa ahora): la enciendes en **Lo que vendes › Reservaciones**, con los minutos por grupo (para calcular la espera
+  que ve el cliente) y el grupo más grande. Sale en tu página mientras estás abierto. En **Hoy** llevas una sola lista, con los que se anotan en la app y
+  los que anotas tú con **Anotar a quien llegó**: **Mesa lista** (le avisa al cliente y le guardas la mesa 10 minutos), **Se sentaron** y **Quitar**.
+  Con **Pausar la fila** nadie más se anota desde la app; los que ya están siguen.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -47,8 +51,14 @@ negocio. Tema: panel._
 | Tienes «Confirmar al instante» | Los cambios con mesa libre se hacen solos; lo ves en el historial. |
 | Dos de tu equipo tocan a la vez | Gana el primero; el otro ve «Esta reservación ya cambió». |
 | Guardar sin mesas, sin turno o sin días | No deja: dice qué falta. |
+| Tocas «Mesa lista» y no contesta en 10 minutos | Sale **NO CONTESTA**. Nada se quita solo: tú decides **Se sentaron** o **Quitar**. |
+| El cliente toca «Voy» | Sale **VA PARA ALLÁ** en su fila. |
+| Quitas a alguien de la fila | Si se anotó en la app, recibe un aviso. |
+| Anotas a alguien en la puerta | Solo su nombre, sin teléfono: a esa persona la llamas tú. El nombre se borra a las 24 horas. |
+| Cierras y queda gente en la fila | La fila se cierra sola y se les avisa a los de la app. |
+| Apagas la fila con gente en ella | Nadie más se anota; los que están siguen en **Hoy** hasta que los sientes o los quites. |
 | Plan Free | La fila de Reservaciones sale con candado Pro. |
-| To’Latino pausó tus Reservaciones | Aviso con el motivo; la pestaña no sale en tu página (las hechas siguen). |
+| To’Latino pausó tus Reservaciones | Aviso con el motivo; la pestaña y la fila de hoy no salen en tu página (las hechas siguen). |
 | Apagas Reservaciones | La pestaña deja de salir; puedes encenderla otra vez. |
 
 Cada paso queda en la auditoría con quién lo hizo. Responder y marcar llegadas pide el permiso «Hoy y pedidos»; los
@@ -83,6 +93,10 @@ detalle. Si no puedes, todo queda como estaba.
   - **Rules:** confirm instantly if there is a table, how long you hold the table for them (10–30 min), notice to cancel free of charge (1 hour to
     1 day), with how much minimum advance notice (1 hour, 2 hours, 1 day), up to how far ahead (1 week, 2, 1 month) and how fast you reply (the
     customer sees it). **How the customer sees it** and **Save**.
+- **Today's list** (for people who want a table now): turn it on in **What you sell › Reservations**, with the minutes per group (to estimate the wait
+  customers see) and the largest group. It shows on your page while you are open. In **Today** you run one list, with those who join in the app and those
+  you add with **Add a walk-in**: **Table ready** (it tells the customer and you hold the table for 10 minutes), **Seated** and **Remove**. With
+  **Pause the list** nobody else joins from the app; those already on it stay.
 
 ### What happens in each case
 | Case | What happens |
@@ -104,8 +118,14 @@ detalle. Si no puedes, todo queda como estaba.
 | You have "Confirm instantly" | Changes with a free table are made automatically; you see it in the history. |
 | Two people on your team tap at the same time | The first one wins; the other sees "This reservation has already changed." |
 | Save with no tables, no shift or no days | Not allowed: it says what is missing. |
+| You tap "Table ready" and they do not reply within 10 minutes | It shows **NO REPLY**. Nothing is removed by itself: you decide **Seated** or **Remove**. |
+| The customer taps "On my way" | Their row shows **ON THE WAY**. |
+| You remove someone from the list | If they joined in the app, they get a notice. |
+| You add someone at the door | Just their name, no phone number: you call that person yourself. The name is deleted after 24 hours. |
+| You close with people still on the list | The list closes by itself and those from the app are told. |
+| You turn the list off with people on it | Nobody else joins; those on it stay in **Today** until you seat or remove them. |
 | Free plan | The Reservations row shows with a Pro lock. |
-| To'Latino paused your Reservations | A notice with the reason; the tab does not show on your page (the ones already made stay). |
+| To'Latino paused your Reservations | A notice with the reason; the tab and today's list do not show on your page (the ones already made stay). |
 | You turn Reservations off | The tab stops showing; you can turn it on again. |
 
 Every step is recorded in the audit log with who did it. Replying and marking arrivals needs the "Today and orders" permission; the settings,

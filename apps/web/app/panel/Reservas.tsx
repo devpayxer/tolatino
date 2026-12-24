@@ -8,6 +8,7 @@ import type { FiltroMesa, FilaMesa, MotivoCxMesa, mesaDetalle, mesasPanel, rsvAj
 import { mesaCambio, mesaPaso, mesaProponer, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
 import { mensajeAbrir } from "./acciones-mensajes";
 import { evpEnReservaciones } from "./EventoPrivado";
+import { filaAjusteBloques } from "./FilaHoy";
 import type { EsperanMesa } from "@/lib/mesa-espera";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -15,7 +16,7 @@ import { antesDe } from "@/lib/plazo-txt";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
-  det?: Awaited<ReturnType<typeof mesaDetalle>>; aj?: Awaited<ReturnType<typeof rsvAjustes>>; esperan?: EsperanMesa[];
+  det?: Awaited<ReturnType<typeof mesaDetalle>>; aj?: Awaited<ReturnType<typeof rsvAjustes>>; esperan?: EsperanMesa[]; fila?: import("@/lib/fila-hoy").FilaPanel | null;
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron" | "cancelar" | "sivinieron";
@@ -297,7 +298,7 @@ export function reservasModBloques(c: Ctx): Sec {
     }) });
   }
 
-  out.push(...esperanBloques(c));
+  out.push(...esperanBloques(c), ...filaAjusteBloques(c));
 
   // Mesas por área (rvar + mesas por tamaño).
   out.push({ type: "group", k: E2("MESAS POR ÁREA", "TABLES BY AREA"), first: !V.length });

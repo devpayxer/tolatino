@@ -13,6 +13,7 @@ type Bi = { es: string; en: string };
 type Res<T = unknown> = ({ ok: true } & T) | { ok: false; msg: Bi };
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 export const GUARDA_MIN = 10, FILA_DIA_LOCAL = 4, FILA_DIA_TOTAL = 8, FILA_TOPE = 60, NOMBRE_MAX = 40;
+const FILA_TOPE_LOCAL = 100; // con los que el local anota en la puerta
 export const MIN_POR_GRUPO = [5, 10, 15, 20, 30] as const;
 const VIVA = "('waiting', 'called', 'coming')";
 const ID = /^\d{1,18}$/;
@@ -84,13 +85,14 @@ export async function contestarFila(userId: string, id: string, que: "voy" | "sa
 /* ── El restaurante ── */
 export type EnFila = { id: string; quien: string; p: number; st: "waiting" | "called" | "coming"; mins: number; quedan: number | null; app: boolean };
 export type FilaPanel = { pro: boolean; off: boolean; on: boolean; pausa: boolean; abierto: boolean; min: number; max: number; filas: EnFila[] };
-export async function filaPanel(negocio: string): Promise<FilaPanel | null> {
+/* `conGente`: solo quien lleva «Hoy y pedidos» lee quién está en la fila; quien solo toca los ajustes recibe los ajustes. */
+export async function filaPanel(negocio: string, conGente: boolean): Promise<FilaPanel | null> {
   const l = (await qAcceso<Local>({ negocio }, LOCAL, [negocio])).rows[0];
   if (!l) return null;
-  const f = (await qAcceso<EnFila>({ negocio },
+  const f = !conGente ? [] : (await qAcceso<EnFila>({ negocio },
     `select q.id::text, coalesce(q.guest_name, nullif(trim(concat(u.first_name, ' ', left(u.last_name, 1) || '.')), ''), '—') as quien, q.party_size::int as p, q.status as st,
             floor(extract(epoch from now() - q.joined_at) / 60)::int as mins, ceil(extract(epoch from q.call_until - now()) / 60)::int as quedan, q.user_id is not null as app
-       from walkin_queue q left join users u on u.id = q.user_id where q.business_id = $1 and q.status in ${VIVA} order by q.joined_at, q.id limit ${FILA_TOPE + 40}`, [negocio])).rows;
+       from walkin_queue q left join users u on u.id = q.user_id where q.business_id = $1 and q.status in ${VIVA} order by q.joined_at, q.id limit ${FILA_TOPE_LOCAL}`, [negocio])).rows;
   return { pro: l.pro, off: l.off, on: l.on, pausa: l.pausa, abierto: l.abierto, min: l.min, max: l.max, filas: f };
 }
 
@@ -105,8 +107,28 @@ export async function anotarEnPuerta(negocio: string, nombre: string, personas: 
     await c.query(`select pg_advisory_xact_lock(hashtext('fila:' || $1))`, [negocio]);
     const l = (await c.query<Local>(LOCAL, [negocio])).rows[0];
     if (!l || !ofrece(l)) return no("Enciende primero la fila de hoy.", "Turn on today's list first.");
-    if ((await c.query<{ n: number }>(`select count(*)::int as n from walkin_queue where business_id = $1 and status in ${VIVA}`, [negocio])).rows[0]!.n >= FILA_TOPE + 40) return no("La fila está llena.", "The list is full.");
+    if ((await c.query<{ n: number }>(`select count(*)::int as n from walkin_queue where business_id = $1 and status in ${VIVA}`, [negocio])).rows[0]!.n >= FILA_TOPE_LOCAL) return no("La fila está llena.", "The list is full.");
     await c.query(`insert into walkin_queue (city_id, business_id, guest_name, party_size, added_by) values ($1, $2, $3, $4, $5::uuid)`, [l.city, negocio, n, personas, actorId]);
+    await alGuardar?.(c);
+    return { ok: true };
+  });
+}
+
+/* Encenderla, apagarla y sus números. Pro y solo Comida; al encenderla empieza sin pausa. */
+export async function ajustarFila(negocio: string, x: { on: boolean; min: number; max: number }, alGuardar?: AlGuardar): Promise<Res> {
+  if (!(MIN_POR_GRUPO as readonly number[]).includes(x.min) || !Number.isInteger(x.max) || x.max < 1 || x.max > 20) return no("Revisa los minutos y el tamaño del grupo.", "Check the minutes and the group size.");
+  return tx(async (c) => {
+    const l = (await c.query<Local>(LOCAL, [negocio])).rows[0];
+    if (!l || (x.on && !l.pro)) return no("La fila de hoy es de Pro.", "Today's list is Pro.");
+    await c.query(`insert into reservation_settings (business_id, queue_on, queue_group_min, queue_party_max) values ($1, $2, $3, $4)
+      on conflict (business_id) do update set queue_paused = reservation_settings.queue_paused and reservation_settings.queue_on and $2, queue_on = $2, queue_group_min = $3, queue_party_max = $4, updated_at = now()`, [negocio, x.on, x.min, x.max]);
+    await alGuardar?.(c);
+    return { ok: true };
+  });
+}
+export async function pausarFila(negocio: string, pausa: boolean, alGuardar?: AlGuardar): Promise<Res> {
+  return tx(async (c) => {
+    if (!(await c.query(`update reservation_settings set queue_paused = $2, updated_at = now() where business_id = $1 and queue_on`, [negocio, pausa])).rowCount) return no("Enciende primero la fila de hoy.", "Turn on today's list first.");
     await alGuardar?.(c);
     return { ok: true };
   });
@@ -118,12 +140,10 @@ export async function pasoFila(negocio: string, id: string, paso: PasoFila, alGu
   const cambio = no("Ese grupo ya cambió. Actualiza la pantalla.", "That group already changed. Refresh the screen.");
   if (!ID.test(id)) return cambio;
   const r = await tx(async (c) => {
-    const SQL = paso === "lista"
-      ? `update walkin_queue q set status = 'called', called_at = now(), call_until = now() + interval '${GUARDA_MIN} minutes' where id = $1::bigint and business_id = $2 and status = 'waiting' returning q.user_id::text as uid`
-      : paso === "sentar"
-        ? `update walkin_queue q set status = 'seated', ended_at = now() where id = $1::bigint and business_id = $2 and status in ${VIVA} returning q.user_id::text as uid`
-        : `update walkin_queue q set status = 'removed', ended_at = now() where id = $1::bigint and business_id = $2 and status in ${VIVA} returning q.user_id::text as uid`;
-    const u = (await c.query<{ uid: string | null }>(SQL, [id, negocio])).rows[0];
+    type U = { uid: string | null };
+    const u = (paso === "lista" ? await c.query<U>(`update walkin_queue q set status = 'called', called_at = now(), call_until = now() + make_interval(mins => $3::int) where id = $1::bigint and business_id = $2 and status = 'waiting' returning q.user_id::text as uid`, [id, negocio, GUARDA_MIN])
+      : paso === "sentar" ? await c.query<U>(`update walkin_queue q set status = 'seated', ended_at = now() where id = $1::bigint and business_id = $2 and status in ${VIVA} returning q.user_id::text as uid`, [id, negocio])
+        : await c.query<U>(`update walkin_queue q set status = 'removed', ended_at = now() where id = $1::bigint and business_id = $2 and status in ${VIVA} returning q.user_id::text as uid`, [id, negocio])).rows[0];
     if (!u) return null;
     await alGuardar?.(c);
     return u;

@@ -30,13 +30,22 @@ const avisos = (tpl) => A.avisados.filter((z) => z[2] === tpl).length;
     ok((await F.filaPublica(B, a)) === null && !(await F.anotarme(a, B, 2)).ok, 'sin Pro: no se ve ni recibe'); await plan(B, 'pro');
     ok(!(await F.anotarme(a, B, 7)).ok && !(await F.anotarme(a, B, 0)).ok && !(await F.anotarme(a, B, 1.5)).ok, 'más grande que el tope del local, cero o medio: no');
 
+    console.log(' · los ajustes');
+    ok((await F.ajustarFila(B, { on: false, min: 15, max: 6 })).ok && (await F.filaPublica(B, a)) === null && !(await F.pausarFila(B, true)).ok, 'apagada: no se pausa');
+    ok(!(await F.ajustarFila(B, { on: true, min: 7, max: 6 })).ok && !(await F.ajustarFila(B, { on: true, min: 15, max: 21 })).ok, 'minutos y grupo: solo los de la lista');
+    await plan(B, 'free'); ok(!(await F.ajustarFila(B, { on: true, min: 15, max: 6 })).ok, 'sin Pro no se enciende'); await plan(B, 'pro');
+    await F.ajustarFila(B, { on: true, min: 15, max: 6 }); ok((await F.pausarFila(B, true)).ok && (await F.filaPublica(B, a)).porque === 'pausa', 'se pausa');
+    await F.ajustarFila(B, { on: true, min: 15, max: 5 }); ok((await F.filaPublica(B, a)).porque === 'pausa', 'cambiar un número no la reanuda');
+    await F.ajustarFila(B, { on: false, min: 15, max: 6 }); await F.ajustarFila(B, { on: true, min: 15, max: 6 }); ok((await F.filaPublica(B, a)).recibe, 'apagarla y encenderla empieza sin pausa');
+
     console.log(' · una sola lista');
     ok((await F.anotarme(a, B, 2)).ok, 'la primera persona se anota'); v = await F.filaPublica(B, a);
     ok(v.mia.st === 'waiting' && v.mia.delante === 0 && v.mia.espera === 0, 'no tiene a nadie delante');
     ok((await F.anotarEnPuerta(B, '  Doña   Rosa ', 4, jefe)).ok && (await F.anotarme(b, B, 3)).ok, 'llega un grupo a la puerta y otra persona se anota en la app');
     v = await F.filaPublica(B, b); ok(v.mia.delante === 2 && v.mia.espera === 30 && v.grupos === 3, 'tiene dos grupos delante, el de la puerta también: unos 30 minutos');
     ok(!('quien' in v) && !JSON.stringify(v).includes('Rosa'), 'y no lee quién está delante');
-    let P = (await F.filaPanel(B)).filas; ok(P.length === 3 && P[1].quien === 'Doña Rosa' && P[1].app === false && P[0].app && P[2].p === 3, 'el local ve a los tres en su orden');
+    let P = (await F.filaPanel(B, true)).filas; ok(P.length === 3 && P[1].quien === 'Doña Rosa' && P[1].app === false && P[0].app && P[2].p === 3, 'el local ve a los tres en su orden');
+    ok((await F.filaPanel(B, false)).filas.length === 0, 'quien solo lleva los ajustes no lee quién está');
     ok(!(await F.anotarEnPuerta(B, 'Ana 570 555 0199', 2, jefe)).ok && !(await F.anotarEnPuerta(B, ' ', 2, jefe)).ok && !(await F.anotarEnPuerta(B, 'Ana', 21, jefe)).ok, 'en la puerta: solo un nombre, sin teléfono, de 1 a 20');
     ok(!(await F.anotarme(a, B, 2)).ok && !(await F.anotarme(a, B2, 2)).ok, 'una fila viva por persona, también en otro local');
     const dos = await Promise.all([F.anotarme(c, B, 2), F.anotarme(c, B2, 2)]); ok(dos.filter((x) => x.ok).length === 1, 'dos envíos a la vez: entra uno');

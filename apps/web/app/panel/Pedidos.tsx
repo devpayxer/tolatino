@@ -16,6 +16,7 @@ import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedid
 import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
 import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
+import { filaHoyBloques } from "./FilaHoy";
 import { hoyCitas } from "./Citas";
 import { uuid } from "@/lib/uuid";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
@@ -124,6 +125,7 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !nMay && !nPst)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
   if (H) out.push(...hoyTablero(c));
+  out.push(...filaHoyBloques(c)); // C-11a · quien quiere mesa ahora
   if (agenda.length) out.push({ type: "rows", k: E2("HOY EN TU AGENDA", "TODAY’S AGENDA"), link: E2("Ver Clientes", "See Clients"), onLink: () => c.go("cli"), cols: cols2, items: agenda });
   return out;
 }
