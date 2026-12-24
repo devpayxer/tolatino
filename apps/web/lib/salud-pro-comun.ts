@@ -19,7 +19,7 @@ export const LANGS_SALUD: [string, string][] = [["es", "Español"], ["en", "Engl
 
 export type Aseguradora = { key: string; kind: "pub" | "priv"; name: Bi };
 export type HerrSalud = {
-  rubro: "salud"; st: string; ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; walk: boolean; wait: number; escala: boolean; sinid: boolean; interp: boolean; llamar: boolean; faltas: { veces: number; meses: number }; cat: Aseguradora[]; // llamar: quien no llegó varias veces llama para su próxima cita
+  rubro: "salud"; st: string; ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; walk: boolean; wait: number; escala: boolean; sinid: boolean; interp: boolean; llamar: boolean; fila: boolean; faltas: { veces: number; meses: number }; cat: Aseguradora[]; // fila: se puede apartar un lugar sin cita (DO-4) · llamar: quien no llegó varias veces llama para su próxima cita
 };
 export type GovLinea = { id: string; name: Bi; cents: number; gov: number };
 export type HerrPro = { rubro: "pro"; kind: ProKind; legal: boolean; days: number; warr: number; est: boolean; cos: number; cmp: boolean; plan: boolean; urgente: boolean; gov: GovLinea[] };

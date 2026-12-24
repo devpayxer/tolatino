@@ -1,4 +1,6 @@
 import "server-only";
+import { filaPublica } from "./salud-fila";
+import type { FilaPublica } from "./salud-fila-comun";
 import { tipoSalud, type TipoSalud } from "./salud-tipo";
 import { db } from "./db";
 import { CONTROL_OK, SERVICIO_VIVO } from "./visible-publico";
@@ -17,7 +19,7 @@ export type ProfPub = { id: string; nombre: string; rol: Bi | null; foto: string
 export type SaludPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPub[]; gente: ProfPub[];
-  clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; tags: string[];
+  clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; fila: FilaPublica | null; tags: string[];
   cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean; paciente: boolean; debeLlamar: boolean; auto: boolean; // paciente · debeLlamar: su historia con ESTE consultorio (lib/salud-faltas.ts) · auto: confirma al instante (no hay plazo que decir)
   tipo: TipoSalud; // DO-2 · consultorio, farmacia, laboratorio, equipo o veterinario
 };
@@ -63,7 +65,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, seg: tipo === "mascota" ? [] : s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
-    clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
+    clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, fila: h.walk ? await filaPublica(negocio, userId, h.fila) : null, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: enLinea, paciente: hist.paciente, debeLlamar: hist.debeLlamar,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
     booking: enLinea, auto: b.auto,

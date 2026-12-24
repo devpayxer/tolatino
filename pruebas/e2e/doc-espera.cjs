@@ -25,6 +25,9 @@ const TZ0 = sql(`select timezone from cities where id = 'hzl'`), ZONAS = [TZ0, '
 const horaDe = (z) => Number(sql(`select extract(hour from now() at time zone '${z}')::int`)), TZ = ZONAS.find((z) => horaDe(z) >= 8 && horaDe(z) <= 17), NOCHE = ZONAS.find((z) => horaDe(z) < 7 || horaDe(z) > 20); // el aviso sale de día: la prueba corre a cualquier hora
 const zona = (z) => sql(`update cities set timezone = '${z}' where id = 'hzl'`), hoy = () => sql(`select (now() at time zone (select timezone from cities where id = 'hzl'))::date`);
 /* Llena un día entero a todo el equipo del consultorio; con «hueco», deja 30 minutos libres desde ese minuto a UNA persona con licencia. */
+sql(`delete from licenses where status_reason = 'prueba-doc-espera'`); // la semilla no trae a nadie con licencia vigente aquí
+sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', id, 'prueba-doc-espera' from business_members where business_id = '${S}' and kind = 'staff' and status = 'active' and takes_bookings and show_on_page
+  and not exists (select 1 from licenses l join business_members m on m.id = l.member_id where l.business_id = '${S}' and l.status = 'valid' and m.takes_bookings) order by id limit 1`);
 const QUIEN = sql(`select l.member_id from licenses l join business_members m on m.id = l.member_id and m.status = 'active' and m.takes_bookings where l.business_id = '${S}' and l.status = 'valid' order by 1 limit 1`);
 const llenar = (ymd, hueco = null) => {
   sql(`set session_replication_role = replica; delete from operations where details->>'vc' = 'espera' and (scheduled_at at time zone '${TZ}')::date = '${ymd}'; set session_replication_role = origin`);
@@ -79,7 +82,8 @@ const espera = (x, ymd) => sql(`select case when notified_at is null then 'esper
 
     console.log('E · Se borra'); ok(espera(gana, DIA.ymd) === '' && espera(pierde, DIA.ymd) === 'avisada', 'quien ya pidió su cita deja de esperar');
     r = await accion(pp, ESPERAR, [S, SVC, 'any', DIA.ymd, true]); ok(r?.ok && espera(pierde, DIA.ymd) === 'espera', 'la otra vuelve a la fila');
-    r = await accion(gana === ANA ? m : be, ESPERAR, [S, SVC, 'any', DIA.ymd, true]); ok(r?.ok === false && /Ya tienes una cita/.test(r.msg.es), 'con cita ese día no se espera');
+    r = await accion(gana === ANA ? m : be, ESPERAR, [S, SVC, 'any', DIA.ymd, true]); ok(r?.ok, 'con cita propia puede esperar otra (la de su hijo)'); await barrer(); await m.waitForTimeout(1500); ok(espera(gana, DIA.ymd) === 'espera', 'y el barrido no se la quita');
+    sql(`update health_waits set asked_at = asked_at - interval '1 day' where user_id = '${gana.id}'`); await hasta(async () => { await barrer(); return espera(gana, DIA.ymd) === ''; }, 'si la cita es de después, sale de la fila');
     // Quien no puede pedir en línea: el consultorio solo ve a sus pacientes, o apagó las citas. Ni entra a la lista ni recibe el aviso.
     const NUEVOS = sql(`select new_patients from health_settings where business_id = '${S}'`); llenar(DIA.ymd, HUECO); const antes = avisos(CARO); sql(`update health_waits set notified_at = null where user_id = '${CARO.id}'; update health_settings set new_patients = false where business_id = '${S}'`);
     try { await barrer(); await m.waitForTimeout(1500); ok(avisos(CARO) === antes, 'si solo atienden a sus pacientes, no se avisa a quien no lo es'); } finally { sql(`update health_settings set new_patients = ${NUEVOS === 't'} where business_id = '${S}'`); }
@@ -91,5 +95,5 @@ const espera = (x, ymd) => sql(`select case when notified_at is null then 'esper
     sql(`insert into health_waits (user_id, business_id, item_id, day) select '${CARO.id}', '${S}', ${SVC}, '${hoy()}'::date + 20 + g from generate_series(1, 5) g`); await ca.goto(B + `/n/${S}/consulta?s=${SVC}`); r = await accion(ca, ESPERAR, [S, SVC, 'any', DIA.ymd, true]); ok(r?.ok === false && /hasta 5/.test(r.msg.es), 'tope: 5 días a la vez');
     sql(`update health_waits set day = '${hoy()}'::date - 1 where user_id = '${CARO.id}' and day = '${hoy()}'::date + 21`); await hasta(async () => { await barrer(); return sql(`select count(*) from health_waits where user_id = '${CARO.id}'`) === '4'; }, 'el día que pasó se borra'); ok(true, 'pasado el día, la fila se borra');
     ok(err.length === 0, 'sin errores en la página: ' + err.join(' · '));
-  } finally { sql(`update cities set timezone = '${TZ0}' where id = 'hzl'`); limpiar(); await b.close(); }
+  } finally { sql(`update cities set timezone = '${TZ0}' where id = 'hzl'`); limpiar(); sql(`delete from licenses where status_reason = 'prueba-doc-espera'`); await b.close(); }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

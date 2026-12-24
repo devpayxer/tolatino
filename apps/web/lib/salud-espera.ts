@@ -1,8 +1,10 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { libresSalud } from "./citas-salud";
+import { topeSolicitudes } from "./citas-tope";
 import { db } from "./db";
 import { historiaSalud } from "./salud-faltas";
+import { puedeEmpezarNuevo } from "./partes-vivas";
 import { herramientaSP } from "./salud-pro";
 
 /* DO-3 · Doctores: la lista de espera de un día lleno (como «Notify me» de Zocdoc y el «Fast Pass» de MyChart).
@@ -23,8 +25,10 @@ async function puedePedir(userId: string, negocio: string): Promise<boolean> {
   const [H, h] = await Promise.all([herramientaSP(negocio, "salud"), historiaSalud(db(), userId, negocio)]);
   return !!H && H.rubro === "salud" && !h.debeLlamar && (H.nuevos || h.paciente);
 }
+/* Pidió o movió una cita a ese día DESPUÉS de entrar a la lista: ya la tiene. Una de antes no cuenta (puede ser suya y esperar otra para su hijo). */
 const CON_CITA = `exists (select 1 from operations o join cities z on z.id = o.city_id where o.user_id = w.user_id and o.business_id = w.business_id and o.kind = 'appointment'
-  and o.status in ('pending', 'change_proposed', 'confirmed') and (o.scheduled_at at time zone z.timezone)::date = w.day)`;
+  and o.status in ('pending', 'change_proposed', 'confirmed') and (o.scheduled_at at time zone z.timezone)::date = w.day
+  and (o.sent_at > w.asked_at or exists (select 1 from operation_events e where e.operation_id = o.id and e.kind in ('changed', 'change_accepted', 'alt_accepted') and e.at > w.asked_at)))`;
 const VIVA = `u.status not in ('deleted_pending', 'deleted', 'merged')`;
 
 export async function esperar(userId: string, negocio: string, svc: string, con: string, ymd: string, on: boolean): Promise<EsperaRes> {
@@ -42,7 +46,6 @@ export async function esperar(userId: string, negocio: string, svc: string, con:
     await c.query(`select pg_advisory_xact_lock(hashtext('persona:' || $1))`, [userId]);
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from health_waits where user_id = $1 and not (business_id = $2 and day = $3::date)`, [userId, negocio, ymd])).rows[0]!.n;
     if (n >= ESPERAS_MAX) return no(`Puedes esperar hasta ${ESPERAS_MAX} días a la vez. Quita uno en Avisos.`, `You can wait for up to ${ESPERAS_MAX} days at once. Remove one in Notifications.`);
-    if ((await c.query(`select 1 from (select $1::uuid as user_id, $2::text as business_id, $3::date as day) w where ${CON_CITA}`, [userId, negocio, ymd])).rowCount) return no("Ya tienes una cita ahí ese día. Para otra hora, usa «Cambiar hora» en tu cita.", "You already have a visit there that day. For another time, use “Change time” in your visit.");
     // Repetirlo no pierde el turno; cambiar de servicio o de persona, o volver a pedirlo después del aviso, va al final de la fila.
     await c.query(`insert into health_waits (user_id, business_id, item_id, member_id, day) values ($1, $2, $3::bigint, $4::uuid, $5::date)
       on conflict (user_id, business_id, day) do update set item_id = excluded.item_id, member_id = excluded.member_id, asked_at = now(), notified_at = null
@@ -88,6 +91,7 @@ export async function barrerEsperas(): Promise<number> {
   let n = 0;
   const { avisar } = await import("./avisos");
   await (await import("./barrido-uno")).cadaUno("saludEspera", G, (g) => `${g.biz}:${g.ymd}`, async (g) => {
+    if (!(await puedeEmpezarNuevo({ negocio: g.biz })).ok) return;
     await qAcceso(SISTEMA, `update health_waits set checked_at = now() where business_id = $1 and day = $2::date`, [g.biz, g.ymd]);
     let turno = (await qAcceso<{ n: number }>(SISTEMA, `select count(*)::int as n from health_waits where business_id = $1 and day = $2::date and notified_at > now() - make_interval(mins => $3::int)`, [g.biz, g.ymd, TURNO_MIN])).rows[0]!.n;
     const fila = (await qAcceso<{ id: string; uid: string; svc: string; con: string }>(SISTEMA,
@@ -100,6 +104,7 @@ export async function barrerEsperas(): Promise<number> {
       const libres = visto.get(k)!;
       if (!libres || turno >= libres) continue;
       if (!(await puedePedir(w.uid, g.biz))) continue; // no gasta un turno en quien no puede pedirla en línea
+      if (await topeSolicitudes(db(), w.uid, { id: g.biz, name: "" })) continue; // ni en quien ya tiene todas las citas que se pueden pedir
       // Reclama con candado: a la vez, nunca más avisados que horas libres.
       const mia = await txAcceso(SISTEMA, async (c) => {
         await c.query(`select pg_advisory_xact_lock(hashtext('espera:' || $1 || ':' || $2))`, [g.biz, g.ymd]);

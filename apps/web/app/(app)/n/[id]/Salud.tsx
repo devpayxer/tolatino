@@ -150,8 +150,10 @@ export function SaHoja({ v }: { v: Sa }) {
   const docs = sp.gente.filter((p) => !s.who.length || s.who.includes(p.id));
   const habla = (p: { langs: string[] }) => (p.langs.includes("es") ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sp.h.interp ? E2("HABLA INGLÉS · INTÉRPRETE GRATIS", "SPEAKS ENGLISH · FREE INTERPRETER") : p.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ").toUpperCase());
   const llamar = !walk && (!sp.can || !sp.booking);
-  const cta = walk ? E2("Cómo llegar", "Directions") : llamar ? (sp.negocio.telefono ? E2("Llama para tu cita", "Call to book") : E2("Pide tu cita en el local", "Book in person")) : s.k === "tele" ? E2("Elegir hora del video", "Choose video time") : E2("Elegir hora", "Choose a time");
+  const fila = walk && (sp.fila?.on || sp.fila?.mio != null); // DO-4 · apartar un lugar sin cita
+  const cta = fila ? (sp.fila!.mio != null ? E2(`Tu número: ${sp.fila!.mio}`, `Your number: ${sp.fila!.mio}`) : E2("Apartar mi lugar", "Save my spot")) : walk ? E2("Cómo llegar", "Directions") : llamar ? (sp.negocio.telefono ? E2("Llama para tu cita", "Call to book") : E2("Pide tu cita en el local", "Book in person")) : s.k === "tele" ? E2("Elegir hora del video", "Choose video time") : E2("Elegir hora", "Choose a time");
   const go = () => {
+    if (fila) return v.router.push(`/n/${sp.negocio.id}/fila?s=${s.id}`);
     if (walk) return v.llegar();
     if (llamar) return v.llamar();
     const q = new URLSearchParams({ s: s.id }); if (con !== "any") q.set("c", con); if (v.seg && v.seg.cuenta) q.set("seg", v.seg.id);
@@ -202,7 +204,7 @@ export function SaHoja({ v }: { v: Sa }) {
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
           <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{!v.conSeg ? E2("PRECIO", "PRICE") : v.seg && !v.cp?.sinSeguro && v.cp?.ok ? E2("CON TU SEGURO", "WITH YOUR INSURANCE") : !sp.clinica.sin ? E2("PRECIO", "PRICE") : E2("SIN SEGURO", "UNINSURED")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
-          <div className="flex min-w-0 flex-1"><Button block icon={walk ? "pin" : llamar ? "phone" : "calendar"} onClick={go}>{cta}</Button></div>
+          <div className="flex min-w-0 flex-1"><Button block icon={fila ? "clock" : walk ? "pin" : llamar ? "phone" : "calendar"} onClick={go}>{cta}</Button></div>
         </div>
       </div>
     </div>
@@ -292,6 +294,12 @@ export function SaResumen({ v, desk, onAll }: { v: Sa; desk: boolean; onAll?: ()
           <div className="min-w-0 flex-1"><div className="font-mono text-[9px] font-bold tracking-[0.14em] text-open-text">{E2("SIN CITA · AHORA", "WALK-IN · NOW")}</div><div className="mt-1 text-[14px] font-bold">{E2(`Espera ~${v.sp.espera.min} min`, `~${v.sp.espera.min} min wait`)}</div><div className="text-[11.5px] font-medium text-ink/60">{E2("Si es grave, llama al 911.", "If it is serious, call 911.")}</div></div>
           <span className="flex-none font-mono text-[9px] font-bold tracking-[0.08em] text-ink/60">{E2(`HACE ${v.sp.espera.hace} MIN`, `${v.sp.espera.hace} MIN AGO`)}</span>
         </div>)}
+      {v.sp.fila && (v.sp.fila.on || v.sp.fila.mio != null) && (
+        <button type="button" data-pieza="fila" onClick={() => v.router.push(`/n/${v.sp.negocio.id}/fila`)} className="mt-2.5 flex min-h-11 w-full items-center gap-3 rounded-[16px] border border-ink/[.08] bg-white px-3.5 py-3 text-left">
+          <Icon name="users" size={18} color="var(--tl-action)" />
+          <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold">{v.sp.fila.mio != null ? E2(`Tienes el número ${v.sp.fila.mio}`, `You have number ${v.sp.fila.mio}`) : E2("Aparta tu lugar antes de salir", "Save your spot before you leave")}</span><span className="mt-0.5 block text-[11.5px] font-medium text-ink/60">{v.sp.fila.mio != null ? E2("Mira cuántos van antes que tú.", "See how many are ahead of you.") : v.sp.fila.n === 0 ? E2("Nadie en la fila ahora. No es una cita.", "No one in line now. It is not an appointment.") : v.sp.fila.n === 1 ? E2("1 lugar en la fila. No es una cita.", "1 spot in line. It is not an appointment.") : E2(`${v.sp.fila.n} lugares en la fila. No es una cita.`, `${v.sp.fila.n} spots in line. It is not an appointment.`)}</span></span>
+          <Icon name="chevronRight" size={16} color="rgba(11,14,18,.6)" />
+        </button>)}
       <div data-screen-label={desk ? "Resumen desktop · servicios" : "Resumen · servicios"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div>

@@ -1,4 +1,5 @@
 import "server-only";
+import { filaCuantos } from "./salud-fila";
 import { valor } from "./config";
 import { db } from "./db";
 import { RESPUESTA_MIN } from "./plazo-negocio";
@@ -18,7 +19,7 @@ export type Oper360 = {
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360; tz: string;
-  sal: { espera: number; faltas: number } | null; // DO-3 · solo Doctores, y solo conteos: quién espera una hora ahora y las faltas marcadas en 90 días
+  sal: { espera: number; faltas: number; fila: number } | null; // DO-3 · solo Doctores, y solo conteos: quién espera una hora ahora y las faltas marcadas en 90 días
   plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
   plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
@@ -97,6 +98,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   // DO-3 · Doctores: solo cuántas; quiénes son no se le enseña al equipo.
   const sal = F.rows[0]?.cat !== "NEG-SALUD" ? null : {
     espera: (await (await import("./salud-espera")).esperasDelConsultorio(id)).reduce((n, x) => n + x.n, 0),
+    fila: await filaCuantos(id),
     faltas: (await db().query<{ n: number }>(`select count(*)::int as n from operations o where o.business_id = $1 and o.kind = 'appointment' and o.status_detail = 'noshow' and o.sent_at > now() - interval '90 days'`, [id])).rows[0]!.n,
   };
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
