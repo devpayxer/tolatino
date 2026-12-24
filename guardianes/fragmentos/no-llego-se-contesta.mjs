@@ -3,7 +3,9 @@
 //   (3) Si el negocio calla, no pasa al equipo: se cierra a favor de la persona y lo que se debe queda escrito en esa transacción; el barrido lo corre. (4) Si dice que no, pasa al equipo solo.
 //   (5) Nadie propone ni acepta a medias. (6) Deshacerlo no vale si la persona ya contestó, y borra también lo de «No pude entrar».
 //   (7) «No había nadie» (a domicilio) abre la misma espera; solo la visita de un plan no, que no tiene depósito y reclama por su plan. (8) Lo de «No pude entrar» (details.ausencia) lo decide el equipo: barrerSiFui no lo toca.
-//   (9) AUT-90 · En el panel nadie marca «No llegó» ni «No había nadie» al primer toque: pasa por la pregunta (confirmaNoLlego) o por el formulario de «No pude entrar».   Al revés: pruebas/alreves/alrevesNoLlegoSeContesta.cjs. De verdad: pruebas/e2e/cita-si-fui.cjs.
+//   (9) AUT-90 · En el panel nadie marca «No llegó» ni «No había nadie» al primer toque: pasa por la pregunta (confirmaNoLlego) o por el formulario de «No pude entrar».
+//   (10) AUT-19 · «No llegó» en Auto es solo del taller (a domicilio y en urgencias manda «No había nadie»), y si el negocio ya dijo «No se hizo» no vale: la tiene el equipo.
+//   Al revés: pruebas/alreves/alrevesNoLlegoSeContesta.cjs. De verdad: pruebas/e2e/cita-si-fui.cjs y taller-no-llego.cjs.
 export const NOMBRE = "noLlegoSeContesta";
 const L = "apps/web/lib/", F = L + "citas-flujo.ts", E = L + "ayuda-etapa.ts", A = L + "ayuda-cita.ts", N = L + "cita-no-llego.ts", Y = L + "ayuda.ts", B = L + "barrido.ts", P = "apps/web/app/panel/Citas.tsx";
 export function noLlegoSeContesta({ falla, sinComent, codigo }) {
@@ -32,6 +34,8 @@ export function noLlegoSeContesta({ falla, sinComent, codigo }) {
   if (M.test(resto)) no(P, "el panel marca «No llegó» o «No había nadie» al primer toque, sin la pregunta");
   if (!p.includes('noHubo = nad?.puede && !nad.ausente ? confirmaNoLlego(c, x, () => paso(c, who, "nadie")) : null;') || !/if \(noHubo\) return \{ blocks: \[\.\.\.out, \.\.\.noHubo,/.test(p)) no(P, "con la pregunta de «No había nadie» abierta se ven los otros pasos de la cita");
   for (const f of codigo.filter((x) => /^apps\/web\/app\/.+\.tsx?$/.test(x) && x !== P && x !== "apps/web/app/panel/acciones-citas.ts")) if (/\bcitaResponder\b/.test(sinComent(f))) no(f, "una cita se marca desde fuera de panel/Citas.tsx, donde vive la pregunta");
+  if (!s[F].includes('const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;') || !s[F].includes('if ((rubro === "auto" || rubro === "hogar") && !noTrajo) return no(')) no(F, "«No llegó» en Auto o Hogar se marca fuera del taller");
+  const eq = s[F].indexOf('if ((paso === "nollego" || paso === "nadie") && ["", "road"].includes(o.detail ?? "") && yaDijeron(o.det) === "no") return no('); if (eq < 0 || eq > s[F].indexOf('if (["recibido", "camino", "llegue"')) no(F, "con «No se hizo» en manos del equipo, el negocio marca «No llegó» y se queda el depósito");
   const r = tramo(s[A], "export async function responderAyudaCita", "\nexport ");
   if (!r.includes('if (siFui && dec === "alt") return no(') || !r.includes('if (siFui && dec === "ok" && maxi > 0 && pedido != null && pedido !== maxi) return no(')) no(A, "el negocio propone o acepta a medias un «Sí fui»");
   if (!/if \(siFui && dec === "no" && maxi > 0\) \{\s*await c\.query\(`update help_requests set status = 'escalated'/.test(r)) no(A, "el negocio dice que no y el depósito queda sin que nadie lo decida");

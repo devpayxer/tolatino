@@ -448,6 +448,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     // El cliente ya dijo que sí se hizo: «No llegó» o «No había nadie» le quitarían el depósito contra lo que dijo. Si no están de acuerdo, decide el equipo.
     if ((paso === "nollego" || paso === "nadie") && ["", "road"].includes(o.detail ?? "") && yaDijeron(o.det) === "si") return no("El cliente dice que sí se hizo. Si no fue así, toca «No se hizo» y lo revisa el equipo de To'Latino.", "The customer says it happened. If it did not, tap “It did not happen” and the To'Latino team reviews it.");
+    // Y si el negocio ya dijo «No se hizo», la tiene el equipo: «No llegó» después abriría otra salida para el mismo depósito.
+    if ((paso === "nollego" || paso === "nadie") && ["", "road"].includes(o.detail ?? "") && yaDijeron(o.det) === "no") return no("Ya dijiste que no se hizo y lo revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve.", "You already said it did not happen and the To'Latino team is reviewing it. Meanwhile, the money does not move.");
     if (["recibido", "camino", "llegue", "empezar", "listo", "entregado", "nadie"].includes(paso)) {
       if (rubro !== "auto" && rubro !== "hogar") return ya;
       const pasa = async (detalle: string, kind: string, nota?: Bi) => { await c.query(`update operations set status_detail = $2, updated_at = now() where id = $1::bigint`, [o.id, detalle]); await cerrarCambio(c, o.id); await ev(c, o.id, kind, "member", actorId, nota); };
@@ -527,7 +529,9 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       return { ok: true };
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
-    if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
+    // AUT-19 (24 dic) · Salvo «No llegó» en el taller: el cliente no trajo el carro. Nada se hizo ni se liquida; es la misma espera, el mismo «Sí fui» y el mismo «Me equivoqué» de abajo.
+    const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;
+    if ((rubro === "auto" || rubro === "hogar") && !noTrajo) return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
     if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya; // Profesionales marca «Pasó la consulta» (total-escrito › pasoPro)
       // Seguridad · S-70 · Antes de su momento no: atenderla quita la cancelación. Para adelantarla está «Proponer otra hora»: la persona la acepta y la cita se mueve.
       const h = await yaEsHora(c, { op: o.id, paso: "llego", que: "hecho" });
