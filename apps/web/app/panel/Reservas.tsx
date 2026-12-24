@@ -134,7 +134,7 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
-    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", () => c.toast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) c.nav(h);
+    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   if (!L || !L.cuentas || (!L.cuentas.all && !q)) {
     out.push({ type: "empty", icon: "restaurant", t: E2("Aún no hay reservaciones", "No reservations yet"), s: E2("Cuando alguien reserve una mesa desde tu página, aparece aquí.", "When someone books a table from your page, it shows up here.") });

@@ -38,7 +38,7 @@ export function Usuarios({ filas, total, cab, f, porPagina }: { filas: Fila[]; t
   const w = useAncho(), desk = w >= 1024;
   const [q, setQ] = useState(f.q), [mas, setMas] = useState(f.mas.length > 0), [toast, setToast] = useToast();
   useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
-  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); const h = await direccionDe(path, u, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const toggle = (k: "quien" | "est" | "mas", v: string) => { const l = f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]; ir({ [k]: l.join(",") || null }); };
   const chips = (k: "quien" | "est" | "mas", label: string, items: [string, string][]): Bloque => ({ type: "chips", k: label, items: items.map(([v, l]) => ({ l, v: f[k].includes(v) ? "selected" : "filter", onClick: () => toggle(k, v) })) });
   const hayFiltro = !!(f.q || f.quien.length || f.est.length || f.mas.length || f.rk || f.orden !== "last");

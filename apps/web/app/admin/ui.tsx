@@ -1,5 +1,6 @@
 "use client";
 /* Piezas cliente del Super Admin, compuestas con el sistema de diseño (patrones 2aj–2aq). */
+import { AvisoBusqueda } from "@/app/_buscar/AvisoBusqueda";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -83,7 +84,7 @@ export function Shell({ yo, grupos, casos, ciudades = [], vista = null, lang = "
             <A.AdminNav groups={navGroups} takeNextLabel={E2("Tomar siguiente", "Take next")} onTakeNext={casos.tomar ? () => void tomarSiguiente().then((r) => { if (r.ok && r.caso) router.push(`/admin/colas?caso=${r.caso}`); else router.push("/admin/colas?f=sin"); }) : undefined} />
           </aside>
         )}
-        <main className="flex min-w-0 flex-1 flex-col gap-5 pb-[84px] lg:pb-0">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col gap-5 pb-[84px] lg:pb-0"><AvisoBusqueda en={lang === "en"} />{children}</main>
       </div>
       {!desk && (
         /* Barra inferior del teléfono (Super Admin.dc.html SA:251-262): Inicio · Colas · Negocios · Usuarios.

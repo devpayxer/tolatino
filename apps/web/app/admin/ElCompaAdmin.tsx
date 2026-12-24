@@ -89,7 +89,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
     const ca = p.canal !== undefined ? p.canal : canal, bq = p.buscar !== undefined ? p.buscar : buscar;
     if (t !== "res" && !(p.cp && t === "conv")) x.set("tab", t); if (t === "res" && p.ns && p.ns !== "open") x.set("ns", p.ns); if (t === "conv" && u) x.set("uso", u); if (t === "conv" && r) x.set("res", r); if (t === "conv" && ca) x.set("canal", ca);
     if (t === "conv" && bq) x.set("buscar", bq); if (p.antes) x.set("antes", p.antes); if (p.cp) x.set("cp", p.cp);
-    const h = await direccionDe("/admin/compa", x, "buscar", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h, { scroll: false });
+    const h = await direccionDe("/admin/compa", x, "buscar", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h, { scroll: false });
   };
   // 7d · La ficha de una conversación (compaDetail): solo con permiso de leer hilos; cada apertura ya quedó anotada en el servidor.
   if (cp && !conf) {

@@ -121,7 +121,7 @@ export function Transacciones({ cierre = null, atascados = [], encargos, d, f, p
   const [lla, setLla] = useState<{ numero: string; negocio: string; ciudad: string; tz: string; llamadas: LlamadaPedido[] } | null>(null), conLlamadas = new Set(llamadas);
   const { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string, tz: string) => cuandoL(iso, en, tz), DSP = DISP(E2), stl = ST(E2), RID = Object.fromEntries(Object.entries(RESULTADO_ID_CORTO).map(([k, v]) => [k, E2(v.es, v.en).toLowerCase()])), dup = E2("Cobro duplicado.", "Duplicate charge.");
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
-  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); const h = await direccionDe(path, u, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const tg = (k: EstTx) => { const l = f.st.includes(k) ? f.st.filter((x) => x !== k) : [...f.st, k]; ir({ st: l.join(",") || null }); };
   const bajar = () => start(async () => {
     const r = await conRedAdm(() => exportarTx(Object.fromEntries(sp.entries())), E2("", "x") === "x");

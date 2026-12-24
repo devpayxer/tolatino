@@ -1,6 +1,6 @@
 "use server";
 /* ADM-TX · Exportar lo filtrado a CSV. Permiso tx:exportar, acotado a las ciudades de quien exporta; queda en la auditoría. */
-import { filtrosConBusqueda } from "@/lib/busqueda";
+import { BUSQUEDA_VENCIDA, filtrosConBusqueda } from "@/lib/busqueda";
 import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { filasExportTx, leerFiltrosTx } from "@/lib/admin-tx";
@@ -21,7 +21,9 @@ export async function exportarTx(filtros: Record<string, string>): Promise<ResAd
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "exportar")) return { ok: false, mensaje: E2("Tu rol no exporta datos.", "Your role cannot export data.") };
-  const f = leerFiltrosTx(filtrosConBusqueda(filtros && typeof filtros === "object" ? filtros : {}, s.id));
+  const con = filtrosConBusqueda(filtros && typeof filtros === "object" ? filtros : {}, s.id);
+  if (!con) return { ok: false, mensaje: E2(BUSQUEDA_VENCIDA.es, BUSQUEDA_VENCIDA.en) };
+  const f = leerFiltrosTx(con);
   const filas = await filasExportTx(s, f);
   await tx((c) => auditar(c, { actor: s.id, action: "transacciones.exportar", targetKind: "report", targetId: "tx", after: { reporte: "Transacciones", filas: filas.length, formato: "CSV" }, reason: "Exportar desde Transacciones" }));
   return { ok: true, mensaje: E2("Descargado. Quedó en la auditoría.", "Downloaded. It's in the audit log."), archivo: csv(["#", "Fecha", "Tipo", "Negocio", "Cliente", "Total", "Estado"], filas), nombre: `tolatino-transacciones-${hoyEn()}.csv` };
