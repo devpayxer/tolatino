@@ -76,7 +76,7 @@ const casos = [
   // El viaje vuelve a llenar {dev} con lo decidido.
   ['viaje_cx con lo decidido', 'apps/web/lib/viajes.ts', 'await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, ', 'await avisarCliente(numero, "viaje_cx", { dev: " Te devolvemos todo.", x: dineroAlCancelarCliente(d, '],
   // La noche vuelve a devolver con devolverPago tirando el resultado.
-  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
+  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
   // El restaurante cancela el evento privado y el aviso vuelve a «Te devolvemos el depósito completo».
   ['evento privado del restaurante sin {dinero}', 'apps/web/lib/evento-privado.ts', '"evp_cancelado_negocio", { motivo: mot, dinero: dineroAlCancelar(d) }', '"evp_cancelado_negocio", { motivo: mot }'],
   // La plantilla de la fiesta vuelve a {dev}.

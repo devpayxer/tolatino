@@ -98,7 +98,7 @@ export const sinSoltarNegocio = (monto: number): Bi => ({ es: ` No se había cob
   en: ` Nothing had been charged, but the ${usd(monto)} hold on their card has not been released yet: it keeps being released automatically and the To'Latino team already has the alert.` });
 /* La frase de lo soltado: la de siempre si se soltó (o no había nada), la de «retenida» si la pasarela no la soltó, la de «cobrada» si Stripe ya la había
    cobrado (25 nov: nunca «Se liberó tu depósito» de un dinero cobrado). */
-export const soltadaO = (s: Soltada, siSalio: string | Bi, para: "cliente" | "negocio" = "cliente"): string | Bi => (s.e === "retenida" ? (para === "cliente" ? sinSoltarCliente(s.monto) : sinSoltarNegocio(s.monto))
+export const soltadaO = (s: Soltada | SoltadaVista, siSalio: string | Bi, para: "cliente" | "negocio" = "cliente"): string | Bi => (s.e === "retenida" ? (para === "cliente" ? sinSoltarCliente(s.monto) : sinSoltarNegocio(s.monto))
   : s.e === "cobrada" ? (para === "cliente" ? (() => { const t = dineroAlCancelar({ e: "cobrada", monto: s.monto }); return { es: ` ${t.es}`, en: ` ${t.en}` }; })() : dineroAlNegocio({ e: "cobrada", monto: s.monto })) : siSalio);
 
 /* 26 nov (LAUNCH «el dinero dice lo que pasó» (2), Opus) · Lo que la PANTALLA de quien soltó dice después de tocar «Listo», «No me sirve», «No hay cupo /
@@ -107,13 +107,16 @@ export const soltadaO = (s: Soltada, siSalio: string | Bi, para: "cliente" | "ne
    NO se soltó: «retenida» o «cobrada», con su monto: lo retenido o lo que Stripe capturó) y la pantalla arma su nota con notaAlSoltar, el MISMO texto del
    aviso (soltadaO: sinSoltarCliente / sinSoltarNegocio / la cobrada). Sin `soltada`, la pantalla dice lo suyo de siempre (se soltó o no había nada).
    El servidor decide; la pantalla solo lo muestra. Guardián liberarSoloPorLaRegla (6). */
-export type SoltadaVista = { e: "retenida" | "cobrada"; monto: number };
+export type SoltadaVista = { e: "retenida" | "cobrada" | "hecha" | "en_camino" | "fallida" | "disputada" | "banco" | "revision"; monto: number };
 export const vistaSoltada = (s: { e: string; monto: number } | null | undefined): SoltadaVista | undefined =>
   s && (s.e === "retenida" || s.e === "cobrada") ? { e: s.e, monto: Math.max(0, Math.round(Number(s.monto) || 0)) } : undefined;
+/* Seguridad · S-126 · Donde lo que vuelve es una deuda (lib/devolucion-sola.ts), también lo que ya estaba cobrado y se devolvió, va en camino o no salió: la pantalla dice lo mismo que el aviso, nunca «se liberó». */
+export const vistaDevuelta = (s: DevCancelar | null | undefined): SoltadaVista | undefined => (s && s.e !== "liberada" && s.e !== "nada" ? { e: s.e, monto: s.monto } : undefined);
 /* La nota de la pantalla: «Listo.» (quien pagó) o «Listo: el cliente sabe.» (el negocio), o lo que la pantalla diga antes, y detrás lo que pasó. E2: el de
    la pantalla (elige el idioma de quien mira). */
 export function notaAlSoltar(s: SoltadaVista, para: "cliente" | "negocio", E2: (es: string, en: string) => string, antes?: Bi): string {
   const a = antes ?? (para === "cliente" ? { es: "Listo.", en: "Done." } : { es: "Listo: el cliente sabe.", en: "Done: the client knows." });
+  if (s.e !== "retenida" && s.e !== "cobrada") { const d = para === "cliente" ? dineroAlCancelar(s) : dineroAlNegocio(s); return E2(`${a.es} ${d.es.trim()}`, `${a.en} ${d.en.trim()}`); }
   const t = soltadaO(s, { es: "", en: "" }, para) as Bi;
   return E2(`${a.es}${t.es}`, `${a.en}${t.en}`);
 }

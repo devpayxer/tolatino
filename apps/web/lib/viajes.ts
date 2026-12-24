@@ -11,7 +11,8 @@ import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, de
 import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener, pagoDicho } from "./deposito-comun";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+import { avisarSuDinero, dicho, llaveSalida, saldar, seDebe } from "./devolucion-sola";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaDevuelta, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { db, tx } from "./db";
@@ -448,6 +449,8 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       // 25 nov (regla 13, revisión) · La nota del historial dice solo la regla (neutra), antes de actuar: lo que se cobró de verdad lo dicen cobroMitad (lo
       // que quedaba cobrado), la pantalla y el aviso, después.
       await ev(c, o.id, "cancelled", "user", userId, cobra ? { es: "Canceló a menos de 24 h", en: "Cancelled less than 24 h before" } : undefined);
+      // Seguridad · S-126 · Sin costo: todo vuelve, y queda escrito aquí mismo (lib/devolucion-sola.ts lo termina aunque ahora no se pueda).
+      if (!cobra) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "Cancelación a tiempo", en: "Cancelled in time" }, por: "policy", actorId: userId });
       // 9v (cuarta tanda) · Lo que de verdad pasó con el dinero (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
       // nada), en el aviso ({dinero}); nunca «Te devolvemos todo» sin mirar. Tarde: se cobra la mitad (si la captura no sale, no se dice «Se cobró la mitad»:
       // la retención se suelta, como haría el barrido con un viaje cancelado) y se devuelve el resto.
@@ -473,9 +476,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
               idem: `vcx-${numero}`, por: "policy", seQueda: mitad });
           return { p, mitad, d };
         };
-        let x = await cerrar(await leerP());
-        // Seguridad · S-117 · Se le dijo que no costaba: si al soltar la retención ya estaba cobrada, se devuelve con la misma llave.
-        if (!cobra && x.d.e === "cobrada") x = await cerrar(await leerP());
+        const x: Awaited<ReturnType<typeof cerrar>> = cobra ? await cerrar(await leerP()) : { p: undefined as never, mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ?? { e: "nada", monto: 0 } };
         if (fallo) await alertarCapturaTarde(numero, x.p?.id ?? null, { err }, x.d);
         else if (capturaSinRespuesta(cap)) await alertarCapturaTarde(numero, x.p?.id ?? null, { codigo: cap.codigo }, x.d);
         // 25 nov (LAUNCH g) · La captura tarde SÍ había salido (al soltar, Stripe la encontró cobrada y la base ya la dice cobrada, con su alerta cobrada:): la
@@ -488,6 +489,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
         const seCobro =mitad === cobra ? { es: `Se cobró la mitad: ${money(mitad)}.`, en: `Half was charged: ${money(mitad)}.` } : { es: `Se cobró lo que quedaba: ${money(mitad)}.`, en: `What was left was charged: ${money(mitad)}.` };
         await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, mitad ? seCobro : undefined) });
         await avisarNeg(numero, "biz_viaje_cx", { dep: mitad ? { es: ` ${seCobro.es}`, en: ` ${seCobro.en}` } : "" });
+        if (!cobra) await dicho(llaveSalida(numero));
       };
       return ok1;
     }
@@ -499,8 +501,9 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "alt_declined", "user", userId);
-      // Sin aviso al negocio sobre el dinero; la retención se mira igual (la que no se soltó alerta hold_stuck) y la pantalla lo dice.
-      despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" })); };
+      // Sin aviso al negocio sobre el dinero; a quien pagó se le dice lo que pasó, y la pantalla también. Seguridad · S-126: la deuda, en la transacción.
+      await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" }, por: "policy", actorId: userId });
+      despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]); if (await avisarSuDinero(llaveSalida(numero), L)) await dicho(llaveSalida(numero)); };
       return ok1;
     }
     if (!vivo) return no("Este servicio ya no se ofrece. Elige «No me sirve»: no se cobra.", "This service is no longer offered. Choose “Doesn’t work”: nothing is charged.");

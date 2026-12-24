@@ -97,7 +97,10 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     const f = F.get(p.id) ?? 0;
     if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
     if (p.perd > 0 && COBRADO.has(p.st)) return [{ e: "banco", monto: Math.min(p.perd, p.amt) }]; // S-98 · ya se lo devolvió su banco
-    return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
+    if (p.st === "refunded") return [{ e: "hecha", monto: p.ref }];
+    // Cobrado y ya cubierto por otra devolución (del equipo, o la que decidió el banco): nunca «No se cobró nada».
+    if (COBRADO.has(p.st) && p.amt - p.dev - p.fuera - p.perd <= 0) return [p.dev > p.ref ? { e: "en_camino", monto: p.dev - p.ref } : { e: "hecha", monto: 0 }];
+    return [];
   });
 }
 

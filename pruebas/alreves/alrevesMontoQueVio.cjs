@@ -44,9 +44,9 @@ const casos = [
   [L + 'evento-privado.ts', 'if (d.e === "cobrada") {\n      const otra', 'if (false) {\n      const otra', 'se pide en ese momento'],
   // S-117
   [L + 'viajes.ts', 'const v = cargoVisto(visto, cargo);', 'const v = cargoVisto(cargo, cargo);', 'viajeCliente: cancela sin comparar'],
-  [L + 'viajes.ts', 'if (!cobra && x.d.e === "cobrada") x = await cerrar(await leerP());', '', 'viajeCliente: gratis y ya cobrado'],
+  [L + 'viajes.ts', 'mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ?? { e: "nada", monto: 0 }', 'mitad: 0, d: { e: "nada", monto: 0 }', 'viajeCliente: gratis y ya cobrado'],
   [L + 'noche-reservas.ts', 'if (!k.vale) { dice = { cargo: k.cargo }; return no(k.msg.es, k.msg.en); }', '', 'nocheCliente: cancela sin comparar'],
-  [L + 'noche-reservas.ts', 'if (!pierde && d?.e === "cobrada") Object.assign(d, await devolverLoCobrado(', 'if (false) Object.assign(d as never, await devolverLoCobrado(', 'nocheCliente: gratis y ya cobrado'],
+  [L + 'noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'const d = null as import("./devolucion-cancelar").DevCancelar | null;', 'nocheCliente: gratis y ya cobrado'],
   [L + 'reservas.ts', 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'rsvCliente: dejó de comparar'],
   [L + 'planes.ts', 'if (que !== "cancelar") await barrerPlanes({ numero });', 'await barrerPlanes({ numero });', 'cancelar no cobra antes el mes'],
   [L + 'layaway.ts', 'const cargo = v.st === "pending" ? v.cargoAlCobrar : v.siCancela.cargo;', 'const cargo = v.siCancela.cargo;', 'el cargo se compara con el que vio'],

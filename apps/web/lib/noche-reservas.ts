@@ -17,7 +17,8 @@ import { sinCobro } from "./encendido-pendiente";
 import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, SWEEP, type Retenida } from "./cobros";
 import { guardia } from "./guardia-retencion";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
+import { avisarSuDinero, dicho, dineroNegocio, llaveSalida, saldar, seDebe } from "./devolucion-sola";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaDevuelta, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
@@ -26,7 +27,6 @@ import { corteAlConfirmar, coverAl, coverDeL, coverSube, decidirDuda, diaNoche, 
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { devolverLoCobrado } from "./citas-salidas";
 import { precioCambio } from "./total-servicio";
 import { formaAbierta, formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
@@ -456,19 +456,21 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
         [o.id, lista ? "salio" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await ev(c, o.id, pierde ? "night_cx_kept" : "night_cx", "user", userId, pierde ? { es: "Canceló después del corte: el depósito se queda con el local", en: "Cancelled after the cutoff: the venue keeps the deposit" } : undefined);
-      // 9v (cuarta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
-      // nada; lo retenido lo suelta devolverAlCancelar), en el aviso ({dinero}); nunca «Te devolvemos» sin mirar.
+      // Seguridad · S-126 · Sin costo: todo vuelve, y queda escrito aquí mismo (lib/devolucion-sola.ts lo termina aunque ahora no se pueda). La lista no lleva dinero.
+      const vuelve = !pierde && !lista;
+      if (vuelve) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "Cancelación antes del corte", en: "Cancelled before the cutoff" }, por: "policy", actorId: userId });
+      // 9v (cuarta tanda) · Lo que de verdad pasó con el depósito (saldar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
+      // nada), en el aviso ({dinero}); nunca «Te devolvemos» sin mirar.
       // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido.
       despues = async () => {
-        const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });
-        // Seguridad · S-117 · Se le dijo que no costaba: si al soltar la retención ya estaba cobrada, se devuelve con la misma llave.
-        if (!pierde && d?.e === "cobrada") Object.assign(d, await devolverLoCobrado(o.id, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" }));
+        const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
         await avisarCliente(numero, "noche_cx", { dinero: dineroAlCancelarCliente(d, lista ? { es: "Saliste de la lista.", en: "You left the list." }
           : pierde ? (queda === o.dep ? { es: `El depósito de ${usdN(queda)} se quedó con ${o.negocio}.`, en: `The ${usdN(queda)} deposit stayed with ${o.negocio}.` }
             : { es: `Lo que quedaba del depósito (${usdN(queda)}) se quedó con ${o.negocio}.`, en: `What was left of the deposit (${usdN(queda)}) stayed with ${o.negocio}.` }) : undefined) });
         if (!lista) await avisarNeg(numero, "biz_noche_cx", { dinero: pierde ? (queda === o.dep ? { es: ` El depósito de ${usdN(queda)} se queda contigo.`, en: ` The ${usdN(queda)} deposit stays with you.` }
           : { es: ` Lo que quedaba del depósito (${usdN(queda)}) se queda contigo.`, en: ` What was left of the deposit (${usdN(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }) });
+        if (vuelve) await dicho(llaveSalida(numero));
       };
       return { ok: true };
     }
@@ -479,9 +481,12 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "alt_declined", "user", userId);
+      await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" }, por: "policy", actorId: userId }); // S-126
       despues = async () => {
-        const s = await soltarRetencion(o.id, { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" }); soltada = vistaSoltada(s);
-        await avisarNeg(numero, "biz_noche_alt_no", { dinero: o.dep ? soltadaO(s, { es: " Se liberó su depósito.", en: " Their deposit was released." }, "negocio") : "" });
+        const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);
+        const cli = await avisarSuDinero(llaveSalida(numero), L);
+        await avisarNeg(numero, "biz_noche_alt_no", { dinero: L.length ? dineroNegocio(L) : "" });
+        if (cli) await dicho(llaveSalida(numero));
       };
       return { ok: true };
     }
