@@ -68,7 +68,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     await m.screenshot({ path: OUT + 'numero-ambiguo-panel-m.png' });
     await guardaM(); ok(await espera(() => precio() === '1250'), '«12,50» guarda $12.50 (antes $1,250)');
     // Cada guardado cierra la hoja y la vuelve a leer: se abre de nuevo antes de escribir otro precio.
-    const abreM = async () => { await m.reload(); await m.getByText('ASÍ SE VE EN TU MENÚ', { exact: true }).waitFor(); await m.waitForTimeout(800); };
+    const abreM = async () => { await m.goto(B + `/panel/sabor-dominicano/vendes/menu?det=item:${PLATO[0]}`); await m.getByText('ASÍ SE VE EN TU MENÚ', { exact: true }).waitFor(); await m.waitForTimeout(800); };
     await abreM(); await p.fill('12.75'); await guardaM(); ok(await espera(() => precio() === '1275'), '«12.75» guarda $12.75');
     await abreM(); await p.fill('127.50'); await guardaM();
     ok(await contiene(m, /\$12\.75 → \$127\.50/) && precio() === '1275', 'de $12.75 a $127.50 (diez veces): enseña el antes y el después y no guarda');
