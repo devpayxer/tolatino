@@ -130,7 +130,7 @@ const casos = [
   [G, MV, "unnest(array_append(coalesce(r.huellas, '{}'), r.sha256)) h", 'unnest(r.huellas) h', 'el barrido no busca lo de una foto'],
   [G, RV, 'if (!staff && "video" in o && !(await grupoDe(c, H)).sha) return [];', '', 'el sistema retiene lo que se acaba de levantar'],
   [G, RL, 'copiaEntera(x.id, x.sha, dir)', 'abrirCopiaEnDisco(x.id, x.sha, dir).then(Boolean)', 'la revisión diaria escribe la copia abierta'],
-  [G, AN, 'if (await esSuPersona(c, s.id, v.uid))', 'if (!["aprobado"].includes(v.status)) return "no"; if (await esSuPersona(c, s.id, v.uid))', 'uno quitado no se puede retener'],
+  [G, AN, "    await ponerAcceso(c, { equipo: s.id });\n    R = await L.retenerVideo(", "    if (![\"aprobado\"].includes(v.status)) return \"no\";\n    await ponerAcceso(c, { equipo: s.id });\n    R = await L.retenerVideo(", 'uno quitado no se puede retener'],
   [G, RV, "set status = 'revision', reject_reason = null", "set status = 'aprobado', reject_reason = null", 'al levantarlo se publica'],
   [G, RL, 'await cifrarAparteArchivo(claro, join(dir, "aparte"), id)', 'id', 'la copia del video sin cifrar'],
   [G, RL, '=== sha ? claro : null', '? claro : null', 'se abre sin mirar su huella'],
