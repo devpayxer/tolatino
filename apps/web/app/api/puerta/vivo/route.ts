@@ -3,10 +3,12 @@ import { accesoPanel } from "@/lib/panel";
 import { db } from "@/lib/db";
 import { accesoPuerta, resumenFecha } from "@/lib/puerta";
 import { escuchar } from "@/lib/puerta-vivo";
+import { escucharPanel } from "@/lib/panel-vivo";
 
 /* 6g · GET /api/puerta/vivo — en vivo (SSE) la cabecera de la puerta: adentro, faltan, rechazados, repetidos y aforo. Lo dispara el NOTIFY
    'puerta' del trigger de ticket_scans (sin servicio nuevo). Dos formas de entrar: ?sesion= (la puerta: accesoPuerta en CADA cambio; si
    se pierde el acceso, manda «cerrada» y termina) o ?negocio=&fecha= (el Monitor del panel: miembro con «evt» y la fecha de SU evento).
+   S-90 · El acceso (equipo_hoy, el mismo de todo el panel) se vuelve a mirar en cada cambio, en cuanto cambia el equipo del negocio (canal «panel», 1245) y cada 20 s.
    Respaldo del cliente: si esto se cae, la pantalla pregunta cada 5 s. */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,19 +17,20 @@ export async function GET(req: Request) {
   const u = await yo();
   if (!u) return new Response("", { status: 401 });
   const q = new URL(req.url).searchParams, sesion = q.get("sesion"), negocio = q.get("negocio"), fParam = q.get("fecha");
-  let fecha: string | null = null, sigue: () => Promise<boolean>;
+  let fecha: string | null = null, sigue: () => Promise<boolean>, equipo: string | null = null;
   if (sesion) {
     const ctx = await accesoPuerta(u.id, sesion);
     if (!ctx) return new Response("", { status: 403 });
-    fecha = ctx.fecha;
+    fecha = ctx.fecha; equipo = (await db().query<{ n: string }>(`select e.business_id as n from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [ctx.fecha])).rows[0]?.n ?? null;
     sigue = async () => !!(await accesoPuerta(u.id, sesion));
   } else if (negocio && fParam && /^\d{1,18}$/.test(fParam)) {
     const a = await accesoPanel(negocio, "evt");
     if (!a || !(await db().query(`select 1 from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint and e.business_id = $2`, [fParam, a.negocio.id])).rowCount) return new Response("", { status: 403 });
     fecha = fParam;
-    sigue = async () => !!(await db().query(`select 1 from business_members m where m.business_id = $1 and m.user_id = $2 and m.status = 'active' and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[])`, [a.negocio.id, u.id])).rowCount;
+    sigue = async () => (await db().query<{ si: boolean }>(`select equipo_hoy_puede($1, $2::uuid, '{evt}') as si`, [a.negocio.id, u.id])).rows[0]?.si === true;
+    equipo = a.negocio.id;
   } else return new Response("", { status: 400 });
-  const f = fecha;
+  const f = fecha, neg = equipo;
   const enc = new TextEncoder();
   let parar = () => {}, latido: ReturnType<typeof setInterval> | null = null, t: ReturnType<typeof setTimeout> | null = null, cerrado = false;
   const stream = new ReadableStream({
@@ -41,8 +44,11 @@ export async function GET(req: Request) {
       };
       mandar("resumen", await resumenFecha(f));
       // Varios escaneos seguidos = un solo envío (250 ms).
-      parar = escuchar(f, () => { if (!t && !cerrado) t = setTimeout(() => void enviar(), 250); });
-      latido = setInterval(() => { if (!cerrado) try { ctl.enqueue(enc.encode(": ping\n\n")); } catch { fin(); } }, 20000);
+      const pronto = () => { if (!t && !cerrado) t = setTimeout(() => void enviar(), 250); };
+      const deja = escuchar(f, pronto), delEquipo = neg ? escucharPanel(neg, (parte) => { if (parte === null) pronto(); }).parar : () => {};
+      parar = () => { deja(); delEquipo(); };
+      if (cerrado) { parar(); return; }
+      latido = setInterval(() => void (async () => { if (cerrado) return; if (!(await sigue().catch(() => false))) { mandar("cerrada", {}); fin(); return; } if (!cerrado) try { ctl.enqueue(enc.encode(": ping\n\n")); } catch { fin(); } })(), 20000);
       req.signal.addEventListener("abort", fin);
     },
     cancel() { cerrado = true; parar(); if (latido) clearInterval(latido); if (t) clearTimeout(t); },

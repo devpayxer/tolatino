@@ -11,8 +11,6 @@ export const NOMBRE = G;
 const L = "apps/web/lib/", A = "apps/web/app/", MIG = "packages/db/migrations/";
 const ESCRIBEN = [`${L}negocio-cambios.ts`, `${A}admin/acciones-negocios.ts`, `${A}admin/acciones-colas.ts`, `${A}(app)/publica/acciones.ts`, `${A}panel/acciones-equipo.ts`, `${L}admin-negocios.ts`,
   `${L}equipo-permisos.ts`]; // E-2 · la única que cambia las partes desde el panel; sus reglas las mira equipoNadieSeSubeSolo
-// La puerta de un evento tiene su propia regla (portero o equipo): la lleva su carril.
-const PUERTA = [`${L}puerta.ts`, `${A}api/puerta/vivo/route.ts`];
 const CASA = {
   [`${L}comunidad.ts`]: "no te recomiendas a ti", [`${L}resenas.ts`]: "no reseñas lo tuyo", [`${L}toques.ts`]: "los toques de la casa no cuentan", [`${L}ficha.ts`]: "la visita de la casa no cuenta",
   [`${L}patrocinio-entrada.ts`]: "la entrada de la casa no cuenta", [`${L}datos/fusionar.ts`]: "a dónde va lo de una cuenta que se une", [`${L}negocio-se-fue.ts`]: "a quién se le dijo que se cerraba",
@@ -27,6 +25,7 @@ const USAN = [
   [`${L}compa/ayuda-indice.ts`, /from equipo_hoy/g, 2, "quién lee la ayuda de negocios y la de la puerta"], [`${L}soporte.ts`, /from equipo_hoy/g, 2, "los casos del negocio"],
   [`${A}api/ayuda/foto/[id]/route.ts`, /equipo_hoy_puede\(/g, 1, "la foto de un caso"], [`${A}(app)/eventos/publicar/page.tsx`, /from equipo_hoy/g, 1, "publicar un evento a nombre del negocio"],
   [`${L}llamada.ts`, /equipo_hoy_puede\(/g, 1, "la llamada de un envío"], [`${L}alcohol-entrega.ts`, /equipo_hoy_puede\(/g, 2, "lo que volvió a la tienda"], [`${L}repartidor-dinero.ts`, /equipo_hoy_puede\(/g, 1, "la devolución de un tramo"],
+  [`${L}puerta.ts`, /from equipo_hoy/g, 1, "las puertas que abre alguien del equipo"], [`${A}api/puerta/vivo/route.ts`, /equipo_hoy_puede\(/g, 1, "el Monitor de la puerta en vivo"],
   [`${L}fotos-privadas.ts`, /from equipo_hoy/g, 1, "las fotos privadas"], [`${L}traduccion.ts`, /equipo_hoy|equipo_hoy_puede\(/g, 2, "«Ver traducción»"], [`${L}fotos-revision.ts`, /from equipo_hoy/g, 1, "la confianza de una foto"],
 ];
 const u = (t) => t.replace(/\s+/g, " ");
@@ -45,14 +44,17 @@ export function equipoUnaSolaPuerta({ existsSync, falla, sinComent, archivos, re
   // (2) y (3) la app
   for (const f of archivos.filter((x) => /^(apps\/web|services)\/.*\.(tsx?|mjs|js|cjs)$/.test(x) && existsSync(x))) {
     const t = sinComent(f);
-    if (!ESCRIBEN.includes(f) && !PUERTA.includes(f)) for (const m of t.matchAll(/\bpanel_(access|off_at)\b/g)) falla(G, f, linea(t, m.index), "lee las partes o el acceso del equipo por su cuenta: se usa equipo_hoy o equipo_hoy_puede");
-    if (CASA[f] || PUERTA.includes(f)) continue;
+    if (!ESCRIBEN.includes(f)) for (const m of t.matchAll(/\bpanel_(access|off_at)\b/g)) falla(G, f, linea(t, m.index), "lee las partes o el acceso del equipo por su cuenta: se usa equipo_hoy o equipo_hoy_puede");
+    if (CASA[f]) continue;
     for (const m of t.matchAll(/\bbusiness_members\b(?: (?!where\b|on\b|join\b|set\b)(\w+))?/g)) {
       const z = t.indexOf("`", m.index), q = u(t.slice(m.index, z < 0 ? m.index + 600 : z)), a = m[1] ? `${m[1]}\\.` : "";
       if (/^(insert into|update) $/.test(t.slice(Math.max(0, m.index - 12), m.index).replace(/^.*?(insert into |update )$/s, "$1"))) continue;
       if (new RegExp(`(?<![\\w.])${a}user_id = \\$`).test(q) && !new RegExp(`(?<![\\w.])${a}kind = 'owner' and|and ${a}kind = 'owner'(?! desc)`).test(q)) falla(G, f, linea(t, m.index), "pregunta si alguien es del negocio a business_members: se usa equipo_hoy o equipo_hoy_puede");
     }
   }
+  // S-90 · la conexión en vivo de la puerta vuelve a mirar el acceso cuando cambia el equipo y en cada latido, no solo cuando alguien escanea
+  const PV = `${A}api/puerta/vivo/route.ts`, pv = existsSync(PV) ? u(sinComent(PV)) : "";
+  if (!/escucharPanel\(neg, \(parte\) => \{ if \(parte === null\) pronto\(\); \}\)/.test(pv) || !/latido = setInterval\(\(\) => void \(async \(\) => \{ if \(cerrado\) return; if \(!\(await sigue\(\)\.catch\(\(\) => false\)\)\) \{ mandar\("cerrada", \{\}\); fin\(\); return; \}/.test(pv)) falla(G, PV, 0, "la puerta en vivo mira otra vez el acceso cuando cambia el equipo y en cada latido");
   // (4) la base
   for (const f of migs) if (!VIEJAS.includes(f.slice(MIG.length, -4)) && /\bpanel_access\b\s*(&&|\)|@>)/.test(sql(f)) && /create or replace (function|view)/.test(sql(f))) falla(G, f, 0, "una función nueva lee panel_access: se usa equipo_hoy o equipo_hoy_puede");
   // (5) los sitios

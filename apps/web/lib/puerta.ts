@@ -72,8 +72,8 @@ export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsign
          select e.id as eid, f.id as staff, false as miembro, f.owner_change_at as cambio from door_staff f join events e on e.business_id = f.business_id
           where f.user_id = $1 and f.status = 'active' and (f.scope = 'all' or e.id = any(f.event_ids)) and e.status in ('live', 'paused')
          union all
-         select e.id, null, true, null from business_members m join events e on e.business_id = m.business_id
-          where m.user_id = $1 and m.status = 'active' and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[]) and e.status in ('live', 'paused'))
+         select e.id, null, true, null from equipo_hoy m join events e on e.business_id = m.business_id
+          where m.user_id = $1 and m.partes && array['all', 'evt']::text[] and e.status in ('live', 'paused'))
        select distinct on (d.id) d.id::text as fecha, e.id::text as evento, e.title as titulo, b.name as negocio, d.local_date::text as dia,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, puerta_puede(d.id, $1, x.staff) as abrible,
