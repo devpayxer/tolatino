@@ -326,6 +326,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   // Tarde o con el negocio en camino: se queda lo que queda del depósito COBRADO (menos lo ya devuelto); si solo estaba retenido, se pide soltarlo.
   const cxS = pend ? `${E2("Es gratis. ", "It is free. ")}${pideCx}`
     : aTiempo ? `${E2(`Faltan más de ${c.cxh} h: es gratis. `, `More than ${c.cxh} h to go: it is free. `)}${pideCx}`
+      : C.razon === "pasada" ? `${E2(`${c.negocio.nombre} la pasó a otra persona del equipo: es gratis. `, `${c.negocio.nombre} moved it to someone else on the team: it is free. `)}${pideCx}`
       : C.razon === "confirmo_tarde" ? `${E2(`${c.negocio.nombre} confirmó cuando ya faltaban menos de ${c.cxh} h: es gratis. `, `${c.negocio.nombre} confirmed with less than ${c.cxh} h to go: it is free. `)}${pideCx}`
       : C.razon === "no_llego" ? nlT
         : `${C.razon === "camino" ? E2(`${c.negocio.nombre} ya va en camino. `, `${c.negocio.nombre} is already on the way. `) : E2(`Faltan menos de ${c.cxh} h. `, `Less than ${c.cxh} h to go. `)}${c.dep && cobrado && queda > 0 ? (queda === c.cobro ? E2(`El depósito de ${dinero(queda)} se queda con ${who1}.`, `The ${dinero(queda)} deposit stays with ${who1}.`) : E2(`Lo que queda del depósito (${dinero(queda)}) se queda con ${who1}.`, `What is left of the deposit (${dinero(queda)}) stays with ${who1}.`))

@@ -193,8 +193,8 @@ export const YA_HAY_PROPUESTA: Record<"business" | "customer", Bi> = {
 export const yaDijeron = (det: Record<string, unknown> | null | undefined): "si" | "no" | null => { const s = det?.sm as { si?: string; no?: string } | undefined; return s?.no ? "no" : s?.si ? "si" : null; };
 export type Salida = {
   puede: boolean;
-  // solicitud: nadie la confirmó · a_tiempo · tarde: dentro del plazo del negocio · confirmo_tarde: también dentro, pero el negocio la confirmó cuando ya corría · camino: el negocio ya va para allá · no_llego: pasó la franja y nadie llegó.
-  razon: "solicitud" | "a_tiempo" | "confirmo_tarde" | "tarde" | "camino" | "no_llego";
+  // solicitud: nadie la confirmó · a_tiempo · tarde: dentro del plazo del negocio · confirmo_tarde: también dentro, pero el negocio la confirmó cuando ya corría · pasada: también dentro, pero el negocio la pasó a otra persona del equipo · camino: el negocio ya va para allá · no_llego: pasó la franja y nadie llegó.
+  razon: "solicitud" | "a_tiempo" | "confirmo_tarde" | "pasada" | "tarde" | "camino" | "no_llego";
   vuelve: number;   // de lo cobrado, lo que se devuelve
   queda: number;    // de lo cobrado, lo que se queda el negocio
   retenido: number; // lo retenido sin cobrar, que se suelta
@@ -202,7 +202,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; ido: boolean; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "pasada" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.

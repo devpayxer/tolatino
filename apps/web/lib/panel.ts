@@ -20,7 +20,7 @@ import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
-import { LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
+import { CITA_POR_DELANTE, LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -105,6 +105,7 @@ export type Persona = {
   id: string; kind: "owner" | "staff" | "renter"; st: "ok" | "inv" | "req" | "gone"; name: string; role: Bi | null; photo: string | null; langs: string[];
   sp: Bi[]; bio: Bi | null; wk: ([number, number] | null)[] | null; same: boolean; show: boolean; since: number | null; phone: string;
   invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean;
+  sale?: number | null; // Belleza pieza A · quitada y saliendo: las citas que le faltan (lib/equipo-salida.ts); null: no está saliendo
 };
 
 /* Todo lo que el panel necesita del negocio, calculado en el servidor (fuerza, prueba, estado, cifras). Consultas
@@ -168,9 +169,10 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     !pag ? nada : db().query<{
       id: string; user_id: string | null; kind: Persona["kind"]; status: string; display_name: string; role: Bi | null; photo_url: string | null; languages: string[];
       specialties: Bi[]; bio: Bi | null; weekly_schedule: ([number, number] | null)[] | null; same_as_business_hours: boolean; show_on_page: boolean;
-      since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden_cause: string | null; hidden: boolean;
+      since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden_cause: string | null; hidden: boolean; sale: number | null;
     }>(`select id, user_id, kind, status, display_name, role, photo_url, languages, specialties, bio, weekly_schedule, same_as_business_hours, show_on_page,
-               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden
+               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden,
+               case when leaving is not null and status = 'active' then (select count(*)::int from operations o where o.member_id = business_members.id and o.kind = 'appointment' and ${CITA_POR_DELANTE}) end as sale
           from business_members where business_id = $1 and (status <> 'removed' or hidden_by_admin is not null)
          order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id]),
     !pag && !ord ? nada : db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
@@ -201,7 +203,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id,
+    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale,
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.

@@ -281,7 +281,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const svOn = (["almuerzo", "cena"] as const).filter((z) => v.sv[z].on);
 
   if (a.admOff) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Reservaciones: la pestaña no sale en tu página. Motivo: ${a.admOff}`, `To’Latino paused your Reservations: the tab does not show on your page. Reason: ${a.admOff}`) });
-  else if (!a.on) out.push({ type: "note", tone: "info", icon: "restaurant", t: E2("Reservaciones está apagado: la pestaña no sale en tu página.", "Reservations is off: the tab does not show on your page."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => reservasModulo(d.id, true), E2("Reservaciones encendido.", "Reservations on.")) });
+  else if (!a.on) out.push({ type: "note", tone: "info", icon: "restaurant", t: E2("Reservaciones está apagado: la pestaña no sale en tu página.", "Reservations is off: the tab does not show on your page."), cta: E2("Encender", "Turn on"), onCta: () => c.guardaHorario(() => reservasModulo(d.id, true), E2("Reservaciones encendido.", "Reservations on.")) });
 
   // Resumen de hoy (rvsum).
   const V = c.rsv?.vivas ?? [], nP = V.filter((x) => x.st === "pend").length, hoyR = V.filter((x) => x.dia === 0 && ["pend", "ok", "in", "alt"].includes(x.st));
@@ -429,7 +429,7 @@ export function reservasModBloques(c: Ctx): Sec {
   ] as [string, string][]).map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
   const miss = [allT ? null : E2("mesas en al menos un área", "tables in at least one area"), svOn.length ? null : E2("al menos un turno", "at least one shift"), v.days.length ? null : E2("al menos un día", "at least one day")].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
-  if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Reservaciones", "Turn off Reservations"), v: "secondary", icon: null, onClick: () => c.run(() => reservasModulo(d.id, false), E2("Reservaciones apagado.", "Reservations off.")) }] });
+  if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Reservaciones", "Turn off Reservations"), v: "secondary", icon: null, onClick: () => c.guardaHorario(() => reservasModulo(d.id, false), E2("Reservaciones apagado.", "Reservations off.")) }] });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (x: FormR) => reservasAjustes(d.id, { ...x, joinMax: Math.max(big || 2, Math.min(20, x.joinMax)), walk: Math.max(0, Math.min(Math.max(0, allT - 1), x.walk)) }),
     toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ rsvA: undefined, rsvBk: null }) };
   return { blocks: out, ed };

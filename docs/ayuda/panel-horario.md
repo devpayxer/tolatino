@@ -28,26 +28,28 @@ _Pantallas: Panel › Tu página › Horario (`/panel/{negocio}/pagina/hor`), te
 | Las fechas ya pasaron | No se guardan («Esas fechas ya pasaron»). |
 | Más de un año seguido | No se guarda: como mucho un año. |
 | Ya tienes una temporada | Quítala para poner otra. |
-| Ya tenías citas, mesas o visitas en ese horario | Antes de guardar te decimos cuántas («Tienes 3 citas y 2 solicitudes en ese horario») y cuáles son. Eliges: resolverlas ahora, guardar y resolver después, o no cerrar. |
-| Guardaste sin resolverlas | Nada se cancela solo. En Hoy queda «Tienes 5 reservas en días que cierras» hasta que decidas qué hacer con cada una. |
-| «Proponer otra hora» | La persona recibe la hora nueva y contesta. Mientras tanto dice «Esperando respuesta». Si no le sirve, vuelve a pedirte una salida. |
+| Ya tenías citas, mesas o visitas en ese horario | El cambio se guarda al momento y ya no entran reservas nuevas. Se abre la lista de las que quedaron, para decidir cada una ahí mismo. |
+| Cierras la lista sin decidirlas | Nada se cancela solo. En Hoy queda «Tienes 5 reservas en días que cierras», con **Resolver**, hasta que no quede ninguna. |
+| «Proponer otra hora a todas» | Primero ves cada una: su hora de antes y la primera hora libre que le toca, sin repetir. Nada se manda hasta que tocas «Mandar propuestas». A quien no le queda hora se le dice y sigue en la lista. |
+| «Proponer otra hora» (una sola) | La persona recibe la hora nueva y contesta. Mientras tanto dice «Esperando respuesta». Si no le sirve, vuelve a pedirte una salida. |
 | «Cancelar y avisar» | La persona recibe el aviso con tu motivo. Si pagó un depósito, le vuelve completo, porque cancelas tú. Para devolver un depósito hace falta el permiso de Cobros. |
+| «Cancelar todas y avisar» | Escribes el motivo una vez y ves cuánto depósito vuelve. Van una por una; la que no se pueda se queda en la lista con el motivo. |
 | «La atiendo igual» | La reserva sigue en pie aunque ese día cierres, y la persona recibe un aviso que se lo dice. Si después cambias otra vez ese día, te volvemos a preguntar. |
-| «Cancelar todas y avisar» | Van una por una. Si alguna no se puede, se queda en la lista con el motivo. |
+| Tiene una ayuda abierta o ya esperas respuesta | La lista lo dice. No frena el cambio. |
 | Tenías solicitudes de cita sin contestar | Tu plazo para contestar se alarga, porque solo cuenta con tu local abierto. Si cambia 30 minutos o más, la persona recibe un aviso con la hora límite nueva. |
 | Alguien quiere aceptar una hora que ya cerraste | No se puede: se le pide elegir otra. Tú tampoco confirmas por descuido una hora que ya cerraste. |
 
 ## Preguntas frecuentes
 **¿Los clientes con cita ese día se enteran?** Cuando tú decides qué hacer con su reserva: si propones otra hora o cancelas, le llega el aviso. Nada se cancela solo.
 
-**¿Y si cambio mi horario de la semana?** Es igual: antes de guardar ves las reservas que quedan fuera del horario nuevo. También pasa al cambiar el horario propio de alguien de tu equipo, al cerrar reservaciones y con «Cerrar por hoy».
+**¿Y si cambio mi horario de la semana?** Es igual: se guarda al momento y enseguida ves las reservas que quedan fuera del horario nuevo. También pasa al cambiar el horario propio de alguien de tu equipo, al cerrar reservaciones y con «Cerrar por hoy».
 
 **No veo la lista, solo el número. ¿Por qué?** La lista es para quien tiene el permiso de pedidos y citas. Puedes guardar, y esa persona las resuelve en Hoy.
 
 **¿Cuesta algo?** No. Feriados, vacaciones y temporada son para Free y Pro.
 
 ## En todos los calendarios
-Los feriados que cierras, tus vacaciones, tus días con otras horas y «Abro por temporada» valen para **todo lo que la gente puede agendar o pedir a futuro**: citas, reservaciones, pedidos programados de hoy, mesas y lista de Noche, apartados, rentas, pedidos del mercado, la primera visita de un plan, entrevistas de trabajo y visitas de Bienes Raíces o del dealer. Un día cerrado no se ofrece; un día con otras horas ofrece esas horas; fuera de tu temporada no se ofrece ningún día. Las citas, reservaciones y pedidos que ya estaban hechos no se cancelan solos. Las citas, mesas y visitas que quedan en un día cerrado te las mostramos antes de guardar y en Hoy; los pedidos programados, apartados y rentas los ves en su pantalla.
+Los feriados que cierras, tus vacaciones, tus días con otras horas y «Abro por temporada» valen para **todo lo que la gente puede agendar o pedir a futuro**: citas, reservaciones, pedidos programados de hoy, mesas y lista de Noche, apartados, rentas, pedidos del mercado, la primera visita de un plan, entrevistas de trabajo y visitas de Bienes Raíces o del dealer. Un día cerrado no se ofrece; un día con otras horas ofrece esas horas; fuera de tu temporada no se ofrece ningún día. Las citas, reservaciones y pedidos que ya estaban hechos no se cancelan solos. Las citas, mesas y visitas que quedan en un día cerrado te las mostramos al guardar y en Hoy; los pedidos programados, apartados y rentas los ves en su pantalla.
 
 ## English
 
@@ -76,19 +78,21 @@ Los feriados que cierras, tus vacaciones, tus días con otras horas y «Abro por
 | The dates already passed | They are not saved («Those dates already passed»). |
 | More than a year in a row | Not saved: one year at most. |
 | You already have a season | Remove it to set another. |
-| You already had bookings, tables or visits in those hours | Before saving we tell you how many («You have 3 bookings and 2 requests in those hours») and which ones. You choose: sort them out now, save and sort them out later, or do not close. |
-| You saved without sorting them out | Nothing is cancelled on its own. Today keeps «You have 5 bookings on days you close» until you decide what to do with each one. |
-| «Propose another time» | The person gets the new time and replies. Until then it says «Waiting for a reply». If it does not work for them, we ask you again. |
-| «Cancel and notify» | The person gets a notice with your reason. If they paid a deposit, it goes back in full, because you are the one cancelling. Refunding a deposit needs the Payments permission. |
+| You already had bookings, tables or visits in those hours | The change is saved right away and no new bookings come in. The list of the ones left opens, so you can decide each one there. |
+| You close the list without deciding | Nothing is cancelled on its own. Today keeps «You have 5 bookings on days you close», with **Sort out**, until none is left. |
+| «Propose a new time to all» | First you see each one: the old time and the first open time for it, never the same twice. Nothing is sent until you tap «Send proposals». Anyone with no open time is marked and stays on the list. |
+| «Propose another time» (a single one) | The person gets the new time and replies. Until then it says «Waiting for a reply». If it does not work for them, we ask you again. |
+| «Cancel and notify» | The person gets a notice with your reason. If they paid a deposit, it goes back in full, because you are the one cancelling. Refunding a deposit needs the Payouts permission. |
+| «Cancel all and notify» | You write the reason once and see how much in deposits goes back. They go one by one; any that cannot be done stays on the list with the reason. |
 | «I will still take it» | The booking stands even though you close that day, and the person gets a notice saying so. If you change that day again later, we ask you again. |
-| «Cancel all and notify» | They go one by one. If one cannot be done, it stays on the list with the reason. |
+| It has an open help request or you are already waiting for a reply | The list says so. It does not hold back the change. |
 | You had unanswered booking requests | Your time to reply gets longer, because it only counts while you are open. If it changes by 30 minutes or more, the person gets a notice with the new deadline. |
 | Someone wants to accept a time you already closed | They cannot: they are asked to choose another. You cannot confirm a closed time by mistake either. |
 
 ### FAQ
 **Do clients with a booking that day find out?** When you decide what to do with their booking: if you propose another time or cancel, they get the notice. Nothing is cancelled on its own.
 
-**What if I change my weekly hours?** Same thing: before saving you see the bookings left outside the new hours. It also happens when you change a team member's own schedule, close reservations, or use «Close for today».
+**What if I change my weekly hours?** Same thing: it saves right away and then you see the bookings left outside the new hours. It also happens when you change a team member's own schedule, close reservations, or use «Close for today».
 
 **I only see the number, not the list. Why?** The list is for whoever has the orders and bookings permission. You can save, and that person sorts them out in Today.
 
