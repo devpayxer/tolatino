@@ -26,9 +26,12 @@ export const esParte = (x: unknown): x is Parte => typeof x === "string" && (TOD
 
 const COMIDA = ["NEG-FOOD", "NEG-MERC", "NEG-TIENDA"];
 /* JT · «Profesional» abre hoy las citas de todo el negocio. Donde eso cuenta la salud, un caso legal o lo de un niño, no se da hasta que cada quien vea solo lo suyo (E-6). */
-const ABOGADOS = ["NEG-PRO-01", "NEG-PRO-04", "NEG-PRO-12"];
-export const clienteReservado = (cat: string, subs: readonly string[] | null) => cat === "NEG-SALUD" || cat === "NEG-NINOS" || !!subs?.some((s) => ABOGADOS.includes(s));
-export const soloProfesional = (partes: readonly string[]) => partes.length === 1 && partes[0] === "ord";
+/* Las especialidades de abogado de Servicios Profesionales (0602): inmigración, general, familia, divorcio, penal, tránsito y DUI, accidentes, laboral, bancarrota, bienes raíces y testamentos.
+   Un negocio de Servicios Profesionales que no ha dicho su especialidad cuenta como reservado hasta que la diga. */
+const ABOGADOS = ["NEG-PRO-01", "NEG-PRO-04", "NEG-PRO-05", "NEG-PRO-06", "NEG-PRO-07", "NEG-PRO-08", "NEG-PRO-09", "NEG-PRO-10", "NEG-PRO-11", "NEG-PRO-12", "NEG-PRO-13"];
+export const clienteReservado = (cat: string, subs: readonly string[] | null) => cat === "NEG-SALUD" || cat === "NEG-NINOS" || (cat === "NEG-PRO" && !subs?.length) || !!subs?.some((s) => ABOGADOS.includes(s));
+/* Entrega y Eventos no lo hacen otro puesto: sumarlas a «Hoy y pedidos» no salta la espera. */
+export const soloProfesional = (partes: readonly string[]) => partes.includes("ord") && partes.every((k) => k === "ord" || k === "dlv" || k === "evt");
 export type Negocio2 = { cat: string; evt: boolean; dlv: boolean; reservado: boolean };
 /* Las partes que este negocio tiene: Entrega solo si reparte pedidos; Eventos si su categoría los admite (lo mismo que mira la barra del panel). */
 const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt);

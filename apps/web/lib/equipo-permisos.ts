@@ -73,6 +73,8 @@ export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<s
   if (!m?.partes.length) return [];
   const yo = m.invito ? await mias(c, m.negocio, m.invito, false) : null; // sin bloquear su fila: el candado del equipo ya lo tiene quien acepta
   const quedan = yo && m.partes.every(esParte) && cabe(yo, m.partes) ? m.partes : [];
+  // La invitación de antes de esta regla, o de cuando el negocio era de otra categoría.
+  if (quedan.length && (await profesionalEspera(c, m.negocio, quedan as Parte[]))) { await ponerPartes(c, miembro, [], false); return []; }
   if (!quedan.length) await ponerPartes(c, miembro, [], false);
   return quedan;
 }
