@@ -66,12 +66,12 @@ export function Aviso({ v, es, url, guardado }: { v: VelPublico; es: boolean; ur
               {s.lugar !== "casa" && s.direccion && <div className="mt-2.5 flex"><Button variant="soft" size="md" icon="pin" onClick={() => abrirComoLlegar({ lat: s.lat, lng: s.lng, dir: s.direccion, nombre: s.lugar === "negocio" ? v.negocioNombre : null })}>{E2("Cómo llegar", "Directions")}</Button></div>}
             </Caja>))}
         </div>
-        <div className="flex flex-col gap-3">
+        <div className="grid content-start gap-3">
           {!v.cancelado && <Button icon="share" block onClick={async () => { const r = await compartir({ titulo: `${E2("Aviso de velorio", "Funeral notice")} · ${v.nombre}`, url }); if (r === "copiado") setMsg(E2("Enlace copiado.", "Link copied.")); }}>{E2("Compartir", "Share")}</Button>}
           {(!v.cancelado || on) && <Button variant="secondary" icon="heart" block disabled={busy} aria-pressed={on} onClick={guardar}>{on ? E2("Guardado", "Saved") : E2("Guardar", "Save")}</Button>}
           <div role="status" aria-live="polite" className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{msg}</div>
-          {!quitar ? <button type="button" onClick={() => { setQuitar(true); setMsg(""); }} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-ink/65">{E2("Quitar este aviso", "Remove this notice")}</button> : (
-            <div data-screen-label="Aviso · quitar" role="group" aria-label={E2("Quitar este aviso", "Remove this notice")} className="flex flex-col gap-2 rounded-2xl border border-ink/[.08] px-4 py-3">
+          {!quitar ? <button type="button" onClick={() => { setQuitar(true); setMsg(""); }} className="inline-flex min-h-11 justify-self-start items-center text-[12.5px] font-bold text-ink/65">{E2("Quitar este aviso", "Remove this notice")}</button> : (
+            <div data-screen-label="Aviso · quitar" role="group" aria-label={E2("Quitar este aviso", "Remove this notice")} className="grid gap-2 rounded-2xl border border-ink/[.08] px-4 py-3">
               <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("QUITAR ESTE AVISO", "REMOVE THIS NOTICE")}</div>
               <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/65">{E2("No hace falta una cuenta. Se esconde al momento y después lo revisa una persona.", "No account needed. It is hidden right away and then a person reviews it.")}</div>
               {(Object.keys(MOTIVOS_QUITAR) as MotivoQuitar[]).map((k) => <Button key={k} variant={motivo === k ? "primary" : "soft"} size="md" block aria-pressed={motivo === k} onClick={() => setMotivo(k)}>{es ? MOTIVOS_QUITAR[k].es : MOTIVOS_QUITAR[k].en}</Button>)}
