@@ -58,7 +58,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts', {}), './sanciones': cargar('apps/web/lib/sanciones.ts', {}), './fotos-revision': REV,
     './fotos-revision-copia': COPIA });
   Object.assign(APEL, AP);
-  const MENU = cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './onb/alta-catalogo': { sugeridosPanel: async () => null }, './db': base, './admin-impuestos': cargar('apps/web/lib/admin-impuestos.ts', { './db': base, './impuesto-clases': cargar('apps/web/lib/impuesto-clases.ts') }), './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
+  const MENU = cargar('apps/web/lib/menu.ts', { './alergia-pedido': { alergiasDe: async () => null }, './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './onb/alta-catalogo': { sugeridosPanel: async () => null }, './db': base, './admin-impuestos': cargar('apps/web/lib/admin-impuestos.ts', { './db': base, './impuesto-clases': cargar('apps/web/lib/impuesto-clases.ts') }), './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
   const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
   try {
     await c.query('begin');

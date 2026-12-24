@@ -6,7 +6,7 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import { elegirCausa } from "@/lib/causa-oculto";
 import { MOTIVOS_GRAVES, MOTIVOS_NEG } from "@/lib/reportar-negocio-comun";
-import { fechaEn } from "@/lib/zona";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 import { decidirRepNeg } from "./acciones-colas";
 import type { Confirmar } from "./Colas";
 
@@ -23,7 +23,7 @@ export function tituloReportes(k: Caso, E2: EF): string | null {
 export function cuerpoReportes(k: Caso, x: { setConf: (c: Confirmar) => void; abrir: (href: string) => void; E2: EF }): { bloques: Bloque[]; acts: Acc[] } | null {
   if (k.queue !== "repNeg" || !("repNeg" in k) || !k.repNeg) return null;
   const { E2 } = x, en = E2("", "x") === "x", r = k.repNeg, cosa = r.cosa, prop = r.kind === "property", M = MOTIVOS_NEG[r.kind];
-  const cuando = (d: string) => fechaEn(d, !en, cosa?.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const z = cosa?.tz, cuando = (d: string) => (z ? horaLugar(d, en, z) : horaAdmin(d, en));
   const EST = { visible: E2("Se ve", "Visible"), oculto: E2("Ya no se ve: oculto", "Not visible: hidden"), suspendido: E2("Ya no se ve: suspendido", "Not visible: suspended"), cerrado: E2("Ya no se ve: cerrado", "Not visible: closed"),
     quitado: E2("Ya no se ve: lo quitaron", "Not visible: removed"), rentada: E2("Ya no se ve: rentada", "Not visible: rented"), vendida: E2("Ya no se ve: vendida", "Not visible: sold") };
   const cuenta = Object.keys(M).map((key) => ({ key, n: r.reportes.filter((y) => y.reason === key).length })).filter((y) => y.n);
