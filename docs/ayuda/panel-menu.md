@@ -41,6 +41,8 @@ Cada cambio queda en la auditoría.
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+**¿Qué pasa con las fotos cuando escondo algo?** Si escondes un artículo o tu negocio deja de verse, sus fotos dejan de ser públicas en unos minutos: la foto deja de verse también en los pedidos de quien ya lo compró. Tú las sigues viendo en tu panel. Al volver a mostrarlo, vuelven solas.
+
 **¿Cambiar un precio cambia los pedidos que ya tengo?** No. Cada pedido guarda el precio con el que se hizo.
 
 **¿Me llega el SMS de «quedan pocos»?** La preferencia queda guardada; el SMS llega con las notificaciones.
@@ -87,6 +89,8 @@ Every change is recorded in the audit.
 shows the one in force at that moment.
 
 ### FAQ
+**What happens to the photos when I hide something?** If you hide an item or your business stops showing, its photos stop being public within minutes: the photo also stops showing in the orders of people who already bought it. You still see them in your panel. Show it again and they come back on their own.
+
 **Does changing a price change the orders I already have?** No. Each order keeps the price it was made with.
 
 **Do I get the «running low» SMS?** The preference is saved; the SMS arrives with notifications.

@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -155,17 +156,18 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
 /* ── Lectura ── */
 type Fila = { rid: string; op: string; numero: string; biz: string; uid: string; city: string; st: "held" | "out" | "back" | "cancelled" | "expired"; n: Bi; p: number; dep: number; dias: number; week: boolean; rent: number;
   pick: string; due: string; exp: string; pm: string; cardFailed: boolean; lateD: number; lateC: number; dmgC: number | null; dmgNota: string | null; dmgFoto: string | null; dmgSt: string | null; dmgAt: string | null;
-  outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
+  outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; fotoPanel: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
   // 4y-4: vehículo (Transporte): millas incluidas por día, precio de la milla de más, licencia revisada y odómetro.
   vehiculo: boolean; mpd: number | null; mi: number | null; lic: boolean; odoOut: number | null; odoIn: number | null;
   // 27 nov (LAUNCH 9q) · Apartada y esperando que el cliente confirme el depósito con su banco (3-D Secure al recoger): el intento y los minutos que le quedan.
   // 28 nov (LAUNCH 9q) · que: qué confirma, el depósito o el COBRO de la renta (el banco pidió autenticarlo después de retener el depósito).
   // 29 nov (LAUNCH 9q) · O «un día más» (la tiene: la hoja se abre en la app) o los días tarde (ya volvió: el aviso con el enlace).
   banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null };
+// Seguridad · S-84 · `foto`: a quien renta, mientras se ve (lib/foto-se-ve.ts); `fotoPanel`: al negocio, siempre (la ve por su ruta). vista() no saca fotoPanel.
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
     r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
-    i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
+    ${FOTO_ITEM("i")} as foto, i.photos[1] as "fotoPanel", r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
     b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
@@ -176,7 +178,7 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
   left join media m on m.id = r.damage_photo and m.status = 'visible'`;
 
 export type DepositoSt = "recoger" | "retenido" | "liberado" | "descontado" | "parcial" | "no_retenido";
-export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
+export type RentaVista = Omit<Fila, "fotoPanel" | "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
 
 async function depositoDe(op: string): Promise<{ st: DepositoSt; cobrado: number }> {
   const P = (await qAcceso<{ status: string; amt: number; held: number | null }>({ sistema: "rentas" }, `select status, amount_cents as amt, held_cents as held from payments where operation_id = $1::bigint and kind = 'security' order by seq desc limit 1`, [op])).rows[0];
@@ -192,7 +194,7 @@ async function vista(x: Fila): Promise<RentaVista> {
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x.op), now = await ahoraDe(x.city);
   const tardeHoy = x.st === "out" ? Math.max(0, diasEntre(x.due, now.h)) : 0;
-  const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, exp, dmgAt, ...pub } = x;
+  const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, fotoPanel: _f, exp, dmgAt, ...pub } = x;
   return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, depSt: d.st, depCobrado: d.cobrado, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
     dmgEsperaH: x.dmgSt === "asked" && dmgAt ? Math.max(0, 72 - Math.floor((Date.now() - new Date(dmgAt).getTime()) / 3600000)) : null };
 }
@@ -207,7 +209,7 @@ export async function rentaPanel(negocio: string, numero: string): Promise<Renta
   await barrerRentas({ numero });
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.business_id = $2`, [numero, negocio])).rows[0];
   // El intento de la verificación es del cliente (solo él la abre): al negocio, solo que la espera y cuánto le queda.
-  return x ? vista({ ...x, banco: x.banco ? { pi: "", min: x.banco.min, que: x.banco.que } : null }) : null;
+  return x ? vista({ ...x, foto: x.fotoPanel, banco: x.banco ? { pi: "", min: x.banco.min, que: x.banco.que } : null }) : null;
 }
 /* Las rentas del negocio para Hoy: apartadas, las que tienen fuera y las devueltas con algo pendiente o de los últimos 2 días. */
 export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean };

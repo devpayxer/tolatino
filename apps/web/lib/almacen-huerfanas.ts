@@ -218,7 +218,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
         let codigo = "otro error";
         let r = await B.uno(x.clave, async () => {
           try {
-            if (dec.d === "sale") { const v = await conciliar(f!.maestra); return v === "sale" ? "sacada" as const : v === "sin_copia" ? "sin_copia" as const : "cambio" as const; }
+            if (dec.d === "sale") { const v = await conciliar(f!.maestra, x.clave); return v === "sale" ? "sacada" as const : v === "sin_copia" ? "sin_copia" as const : "cambio" as const; }
             if (dec.d === "oculta") return await sacarOculta(x.clave, f!, x.bytes);
             if (f!.fam === "privado/rev" && x.clave === f!.maestra) return copiaDecidida(await sacarCopiaRevision(f!.uuid, { sinFilaViva: dec.d === "sacar" }));
             if (dec.d === "sobra") return "sin_publicar" as const;

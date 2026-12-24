@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { FOTO_ITEM } from "./foto-se-ve";
 import { centroSQL, type Punto } from "./punto";
 import { TIPO_HOY, type Historia, type PaginaHoy } from "./hoy-comun";
 import { avisarMuchos } from "./avisos";
@@ -45,7 +46,7 @@ export async function hoyEnElBarrio(ciudad: string, cat: string | null, cursor: 
               'ev', case when x.link_kind = 'event' then (select '/eventos/' || e.slug from events e where e.id = x.event_id) end,
               'quedan', greatest(1, ceil(extract(epoch from least(x.publish_at + interval '24 hours', coalesce(x.ends_at, 'infinity'::timestamptz)) - now()) / 3600))::int,
               'foto', coalesce((select m.url from media m where m.owner_kind = 'post' and m.owner_id = x.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1),
-                               (select i.photos[1] from items i where i.id = x.item_id and i.removed_at is null),
+                               (select ${FOTO_ITEM("i")} from items i where i.id = x.item_id),
                                (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)))
               order by x.publish_at desc, x.id desc) as avisos
        from x join businesses b on b.id = x.business_id
@@ -87,7 +88,7 @@ export async function hoyOSemana(ciudad: string, punto: Punto | null, limite = 1
               'ev', case when x.link_kind = 'event' then (select '/eventos/' || e.slug from events e where e.id = x.event_id) end,
               'dias', floor(extract(epoch from now() - x.publish_at) / 86400)::int,
               'foto', coalesce((select m.url from media m where m.owner_kind = 'post' and m.owner_id = x.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1),
-                               (select i.photos[1] from items i where i.id = x.item_id and i.removed_at is null),
+                               (select ${FOTO_ITEM("i")} from items i where i.id = x.item_id),
                                (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)))
               order by x.publish_at desc, x.id desc) as avisos
        from x join businesses b on b.id = x.business_id
@@ -124,7 +125,7 @@ export async function historiasDeNegocios(ids: string[]): Promise<Map<string, Hi
               'ev', case when x.link_kind = 'event' then (select '/eventos/' || e.slug from events e where e.id = x.event_id) end,
               'quedan', greatest(1, ceil(extract(epoch from least(x.publish_at + interval '24 hours', coalesce(x.ends_at, 'infinity'::timestamptz)) - now()) / 3600))::int,
               'foto', coalesce((select m.url from media m where m.owner_kind = 'post' and m.owner_id = x.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1),
-                               (select i.photos[1] from items i where i.id = x.item_id and i.removed_at is null),
+                               (select ${FOTO_ITEM("i")} from items i where i.id = x.item_id),
                                (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)))
               order by x.publish_at desc, x.id desc) as avisos
        from x join businesses b on b.id = x.business_id

@@ -5,7 +5,7 @@ import { Fallos } from "./barrido-uno";
 import { encolarBorde, purgarBordeYa } from "./borde";
 import { db } from "./db";
 import { candadoCopia, llaveRevision, sirveLoPublico, volverEnUso } from "./fotos-revision-copia";
-import { clavesVariantes, leerSiHay } from "./fotos-variantes";
+import { anchoDeMaestra, clavesVariantes, leerSiHay } from "./fotos-variantes";
 import { borrarObjeto, guardarObjeto, infoObjeto, leerObjeto, mediosListos } from "./medios";
 import { candadoRetencion } from "./retencion-legal";
 
@@ -13,8 +13,10 @@ import { candadoRetencion } from "./retencion-legal";
    archivo_en_uso); aquí se hace lo que ella no puede:
    - conciliar(clave): «sobra» → su copia privada (privado/rev/<uuid>.jpg, la llave de siempre, SIN escribir rev_llave: nadie la rechazó) comprobada por tamaño
      y ETag, y recién entonces salen las variantes y la maestra, también del borde de Cloudflare. «en_uso» y no está → volverEnUso (prepararVuelta), con todos sus bloqueos:
-     lo rechazado, retenido u oculto por la revisión no vuelve por aquí.
-   - barrerArchivos: la cola archivos_por_conciliar (por dueño, por tandas, con su cursor; las vueltas primero).
+     lo rechazado, retenido u oculto por la revisión no vuelve por aquí. Las variantes son las de todos los anchos posibles: con el ancho sin anotar se lee de la
+     foto (anchoDeMaestra), y la clave por la que preguntó el barrido (`vista`) sale siempre. Sin maestra ni copia, lo que quede son variantes sin su
+     original: salen, queda anotado en la auditoría (foto.sin_original) y la fila se cierra.
+   - barrerArchivos: la cola archivos_por_conciliar (por dueño, por tandas, con su cursor; lo que sale va antes que lo que vuelve).
    - leerMovida: los bytes de una foto que ya no está en n/, para quien los necesita (conservar lo retenido, pasarla a su destino privado).
    - permisoArchivo: quién la sigue viendo cuando no es pública (la ruta /api/medios/fuera/…).
    Candados, en este orden: retención → filas (sin esperar) → copia (el de lib/fotos-revision-copia.ts). Si algo cambia a la vez, el disparador de quien
@@ -28,8 +30,8 @@ export type Conciliada = "sale" | "ya_fuera" | "vuelve" | "en_su_sitio" | "no_vu
 type Fila = { id: string; url: string; status: string; rev_llave: string | null; purgada: boolean; w: number | null; var_widths: number[] | null };
 const misma = (a: { bytes: number; etag: string | null } | null, b: { bytes: number; etag: string | null } | null) => !!a && !!b && a.bytes > 0 && a.bytes === b.bytes && !!a.etag && a.etag === b.etag;
 
-export async function conciliar(clave: string): Promise<Conciliada> {
-  const uuid = DE_CLAVE.exec(clave)?.[1];
+export async function conciliar(clave: string, vista?: string): Promise<Conciliada> {
+  const uuid = DE_CLAVE.exec(clave)?.[1], suya = vista !== undefined && NOMBRE_PUBLICO.exec(vista.replace(/^n\//, ""))?.[1] === uuid ? [vista] : [];
   if (!uuid || !mediosListos()) return "no_tocar";
   const url = `/medios/${clave}`;
   return txAcceso(S, async (c) => {
@@ -55,17 +57,23 @@ export async function conciliar(clave: string): Promise<Conciliada> {
       return "vuelve";
     }
     if (uso !== "sobra") return "no_tocar";
-    const copia = llaveRevision(uuid), vars = [...new Set(vivas.flatMap((r) => clavesVariantes(clave, r.w, r.var_widths)))];
+    const copia = llaveRevision(uuid);
     const m = await infoObjeto(clave);
     let k = await infoObjeto(copia);
     if (m?.bytes && !misma(m, k)) { await guardarObjeto(llaveRevision(uuid), await leerObjeto(clave), "image/jpeg"); k = await infoObjeto(copia); }
-    // Nada sale sin su copia privada entera.
-    if (m ? !misma(m, k) : !k?.bytes) return "sin_copia";
+    // Nada sale sin su copia privada entera. Sin original en ningún lado (m y k nulos), solo quedan variantes: no hay qué copiar.
+    if (m ? !misma(m, k) : k !== null && !k.bytes) return "sin_copia";
+    const ancho = vivas.some((r) => r.w == null) ? await anchoDeMaestra(m ? clave : copia) : null;
+    const vars = [...new Set([...vivas.flatMap((r) => clavesVariantes(clave, r.w ?? ancho, r.var_widths)), ...suya.filter((x) => x !== clave)])];
     if (!m) { const quedan = await Promise.all(vars.map((v) => infoObjeto(v))); if (!quedan.some(Boolean)) return "ya_fuera"; }
     const borde = await encolarBorde([clave, ...vars], "ocultar");
     for (const v of vars) await borrarObjeto(v);
     await borrarObjeto(clave);
     purgarBordeYa(borde);
+    if (!m && !k) {
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after) values ('system', null, 'foto.sin_original', 'media', $1, $2::jsonb)`, [uuid, JSON.stringify({ variantes: vars.length })]);
+      return "ya_fuera";
+    }
     return "sale";
   });
 }
@@ -85,10 +93,10 @@ export async function barrerArchivos(o: { presupuestoMs?: number; tanda?: number
   if (!mediosListos()) return out;
   const t0 = Date.now(), tope = o.presupuestoMs ?? PRESUPUESTO_MS, tanda = o.tanda ?? TANDA, B = new Fallos("archivos");
   while (Date.now() - t0 < tope) {
-    // Tomada por 5 minutos: si el proceso se corta, otra vuelta la sigue desde su cursor. Las vueltas primero.
+    // Tomada por 5 minutos: si el proceso se corta, otra vuelta la sigue desde su cursor. Lo que sale, primero.
     const t = (await qAcceso<Tomada>(S,
       `update archivos_por_conciliar set proxima = now() + interval '5 minutes' where id = (
-         select q.id from archivos_por_conciliar q where q.estado = 'pendiente' and q.proxima <= now() order by q.sentido desc, q.proxima, q.id limit 1 for update skip locked)
+         select q.id from archivos_por_conciliar q where q.estado = 'pendiente' and q.proxima <= now() order by q.sentido, q.proxima, q.id limit 1 for update skip locked)
        returning id::text, tipo, dueno, cursor, gen`)).rows[0];
     if (!t) break;
     const L = (await qAcceso<{ clave: string }>(S, `select clave from archivos_del_dueno($1, $2, $3, $4::int)`, [t.tipo, t.dueno, t.cursor, tanda])).rows.map((x) => x.clave);
@@ -103,15 +111,13 @@ export async function barrerArchivos(o: { presupuestoMs?: number; tanda?: number
     }
     out.vistos += vistos; out.fallidos += fallos;
     const acabo = vistos === L.length && L.length < tanda;
-    // Con un fallo en la pasada, empieza otra más tarde (cada vez más espaciada, hasta una hora). `gen`: si se volvió a pedir mientras tanto, manda lo nuevo.
+    // Con un fallo en la pasada, empieza otra más tarde (cada vez más espaciada, hasta una hora). `gen`: si se volvió a pedir mientras tanto, manda lo nuevo (su fila ya quedó pendiente, desde el principio y a su hora).
     await qAcceso(S,
       `update archivos_por_conciliar set vistos = vistos + $3::int, fallos = case when $5 then 0 else fallos + $4::int end, cursor = case when $5 then null else $6 end,
               intentos = case when $5 and fallos + $4::int > 0 then intentos + 1 else intentos end,
               estado = case when $5 and fallos + $4::int = 0 then 'hecha' else 'pendiente' end, hecha_at = case when $5 and fallos + $4::int = 0 then now() end,
               proxima = case when $5 and fallos + $4::int > 0 then now() + least(60, power(2, least(intentos, 6))::int) * interval '1 minute' else now() end
         where id = $1::bigint and gen = $2::int and estado = 'pendiente'`, [t.id, t.gen, vistos, fallos, acabo, ultima]);
-    // Se volvió a pedir mientras se recorría: lista ya para la próxima toma.
-    await qAcceso(S, `update archivos_por_conciliar set proxima = now() where id = $1::bigint and gen <> $2::int and estado = 'pendiente' and proxima > now()`, [t.id, t.gen]);
     out.filas++;
   }
   B.fin();

@@ -1,4 +1,5 @@
 import { notaLinea } from "./nota-linea";
+import { FOTO_NEG } from "./foto-se-ve";
 import { VE_LA_CASA_MESA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, diasEspecialesVarios, horasDelDia, type DiasEsp } from "./dias-especiales";
@@ -278,7 +279,7 @@ export async function rsvHold(userId: string, holdId: string): Promise<RsvHold |
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return null;
   const h = (await db().query<{ business_id: string; name: string; url: string | null; ymd: string; hoy: string; hm: string; party: number; area: string; seg: number; min: number; editar: string | null; edconf: boolean | null;
     first_name: string | null; last_name: string | null; phone: string }>(
-    `select h.business_id, b.name, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url,
+    `select h.business_id, b.name, ${FOTO_NEG("b")} as url,
             (h.starts_at at time zone ci.timezone)::date::text as ymd, (now() at time zone ci.timezone)::date::text as hoy, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm,
             h.party_size as party, h.area, greatest(0, floor(extract(epoch from h.expires_at - now())))::int as seg, greatest(1, round(extract(epoch from h.expires_at - h.created_at) / 60))::int as min,
             (select o.number from operations o where o.id = h.edit_of and o.status in ('pending', 'confirmed')) as editar,

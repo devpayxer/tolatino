@@ -1,5 +1,6 @@
 import "server-only";
 import { valor } from "./config";
+import { FOTO_NEG } from "./foto-se-ve";
 import { avisar, avisarNegocio } from "./avisos";
 import { corto, enComunidad } from "./comunidad";
 import { revisarTexto } from "./comunidad-filtro";
@@ -18,7 +19,7 @@ import type { CuponNegocio, CuponVecino, CuponesPanel, MiCanje } from "./monedas
 type Bi = { es: string; en: string };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)`;
+const FOTO = FOTO_NEG("b");
 export const POR_PAGINA_CUPONES = 20;
 const MES = (tz: string) => `date_trunc('month', now() at time zone ${tz}) at time zone ${tz}`;
 

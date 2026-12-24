@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_ITEM } from "./foto-se-ve";
 import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { textoParteFuera } from "./partes-vivas";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
@@ -776,7 +777,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   // Un pedido viejo o de la semilla puede no tener hora de listo o de respuesta (null en la base): la pantalla no se cae, muestra sin hora.
   const horaO = (x: string | null) => (x ? hora(hm2m(x)) : null);
   const ls = await db().query<{ q: number; name: Bi; options: { g: Bi; o: Bi }[]; instructions: string | null; total: number; img: string | null; tax: number }>(
-    `select l.qty as q, l.name, l.options, l.instructions, l.line_total_cents as total, (select i.photos[1] from items i where i.id = l.item_id) as img, tasa_de_linea(l)::float as tax
+    `select l.qty as q, l.name, l.options, l.instructions, l.line_total_cents as total, (select ${FOTO_ITEM("i")} from items i where i.id = l.item_id) as img, tasa_de_linea(l)::float as tax
        from operation_lines l where l.operation_id = $1 order by l.id`, [o.id]);
   const taxes = [...new Set(ls.rows.filter((l) => l.tax > 0).map((l) => l.tax))];
   // A qué hora pasó cada etapa (línea de tiempo del pedido).

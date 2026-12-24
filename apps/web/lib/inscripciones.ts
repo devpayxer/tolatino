@@ -1,5 +1,6 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_NEG } from "./foto-se-ve";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -810,7 +811,7 @@ export async function inscVista(userId: string, numero: string): Promise<InscVis
 }
 async function vista(o: Op, cliente: boolean): Promise<InscVista> {
   const x = (await db().query<{ foto: string | null; phone: string | null; address: string | null; alConfirmar: boolean; vence: string | null; cxr: string | null; mn: string | null; resena: boolean }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
+    `select ${FOTO_NEG("b")} as foto, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn,
             exists (select 1 from reviews r where r.operation_id = o.id) as resena
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id])).rows[0]!;

@@ -5,7 +5,8 @@
 -- (2) archivo_en_uso(clave de n/) → 'en_uso' | 'sobra' | 'no_tocar'. Cuentan todas las filas de media con esa dirección y las columnas que la guardan como
 --     texto. 'no_tocar': sin fila viva, recién subida y todavía sin sitio, retenida (S-47), en la purga, u oculta por la revisión (su camino es otro).
 -- (3) archivos_por_conciliar: la cola, por dueño (tipo e id) y no por archivo: un negocio entero es UNA fila y el barrido la recorre por tandas con su
---     cursor (apps/web/lib/archivo-publico.ts, tarea «archivos»). Las vueltas van primero. Nada se borra (estados).
+--     cursor (apps/web/lib/archivo-publico.ts, tarea «archivos»). Cada dueño tiene UNA fila, que se vuelve a
+--     abrir (gen sube). Lo que sale va antes que lo que vuelve. Nada se borra (estados).
 -- (4) Los disparadores que la llenan: por fila y con «when (viejo is distinct from nuevo)» solo en las columnas que deciden si se ve o qué foto se usa. Una
 --     escritura corriente no los dispara (PostgreSQL no admite tablas de transición con columnas, y «when» se mira sin llamar a la función).
 -- compatible: tabla, funciones y disparadores nuevos; la app anterior no los usa y su cola espera.
@@ -100,8 +101,8 @@ create table if not exists archivos_por_conciliar (
   hecha_at   timestamptz,
   check ((estado = 'hecha') = (hecha_at is not null))
 );
-create unique index if not exists archivos_por_conciliar_uq on archivos_por_conciliar (tipo, dueno) where estado = 'pendiente';
-create index if not exists archivos_por_conciliar_cola_idx on archivos_por_conciliar (sentido desc, proxima, id) where estado = 'pendiente';
+create unique index if not exists archivos_por_conciliar_uq on archivos_por_conciliar (tipo, dueno);
+create index if not exists archivos_por_conciliar_cola_idx on archivos_por_conciliar (sentido, proxima, id) where estado = 'pendiente';
 create or replace function archivos_por_conciliar_sin_borrar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   raise exception 'archivos_por_conciliar no se borra (estados)';
@@ -154,12 +155,15 @@ begin
   -- Un artículo, una persona o una cuenta sin fotos nuestras no encola nada.
   if tg_table_name in ('items', 'business_members', 'users') and not exists (select 1 from unnest(nuevas || viejas) x where x like '/medios/n/%') then return null; end if;
   -- Deshacer lo que uno acaba de borrar es cosa de segundos: una publicación sale un minuto después. La foto que dejó de estar puesta va por su cuenta.
+  -- Siempre en el mismo orden (tipo, dueno): dos que piden las mismas filas a la vez se esperan, no se cruzan.
   insert into archivos_por_conciliar (tipo, dueno, sentido, proxima)
-    select tipo_, new.id::text, case when ve then 'vuelve' else 'sale' end, now() + case when tipo_ = 'com_post' and not ve then interval '1 minute' else interval '0' end
+    select z.tipo, z.dueno, z.sentido, z.proxima from (
+    select tipo_ as tipo, new.id::text as dueno, case when ve then 'vuelve' else 'sale' end as sentido, now() + case when tipo_ = 'com_post' and not ve then interval '1 minute' else interval '0' end as proxima
     union all
-    select 'foto', f, 'sale', now() from (select distinct substring(x from '^/medios/n/([0-9a-f-]{36})[.]jpg$') as f from unnest(viejas) x where not (x = any (array_remove(nuevas, null)))) y where f is not null
-  on conflict (tipo, dueno) where estado = 'pendiente'
-  do update set sentido = excluded.sentido, cursor = null, vistos = 0, fallos = 0, intentos = 0, proxima = excluded.proxima, gen = archivos_por_conciliar.gen + 1;
+    select 'foto', f, 'sale', now() from (select distinct substring(x from '^/medios/n/([0-9a-f-]{36})[.]jpg$') as f from unnest(viejas) x where not (x = any (array_remove(nuevas, null)))) y where f is not null) z
+    order by z.tipo, z.dueno
+  on conflict (tipo, dueno)
+  do update set estado = 'pendiente', hecha_at = null, sentido = excluded.sentido, cursor = null, vistos = 0, fallos = 0, intentos = 0, proxima = excluded.proxima, gen = archivos_por_conciliar.gen + 1;
   return null;
 end $$;
 
@@ -194,6 +198,7 @@ drop trigger if exists archivo_al_cambiar_i on media;
 create trigger archivo_al_cambiar_i after insert on media for each row when (new.url like '/medios/n/%' and strpos(new.url, new.id::text) = 0) execute function archivo_al_cambiar('foto');
 
 revoke execute on function archivo_negocio_se_ve(text), archivo_se_ve(text, text), archivo_en_uso(text), archivos_del_dueno(text, text, text, int), archivo_al_cambiar(), archivos_por_conciliar_sin_borrar() from public;
-grant execute on function archivo_en_uso(text), archivos_del_dueno(text, text, text, int) to tolatino_app;
+-- La app pregunta «¿se ve?» al leer una foto (lib/foto-se-ve.ts): la misma condición que decide dónde está su archivo.
+grant execute on function archivo_negocio_se_ve(text), archivo_se_ve(text, text), archivo_en_uso(text), archivos_del_dueno(text, text, text, int) to tolatino_app;
 select tolatino_privilegios();
 commit;
