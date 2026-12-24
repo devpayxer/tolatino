@@ -2509,6 +2509,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · INESTABLE, causa desconocida · a2-ui-panel en iPhone SE con WebKit (24 dic). Dueño: Arreglos, con el CI (aquí no hay WebKit). En 51476341837 falló «y vuelve a sonar»
       (con arreglo ya hecho); en 51569437108, dos veces, «Sin conexión en vivo… cada 15 segundos y no suena». En Chromium a ese ancho y en iPad pasa. Si vuelve a fallar, la prueba dice qué
       enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
+- [ ] **→ 9k** · Causa desconocida · c6-dieta-ui en iPad con WebKit (24 dic, 51569437108, dos veces): en la vista de computadora, «ALERGIAS Y DIETA» no llega a estar viva en 15 s. En la de
+      teléfono de esa misma corrida pasa, y en Chromium a 1194 de ancho está viva enseguida. Dueño: Comida 2, con el CI.
 - [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
       `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
       `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
