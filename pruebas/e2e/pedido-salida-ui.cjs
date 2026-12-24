@@ -68,13 +68,13 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     ok(await vis(ct, 'ERA PARA ENTREGAR EN').isVisible() && !await ct.getByText('ENTREGA', { exact: true }).locator('visible=true').count(), 'delivery rechazado: la dirección se lee en pasado');
     // Un pedido para recoger que no se dio no manda a nadie al local: ni la dirección ni la nota de la caja.
     await q(`update delivery_settings set pickup_note = 'Pide en la caja' where business_id = $1`, [B]).catch(() => undefined);
-    { const x = await pide(), lee = async (p) => { await p.goto(`${U}/pedido/${x}`); await vis(p, `#${x}`).waitFor(); await p.waitForTimeout(500); return p.locator('main').innerText().catch(() => p.locator('body').innerText()); };
+    { const x = await pide(), lee = async (p, num = x) => { await p.goto(`${U}/pedido/${num}`); await vis(p, `#${num}`).waitFor(); await p.waitForTimeout(500); return p.locator('main').innerText().catch(() => p.locator('body').innerText()); };
       ok(/RECOGES EN[\s\S]*1 W Broad St/.test(await lee(ct)), 'mientras sigue, dice dónde se recoge');
       for (const e of ['declined', 'expired', 'cancelled']) { await mueve(x, `update operations set status = $2 where number = $1`, [e]);
         for (const [p, nom] of [[ct, 'tel'], [cc, 'comp']]) { const t = await lee(p); ok(!/RECOGES EN|PICK UP AT|1 W Broad St|Pide en la caja/.test(t), `recoger ${e} (${nom}): no manda al local`, t.slice(0, 400)); await foto(p, `3b-${e}-${nom}`); } }
       // En efectivo y ya entregado: no sigue diciendo que pague.
-      const y = await pide(); await q(`delete from payments where operation_id = (select id from operations where number = $1)`, [y]).catch(() => undefined); await mueve(y, `delete from payments where operation_id = (select id from operations where number = $1) and $2::int = 1`, [1]);
-      await mueve(y, `update operations set status = 'done', stage = 'picked_up', pay_mode = $2 where number = $1`, ['local']); const t = await lee(ct); ok(/EN EL LOCAL · \$/.test(t) && !/PAGAS \$/.test(t), 'entregado y en efectivo: ya no dice «PAGAS»', t.slice(0, 400)); }
+      const y = await pide(); await mueve(y, `delete from payments where operation_id = (select id from operations where number = $1) and $2::int = 1`, [1]);
+      await mueve(y, `update operations set status = 'done', stage = 'picked_up', pay_mode = $2 where number = $1`, ['local']); const t = await lee(ct, y); ok(/EN EL LOCAL · \$/.test(t) && !/PAGAS \$/.test(t), 'entregado y en efectivo: ya no dice «PAGAS»', t.slice(0, 400)); }
     // El foco de un campo del panel: un solo marco, alrededor de la caja (el «$» y el número).
     for (const [p, nom, lang] of [[nt, 'tel', 'es'], [nc, 'comp', 'en']]) { await p.goto(`${U}/panel/${B}/vendes/menu?det=item:${it}`); const c = p.getByLabel(lang === 'es' ? /^PRECIO/ : /^PRICE/).locator('visible=true').first(); await c.waitFor(); await p.waitForTimeout(800); await c.focus(); await p.keyboard.press('End');
       const m = await c.evaluate((e) => { const g = (x) => getComputedStyle(x), y = e.closest('[data-foco-marco]'); return { dentro: g(e).outlineStyle, caja: y && `${g(y).outlineStyle} ${g(y).outlineWidth}` }; });
