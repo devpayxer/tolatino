@@ -4,6 +4,7 @@
    ven aquí: se cambian en Alcohol, con dos personas. Comparado (regla 4): Thumbtack y Angi (requisito de licencia por oficio y por estado) y el catálogo de requisitos de Google
    Local Services (por categoría y zona, con los que faltan a la vista). Diseño: los bloques del Panel (PanelBloques), como Catálogo › Alcohol. */
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { ClasePermiso, GrupoPermiso, PermisosAdmin, ReglaPermiso } from "@/lib/admin-permisos";
 import { ESTADOS, estadoDeKind, estadoNombre } from "@/lib/estados";
@@ -13,7 +14,7 @@ import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 
 export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d: PermisosAdmin; desk: boolean; setConf: (c: Confirmar) => void; setToast: (t: string) => void; historial: ReactNode }) {
-  const { E2 } = useE2(), en = E2("", "x") === "x", bi = (x: { es: string; en: string }) => (en ? x.en || x.es : x.es), est = (k: string) => bi(estadoNombre(k));
+  const router = useRouter(), { E2 } = useE2(), en = E2("", "x") === "x", bi = (x: { es: string; en: string }) => (en ? x.en || x.es : x.es), est = (k: string) => bi(estadoNombre(k));
   const [nueva, setNueva] = useState<{ clase: string; scope: string; kind: string; q: string } | null>(null);
   const dia = (iso: string) => new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
   const cond = !d.encender ? () => setToast(E2("Solo un Admin cambia las reglas de permisos.", "Only an Admin changes permit rules.")) : null;
@@ -65,6 +66,7 @@ export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d:
   return (
     <>
       <PanelBloques bloques={[{ type: "note", tone: "ink", icon: "law", t: E2("Un servicio que pide permiso solo sale del negocio que lo tiene verificado y vigente en su estado. Sin regla para un estado, allí no se puede comprobar y queda apagado: no se adivina.", "A service that needs a permit only shows for a business that has it verified and current in its state. Without a rule for a state, it can’t be checked there and stays off: we don’t guess.") },
+        ...(d.cambios.length ? [{ type: "group", k: E2("CAMBIARON DE TIPO · POR REVISAR", "CHANGED TYPE · TO REVIEW") }, { type: "rows", items: d.cambios.map((x): Fila => ({ key: x.id, icon: "truck", t: `${x.negocio} · ${bi(x.servicio)}`, s: E2(`Antes pedía ${x.faltan.map((y) => y.es).join(" · ")}. Sigue sin mostrarse hasta que lo revises o tenga ese permiso.`, `It used to need ${x.faltan.map((y) => y.en).join(" · ")}. It stays hidden until you review it or it has that permit.`), onClick: () => router.push(`/admin/negocios/${x.biz}?tab=vende`) })) }] as Bloque[] : []),
         ...d.clases.flatMap(bloques), { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {historial}
     </>);

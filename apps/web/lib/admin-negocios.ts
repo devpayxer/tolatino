@@ -15,6 +15,7 @@ import { db } from "./db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
 import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
+import { permisoNombre } from "./permisos-negocio";
 import { telefonoBonito } from "./panel";
 import { esSuNegocio } from "./su-persona";
 import { opcionesEspecialidades } from "./admin-especialidades";
@@ -198,10 +199,11 @@ export async function negocio360(s: Staff, id: string) {
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as c30`, [id]),
     licenciasTodas(id),
     // Menú (Comida): los platos con su estado, para ocultar uno con motivo (el dueño lo ve en su panel).
-    db().query<{ id: string; name: string; sec: string | null; cents: number; hidden: boolean; reason: string | null; module: string; dur: number | null; extra: boolean; own: boolean; k: string | null; a: Record<string, unknown>; sk: string | null; edad: number; tienda: boolean; tallas: string | null }>(
+    db().query<{ id: string; name: string; sec: string | null; cents: number; hidden: boolean; reason: string | null; module: string; dur: number | null; extra: boolean; own: boolean; k: string | null; a: Record<string, unknown>; sk: string | null; edad: number; tienda: boolean; tallas: string | null; porTipo: string[] | null }>(
       `select i.id::text, i.name->>'es' as name, s.name->>'es' as sec, i.price_cents as cents, i.status = 'hidden' as hidden, i.hidden_reason as reason, i.module,
               i.duration_min as dur, i.is_extra as extra, i.sell as own, i.svc_kind as k, i.svc_attrs as a, i.shop_kind as sk, i.age_min as edad, i.in_store_only as tienda,
-              (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas
+              (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas,
+              case when i.kinds_before <> '{}' and viaje_por_revisar(i.id) then array(select k from viaje_clases_antes(i.id) k where k not in (select viaje_clases_hoy(i.id)) order by k) end as "porTipo"
          from items i left join item_sections s on s.id = i.section_id where i.business_id = $1 and i.module in ('menu', 'svc', 'shop') and i.removed_at is null order by i.module, s.sort, i.sort, i.id`, [id]),
     // Pedidos en línea de este mes (mes de la ciudad): los que cuentan para el techo Free y todos.
     db().query<{ off: Record<string, { reason: string; at: string }>; mes: number; free: number; cap: number | null; rmes: number; rpend: number; rsv: boolean }>(
@@ -225,7 +227,7 @@ export async function negocio360(s: Staff, id: string) {
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
     fotos: fotos.rows, horas: dias, equipo: equipo.rows.map((m) => ({ ...m, phone: telefonoBonito(m.phone) })), notas: notas.rows, historial: historial.rows,
     casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
-    menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
+    menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto').map((x) => ({ ...x, porTipo: x.porTipo?.map(permisoNombre) ?? null })), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
@@ -282,7 +284,7 @@ export async function negocio360(s: Staff, id: string) {
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio (su persona es la dueña o es de su equipo con algo del panel): sin
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
-    puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },
+    puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar"), permisos: s.puede("neg", "editar") && s.puede("cat", "encender") },
     suyo,
     // A6 · Especialidades (subcategorías): la lista ordenada, las que se pueden elegir y qué trae cada una (perfil y servicios del negocio ligados).
     esp: await opcionesEspecialidades(b.id, b.cat_id),

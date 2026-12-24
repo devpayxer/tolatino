@@ -46,13 +46,15 @@ export const sinPermiso = (p: PermisoViaje, negocio: string): Bi => p === "llama
 
 /* Para el dueño: lo que le falta a su servicio, en claro (null = nada). Un servicio sin regla para su ruta no se vende. */
 export async function faltaPermiso(c: Q, item: string): Promise<{ p: PermisoViaje; msg: Bi } | null> {
-  const r = (await c.query<{ p: PermisoViaje; faltan: string[]; st: string | null }>(
-    `select viaje_permiso(i.id) as p, array(select k from viaje_clases(i.id) k where not permiso_vigente(i.business_id, k) order by k) as faltan, i.svc_attrs->>'st' as st from items i where i.id = $1::bigint`, [item])).rows[0];
+  const r = (await c.query<{ p: PermisoViaje; faltan: string[]; st: string | null; revisar: boolean }>(
+    `select viaje_permiso(i.id) as p, array(select k from viaje_clases(i.id) k where not permiso_vigente(i.business_id, k) order by k) as faltan, i.svc_attrs->>'st' as st, viaje_por_revisar(i.id) as revisar from items i where i.id = $1::bigint`, [item])).rows[0];
   if (!r || r.p === "ok") return null;
   if (!r.st) return { p: r.p, msg: { es: "Marca a dónde va: en tu estado, a otro estado o a otro país.", en: "Mark where it goes: within your state, to another state or to another country." } };
   if (r.faltan.includes("sin_regla")) return { p: "no", msg: { es: "Este servicio todavía no se puede vender en esa ruta.", en: "This service can’t be sold on that route yet." } };
   if (r.p === "llama") return { p: r.p, msg: { es: "Este servicio se muestra en tu página y se pide llamando.", en: "This service shows on your page and is requested by phone." } };
   const n = r.faltan.filter((k) => k !== "por_telefono").map(permisoNombre), es = n.map((x) => x.es).join(" · "), en = n.map((x) => x.en).join(" · ");
+  // Seguridad · S-56 · Cambió de tipo y el de ahora pide menos: vale cuando el equipo lo revisa.
+  if (r.revisar && r.p === "no") return { p: "no", msg: { es: `Este servicio cambió de tipo y antes pedía: ${es || "un permiso"}. Escríbenos desde Ayuda y lo revisamos, o sube esa licencia en Tus licencias. Mientras tanto, guárdalo sin mostrar.`, en: `This service changed type and used to need: ${en || "a permit"}. Write to us from Help and we’ll review it, or add that license in Your licenses. Until then, save it hidden.` } };
   return { p: r.p, msg: r.p === "review" ? { es: `En revisión: ${es}. Mientras tanto se reserva llamando.`, en: `Under review: ${en}. Until then it is booked by phone.` }
     : { es: `Para venderlo hace falta: ${es || "tu licencia"}. Súbela en Tus licencias; mientras tanto, guárdalo sin mostrar.`, en: `To sell it you need: ${en || "your license"}. Add it in Your licenses; until then, save it hidden.` } };
 }

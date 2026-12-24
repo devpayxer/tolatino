@@ -17,7 +17,7 @@ export function permisoDelViaje({ readFileSync, readdirSync, existsSync, falla, 
   const antes = (t, a, b) => t.includes(a) && t.includes(b) && t.indexOf(a) < t.indexOf(b);
 
   // (1) La base.
-  const vc = u(ultimaFn("viaje_clases")), vp = u(ultimaFn("viaje_permiso"));
+  const vc = u(ultimaFn("viaje_clases_hoy")), vp = u(ultimaFn("viaje_permiso"));
   if (!vc.includes("s.category_id = 'NEG-TRANS' where i.sub = any (i.subs))")) no(M, "viaje_clases: la subcategoría del servicio cuenta solo si es una de las del negocio");
   if ((vc.match(/not exists \(select 1 from propia\)/g) ?? []).length !== 3 || !vc.includes("union select t.kind_override from i join trans_settings t")) no(M, "viaje_clases: sin subcategoría propia se piden las de todas las del negocio y su tipo forzado");
   if (!vc.includes("when i.dest is null or 'ZZ' in (i.orig, i.dest) then case when i.form = 'caja' then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end when i.dest = 'XX' then array['fuera'] when i.dest = i.orig then array['dentro'] else array['entre'] end")) no(M, "viaje_clases: sin destino se piden todos los alcances, y otro estado es otro alcance");
@@ -29,9 +29,22 @@ export function permisoDelViaje({ readFileSync, readdirSync, existsSync, falla, 
   const sql = readdirSync(DM).filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`${DM}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
   if (!/revoke insert, update, delete on transport_permits from tolatino_app;/.test(sql) || /grant [^;]*(?:insert|update|delete)[^;]* on (?:table )?transport_permits/i.test(sql)) no(M, "transport_permits: la app solo la lee");
 
+  // (6) S-56 · Cambiar de tipo no quita un permiso ya exigido: los disparadores lo anotan, viaje_clases pide los de hoy y los de antes, y solo el equipo lo da por revisado.
+  const M6 = `${DM}/0880_transporte_tipos_de_antes.sql`, va = u(ultimaFn("viaje_clases_antes"));
+  if (!u(ultimaFn("viaje_clases")).includes("select viaje_clases_hoy(p_item, p_from, p_to) union select viaje_clases_antes(p_item, p_from, p_to)")) no(M6, "viaje_clases: lo que pide el tipo de hoy y lo que pedían los de antes");
+  if (!va.includes("from i cross join lateral unnest(i.antes) t(kind) cross join alcances a") || !va.includes("where license_class is null or license_class not in ('ninguna', 'por_telefono')") || !va.includes("when i.dest is null or 'ZZ' in (i.orig, i.dest) then case when i.form = 'caja' then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end")) no(M6, "viaje_clases_antes: todos los tipos de antes, con la ruta de hoy");
+  for (const [f, x] of [["items_tipos_de_antes", "tipos_juntos(new.kinds_before, viaje_tipos(old.subcategory_id, b.subcategory_ids, t.kind_override))"], ["businesses_tipos_de_antes", "set kinds_before = tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, old.subcategory_ids,"], ["trans_settings_tipos_de_antes", "set kinds_before = tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, b.subcategory_ids, old.kind_override))"]])
+    if (!u(ultimaFn(f)).includes(x)) no(M6, `${f}: anota los tipos que tenía`);
+  for (const x of ["before update of subcategory_id on items for each row when (new.module = 'svc' and new.subcategory_id is distinct from old.subcategory_id) execute function items_tipos_de_antes()", "after update of subcategory_ids, category_id on businesses for each row when (old.category_id = 'NEG-TRANS' and (new.subcategory_ids is distinct from old.subcategory_ids or new.category_id is distinct from old.category_id)) execute function businesses_tipos_de_antes()",
+    "after update of kind_override on trans_settings for each row when (new.kind_override is distinct from old.kind_override) execute function trans_settings_tipos_de_antes()"]) if (!u(sql).includes(x)) no(M6, "cada cambio de tipo lo ve su disparador");
+  if ((sql.match(/drop trigger if exists (?:items|businesses|trans_settings)_tipos_de_antes/g) ?? []).length !== 3 || /disable trigger (?:items|businesses|trans_settings)_tipos_de_antes/.test(sql)) no(M6, "los disparadores del cambio de tipo no se quitan");
+  const AN = "apps/web/app/admin/acciones-negocios.ts", tr = fn(AN, "tipoServicioRevisado");
+  if (!antes(tr, 'return hacer(id, "editar", motivo, async', "update items set kinds_before = '{}'") || !antes(tr, 'if (!s.puede("cat", "encender")) return', "update items set kinds_before = '{}'") || !antes(tr, "if (!x.revisar) return", "update items set kinds_before = '{}'") || !tr.includes('action: "negocio.servicio.tipo_revisado"') || !tr.includes("reason: m });")) no(AN, "tipoServicioRevisado: cat:encender, un cambio de verdad, motivo y auditoría");
+
   // (2) y (4) Ningún archivo la escribe ni decide por el tipo.
   const ver = (d) => { for (const x of readdirSync(d, { withFileTypes: true })) { const p = `${d}/${x.name}`; if (x.isDirectory()) { if (x.name !== "node_modules" && x.name !== ".next") ver(p); } else if (/\.tsx?$/.test(x.name)) {
     const t = readFileSync(p, "utf8"); if (/\bLIC_TRANS\b/.test(t)) no(p, "la licencia de un viaje no se decide por el tipo del negocio (viaje_permiso)");
+    if (/\bkinds_before\s*=/.test(t) && (p !== "apps/web/app/admin/acciones-negocios.ts" || (t.match(/\bkinds_before\s*=/g) ?? []).length !== 1)) no(p, "los tipos de antes solo los borra tipoServicioRevisado");
     if (/(?:insert into|update|delete from) transport_permits\b/.test(t)) no(p, "la app no escribe transport_permits (cambia por migración)"); } } };
   ver("apps/web/lib"); ver("apps/web/app");
 

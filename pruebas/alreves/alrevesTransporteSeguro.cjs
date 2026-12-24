@@ -3,13 +3,14 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', PV = 'permisoDelViaje', DV = 'datosDelViaje';
+const M6 = 'packages/db/migrations/0880_transporte_tipos_de_antes.sql', AN = 'apps/web/app/admin/acciones-negocios.ts', RT = "then array['dentro', 'entre', 'fuera'] else array['dentro', 'entre'] end\n                       when i.dest = 'XX' then array['fuera'] when i.dest = i.orig then array['dentro'] else array['entre'] end) as reach from i),\n  pide as (\n    select p.license_class\n      from i cross join ";
 const M = 'packages/db/migrations/0870_transporte_permisos.sql', V = L + 'viajes.ts', E = L + 'envios.ts', T = L + 'trans-publico.ts', P = L + 'viaje-purga.ts', VP = L + 'viaje-permiso.ts', AS = 'apps/web/app/panel/acciones-servicios.ts', VI = 'apps/web/app/(app)/n/[id]/Viaje.tsx';
 // [guardián, archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
-  [PV, M, "where i.sub = any (i.subs))", "where true)", 'una subcategoría que no es del negocio decide', 'cuenta solo si es una de las del negocio'],
-  [PV, M, "    union select t.kind_override from i", "    union select '*' from i", 'el tipo forzado no suma', 'todas las del negocio y su tipo forzado'],
-  [PV, M, "else array['dentro', 'entre'] end", "else array['dentro'] end", 'sin destino, solo dentro del estado', 'sin destino se piden todos los alcances'],
-  [PV, M, "coalesce(license_class, 'sin_regla')", "license_class", 'una ruta sin regla se vende', 'sin fila no se vende'],
+  [PV, M6, "where i.sub = any (i.subs))", "where true)", 'una subcategoría que no es del negocio decide', 'cuenta solo si es una de las del negocio'],
+  [PV, M6, "    union select t.kind_override from i", "    union select '*' from i", 'el tipo forzado no suma', 'todas las del negocio y su tipo forzado'],
+  [PV, M6, RT + "tipos t", RT.replace("else array['dentro', 'entre'] end", "else array['dentro'] end") + "tipos t", 'sin destino, solo dentro del estado', 'sin destino se piden todos los alcances'],
+  [PV, M6, "coalesce(license_class, 'sin_regla') from pide where license_class is distinct", "license_class from pide where license_class is distinct", 'una ruta sin regla se vende', 'sin fila no se vende'],
   [PV, M, "permiso_vigente(i.biz, k.clase, p_at, i.dest)", "permiso_vigente(i.biz, k.clase, now(), i.dest)", 'la licencia de hoy y no la de la fecha', 'vigente en la fecha del viaje'],
   [PV, M, "where cat = 'NEG-TRANS') then 'no'", "where cat = 'NEG-TRANS') then 'ok'", 'fuera de la categoría pasa', "'ok' solo si no falta"],
   [PV, M, "revoke insert, update, delete on transport_permits from tolatino_app;", "", 'la app puede escribir las reglas', 'la app solo la lee'],
@@ -54,6 +55,18 @@ const casos = [
   [DV, L + 'barrido.ts', '["viajesPurga", async () => (await import("./viaje-purga")).purgarViajes()],', '', 'nadie la corre', 'el barrido corre viajesPurga'],
   [DV, V, 'to: s.to, run, pickup, sms:', 'to: s.to, run, ...(pickup ? { pickup } : {}), sms:', 'un viaje sin su marca', 'todo viaje nace con details.pickup'],
 ];
+casos.push(
+  [PV, M6, " union select viaje_clases_antes(p_item, p_from, p_to)", "", 'lo de antes deja de pedirse', 'lo que pide el tipo de hoy y lo que pedían los de antes'],
+  [PV, M6, "unnest(i.antes) t(kind)", "unnest(i.antes[1:1]) t(kind)", 'solo cuenta uno de los de antes', 'todos los tipos de antes'],
+  [PV, M6, "not in ('ninguna', 'por_telefono')", "in ('ninguna', 'por_telefono')", 'lo de antes no pide su permiso', 'todos los tipos de antes'],
+  [PV, M6, "viaje_tipos(old.subcategory_id, b.subcategory_ids", "viaje_tipos(new.subcategory_id, b.subcategory_ids", 'se anota el tipo nuevo del servicio', 'items_tipos_de_antes: anota'],
+  [PV, M6, "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, old.subcategory_ids,", "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, new.subcategory_ids,", 'se anotan las del negocio de ahora', 'businesses_tipos_de_antes: anota'],
+  [PV, M6, "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, b.subcategory_ids, old.kind_override))", "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, b.subcategory_ids, new.kind_override))", 'se anota el tipo forzado de ahora', 'trans_settings_tipos_de_antes: anota'],
+  [PV, M6, "after update of subcategory_ids, category_id on businesses", "after update of category_id on businesses", 'cambiar las subcategorías no se ve', 'cada cambio de tipo lo ve su disparador'],
+  [PV, 'packages/db/migrations/9999_alreves.sql', null, 'drop trigger if exists items_tipos_de_antes on items;\n', 'otra migración quita el disparador', 'los disparadores del cambio de tipo no se quitan'],
+  [PV, AN, 'if (!s.puede("cat", "encender")) return E2("Tu rol no decide qué permiso se pide."', 'if (false) return E2("Tu rol no decide qué permiso se pide."', 'lo da por revisado cualquiera del equipo', 'tipoServicioRevisado: cat:encender'],
+  [PV, L + 'alreves-tipo.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`update items set kinds_before = \'{}\'`);\n', 'otro archivo borra los tipos de antes', 'solo los borra tipoServicioRevisado'],
+);
 const correr = (G) => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };
 let bien = 0;
 for (const [G, f, a, b, que, msg] of casos) {

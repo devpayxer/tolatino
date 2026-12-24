@@ -69,6 +69,19 @@ const contiene = (p, t) => espera(async () => (await texto(p)).toLowerCase().inc
       await p.goto(B + `/panel/${CJ}/hoy?det=viaje:${num}`); await require('../lib/detalle.cjs').detalleOPagina(p).getByRole('button', { name: 'Another time' }).filter({ visible: true }).first().click(); ok(await contiene(p, 'WHAT TIME CAN YOU DO'), `${d}: «Otra hora» de una caja enseña las horas`);
       const h = sql(`select extract(month from d)::int || '/' || extract(day from d)::int from (select (now() at time zone 'America/New_York')::date + 2 as d) x`); ok((await texto(p)).includes(h), `${d}: en inglés la fecha es mes/día (${h})`); await foto(p, `viaje-${d}-en-8-otra-hora`, p.getByText('WHAT TIME CAN YOU DO').filter({ visible: true })); await p.context().close();
     } } finally { sql(`delete from operations where id = ${op}`); }
+    // S-56 · Un servicio que cambió de tipo: el equipo lo ve por revisar en Permisos por estado y en la ficha del negocio, y lo da por revisado con su motivo.
+    const TX = 'taxi-latino-hzl', antesTx = sql(`select subcategory_ids from businesses where id = '${TX}'`);
+    const esc = sql(`insert into items (business_id, module, name, price_cents, duration_min, svc_kind, svc_attrs, sell, status, subcategory_id) values ('${TX}', 'svc', '{"es":"Ruta de la escuela","en":"School route"}', 2000, 60, 'priv', '{"st":"PA"}', false, 'live', 'NEG-TRANS-08') returning id`).split('\n')[0];
+    try {
+      sql(`update businesses set subcategory_ids = subcategory_ids || '{NEG-TRANS-08}'::text[] where id = '${TX}'; update businesses set subcategory_ids = '${antesTx}' where id = '${TX}'`);
+      for (const [d, o] of [['tel', TEL], ['esc', ESC]]) for (const lang of d === 'tel' ? ['en', 'es'] : ['es']) {
+        const E = (a, b) => (lang === 'es' ? a : b), p = await nueva(o, lang); await entrar(p, '5705550199'); await p.context().addCookies([{ name: 'tl_lang', value: lang, url: B }]);
+        await p.goto(B + '/admin/catalogo?tab=perm'); ok(await contiene(p, E('CAMBIARON DE TIPO', 'CHANGED TYPE')) && await contiene(p, E('Ruta de la escuela', 'School route')), `${d}-${lang}: Permisos por estado enseña lo que está por revisar`); await cabe(p, `permisos ${d}`); await foto(p, `admin-${d}-${lang}-tipo-1-lista`);
+        await p.getByText(E('Ruta de la escuela', 'School route')).filter({ visible: true }).first().click(); await p.waitForURL(new RegExp(`/admin/negocios/${TX}\\?tab=vende`)); ok(await contiene(p, E('POR REVISAR', 'TO REVIEW')) && await contiene(p, E('Cambió de tipo: antes pedía', 'Changed type: it used to need')), `${d}-${lang}: y su ficha dice qué pedía antes`);
+        await cabe(p, `ficha ${d}`); const bot = p.getByRole('button', { name: E('Dar por revisado', 'Mark reviewed') }).filter({ visible: true }).last(); await foto(p, `admin-${d}-${lang}-tipo-2-ficha`, bot);
+        if (d === 'esc') { await bot.click(); await p.locator('textarea').filter({ visible: true }).first().fill('Motivo de la prueba'); await foto(p, 'admin-esc-es-tipo-3-hoja'); await p.getByRole('button', { name: /^(Confirmar|Guardar|Listo|Dar por revisado)$/ }).filter({ visible: true }).last().click(); ok(await espera(async () => sql(`select kinds_before from items where id = ${esc}`) === '{}'), 'con su motivo, queda revisado'); }
+        await p.context().close(); }
+    } finally { sql(`update businesses set subcategory_ids = '${antesTx}' where id = '${TX}'; delete from items where id = ${esc}; update items set kinds_before = '{}' where business_id = '${TX}'`); }
     ok(!err.length, `sin errores en las pantallas (${err.slice(0, 2).join(' | ')})`); console.log('VIAJES-PANTALLA en verde');
   } finally { await br.close().catch(() => {}); for (const x of JSON.parse(antes)) sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{sal}', '${JSON.stringify(x.sal)}') where id = ${x.id}`); }
 })().catch((e) => { console.error(e); process.exit(1); });

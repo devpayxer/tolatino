@@ -85,6 +85,28 @@ const ok = (c, m, d) => { if (!c) throw new Error(`ASSERT ${m}${d === undefined 
       await lic(TX, 'pa_puc'); const sinSt = await oculto(TX, 'priv', {}); ok(!(await pide(TX, sinSt, D2)).ok, 'sin decir a dónde va, se piden todas'); await lic(TX, 'fmcsa_mc'); ok(pasa(await pide(TX, sinSt, D2)), 'y con todas, pasa');
     });
 
+    console.log('2b · Lo que ya se pedía se sigue pidiendo hasta que el equipo revisa el cambio (S-56)');
+    const ESCO = 'NEG-TRANS-08', permisos = new Set(['editar', 'encender']), rastro = [];
+    const AN = cargarApp('apps/web/app/admin/acciones-negocios.ts', { ...st, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/su-persona.ts': { esSuNegocio: async () => false, esSuPersona: async () => false }, 'apps/web/lib/admin.ts': { staff: async () => ({ id: yo, role: 'admin', cities: [], puede: (_m, a) => permisos.has(a) }), auditar: async (_c, e) => { rastro.push(e); } } });
+    const clases = async (id) => (await v1(`select array(select k from viaje_clases($1::bigint) k order by k) as k`, [id])).k.join(','), porRev = async (id) => (await v1(`select viaje_por_revisar($1::bigint) as r`, [id])).r;
+    for (const [que, monta, cambia] of [
+      ['el negocio deja de ser escolar', (id) => q(`update items set subcategory_id = null where id = $1`, [id]).then(() => q(`update items set kinds_before = '{}' where id = $1`, [id])), () => q(`update businesses set subcategory_ids = '{NEG-TRANS-01}' where id = $1`, [TX])],
+      ['el servicio escolar, con su negocio fuera de lo escolar', async () => undefined, () => q(`update businesses set subcategory_ids = '{NEG-TRANS-01}' where id = $1`, [TX])],
+      ['el servicio elige su tipo', (id) => q(`update items set subcategory_id = null where id = $1`, [id]).then(() => q(`update items set kinds_before = '{}' where id = $1`, [id])), (id) => q(`update items set subcategory_id = 'NEG-TRANS-01' where id = $1`, [id])],
+      ['el equipo quita el tipo forzado', async (id) => { await q(`update businesses set subcategory_ids = '{NEG-TRANS-01}' where id = $1`, [TX]); await q(`insert into trans_settings (business_id, kind_override) values ($1, 'escolar') on conflict (business_id) do update set kind_override = 'escolar'`, [TX]); await q(`update items set subcategory_id = null, kinds_before = '{}' where id = $1`, [id]); await q(`update items set kinds_before = '{}' where id = $1`, [id]); }, () => q(`update trans_settings set kind_override = null where business_id = $1`, [TX])],
+      ['el negocio se va de la categoría y vuelve', async () => undefined, async () => { await q(`update businesses set category_id = 'NEG-HOGAR', subcategory_ids = '{}' where id = $1`, [TX]); await q(`update businesses set category_id = 'NEG-TRANS', subcategory_ids = '{NEG-TRANS-01}' where id = $1`, [TX]); }],
+    ]) await deshecho(async () => {
+      await sinLic(TX); await lic(TX, 'pa_puc'); await q(`update businesses set subcategory_ids = array['NEG-TRANS-01', $2] where id = $1`, [TX, ESCO]); const id = await oculto(TX, 'priv', { st: 'PA' }, { sub: ESCO }); await monta(id);
+      ok(/transporte_escolar/.test(await clases(id)) && !(await pide(TX, id, D2)).ok, `${que}: antes pide lo escolar`); await cambia(id);
+      ok(/transporte_escolar/.test(await clases(id)) && !(await pide(TX, id, D2)).ok && (await visto(TX, id)).s === 'no' && await porRev(id), 'y después también: ni se ve ni se reserva, y queda por revisar');
+      const m = await (await acc(TX)).servicioVisible(TX, id, true); ok(!m.ok || !(await v1(`select sell from items where id = $1`, [id])).sell, 'el dueño no lo pone a la vista', m); ok(/cambió de tipo/.test(JSON.stringify(await L('viaje-permiso').faltaPermiso(C, id))), 'y le dice qué hacer');
+      await deshecho(async () => { await lic(TX, 'act_menores'); ok(pasa(await pide(TX, id, D2)) && !(await porRev(id)), 'con el permiso de antes, pasa sin que nadie lo revise'); });
+      permisos.delete('encender'); ok(!(await AN.tipoServicioRevisado(TX, id, 'Prueba')).ok, 'el equipo sin cat:encender no lo da por revisado'); permisos.add('encender'); ok(!(await AN.tipoServicioRevisado(TX, id, ' ')).ok && !(await AN.tipoServicioRevisado(RP, id, 'Prueba')).ok && !rastro.length, 'ni sin motivo, ni desde otro negocio');
+      const r = await AN.tipoServicioRevisado(TX, id, 'Ya no lleva escolares'); ok(r.ok && (await clases(id)) === 'pasajeros_en_el_estado' && pasa(await pide(TX, id, D2)) && rastro.at(-1)?.action === 'negocio.servicio.tipo_revisado' && rastro.at(-1).reason === 'Ya no lleva escolares', 'revisado: pide lo de hoy, con su auditoría', r);
+      ok(!(await AN.tipoServicioRevisado(TX, id, 'Otra vez')).ok, 'y no se revisa dos veces'); rastro.length = 0;
+    });
+    await deshecho(async () => { const id = await oculto(TX, 'priv', { st: 'PA' }, { sub: 'NEG-TRANS-01' }), a = await clases(id); await q(`update businesses set subcategory_ids = subcategory_ids || '{NEG-TRANS-03}'::text[] where id = $1`, [TX]); ok((await clases(id)) === a && !(await porRev(id)), 'sumar otra especialidad no cambia nada ni pide revisión'); });
+
     console.log('3 · Vale en la fecha del viaje');
     const vence = (b, k, d) => q(`update licenses set expires_on = $3::date, status = 'valid', checked_at = clock_timestamp() where business_id = $1 and kind = $2`, [b, k, d]);
     await deshecho(async () => {
@@ -123,6 +145,7 @@ const ok = (c, m, d) => { if (!c) throw new Error(`ASSERT ${m}${d === undefined 
     await deshecho(async () => {
       await sinLic(MU); const it = (await v1(`select id::text from items where business_id = $1 and svc_kind = 'cotiza' order by items.id limit 1`, [MU])).id, vp = async (a = null) => (await v1(`select viaje_permiso($1, now(), null, $2) as p`, [it, a])).p;
       for (const s of ['NEG-TRANS-23', 'NEG-TRANS-25']) await deshecho(async () => { await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [MU, s]); await C.query(`set local session_replication_role = replica`); await q(`update items set subcategory_id = $2 where id = $1`, [it, s]); await C.query(`set local session_replication_role = origin`);
+        ok(await vp() === 'no', 'una mudanza que pasa a otro tipo sigue pidiendo lo suyo (S-56)'); await q(`update items set kinds_before = '{}' where id = $1`, [it]); // y uno que nació así:
         ok(await vp() === 'llama' && await vp('NJ') === 'llama', `un precio cerrado como ${s === 'NEG-TRANS-23' ? 'grúa' : 'renta'}: se ve y se pide llamando, nunca en la app`); });
     });
     await deshecho(async () => {

@@ -42,6 +42,8 @@ En **Lo que vendes › Servicios**, cada viaje, envío o mudanza dice **a qué e
 - El permiso tiene que estar vigente **el día del viaje**. Los días después de que vence no se ofrecen; lo ya confirmado sigue igual. Si una reserva espera tu respuesta y la licencia ya no vale para ese día, no se puede confirmar: renuévala o usa «No hay cupo».
 - **Grúa y renta con precio a pedido** se muestran en tu página y se piden llamando.
 
+**Si cambias de tipo de negocio o de especialidad,** cada servicio sigue pidiendo el permiso que ya pedía. Si el tipo nuevo pide menos, escríbenos desde Ayuda: el equipo lo revisa y, si ya no hace falta, lo quita. Mientras tanto ese servicio no sale ni se reserva. Si ya tienes ese permiso verificado, no cambia nada.
+
 ## Preguntas frecuentes
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
@@ -89,6 +91,8 @@ In **What you sell › Services**, each trip, shipment or move says **which stat
 - With the permit **under review**, or if it goes missing after publishing, it shows on your page and **is booked by phone**.
 - The permit has to be valid **on the day of the trip**. Days after it expires are not offered; what is already confirmed stays the same. If a booking awaits your answer and the license is no longer valid for that day, it can’t be confirmed: renew it or use “No room”.
 - **Towing and rentals with a price on request** show on your page and are requested by phone.
+
+**If you change your business type or specialty,** each service keeps needing the permit it already needed. If the new type needs less, write to us from Help: the team reviews it and, if it’s no longer needed, removes it. Until then that service doesn’t show and can’t be booked. If you already have that permit verified, nothing changes.
 
 ### FAQ
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.
