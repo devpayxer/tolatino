@@ -77,6 +77,7 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
         where i.business_id = $1 and i.removed_at is null and i.status <> 'hidden' and i.module in ('menu', 'shop', 'svc') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ${PLAN_OFRECIDO("i")}
           and (s.id is null or (s.visible and s.removed_at is null)) and (i.module <> 'svc' or i.sell) and not coalesce(i.is_extra, false)
           and not exists (select 1 from property_listings pl where pl.item_id = i.id and not (${MAYORES_OK("pl")} and pl.status in ('available', 'pending')))
+          and (coalesce(i.svc_kind, '') not in ('renta', 'venta') or ${ANUNCIO_OK_NEGOCIO("$1", "inm")})
           and not exists (select 1 from vehicle_listings v where v.item_id = i.id and not (${ANUNCIO_OK_NEGOCIO("$1", "auto")} and v.status in ('lot', 'pending')))
         order by i.module, i.sort, i.id limit 30`, [negocio]) : null,
     T.has("faq") ? db().query<{ q: string; a: string }>(`select coalesce(question->>$2, question->>'es') as q, coalesce(answer->>$2, answer->>'es') as a from faqs where business_id = $1 order by sort, id limit 12`, [negocio, lang]) : null,

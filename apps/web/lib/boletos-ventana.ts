@@ -7,8 +7,7 @@ export const INICIO_BOLETO = `(select coalesce(min(z.starts_at), d.starts_at) fr
    refunds), más lo que va en camino. Lo que queda por devolver es lo cobrado menos esto. La MISMA cuenta en lo que enseña la hoja del equipo y en lo que se anota al devolver.
    24 dic · Es exacta salvo cuando DEVUELTO_EN_DUDA: entonces nadie decide con ella (ni se recorta ni se devuelve de más); se espera a que Stripe confirme la que va en camino. */
 const HECHAS = `coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'done'), 0)`;
-export const DEVUELTO_COBRO = `(greatest(p.refunded_cents, ${HECHAS})
-              + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))::int`;
+export const DEVUELTO_COBRO = `cobro_devuelto(p.id)`; // la única cuenta (0612)
 /* 24 dic · Stripe dice que volvió más de lo que tenemos hecho, y hay una devolución nuestra ya mandada que cabe en esa diferencia: no se sabe si es esa (el aviso de Stripe llegó antes que
    nuestro cierre: contarla otra vez dejaría corta a la persona) o una hecha desde el panel de Stripe (no contarla devolvería de más). No hay duda si no se ha mandado, si no cabe, si se
    resolvió a mano (ese dinero fue por fuera) o si Stripe ya lo devolvió todo. Dura hasta que se cierre la que va en camino: el barrido, con su misma llave. */

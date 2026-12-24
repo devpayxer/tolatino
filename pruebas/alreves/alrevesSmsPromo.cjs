@@ -51,7 +51,7 @@ const casos = [
   [G, 'cortarPromo cierra sin su motivo', S, "error_code = 'promo_apagado'", "error_code = null", true],
   // (3) Cada enviarSms con su plantilla.
   [G, 'un SMS del Mandao sin su plantilla', MA, 'const sms = { tel, ciudad, tpl: "mandao_link", texto:', 'const sms = { tel, ciudad, texto:', true],
-  [G, 'el código para entrar sin su plantilla', CO, 'tpl: "cuenta_codigo", origen: { kind: "codigo",', 'origen: { kind: "codigo",', true],
+  [G, 'el código para entrar sin su plantilla', CO, 'tpl: negocio ? "traspaso_codigo" : "cuenta_codigo", origen: { kind: "codigo",', 'origen: { kind: "codigo",', true],
   [G, 'un SMS nuevo por fuera, sin plantilla', NV, 'import "server-only";', 'import "server-only";\nexport async function promoPorFuera(tel: string) { await (await import("./sms")).enviarSms({ tel, texto: "Oferta de hoy", origen: { kind: "telefono" } }); }', true],
   // (4) El aviso dice la verdad.
   [G, 'el aviso del SMS cortado dice «en modo pruebas»', A, '  const anotar = () => pruebas && !sinPromo', '  const anotar = () => pruebas', true],

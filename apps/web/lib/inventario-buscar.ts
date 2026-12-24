@@ -23,7 +23,7 @@ export async function buscarCasas(ciudad: string, f: FiltroCasa, cursor: string 
             p.beds, p.baths::text as baths, p.sqft, p.kind, null::text as zona, count(*) over ()::int as total
        from property_listings p join items i on i.id = p.item_id join businesses b on b.id = p.business_id
       where p.city_id = $1 and p.status = 'available' and ${col} is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
-        and p.kind = any($7::text[]) and ${MAYORES_OK("p")}
+        and p.kind = any($7::text[]) and ${MAYORES_OK("p")} and ${ANUNCIO_OK_CIUDAD("p", "inm", "$1")}
         and coalesce(p.beds, 0) >= $2 and ($3::int is null or ${col} <= $3)
         and ($4::int is null or (${col}, i.id) > ($4::int, $5::bigint))
       order by ${col}, i.id limit $6`,

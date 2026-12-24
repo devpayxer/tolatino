@@ -17,7 +17,9 @@ function ultimaDe(nombre, leer) {
     if (!suena.test(t)) continue;
     const viva = (m) => !t.slice(t.lastIndexOf('\n', m.index) + 1, m.index).includes('--');
     const pasos = [...[...t.matchAll(crea)].filter(viva).map((m) => ({ i: m.index, crea: true })), ...[...t.matchAll(quita)].filter(viva).map((m) => ({ i: m.index, crea: false }))].sort((a, b) => a.i - b.i);
-    for (const p of pasos) ult = p.crea ? { archivo: `${DIR}/${x}`, cuerpo: (/(\$\w*\$)([\s\S]*?)\1/.exec(t.slice(p.i)) ?? ['', '', ''])[2] } : null;
+    // «si no existe, créala» no la redefine cuando ya la creó una anterior (0807 con estado_negocio, de la 0782).
+    const siFalta = (i) => new RegExp(`to_regprocedure\\('${nombre}\\([^']*\\)'\\) is null then\\s*execute \\$\\w*\\$\\s*$`, 'i').test(t.slice(Math.max(0, i - 200), i));
+    for (const p of pasos) if (!(p.crea && ult && siFalta(p.i))) ult = p.crea ? { archivo: `${DIR}/${x}`, cuerpo: (/(\$\w*\$)([\s\S]*?)\1/.exec(t.slice(p.i)) ?? ['', '', ''])[2] } : null;
   }
   return ult;
 }

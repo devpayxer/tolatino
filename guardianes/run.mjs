@@ -812,7 +812,7 @@ const guardianes = {
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/\(\s*'([a-z0-9_]+)',\s*'(?:crit|tx|mod|biz|mkt|community|events|support)',\s*(?:'\w+'|null),\s*(true|false)(?:,\s*'(siempre|sin_push|nunca)')?/g)) sms.set(m[1], m[2] === "true" && m[3] !== "nunca");
     const enviadas = new Set();
     for (const f of codigo) if (/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) for (const l of sinComent(f).split("\n").filter((x) => /\bavisar\w*\(|tpl: "/.test(x))) for (const m of l.matchAll(/"([a-z]+_[a-z0-9_]+)"/g)) enviadas.add(m[1]);
-    if (existsSync("apps/web/lib/sms/codigo.ts") && /tpl: "cuenta_codigo"/.test(sinComent("apps/web/lib/sms/codigo.ts"))) enviadas.add("cuenta_codigo");
+    if (existsSync("apps/web/lib/sms/codigo.ts") && /tpl: negocio \? "traspaso_codigo" : "cuenta_codigo"/.test(sinComent("apps/web/lib/sms/codigo.ts"))) enviadas.add("cuenta_codigo");
     for (const [f, L] of Object.entries(CUMPLIDAS)) for (const k of L) {
       if (!sms.has(k)) falla(G, f, 0, `la plantilla «${k}» que cumple la promesa no existe`);
       else if (!sms.get(k)) falla(G, f, 0, `la plantilla «${k}» no lleva SMS: la promesa no se cumple`);
@@ -16390,7 +16390,7 @@ const guardianes = {
     if (!/smsCodigo\(tel, codigo, CODIGO_MIN/.test(pc) || /^\s*throw new ErrorCuenta\("sin_proveedor"\);/m.test(pc)) falla(G, CU, 0, "el código para entrar sale por el único camino (smsCodigo); ya no «sin proveedor» siempre");
     // 23 dic · CADA SMS que lleva un código (el de entrar y el de pasar un negocio), no solo uno del archivo.
     const conCodigo = sinComent(CO).split("enviarSms({").slice(1).map((x) => x.slice(0, x.indexOf("});"))).filter((x) => /kind: "codigo"/.test(x));
-    if (!/tpl: "cuenta_codigo"/.test(sinComent(CO)) || !conCodigo.length || !conCodigo.every((x) => /venceSeg: minutos \* 60/.test(x))) falla(G, CO, 0, "el SMS del código usa su plantilla editable y no se reintenta vencido");
+    if (!/tpl: negocio \? "traspaso_codigo" : "cuenta_codigo"/.test(sinComent(CO)) || !conCodigo.length || !conCodigo.every((x) => /venceSeg: minutos \* 60/.test(x))) falla(G, CO, 0, "el SMS del código usa su plantilla editable y no se reintenta vencido");
     if (existsSync(M)) {
       const m = readFileSync(M, "utf8");
       if (!/raise exception 'ese SMS ya se decidió/.test(m) || !/raise exception 'sms_attempts es solo de inserción/.test(m) || !/raise exception 'sms_outbox no se borra \(estados\)'/.test(m)) falla(G, M, 0, "la base impone que el SMS solo avanza y que sus intentos son de solo inserción");

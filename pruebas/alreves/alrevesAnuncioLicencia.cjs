@@ -2,7 +2,7 @@
 // Lo que pasa de verdad: pruebas/e2e/anuncio-licencia.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'anuncioConSuLicencia', L = 'apps/web/lib', M = 'packages/db/migrations/1303_anuncio_con_su_licencia.sql';
+const R = ENT.RAIZ, G = 'anuncioConSuLicencia', L = 'apps/web/lib', M = 'packages/db/migrations/1303_anuncio_con_su_licencia.sql', M2 = 'packages/db/migrations/1304_anuncio_de_propiedad.sql';
 // [archivo, texto, defecto, mensaje que tiene que salir]
 const casos = [
   [`${L}/autos-publico.ts`, ' and ${ANUNCIO_OK_NEGOCIO("$1", "auto")}', '', 'lee carros sin mirar'],
@@ -27,6 +27,15 @@ const casos = [
   [M, 'create trigger licenses_gracia before insert or update on licenses', 'create trigger licenses_gracia before update on licenses', 'no mira todos los cambios'],
   [M, 'l.gracia_hasta >= fecha_en_ciudad(l.city_id, p_at)', 'l.gracia_hasta >= p_at::date', 'en la fecha de su ciudad'],
   [M, "permiso_para_anunciar(p_business, 'dealer_autos', p_at)", 'true', 'sale sin la licencia de dealer'],
+  [M2, "permiso_para_anunciar(p_business, 'dealer_autos', p_at)", 'true', 'quién puede tener anuncios publicados cambió'],
+  [M2, " and p.license_need = 'corredor_inmuebles'", '', 'quién puede tener anuncios publicados cambió'],
+  [M2, "p.item_id = p_item and not anuncio_permitido(p.business_id, 'inm')", 'p.item_id = p_item and false', 'la novedad de un anuncio en pausa'],
+  [`${L}/autos-para-ti.ts`, ' and ${ANUNCIO_OK("v", "auto")}', '', 'lee carros sin mirar'],
+  [`${L}/inmuebles-publico.ts`, ' and ${ANUNCIO_OK_NEGOCIO("$1", "inm")}', '', 'lee propiedades sin mirar'],
+  [`${L}/inventario-buscar.ts`, ' and ${ANUNCIO_OK_CIUDAD("p", "inm", "$1")}', '', 'lee propiedades sin mirar'],
+  [`${L}/visitas-inm.ts`, '(${ANUNCIO_OK("pl", "inm")} or $3::bigint is not null) and ', '', 'lee propiedades sin mirar'],
+  [`${L}/compa/contexto-negocio.ts`, ' or ${ANUNCIO_OK_NEGOCIO("$1", "inm")}', '', 'lee propiedades sin mirar'],
+  [`${L}/inmuebles.ts`, "k.license_need = 'corredor_inmuebles' and not", 'not', 'ya no piden la misma licencia'],
   [M, "v.item_id = p_item and not anuncio_permitido(v.business_id, 'auto')", 'v.item_id = p_item and false', 'la novedad de un carro en pausa'],
   [`${L}/ninos.ts`, 'import "server-only";', 'import "server-only";\nexport const X_AL_REVES = "gracia_hasta";', 'no decide un sello'],
   [`${L}/autos-publico.ts`, '${ANUNCIO_OK_NEGOCIO("$1", "auto")}', '(${ANUNCIO_OK_NEGOCIO("$1", "auto")} or true)', 'un «or» al lado'],
