@@ -64,7 +64,7 @@ const casos = [
   [P, 'revisar: r.que === "duda" || r.equipo', 'revisar: r.que === "duda"', 'devuelve solo un mes en revisión'],
   [P, 'if (x.equipo) { await fin("equipo"); return { que: "nada" }; }', '', 'devuelve solo un mes en revisión'],
   [P, 'idem, nadieMira: true, sinVisita: true }', 'idem, nadieMira: true }', 'devuelve solo un mes en revisión'],
-  ['packages/db/migrations/1333_caso_partes_mes_de_plan.sql', 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    else desconocido', 'negocios := negocios || x.business_id;\n    else desconocido', 'de quién es el caso'],
+  ['packages/db/migrations/1334_caso_partes_mes_de_plan.sql', 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    else desconocido', 'negocios := negocios || x.business_id;\n    else desconocido', 'de quién es el caso'],
   // Pieza 4 (1273): el cobro por mes, el día de cada visita.
   [S4, "not in ('fuera', 'perdida', 'sin_marcar')", "not in ('fuera', 'perdida')", 'sin su visita o antes'],
   [S4, 'new.next_charge_on := (select d.dia from plan_dia_de_cobro(new.id) d);', 'new.next_charge_on := new.next_charge_on;', 'se escribe a mano'],

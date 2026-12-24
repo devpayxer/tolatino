@@ -1,4 +1,4 @@
--- 1333 · 24 dic (KG + JP) · caso_partes con el mes de un plan del Hogar (subject_kind 'plan_month', 1272): la persona del plan y su negocio. Es la de la 1331 entera más esa rama;
+-- 1334 · 24 dic (KG + JP) · caso_partes con el mes de un plan del Hogar (subject_kind 'plan_month', 1272): la persona del plan y su negocio. Es la de la 1331 entera más esa rama;
 -- va después de ella porque la última que se aplica es la que vale. Quien la vuelva a escribir parte de esta.
 -- compatible: misma firma y mismas respuestas para lo demás. Repetible. Vuelta atrás: el cuerpo de la 1331. Prueba: pruebas/e2e/plan-meses-dinero.cjs. Guardián planUnMesUnPago.
 begin;

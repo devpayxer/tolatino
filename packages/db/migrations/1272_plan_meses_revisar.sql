@@ -1,7 +1,7 @@
 -- 1272 · 24 dic · Dinero (KG + JP, pieza 3 de 6). El caso del equipo cuando el mes de un plan queda en revisión (plan_months.state = 'review'): su pago tiene una
 -- devolución en camino o fallida, o una disputa. Lo abre y lo cierra lib/plan-meses.ts › mesSegunPago, en la transacción de quien anota o confirma.
 -- (1) queue_items acepta la cola «plan» y el sujeto «plan_month» (subject_id = plan_months.id). La pantalla de Colas y sus roles llegan con la pieza 6.
--- (2) caso_partes, con su rama (la persona del plan y su negocio: nadie del equipo decide lo suyo), va en la 1333, después de la 1331, que también la escribe.
+-- (2) caso_partes, con su rama (la persona del plan y su negocio: nadie del equipo decide lo suyo), va en la 1334, después de la 1331, que también la escribe.
 -- Prueba: pruebas/e2e/plan-meses-dinero.cjs. Guardián planUnMesUnPago.
 -- compatible: los dos checks solo SUMAN un valor; la app anterior no abre casos de esta cola.
 -- Vuelta atrás: puede quedarse.
@@ -26,6 +26,6 @@ do $$ begin
   perform pg_temp.ampliar_check('queue_items', 'queue_items_subject_kind_check', array['plan_month']);
 end $$;
 
--- caso_partes (de quién es el caso de un mes de un plan) va en la 1333, con las demás partes de la 1331.
+-- caso_partes (de quién es el caso de un mes de un plan) va en la 1334, con las demás partes de la 1331.
 select tolatino_privilegios();
 commit;
