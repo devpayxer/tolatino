@@ -40,9 +40,21 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
   const out: Bloque[] = [{ type: "head", eye: E2("COBROS CON TARJETA", "CARD PAYOUTS"),
     t: done ? E2("Tu cuenta de cobros", "Your payout account") : st === "pending" ? E2("Revisando tu cuenta", "Reviewing your account") : E2("Cobra con tarjeta en la app", "Take cards in the app"),
     s: E2("Solo hace falta para cobrar con tarjeta. Vender, agendar y cobrar en persona funciona sin esto.", "Only needed to take cards. Selling, booking and in-person payments work without it.") }];
+  const protegida = x.cuenta.protegida === true;
+  const conectar = () => c.run(() => cobrosConectar(d.id), undefined, (r) => ir(r?.url));
+  const codigoBanco = () => {
+    if (!F.d.abierto) return;
+    out.push({ type: "note", tone: "info", icon: "lock", t: E2("Te mandamos un código a tu teléfono. Escríbelo y abrimos tu cuenta en Stripe, donde cambias el banco.", "We sent a code to your phone. Type it and we open your Stripe account, where you change the bank.") });
+    if (F.d.prueba) out.push({ type: "note", tone: "warn", icon: "info", t: E2(`Sandbox: el código es ${F.d.prueba} (en producción llega por SMS).`, `Sandbox: the code is ${F.d.prueba} (in production it arrives by text).`) });
+    out.push({ type: "field", k: E2("CÓDIGO QUE TE MANDAMOS POR SMS", "CODE WE TEXTED YOU"), val: F.d.codigo, onChange: (v) => F.set({ codigo: v.replace(/\D/g, "").slice(0, 6) }), ph: "482913", im: "numeric", max: 6 });
+    out.push({ type: "acts", items: [
+      { l: E2("Seguir a Stripe", "Continue to Stripe"), v: "primary", icon: "card", off: c.pending || !/^\d{6}$/.test(F.d.codigo), onClick: abrirBanco },
+      { l: E2("Mejor no", "Never mind"), v: "secondary", onClick: () => F.set({ abierto: false, codigo: "", prueba: "" }) },
+    ] });
+  };
   if (x.modo === "simulador") out.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: los cobros van contra el simulador de To’Latino. Ninguna tarjeta real se cobra.", "Sandbox: payouts run against To’Latino’s simulator. No real card is charged.") });
   if (x.modo === "apagado" && !done) { out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Los cobros con tarjeta todavía no están encendidos en To’Latino. Sigue vendiendo en el local.", "Card payouts are not on in To’Latino yet. Keep selling in person.") }); return out; }
-  if (st === "restricted") out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Stripe necesita un dato más${x.cuenta.pide.length ? ` (${x.cuenta.pide.length})` : ""}.`, `Stripe needs one more detail${x.cuenta.pide.length ? ` (${x.cuenta.pide.length})` : ""}.`), ...(dueno ? { cta: E2("Completar en Stripe", "Complete in Stripe"), onCta: () => { if (!c.pending) pedirCodigo(); } } : {}) });
+  if (st === "restricted") out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Stripe necesita un dato más${x.cuenta.pide.length ? ` (${x.cuenta.pide.length})` : ""}.`, `Stripe needs one more detail${x.cuenta.pide.length ? ` (${x.cuenta.pide.length})` : ""}.`), ...(dueno || !protegida ? { cta: E2("Completar en Stripe", "Complete in Stripe"), onCta: () => { if (!c.pending) (protegida ? pedirCodigo : conectar)(); } } : {}) });
   if (x.cuenta.pausado) out.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("Pagos al banco retenidos por To’Latino", "Payouts held by To’Latino")}${x.cuenta.motivo ? `: ${x.cuenta.motivo === "En revisión tras el cambio de dueño" ? E2("En revisión tras el cambio de dueño", "Under review after the change of owner") : x.cuenta.motivo}` : ""}. ${E2("Salen cuando se resuelva; no se pierde nada.", "They go out once resolved; nothing is lost.")}` });
   // 24 dic (1144) · El negocio cambió de dueño: cada dueño conecta la suya. Lo cobrado antes le llega al anterior; aquí no se ve su cuenta.
   if (x.cuenta.anterior) out.push({ type: "note", tone: "info", icon: "info", t: E2("El negocio cambió de dueño. Conecta tu propia cuenta: hasta entonces el negocio sigue a la vista y no cobra con tarjeta. Lo que se cobró antes, boletos incluidos, le llega al dueño anterior; lo que se venda desde ahora es tuyo.", "The business changed owners. Connect your own account: until then the business stays visible and does not take cards. What was charged before, tickets included, goes to the previous owner; what sells from now on is yours.") });
@@ -61,20 +73,12 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
       { k: E2("RETENCIÓN", "HOLD"), v: x.cuenta.pausado ? E2("Retenidos por To’Latino", "Held by To’Latino") : E2("Ninguna", "None") },
     ] });
     out.push({ type: "acts", items: [
-      { l: E2("Cambiar banco", "Change bank"), v: "secondary", icon: "card", off: c.pending || !dueno || F.d.abierto, onClick: pedirCodigo },
+      { l: E2("Cambiar banco", "Change bank"), v: "secondary", icon: "card", off: c.pending || !dueno || !protegida || F.d.abierto, onClick: pedirCodigo },
       // Comida enciende la tarjeta en Pedidos, junto a su efectivo; mercados y tiendas, aquí mismo (abajo); los demás cobran sin interruptor.
       ...(d.cat === "NEG-FOOD" && d.mods.includes("pedidos") ? [{ l: E2("Encender la tarjeta en Pedidos", "Turn on cards in Orders"), v: "secondary" as const, icon: "bag" as const, onClick: () => c.go("mod", "pedidos") }] : []),
     ] });
     if (!dueno) out.push({ type: "note", tone: "info", icon: "lock", t: E2("Solo el dueño puede cambiar el banco, con un código que le llega a su teléfono.", "Only the owner can change the bank, with a code sent to their phone.") });
-    else if (F.d.abierto) {
-      out.push({ type: "note", tone: "info", icon: "lock", t: E2("Te mandamos un código a tu teléfono. Escríbelo y abrimos tu cuenta en Stripe, donde cambias el banco.", "We sent a code to your phone. Type it and we open your Stripe account, where you change the bank.") });
-      if (F.d.prueba) out.push({ type: "note", tone: "warn", icon: "info", t: E2(`Sandbox: el código es ${F.d.prueba} (en producción llega por SMS).`, `Sandbox: the code is ${F.d.prueba} (in production it arrives by text).`) });
-      out.push({ type: "field", k: E2("CÓDIGO QUE TE MANDAMOS POR SMS", "CODE WE TEXTED YOU"), val: F.d.codigo, onChange: (v) => F.set({ codigo: v.replace(/\D/g, "").slice(0, 6) }), ph: "482913", im: "numeric", max: 6 });
-      out.push({ type: "acts", items: [
-        { l: E2("Seguir a Stripe", "Continue to Stripe"), v: "primary", icon: "card", off: c.pending || !/^\d{6}$/.test(F.d.codigo), onClick: abrirBanco },
-        { l: E2("Mejor no", "Never mind"), v: "secondary", onClick: () => F.set({ abierto: false, codigo: "", prueba: "" }) },
-      ] });
-    }
+    else codigoBanco();
     if (d.cobro.tarjeta !== null) { const on = d.cobro.tarjeta; out.push({ type: "rows", items: [{ icon: "card", chev: false, t: E2("Tarjeta en la app", "Card in the app"), tgOn: on, lock: !d.cobro.activa,
       s: on ? E2("Encendida: tus clientes pagan con tarjeta al pedir o apartar.", "On: your clients pay by card when they order or hold.") : E2("Apagada: tus clientes solo pagan en tu tienda y no hay envíos.", "Off: your clients only pay at your store and there is no shipping."),
       onTg: () => { if (!c.pending) c.run(() => cobrosTarjeta(d.id, !on), on ? E2("Tarjeta apagada.", "Cards turned off.") : E2("Tarjeta encendida.", "Cards turned on.")); } }] }); }
@@ -115,12 +119,13 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
   } else if (st === "pending") {
     out.push({ type: "note", tone: "info", icon: "clock", t: E2("Revisando… te avisamos cuando esté lista. Mientras, sigues vendiendo en el local.", "Reviewing… we will let you know when it is ready. Meanwhile you keep selling in person.") });
     out.push({ type: "acts", items: [
-      { l: E2("Seguir en Stripe", "Continue in Stripe"), v: "primary", icon: "card", off: c.pending, onClick: () => c.run(() => cobrosConectar(d.id), undefined, (r) => ir(r?.url)) },
+      { l: E2("Seguir en Stripe", "Continue in Stripe"), v: "primary", icon: "card", off: c.pending || (protegida && (!dueno || F.d.abierto)), onClick: protegida ? pedirCodigo : conectar },
       { l: E2("Ver si ya está", "Check if it is ready"), v: "secondary", off: c.pending, onClick: () => c.run(() => cobrosActualizar(d.id), E2("Actualizado.", "Updated.")) },
     ] });
+    if (protegida) codigoBanco();
   } else {
     out.push({ type: "acts", items: [
-      { l: E2("Conectar con Stripe", "Connect with Stripe"), v: "primary", icon: "card", off: c.pending, onClick: () => c.run(() => cobrosConectar(d.id), undefined, (r) => ir(r?.url)) },
+      { l: E2("Conectar con Stripe", "Connect with Stripe"), v: "primary", icon: "card", off: c.pending, onClick: conectar },
       { l: E2("Ahora no", "Not now"), v: "secondary", onClick: () => c.go("hoy") },
     ] });
   }

@@ -5,10 +5,13 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'bancoSoloDueno', A = 'apps/web/app/panel/acciones-cobros.ts', L = 'apps/web/lib/banco-cobro.ts', P = 'apps/web/app/panel/[id]/[[...r]]/page.tsx', C = 'apps/web/app/panel/Cobros.tsx';
 const casos = [
   [G, A, "  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };\n  if (!(await cuentaProtegida", "  if (!(await cuentaProtegida"],
-  [G, A, "  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };\n  const acct", "  const acct"],
+  [G, A, "  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };\n  if (!acct)", "  if (!acct)"],
   [G, A, "pedirCodigoBanco(a.yo.phone)", "pedirCodigoBanco(String(id))"],
   [G, A, "  if (mal) return { ok: false, mensaje: mal };\n", ""],
   [G, A, "  await avisarBancoAbierto(a);\n", ""],
+  [G, A, "    await actualizarCuenta(a.negocio.id);\n    if (await", "    if (await"],
+  [G, C, "(protegida ? pedirCodigo : conectar)()", "pedirCodigo()"],
+  [G, C, "onClick: protegida ? pedirCodigo : conectar", "onClick: conectar"],
   [G, A, "if (await cuentaProtegida(a.negocio.id)) return no(", "if (false) return no("],
   [G, L, "  if (a.soloVer) return false;\n", ""],
   [G, L, "else cuenta_que_queda(b.owner_user_id) = cuenta_que_queda($2::uuid) end as si", "else true end as si"],

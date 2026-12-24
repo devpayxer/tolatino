@@ -1424,7 +1424,7 @@ export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | n
 /* Panel › Cobros (DASH-COBROS): la cuenta de cobro, lo de esta semana (lunes a domingo) y los últimos cobros con tarjeta. */
 export type CobrosPanel = {
   modo: "stripe" | "simulador" | "apagado";
-  cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean; anterior?: boolean; dueno?: boolean };
+  cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean; anterior?: boolean; dueno?: boolean; protegida?: boolean };
   /* 0313 · arrastre: lo que quedó debiendo de semanas anteriores (lo cubierto de viajes pasó lo cobrado) y se descuenta este martes; pasa: lo que esta
      semana todavía no alcanza a pagar y se descuenta el martes siguiente. Nunca se pierde: neto = max(0, lo de la semana − arrastre). */
   /* BO · servicio: el cargo de servicio + pedido pequeño que pagaron los clientes con tarjeta (de To'Latino, no del negocio, no es comisión): va dentro de lo
@@ -1466,7 +1466,7 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
                    from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null and not cuenta_de_dueno_anterior($1, p.cuenta_cobro)
                     and p.captured_at at time zone c.tz >= p0.ini and p.captured_at at time zone c.tz < w.ini group by 1),
           lv as (select date_trunc('week', l.created_at at time zone c.tz) as ini, sum(case when l.kind = 'cover' then l.amount_cents else -l.amount_cents end)::bigint as via
-                   from business_trip_ledger l, c, w where l.business_id = $1 and not operacion_de_dueno_anterior($1, l.operation_id) and l.created_at at time zone c.tz < w.ini group by 1),
+                   from business_trip_ledger l, c, w where l.business_id = $1 and ((select negocio_cambio_de_dueno($1)) is null or not operacion_de_dueno_anterior($1, l.operation_id)) and l.created_at at time zone c.tz < w.ini group by 1),
           dd as (select date_trunc('week', r.created_at at time zone c.tz) as ini, sum(case r.kind when 'return' then -r.amount_cents else r.amount_cents end)::bigint as dd
                    from drive_recoveries r, c, w where r.business_id = $1 and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and (exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.outcome = 'done') or (exists (select 1 from refunds k where k.id = r.refund_id and k.status = 'done') and not exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.code <> all ($2::text[]))))))
                     and r.created_at at time zone c.tz < w.ini and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id)) group by 1)

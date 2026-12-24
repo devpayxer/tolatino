@@ -1,7 +1,8 @@
 // 24 dic (VIII · 1147) · «Cambiar banco» de la cuenta de cobro: solo el dueño, lo decide el servidor, con un código a su teléfono y aviso por la campana y el correo.
 //   1 · el dueño, en el teléfono: pide el código, uno equivocado no abre nada, el bueno abre una vez; quedan la auditoría, el aviso y el correo;
 //   2 · quien maneja Cobros, en computadora y en inglés: ve la cuenta y el botón apagado; y si manda la acción con SU sesión, el servidor dice que no;
-//   3 · «Conectar» tampoco abre una cuenta que ya recibe.
+//   3 · una cuenta a medias (Stripe pide un dato, o la está revisando) siempre se puede terminar;
+//   4 · «Conectar» tampoco abre una cuenta que ya recibe.
 // Uso: node pruebas/e2e/cambiar-banco.cjs. Capturas solo con PRUEBAS_CAPTURAS=<carpeta>.
 const ENT = require('../lib/entorno.cjs'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { chromium } = require('playwright');
@@ -68,7 +69,18 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     ok((await codigos(telM)) === 0 && (await codigos(A.tel)) === 1 && (await abiertos()) === 1, 'el servidor le dice que no: ni código ni Stripe');
     await pa.context().clearCookies(); await pa.context().addCookies(suyas);
 
-    console.log('3 · Las acciones, sin pantalla');
+    console.log('3 · Una cuenta a medias');
+    const pone = async (set) => { await crudo((k) => k.query(`update stripe_accounts set ${set} where business_id = $1`, [id])); await pa.goto(`${B}/panel/${id}/cobros`); };
+    const foto0 = await q1(`select charges_enabled as c, payouts_enabled as p, bank_last4 as b, status as s, requirements::text as r from stripe_accounts where business_id = $1`, [id]);
+    await pone(`charges_enabled = false, payouts_enabled = false, bank_last4 = null, status = 'restricted', requirements = '["individual.id_number"]'`);
+    await clic(pa.getByText('Completar en Stripe', { exact: true })); await pa.waitForURL((u) => !/\/cobros$/.test(u.href), { timeout: 15000 });
+    ok((await codigos(A.tel)) === 1, 'si Stripe le pide un dato y todavía no hay banco, se termina sin código');
+    await pone(`charges_enabled = false, payouts_enabled = false, bank_last4 = '6789', status = 'pending', requirements = '[]'`);
+    await clic(boton(pa, 'Seguir en Stripe')); await pa.getByText(/Sandbox: el código es \d{6}/).first().waitFor({ timeout: 15000 }); await foto(pa, 'banco-3-en-revision');
+    ok((await codigos(A.tel)) === 2, 'con el banco ya puesto y Stripe revisando, el dueño sigue con su código');
+    await crudo((k) => k.query(`update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, bank_last4 = $4, status = $5, requirements = $6::jsonb where business_id = $1`, [id, foto0.c, foto0.p, foto0.b, foto0.s, foto0.r]));
+
+    console.log('4 · Las acciones, sin pantalla');
     process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP');
     const P = require('../lib/panel-acciones.cjs').panelAcciones(), K = P.accion('app/panel/acciones-cobros');
     await P.sesion(uM); const m1 = await K.cobrosBancoCodigo(id), m2 = await K.cobrosStripe(id, cod), m3 = await K.cobrosConectar(id);

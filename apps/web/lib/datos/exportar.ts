@@ -148,7 +148,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     // 1147 · Lo cobrado con un dueño anterior es suyo: no va en el archivo del dueño de hoy.
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1
-                        and not coalesce(operacion_de_dueno_anterior($1, p.operation_id), cuenta_de_dueno_anterior($1, p.cuenta_cobro)) order by p.created_at desc, p.id`),
+                        and ((select negocio_cambio_de_dueno($1)) is null or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
     L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(o.total_cents)::int as total_cents
                      from operations o join users u on u.id = o.user_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente

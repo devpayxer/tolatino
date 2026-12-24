@@ -56,6 +56,8 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
       acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? acct;
     }
     // 1147 · Este enlace también deja poner otro banco: con la cuenta ya activa o con su banco puesto, el camino es «Cambiar banco» (el dueño, con su código).
+    // Se mira lo que Stripe dice ahora (si no contesta, no hay enlace): lo guardado puede ir atrás del aviso de Stripe.
+    await actualizarCuenta(a.negocio.id);
     if (await cuentaProtegida(a.negocio.id)) return no("Tu cuenta ya está conectada. Para otro banco usa «Cambiar banco».", "Your account is already connected. To change your bank use “Change bank”.");
     const base = pasarela.modoDe(acct) === "stripe" ? await origen() : ""; // 9 dic · el de SU cuenta: la simulada vuelve dentro del sandbox (relativa)
     const url = await pasarela.cuentaEnlace(acct, `${base}/panel/${a.negocio.id}/cobros?vuelta=1`, `${base}/panel/${a.negocio.id}/cobros?otra=1`);
@@ -85,8 +87,9 @@ export async function cobrosBancoCodigo(id: string): Promise<Res & { codigoPrueb
 export async function cobrosStripe(id: string, codigo: string): Promise<Res & { url?: string; simulada?: true }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
-  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };
+  // Primero la cuenta y después quién manda: si el negocio cambia de dueño entre medias, nunca es la de otro.
   const acct = (await qAcceso<{ a: string; on: boolean }>({ negocio: a.negocio.id }, `select stripe_account_id as a, charges_enabled as on from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0];
+  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };
   if (!acct) return no("Primero conecta tu cuenta de cobro.", "Connect your payout account first.");
   const mal = await gastarCodigoBanco(a, typeof codigo === "string" ? codigo : "");
   if (mal) return { ok: false, mensaje: mal };
