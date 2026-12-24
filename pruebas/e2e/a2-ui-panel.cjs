@@ -31,8 +31,8 @@ const bandera = (on) => db.query(`update feature_flags set enabled = $1 where ke
 
 /* Lo que se espía en cada pantalla: cuántos tonos se crearon, los pedidos de pantalla encendida y las conexiones en vivo. */
 const ESPIA = () => {
-  window.__tonos = 0; window.__despierta = 0;
-  const C = window.AudioContext; if (C) { const f = C.prototype.createOscillator; C.prototype.createOscillator = function () { window.__tonos++; return f.call(this); }; }
+  window.__tonos = 0; window.__despierta = 0; window.__audio = [];
+  const C = window.AudioContext; if (C) { window.AudioContext = class extends C { constructor(...a) { super(...a); window.__audio.push(this); } }; const f = C.prototype.createOscillator; C.prototype.createOscillator = function () { window.__tonos++; return f.call(this); }; }
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__despierta++; return { release: async () => undefined }; } } });
 };
 /* El navegador que no deja sonar hasta que alguien toca (y aquí, ni así). */
@@ -187,7 +187,11 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     await sc.locator('body').click({ position: { x: 3, y: 3 } });
     await tc.unroute('**/api/panel/vivo**');
     ok(await espera(() => enFranja(sc, /1 pedido espera tu respuesta/), 20000), 'al volver la conexión se pone al día');
-    ok(await espera(async () => await tonos(sc) > 0, 8000), 'y vuelve a sonar');
+    { const sono = await espera(async () => await tonos(sc) > 0, 8000); ok(sono, 'y vuelve a sonar', sono ? undefined : [await franja(sc).innerText(), await sc.evaluate(() => (window.__audio ?? []).map((x) => x.state))]); }
+    // El aparato calló el audio (una llamada, otra app) y nadie toca la pantalla: con algo esperando, vuelve solo.
+    if (await sc.evaluate(async () => { for (const x of window.__audio ?? []) await x.suspend(); return (window.__audio ?? []).length > 0; })) {
+      const callado = await tonos(sc); ok(await espera(async () => await tonos(sc) > callado, 14000), 'si el aparato calló el audio, vuelve a sonar sin tocar nada');
+    }
     await sc.close();
 
     console.log('H · Cortada con la franja puesta, se dice');
