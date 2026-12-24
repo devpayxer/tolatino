@@ -291,6 +291,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       if (!ret.ok) { await c.query("rollback"); return no("Tu tarjeta fue rechazada. No se cobró nada.", "Your card was declined. Nothing was charged.", { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Inscripción ${numero} (se retuvo la matrícula y no se guardó)`, en: `Enrollment ${numero} (fee held and not saved)` }, monto: mat, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    } else {
+      // El banco ya había verificado una matrícula y ahora no se cobra ninguna: esa retención se suelta (si no se pudo, la suelta el barrido).
+      await ponerAcceso(c, { usuario: userId });
+      await soltarOtroMonto(c, { base: `insc-${f.clave}-`, prefijo: true, monto: 0, userId, negocio: x.id, ciudad: x.city, numero });
     }
     // Lo que importa se COPIA al enviar.
     const neutro = x.neutro;
@@ -799,6 +803,7 @@ export async function ofrecerCupo(negocio: string, entrada: string, actorId: str
     if (!w || w.status !== "waiting") return no("Esa persona ya no está esperando.", "That person is no longer waiting.");
     const x = await contexto(c, negocio), cerrado = x?.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
     if (cerrado) return no(cerrado.es, cerrado.en);
+    if (!x || !(await servicio(c, negocio, w.item))) return no("Este servicio no está a la vista ahora: no se puede ofrecer el cupo.", "This service is not showing right now: the spot cannot be offered."); // S-46
     const s = await servicio(c, negocio, w.item);
     const cierre = s && await puertaInsc(negocio, s, c); if (cierre) return no(cierre.neg.es, cierre.neg.en);
     const libres = w.grupo

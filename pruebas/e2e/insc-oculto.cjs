@@ -19,7 +19,9 @@ const { cargarApp } = require('../lib/ts-servidor.cjs');
     for (const [que, pon, quita] of [['el servicio oculto', () => servicio('hidden'), () => servicio('live')], ['el negocio oculto', () => negocio('hidden'), () => negocio('active')], ['el negocio suspendido', () => negocio('suspended'), () => negocio('active')]]) {
       const a = await pide(), b = await pide(), c = await pide(), d = await pide();
       for (const x of [b, c]) if (!(await I.responderInsc(E, x.n, 'otro', D, g2)).ok) throw new Error('no se propuso el otro grupo');
+      const w = await H.persona('Espera'), we = (await q1(`insert into waitlist_entries (business_id, city_id, item_id, group_id, user_id) values ($1, 'hzl', $2::bigint, $3::bigint, $4) returning id::text`, [E, it, g1, w])).id;
       await pon();
+      const of = await I.ofrecerCupo(E, we, D); ok(!of.ok && (await q1(`select status as s from waitlist_entries where id = $1::bigint`, [we])).s === 'waiting', `${que}: tampoco se ofrece su cupo a quien espera`);
       const r = await I.responderInsc(E, a.n, 'confirmar', D); ok(!r.ok && /revisando/.test(r.msg.es) && /reviewing/.test(r.msg.en), `${que}: no se confirma, y dice por qué`); igual(await est(a.n), 'pending', 'la solicitud sigue esperando');
       ok(!(await I.responderInsc(E, a.n, 'otro', D, g2)).ok && await est(a.n) === 'pending', `${que}: tampoco se propone otro grupo`);
       const ac = await I.inscCliente(b.u, b.n, 'aceptar'); ok(!ac.ok && /revisando/.test(ac.msg.es) && await est(b.n) === 'change_proposed', `${que}: la persona no acepta la propuesta`);

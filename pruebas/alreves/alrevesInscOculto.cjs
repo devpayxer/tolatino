@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..'), G = 'inscOculto';
 const I = 'apps/web/lib/inscripciones.ts';
 const casos = [
+  [I, 'if (!x || !(await servicio(c, negocio, w.item))) return no(', 'if (!x) return no(', 'ofrecerCupo: no ofrece'],
   [I, 'from businesses where id = $1 for share`', 'from businesses where id = $1`', 'con su fila tomada'],
   [I, ' || i?.st === "hidden"', '', 'con su fila tomada'], // solo mira el negocio
   [I, 'const oculto = paso !== "nohay" && await ocultoPorElEquipo(c, negocio, numero);', 'const oculto = false;', 'responderInsc: mira si está oculto'],

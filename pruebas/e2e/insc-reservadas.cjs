@@ -163,6 +163,6 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   ok(eT.includes('zzhablo de zapatos') && !/zzhablo del caso|zzplan/.test(eT), 'el del equipo: sin lo que habló con el centro legal ni su seguro; lo de la tienda, sí');
   ok(suyo.includes(cita) && !suyo.includes('zznota del caso') && suyo.includes('zzvieja'), 'el que arma el equipo no dice qué pidió en lo delicado');
 })().catch((e) => { malos++; console.error('  ✗ se cayó:', e); }).finally(() => {
-  if (hechos.length) sql(`update businesses set status = 'closed' where id like 'zzres-${SELLO}-%'`);
+  if (hechos.length) sql(`update businesses set status = 'closed', filter_values = array_remove(filter_values, 'lic') where id like 'zzres-${SELLO}-%'`);
   console.log(malos ? `insc-reservadas: ${malos} mal` : 'insc-reservadas: todo bien'); process.exit(malos ? 1 : 0);
 });
