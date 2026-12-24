@@ -33,6 +33,8 @@ de 2 horas y sigues la cita hasta que termina.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El cliente avisó que no estaría, dejó cómo entrar y no pudiste | Marca «No pude entrar»: primero llámalo con **Llamar** desde la cita, elige por qué, cuenta qué pasó y sube una foto del lugar. Si falta algo, te dice qué. El cliente recibe el motivo y la foto y tiene 24 horas para contestar; mientras tanto el depósito está en revisión. |
+| Avisaste que no estarías y te dicen que no pudieron entrar | En tu cita ves por qué, la foto del lugar y hasta cuándo puedes contestar. Toca **No fue así: contestar**: lo revisa el equipo de To'Latino, que puede devolver el depósito. Si no contestas, el depósito se queda con el negocio. |
 | La dirección queda fuera de la zona del negocio | Lo sabes en el primer paso, al elegirla: la guardada sale marcada y apagada; la nueva muestra «Queda fuera de la zona *del negocio*» bajo la dirección y la barra dice «Esa dirección queda fuera de la zona *del negocio*». No deja seguir. Elige otra dirección u otro negocio. Lo mismo en el pre-estimado. |
 | El negocio cambió su zona entre que elegiste y enviaste | Al enviar se vuelve a mirar: si ya no llega, dice «Queda fuera de la zona *del negocio*» y no se cobra ni se reserva nada. |
 | La dirección no existe o el pin quedó lejos de ella | Te lo dice; corrige la calle o mueve el pin hasta donde está el carro (hasta la distancia que permite la pantalla). |
@@ -87,6 +89,8 @@ window and follow the appointment until it is done.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The customer said they would be out, left a way in and you could not get in | Mark “I could not get in”: first call them with **Call** from the booking, choose why, say what happened and add a photo of the place. If something is missing, it tells you. The customer gets the reason and the photo and has 24 hours to answer; meanwhile the deposit is under review. |
+| You said you would be out and they say they could not get in | Your booking shows why, the photo of the place and until when you can answer. Tap **That is not right: answer**: the To'Latino team reviews it and can return the deposit. If you do not answer, the deposit stays with the business. |
 | The address is outside the business's area | You know at the first step, when you pick it: a saved one is marked and greyed out; a new one shows «It is outside *the business's* service area» under the address and the bar says «That address is outside *the business's* area». It will not let you go on. Pick another address or business. The same in the pre-estimate. |
 | The business changed its area between picking and sending | It is checked again when you send: if they no longer reach you, it says «It is outside *the business's* service area» and nothing is charged or booked. |
 | The address does not exist or the pin is far from it | It tells you; fix the street or move the pin to where the car is (within the distance the screen allows). |

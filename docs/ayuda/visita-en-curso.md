@@ -23,6 +23,8 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El cliente avisó que no estaría, dejó cómo entrar y no pudiste | Marca «No pude entrar»: primero llámalo con **Llamar** desde la cita, elige por qué, cuenta qué pasó y sube una foto del lugar. Si falta algo, te dice qué. El cliente recibe el motivo y la foto y tiene 24 horas para contestar; mientras tanto el depósito está en revisión. |
+| Avisaste que no estarías y te dicen que no pudieron entrar | En tu cita ves por qué, la foto del lugar y hasta cuándo puedes contestar. Toca **No fue así: contestar**: lo revisa el equipo de To'Latino, que puede devolver el depósito. Si no contestas, el depósito se queda con el negocio. |
 | El negocio toca un paso fuera de orden (por ejemplo, «Listo» sin haber recibido el carro) | El servidor no lo deja; la cita se queda en su paso. |
 | No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. Se marca durante la franja y un rato después; desde la hora en que el cliente puede decir «No llegó», ya no: escríbele a Soporte. |
 | El cliente quiere cancelar cuando ya empezó | Ya no puede cancelar desde la app; usa **Ayuda con la cita**. |
@@ -64,6 +66,8 @@ in Your appointment, with a notice in Notices.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The customer said they would be out, left a way in and you could not get in | Mark “I could not get in”: first call them with **Call** from the booking, choose why, say what happened and add a photo of the place. If something is missing, it tells you. The customer gets the reason and the photo and has 24 hours to answer; meanwhile the deposit is under review. |
+| You said you would be out and they say they could not get in | Your booking shows why, the photo of the place and until when you can answer. Tap **That is not right: answer**: the To'Latino team reviews it and can return the deposit. If you do not answer, the deposit stays with the business. |
 | The business taps a step out of order (for example, «Ready» without having received the car) | The server does not allow it; the appointment stays at its step. |
 | Nobody was home | The visit closes as «Nobody home». If there was a deposit, it stays with the business (it is the rule the client accepted when asking); if not, nothing is charged. |
 | The client wants to cancel when it has already started | They can no longer cancel from the app; they use **Appointment help**. |

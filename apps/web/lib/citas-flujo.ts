@@ -36,6 +36,7 @@ const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
+import { avisoAusente } from "./no-pude-entrar-texto";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { sinMedida } from "./oficios-texto";
 import { colaAviso } from "./silencio-texto";
@@ -339,7 +340,7 @@ export type PasoCita = "sehizo" | "nosehizo" | "confirmar" | "otra" | "nopuedo" 
 /* Lo que el negocio se queda del depósito: lo que de verdad se cobró, menos lo devuelto. */
 const seQueda = (o: Pick<Op, "pay" | "amount" | "dep" | "refunded">) => o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
 const QUEDA_BI = (n: number): Bi => ({ es: ` El depósito de ${money(n)} se lo queda el negocio. Si no fue así, pide ayuda desde tu cita.`, en: ` The business keeps the ${money(n)} deposit. If that is not right, ask for help from your booking.` });
-export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null): Promise<ResC> {
+export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null, ausencia?: import("./no-pude-entrar").Ausencia | null): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
   if (paso === "nollego" || paso === "nadie" || paso === "entregado" || paso === "terminada") await cobrarAntesDeCerrar({ negocio, numero });
@@ -479,9 +480,17 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (!dom || !["", "road", "in", "est", "work", "xtra", "ready"].includes(d)) return ya;
       const espera = llegadaPuede(o, "nadie"); if (espera) return { ok: false, msg: espera };
       const falta = await depositoPendiente(c, o.id); if (falta) return { ok: false, msg: falta };
+      // 24 dic · El cliente avisó que no estaría y dejó cómo entrar: hay que decir por qué no se pudo, con foto y habiendo llamado; el depósito queda en revisión mientras puede contestar.
+      const E = avisoAusente(o.det) ? await import("./no-pude-entrar") : null, aus = E ? await E.anotarAusencia(c, o.id, actorId, ausencia) : null;
+      if (aus && !aus.ok) return aus;
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
       const queda = seQueda(o);
+      if (E && aus?.ok) {
+        await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No se pudo entrar: ${aus.motivo.es} · el depósito de ${money(queda)} queda en revisión`, en: `Could not get in: ${aus.motivo.en} · ${money(queda)} deposit under review` } : { es: `No se pudo entrar: ${aus.motivo.es}`, en: `Could not get in: ${aus.motivo.en}` });
+        despues = async () => { await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, queda), { unaVez: `cita_noentro:${o.id}` }); };
+        return { ok: true };
+      }
       await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No había nadie · el depósito de ${money(queda)} se queda`, en: `Nobody home · ${money(queda)} deposit kept` } : { es: "No había nadie", en: "Nobody home" });
       despues = async () => { await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", { dinero: queda ? QUEDA_BI(queda) : { es: "", en: "" } }); };
       return { ok: true };

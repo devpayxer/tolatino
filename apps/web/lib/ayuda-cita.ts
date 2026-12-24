@@ -177,11 +177,13 @@ const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.s
 /* Sin contrato no hay trámite que no hicieran ni fecha que se pasara. */
 const PRO_SIN_CONTRATO = new Set(["consulted", "quote", "nohire", "sintotal"]), PRO_ANTES: MotivoCita[] = ["cobro", "ley", "contesta", "trato", "otro"];
 const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? (r === "pro" && PRO_SIN_CONTRATO.has(detalle ?? "") ? PRO_ANTES : MOTIVOS[r]) : m === "sindar" ? [...SIN_CITA] : [];
+/* 24 dic · El negocio marcó que no pudo entrar aunque el cliente avisó que no estaría (lib/no-pude-entrar.ts): su respuesta va directa al equipo, también sin depósito. */
+const NO_ENTRO = `(o.status_detail = 'noshow' and o.details ? 'ausencia')`;
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
-  const o = (await db().query<{ id: string; biz: string; status: string; reciente: boolean; cat: string; detalle: string | null }>(
-    `select o.id::text, o.business_id as biz, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, b.category_id as cat, o.status_detail as detalle
+  const o = (await db().query<{ id: string; biz: string; status: string; reciente: boolean; cat: string; detalle: string | null; aus: boolean }>(
+    `select o.id::text, o.business_id as biz, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, b.category_id as cat, o.status_detail as detalle, ${NO_ENTRO} as aus
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero, userId])).rows[0];
   if (!o) return null;
   const a = (await db().query<FilaA & { ampliable: boolean }>(`select ${COLS}, coalesce(${AMPLIABLE_SQL}, false) as ampliable from help_requests h join operations o on o.id = h.operation_id where h.operation_id = $1::bigint and h.user_id = $2`, [o.id, userId])).rows[0];
@@ -191,7 +193,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   const conDep = !!p && p.status !== "failed";
   // Terminada: hasta 7 días. Sin darse: solo si hubo depósito (para reclamarlo), también hasta 7 días.
   const abierta = o.status === "media" || o.status === "noatendio";
-  const motivo = !o.reciente ? "tarde" : hecho || abierta ? null : ["cancelled", "expired", "declined", "noshow"].includes(o.status) && conDep ? null : "aun";
+  const motivo = !o.reciente ? "tarde" : hecho || abierta ? null : ["cancelled", "expired", "declined", "noshow"].includes(o.status) && (conDep || o.aus) ? null : "aun";
   // A-1 · Un pedido con envío que no llega, o que el negocio cerró sin entregarlo, también tiene su ayuda (con pago en la app o en efectivo).
   const en = await entregaDeCompra(db(), numero, o.id), sinEntregar = !!en && (en.sinLlegar || en.noEntregado);
   // Salud y Pro no tienen depósito: si no se dio la cita, no hay nada que reclamar aquí.
@@ -225,11 +227,11 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   const fotos = Array.isArray(p?.fotos) ? [...new Set(p.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos.length > 4) return no("Hasta 4 fotos.", "Up to 4 photos.");
   if (conFoto(reason, rubro) && !fotos.length) return no(rubro === "noche" ? "Agrega la foto del recibo o de la pantalla con el cover publicado." : "Agrega una foto.", rubro === "noche" ? "Add a photo of the receipt or of the screen with the posted cover." : "Add a photo.");
-  let pausado: string | null = null, hnum = "", revisa = false;
+  let pausado: string | null = null, hnum = "", revisa = false, alEquipo = directo(reason, rubro);
   const r = await tx(async (c): Promise<ResC> => {
     await ponerAcceso(c, { usuario: userId });
-    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null }>(
-      `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle,
+    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null; aus: boolean }>(
+      `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle, ${NO_ENTRO} as aus,
               exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and o.kind in ('trip', 'tickets'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -244,7 +246,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     if (reason === "noatendio" && o.status !== "noatendio") { const m = await valor("cita_noatendio_min"); return no(`«No me atendieron» se puede decir ${m} minutos después de tu hora, si el negocio no ha empezado tu cita.`, `You can say “They did not see me” ${m} minutes after your time, if the business has not started your booking.`); }
     const abierta = o.status === "media" || o.status === "noatendio";
     if (abierta && !motivosDe(rubro, o.status as Momento, o.detalle).includes(reason)) return no("Tu cita sigue abierta: elige uno de los motivos de este momento.", "Your booking is still open: pick one of the reasons for this moment.");
-    const dada = o.status === "done", sinDar = ["cancelled", "expired", "declined", "noshow"].includes(o.status) && o.dep;
+    const dada = o.status === "done", sinDar = ["cancelled", "expired", "declined", "noshow"].includes(o.status) && (o.dep || o.aus);
     if (dada && !en && !motivosDe(rubro, "dada", o.detalle).includes(reason)) return no("Elige qué pasó.", "Pick what happened.");
     if (!abierta && !dada && !sinDar && !sinEntregar) return no("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.");
     if (!abierta && !dada && !sinEntregar && !SIN_CITA.has(reason)) return no("Esta cita no se dio: solo puedes preguntar por el depósito u otra cosa.", "This booking did not happen: you can only ask about the deposit or something else.");
@@ -262,7 +264,8 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     hnum = h.number; revisa = !!h.revisa;
     // 4ne: «No respetaron la mesa / la lista» cuenta para la cola «Mesas no respetadas».
     if (rubro === "noche" && (reason === "mesa" || reason === "lista")) await (await import("./noche-vigilar")).vigilarNoche(c, o.business_id, "mesa");
-    if (directo(reason, rubro)) {
+    alEquipo ||= o.aus;
+    if (alEquipo) {
       await c.query(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'system', updated_at = now() where id = $1::bigint`, [h.id]);
       await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, $2, $3, 'alta' on conflict do nothing`, [h.id, o.business_id, o.city_id]);
       // 4if · Posible estafa: lo ofrecido (la propiedad, el carro o «Pedir fecha») queda en pausa mientras To'Latino revisa.
@@ -280,7 +283,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   if (r.ok) {
     // 6d · Boletos: el pago es de To'Latino; el organizador lo ve en su panel (sin aviso: no tiene que hacer nada).
     if (rubro !== "evt") await avisarAyudaCita(numero, revisa ? "biz_help_rev" : "biz_help_cita");
-    if (directo(reason, rubro)) {
+    if (alEquipo) {
       const { avisar, avisarNegocio } = await import("./avisos");
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
       const biz = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1`, [numero])).rows[0]?.biz;

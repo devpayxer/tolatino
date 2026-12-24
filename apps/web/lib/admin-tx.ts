@@ -3,12 +3,15 @@ import { OPERACION_DELICADA } from "./operacion-delicada";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
+import { ESPERA_EST_SQL } from "./estimado-silencio";
+import { ESPERA_SQL } from "./espera-respuesta";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
 import type { CierreTx } from "./admin-pedidos-cierre";
+const TZ_OP = "(select ci.timezone from cities ci where ci.id = o.city_id)";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
@@ -40,7 +43,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4d: estimado de Auto y Hogar (versiones, aprobado, cobrado en la app y retenciones que no se pudieron renovar).
   volvio: number; // de la sobra, lo que ya salió
   sobra: number; // 23 dic (DS) · Auto y Hogar: lo que sobró del depósito al cerrar
-  estV: number; estAp: number; estCob: number; estFallo: number;
+  espEst: import("./silencio-texto").EsperaEstimado | null; espAus: import("./espera-respuesta").EsperaRespuesta | null; estV: number; estAp: number; estCob: number; estFallo: number;
   recibo?: ReciboCita | null; // 23 dic (H-1b) · cita cerrada de Auto o de Hogar: lo que pagó en total, la misma cuenta que ve el cliente
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
@@ -177,6 +180,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                              'devuelto', p4.refunded_cents) order by p4.id), '[]'::jsonb) from payments p4 where p4.operation_id = o.id)) end as cierre,
               coalesce(o.surplus_cents, 0) as "sobra",
               case when o.surplus_cents > 0 then coalesce((select sum(r.amount_cents) from refunds r join payments p2 on p2.id = r.payment_id where p2.operation_id = o.id and r.status = 'done' and r.idem_key like 'dsb-' || o.id::text || '-p%'), 0)::int else 0 end as "volvio",
+              ${ESPERA_EST_SQL(TZ_OP)} as "espEst", ${ESPERA_SQL("ausencia", TZ_OP)} as "espAus",
               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
               (select coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as "estAp",
               (select coalesce(sum(p2.amount_cents), 0)::int from payments p2 where p2.operation_id = o.id and p2.kind in ('estimate', 'extra') and p2.status in ('captured', 'partially_refunded', 'refunded')) as "estCob",

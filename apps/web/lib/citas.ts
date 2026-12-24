@@ -16,6 +16,9 @@ import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { lugarMio, type Lugar } from "./lugar-auto";
 import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
+import { ESPERA_EST_SQL } from "./estimado-silencio";
+import { ESPERA_SQL } from "./espera-respuesta";
+import { esMotivoEntrar, MOTIVOS_ENTRAR } from "./no-pude-entrar-texto";
 import type { Limite } from "./plazo-txt";
 import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud, type PlazoCita } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
@@ -581,6 +584,8 @@ export type CitaVista = {
   pedirAyuda: PedirAyuda; // 23 dic · la Ayuda con la cita abierta (lib/ayuda-etapa.ts): si ya se puede, por qué, y desde qué hora se abre «No me atendieron»
   motivoNeg: string | null; // 23 dic · por qué la canceló el negocio (cxRazon 'negocio'), con sus palabras
   // 21 dic (Auto D-3, cambio 4) · La hora de cada paso (solo `paso` y la hora, de una lista blanca de eventos: nunca la nota ni quién lo hizo) y «Listo aprox.» si el taller lo puso.
+  esperaEst: import("./silencio-texto").EsperaEstimado | null; // 24 dic · el estimado o «Algo más» que espera tu respuesta: hasta cuándo (lib/estimado-silencio.ts)
+  ausencia: { motivo: Bi; nota: string; foto: string | null; hasta: Limite; abierta: boolean; contesto: boolean } | null; // 24 dic · el negocio no pudo entrar aunque avisaste que no estarías
   prog: ProgresoPaso[]; eta: { hora: string; dia: Bi | null } | null;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
   rubro: "auto" | "hogar" | null; paso: string | null; veh: string | null; casa: string | null; w: string | null; win: number | null;
@@ -613,6 +618,11 @@ async function eleccionVigente(det: Record<string, unknown>): Promise<string> {
   const G = (await db().query<{ o: OpcionPub[] | null }>(`select i.svc_opts as o from items i where i.id = $1::bigint and ${CONTROL_OK("i")}`, [d.svcId])).rows[0]?.o ?? [];
   return L.length === G.length && L.every(([g, k], i) => { const x = G[Number(g)], y = d.opts?.[i]; return !!x && !!y && x.t.es === y.g.es && x.o[k]?.n.es === y.o.es; }) ? t : "";
 }
+/* Lo que dijo el negocio al no poder entrar; la foto, por su ruta con permiso. */
+export function ausenciaDe(det: Record<string, unknown>, e: import("./espera-respuesta").EsperaRespuesta | null): CitaVista["ausencia"] {
+  const a = det?.ausencia as { motivo?: string; nota?: string; foto?: string } | undefined;
+  return a && e && esMotivoEntrar(a.motivo) ? { motivo: MOTIVOS_ENTRAR[a.motivo], nota: a.nota ?? "", foto: a.foto ? `/api/medios/privada/${a.foto}` : null, ...e } : null;
+}
 export async function citaVista(userId: string, numero: string): Promise<CitaVista | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   const r = (await qAcceso<{
@@ -623,11 +633,11 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
-    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean;
+    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean; ee: import("./silencio-texto").EsperaEstimado | null; aus: import("./espera-respuesta").EsperaRespuesta | null;
   } & FilaPregunta>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
-            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${PEDIR_AYUDA_SQL}, ${CIERRE_SQL},
+            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${PEDIR_AYUDA_SQL}, ${CIERRE_SQL}, ${ESPERA_EST_SQL("c.timezone")} as ee, ${ESPERA_SQL("ausencia", "c.timezone")} as aus,
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt,
             (select ${LIMITE_SQL("p.respond_by", "c.timezone")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt_hasta,
@@ -670,6 +680,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
     ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
+    esperaEst: r.ee, ausencia: ausenciaDe(r.det, r.aus),
     prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
     eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,

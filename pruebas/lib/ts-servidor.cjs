@@ -50,6 +50,11 @@ function cargar(rel, stubs = {}) {
     // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
     if (/(^|\/)pedido-cancelar-comun$/.test(m)) return cargarApp('apps/web/lib/pedido-cancelar-comun.ts'); // la lista de motivos de Comida y Mercados: pura, con sus piezas puras
     if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
+    // 24 dic · El plazo del estimado sin contestar, la espera de 24 h y «No pude entrar»: citas, el panel y el Super Admin las importan para leerlas; las reales, con sus piezas reales (solo tocan la base cuando se las llama).
+    if (/(^|\/)estimado-silencio$/.test(m)) return cargarApp('apps/web/lib/estimado-silencio.ts');
+    if (/(^|\/)espera-respuesta$/.test(m)) return cargarApp('apps/web/lib/espera-respuesta.ts');
+    if (/(^|\/)no-pude-entrar$/.test(m)) return cargarApp('apps/web/lib/no-pude-entrar.ts');
+    if (/(^|\/)no-pude-entrar-texto$/.test(m)) return cargarApp('apps/web/lib/no-pude-entrar-texto.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');

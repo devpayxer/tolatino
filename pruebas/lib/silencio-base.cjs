@@ -10,7 +10,8 @@ module.exports = async function preparar(br, ciudad) {
   // Sin los disparadores (solo aquí): lo que estas citas dejaron en el libro pasa a Hazleton y las dos ciudades se borran.
   const quitaCiudades = () => sql(`do $$ declare r record; begin perform set_config('session_replication_role', 'replica', true);
     for r in select c.conrelid::regclass as t, a.attname as k from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1] join pg_class z on z.oid = c.conrelid where c.contype = 'f' and c.confrelid = 'cities'::regclass and z.relispartition = false loop
-      begin execute format('update %s set %I = ''hzl'' where %I in (''${DIA}'', ''${NOCHE}'')', r.t, r.k, r.k);  end;
+      begin execute format('update %s set %I = ''hzl'' where %I in (''${DIA}'', ''${NOCHE}'')', r.t, r.k, r.k);
+        exception when unique_violation then execute format('delete from %s where %I in (''${DIA}'', ''${NOCHE}'')', r.t, r.k); end; -- lo que el barrido hizo por ciudad y Hazleton ya tiene (los cierres del tablero)
     end loop; delete from cities where id in ('${DIA}', '${NOCHE}'); end $$`);
   for (const [id, h] of [[DIA, 12], [NOCHE, 3]]) sql(`insert into cities (id, name, state, center, tax_rate, timezone) select '${id}', 'Prueba ${id}', state, center, tax_rate, '${huso(h)}' from cities where id = 'hzl' on conflict (id) do update set timezone = excluded.timezone`);
   const Ana = await X.persona(br, 'Ana'), Dora = await X.persona(br, 'Dora');

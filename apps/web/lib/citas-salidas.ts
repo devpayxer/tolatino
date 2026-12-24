@@ -101,9 +101,10 @@ export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie")
   const desde = Math.max(o.llego_tras, horaPrometida(o)) + o.nadie_min + Math.max(0, Math.min(60, Number(o.det?.late) || 0));
   return o.mins_to <= 0 && o.pasan >= desde ? null : { es: `Espera hasta ${la(ini + desde)}: es el tiempo que tiene el cliente.`, en: `Wait until ${hora(ini + desde)}: that is the time the client has.` };
 }
-/* El negocio puede cancelar la cita entera: sin empezar o en camino; y a domicilio, también ya en la casa, mientras el cliente no aprobó nada. */
+/* El negocio puede cancelar la cita entera: sin empezar o en camino; a domicilio, también ya en la casa; y en cualquiera (también el taller) con el estimado sin contestar. Siempre mientras el
+   cliente no aprobó nada. */
 export const negocioCancela = (o: { status: string; detail: string | null; det: Record<string, unknown>; aprobado: boolean }): boolean =>
-  o.status === "confirmed" && (!o.detail || o.detail === "road" || (aDom(o.det) && (o.detail === "in" || o.detail === "est") && !o.aprobado));
+  o.status === "confirmed" && (!o.detail || o.detail === "road" || (!o.aprobado && (o.detail === "est" || (aDom(o.det) && o.detail === "in"))));
 
 /* ── Mover la hora ── */
 /* La visita a la casa guarda el fin de su franja de 2 h (details.win): al mover la hora se mueve con ella ($3 = los minutos de la hora nueva). */
@@ -250,10 +251,10 @@ export const DECIDE_EQUIPO = `(exists (select 1 from estimate_lines l where l.op
 /* Lo que se DICE en la pregunta: si nadie contesta, la revisa el equipo. Es lo de arriba, lo que ya tiene el equipo, y la rebaja acordada si el cliente no dijo que sí (si lo dijo, se cierra con ella). */
 export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is not null
           or (o.details #>> '{sm,si}' is null and exists (select 1 from help_requests h where h.operation_id = o.id and h.agreed_state = 'agreed')))`;
-/* El equipo la tiene: desde cuándo (eq) y en qué paso estaba (ep). Si después alguien la movió de paso, ya contestó: deja de tenerla. El carro que está en el taller nunca entra. */
+/* El equipo la tiene: desde cuándo (eq) y en qué paso estaba (ep). Si después alguien la movió de paso, ya contestó: deja de tenerla. El carro que está en el taller entra solo si su taller lo pidió (pide: estimado-silencio › pedirPararAlEquipo). */
 export const EQ_NUEVO = `jsonb_build_object('eq', now(), 'ep', coalesce(o.status_detail, ''))`;
 export const LA_TIENE_EL_EQUIPO = `(o.details #>> '{sm,eq}' is not null and case when coalesce(o.status_detail, '') in ('', 'road') then coalesce(o.details #>> '{sm,ep}', '') in ('', 'road')
-          else ${DOM_SQL} and o.status_detail in ('in', 'est', 'work', 'xtra') and o.status_detail = o.details #>> '{sm,ep}' end)`;
+          else (${DOM_SQL} or o.details #>> '{sm,pide}' is not null) and o.status_detail in ('in', 'est', 'work', 'xtra') and o.status_detail = o.details #>> '{sm,ep}' end)`;
 /* El equipo ya dio por resuelta su alerta (después de tenerla): la cita se cierra sin mover dinero. */
 const EQUIPO_RESOLVIO = `exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id
           and (select n.action in ('resuelta', 'resuelta_a_mano') and n.at >= (o.details #>> '{sm,eq}')::timestamptz from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1))`;

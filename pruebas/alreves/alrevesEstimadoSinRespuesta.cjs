@@ -1,0 +1,32 @@
+// Prueba al revés del guardián estimadoSinRespuesta (dinero, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'estimadoSinRespuesta', L = 'apps/web/lib/', X = L + 'estimado-silencio.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', B = L + 'barrido.ts', A = 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx';
+let bien = 0, total = 0;
+const casos = [
+  [X, "<= now() and ${LE_QUEDO} and ${DE_DIA}", "<= now() and ${DE_DIA}", "sin la marca del recordatorio"],
+  [X, "<= now() and ${LE_QUEDO} and not ${FRENA} for update", "<= now() and not ${FRENA} for update", "sin la marca del recordatorio"],
+  [X, "'{ee,p2}', to_jsonb(now())) where o.id = $1::bigint and o.details #>> '{ee,k}' = $2 and o.details #>> '{ee,p2}' is null\n        and exists (select 1 from notif_once n where n.key = $3)", "'{ee,p2}', to_jsonb(now())) where o.id = $1::bigint and o.details #>> '{ee,k}' = $2 and o.details #>> '{ee,p2}' is null and $3::text is not null", "cuenta solo si quedó escrito"],
+  [X, "${LE_QUEDO} and ${DE_DIA} and not ${FRENA}", "${LE_QUEDO} and not ${FRENA}", "no vence de noche"],
+  [X, "and ${LE_QUEDO} and not ${FRENA} for update", "and ${LE_QUEDO} for update", "no vence de noche"],
+  [X, "h.status <> 'resolved')\n", "h.status = 'open')\n", "qué deja el plazo en pausa"],
+  [X, "    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [biz]);\n", "", "con el candado puesto"],
+  [X, "return { id: o.id, k: w.k,", "await cobrarOperacion(o.id); return { id: o.id, k: w.k,", "no retiene, no cobra"],
+  [X, "where estimate_id = $1::bigint and decision is null`, [id]", "where estimate_id = $1::bigint`, [id]", "y a nada más"],
+  [X, "[id, !siNoCita(o)]", "[id, false]", "lo mismo que con «No hacer arreglos»"],
+  [E, "set status_detail = 'est', details = details - 'ee', updated_at", "set status_detail = 'est', updated_at", "borran el plazo"],
+  [E, "if (vioV != null && vioV !== e.v) return", "if (vioV != null && vioV < 0) return", "la versión que vio"],
+  [A, "false, null, xt.id)", "false, null)", "la versión que vio"],
+  [X, "cfgSql(\"est_aviso1_h\")", "\"4\"", "est_aviso1_h sale de Configuración"],
+  [B, "barrerEstimadosSinRespuesta(citas.AVISOS)", "nada()", "el barrido llama"],
+  [S, "(!o.aprobado && (o.detail === \"est\"", "((o.detail === \"est\"", "el negocio no cancela solo"],
+];
+for (const [f, a, b, dice] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;
+  if (!orig.includes(a)) { console.log(`  ✗ no encontré en ${f}: ${a.slice(0, 80)}`); continue; }
+  let r = [false, 'el guardián no dijo nada'];
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { const Z = String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)), l = Z.find((x) => x.includes(dice)); r = [!!l, l ?? `esperaba «${dice}» y salió: ${Z.join(' | ') || String(e.stderr).slice(0, 200)}`]; } finally { fs.writeFileSync(ruta, orig); }
+  if (r[0]) bien++; console.log(`  ${r[0] ? '✓' : '✗'} ${path.basename(f)}: ${a.trim().slice(0, 45)} → ${r[1].trim().slice(0, 200)}`);
+}
+console.log(`${G} al revés: ${bien}/${total}`); process.exit(bien === total ? 0 : 1);

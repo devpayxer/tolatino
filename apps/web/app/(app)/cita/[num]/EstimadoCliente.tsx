@@ -16,6 +16,8 @@ import { citaAccion, estimadoDecidir, extraDecidir } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { ReciboCita } from "./ReciboCita";
+import { siNoContesta } from "@/lib/silencio-texto";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,7 +95,10 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
 
   return (
     <>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {c.esperaEst && (abierto || xt) && (
+        <div data-screen-label="Cita · hasta cuándo contestas" className="flex items-start gap-[9px] rounded-[14px] bg-pro/[.16] px-[13px] py-[11px]"><span className="grid flex-none pt-px"><Icon name="clock" size={15} color="var(--tl-pro-ink)" /></span>
+          <span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-pro-ink">{nm(siNoContesta(c.esperaEst, "cliente"))}</span></div>)}
       {xt && (
         <div data-screen-label="Cita auto · algo más" className="overflow-hidden rounded-[18px] border-[1.5px] border-pro/60 bg-white">
           <div className="h-[150px] bg-photo-bg" style={xt.foto ? { backgroundImage: fotoFondo(xt.foto, 540), backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
@@ -105,8 +110,8 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
             {sube < xt.tot && <div className="mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2(`Lo que pagas por ${visitaL} ya cubre ${dinero(xt.tot - sube)} de esto: tu total ${sube ? `pasa de ${dinero(totAhora)} a ${dinero(totAhora + sube)}` : `sigue en ${dinero(totAhora)}`}.`, `What you pay for ${visitaL} already covers ${dinero(xt.tot - sube)} of this: your total ${sube ? `goes from ${dinero(totAhora)} to ${dinero(totAhora + sube)}` : `stays at ${dinero(totAhora)}`}.`)}</div>}
             {tarjetaFila}
             <div className="mt-3.5 flex flex-col gap-2">
-              <div className="grid"><Button size="md" disabled={ocupado || faltaTarjeta} onClick={() => correr(() => extraDecidir(c.numero, true, pm), E2("Aprobado: siguen con eso", "Approved: they go ahead"))}>{sube ? `${E2("Sí, hazlo · +", "Yes, do it · +")}${dinero(sube)}` : E2(`Sí, hazlo · tu total sigue en ${dinero(totAhora)}`, `Yes, do it · your total stays at ${dinero(totAhora)}`)}</Button></div>
-              <div className="grid"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => correr(() => extraDecidir(c.numero, false, null), E2("Listo: no se hace ni se cobra", "Done: not done or charged"))}>{E2("No, déjalo así", "No, leave it")}</Button></div>
+              <div className="grid"><Button size="md" disabled={ocupado || faltaTarjeta} onClick={() => correr(() => extraDecidir(c.numero, true, pm, xt.id), E2("Aprobado: siguen con eso", "Approved: they go ahead"))}>{sube ? `${E2("Sí, hazlo · +", "Yes, do it · +")}${dinero(sube)}` : E2(`Sí, hazlo · tu total sigue en ${dinero(totAhora)}`, `Yes, do it · your total stays at ${dinero(totAhora)}`)}</Button></div>
+              <div className="grid"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => correr(() => extraDecidir(c.numero, false, null, xt.id), E2("Listo: no se hace ni se cobra", "Done: not done or charged"))}>{E2("No, déjalo así", "No, leave it")}</Button></div>
             </div>
           </div>
         </div>
@@ -148,7 +153,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
                   : E2(`Lo mínimo es la visita de ${dinero(est.credit)}. Si lo que apruebas cuesta menos, pagas ${dinero(est.credit)} con el arreglo incluido; si cuesta más, la visita se descuenta entera.`, `The minimum is the ${dinero(est.credit)} visit. If what you approve costs less, you pay ${dinero(est.credit)} with the work included; if it costs more, the visit is fully credited.`)}</div>}
                 {tarjetaFila}
                 <div className="mt-3 flex flex-col gap-2">
-                  <div className="grid"><Button size="md" block disabled={ocupado || (faltaTarjeta && selHold > 0)} onClick={() => correr(() => estimadoDecidir(c.numero, sel, pm, est.minimo), selL.length ? E2("Aprobado: empiezan con eso", "Approved: they start on it") : base ? E2(`Listo: pagas solo ${visitaL}`, `Done: you pay just ${visitaL}`) : E2("Listo: no se hace ningún arreglo", "Done: no repairs"))}>
+                  <div className="grid"><Button size="md" block disabled={ocupado || (faltaTarjeta && selHold > 0)} onClick={() => correr(() => estimadoDecidir(c.numero, sel, pm, est.minimo, est.v), selL.length ? E2("Aprobado: empiezan con eso", "Approved: they start on it") : base ? E2(`Listo: pagas solo ${visitaL}`, `Done: you pay just ${visitaL}`) : E2("Listo: no se hace ningún arreglo", "Done: no repairs"))}>
                     {selL.length ? `${E2("Aprobar ", "Approve ")}${selL.length}${selL.length === 1 ? (auto ? E2(" arreglo · ", " repair · ") : E2(" trabajo · ", " item · ")) : auto ? E2(" arreglos · ", " repairs · ") : E2(" trabajos · ", " items · ")}${dinero(selTot)}`
                       : base ? E2(`Pagar solo ${visitaL} · ${dinero(base)}`, `Pay just ${visitaL} · ${dinero(base)}`) : auto ? E2("No hacer arreglos", "No repairs") : E2("No hacer nada", "Do nothing")}</Button></div>
                   {c.negocio.telefono && <div className="grid"><Button variant="secondary" size="md" icon="phone" block onClick={() => { location.href = `tel:${c.negocio.telefono}`; }}>{`${E2("Llamar a ", "Call ")}${who}`}</Button></div>}

@@ -6,7 +6,7 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
+import { citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaLlamar, citaPagoMarcar, citaParar, citaPasar, citaProponer, citaResponder, citaRetirar, citaRetirarEstimado } from "./acciones-citas";
 import type { HorasNegocio, SalidasNegocio } from "@/lib/citas-negocio";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { proPaso, totalMandar } from "./acciones-total";
@@ -29,7 +29,9 @@ import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
-import { siNadieContesta } from "@/lib/silencio-texto";
+import { siNadieContesta, siNoContesta } from "@/lib/silencio-texto";
+import { MOTIVOS_ENTRAR, type MotivoEntrar } from "@/lib/no-pude-entrar-texto";
+import { subirFoto } from "@/lib/subir-foto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
 export type CitasData = { urg?: PausaUrg; apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; seg?: SeguridadCita | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
@@ -51,6 +53,32 @@ const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   nos: [E2("NO LLEGÓ", "NO-SHOW"), "danger"], no: [E2("NO SE PUDO", "DECLINED"), "danger"], exp: [E2("SIN RESPUESTA", "NO REPLY"), "danger"], sm: [E2("SIN MARCAR", "UNMARKED"), "neutral"], cx: [E2("CANCELADA", "CANCELLED"), "neutral"],
 });
 
+/* 24 dic · El cliente avisó que no estaría y dejó cómo entrar: «No pude entrar» pide llamarlo desde aquí, el motivo, qué pasó y la foto del lugar. Lo que falte lo dice el servidor. */
+function noPudeEntrar(c: Ctx, x: CitaPanel, nad: { puede: boolean; no: { es: string; en: string } | null; ausente: { llamo: boolean } }): Bloque[] {
+  const { E2, es } = c, n = x.who.split(" ")[0], F = c.form(`aus:${x.numero}`, { on: false, m: "" as MotivoEntrar | "", t: "", foto: null as string | null, fotoU: null as string | null }), d = F.d;
+  const llamar = { l: nad.ausente.llamo ? E2("Llamar otra vez", "Call again") : E2("Llamar", "Call"), v: "secondary", icon: "phone", off: c.pending, onClick: () => c.run(() => citaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => { location.href = `tel:${r.tel}`; }) };
+  const out: Bloque[] = [{ type: "note", tone: "info", icon: "home", t: E2(`${n} avisó que no iba a estar y dejó cómo entrar. Si no puedes, llámale desde aquí primero.`, `${n} said they would be out and left a way in. If you cannot get in, call them from here first.`) }];
+  if (!nad.puede && nad.no) out.push({ type: "note", tone: "info", icon: "clock", t: es ? nad.no.es : nad.no.en });
+  if (!d.on) return [...out, { type: "acts", items: [llamar, ...(nad.puede ? [{ l: E2("No pude entrar", "I could not get in"), v: "secondary", icon: null, off: c.pending, onClick: () => F.set({ on: true }) }] : [])] }];
+  out.push({ type: "chips", k: E2("¿POR QUÉ NO PUDISTE ENTRAR?", "WHY COULD YOU NOT GET IN?"), items: (Object.keys(MOTIVOS_ENTRAR) as MotivoEntrar[]).map((k) => { const t = es ? MOTIVOS_ENTRAR[k].es : MOTIVOS_ENTRAR[k].en; return { l: t.charAt(0).toUpperCase() + t.slice(1), v: d.m === k ? "selected" : "filter", onClick: () => F.set({ m: k }) }; }) },
+    { type: "field", area: true, rows: 3, max: 200, k: E2("QUÉ PASÓ · LO LEE EL CLIENTE", "WHAT HAPPENED · THE CUSTOMER READS IT"), val: d.t, count: `${d.t.length}/200`, onChange: (v) => F.set({ t: v.slice(0, 200) }) },
+    { type: "photos", k: E2("FOTO DEL LUGAR · EL CLIENTE LA VE", "PHOTO OF THE PLACE · THE CUSTOMER SEES IT"), count: `${d.fotoU ? 1 : 0}/1`, cols: 3, items: d.fotoU ? [{ bg: `url("${d.fotoU}")`, key: d.fotoU, onClick: () => F.set({ foto: null, fotoU: null }) }] : [], addL: E2("Tomar o subir foto", "Take or upload photo"),
+      onAdd: d.fotoU ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!, "privado"); if (r.ok && r.id && r.url) F.set({ foto: r.id, fotoU: r.url }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) },
+    { type: "note", tone: "info", t: E2(`${n} recibe el motivo y la foto, y puede contestar.${x.dep ? ` Mientras tanto, el depósito de ${money(x.dep)} está en revisión.` : ""}`, `${n} gets the reason and the photo, and can answer.${x.dep ? ` Meanwhile, the ${money(x.dep)} deposit is under review.` : ""}`) },
+    { type: "acts", items: [llamar, { l: E2("Marcar que no pude entrar", "Mark that I could not get in"), v: "primary", icon: "check", off: c.pending || !nad.puede, onClick: () => c.run(() => citaResponder(c.d.id, x.numero, "nadie", null, null, { motivo: d.m || null, nota: d.t, foto: d.foto }), E2(`Anotado: ${n} ya lo sabe y puede contestar.`, `Noted: ${n} knows and can answer.`), () => F.set({ on: false })) },
+      { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => F.set({ on: false }) }] });
+  return out;
+}
+/* 24 dic · Con trabajo aprobado no se cancela solo: se pide que pare y decide el equipo. */
+function pararCita(c: Ctx, x: CitaPanel, n: string): Bloque[] {
+  const { E2 } = c, F = c.form(`parar:${x.numero}`, { on: false, t: "" });
+  if (x.parar) return [{ type: "note", tone: "warn", icon: "clock", t: E2("Pediste parar: lo decide el equipo de To'Latino con los dos. Mientras tanto, el dinero no se mueve. Si lo terminas, márcalo.", "You asked to stop: the To'Latino team decides with both of you. Meanwhile, the money does not move. If you finish it, mark it.") }];
+  if (!F.d.on) return [{ type: "acts", items: [{ l: E2("No puedo terminarlo", "I cannot finish it"), v: "secondary", icon: null, off: c.pending, onClick: () => F.set({ on: true }) }] }];
+  return [{ type: "note", tone: "warn", icon: "warning", t: E2(`${n} ya aprobó trabajo: no se cancela solo. El equipo de To'Latino habla con los dos y decide qué se paga y qué vuelve.`, `${n} already approved work: it does not cancel on its own. The To'Latino team talks to both of you and decides what is paid and what goes back.`) },
+    { type: "field", area: true, rows: 3, max: 200, k: E2("POR QUÉ · LO LEE EL EQUIPO", "WHY · THE TEAM READS IT"), val: F.d.t, count: `${F.d.t.length}/200`, onChange: (v) => F.set({ t: v.slice(0, 200) }) },
+    { type: "acts", items: [{ l: E2("Pedir que lo revise el equipo", "Ask the team to review it"), v: "primary", icon: "check", off: c.pending || F.d.t.trim().length < 10, onClick: () => c.run(() => citaParar(c.d.id, x.numero, F.d.t), E2("Pedido: lo revisa el equipo de To'Latino.", "Asked: the To'Latino team reviews it."), () => F.set({ on: false, t: "" })) },
+      { l: E2("No, seguir", "No, keep going"), v: "secondary", icon: null, onClick: () => F.set({ on: false }) }] }];
+}
 function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso, cierre?: { pago?: ComoPago | null; final?: number | null }) {
   const { E2 } = c, n = x.who.split(" ")[0];
   const t = {
@@ -380,6 +408,7 @@ export function citaDetalle(c: Ctx): Sec {
     // 4d: el estimado (o el precio completo) y «algo más».
     const conEst = !urg && !!x.est?.conEst, armando = !!c.ui.estOpen && ["in", "est"].includes(x.st), xt = !!c.ui.xtOpen && x.st === "work";
     const estB = { l: x.st === "est" ? E2("Mandar una versión nueva", "Send a new version") : auto ? E2("Armar el estimado", "Build the estimate") : E2("Armar el precio completo", "Build the full price"), v: x.st === "est" ? "secondary" : "primary", icon: "edit", off: c.pending, onClick: () => abrirEstimado(c, x) };
+    const retira = (l: string) => ({ l, v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaRetirarEstimado(c.d.id, x.numero), E2(`Retirado: ${n} ya no tiene que contestar.`, `Withdrawn: ${n} no longer has to answer.`)) });
     out.push(...estimadoVista(c, x));
     if (armando) out.push(...estimadoArmar(c, x));
     else if (xt) out.push(...estimadoArmar(c, x, true));
@@ -387,11 +416,14 @@ export function citaDetalle(c: Ctx): Sec {
       if (x.st === "in") A(conEst ? [estB, b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)] : [b(E2("Empezar", "Start"), "empezar", "primary", "wrench"), b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)]);
       // 24 dic · «No había nadie» sale ya en la casa y después de esperar al cliente (citas-salidas › llegadaPuede); antes se dice hasta cuándo.
       const nad = x.st === "in" ? c.citas?.salidas?.nadie : null;
-      if (nad?.puede) A([b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
+      if (nad?.ausente) out.push(...noPudeEntrar(c, x, nad as typeof nad & { ausente: { llamo: boolean } }));
+      else if (nad?.puede) A([b(E2("No había nadie", "Nobody home"), "nadie", "secondary", null)]);
       else if (nad?.no) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`¿No hay nadie? ${nad.no.es}`, `Nobody home? ${nad.no.en}`) });
-      if (x.st === "est") { out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} está revisando ${auto ? "el estimado" : "el precio completo"}. Nada se hace hasta que apruebe.`, `${n} is reviewing the ${auto ? "estimate" : "full price"}. Nothing is done until they approve.`) }); A([estB]); }
+      if (x.st === "est") { out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} está revisando ${auto ? "el estimado" : "el precio completo"}. Nada se hace hasta que apruebe.`, `${n} is reviewing the ${auto ? "estimate" : "full price"}. Nothing is done until they approve.`) }); if (x.esperaEst) out.push({ type: "note", tone: "info", icon: "clock", t: siNoContesta(x.esperaEst, "negocio")[es ? "es" : "en"] }); A([estB, retira(E2("Retirar", "Withdraw"))]); }
       if (x.st === "work") { A([b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo"), ...(urg ? [] : [{ l: E2("Encontré algo más", "Found something else"), v: "secondary", icon: "warning", off: c.pending, onClick: () => abrirEstimado(c, x, true) }])]); out.push(...loFinal(c, x)); }
       if (x.st === "xtra") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Paraste hasta que ${n} decida lo que encontraste. Si dice que no, no se hace ni se cobra.`, `You stopped until ${n} decides. If they say no, it is not done or charged.`) });
+      if (x.st === "xtra") { if (x.esperaEst) out.push({ type: "note", tone: "info", icon: "clock", t: siNoContesta(x.esperaEst, "negocio")[es ? "es" : "en"] }); A([retira(E2("Retirar y seguir con lo aprobado", "Withdraw and go on with what was approved"))]); }
+      if (x.st === "work" || x.st === "xtra") out.push(...pararCita(c, x, n ?? x.who));
       if (x.st === "ready") {
         // 22 dic (D5) · Lo retenido se cobra solo al cerrar (el botón lo dice); lo demás se lo pagan al negocio, y aquí dice cómo.
         const z = x.est?.dinero.cierre ?? { tarjeta: 0, local: 0 }, como = formPago(c, x.numero).d.como;
@@ -403,6 +435,7 @@ export function citaDetalle(c: Ctx): Sec {
         out.push(...loFinal(c, x));
       }
     }
+    if (x.ausencia) { const u = x.ausencia; out.push({ type: "note", tone: u.abierta || u.contesto ? "warn" : "info", icon: "clock", t: `${E2(`Dijiste que no pudiste entrar: ${u.motivo.es}. «${u.nota}»`, `You said you could not get in: ${u.motivo.en}. “${u.nota}”`)} ${u.contesto ? E2(`${n} contestó: lo revisa el equipo de To'Latino.`, `${n} answered: the To'Latino team is reviewing it.`) : u.abierta ? E2(`${n} puede contestar ${antesDe(u.hasta, true)}.${x.dep ? " Hasta entonces el depósito está en revisión." : ""}`, `${n} can answer ${antesDe(u.hasta, false)}.${x.dep ? " Until then the deposit is under review." : ""}`) : E2(`${n} no contestó a tiempo.`, `${n} did not answer in time.`)}` }, ...(u.foto ? [{ type: "photos", k: E2("TU FOTO DEL LUGAR", "YOUR PHOTO OF THE PLACE"), cols: 3, items: [{ bg: `url(${u.foto})`, key: u.foto, onClick: () => window.open(u.foto!, "_blank", "noopener") }] } as Bloque] : [])); }
     if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
     if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
       ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)

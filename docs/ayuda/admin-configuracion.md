@@ -145,6 +145,7 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   persona decide) y **Urgencias · cuántas puede dejar un negocio antes de no recibir más** (`em_suelta_n`, 3 en 24 horas; 0–10; 0 = sin límite).
   En **Colas › Urgencias de Auto** sale además **Para revisar** (Hogar y grúa): los negocios en pausa o que piden revisión, que se quita con un motivo que queda en el registro (permiso de
   Colas › aprobar), y los «no ha llegado nadie» con la foto del negocio. Nunca la persona ni su dirección.
+- **El estimado sin contestar** (Auto y Hogar): horas para el primer recordatorio (`est_aviso1_h`, 4; 1–12), para el de la hora límite (`est_aviso2_h`, 24; 12–72) y para que el silencio cuente como «no» (`est_silencio_h`, 48; 24–168). El plazo solo vence si el recordatorio salió, y nunca de noche. **«No pude entrar» · horas para contestar** (`cita_ausencia_h`, 24; 12–72). La hora que ya se le dijo a alguien no cambia. En Transacciones, la cita dice hasta cuándo puede contestar el cliente.
 - **Hogar y Auto** (sección nueva): **Pre-estimado con fotos · horas para responder** (`sol_pre_h`, 24 h; 2–72), **Presupuesto a hasta 3 ·
   horas para responder** (`sol_pq_h`, 48 h; 12–120), **Emergencia 24/7 · minutos para que alguien acepte** (`sol_em_min`, 15 min; 5–60) y
   **Apartado en Auto y Hogar · horas que se guarda** (`apartado_h`, 48 h; 12–168; las Tiendas eligen las suyas en su herramienta). Cada
@@ -313,6 +314,7 @@ notices show the value from here.
   later, the person decides) and **Emergencies · how many a business can drop before getting no more** (`em_suelta_n`, 3 in 24 hours; 0–10; 0 = no limit).
   **Queues › Auto emergencies** also shows **To review** (home and tow): businesses that are paused or ask for a review, lifted with a reason that goes in the log (Queues › approve permission),
   and the «nobody has arrived» reports with the business photo. Never the person or their address.
+- **The unanswered estimate** (Auto and Home): hours until the first reminder (`est_aviso1_h`, 4; 1–12), until the one with the deadline (`est_aviso2_h`, 24; 12–72) and until silence counts as a “no” (`est_silencio_h`, 48; 24–168). The time only runs out if the reminder went out, and never at night. **“I could not get in” · hours to answer** (`cita_ausencia_h`, 24; 12–72). A time already given to someone does not change. In Transactions, the booking says until when the customer can answer.
 - **Home and Auto** (new section): **Pre-estimate with photos · hours to reply** (`sol_pre_h`, 24 hours; 2–72), **Quote from up to 3 · hours
   to reply** (`sol_pq_h`, 48 hours; 12–120), **24/7 emergency · minutes for someone to accept** (`sol_em_min`, 15 minutes; 5–60) and **Hold in
   Auto and Home · hours it is held** (`apartado_h`, 48 hours; 12–168; Stores choose their own in their tool). Each request and each hold keep

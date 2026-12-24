@@ -119,7 +119,7 @@ export type PermisoFoto =
    appointment / trip → la operación · line → la línea del pedido del mercado, o la de un encargo
    (P-2: el negocio, hasta 30 días después de terminar; el equipo nunca: sin operación no hay caso que la abra) · estimate_line → la línea del estimado · help → la ayuda ·
    request → la solicitud (quien la pidió, siempre) y cada negocio cuyo destino sigue vivo (DESTINO_VIVO) · user → todavía de quien la subió, o el
-   daño de una renta (rentals.damage_photo). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
+   daño de una renta (rentals.damage_photo) · la del lugar cuando el negocio no pudo entrar (operations.details.ausencia, 0766). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
    pasada, sin N+1. */
 /* «Destino vivo» de una solicitud (C-2a, 19 dic), en UN solo lugar: lo leen el detalle y la lista «Respondidas» del panel (lib/solicitudes.ts), el
    cierre del equipo (app/admin/acciones-cotizaciones.ts) y las fotos de la solicitud (aquí). Con alias t = request_targets y r = service_requests.
@@ -145,6 +145,7 @@ const LADOS = `
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id
     union all select null::uuid, t.business_id, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
+    union all select o.user_id, o.business_id, o.id from m join operations o on m.owner_kind = 'user' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
       where ${DESTINO_VIVO})`;
