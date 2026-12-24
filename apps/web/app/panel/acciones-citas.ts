@@ -2,7 +2,7 @@
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
+import { citaCambio, citaCorrige, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
@@ -126,4 +126,12 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
     (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true };
+}
+
+/* 24 dic (cierre de Belleza) · Corregir el precio final después de «Terminada». Lo valida lib/cita-cierre.ts; el cliente recibe el aviso. */
+export async function citaCorregirFinal(id: string, numero: string, final: number, visto: number): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await citaCorrige(a.negocio.id, String(numero ?? ""), final, visto, a.yo.id, (c, x) => auditar(c, a, "cita.precio_final", { numero: String(numero), antes: x.antes, ahora: x.ahora }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }

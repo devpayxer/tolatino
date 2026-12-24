@@ -387,7 +387,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
             <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar de ${diaS.toLowerCase()} a las ${horaL(c.m)}.${c.alt.hasta ? ` Responde ${antesDe(c.alt.hasta, true)}${ok ? "" : "; si no, no hay cita"}.` : ""}`, `Instead of ${diaS} at ${horaL(c.m)}.${c.alt.hasta ? ` Reply ${antesDe(c.alt.hasta, false)}${ok ? "" : "; otherwise there is no booking"}.` : ""}`)}</div>
             <div className="mt-3.5 flex flex-col gap-2">
               <div className="grid"><Button variant="primary" icon="check" disabled={ocupado} onClick={() => hacer("aceptar", ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Listo: tu cita quedó confirmada", "Done: your booking is confirmed"))}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
-              {alt && <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => router.push(otra)}>{E2("Buscar otra", "Find another")}</Button></div>}
+              {alt && <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => hacer("nogracias", "", undefined, () => router.push(otra))}>{E2("Buscar otra", "Find another")}</Button></div>}
               <div className="grid"><Button variant="ghost" disabled={ocupado} onClick={() => hacer("nogracias", ok ? E2("Listo: tu cita sigue como estaba", "Done: your booking stays as it was") : E2("Listo: no hay cita", "Done: no booking"))}>{E2("No, gracias", "No, thanks")}</Button></div>
             </div>
           </div>

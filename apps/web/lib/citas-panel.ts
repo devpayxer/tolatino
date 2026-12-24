@@ -1,5 +1,5 @@
 import "server-only";
-import { REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
+import { FALTO_SQL, SIFUI_HASTA, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
 import type { Pregunta } from "./silencio-texto";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -7,6 +7,7 @@ import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { vencerCitas } from "./citas-flujo";
 import { descifrar } from "./cifrado";
+import { CORRIGE_HASTA, CORRIGE_SQL } from "./cita-cierre";
 import { SILLA_VISTA, type SillaVista } from "./dinero-silla";
 import { VE_TELEFONO } from "./ve-telefono";
 import { soloLectura } from "./vista-equipo";
@@ -84,6 +85,8 @@ const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired'
 /* El detalle de una cita para el negocio. */
 export type CitaPanel = FilaCita & {
   pregunta: Pregunta | null; // KC (24 dic) · ya pasó y nadie la marcó: qué pasa y cuándo si nadie contesta (silencio-texto.ts)
+  falto: Falto | null; // S-104 · marcada «No llegó»: hasta cuándo puede contestar, si el depósito está detenido y si todavía se puede deshacer
+  corrige: Limite | null; // hasta cuándo se corrige el precio final (null = ya no, o no lo puso el negocio)
   casaDom: import("./lugar-auto").DirVista | null; // BEL-4 · Belleza a domicilio: las millas mientras espera, la dirección confirmada, nada al terminar (direccionCita)
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   tel: string | null; telYa: boolean; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
@@ -115,12 +118,13 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
-    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null } & FilaPregunta>({ negocio },
+    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null } & FilaPregunta>({ negocio },
     `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as responde,
+            ${FALTO_SQL(LIMITE_SQL(SIFUI_HASTA, "c.timezone"))} as falto, case when ${CORRIGE_SQL} then ${LIMITE_SQL(CORRIGE_HASTA, "c.timezone")} end as corrige,
             o.local_paid as lp, to_char(o.local_paid_at at time zone c.timezone, 'FMHH12:MI AM · FMDD/FMMM') as lp_at, to_char(o.local_paid_at at time zone c.timezone, 'FMHH12:MI AM · FMMM/FMDD') as lp_at_en, cita_en_persona(o.id) as lp_falta,
             (o.ready_at at time zone c.timezone)::date::text as eta_ymd, (extract(hour from o.ready_at at time zone c.timezone) * 60 + extract(minute from o.ready_at at time zone c.timezone))::int as eta_m,
             to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM FMHH12:MI AM') as eta_txt,
@@ -144,7 +148,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     change_proposed: { es: "Propusiste otra hora", en: "You proposed another time" }, alt_accepted: { es: "Aceptó la otra hora", en: "Accepted the new time" }, alt_declined: { es: "No aceptó la otra hora", en: "Declined the new time" },
     change_withdrawn: { es: "Retiraste la hora propuesta", en: "You withdrew the proposed time" }, alt_expired: { es: "Venció la otra hora", en: "The new time expired" }, cancelled: { es: "Canceló", en: "Cancelled" }, late: { es: "Avisó que llega tarde", en: "Said they are late" },
     arrived: { es: "Llegó · en atención", en: "Arrived · in progress" }, on_the_way: { es: "Va en camino", en: "On the way" }, received: { es: "Recibió el carro", en: "Car received" },
-    started: { es: "Empezó el trabajo", en: "Work started" }, ready: { es: "Listo", en: "Ready" }, noshow: { es: "No llegó", en: "No-show" }, done: { es: "Terminada", en: "Done" },
+    started: { es: "Empezó el trabajo", en: "Work started" }, ready: { es: "Listo", en: "Ready" }, noshow: { es: "No llegó", en: "No-show" }, noshow_undone: { es: "Corrigieron «No llegó»: la cita sigue", en: "No-show corrected: the booking stands" }, noshow_reply: { es: "Vale que sí fue: nadie contestó", en: "It stands that they came: no reply" }, price_fixed: { es: "Corrigió el precio final", en: "Final price corrected" }, done: { es: "Terminada", en: "Done" },
     changed: { es: "Cambió la hora", en: "Changed the time" }, change_requested: { es: "Pidió cambiar la hora", en: "Asked to change the time" }, change_accepted: { es: "Aceptaste el cambio", en: "You accepted the change" },
     change_declined: { es: "No se pudo el cambio", en: "Change declined" }, payment_captured: { es: "Depósito cobrado", en: "Deposit charged" }, payment_released: { es: "Depósito liberado", en: "Deposit released" }, refunded: { es: "Depósito devuelto", en: "Deposit refunded" },
   };
@@ -161,7 +165,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const rate = oficio ? await tarifaDe(db(), negocio, !soloLectura()) : 0;
   const telF = (await db().query<{ tel: string | null; fue: boolean }>(`select case when ${soloLectura() ? "false" : VE_TELEFONO("o")} then u.phone end as tel, o.status in ('done', 'cancelled') and o.confirmed_at is not null as fue from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0], tel = telF?.tel ?? null;
   return {
-    pregunta: preguntaVista(r),
+    pregunta: preguntaVista(r), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
     telYa: !tel && !!telF?.fue && !soloLectura(),
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
     casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar

@@ -10,7 +10,7 @@ import { RECIBOS_SQL, type FilaRecibo } from "./cita-recibo";
 import { avisarSuDinero, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, SE_DEBE_SQL, seDebe } from "./devolucion-sola";
 import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
 import { montoEntrega } from "./pago-local";
-import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
+import { cerrarCita, corregirFinal, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
 import { aDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, horaDom, LLEGADA_SQL, llegadaPuede, moverHora, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, svcDom, vaAlCliente, yaDijeron } from "./citas-salidas";
 import type { Razon } from "./cita-razones";
 import { esComoPago } from "./pago-local";
@@ -88,7 +88,7 @@ const diaBi = (es: string, en: string): Bi => ({ es, en });
 const altBi = (d: { alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null }): Bi | string => (d.alt_dia && d.alt_hora ? { es: `${d.alt_dia} ${d.alt_hora}`, en: `${d.alt_dia_en} ${d.alt_hora}` } : "");
 /* Doctores (4j · §3): cada aviso tiene su versión neutra (sin consultorio, servicio ni paciente); el que no la tiene no sale. */
 const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sal_cita_ok", cita_no: "sal_cita_no", cita_alt: "sal_cita_alt", cita_exp: "sal_cita_exp", cita_rec: "sal_cita_rec", cita_alt_fin: "sal_cita_alt_fin", cita_sinmarcar: "sal_cita_sinmarcar", cita_sehizo: "sal_cita_sehizo", cita_sehizo2: "sal_cita_sehizo2", cita_dijo_si: "sal_cita_dijo_si", cita_equipo: "sal_cita_equipo", cita_equipo_no: "sal_cita_equipo_no", cita_hablada: "sal_cita_hablada",
-  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow" };
+  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow", cita_noshow_fix: "sal_cita_noshow_fix" };
 const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde", biz_cita_sinmarcar: "biz_sal_sinmarcar", biz_cita_sehizo: "biz_sal_sehizo", biz_cita_sehizo2: "biz_sal_sehizo2", biz_cita_cliente_si: "biz_sal_cliente_si", biz_cita_dijo_si: "biz_sal_dijo_si", biz_cita_equipo: "biz_sal_equipo", biz_cita_hablada: "biz_sal_hablada", biz_cita_prop_no: "biz_sal_prop_no", biz_cita_prop_fin: "biz_sal_prop_no", biz_cita_exp: "biz_sal_cita_exp", biz_cita_alt_fin: "biz_sal_cita_alt_fin" };
 // Profesionales (4l): al negocio nunca el trámite (los avisos que lo nombran tienen su versión sin {servicio}).
 const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" };
@@ -552,6 +552,26 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
+  return r;
+}
+
+/* 24 dic · El negocio corrige el precio final que puso al cerrar (lib/cita-cierre.ts › corregirFinal). El cliente recibe el aviso con los dos números. */
+export async function citaCorrige(negocio: string, numero: string, final: unknown, visto: unknown, actorId: string, alGuardar?: (c: Parameters<AlGuardar>[0], x: { antes: number; ahora: number }) => Promise<void>): Promise<ResC> {
+  if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
+  let ya: { antes: number; ahora: number } | null = null;
+  const r = await txAuditada(async (c) => { if (ya) await alGuardar?.(c, ya); }, async (c): Promise<ResC> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+    await ponerAcceso(c, { negocio });
+    const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    const x = await corregirFinal(c, o.id, final, visto);
+    if (!x.ok) return x;
+    ya = { antes: x.antes, ahora: x.ahora };
+    await ev(c, o.id, "price_fixed", "member", actorId, { es: `Corrigió el precio final · de ${money(x.antes)} a ${money(x.ahora)}`, en: `Final price corrected · from ${money(x.antes)} to ${money(x.ahora)}` });
+    return { ok: true };
+  });
+  const v = ya as { antes: number; ahora: number } | null;
+  if (r.ok && v) await avisarCliente(numero, "cita_precio_fix", { antes: money(v.antes), monto: money(v.ahora) });
   return r;
 }
 
