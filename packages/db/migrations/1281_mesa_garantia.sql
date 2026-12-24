@@ -9,8 +9,10 @@
 --     hora él, nunca se confirmó, vencieron los plazos o el cliente llegó.
 --   · offsession_charges admite el cobro «mesa» (la misma intención, llave y barrido que el plan y la renta). El cobro entra al libro como uno más (payments, kind full).
 --   · Los avisos que se deben quedan anotados con el cambio de estado (notice_owed): si el proceso se corta, el barrido los manda, una vez.
--- Vuelta atrás: apagar mesa_garantia; la tabla y las columnas pueden quedarse. Repetible.
--- compatible: una tabla nueva, tres columnas con su valor de fábrica (apagada) y un tipo más de cobro; la app anterior no los lee ni los escribe. Repetible.
+--   · La marca y los últimos 4 de la tarjeta no se copian aquí: los lee su dueño por tarjeta_resumen (0466).
+-- Vuelta atrás: apagar mesa_garantia y esperar a que no quede ningún cobro «mesa» en camino (offsession_charges, pending): la app anterior los tomaría por una renovación. Con eso, la tabla
+--   y las columnas pueden quedarse. Repetible.
+-- compatible: una tabla nueva, tres columnas con su valor de fábrica (apagada) y un tipo más de cobro; apagada, la app anterior no encuentra nada suyo. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -35,8 +37,6 @@ create table if not exists reservation_guarantees (
   cancel_free_h    smallint not null check (cancel_free_h between 0 and 72),
   free_until       timestamptz not null,
   pm               text not null check (pm ~ '^pm_[A-Za-z0-9_]{3,200}$'),
-  card_brand       text not null check (char_length(card_brand) <= 20),
-  card_last4       text not null check (card_last4 ~ '^[0-9]{4}$'),
   terms            jsonb not null,                                   -- lo que leyó, en los dos idiomas
   status           text not null default 'active' check (status in ('active', 'due', 'disputed', 'charging', 'charged', 'failed', 'owed_back', 'refunded', 'released')),
   cause            text check (cause in ('noshow', 'late')),         -- por qué se debe
@@ -71,8 +71,8 @@ begin
     end if;
     return new;
   end if;
-  if (new.operation_id, new.city_id, new.business_id, new.user_id, new.per_person_cents, new.cancel_free_h, new.pm, new.card_brand, new.card_last4, new.terms, new.accepted_at)
-     is distinct from (old.operation_id, old.city_id, old.business_id, old.user_id, old.per_person_cents, old.cancel_free_h, old.pm, old.card_brand, old.card_last4, old.terms, old.accepted_at) then
+  if (new.operation_id, new.city_id, new.business_id, new.user_id, new.per_person_cents, new.cancel_free_h, new.pm, new.terms, new.accepted_at)
+     is distinct from (old.operation_id, old.city_id, old.business_id, old.user_id, old.per_person_cents, old.cancel_free_h, old.pm, old.terms, old.accepted_at) then
     raise exception 'mesa_garantia: lo que el cliente aceptó no cambia';
   end if;
   if new.amount_cents > old.amount_cents then raise exception 'mesa_garantia: el monto nunca sube'; end if;
@@ -100,6 +100,7 @@ begin
     new.notice_owed := case
       when new.status = 'due' and old.status <> 'active' then null
       when new.status = 'released' and old.status = 'active' then null
+      when new.status = 'refunded' and new.reason = 'devuelta_aparte' then null -- la devolvió el equipo o el banco: su aviso ya salió por ahí
       when new.status in ('due', 'disputed', 'charged', 'failed', 'released', 'refunded') then new.status
       else null end;
   end if;
@@ -115,7 +116,9 @@ begin
   select * into g from reservation_guarantees where operation_id = new.id for update;
   if not found then return null; end if;
   if g.status = 'active' then
-    if new.status = 'cancelled' then
+    if not flag_en_ciudad('mesa_garantia', g.city_id) then
+      update reservation_guarantees set status = 'released', reason = 'apagada' where operation_id = new.id; -- To'Latino la apagó: nadie llega a deber nada
+    elsif new.status = 'cancelled' then
       -- Solo si cancela el cliente una confirmada, pasada su hora de cancelar gratis y sin que el restaurante le tenga propuesta otra hora.
       if new.cancelled_by = 'user' and old.status = 'confirmed' and old.status_detail is null and now() > g.free_until
          and not exists (select 1 from change_proposals p where p.operation_id = new.id and p.side = 'business' and p.status = 'open') then

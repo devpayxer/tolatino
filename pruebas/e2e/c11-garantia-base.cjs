@@ -54,10 +54,10 @@ let bandera = null, propios = [];
 
     console.log(' · lo que el cliente acepta');
     const e = (h, x, quien = u) => R.rsvEnviar(quien, h, { ...f0, ...(x ? { garantia: x } : {}) }, 'pruebas');
-    const r1 = await e(h1), r2 = await e(h1, { pm: pm.ok, visto: 6000 }), r3 = await e(h1, { visto: 7000 }), r4 = await e(h1, { pm: pm.ajena, visto: 7000 }), r5 = await e(h1, { pm: 'x', visto: 7000 });
-    ok([r1, r2, r3, r4, r5].every((x) => !x.ok && x.garantia), 'sin leerla, con otro monto, sin tarjeta, con la de otra persona o con una inventada: no se reserva');
+    const r1 = await e(h1), r2 = await e(h1, { pm: pm.ok, visto: 6000, cxH: 2 }), r3 = await e(h1, { visto: 7000, cxH: 2 }), r4 = await e(h1, { pm: pm.ajena, visto: 7000, cxH: 2 }), r5 = await e(h1, { pm: 'x', visto: 7000, cxH: 2 }), r6 = await e(h1, { pm: pm.ok, visto: 7000, cxH: 24 });
+    ok([r1, r2, r3, r4, r5, r6].every((x) => !x.ok && x.garantia), 'sin leerla, con otro monto, con otro plazo para cancelar, sin tarjeta, con la de otra persona o con una inventada: no se reserva');
     ok((await n1(`select count(*)::int as n from operations where business_id = $1 and user_id = $2 and party_size = 7`, [B, u])) === 0, 'y no quedó ninguna reservación a medias');
-    const s1 = await e(h1, { pm: pm.ok, visto: 7000 }), g1 = await g(s1.numero);
+    const s1 = await e(h1, { pm: pm.ok, visto: 7000, cxH: 2 }), g1 = await g(s1.numero);
     ok(s1.ok && g1.status === 'active' && g1.amount_cents === 7000 && g1.terms.es === v1.garantia.t.es, 'aceptada: queda activa, con el monto y el texto que leyó');
     ok((await pagos(s1.numero)).length === 0 && (await intentos(s1.numero)) === 0 && !real.pasarela.salidas.length, 'hoy no se cobra ni se retiene nada');
     const vC = await R.rsvDe(u, s1.numero), vN = await R.mesaDetalle(B, s1.numero);
@@ -70,7 +70,7 @@ let bandera = null, propios = [];
     console.log(' · quién no debe nada');
     ok((await R.rsvCliente(u, s1.numero, 'cancelar', 'planes')).ok && (await g(s1.numero)).status === 'released' && (await g(s1.numero)).reason === 'a_tiempo', 'cancelar a tiempo: sin cargo');
     const nueva = async (t = pm.ok, p = 6, b = B, dia = 3) => { await crudo((k) => k.query(`update operations set sent_at = sent_at - interval '2 days' where user_id = $1`, [u])); // el tope por persona (8 en 24 horas) no es lo que se prueba
-      const h = await hold(p, dia, u, null, b), z = await e(h, { pm: t, visto: p * 1000 }); if (!z.ok) throw new Error(JSON.stringify(z)); return z.numero; };
+      const h = await hold(p, dia, u, null, b), z = await e(h, { pm: t, visto: p * 1000, cxH: 2 }); if (!z.ok) throw new Error(JSON.stringify(z)); return z.numero; };
     const s2 = await nueva(); await db.query(`update reservation_guarantees set free_until = now() - interval '1 minute' where operation_id = $1::bigint`, [(await g(s2)).op]);
     ok((await R.rsvPaso(B, s2, 'cancelar', jefe, undefined, 'cierre')).ok && (await g(s2)).status === 'released' && (await g(s2)).reason === 'cancelo_negocio', 'cancela el restaurante, aunque ya fuera tarde: se suelta entera');
     const s3 = await nueva(); await antes(s3, '20 minutes');
@@ -94,10 +94,11 @@ let bandera = null, propios = [];
     let p4 = await pagos(s4);
     ok((await g(s4)).status === 'charged' && p4.length === 1 && p4[0].m === 6000 && (await intentos(s4)) === 1, `a las 48 horas, tres a la vez: un solo cobro de $60 (${JSON.stringify(p4)})`);
     ok(avisados.filter((x) => x[2] === 'mesa_gar_cobrada' && x[1] === u).length === 1 && avisados.filter((x) => x[2] === 'biz_mesa_gar_cobrada' && x[1] === B).length === 1, 'el cliente y el restaurante lo saben, una vez cada uno');
-    ok(!(await G.perdonarGarantia(B2, s4, jefe)).ok && (await G.perdonarGarantia(B, s4, jefe)).ok, 'solo ese restaurante lo puede devolver');
+    ok(!(await G.perdonarGarantia(B, s4, jefe, false)).ok && (await G.garantiaCobrada(B, s4)) && (await g(s4)).status === 'charged', 'quien no maneja Cobros no devuelve lo ya cobrado');
+    ok(!(await G.perdonarGarantia(B2, s4, jefe, true)).ok && (await G.perdonarGarantia(B, s4, jefe, true)).ok, 'solo ese restaurante lo puede devolver');
     p4 = await pagos(s4);
     ok((await g(s4)).status === 'refunded' && p4[0].r === 6000 && avisados.some((x) => x[2] === 'mesa_gar_devuelta'), 'ya cobrada, se devuelve entera y se avisa');
-    ok(!(await G.perdonarGarantia(B, s4, jefe)).ok && (await pagos(s4))[0].r === 6000, 'otra vez no devuelve más');
+    ok(!(await G.perdonarGarantia(B, s4, jefe, true)).ok && (await pagos(s4))[0].r === 6000, 'otra vez no devuelve más');
 
     const noshow = async (t, p) => { const z = await nueva(t, p); await antes(z, '20 minutes'); if (!(await R.rsvPaso(B, z, 'nollegaron', jefe)).ok) throw new Error('nollegaron'); await G.seguirNumero(z); return z; };
     const s5 = await noshow(pm.no); await vence(s5); await G.seguirNumero(s5); await vence(s5).catch(() => 0); await G.barrerGarantias();
@@ -120,11 +121,11 @@ let bandera = null, propios = [];
     ok((await R.rsvCliente(u, s9, 'noestoy', undefined, 'user', undefined, 'Avisé por teléfono en la tarde')).ok && (await g(s9)).status === 'disputed', 'lo dice y el cobro se detiene');
     await vence(s9).catch(() => 0); await G.seguirNumero(s9); await G.barrerGarantias();
     ok((await intentos(s9)) === 0 && avisados.some((x) => x[2] === 'biz_mesa_gar_disputa'), 'detenido no se cobra, y el restaurante lo sabe');
-    const s = { id: eq, cities: [] }, aud = async () => undefined, L = await G.garantiasPorDecidir(s), f9 = L.find((x) => x.num === s9);
+    let visto9 = null; const s = { id: eq, cities: [] }, aud = async () => undefined, L = await G.garantiasPorDecidir(s), f9 = L.find((x) => x.num === s9);
     ok(f9 && f9.monto === 6000 && f9.nota === 'Avisé por teléfono en la tarde' && !f9.suya, 'el equipo la ve con lo que dijo');
     ok(!(await G.garantiasPorDecidir({ id: eq, cities: ['atw'] })).some((x) => x.num === s9) && !(await G.decidirGarantia({ id: eq, cities: ['atw'] }, s9, 'cobrar', aud)).ok, 'quien no lleva esa ciudad ni la ve ni la decide');
     ok(!(await G.decidirGarantia({ id: u, cities: [] }, s9, 'soltar', aud)).ok, 'nadie decide sobre la suya');
-    ok((await G.decidirGarantia(s, s9, 'cobrar', aud)).ok && (await g(s9)).status === 'charged' && !(await G.decidirGarantia(s, s9, 'soltar', aud)).ok, 'el equipo decide cobrar: sale en el momento, una vez');
+    ok((await G.decidirGarantia(s, s9, 'cobrar', async (_c, x) => { visto9 = x; })).st === 'charged' && visto9.op === (await g(s9)).op && (await g(s9)).status === 'charged' && !(await G.decidirGarantia(s, s9, 'soltar', aud)).ok, 'el equipo decide cobrar: sale en el momento, una vez');
     const s10 = await noshow(pm.ok); await R.rsvCliente(u, s10, 'sifuimos'); const m10 = (await g(s10)).status;
     ok(m10 === 'disputed' && (await G.decidirGarantia(s, s10, 'soltar', aud)).ok && (await g(s10)).status === 'released' && (await pagos(s10)).length === 0, '«Sí fuimos» también lo detiene; el equipo lo suelta sin cargo');
 
@@ -137,6 +138,27 @@ let bandera = null, propios = [];
     ok((await g(s13)).status === 'released' && (await g(s13)).reason === 'sin_marcar', 'nadie la marcó: se suelta sola');
     const s14 = await noshow(pm.mudo); await vence(s14); await G.seguirNumero(s14);
     ok((await pagos(s14)).length === 0 && ['charging', 'due'].includes((await g(s14)).status), 'el banco no contesta: no se da por cobrada');
+
+    console.log(' · la revisión del 24 dic');
+    const s17 = await noshow(pm.ok); await vence(s17); await db.query(`update users set delete_at = now() + interval '30 days' where id = $1`, [u]); await G.seguirNumero(s17); await db.query(`update users set delete_at = null where id = $1`, [u]);
+    ok((await g(s17)).status === 'charged', 'pedir borrar la cuenta (y volver) no se salta lo que ya aceptó');
+    const op17 = (await g(s17)).op, dev = real.pasarela.devolver, fallidas = () => n1(`select count(*)::int as n from refunds where payment_id = (select payment_id from reservation_guarantees where operation_id = $1::bigint)`, [op17]);
+    real.pasarela.devolver = async () => ({ ok: false, codigo: 'charge_disputed', mensaje: { es: 'no', en: 'no' } });
+    try { await G.perdonarGarantia(B, s17, jefe, true); await G.barrerGarantias(); await G.barrerGarantias(); await G.seguirNumero(s17); } finally { real.pasarela.devolver = dev; }
+    ok((await g(s17)).status === 'owed_back' && (await fallidas()) === 1, `Stripe no deja devolver: queda debiéndose con su alerta, y no se repite sola (${await fallidas()})`);
+    const s18 = await noshow(pm.ok); await vence(s18); await G.seguirNumero(s18); const op18 = (await g(s18)).op, dv = () => avisados.filter((x) => x[2] === 'mesa_gar_devuelta').length, dv0 = dv();
+    await cobros.devolverOperacion({ opId: op18, centavos: 2000, kinds: ['full'], por: 'admin', actorId: eq, motivo: 'prueba', idem: `adm-${A.hex()}` }); await G.garantiaDevuelta(op18);
+    ok((await g(s18)).status === 'charged' && (await R.mesaDetalle(B, s18)).gar.devuelto === 2000, 'el equipo devolvió una parte: el restaurante lo lee');
+    await cobros.devolverOperacion({ opId: op18, centavos: 4000, kinds: ['full'], por: 'admin', actorId: eq, motivo: 'prueba', idem: `adm-${A.hex()}` }); await G.garantiaDevuelta(op18);
+    ok((await g(s18)).status === 'refunded' && dv() === dv0 && (await pagos(s18))[0].r === 6000, 'y al devolverla entera queda devuelta, sin otro aviso');
+    ok((await R.mesaDetalle(B, s18)).gar.razon === null, 'el restaurante no recibe por qué quedó así');
+    const s19 = await nueva(), s20 = await noshow(pm.ok); await antes(s19, '20 minutes'); await db.query(`update feature_flags set enabled = false where key = 'mesa_garantia'`);
+    await R.rsvPaso(B, s19, 'nollegaron', jefe); await G.seguirNumero(s19); await G.barrerGarantias(); await db.query(`update feature_flags set enabled = true where key = 'mesa_garantia'`);
+    ok((await g(s19)).reason === 'apagada' && !avisados.some((x) => x[2] === 'mesa_gar_debe' && JSON.stringify(x).includes(s19)) && (await g(s20)).reason === 'apagada', 'apagada: «No llegaron» ya no anuncia un cargo, y lo que estaba pendiente se suelta sin esperar');
+    const otra = await A.usuario('GarFusion'), s21 = await nueva(); await crudo(async (k) => { await k.query(`update users set status = 'merged', merged_into = $2 where id = $1`, [u, otra]); await k.query(`update operations set user_id = $2 where number = $1`, [s21, otra]); });
+    await antes(s21, '20 minutes'); await R.rsvPaso(B, s21, 'nollegaron', jefe); await G.seguirNumero(s21); const av21 = avisados.filter((x) => x[2] === 'mesa_gar_debe').pop(), guarda = await G.tarjetaEnGarantia(otra, pm.ok);
+    await crudo((k) => k.query(`update users set status = 'active', merged_into = null where id = $1`, [u]));
+    ok(av21[1] === otra && !!guarda, 'con dos cuentas unidas, el aviso llega a la que sigue y su tarjeta sigue guardando la mesa');
 
     console.log(' · cambiar la reservación');
     const s15 = await nueva(pm.ok, 8), h15 = await hold(6, 4, u, s15), v15 = await R.rsvHold(u, h15);

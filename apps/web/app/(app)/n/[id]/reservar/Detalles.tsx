@@ -77,7 +77,7 @@ export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago
     if (falta) { setHoja(true); return; }
     setEnviando(true); setError(null);
     try {
-      const r = await enviarMesa(h.id, { occ, needs, note: note.trim(), other, otherName: otherName.trim(), sms, ...(gar && mia ? { garantia: { pm: mia.pm, visto: gar.monto } } : {}) });
+      const r = await enviarMesa(h.id, { occ, needs, note: note.trim(), other, otherName: otherName.trim(), sms, ...(gar && mia ? { garantia: { pm: mia.pm, visto: gar.monto, cxH: gar.cxH } } : {}) });
       if (r.ok) { router.replace(`/reserva/${r.numero}`); return; }
       if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${h.negocio.id}?tab=rsv`)}`); return; }
       if ("garantia" in r && r.garantia) refrescar(router); // el monto o la tarjeta ya no son los que se veían: se vuelve a leer

@@ -23,7 +23,7 @@ export function garantiaDeMesa({ existsSync, falla, sinComent }) {
   if (!/GARANTIA_TOPE = 2500;/.test(l) || !/guarantee_cents between 100 and 2500/.test(q) || !/per_person_cents\s+integer not null check \(per_person_cents between 100 and 2500\)/.test(q)) no(L, "el tope es de $25 por persona, en la app y en la base");
 
   // (b)
-  if (!/a\.visto !== p\.monto\) return falta\(/.test(toma) || !/where user_id = \$1::uuid and stripe_pm_id = \$2 and status = 'active'/.test(toma)) no(L, "se acepta el monto que se leyó, con una tarjeta activa de esa persona");
+  if (!/a\.visto !== p\.monto \|\| a\.cxH !== p\.cxH\) return falta\(/.test(toma) || !/where user_id = \$1::uuid and stripe_pm_id = \$2 and status = 'active'/.test(toma)) no(L, "se acepta el monto y el plazo que se leyeron, con una tarjeta activa de esa persona");
   const iT = envia.indexOf("await tarjetaParaGarantia(c, userId, pide, f.garantia)"), iN = envia.indexOf("if (tarjeta && !tarjeta.ok) return tarjeta;"), iI = envia.indexOf("insert into operations ("), iG = envia.indexOf("await guardarGarantia(c, ");
   if (iT < 0 || iN < iT || iI < iN || iG < iI) no(R, "la garantía se acepta antes de guardar la mesa y se escribe en la misma transacción");
   if (/pasarela|cobrarFuera|retener/.test(toma + guarda)) no(L, "al reservar no se cobra ni se retiene nada");
@@ -36,14 +36,17 @@ export function garantiaDeMesa({ existsSync, falla, sinComent }) {
   if (!/new\.status = 'charging' and \(new\.due_at > now\(\) or new\.forgiven_at is not null or new\.notice_owed is not null\)/.test(q)) no(Q, "la base no deja cobrar antes de tiempo ni sin que su aviso haya salido");
   if (!/greatest\(due_at, now\(\) \+ make_interval\(hours => \$3::int\)\)/.test(avisa) || !/if \(!ok\) return false;/.test(avisa) || !/RESPONDE_H = 48;/.test(l)) no(L, "las 48 horas corren desde que el aviso salió");
   const iTo = empieza.indexOf("await tomar(c, "), iSi = empieza.indexOf("if (!g?.toca) return null;"), iCh = empieza.indexOf("set status = 'charging'"), iAn = empieza.indexOf("CF.anotarCobro(");
-  if (iTo < 0 || iSi < iTo || iCh < iSi || iAn < iCh || !/garantiaEncendida\(c, g\.negocio\)/.test(empieza) || !/puedeCobrarNuevo\(\{ negocio: g\.negocio, persona: g\.uid \}, c\)/.test(empieza) || !/\}, c\);/.test(empieza)) no(L, "el cobro se decide con todo tomado y su intención se anota en la misma transacción");
+  if (iTo < 0 || iSi < iTo || iCh < iSi || iAn < iCh || !/garantiaEncendida\(c, g\.negocio\)/.test(empieza) || !/puedeCobrarNuevo\(\{ negocio: g\.negocio \}, c\)/.test(empieza) || !/u\.status not in \('deleted_pending', 'deleted'\)/.test(empieza) || !/\}, c\);/.test(empieza)) no(L, "el cobro se decide con todo tomado y su intención se anota en la misma transacción");
   if (/verif:/.test(termina) || !/\? "due" : "failed";/.test(l) || !/case when forgiven_at is null then 'charged' else 'owed_back' end/.test(termina)) no(L, "un no del banco termina ahí, y lo cobrado que se perdonó se debe entero");
   if (!/a\.kind === "mesa" \? \(await import\("\.\/mesa-garantia"\)\)\.terminarCobroMesa\(a\)/.test(sinComent(CF)) || !/\["garantiasMesa", async \(\) => \(await import\("\.\/mesa-garantia"\)\)\.barrerGarantias\(\)\]/.test(sinComent(BA))) no(BA, "lo que se corta lo termina el barrido");
 
+  if (!/if \(x\.fallo\) return;/.test(de(l, "devolverGarantia"))) no(L, "una devolución que Stripe rechazó no se repite sola");
+  if (!/if not flag_en_ciudad\('mesa_garantia', g\.city_id\) then\s*update reservation_guarantees set status = 'released'/.test(sigue)) no(Q, "apagada, nadie llega a deber");
+
   // (e)
-  if (!/tomar\(c, `o\.business_id = \$1 and o\.number = \$2`, \[negocio, numero\]\)/.test(perdona) || !/const a = await entrar\(id, "ord"\);\s*if \(!a\) return SIN_ACCESO;/.test(de(ap, "mesaPerdonar")) || !/auditar\(c, a, "reserva\.garantia\.quitar"/.test(ap)) no(L, "cada restaurante perdona solo lo suyo, con auditoría");
-  if (!/tarjeta: deQuien === "cliente" \? /.test(vista) || !/vistaGarantia\(o\.id, negocio \? "negocio" : "cliente"\)/.test(r)) no(L, "el restaurante nunca ve la tarjeta del cliente");
-  if (!/cardinality\(\$2::text\[\]\) = 0 or o\.city_id = any\(\$2::text\[\]\)/.test(decide) || !/if \(await esSuPersona\(c, s\.id, g\.uid\)\) return/.test(decide) || !/if \(await esSuNegocio\(c, s\.id, g\.negocio\)\) return/.test(decide)) no(L, "el equipo decide en sus ciudades y nunca sobre lo suyo");
+  if (!/tomar\(c, "negocio", \[negocio, numero\]\)/.test(perdona) || !/negocio: `select o\.id::text as op from operations o where o\.business_id = \$1 and o\.number = \$2 and/.test(l) || !/const a = await entrar\(id, "ord"\);\s*if \(!a\) return SIN_ACCESO;/.test(de(ap, "mesaPerdonar")) || !/if \(!deCobros && g\.st === "charged"\) return SOLO_COBROS;/.test(perdona) || !/!!\(await accesoPanel\(a\.negocio\.id, "pay"\)\)/.test(de(ap, "mesaPerdonar")) || !/garantiaCobrada\([^\n]*accesoPanel\(a\.negocio\.id, "pay"\)/.test(de(ap, "mesaPaso")) || !/auditar\(c, a, "reserva\.garantia\.quitar"/.test(ap)) no(L, "cada restaurante perdona solo lo suyo, con auditoría, y devolver lo cobrado es de Cobros");
+  if (!/tarjeta: deQuien === "cliente" \? /.test(vista) || !/razon: deQuien === "cliente" \? /.test(vista) || /card_(?:brand|last4)/.test(q) || !/vistaGarantia\(o\.id, negocio \? "negocio" : "cliente"\)/.test(r)) no(L, "el restaurante nunca ve la tarjeta del cliente");
+  if (!/cardinality\(\$2::text\[\]\) = 0 or o\.city_id = any\(\$2::text\[\]\)/.test(l) || !/tomar\(c, "equipo", \[numero, s\.cities\]\)/.test(decide) || !/if \(await esSuPersona\(c, s\.id, g\.uid\)\) return/.test(decide) || !/if \(await esSuNegocio\(c, s\.id, g\.negocio\)\) return/.test(decide)) no(L, "el equipo decide en sus ciudades y nunca sobre lo suyo");
   const dt = de(at, "decidirGarantiaTx");
   if (!/s\.puede\("tx", "aprobar"\)/.test(dt) || !/motivoDinero\(motivo, \{ min: 4 \}\)/.test(dt) || !/auditar\(c, /.test(dt)) no(AT, "decidir pide su permiso, un motivo y queda en la auditoría");
   if (!/if \(cargo !== null && visto !== cargo\) return no\(/.test(cliente)) no(R, "cancelar con cargo pide el monto que el cliente leyó");

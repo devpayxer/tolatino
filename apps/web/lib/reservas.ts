@@ -333,7 +333,7 @@ const MESA_MIN = 30;
 type EnviadaR = { ok: true; numero: string; cambio?: "pend" | "ok" } | { ok: false; msg: Bi; garantia?: true }; // garantia: falta la tarjeta, o el monto ya no es el que leyó
 export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<EnviadaR> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
-  const r: Promise<EnviadaR> = tx(async (c): Promise<EnviadaR> => {
+  const r: Promise<EnviadaR> = tx(async (c) => {
     const h = (await c.query<{ business_id: string; ymd: string; hm: string; party: number; area: string; vivo: boolean; edit_of: string | null }>(
       `select h.business_id, (h.starts_at at time zone ci.timezone)::date::text as ymd, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.party_size as party, h.area,
               h.expires_at > now() as vivo, h.edit_of::text

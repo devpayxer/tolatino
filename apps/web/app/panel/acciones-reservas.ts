@@ -3,6 +3,7 @@ import { avisarMesa } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
+import { usd } from "@/lib/dinero-comun";
 import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
 import { MOTIVOS_CX_MESA, rsvCambio, rsvPaso, rsvProponer, type MotivoCxMesa, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
@@ -48,6 +49,8 @@ export async function mesaPaso(id: string, numero: string, paso: PasoMesa, motiv
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
+  // C-11a · «Sí vinieron» con la garantía ya cobrada devuelve dinero: lo hace quien maneja Cobros.
+  if (paso === "sivinieron") { const M = await import("@/lib/mesa-garantia"); if ((await M.garantiaCobrada(a.negocio.id, String(numero ?? ""))) && !(await accesoPanel(a.negocio.id, "pay"))) return { ok: false, mensaje: M.SOLO_COBROS.msg }; }
   const r = await rsvPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
     await auditar(c, a, `reserva.${paso}`, { reservacion: numero }, { reservacion: numero, paso: PASO_L[paso], ...(paso === "cancelar" ? { motivo } : {}) });
     // C-11a · «Ese día cerramos»: el día queda cerrado para reservar en la misma transacción (si no, la página lo seguiría ofreciendo). Los cierres son de «Lo que vendes».
@@ -77,7 +80,7 @@ export async function mesaPerdonar(id: string, numero: string): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!/^R-\d{1,10}$/.test(String(numero ?? ""))) return no("Esa reservación no existe.", "That reservation does not exist.");
-  const r = await (await import("@/lib/mesa-garantia")).perdonarGarantia(a.negocio.id, numero, a.yo.id, (c) => auditar(c, a, "reserva.garantia.quitar", { reservacion: numero }, { reservacion: numero, cargo: "Quitado por el restaurante" }));
+  const r = await (await import("@/lib/mesa-garantia")).perdonarGarantia(a.negocio.id, numero, a.yo.id, !!(await accesoPanel(a.negocio.id, "pay")), (c) => auditar(c, a, "reserva.garantia.quitar", { reservacion: numero }, { reservacion: numero, cargo: "Quitado por el restaurante" }));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 
@@ -138,7 +141,7 @@ export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
          hold_min = $10, cancel_free_h = $11, min_ahead_h = $12, max_days = $13, reply_min = $14, updated_at = now()`,
       [a.negocio.id, JSON.stringify(ar), vals.join, vals.joinMax, vals.walk, vals.dur, days, JSON.stringify(sv), vals.auto, vals.tol, vals.cxH, vals.minH, vals.maxD, vals.resp]);
     const mesas = AREAS.filter((k) => ar[k]!.on).map((k) => `${k === "salon" ? "Salón" : k === "terraza" ? "Terraza" : "Barra"}: ${Object.entries(ar[k]!.t).filter(([, n]) => n > 0).map(([z, n]) => `${n} de ${z}`).join(", ")}`).join(" · ");
-    await auditar(c, a, "reservas.ajustes", null, { mesas, dura: `${vals.dur} min`, confirmar_al_instante: vals.auto ? "Sí" : "No", guardan_la_mesa: `${vals.tol} min`, cancelar_gratis: `${vals.cxH} h antes`, ...(gar ? { garantia: gar.on ? `$${(gar.monto / 100).toFixed(2)} por persona, desde ${gar.desde}` : "Apagada" } : {}) });
+    await auditar(c, a, "reservas.ajustes", null, { mesas, dura: `${vals.dur} min`, confirmar_al_instante: vals.auto ? "Sí" : "No", guardan_la_mesa: `${vals.tol} min`, cancelar_gratis: `${vals.cxH} h antes`, ...(gar ? { garantia: gar.on ? `${usd(gar.monto)} por persona, desde ${gar.desde}` : "Apagada" } : {}) });
   });
   return { ok: true };
 }

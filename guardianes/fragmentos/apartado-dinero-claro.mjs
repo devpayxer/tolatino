@@ -8,7 +8,7 @@
 export const NOMBRE = "apartadoDineroClaro";
 // Con qué empieza el número de cada tipo y quién lo crea. Un tipo nuevo en DEVUELVE sin su línea aquí es un fallo.
 const NUMERO = { order: ["", null], hold: ["A-", "apartados.ts"], appointment: ["C-", "citas.ts"], party: ["F-", "fiestas-reservas.ts"], trip: ["V-", "viajes.ts"], night: ["N-", "noche-reservas.ts"],
-  enrollment: ["I-", "inscripciones.ts"], private_event: ["EP-", "evento-privado.ts"], plan: ["PL-", "planes.ts"], rental: ["T-", "rentas.ts"] };
+  enrollment: ["I-", "inscripciones.ts"], private_event: ["EP-", "evento-privado.ts"], plan: ["PL-", "planes.ts"], rental: ["T-", "rentas.ts"], table: ["R-", "reservas.ts"] /* C-11a · la garantía cobrada */ };
 
 export function apartadoDineroClaro({ existsSync, falla, sinComent }) {
   const G = NOMBRE, W = "apps/web", TX = `${W}/app/admin/acciones-tx.ts`, UI = `${W}/app/admin/Transacciones.tsx`, PA = `${W}/app/panel/Apartados.tsx`, T = `${W}/app/(app)/n/[id]/Tienda.tsx`, AP = `${W}/lib/apartados.ts`;

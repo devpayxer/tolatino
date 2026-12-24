@@ -48,7 +48,7 @@ negocio. Tema: panel._
 | No llegan, o cancelan tarde, con garantía | El cliente recibe el aviso y tiene 48 horas para contestar. Si no contesta, se cobra una vez y va en tu próximo pago. Si no está de acuerdo, el cobro se detiene y lo decide To’Latino; si nadie lo decide en 7 días, queda sin cargo. |
 | Marcas «No llegaron» más de 48 horas después de la reservación | Ya no hay cargo. |
 | Tú cancelas, cambias la hora o corriges con «Sí vinieron» | No hay cargo. Si ya se había cobrado, se devuelve completo. |
-| Quieres perdonar el cargo | En la reservación, **Quitar el cargo**. Si ya se cobró, **Devolver**: vuelve completo a la tarjeta del cliente. |
+| Quieres perdonar el cargo | En la reservación, **Quitar el cargo**. Si ya se cobró, **Devolver**: vuelve completo a la tarjeta del cliente (lo hace quien maneja Cobros). |
 | El banco no acepta el cargo | Te avisamos. No se vuelve a intentar. |
 | El cliente pide cambiar una reservación confirmada | Sale en **Hoy** con «PIDE CAMBIO» (y te llega un aviso). En el detalle: la hora, personas y área que pide, **Aceptar el cambio** o **No se puede**. Su reservación actual sigue en pie hasta que respondas. |
 | No respondes al cambio en 30 minutos con el local abierto (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
@@ -123,7 +123,7 @@ detalle. Si no puedes, todo queda como estaba.
 | They do not show up, or cancel late, with a guarantee | The customer is told and has 48 hours to reply. With no reply, it is charged once and goes in your next payout. If they disagree, the charge is put on hold and To’Latino decides; if nobody decides within 7 days, there is no charge. |
 | You mark “No-show” more than 48 hours after the reservation | There is no charge anymore. |
 | You cancel, change the time or correct it with “They did come” | There is no charge. If it was already charged, it is refunded in full. |
-| You want to waive the charge | In the reservation, **Remove the charge**. If it was already charged, **Refund**: it goes back to the customer’s card in full. |
+| You want to waive the charge | In the reservation, **Remove the charge**. If it was already charged, **Refund**: it goes back to the customer’s card in full (done by someone who manages Payouts). |
 | The bank declines the charge | We tell you. It is not tried again. |
 | The customer asks to change a confirmed reservation | It shows in **Today** with "CHANGE ASKED" (and you get a notice). In the detail: the time, people and area they ask for, **Accept the change** or **Can't**. Their current reservation stays in place until you reply. |
 | You do not reply to the change within 30 minutes of being open (or the time arrives) | It closes by itself and the reservation stays as it was. |

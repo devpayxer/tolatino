@@ -65,6 +65,7 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },
     (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: mo.m }));
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  if (o.kind === "table") await (await import("@/lib/mesa-garantia")).garantiaDevuelta(o.id).catch((e) => console.error("[garantia]", o.id, e instanceof Error ? e.message : e)); // lo termina el barrido
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }
 
@@ -141,7 +142,9 @@ export async function decidirGarantiaTx(numero: string, que: string, motivo: str
   const mo = motivoDinero(motivo, { min: 4 });
   if (!mo.ok) return { ok: false, mensaje: E2(mo.msg.es, mo.msg.en) };
   const r = await (await import("@/lib/mesa-garantia")).decidirGarantia(s, String(numero ?? ""), que,
-    (c) => auditar(c, { actor: s.id, action: "transacciones.garantia_mesa", targetKind: "operation", targetId: String(numero), after: { reservacion: numero, decision: que === "cobrar" ? "Cobrar la garantía" : "Sin cargo" }, reason: mo.m }));
+    (c, x) => auditar(c, { actor: s.id, action: "transacciones.garantia_mesa", targetKind: "operation", targetId: x.op, city: x.ciudad, after: { reservacion: numero, decision: que === "cobrar" ? "Cobrar la garantía" : "Sin cargo" }, reason: mo.m }));
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
-  return { ok: true, mensaje: que === "cobrar" ? E2("El cargo sale ahora. El restaurante y el cliente reciben el aviso.", "The charge goes out now. The restaurant and the customer are told.") : E2("Sin cargo. El restaurante y el cliente ya lo saben.", "No charge. The restaurant and the customer have been told.") };
+  if (que === "cobrar" && r.st === "failed") return { ok: true, mensaje: E2("Decidido, pero el banco no aceptó el cargo. No se vuelve a intentar; el restaurante ya lo sabe.", "Decided, but the bank declined the charge. It is not tried again; the restaurant has been told.") };
+  if (que === "cobrar" && r.st === "released") return { ok: true, mensaje: E2("Quedó sin cargo: la tarjeta o el restaurante ya no se pueden usar para cobrar. Los dos ya lo saben.", "It ended with no charge: the card or the restaurant can no longer be used to charge. Both have been told.") };
+  return { ok: true, mensaje: que === "cobrar" ? (r.st === "charged" ? E2("Cobrado. El restaurante y el cliente ya lo saben.", "Charged. The restaurant and the customer have been told.") : E2("El cargo va en camino. El restaurante y el cliente reciben el aviso.", "The charge is on its way. The restaurant and the customer are told.")) : E2("Sin cargo. El restaurante y el cliente ya lo saben.", "No charge. The restaurant and the customer have been told.") };
 }
