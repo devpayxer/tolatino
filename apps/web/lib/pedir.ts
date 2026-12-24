@@ -750,7 +750,7 @@ export type PedidoVista = {
   // entrega (P-2b): lo llevan a su dirección entre `franja` («10:00 AM–11:00 AM»); noSalio: esa franja ya pasó y no ha salido (puede pedir ayuda «No llegó»).
   encargo: { entrega: boolean; franja: string | null; noSalio: boolean; fecha: string; para: string; responde: string | null; futuro: boolean; cancela: { puede: boolean; hasta: string }; sinCobro: boolean; personal: Personalizado[] } | null;
   noEntregado: NoEntrega | null; // P-2b · un encargo que salió y no se entregó (cxNeg trae el motivo escrito)
-  cxNeg: string | null; // BX · el negocio lo canceló ya aceptado: el motivo, en el idioma de la persona
+  cxNeg: string | null; // BX · el negocio lo rechazó o lo canceló ya aceptado: el motivo, en el idioma de la persona
   // Delivery: a dónde, cómo, cuánto el envío y la propina, cuándo llega y el enlace de la app externa.
   delivery: boolean; envio: string | null; propina: string | null;
   servicio: string | null; pequeno: string | null; // BO · cargo de servicio y pedido pequeño (congelados al pedir; solo con tarjeta)
@@ -831,7 +831,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     taxL: taxes.length === 1 ? (es ? `Impuestos (${taxes[0]}%)` : `Taxes (${taxes[0]}%)`) : es ? "Impuestos" : "Taxes", count: ls.rows.reduce((a, l) => a + l.q, 0),
     subC: o.subtotal_cents, taxC: o.tax_cents, tiempos, canceladoPor: o.cancelled_by,
     noEntregado: o.status === "cancelled" && o.enc && esNoEntrega(o.cxr) ? o.cxr : null,
-    cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
+    cxNeg: (o.status === "declined" || (o.status === "cancelled" && o.cancelled_by === "business")) && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
     delivery: o.mode === "delivery", envio: o.mode === "delivery" ? money(o.delivery_cents) : null, propina: o.tip_cents ? money(o.tip_cents) : null,
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,
     servicioL: es ? "Cargo de servicio (To'Latino)" : "Service fee (To'Latino)", pequenoL: es ? "Pedido pequeño (To'Latino)" : "Small order fee (To'Latino)",

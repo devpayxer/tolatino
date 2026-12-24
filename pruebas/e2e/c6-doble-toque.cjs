@@ -58,14 +58,23 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     await t.getByRole('button', { name: 'Sí, rechazar', exact: true }).waitFor(); await t.waitForTimeout(300);
     ok(await st(N) === 'pending' && await t.getByText('Soy alérgica al maní').first().isVisible(), '«Rechazar» abre el pedido, con su nota, y todavía no rechaza');
     await t.getByRole('button', { name: 'Sí, rechazar', exact: true }).scrollIntoViewIfNeeded(); await t.screenshot({ path: `${CAP}rechazar-tel.png` });
+    ok(await t.getByRole('button', { name: 'Sí, rechazar', exact: true }).isDisabled() && (await t.getByText('No hay quien lo entregue', { exact: true }).count()) === 0, 'pide el motivo antes de rechazar, y en uno para recoger no ofrece los de la entrega');
     await t.getByRole('button', { name: 'No, volver', exact: true }).click(); await t.getByRole('button', { name: 'Aceptar', exact: true }).locator('visible=true').first().waitFor();
     ok(await st(N) === 'pending', '«No, volver» lo deja esperando');
     const d = await abre(false, 'en');
     await d.goto(`${U}/panel/${B.id}/hoy`); await fila(d, N).waitFor(); ok(/and 1 more/.test(await fila(d, N).innerText()) && /HAS A NOTE/.test(await fila(d, N).innerText()), 'computadora, en inglés: platos y nota');
     await d.screenshot({ path: `${CAP}lista-comp.png` });
-    await fila(d, N).getByRole('button', { name: 'Decline', exact: true }).click(); const si = d.getByRole('button', { name: 'Yes, decline', exact: true }); await si.waitFor(); await d.waitForTimeout(300); await d.screenshot({ path: `${CAP}rechazar-comp.png` });
+    await fila(d, N).getByRole('button', { name: 'Decline', exact: true }).click(); const si = d.getByRole('button', { name: 'Yes, decline', exact: true }); await si.waitFor(); await d.waitForTimeout(300); await d.getByRole('button', { name: 'Other reason', exact: true }).click(); ok(await si.isDisabled(), '«Otro» sin texto no deja rechazar');
+    await d.getByPlaceholder('E.g. the kitchen lost power').fill('Se fue la luz'); await d.screenshot({ path: `${CAP}rechazar-comp.png` });
     await si.click(); for (let k = 0; k < 40 && await st(N) !== 'declined'; k++) await d.waitForTimeout(150);
     ok(await st(N) === 'declined' && await st(M) === 'pending', 'confirmado: se rechaza ese y solo ese');
+    const av = async () => (await F.q1(`select n.body from notifications n join operations o on o.user_id = n.user_id where o.id = $1::bigint and n.tpl = 'ord_no'`, [N.op]))?.body ?? '';
+    for (let k = 0; k < 40 && !(await av()); k++) await d.waitForTimeout(150);
+    ok(/Motivo: Se fue la luz\. /.test(await av()), 'el cliente recibe el motivo en su aviso', await av());
+    await d.goto(`${U}/panel/${B.id}/hoy?det=ped:${N.num}`); await d.getByText('You declined it: Se fue la luz.').first().waitFor(); ok(true, 'el panel guarda por qué lo rechazó');
+    const luis = (await F.q1(`select u.phone from users u join operations o on o.user_id = u.id where o.id = $1::bigint`, [N.op])).phone.replace(/^\+1/, ''), l = await (await br.newContext({ ...devices['iPhone 13'] })).newPage();
+    await l.goto(`${U}/entrar`); const a = await api(l, '/api/cuenta/codigo', { telefono: luis }); await api(l, '/api/cuenta/verificar', { telefono: luis, codigo: a.codigoPrueba });
+    await l.goto(`${U}/pedido/${N.num}`); await l.getByText('La Cocina de Rosa no pudo aceptarlo: Se fue la luz.').first().waitFor(); await l.screenshot({ path: `${CAP}rechazado-cliente-tel.png` }); ok(true, 'el cliente lee el motivo en su pedido');
     ok(!err.length, 'sin errores de JavaScript', err);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e?.stack ?? e); }
   finally { await br?.close(); await F.fin(); }

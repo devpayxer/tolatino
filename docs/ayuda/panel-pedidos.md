@@ -25,7 +25,7 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
 | Caso | Qué pasa |
 |---|---|
 | Aceptas | El cliente ve «En la cocina» y a qué hora está listo. |
-| Tocas **Rechazar** | Se abre el pedido y pide confirmar con **Sí, rechazar**: no se puede deshacer. **No, volver** lo deja como estaba. |
+| Tocas **Rechazar** | Se abre el pedido, eliges por qué (se acabó un producto, cierre imprevisto, la cocina no da abasto… u **Otro motivo** con tus palabras) y confirmas con **Sí, rechazar**: el cliente lee el motivo y no se puede deshacer. **No, volver** lo deja como estaba. |
 | Tocas **Aceptar** dos veces seguidas | Se acepta solo ese pedido: el segundo toque no pasa al que sube en la lista. |
 | Rechazas | El cliente ve que no pudiste aceptarlo y lo que pasó con su tarjeta: no se cobró nada y se soltó la retención; si la tarjeta no la soltó todavía, lo dice (se sigue soltando sola y el equipo de To'Latino tiene el aviso), y tú lo ves igual al rechazar. El aviso que le llega dice lo mismo. El inventario vuelve. |
 | No respondes en 10 minutos | El pedido queda **SIN RESPUESTA**: sale de «Esperan», el cliente lo ve y el inventario vuelve. Ya no se puede aceptar. |
@@ -81,7 +81,7 @@ por SMS y en el teléfono llegan con las notificaciones.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You tap **Decline** | The order opens and asks you to confirm with **Yes, decline**: it cannot be undone. **No, go back** leaves it as it was. |
+| You tap **Decline** | The order opens, you choose why (an item ran out, unexpected closure, the kitchen is overwhelmed… or **Other reason** in your own words) and confirm with **Yes, decline**: the client reads the reason and it cannot be undone. **No, go back** leaves it as it was. |
 | You tap **Accept** twice in a row | Only that order is accepted: the second tap does not go to the one that moves up the list. |
 | You accept | The customer sees «In the kitchen» and what time it is ready. |
 | You reject | The customer sees you could not accept it and what happened with their card: nothing was charged and the hold was released; if the card has not released it yet, it says so (it keeps being released automatically and the To'Latino team has the alert), and you see the same when you reject. The notification they get says the same. The inventory comes back. |

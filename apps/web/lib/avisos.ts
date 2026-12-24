@@ -243,8 +243,8 @@ export async function avisoParte(numero: string, tpl: string, f: () => Promise<b
 /* Atajos por evento: leen lo necesario del pedido, la mesa, la solicitud o la ayuda. */
 export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way" | "ord_cambio") {
   if (tpl !== "ord_cambio" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
-  const o = (await db().query<{ uid: string; negocio: string; hora: string; plazo: string | null }>(
-    `select o.user_id::text as uid, b.name as negocio, to_char(coalesce(case when $2 then o.respond_by else o.ready_at end, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora,
+  const o = (await db().query<{ uid: string; negocio: string; hora: string; plazo: string | null; cx: { m: string; t: string | null } | null }>(
+    `select o.user_id::text as uid, b.name as negocio, o.details->'cxNeg' as cx, to_char(coalesce(case when $2 then o.respond_by else o.ready_at end, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora,
             case when $2 and (o.respond_by at time zone c.timezone)::date > (now() at time zone c.timezone)::date then to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') end as plazo
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero, tpl === "ord_cambio"]).catch(() => ({ rows: [] }))).rows[0];
   if (!o) return;
@@ -258,6 +258,7 @@ export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "o
     const h = q?.[0], dc = await import("./devolucion-cancelar"), neutro = { es: " Mira en tu pedido lo que pasó con tu pago.", en: " Check your order to see what happened with your payment." };
     dinero = !q ? neutro : !h || h.st === "failed" ? { es: " No se te cobró nada.", en: " You were not charged." } : h.st === "held" ? dc.sinSoltarCliente(h.amt)
       : h.st === "released" ? { es: ` No se te cobró nada: se soltó la retención de ${dc.usdTxt(h.amt)} de tu tarjeta.`, en: ` You were not charged: the ${dc.usdTxt(h.amt)} hold came off your card.` } : neutro;
+    if (o.cx) { const m = (await import("./pedido-cancelar-comun")).motivoCxNegTexto(o.cx.m, o.cx.t), d = dinero as { es: string; en: string }; dinero = { es: ` Motivo: ${m.es}.${d.es}`, en: ` Reason: ${m.en}.${d.en}` }; } // dueno-7 · primero por qué, después el dinero
   }
   // C-6 · El plazo de un cambio: la hora de hoy o, en un encargo, el día y la hora.
   if (tpl === "ord_cambio") return void (await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.plazo ? (await import("./encargos-comun")).momentoTexto(o.plazo) : { es: `las ${o.hora}`, en: o.hora } }, { href: `/pedido/${numero}`, ref: ["order", numero] }));

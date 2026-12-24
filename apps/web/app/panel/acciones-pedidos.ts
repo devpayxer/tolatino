@@ -11,6 +11,7 @@ import { responderAyuda } from "@/lib/ayuda";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import { leerMotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* Pedidos desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Pedidos en línea). Responder y mover un pedido
@@ -34,13 +35,16 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 }
 
 /* Aceptar · Rechazar · Listo para recoger · Entregado. */
-export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
+export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false, porQue?: { m: string; t: string } | null): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
+  // dueno-7 · El motivo del rechazo, de la lista de siempre. Sin él (una pantalla abierta desde antes) se rechaza igual: nunca se deja a un cliente esperando por eso.
+  const mo = paso === "rechazar" && porQue ? leerMotivoCxNeg(porQue.m, porQue.t) : null;
+  if (mo && !mo.ok) return { ok: false, mensaje: mo.msg };
   // 9al-7 · Un pedido con alcohol para recoger no se entrega sin una revisión de identificación en regla: lo decide la base (operations_alcohol_mostrador,
   // 0444, hint sin_revision; y operations_alcohol_entregado, 0443, hint alcohol_entrega, que además la pide reciente).
-  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso] }), { peticion: conPeticion === true })
+  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso], ...(mo ? { motivo: mo.m } : {}) }), { peticion: conPeticion === true, motivo: mo && { m: mo.m, t: mo.t } })
     .catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });
   if (r === null) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
   if (!r.ok) return { ok: false, mensaje: r.msg };

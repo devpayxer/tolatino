@@ -46,7 +46,12 @@ export async function avisarEncargoNuevo(numero: string): Promise<void> {
 export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way"): Promise<boolean> {
   const d = await porNumero(numero);
   if (!d) return false;
-  if (tpl === "ord_no") await alCliente(d, "enc_no", { dinero: dineroAlCancelar(await devolverEncargo(d.id, null)) });
+  if (tpl === "ord_no") {
+    // dueno-7 · Primero por qué no pudo (si lo dijo) y después lo del dinero, como en un pedido del día (avisos › avisarPedido).
+    const cx = (await db().query<{ cx: { m: string; t: string | null } | null }>(`select details->'cxNeg' as cx from operations where id = $1::bigint and kind = 'order'`, [d.id])).rows[0]?.cx, dv = dineroAlCancelar(await devolverEncargo(d.id, null));
+    const m = cx ? (await import("./pedido-cancelar-comun")).motivoCxNegTexto(cx.m, cx.t) : null;
+    await alCliente(d, "enc_no", { dinero: m ? { es: `Motivo: ${m.es}. ${dv.es}`, en: `Reason: ${m.en}. ${dv.en}` } : dv });
+  }
   // P-2b · Con entrega, «Listo» es del negocio (puede marcarse días antes): quien encargó se entera cuando sale.
   if (tpl === "ord_ready" && !d.entrega) await alCliente(d, "enc_listo");
   if (tpl === "ord_way") await alCliente(d, "enc_camino");
