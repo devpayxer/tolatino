@@ -32,8 +32,19 @@ export const kpiOscuro = (k: string, v: string, s?: string, alerta?: "warn" | "b
 
 /* 35 · Sin acceso a esta puerta (el negocio quitó el teléfono, la puerta se cerró o venció): la lista de este teléfono ya se borró; lo que había
    subido sigue contando. La misma pantalla en la puerta con señal (PuertaCerrada) y en la app abierta en frío sin señal (SinSenal). */
-export function SinAcceso({ es, volver, ayuda }: { es: boolean; volver: () => void; ayuda: () => void }) {
+/* `entrar`: S-129 · no es la puerta, es su cuenta la que no puede entrar ahora; el motivo sale en «Entrar», donde también se apela. */
+export function SinAcceso({ es, volver, ayuda, entrar }: { es: boolean; volver: () => void; ayuda: () => void; entrar?: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (entrar) return (
+    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+      <Cabeza eye="TO’LATINO PUERTA" t={E2("Tu cuenta no puede entrar ahora", "Your account can’t sign in right now")}
+        s={E2("Por eso no puedes abrir la puerta ni escanear. Avísale al negocio para que ponga a otra persona.", "That is why you can’t open the door or scan. Tell the business so they can put someone else.")} />
+      <Hoja><PanelBloques bloques={[
+        { type: "note", tone: "warn", icon: "lock", t: E2("Se quitó la lista de este teléfono. Lo que escaneaste sin señal y no subió queda guardado y cifrado: sube si vuelves a entrar a tiempo.", "The list was removed from this phone. What you scanned offline and did not upload stays saved and encrypted: it uploads if you sign in again in time.") },
+        { type: "acts", items: [{ l: E2("Entrar para ver por qué", "Sign in to see why"), v: "primary", icon: "key", onClick: entrar }] },
+        { type: "rows", k: E2("AYUDA", "HELP"), items: [{ key: "a", icon: "help", t: E2("Cómo funciona la puerta", "How the door works"), s: E2("Escanear, sin señal y qué hacer en cada caso.", "Scanning, offline and what to do in each case."), chev: true, onClick: ayuda }] },
+      ]} /></Hoja>
+    </div>);
   return (
     <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <Cabeza eye="TO’LATINO PUERTA" t={E2("Ya no tienes acceso a esta puerta", "You no longer have access to this door")}

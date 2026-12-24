@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
+import { cuentaDetenida, dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { accesoPuerta } from "@/lib/puerta";
 import { aparatoDeAhora, estadoEnSesion } from "@/lib/puerta-aparatos";
 import { armarPaquete } from "@/lib/puerta-paquete";
@@ -17,6 +17,8 @@ const PORQUE = { ok: {}, revocado: { revocada: true }, espera: { ajena: true } }
 export async function POST(req: Request) {
   if (!(await mismoOrigen())) return NO("Petición no permitida.", "Request not allowed.", 403);
   const u = await yo();
+  // S-129 · La cuenta no puede entrar ahora: se va la lista y lo escaneado queda cifrado por si vuelve.
+  if (!u && (await cuentaDetenida())) return NO("Tu cuenta no puede entrar ahora.", "Your account can’t sign in right now.", 401, { cerrada: true, ajena: true });
   if (!u) return NO("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.", 401, { cerrada: true });
   let b: Record<string, unknown>;
   try { b = (await req.json()) as Record<string, unknown>; } catch { return NO("Petición mal formada.", "Malformed request.", 400); }

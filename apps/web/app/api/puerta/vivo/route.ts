@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     const ap = await aparatoDeAhora();
     if ((await estadoAparato(a.negocio.id, u.id, ap)) !== "ok") return new Response("", { status: 403 });
     fecha = fParam;
-    sigue = async () => (await db().query<{ si: boolean }>(`select equipo_hoy_puede($1, $2::uuid, '{evt}') as si`, [a.negocio.id, u.id])).rows[0]?.si === true && (await estadoAparato(a.negocio.id, u.id, ap)) === "ok";
+    sigue = async () => (await db().query<{ si: boolean }>(`select equipo_hoy_puede($1, $2::uuid, '{evt}') and cuenta_entra($2::uuid) as si`, [a.negocio.id, u.id])).rows[0]?.si === true && (await estadoAparato(a.negocio.id, u.id, ap)) === "ok";
     equipo = a.negocio.id;
   } else return new Response("", { status: 400 });
   const f = fecha, neg = equipo;

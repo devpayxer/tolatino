@@ -73,7 +73,9 @@ async function uno(sesion: string, userId: string, x: EscaneoCola, desfase: numb
       const m = errDe(e), code = (e as { code?: string }).code;
       if ((code === "40P01" || code === "40001") && intento < 3) continue;
       if (/puerta_id_ajeno/.test(m)) return { id: x.id, estado: "ajeno" };
-      if (/puerta_revocada|puerta_vencida/.test(m)) throw e;
+      if (/puerta_revocada|puerta_vencida|puerta_cuenta/.test(m)) throw e;
+      // S-129 · Si lo que falló es la cuenta, no se da por cerrada: el teléfono guarda lo que falta.
+      if (/puerta_sin_acceso/.test(m) && !(await db().query<{ si: boolean }>(`select cuenta_entra($1::uuid) as si`, [userId])).rows[0]?.si) throw new Error("puerta_cuenta");
       if (/puerta_cerrada|puerta_sin_acceso|puerta_no_cuenta/.test(m)) return { id: x.id, estado: "cerrada" };
       if (/puerta_direccion|invalid input syntax/.test(m)) return { id: x.id, estado: "malo" };
       throw e;
@@ -109,6 +111,7 @@ export async function aplicarCola(userId: string, sesion: string, device: string
   } catch (e) {
     const m = errDe(e);
     if (/puerta_revocada/.test(m)) return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
+    if (/puerta_cuenta/.test(m)) return no("Tu cuenta no puede entrar ahora.", "Your account can’t sign in right now.", { cerrada: true, ajena: true });
     if (/puerta_vencida/.test(m)) return no("Ya pasó el plazo para subir los escaneos de esa fecha.", "The deadline to upload scans for that date has passed.", { cerrada: true, vencida: true });
     throw e;
   }

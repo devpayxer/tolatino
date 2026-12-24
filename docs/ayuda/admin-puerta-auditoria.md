@@ -14,7 +14,7 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
 - **La ficha de un boleto** suma **ESCANEOS EN LA PUERTA**: cada vez que pasó por la puerta, con el resultado (VÁLIDO, YA ENTRÓ, QR ANULADO…), la
   puerta, quién lo escaneó, la fecha y la hora, y si entró **a mano** con su motivo. Sirve de evidencia en una disputa.
 - **Auditoría y exportar** (el botón de arriba en una fecha): las cifras (ENTRARON, RECHAZADOS, REPETIDOS con cuántos fueron sin conexión, SIN CONEXIÓN, A MANO con
-  motivo, INCIDENCIAS con cuántas se escalaron), las **sesiones de portero** (cada una es un teléfono: abierta, cerrada o revocada, con su reloj), **ESCANEOS · N** uno
+  motivo, INCIDENCIAS con cuántas se escalaron), las **sesiones de portero** (cada una es un teléfono: abierta, cerrada, revocada o CUENTA SIN ACCESO: esa cuenta no puede entrar ahora, con su reloj), **ESCANEOS · N** uno
   por uno (**hora del servidor con segundos**, persona con nombre corto, boleto con los últimos 4 del código, resultado, puerta, portero y **cómo y por qué**: a mano con su
   motivo; sin conexión con cuándo subió y cómo quedó; un repetido con su primera entrada), con filtros con su cifra (Todos · Rechazados y repetidos · A mano · Sin conexión ·
   Salidas) y por puerta, y páginas por cursor, y **LO QUE HIZO EL NEGOCIO EN LA PUERTA** (cambios de aforo y reglas, porteros invitados, códigos reenviados o revocados,
@@ -65,7 +65,7 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
 - **A ticket's page** adds **DOOR SCANS**: every time it went through the door, with the result (VALID, ALREADY IN, QR VOIDED…), the door, who
   scanned it, the date and time, and whether it came in **by hand** with its reason. It serves as evidence in a dispute.
 - **Audit and export** (the button at the top of a date): the figures (CAME IN, REJECTED, REPEATED with how many were offline, OFFLINE, BY HAND with a reason,
-  INCIDENTS with how many were escalated), the **door sessions** (each one is a phone: open, closed or revoked, with its clock), **SCANS · N** one by one (**server time
+  INCIDENTS with how many were escalated), the **door sessions** (each one is a phone: open, closed, revoked or ACCOUNT BLOCKED: that account cannot sign in right now, with its clock), **SCANS · N** one by one (**server time
   with seconds**, person with a short name, ticket with the last 4 of the code, result, door, door staff and **how and why**: by hand with its reason; offline with when it
   uploaded and how it ended; a repeat with its first entry), with filters with their count (All · Rejected and repeated · By hand · Offline · Exits) and by door, and cursor
   pages, and **WHAT THE BUSINESS DID AT THE DOOR** (capacity and rule changes, door staff invited, codes resent or revoked, what it escalated), with who and why.

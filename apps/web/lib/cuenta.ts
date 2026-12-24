@@ -275,6 +275,13 @@ export async function yo(): Promise<Yo | null> {
   return r.rows[0] ?? null;
 }
 
+/* S-129 · Sin sesión: ¿es porque la cuenta de esta cookie no puede entrar ahora (no porque salió o venció)? La puerta lo usa para borrar del teléfono la lista guardada. */
+export async function cuentaDetenida(): Promise<boolean> {
+  const t = (await cookies()).get(COOKIE)?.value;
+  if (!t || t.length > 100) return false;
+  return !!(await db().query(`select 1 from sessions s where s.token_hash = $1 and not cuenta_entra(s.user_id)`, [huellaToken(t)])).rowCount;
+}
+
 export async function guardarPerfil(p: { first: string; last: string; nick?: string }): Promise<void> {
   const u = await yo();
   if (!u) throw new ErrorCuenta("sin_sesion");
