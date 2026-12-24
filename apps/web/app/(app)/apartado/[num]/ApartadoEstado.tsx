@@ -38,10 +38,10 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
     // 9v (sexta tanda) · Cancelar con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) {
-      // P-2 · Un encargo cancelado dice lo que de verdad pasó con el dinero (soltado, devuelto o en camino).
+      // P-2, S-82 · Cancelado, se dice lo que de verdad pasó con el dinero (soltado, devuelto o en camino).
       const dv = "devolucion" in r && r.devolucion ? dineroAlCancelar(r.devolucion) : null;
-      if (dv) setFlash(`${E2("Listo: encargo cancelado.", "Done: special order cancelled.")} ${es ? dv.es : dv.en}`); else setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), dv ? 8000 : 3200); refrescar(router);
-    } else setError(es ? r.msg.es : r.msg.en);
+      if (dv) setFlash(`${x.encargo ? E2("Listo: encargo cancelado.", "Done: special order cancelled.") : E2("Listo: apartado cancelado.", "Done: hold cancelled.")} ${es ? dv.es : dv.en}`); else setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), dv ? 8000 : 3200); refrescar(router);
+    } else { setError(es ? r.msg.es : r.msg.en); if (que === "otraTalla") refrescar(router); } // la oferta ya se cerró: se ve cómo quedó
   };
   // 9v (sexta tanda) · Lo retenido (el envío o el abono) como está en la base (x.pago): «Se liberó» solo si de verdad se soltó; si sigue retenido, cobrado o
   // devuelto, se dice eso.
@@ -50,7 +50,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
   // recibe los dos idiomas y llama E2(a, b) los sacaba del catálogo (guardián cadenaConLlave).
   const soltado = (siSalio: string) => pg?.st === "released" ? siSalio
     : pg?.st === "held" ? E2(`No se cobró nada, pero la retención de ${dinero(pg.monto)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${dinero(pg.monto)} hold has not come off your card yet: we keep releasing it automatically.`)
-      : pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) ? (pg.devuelto ? E2(`Se cobraron ${dinero(pg.monto)}; te devolvimos ${dinero(pg.devuelto)} a tu tarjeta.`, `${dinero(pg.monto)} was charged; we refunded ${dinero(pg.devuelto)} to your card.`) : E2(`Se cobraron ${dinero(pg.monto)}.`, `${dinero(pg.monto)} was charged.`))
+      : pg && ["captured", "partially_refunded", "refunded"].includes(pg.st) ? (pg.devuelto ? E2(`Se cobraron ${dinero(pg.monto)}; te devolvimos ${dinero(pg.devuelto)} a tu tarjeta.`, `${dinero(pg.monto)} was charged; we refunded ${dinero(pg.devuelto)} to your card.`) : E2(`Se cobraron ${dinero(pg.monto)}; la devolución a tu tarjeta está pendiente.`, `${dinero(pg.monto)} was charged; the refund to your card is pending.`))
         : E2("No se cobró nada.", "Nothing was charged.");
   const fH = (iso: string) => { const d = new Date(iso), p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d), g = (t: string) => p.find((z) => z.type === t)?.value ?? "";
     const dd = new Date(Date.UTC(Number(g("year")), Number(g("month")) - 1, Number(g("day")), 12)); return es ? `${DIA(es)[dd.getUTCDay()]} ${dd.getUTCDate()} de ${MO(es)[dd.getUTCMonth()]} · ${hora(iso)}` : `${DIA(es)[dd.getUTCDay()]}, ${MO(es)[dd.getUTCMonth()]} ${dd.getUTCDate()} · ${hora(iso)}`; };
@@ -103,19 +103,21 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = nul
   const fD = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }) : "—");
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo pago otra vez (la misma clave del plan y la cuota).
   const V = useVerificacion(es, pago?.modo, pago?.pk);
+  // Seguridad · S-65
   const pagar = async () => {
+    const cuota = P?.siguiente?.seq ?? 0;
     if (!tarjeta || ocupado) { setHojaT(true); return; }
     setOcupado(true); setError(null);
-    const r = await pagarPlan(x.numero, tarjeta.pm).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await pagarPlan(x.numero, tarjeta.pm, cuota).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(r.listo ? E2("Terminaste de pagar: pasa a recogerlo", "Fully paid: come pick it up") : E2(`Listo: pagaste ${dinero(r.monto)}`, `Done: you paid ${dinero(r.monto)}`)); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (!V.pide(r, () => { void pagar(); })) setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash(r.ya ? E2(`Ese pago de ${dinero(r.monto)} ya estaba hecho: no se cobró otra vez`, `That ${dinero(r.monto)} payment was already made: you were not charged again`) : r.listo ? E2("Terminaste de pagar: pasa a recogerlo", "Fully paid: come pick it up") : E2(`Listo: pagaste ${dinero(r.monto)}`, `Done: you paid ${dinero(r.monto)}`)); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (!V.pide(r, () => { void pagar(); })) setError(es ? r.msg.es : r.msg.en);
   };
   if (P) {
     if (x.st === "pending") H.pending = ["clock", "bg-action/10", "var(--tl-action)", E2("PLAN ENVIADO", "PLAN SENT"), `${E2("Esperando a ", "Waiting for ")}${x.bname}`, E2(`Confirman que lo tienen. Se retuvo el abono de ${dinero(P.abono)}; se cobra al confirmar.`, `They confirm stock. The ${dinero(P.abono)} down payment is held; charged on confirmation.`)];
     if (P.st === "active") H.confirmed = ["calendar", "bg-signal/[.18]", "var(--tl-open-text)", E2("TU PLAN", "YOUR PLAN"), E2(`Pagado ${dinero(P.pagado)} de ${dinero(P.total)}`, `Paid ${dinero(P.pagado)} of ${dinero(P.total)}`), P.siguiente ? E2(`Tu próximo pago: ${dinero(P.siguiente.monto)} el ${fD(P.siguiente.vence)}. Te lo guardan mientras pagas.`, `Next payment: ${dinero(P.siguiente.monto)} on ${fD(P.siguiente.vence)}. They keep it while you pay.`) : ""];
     if (P.st === "late") H.confirmed = ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("PAGO ATRASADO", "PAYMENT LATE"), E2(`Debes ${dinero(P.siguiente?.monto ?? 0)}`, `You owe ${dinero(P.siguiente?.monto ?? 0)}`), E2(`Págalo para no perder tu plan. Con ${14} días de atraso la tienda puede cancelarlo.`, `Pay it to keep your plan. At 14 days late the store can cancel it.`)];
     if (P.st === "paid" && x.st === "confirmed") H.confirmed = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LISTO PARA RECOGER", "READY FOR PICKUP"), E2("Terminaste de pagar", "Fully paid"), E2(`Pagaste ${dinero(P.total)}. Pasa a recogerlo.`, `You paid ${dinero(P.total)}. Come pick it up.`)];
-    if (P.st === "cancelled" && x.st === "cancelled") H.cancelled = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("PLAN CANCELADO", "PLAN CANCELLED"), E2(`Cargo de ${dinero(P.cancelado?.cargo ?? 0)}`, `${dinero(P.cancelado?.cargo ?? 0)} fee`), E2(`Lo abonado menos ${P.cargo} % vuelve a ti: lo pagado en la app, a tu tarjeta; lo pagado en la tienda, te lo devuelve la tienda.`, `What you paid minus ${P.cargo}% comes back: app payments to your card; store payments from the store.`)];
+    if (P.st === "cancelled" && x.st === "cancelled") H.cancelled = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("PLAN CANCELADO", "PLAN CANCELLED"), E2(`Cargo de ${dinero(P.cancelado?.cargo ?? 0)}`, `${dinero(P.cancelado?.cargo ?? 0)} fee`), P.cancelado?.cargo ? E2(`Lo abonado menos ${P.cargo} % vuelve a ti: lo pagado en la app, a tu tarjeta; lo pagado en la tienda, te lo devuelve la tienda.`, `What you paid minus ${P.cargo}% comes back: app payments to your card; store payments from the store.`) : P.pagado ? E2("Todo lo abonado vuelve a ti: lo pagado en la app, a tu tarjeta; lo pagado en la tienda, te lo devuelve la tienda.", "Everything you paid comes back: app payments to your card; store payments from the store.") : soltado(E2("Se liberó el abono retenido. No se cobró nada.", "The held down payment was released. Nothing was charged."))];
     if (x.st === "declined") H.declined = [H.declined[0], H.declined[1], H.declined[2], H.declined[3], H.declined[4], soltado(E2("Se liberó el abono retenido. No se cobró nada.", "The held down payment was released. Nothing was charged."))];
   }
   // Cualquier otro cierre (vencido sin respuesta, cancelado) con algo en la tarjeta que no se soltó: lo que de verdad pasó, no «No se cobró nada» a secas.

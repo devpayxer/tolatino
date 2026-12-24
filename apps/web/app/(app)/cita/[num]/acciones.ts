@@ -10,7 +10,7 @@ import type { SoltadaVista } from "@/lib/devolucion-cancelar";
 /* El cliente sobre su cita (APP-NEG-CITA): cancelar, aceptar la otra hora o no, avisar que llega tarde. Solo quien la
    pidió; el servidor decide el depósito (devolver, liberar o se queda). */
 type Bi = { es: string; en: string };
-const QUE = new Set<QueCliente>(["cancelar", "nollego", "aceptar", "nogracias", "tarde", "recibi", "sinseguro"]);
+const QUE = new Set<QueCliente>(["sehizo", "cancelar", "nollego", "aceptar", "nogracias", "tarde", "recibi", "sinseguro"]);
 export async function citaAccion(numero: string, que: QueCliente, extra?: number, visto?: number): Promise<{ ok: true; soltada?: SoltadaVista } | { ok: false; msg: Bi; cargo?: number }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
@@ -30,19 +30,21 @@ export async function proximaNo(numero: string): Promise<{ ok: true } | { ok: fa
   return proximaQuitar(u.id, String(numero ?? ""));
 }
 
+// Lo que la pantalla enseñó (versión y monto). Un valor raro cuenta como otro número: el servidor no lo da por bueno.
+const entero = (v: unknown): number | undefined => (v == null ? undefined : Number.isInteger(v) ? (v as number) : -1);
 /* Estimado línea por línea (4d): aprueba las líneas que quiere (se retiene solo eso) y responde «algo más». */
-export async function estimadoDecidir(numero: string, ids: string[], pm: string | null): Promise<{ ok: true } | { ok: false; msg: Bi; tarjeta?: boolean }> {
+export async function estimadoDecidir(numero: string, ids: string[], pm: string | null, vioMinimo?: boolean, vio?: { v?: number; retiene?: number }): Promise<{ ok: true } | { ok: false; msg: Bi; tarjeta?: boolean; cambio?: boolean }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
-  const r = await decidirEstimado(u.id, String(numero ?? ""), ids, typeof pm === "string" ? pm : null);
+  const r = await decidirEstimado(u.id, String(numero ?? ""), ids, typeof pm === "string" ? pm : null, vioMinimo === true, { v: entero(vio?.v), retiene: entero(vio?.retiene) }); // la pantalla dice con qué regla enseñó el total (0733)
   return r.ok ? { ok: true } : r;
 }
-export async function extraDecidir(numero: string, si: boolean, pm: string | null): Promise<{ ok: true } | { ok: false; msg: Bi; tarjeta?: boolean }> {
+export async function extraDecidir(numero: string, si: boolean, pm: string | null, vio?: { retiene?: number; linea?: string }): Promise<{ ok: true } | { ok: false; msg: Bi; tarjeta?: boolean; cambio?: boolean }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
-  const r = await decidirExtra(u.id, String(numero ?? ""), si === true, typeof pm === "string" ? pm : null);
+  const r = await decidirExtra(u.id, String(numero ?? ""), si === true, typeof pm === "string" ? pm : null, { retiene: entero(vio?.retiene), linea: typeof vio?.linea === "string" ? vio.linea : undefined });
   return r.ok ? { ok: true } : r;
 }
 

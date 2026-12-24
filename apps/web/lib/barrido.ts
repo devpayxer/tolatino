@@ -38,14 +38,16 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
       const T: Tarea[] = [
         ["citas", () => citas.vencerCitas({})], ["saludVolver", async () => (await import("./salud-proxima")).barrerProximas()], ["saludFila", async () => (await import("./salud-fila")).barrerFila()], ["saludEspera", async () => (await import("./salud-espera")).barrerEsperas()], ["saludParada", async () => (await import("./salud-parada")).barrerParadas()], ["saludMensajes", async () => (await import("./salud-mensajes")).barrerMensajesSalud()], ["citasSalidas", async () => (await import("./citas-salidas")).barrerSalidas(citas.AVISOS)], ["mesas", () => mesas.vencerMesas({})], ["pedidos", () => pedidos.vencer({})], ["mercado", () => mercado.vencerMercado({})], ["mayoreo", async () => (await import("./mayoreo")).vencerMayoreo()], ["puestos", async () => (await import("./puestos")).barrerPuestos()],
         ["apartados", () => apartados.barrerApartados({})], ["layaway", () => layaway.barrerPlanes({})], ["planes", () => planes.barrerPlanes({})], ["rentas", () => rentas.barrerRentas({})],
-        ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["viajesSalidas", async () => (await import("./viajes-salidas")).barrerSalidasViaje(viajes.AVISOS_VIAJE)], ["viajesCambios", async () => (await import("./viajes-cambios")).barrerCambiosViaje()], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})],
+        ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["viajesSalidas", async () => (await import("./viajes-salidas")).barrerSalidasViaje(viajes.AVISOS_VIAJE)], ["viajesCambios", async () => (await import("./viajes-cambios")).barrerCambiosViaje()], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})], ["urgencias", async () => (await import("./urgencia-otra")).barrerUrgencias()],
         ["totales", () => totales.vencerTotales()], ["ayudas", () => ayuda.escalarVencidas()],
         // 24 dic · Derechos de autor: avisa cuando se puede volver a mostrar y antes del último día; ese día, sin demanda avisada, vuelve a mostrarse; y cierra lo que nadie contestó.
         ["derechos", async () => (await import("./derechos")).barrerDerechos()],
         // 23 dic (H-1b, regla 8) · Al abrir: un aviso al negocio con lo que le pidieron mientras no contaba (lib/citas-aviso-abrir.ts).
         ["citasAlAbrir", async () => (await import("./citas-aviso-abrir")).avisarAlAbrir()],
+        ["citasPlazo", async () => (await import("./cierre-citas")).avisarPlazos()], // CIT-3 · el plazo que se alargó porque el negocio cambió su horario
+        ["citasDecisiones", async () => (await import("./cierre-citas")).barrerDecisiones()], // Belleza, pieza A · lo decidido que se cortó a la mitad, y la baja de quien ya no tiene citas
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
-        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
+        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["citasSiFui", async () => (await import("./cita-no-llego")).barrerSiFui()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["cuentasDeCobro", async () => (await import("./cobro-queda-alertas")).revisarCuentas()], // Seguridad · S-95
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
         ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar
@@ -237,7 +239,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["pases", async () => (await import("./pases/pases")).barrerPases()],
         ["beta", async () => (await import("./beta")).barrerBeta()],
         // 8d · Llaves de acceso: los retos vencidos hace más de un día se purgan (un uso y 2 minutos de vida; después no sirven para nada).
-        ["llaves", async () => (await import("./llaves/llaves")).purgarRetos()],
+        ["llaves", async () => (await import("./llaves/llaves")).purgarRetos()], ["llavesAccion", async () => (await import("./llave-servidor")).purgarLlaves()],
         // 8h · La tubería de las tiendas: TestFlight (Apple procesó → grupo interno), Play interno pendiente, pedidos que terminaron y los jti vencidos.
         ["tiendas", async () => (await import("./tiendas/tuberia")).barrerTiendas()],
         // 9b-3 · La escala: los meses de la analítica (particiones), su resumen por día y su retención (eventos_retener_meses); el vocabulario de
@@ -284,7 +286,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["conciliacion", async () => (await import("./conciliacion")).conciliarAyer()], ["conciliacionVigilar", async () => (await import("./conciliacion")).vigilarConciliacion()],
         // 9dd-10 · El aviso a los negocios de un cambio de comisión programado (Comisiones o Márgenes), una vez por negocio y cambio, lo que falte.
         ["avisoComision", async () => (await import("./comision-aviso")).avisarCambiosDeComision()],
-        ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
+        // ADM-40 · Y el de una comisión programada que se anuló, a quien recibió el primero.
+        ["avisoComisionAnulada", async () => (await import("./comision-aviso")).avisarComisionesAnuladas()],
+        ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["tarjetasDesligar", async () => (await import("./tarjeta-depende")).barrerDesligues()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
         // 9t2 · Pausar o reanudar los pagos al banco se anota antes de Stripe: lo que Stripe no confirmó se le vuelve a pedir (fijar un estado).
         ["pausasStripe", async () => (await import("./pagos-banco")).sincronizarPausas()],
         // E1 (LAUNCH 966) · El saldo de las cuentas conectadas con dinero que volvió hace poco (cada 15 min como mucho; alerta connected_negative).

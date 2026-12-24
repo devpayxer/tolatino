@@ -1,9 +1,9 @@
 -- 0789 · 23 dic · Carril PAÍS (DI; docs/diseno/plan/interruptores-por-estado.md; dinero). La sexta forma por estado y ciudad: el depósito para apartar la fecha de una fiesta.
 --   · Donde está cerrada, la fecha se pide igual y sin depósito (como un negocio sin cuenta de cobro). Lo ya pedido con su depósito termina.
 --   · Nace abierta donde hoy funciona (Pensilvania). La puerta está en lib/fiestas-reservas.ts, antes de retener.
---   · filtros_a_la_vista: la de 0787 y, en Fiestas, «Aparta con depósito» (deposit) solo donde está abierta.
+--   · formas_a_la_vista: la de 0787 y, en Fiestas, «Aparta con depósito» (deposit) solo donde está abierta.
 --
--- compatible: un valor más en la lista y una fila. Vuelta atrás: filtros_a_la_vista a la 0787; la fila puede quedarse. Repetible.
+-- compatible: un valor más en la lista y una fila. Vuelta atrás: formas_a_la_vista a la 0787; la fila puede quedarse. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -13,7 +13,7 @@ alter table formas_por_lugar add constraint formas_por_lugar_forma_check check (
 
 insert into formas_por_lugar (forma, state, abierta, reason) values ('fiesta_deposito', 'PA', true, 'Como estaba antes de los interruptores por estado (DI)') on conflict do nothing;
 
-create or replace function filtros_a_la_vista(p_business text, p_cat text, p_fv text[]) returns text[] language sql stable as $$
+create or replace function formas_a_la_vista(p_business text, p_cat text, p_fv text[]) returns text[] language sql stable as $$
   select case
     when p_cat = 'NEG-TIENDA' and p_fv && array['layaway'] and not forma_abierta('apartado_abonos', p_business) then array_remove(p_fv, 'layaway')
     when p_cat = 'NEG-SALUD' and p_fv && array['tele'] and not forma_abierta('cita_video', p_business) then array_remove(p_fv, 'tele')

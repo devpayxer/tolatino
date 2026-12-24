@@ -54,7 +54,7 @@ export async function tardeDelPanel(negocio: string, numero: string): Promise<Ta
   if (!x || !(x.paso || x.nueva || x.propone)) return null;
   const L = x.propone ? await horasQuePuede(db(), x.op, x.enc) : [];
   return { era: cuando(x.era, x.hoy), dd: x.dd, paso: x.paso, nueva: oNada(x.nueva, x.hoy), acepto: x.acepto, espera: x.espera, puede: x.puede, desde: x.puede ? null : oNada(x.desde, x.hoy), sola: oNada(x.sola, x.hoy),
-    propone: L.map((h) => ({ min: h.min, hora: cuando(h.pared, x.hoy) })) };
+    propone: L.map((h) => ({ min: h.min, at: h.at.toISOString(), hora: cuando(h.pared, x.hoy) })) };
 }
 export async function sinRecogerDelPanel(negocio: string, numero: string): Promise<SinRecoger | null> {
   if (!NUMERO.test(numero)) return null;
@@ -68,19 +68,23 @@ export async function sinRecogerDelPanel(negocio: string, numero: string): Promi
 /* ── Otra hora ── */
 type Q = Pick<PoolClient, "query">;
 /* De la hora en punto de 5 en 5, hacia arriba y siempre después de la prometida (un encargo se puede mover antes de que llegue la suya). «Mañana, misma hora» = la prometida, el primer día que quede al menos dos horas por delante. Cerrado a esa hora, no se
-   ofrece (sin horario puesto, no se sabe: se ofrece). */
-async function horasQuePuede(c: Q, op: string, enc: boolean): Promise<{ min: number; at: Date; pared: string }[]> {
+   ofrece (sin horario puesto, no se sabe: se ofrece).
+   visto (COM-26): la hora que decía el botón. La lista avanza de 5 en 5 minutos con el reloj; si la que se vio es de hace un momento (hasta VISTO_MIN) y no ha pasado, es esa y no la siguiente. */
+const VISTO_MIN = 10;
+async function horasQuePuede(c: Q, op: string, enc: boolean, visto: Date | null = null): Promise<{ min: number; at: Date; pared: string }[]> {
   return (await c.query<{ min: number; at: Date; pared: string }>(
     `select x.min, x.at, ${pared("x.at")} as pared from operations o join cities c on c.id = o.city_id
-       cross join lateral (select m.min, case when m.min = ${MISMA_HORA_MANANA}
+       cross join lateral (select y.min, case when $3::timestamptz > now() and extract(epoch from $3::timestamptz)::numeric % 300 = 0 and y.at - $3::timestamptz between interval '0' and interval '${VISTO_MIN} minutes' then $3::timestamptz else y.at end as at from (select m.min, case when m.min = ${MISMA_HORA_MANANA}
            then ((${PROMETIDA_SQL} at time zone c.timezone) + make_interval(days => greatest(1, ceil(extract(epoch from now() + interval '2 hours' - ${PROMETIDA_SQL}) / 86400)::int))) at time zone c.timezone
-           else to_timestamp(ceil(extract(epoch from now() + make_interval(mins => m.min)) / 300) * 300) end as at from unnest($2::int[]) m(min)) x
+           else to_timestamp(ceil(extract(epoch from now() + make_interval(mins => m.min)) / 300) * 300) end as at from unnest($2::int[]) m(min)) y) x
       where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
-      order by x.at`, [op, [...(enc ? OTRA_HORA_MIN.encargo : OTRA_HORA_MIN.pedido)]])).rows;
+      order by x.at`, [op, [...(enc ? OTRA_HORA_MIN.encargo : OTRA_HORA_MIN.pedido)], visto])).rows;
 }
-/* El negocio propone otra hora (la acción del panel ya comprobó su permiso). El reloj y las veces se miran otra vez con el pedido tomado. */
-export async function proponerHora(negocio: string, numero: string, userId: string, min: unknown, alGuardar?: AlGuardar): Promise<ResTarde> {
+/* COM-26 · Se manda la hora que decía el botón (visto): si ya no es una de las que se pueden, no se cambia por otra; se vuelve a mirar la lista.
+   El negocio propone otra hora (la acción del panel ya comprobó su permiso). El reloj y las veces se miran otra vez con el pedido tomado. */
+export async function proponerHora(negocio: string, numero: string, userId: string, min: unknown, visto: unknown, alGuardar?: AlGuardar): Promise<ResTarde> {
   if (!NUMERO.test(numero)) return CAMBIO;
+  const v = typeof visto === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(visto) ? new Date(visto) : null, vio = v && !Number.isNaN(v.getTime()) ? v : null;
   const r = await txAuditada(alGuardar, async (c): Promise<{ ok: true; op: string; at: string; hoy: string; uid: string; biz: string; enc: boolean; envio: boolean; app: boolean; veces: number } | { ok: false; msg: Bi }> => {
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.business_id = $1 and o.number = $2 and ${DEL_RELOJ_SQL} for update of o`, [negocio, numero])).rows[0]?.id;
     if (!id) return no("Ese pedido no existe.", "That order does not exist.");
@@ -91,8 +95,9 @@ export async function proponerHora(negocio: string, numero: string, userId: stri
     if (!o.vivo) return CAMBIO;
     if (!o.puede) return o.veces >= OTRA_HORA_VECES ? no("Ya propusiste otra hora dos veces: márcalo listo o cancélalo.", "You already suggested another time twice: mark it ready or cancel it.")
       : no("Todavía no: se propone otra hora cuando llega la hora prometida o cuando pasa la que ya propusiste.", "Not yet: you can suggest another time once the promised time, or the one you already suggested, has come.");
-    const h = (await horasQuePuede(c, id, o.enc)).find((x) => x.min === min);
+    const h = (await horasQuePuede(c, id, o.enc, vio)).find((x) => x.min === min);
     if (!h) return no("Elige una de las horas de la lista.", "Choose one of the times on the list.");
+    if (h.at.getTime() !== vio?.getTime()) return no("Las horas cambiaron mientras elegías. Míralas otra vez y elige una.", "The times changed while you were choosing. Check them again and choose one.");
     await c.query(`insert into operation_delays (operation_id, business_id, city_id, times, new_at, proposed_at, proposed_by) values ($1::bigint, $2, $3, 1, $4, now(), $5::uuid)
                    on conflict (operation_id) do update set times = operation_delays.times + 1, new_at = excluded.new_at, proposed_at = excluded.proposed_at, proposed_by = excluded.proposed_by, accepted_at = null, waits_at = null`, [id, negocio, o.ciudad, h.at, userId]);
     const t = cuando(h.pared, o.hoy);

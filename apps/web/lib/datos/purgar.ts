@@ -531,6 +531,8 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
     items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n });
     filas += n;
   }
+  // 23 dic · Sus apelaciones abiertas se cierran sin decidir, con su caso de la cola (1160): nadie las espera ya. Con la cuenta ya marcada como borrada.
+  await c.query(`select appeals_cerrar_de_cuenta($1::uuid)`, [cuenta]);
   // Lo seudonimizado sin nada que escribir (cobros, suscripciones): queda ligado a la cuenta borrada; se anota cuántas filas.
   for (const f of M.filter((x) => x.rol === "persona" && x.accion === "seudonimizar" && !x.set_sql)) {
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid`, [cuenta])).rows[0]!.n;

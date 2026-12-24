@@ -50,10 +50,10 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 
       console.log(`${lang} · 2 · «No llegó»`);
       const x = cita(-20, 1000), r1 = await F.citaPaso(BIZ, x.num, 'nollego', ACT); ok(r1.ok, 'el negocio marca «No llegó»');
-      const t1 = aviso('cita_noshow'); ok(cuantos('cita_noshow') === 1 && t1.includes(NOM) && new RegExp(T('El depósito de \\$10 se lo queda el negocio.*pide ayuda', 'keeps the \\$10 deposit.*ask for help')).test(t1), `le llega el aviso: «${t1.slice(0, 110)}…»`);
+      const t1 = aviso('cita_noshow'); ok(cuantos('cita_noshow') === 1 && t1.includes(NOM) && new RegExp(T('Si sí fuiste, dilo en tu cita.*depósito de \\$10 queda detenido', 'If you did come, say so.*\\$10 deposit is on hold')).test(t1), `le llega el aviso: «${t1.slice(0, 110)}…»`);
       await p.goto(`${B}/cita/${x.num}`); let z = '';
       ok(await espera(async () => (z = await texto(p)).includes(T('Marcaron que no llegaste', 'You were marked as a no-show'))), 'su cita dice que marcaron que no llegó');
-      ok(z.includes(T('El depósito de $10 se lo queda el negocio', 'The business keeps the $10 deposit')) && !new RegExp(T('Cita terminada|se descontó del total|se descuenta del total|¿Cómo te quedó|Calificas a|Efectivo o tarjeta', 'Appointment done|came off the total|taken off the total|How did it turn out|You rate|Cash or card')).test(z), 'el depósito, dicho como fue; sin «terminada», sin saldo por pagar y sin reseña');
+      ok(z.includes(T('Tu depósito de $10 está detenido', 'Your $10 deposit is on hold')) && !new RegExp(T('Cita terminada|se descontó del total|se descuenta del total|¿Cómo te quedó|Calificas a|Efectivo o tarjeta', 'Appointment done|came off the total|taken off the total|How did it turn out|You rate|Cash or card')).test(z), 'el depósito, dicho como fue; sin «terminada», sin saldo por pagar y sin reseña');
       await p.screenshot({ path: `${OUT}por8-${lang}.png`, fullPage: true });
       await p.getByRole('button', { name: T('Ayuda con la cita', 'Appointment help'), exact: true }).first().click(); ok(await espera(async () => p.url().endsWith(`/cita/${x.num}/ayuda`) && !/404/.test(await texto(p))), 'la Ayuda está a la mano');
       // El depósito que todavía estaba retenido se cobra antes de marcar: al cliente nunca se le dice «nada» y se le cobra después.
@@ -63,7 +63,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
       ok(await espera(async () => { const q = await texto(p); return q.includes(T('No se cobró nada', 'Nothing was charged')) && !/Efectivo o tarjeta|Cash or card/.test(q); }) && !/\$/.test(aviso('cita_noshow')), 'sin depósito: no se cobró nada');
       const s = cita(-20, 0, { rubro: 'salud', precio: { es: '$40 · SIN SEGURO', en: '$40 · UNINSURED' }, seguro: { es: 'Sin seguro', en: 'No insurance' } }); await F.citaPaso(BIZ, s.num, 'nollego', ACT);
       ok(cuantos('sal_cita_noshow') === 1 && !aviso('sal_cita_noshow').includes(NOM), 'en Doctores, el aviso no nombra el consultorio');
-      await p.goto(`${B}/cita/${s.num}`); ok(await espera(async () => { const q = await texto(p); return q.includes(T('Marcaron que no llegaste', 'You were marked as a no-show')) && !/Pagaste en la consulta|You paid at the visit/.test(q); }), 'y su cita no dice que pagó en la consulta');
+      await p.goto(`${B}/cita/${s.num}`); ok(await espera(async () => { const q = await texto(p); return q.includes(T('No llegaste a tu cita', 'You missed your visit') /* el texto de Doctores, que fija saludNoLlego */) && !/Pagaste en la consulta|You paid at the visit/.test(q); }), 'y su cita no dice que pagó en la consulta');
 
       console.log(`${lang} · 3 · El precio final y el «desde»`);
       const d1 = cita(-20, 1000, { desde: true }, 'live'), rd = await F.citaPaso(BIZ, d1.num, 'terminada', ACT, undefined, null, { final: 6500 }), t3 = aviso('cita_precio_final');

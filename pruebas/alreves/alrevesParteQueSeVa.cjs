@@ -46,7 +46,7 @@ const casos = [
   // El plan de pagos: un cargo, un atraso o una devolución en disputa.
   [G, LA, 'const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0', 'const cargo = Math.round((pagado * p.cargo) / 100)'],
   [G, LA, "where business_id in (select business_id from siguen)", ''],
-  [G, LA, 'if (x.disputa) continue;', ''],
+  [G, LA, 'const L = (await saldar(llavePlan(x.numero)))', 'await cob.devolverPago({} as never); const L = (await saldar(llavePlan(x.numero)))'],
   // Los textos.
   [G, PV, 'es: "Ese cliente ya no está disponible. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],
   [G, PV, 'es: "Este negocio no está recibiendo nada nuevo por ahora.', 'es: "Este negocio está suspendido.'],
@@ -79,11 +79,12 @@ const casos = [
   [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
-  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and ($2::boolean or negocio_se_fue(s.business_id)))', 's.next_visit_on < s.next_charge_on)'],
-  [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
+  [G, L + 'planes.ts', 'and ($2::boolean or negocio_se_fue(s.business_id)))', ')'],
+  [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda" || r.que === "disputa") ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
+  [G, L + 'planes.ts', "(w.details ? 'repone' or (w.scheduled_at at time zone ci.timezone)::date < s.next_charge_on)", "w.details ? 'repone'"],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
-  [G, LA, 'es: `Te devuelven ${money(dev.devuelto)}', 'es: `Te devuelven ${money(dev.objetivo)}'],
+  [G, LA, 'dev = suma("hecha"),', 'dev = suma("hecha", "fallida"),'],
   // Un barrido que pregunta por cada plan.
   [G, L + 'planes.ts', 'select business_id from parados where not negocio_se_fue(business_id)', 'select business_id from parados'],
   [G, M6, 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (business_id)', 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (updated_at)'],
@@ -133,7 +134,7 @@ const casos = [
   [G, 'pruebas/e2e/vivo-cierre.cjs', "ENT.sec('DATABASE_URL_APP')", 'ENT.DBURL'],
   [G, 'packages/db/migrations/0701_lo_que_nadie_acepto.sql', 'notif_templates', 'notif_plantillas'],
   // El depósito de un negocio que se fue, por motor.
-  [G, L + 'citas-salidas.ts', '(!o.ido && aDom(o.det)', '(aDom(o.det)'],
+  [G, L + 'citas-salidas.ts', '(!o.ido && vaAlCliente(o.det)', '(vaAlCliente(o.det)'],
   [G, L + 'citas-salidas.ts', 'o.ido ? "a_tiempo"', 'false ? "a_tiempo"'],
   ...['fiestas-reservas', 'noche-reservas', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
   [G, L + 'viajes-salidas.ts', 'o.se_fue ? "sin_servicio" : vencio', 'vencio'],
@@ -150,9 +151,15 @@ const casos = [
   [G, L + 'planes.ts', '[x.sub, x.ultimo]', '[x.sub, true]'],
   [G, L + 'planes.ts', 'await fin("equipo");', ''],
   [G, L + 'planes.ts', "and not (v.details ? 'sinMarcarFin')", ''],
+  [G, L + 'planes.ts', "and not v.repuesta and v.dia >= p.desde", 'and v.dia >= p.desde'],
+  [G, L + 'planes.ts', "v.details ? 'repuestaPor' as repuesta", 'false as repuesta'],
+  [G, L + 'planes.ts', '    if ((await cobroDeVisita(c, id))?.pid !== p.pid) return { que: "nada" };\n', ''],
+  [G, L + 'planes.ts', "    await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);\n    await c.query(`select 1 from plan_subscriptions s join payments x", "    await c.query(`select 1 from payments where id = $1::bigint for update`, [p.pid]);\n    await c.query(`select 1 from plan_subscriptions s join payments x"],
   [G, L + 'planes.ts', "v.details ? 'sinMarcarFin') and not negocio_se_fue(v.business_id)", "v.details ? 'sinMarcarFin')"],
-  [G, L + 'planes.ts', 'r.hecha ? "hecha" : r.disputa ? "disputa" :', 'r.hecha ? "hecha" :'],
-  [G, L + 'citas-salidas.ts', "        and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) --", '        --'],
+  [G, L + 'planes.ts', 'r.en_curso ? "en_curso" : r.disputa ? "disputa" :', 'r.en_curso ? "en_curso" :'],
+  [G, L + 'citas-salidas.ts', "SIN_OTRO_DUENO = `not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and ", 'SIN_OTRO_DUENO = `'],
+  [G, L + 'citas-salidas.ts', '        and ${SIN_OTRO_DUENO}\n', ''],
+  [G, L + 'cita-silencio.ts', ' and ${SIN_OTRO_DUENO}', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

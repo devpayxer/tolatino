@@ -68,7 +68,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | Quedan menos de los que pides | No deja apartar más de los que hay. Dos personas a la vez por las últimas: una se las lleva. |
 | La tienda no responde a tiempo | Si lo recoges, tiene hasta 30 minutos antes de tu hora (al menos 30 minutos). Con envío, tiene 4 horas. Si no, vence, vuelve al estante y te avisamos. No se cobra nada; lo retenido se libera. |
 | Falta algo | Ves qué falta: **Quitarlo y seguir** (te guardan lo demás) o **Cancelar**. Si no decides en 24 horas, se cierra. |
-| Falta tu talla | La tienda te ofrece otra talla al mismo precio: **Sí, la talla X** (te la guardan si todavía queda), **Quitarlo** (sigues con lo demás) o **Cancelar**. Mientras decides, la otra talla no se aparta. Tienes 24 horas. |
+| Falta tu talla | La tienda te ofrece otra talla al mismo precio: **Sí, la talla X** (te la guardan si todavía queda), **Quitarlo** (sigues con lo demás) o **Cancelar**. Mientras decides, la otra talla no se aparta. Tienes 24 horas. Si al aceptarla ya no hay, o la tienda marcó el producto «Agotado», te lo dice y no se cobra nada: con más artículos sigues sin ese o cancelas; si era lo único, el apartado se cierra ahí. |
 | La talla se agotó mientras apartabas | No deja enviar: «está agotado en talla X». Elige otra. |
 | Quedan menos de los que llevas | **Tu apartado** dice cuántos quedan. Toca **Dejar 2** (los que haya) o **Quitar**. |
 | Dice **Agotado** | La tienda lo marcó así: sale atenuado y no se aparta ni se encarga, aunque sea por talla. Si ya lo llevabas, **Tu apartado** lo dice en rojo, no lo suma y te pide quitarlo antes de seguir. Vuelve en la fecha que puso la tienda o cuando ella lo cambie. |
@@ -79,6 +79,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | No pasas a tiempo (24, 48 o 72 horas) | Vence y vuelve al estante (también la talla). No se cobra nada. |
 | Cancelas | Vuelve al estante y la tienda lo sabe. |
 | Con envío: la tienda no lo tiene, cancelas antes de que salga o no lo envía en 6 días | Se libera lo retenido en tu tarjeta. No se cobra nada. Si tu tarjeta no la soltó todavía, Tu apartado lo dice y la seguimos soltando sola. |
+| Se cierra (cancelas, vence, no lo tienen o no pudieron llevarlo) y tu tarjeta ya se había cobrado | Todo vuelve solo a tu tarjeta. El aviso dice cuánto volvió o si va en camino. Si reclamaste el cobro a tu banco, lo decide tu banco. La tienda también recibe el aviso. |
 | Con envío o pagando en línea: tu banco pide confirmar que eres tú | Se abre la confirmación de tu banco; al confirmar, se envía tu apartado. No se cobra nada hasta entonces. Si no se puede confirmar, prueba otra tarjeta o paga en la tienda al recogerlo. |
 | Pagado en línea: la tarjeta no pasa al entregarlo | Se paga en la caja; lo retenido se suelta y te avisamos. |
 | Pagado en línea: la red de pagos no responde al entregarlo | Te lo entregan; el cobro se termina solo después, una vez. |
@@ -168,7 +169,7 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | Fewer are left than you ask for | You cannot hold more than there are. Two people at once for the last ones: one gets them. |
 | The store does not reply in time | If you pick it up, it has until 30 minutes before your time (at least 30 minutes). With shipping, it has 4 hours. If not, it expires, goes back on the shelf and we tell you. Nothing is charged; anything held is released. |
 | Something is missing | You see what is missing: **Remove it and continue** (they keep the rest for you) or **Cancel**. If you do not decide within 24 hours, it closes. |
-| Your size is missing | The store offers you another size at the same price: **Yes, size X** (they keep it for you if any is still left), **Remove it** (you continue with the rest) or **Cancel**. While you decide, the other size is not held. You have 24 hours. |
+| Your size is missing | The store offers you another size at the same price: **Yes, size X** (they keep it for you if any is still left), **Remove it** (you continue with the rest) or **Cancel**. If it is gone when you accept it, or the store marked the product “Sold out”, we tell you and nothing is charged: with more items you continue without it or cancel; if it was the only one, the hold closes there. While you decide, the other size is not held. You have 24 hours. |
 | The size sold out while you were holding | It does not let you send: "sold out in size X." Pick another. |
 | Fewer are left than you have | **Your hold** says how many are left. Tap **Keep 2** (as many as there are) or **Remove**. |
 | It says **Sold out** | The store marked it that way: it shows dimmed and cannot be held or special-ordered, in any size. If it was already in your hold, **Your hold** says so in red, leaves it out of the total and asks you to remove it before going on. It comes back on the date the store set, or when the store changes it. |
@@ -179,6 +180,7 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | You do not come by in time (24, 48 or 72 hours) | It expires and goes back on the shelf (the size too). Nothing is charged. |
 | You cancel | It goes back on the shelf and the store knows. |
 | With shipping: the store does not have it, you cancel before it leaves, or it is not shipped within 6 days | The hold on your card is released. Nothing is charged. If your card has not released it yet, Your hold says so and we keep releasing it automatically. |
+| It closes (you cancel, it expires, they do not have it or could not deliver it) and your card was already charged | Everything goes back to your card on its own. The notice says how much went back or if it is on its way. If you disputed the charge with your bank, your bank decides. The store is told too. |
 | With shipping or paying online: your bank asks you to confirm it is you | Your bank's confirmation opens; once you confirm, your hold is sent. Nothing is charged until then. If it cannot be confirmed, try another card or pay in store at pickup. |
 | Paid online: the card does not go through at handover | You pay at the register; the hold is released and we tell you. |
 | Paid online: the payment network does not answer at handover | They hand it over; the charge finishes later by itself, once. |

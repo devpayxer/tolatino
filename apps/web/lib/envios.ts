@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { contexto } from "./citas";
 import { sinCobro } from "./encendido-pendiente";
 import { textoParte, textoParteFuera } from "./partes-vivas";
@@ -7,7 +8,7 @@ import { soloLectura } from "./vista-equipo";
 import { cobrarOperacion, comision, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { qAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import type { Bi } from "./transporte-comun";
@@ -116,6 +117,11 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     opId = o.id;
     const t = (await c.query<{ id: string; v: number; cents: number; vivo: boolean; st: string }>(
       `select id::text, version as v, total_cents as cents, valid_until > now() as vivo, status as st from written_totals where operation_id = $1::bigint order by version desc limit 1 for update`, [o.id])).rows[0];
+    // Seguridad · S-65
+    if (t?.st === "accepted" && t.v === Math.round(Number(version)) && ["confirmed", "done"].includes(o.status)) { await c.query("rollback"); return ok1; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, clave, "viaje_precio", numero); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
+    if (await llaveHecha(c, userId, clave)) { await c.query("rollback"); return ok1; }
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
     if (!vivo) { await c.query("rollback"); return no("Este servicio ya no se ofrece. No se cobró nada.", "This service is no longer offered. Nothing was charged."); }
     if (o.past) { await c.query("rollback"); return no("La fecha de esta mudanza ya pasó. Pide otra con su fecha nueva.", "The date of this move already passed. Ask for another with its new date."); }
@@ -133,7 +139,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       const tv = await tarjetaParaCobrar(userId, p);
       if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada.`, `${tv.mensaje.en} Nothing was charged.`); }
       const cliente = await pasarela.cliente(userId, p).catch(() => null);
-      const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-v${t.v}-${clave}-${p.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
+      const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-${clave}-${p.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada.`, `${ret.mensaje.en} Nothing was charged.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Mudanza ${numero} (se retuvo el precio aceptado y no se guardó)`, en: `Move ${numero} (accepted price held and not saved)` }, monto: t.cents, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -143,6 +149,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     await c.query(`update operations set status = 'confirmed', status_detail = null, total_cents = $2, subtotal_cents = $2, pay_mode = $3, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, t.cents, x.cuenta ? "app" : "local"]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó el precio cerrado: ${money(t.cents)} (versión ${t.v})`, en: `Accepted the fixed price: ${money(t.cents)} (version ${t.v})` });
+    await cerrarLlave(c, userId, clave, "viaje_precio", numero, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
   } catch (err) {
@@ -159,15 +166,18 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
 }
 export async function rechazarPrecio(userId: string, numero: string): Promise<ResE> {
   if (!NUM_V.test(numero)) return no("Esa mudanza no existe.", "That move does not exist.");
+  let ya = false; // Seguridad · S-65
   const r = await tx(async (c): Promise<ResE> => {
     const o = await op(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
+    ya = o?.status === "cancelled" && !!(await c.query(`select 1 from operations where id = $1::bigint and cancelled_by = 'user' and cancel_reason = 'precio_no'`, [o.id])).rowCount;
+    if (ya) return ok1;
     if (!o || o.k !== "cotiza" || o.status !== "pending" || o.detail !== "precio") return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen.");
     await c.query(`update written_totals set status = 'declined' where operation_id = $1::bigint and status = 'sent'`, [o.id]);
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'precio_no', updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, "quote_no", "user", userId);
     return ok1;
   });
-  if (r.ok) await avisar(numero, "negocio", "biz_precio_no").catch(() => undefined);
+  if (r.ok && !ya) await avisar(numero, "negocio", "biz_precio_no").catch(() => undefined);
   return r;
 }
 

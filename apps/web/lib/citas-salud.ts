@@ -2,6 +2,7 @@ import "server-only";
 import { sesionQueSigue } from "./salud-sesiones";
 import { alSitio, preguntaMotivo, preguntaSeguro, sitioSalud, tipoSalud } from "./salud-tipo";
 import { conOpciones, type GrupoPro } from "./pro-opciones";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
@@ -120,8 +121,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     await c.query("begin");
     // Seguridad · S-02 · quien pide la cita, declarada desde el principio: su seguro (user_insurances) y lo privado (op_private) tienen RLS.
     await ponerAcceso(c, { usuario: userId });
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
+    { const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     const P = await preparar(c, negocio, f.svc, f.con);
     if (!P) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
@@ -192,6 +195,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     await c.query(`delete from health_waits where user_id = $1 and business_id = $2 and day = $3::date`, [userId, x.id, ymd]); // DO-3 · ya tiene su cita ese día: deja de esperar
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
+    await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {

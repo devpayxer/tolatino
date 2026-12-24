@@ -4,6 +4,7 @@ import { avisarNegocio } from "./avisos";
 import { valores } from "./config";
 import { EVENTO_EN, EVENTO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
 import { db, txAuditada, type AlGuardar } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { noSeCopia } from "./derechos-retencion";
 import {
   EXTRA_KINDS, IMPORTA, LIM, cambiosQueImportan, esAlcohol, faltaEvt, fechasSerie, sumarDias,
@@ -217,6 +218,7 @@ async function contexto(negocio: string, fmt: unknown, nuevo = true) {
   return { b, F, Fs, generos: G.map((g) => g.key), cfg };
 }
 
+class YaNacio extends Error { constructor(readonly id: string, readonly envio: Envio) { super("ya nació"); } } // sale de la transacción sin escribir nada (ni auditoría)
 export type Envio = "borrador" | "guardado" | "revision" | "publicado" | "cambio_revision" | "cambio_publicado";
 /* Guardar desde el panel o desde Publica tu evento. `enviar`: mandarlo a revisión (o publicar si el organizador está verificado). */
 export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica"; confirmado?: unknown }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
@@ -253,6 +255,13 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     if (falta.length) return no(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`);
     if (o.enviar && org.bloqueado) return no(`No puedes publicar eventos: ${org.bloqueado}. Puedes apelar.`, `You cannot publish events: ${org.bloqueado}. You can appeal.`);
     if (!e) {
+      // Seguridad · S-65
+      await unoPorUno(c, "evento", a.userId);
+      const igual = (await c.query<{ id: string; status: string }>(
+        `select id::text, status from events where business_id = $1 and created_by = $2::uuid and created_at > now() - interval '10 minutes' and format = $3 and title = $4::jsonb and start_date = $5::date
+            and start_min is not distinct from $6::int and end_min is not distinct from $7::int and entry = $8 and origin = $9 and (status = 'draft') = $10::boolean and status in ('draft', 'review', 'live') order by events.id desc limit 1`,
+        [a.negocio, a.userId, d.fmt, JSON.stringify(d.ti), d.dia, d.h0, d.h1, d.entrada, o.origen ?? "panel", !o.enviar])).rows[0];
+      if (igual) throw new YaNacio(igual.id, igual.status === "draft" ? "borrador" : igual.status === "review" ? "revision" : "publicado");
       const ins = (await c.query<{ id: string }>(
         `insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, created_by, origin) values ('', $1, $2, $3, $4::jsonb, $5::date, $6, $7, $8, $9, $10) returning id::text`,
         [x.b.city, a.negocio, d.fmt, JSON.stringify(d.ti), d.dia, d.h0, d.h1, d.entrada, a.userId, o.origen ?? "panel"])).rows[0]!;
@@ -291,7 +300,7 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     await registrar(c, e.id, "resubmitted", "business", a.userId, null, null);
     await abrirCaso(c, e.id);
     return { ok: true, id: e.id, envio: "cambio_revision", aviso: "evt_revision" };
-  }); } catch (err) { const m = errorDeLaBase(err); if (m) return m; throw err; }
+  }); } catch (err) { if (err instanceof YaNacio) return { ok: true, id: err.id, envio: err.envio }; const m = errorDeLaBase(err); if (m) return m; throw err; }
   if (!r.ok) return r;
   // 8g · Un cambio publicado (nombre, lugar) ya tocó los pases de Wallet en la transacción (trigger de 0129): que salga ya.
   (await import("./pases/pronto")).pasesPronto();

@@ -3,7 +3,7 @@ import { hayVelorios } from "./velorio";
 import { db } from "./db";
 import { herramientaFe } from "./fe";
 import { daTurnos } from "./turnos";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import {
   DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, cajaAlLeer, listaAl, listaTexto, llevaDespensa, DIA_FE, masDias, minIni, paisTexto, papelesFe, respuestaFe, serviciosPorFecha,
   type AyudaDiaFe, type AyudaHorFe, type FechaFe, type HelpFe, type HorarioFe, type KindFe, type PaisRep, type PregFe, type RespFe, type ServicioFe,
@@ -40,7 +40,7 @@ const SOBRIA = ["Salón de los Testigos de Jehová", "Capilla de los Santos", "I
 
 export async function fePublica(negocio: string): Promise<FePublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; wa: boolean; foto: string | null; radio: number | null; plan: string; off: Record<string, unknown> | null; fv: string[] }>(
-    `select b.id, b.name, b.phone, b.whatsapp as wa, b.service_radius_mi as radio, b.modules_off as off, b.filter_values as fv,
+    `select b.id, b.name, b.phone, b.whatsapp as wa, b.service_radius_mi as radio, b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-FE'`, [negocio])).rows[0];
@@ -69,15 +69,15 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
   const fv = b.fv ?? [];
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, whatsapp: b.wa, foto: b.foto, radio: b.radio },
-    kind: h.kind, subs: h.subs, otra: h.subs.some((s) => s === "Mezquita" || s === "Sinagoga"), sobria: h.subs.some((s) => s === "Mezquita" || s === "Sinagoga" || SOBRIA.includes(s)),
-    linea: lineaFe(h.kind, h.subs), pro: b.plan === "pro",
+    kind: h.kind, subs: h.subsVista, otra: h.subsVista.some((s) => s === "Mezquita" || s === "Sinagoga"), sobria: h.subsVista.some((s) => s === "Mezquita" || s === "Sinagoga" || SOBRIA.includes(s)),
+    linea: lineaFe(h.kind, h.subsVista), pro: b.plan === "pro",
     horarios: h.horarios, proximo: proximoServicio(serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, undefined, h.sinCulto), h.kind),
     // Lo especial de los próximos 60 días; un horario sin confirmar en 90 días lleva «llama antes de ir».
     fechas: h.fechas.filter((x) => x.ymd <= masDias(h.hoy, 60)), confirmado: h.confirmado, viejo: !h.confirmado || h.confirmado < masDias(h.hoy, -90), transmision: h.transmision,
     velorios: await hayVelorios(b.id),
     ayudaHor: h.ayudaViva, ayudaDia: h.ayudaDia, ahora: h.ahora, despensa: llevaDespensa(h), resp: h.resp, pideHasta: fechasFe(h.hoy).length + 1,
     bil: h.bil, esp: fv.includes("esp") || h.horarios.some((x) => x.lang === "es" || x.lang === "bil"), help: h.help, agotado: h.agotado, h24: h.h24,
-    paises: h.paises, repatria: h.repatria, lista: listaAl(h.preciosAl, servicios.filter((x) => x.forma === "tot" || x.forma === "pieza")), hoy: h.hoy, catequesis: h.catequesis,
+    paises: h.paises, repatria: h.repatriaVista, lista: listaAl(h.preciosAl, servicios.filter((x) => x.forma === "tot" || x.forma === "pieza")), hoy: h.hoy, catequesis: h.catequesis,
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios, sellos: L.rows, booking: true, turnos,
   };
 }

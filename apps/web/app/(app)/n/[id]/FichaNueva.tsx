@@ -12,7 +12,7 @@
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
 import { iniciales } from "@/lib/iniciales";
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import { TarjetaConfianza } from "./Confianza";
 import * as UI from "@tolatino/ui";
 import { PestanasFicha } from "@tolatino/ui";
@@ -34,7 +34,7 @@ import { guardarNegocio } from "../../acciones";
 import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { horasDeCita } from "./acciones-cita";
-import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, SvcHoja, useSvc, type Svc } from "./Servicios";
+import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, precioFila, SvcHoja, totalAhora, useSvc, type Svc } from "./Servicios";
 import { aspectos, ResCapas, ResResumen, ResTab, useResenas, type CtlResenas } from "./Resenas";
 import { NovTab } from "./Novedades";
 import { JobsTab } from "./Jobs";
@@ -110,7 +110,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   let f = f0;
   const conCitaTienda = f.cat === "NEG-TIENDA" && !!svc; // TIE-1b · la tienda que recibe citas
   const cfg0 = conCitaTienda ? CFG_TIENDA_CITA : CFG_FICHA[f.cat]!;
-  const sv = useSvc(svc, es);
+  const sv = useSvc(svc, es, null, f.mensajes);
   // C-006 · Las demás categorías: sus mismas piezas (pestaña, hoja, barra y columna) dentro de la ficha nueva; la lógica no cambia.
   const [entrar, setEntrar] = useState(false);
   const pagar = () => { if (sesion) router.push(`/n/${f.id}/pagar`); else setEntrar(true); };
@@ -273,7 +273,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   }, [fijado]);
 
   // ── Acciones del encabezado ──
-  const avisar = (m: string) => { setAviso(m); setTimeout(() => setAviso(null), 2200); };
+  const avisar = (m: string, ms = 2200) => { setAviso(m); setTimeout(() => setAviso(null), ms); };
   const llamar = f.telefono ? () => { contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; } : null;
   const escribir = f.mensajes ? () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); } : null;
   const llegar = !porContrato && f.direccion && f.lat != null && f.lng != null ? () => { contarToque(f.id, "directions", "ficha"); abrirComoLlegar({ lat: f.lat!, lng: f.lng! }); } : null;
@@ -284,6 +284,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
     if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    else avisar(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."), 5000);
   };
   useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) { setGuardado(!!r.on); if (r.on) avisar(E2("Guardado en tus negocios", "Saved to your places")); } });
   const verFotos = () => router.push(`/n/${f.id}/fotos`);
@@ -310,13 +311,13 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
     if (porContrato) return { eyebrow: f.hoy.eyebrow, title: f.hoy.title, cols: [] as { k: string; v: string }[] };
     if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || (mn && !mn.est.canOrd && !mn.est.encargos.on ? mn.est.closedT : "") || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
     const cp = sv.cp, todosAuto = cp.gente.length > 0 && cp.gente.every((p) => p.auto), resp = Math.min(...cp.gente.map((p) => p.resp).concat(cp.pol.resp));
-    const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : E2("Pide tu hora por teléfono", "Call for your time"))
+    const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : sv.escribir ? E2("Va a domicilio: escríbele", "Goes to your place: message them") : E2("Pide tu hora por teléfono", "Call for your time"))
       : todosAuto ? E2("Confirman al instante", "Instant confirmation") : !cp.abierto ? E2("Contestan al abrir", "They reply once open") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
     const deps = [...new Set(cp.gente.map((p) => p.dep))];
     const cols = [
       ...(cp.can ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` }] : []),
       ...(verEquipo.length ? [{ k: L(cfg.staffTab), v: `${verEquipo.length} ${verEquipo.length === 1 ? sv.w.uno : sv.w.varios}` }] : []),
-      { k: E2("PAGO", "PAYMENT"), v: E2("En el local", "In store") },
+      { k: E2("PAGO", "PAYMENT"), v: cp.dom === "solo" || cp.off === "radio" ? E2("A domicilio", "At your place") : E2("En el local", "In store") },
     ].slice(0, 3);
     return { eyebrow: f.hoy.eyebrow, title, cols };
   }, [sv, f, es]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -334,7 +335,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
     title: sv.desde ? `${E2("Desde", "From")} ${dinero(sv.desde)}` : L(cfg.title),
     sub: primera ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(primera)}${sv.silla || gente.length > 1 ? ` ${E2("CON", "WITH")} ${primera.who}` : ""}`.toUpperCase() : E2("PRÓXIMA HORA · MAÑANA", "NEXT OPENING · TOMORROW"),
     cta: L(cfg.cta), go: () => abrirReserva(),
-  } : llamar ? { title: hoy.title, sub: (f.telefono ?? "").toUpperCase(), cta: E2("Llamar", "Call"), go: llamar } : null;
+  } : sv?.escribir ? { title: hoy.title, sub: "", cta: E2("Escríbele", "Message"), go: sv.escribir } : llamar ? { title: hoy.title, sub: (f.telefono ?? "").toUpperCase(), cta: E2("Llamar", "Call"), go: llamar } : null;
 
   llamarR.current = llamar ?? (() => undefined); escribirR.current = escribir ?? (() => undefined); llegarR.current = llegar ?? (() => undefined);
 
@@ -723,7 +724,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
       {sv && <SvcHoja v={sv} />}
       {!sv && vende ? vende.capas : null}
       {rs && <ResCapas v={rs as CtlResenas} />}
-      {aviso ? <div role="status" className="fixed bottom-[112px] left-1/2 z-[90] -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-[11px] text-[12.5px] font-bold text-white shadow-[var(--shadow-float)] lg:bottom-7">{aviso}</div> : null}
+      {aviso ? <div role="status" className="fixed bottom-[112px] left-1/2 z-[90] -translate-x-1/2 w-max max-w-[min(340px,calc(100vw-32px))] rounded-[18px] bg-ink px-4 py-[11px] text-center text-[12.5px] font-bold text-white shadow-[var(--shadow-float)] lg:bottom-7">{aviso}</div> : null}
     </div>
   );
 
@@ -775,12 +776,11 @@ function Elegir({ v, b, up, cfg, es, staffBook, corto }: { v: Svc; b: Bk; up: (o
       <Eyebrow style={{ marginTop: 8 }}>{L(cfg.tab)}</Eyebrow>
       {secs.length > 1 && !corto ? <div className="hs -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">{[{ id: "all", name: E2("Todos", "All") }, ...secs].map((c) => <Chip key={c.id} variant={catF === c.id ? "selected" : "filter"} onClick={() => setCatF(c.id)}>{c.name}</Chip>)}</div> : null}
       {ver.map((x) => {
-        const P = precio(x, cp.extras, { opts: {}, adds: [] }, own);
-        return <div key={x.id} className="grid"><ServiceRow name={nm(x.name)} meta={durL(x.dur).toUpperCase()} price={`${x.opts.some((g) => g.o.some((o) => o.p > 0)) || x.desde ? E2("Desde ", "From ") : ""}${dinero(P.cents)}`} selected={b.svc === x.id} onClick={() => up({ svc: x.id, opts: {}, h: null })} /></div>;
+        return <div key={x.id} className="grid"><ServiceRow name={nm(x.name)} meta={durL(x.dur).toUpperCase()} price={precioFila(x, v.silla, own, es)} selected={b.svc === x.id} onClick={() => up({ svc: x.id, opts: {}, h: null })} /></div>;
       })}
       {s ? s.opts.map((g, gi) => (
         <div key={gi} className="mt-2 grid"><OptionGroup title={nm(g.t)} meta={E2("ELIGE 1", "CHOOSE 1")} required done={b.opts[String(gi)] != null} reqLabel={E2("OBLIGATORIO", "REQUIRED")} doneLabel={E2("LISTO", "DONE")}
-          options={g.o.map((o, oi) => ({ label: nm(o.n), price: o.p ? `+${dinero(o.p)}` : "", selected: b.opts[String(gi)] === oi }))} onToggle={(oi: number) => up({ opts: { ...b.opts, [String(gi)]: oi }, h: null })} /></div>
+          options={g.o.map((o, oi) => ({ label: nm(o.n), price: o.p ? `${o.p > 0 ? "+" : "−"}${dinero(Math.abs(o.p))}` : "", selected: b.opts[String(gi)] === oi }))} onToggle={(oi: number) => up({ opts: { ...b.opts, [String(gi)]: oi }, h: null })} /></div>
       )) : null}
     </>
   );
@@ -799,7 +799,7 @@ function DiaHora({ v, b, up, H, cargando, es }: { v: Svc; b: Bk; up: (o: Partial
       <Eyebrow style={{ marginTop: 8 }}>{E2("HORA", "TIME")}</Eyebrow>
       {cargando && !H ? <div className="py-6 text-center text-[13px] font-semibold text-ink/60">{E2("Buscando horas…", "Finding times…")}</div>
         : slots.length && slots.some((x) => !x.taken) ? <div className="grid"><TimeSlots slots={slots} selected={sel} onSelect={(l: string) => { const x = H?.grupos.flatMap((g) => g.sl).find((z) => z.l === l && z.free); if (x) up({ h: x.m }); }} /></div>
-          : <div className="rounded-[15px] bg-paper px-4 py-3.5 text-[13px] font-semibold leading-[1.5] text-ink/60">{E2("No quedan horas este día. Elige otro.", "No times left this day. Pick another.")}</div>}
+          : <div className="rounded-[15px] bg-paper px-4 py-3.5 text-[13px] font-semibold leading-[1.5] text-ink/60">{H?.seFue ? E2("Esa persona ya no recibe citas. Elige otra.", "That person no longer takes bookings. Pick someone else.") : E2("No quedan horas este día. Elige otro.", "No times left this day. Pick another.")}</div>}
       {void v}
     </>
   );
@@ -837,7 +837,7 @@ function HojaCita({ v, bk, setBk, cfg, es }: { v: Svc; bk: Bk; setBk: (b: Bk | n
           {bk.step === 1 ? <Elegir v={v} b={bk} up={up} cfg={cfg} es={es} staffBook={staffBook} /> : <DiaHora v={v} b={bk} up={up} H={H} cargando={cargando} es={es} />}
           {bk.step === 2 && P ? <div className="mt-1 grid"><DepositNote>{depositoTexto(v, own, es)}</DepositNote></div> : null}
         </div></div>
-        <TotalBar label="TOTAL" total={P ? dinero(P.cents) : "—"} cta={cta} onCta={seguir} />
+        <TotalBar label="TOTAL" total={s ? totalAhora(s, v.cp.extras, { opts: bk.opts, adds: [] }, v.silla, own, es) : "—"} cta={cta} onCta={seguir} />
         <div className="h-[calc(10px+env(safe-area-inset-bottom))] bg-white" />
       </div>
     </div>
@@ -864,6 +864,9 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
     <div className="rounded-[22px] border border-ink/[.08] bg-white p-5 shadow-[var(--shadow-float)]">
       <div className="font-display text-[22px] font-extrabold leading-[1.1] tracking-[-0.035em]">{L(cfg.cta)}</div>
       <div className="mt-2 text-[13px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
+      {/* H-2 · Nadie recibe citas: la columna de la computadora ofrece llamar, como la barra del teléfono. */}
+      {v.cp.off === "nadie" && v.cp.negocio.telefono && <div className="mt-4 grid"><Button variant="primary" size="lg" icon="phone" block onClick={() => { contarToque(v.cp.negocio.id, "call", "ficha"); location.href = `tel:${v.cp.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}
+      {v.escribir && <div className="mt-4 flex"><Button icon="chat" block onClick={v.escribir}>{E2("Escríbele", "Message")}</Button></div>}
     </div>
   );
   const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";
@@ -884,7 +887,7 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
       </div>
       {s && listo && !conExtras ? <div className="flex flex-col gap-2.5 px-5 pt-[18px]"><DiaHora v={v} b={dsk} up={up} H={H} cargando={cargando} es={es} /><div className="grid"><DepositNote>{depositoTexto(v, own, es)}</DepositNote></div></div> : null}
       <div className="sticky bottom-0 mt-[18px] flex flex-col gap-3 border-t border-ink/[.08] bg-white px-5 pb-5 pt-4">
-        <div className="flex items-end justify-between gap-3"><div><div className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">TOTAL</div><div className="mt-1 font-display text-[24px] font-extrabold leading-none tracking-[-0.03em]">{P ? dinero(P.cents) : "—"}</div></div>
+        <div className="flex items-end justify-between gap-3"><div><div className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">TOTAL</div><div className="mt-1 font-display text-[24px] font-extrabold leading-none tracking-[-0.03em]">{s ? totalAhora(s, v.cp.extras, { opts: dsk.opts, adds: [] }, v.silla, own, es) : "—"}</div></div>
           {dsk.h != null && H ? <div className="text-right text-[12.5px] font-bold text-ink/70">{diaS(v.cp.hoy, dsk.i, es)} · {horaL(dsk.h)}</div> : null}</div>
         <div className="grid"><Button variant="primary" size="lg" block disabled={!!falta && !(conExtras && s && listo)} onClick={enviar}>{conExtras && s && listo ? E2("Elegir extras, día y hora", "Choose extras, day and time") : E2("Continuar", "Continue")}</Button></div>
         {falta && !(conExtras && s && listo) ? <div className="-mt-1 text-center text-[12px] font-semibold text-ink/60">{falta}</div> : null}

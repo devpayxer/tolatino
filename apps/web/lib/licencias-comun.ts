@@ -46,5 +46,5 @@ export const QUIEN_MAX = 80;
 export const quienLaDio = (v: unknown): string | null => { const s = typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim() : ""; return s.length >= 3 && s.length <= QUIEN_MAX && /\p{L}/u.test(s) ? s : null; };
 /* Con cuántos días de margen se puede avisar «ya la renové» de una licencia vigente (sus servicios no dejan de salir mientras se revisa). */
 export const RENUEVA_DIAS = 60;
-/* ¿Es un día que existe (AAAA-MM-DD)? «02/30/2027» no llega a la base. */
-export const diaReal = (iso: string | null): iso is string => { if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false; const d = new Date(`${iso}T12:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso; };
+/* ¿Es un día que existe? «02/30/2027» no llega a la base. La función es la de todos (lib/fecha-real.ts). */
+export { diaReal } from "./fecha-real";

@@ -31,6 +31,7 @@ que va grabado) o una foto de referencia. **Se recoge en la tienda y se paga en 
 | El cobro queda pendiente | El encargo no se entrega hasta que pase; se sigue intentando. |
 | Cancelas antes de la hora límite | Gratis: lo retenido se suelta o lo cobrado se devuelve completo. |
 | Ya empezó la preparación | Solo lo cancela la tienda, y devuelve lo cobrado. |
+| Se cierra y tu tarjeta ya se había cobrado | Todo vuelve solo a tu tarjeta y te decimos cuánto. |
 | Tu pedido mezcla encargos y cosas de hoy | Todo se recoge junto el día elegido y se paga en línea. |
 | El código se escribe mal varias veces | Deja de servir: se entrega con identificación. |
 | Está pagado y no lo recoges | Te avisamos el día y a los 3 días. La tienda te lo guarda los días que ella diga (15, 30, 60 o 90; 30 si no los cambió) y los ves en tu pantalla. Después lo ve el equipo de To'Latino con la tienda. Tu dinero no se pierde y no se cobra nada más. |
@@ -72,6 +73,7 @@ engrave) or a reference photo. **It is picked up in store and paid online by car
 | The charge is pending | It is not handed over until it goes through; we keep trying. |
 | You cancel before the deadline | Free: the hold is released or the charge refunded in full. |
 | Preparation started | Only the store can cancel, and it refunds what was charged. |
+| It closes and your card was already charged | Everything goes back to your card on its own and we tell you how much. |
 | Your order mixes made-to-order and regular items | Everything is picked up together on the chosen day and paid online. |
 | The code is mistyped several times | It stops working: hand over with ID. |
 | It is paid and you do not pick it up | We remind you on the day and 3 days later. The store keeps it for the days it chose (15, 30, 60 or 90; 30 if it did not change them) and you see them on your screen. After that, the To'Latino team looks at it with the store. You do not lose your money and nothing else is charged. |

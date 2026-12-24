@@ -105,7 +105,7 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
     const con3 = () => FR.pedirFecha(U, N.fiesta, { svc: sF, day: dia3, m: 1080, e: 'quince', g: 30, visto: { total: 9999900, deposito: 9999900 }, qty: 1, horas: 4, donde: null, pm: pm3, clave: k3 }, 'pruebas', null), viva = () => sql(`select coalesce(string_agg(status, ','), '') from payment_actions where base_idem like 'fiesta-${k3}-%'`);
     estado('fiesta', null); const v1 = await con3(), antes3 = viva(); estado('fiesta', 'NJ'); const v2 = await con3();
     ok(!v1.ok && antes3 === 'pendiente' && v2.ok && dF({ r: v2 }) === '0/0' && viva() === 'soltada', 'si se cierra mientras el banco verifica, nace sin depósito y aquella retención se suelta', { v1, antes3, v2, d: viva() });
-    ok(sql(`select array_to_string(filtros_a_la_vista('${N.fiesta}', 'NEG-FIESTA', array['deposit', 'visita']), ',')`) === 'visita', 'el buscador no lo cuenta como «aparta con depósito» donde está cerrada');
+    ok(sql(`select array_to_string(formas_a_la_vista('${N.fiesta}', 'NEG-FIESTA', array['deposit', 'visita']), ',')`) === 'visita', 'el buscador no lo cuenta como «aparta con depósito» donde está cerrada');
     ok((await FL.formasCerradas(N.lay)).length === 6, 'el panel de ese negocio sabe cuáles están cerradas');
 
     console.log('\n3 · Lo que ya estaba en curso termina');
@@ -139,7 +139,7 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
       const rN = await ver(`/n/${N.noche}`); ok(/DEPÓSITO \$|DEP[ÓO]SITO/i.test(rN.PA) && rN.PA !== rN.NJ && !/DEPÓSITO \$/i.test(rN.NJ), 'la ficha del local de noche ya no enseña la mesa con depósito');
       const rA = await ver(`/n/${N.auto}`); ok(rA.PA.includes('tasa y meses por escrito') && rA.PA.includes('CON ITIN') && !rA.NJ.includes('tasa y meses por escrito') && rA.NJ.includes('CON ITIN No'), 'la del dealer no ofrece financiamiento', { pa: rA.PA.slice(0, 700), nj: rA.NJ.slice(0, 200) });
       const rL = await ver(`/n/${N.lay}`, 'Productos'); ok(/ABONO \d/i.test(rL.PA) && !/ABONO \d/i.test(rL.NJ), 'la de la tienda no enseña el abono');
-      const enBusca = async () => (await q(`select filtros_a_la_vista(id, category_id, filter_values) as f, filter_values as g from businesses where id = $1`, [N.lay]))[0];
+      const enBusca = async () => (await q(`select formas_a_la_vista(id, category_id, filter_values) as f, filter_values as g from businesses where id = $1`, [N.lay]))[0];
       const fb = await enBusca(); ok(!fb.f.includes('layaway') && fb.g.includes('layaway'), 'el buscador no lo cuenta como «layaway» y el negocio no pierde su filtro');
       const cat = async () => texto('/c/tiendas?f=layaway');
       const nom = sql(`select name from businesses where id = '${N.lay}'`), con = async () => (await cat()).includes(nom);

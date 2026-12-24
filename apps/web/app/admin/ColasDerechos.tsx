@@ -1,7 +1,7 @@
 "use client";
 /* 24 dic (carril Confianza, pieza 2) · Colas › Derechos de autor: el aviso con sus datos (solo aquí), lo señalado y la decisión; la respuesta de quien lo publicó, con
    su plazo; y la reincidencia. Se compone con las piezas de siempre (PanelBloques, ConfirmarMotivo). El servidor vuelve a exigir todo (acciones-colas.ts). */
-import { fechaEn } from "@/lib/zona";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 import { fotoFondo, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import type { Datos } from "@/lib/derechos-comun";
@@ -23,7 +23,7 @@ export function cuerpoDerechos(k: Caso, x: { setConf: (c: Confirmar) => void; ab
   if (k.queue !== "dmca" || !("dmca" in k)) return null;
   if (!k.dmca) return k.otraCiudad ? { bloques: [{ type: "note", tone: "warn", icon: "lock", t: x.E2("Señala algo de otra ciudad: lo ve y lo decide alguien con esa ciudad.", "It points to something in another city: someone with that city sees it and decides it.") }], acts: [] } : null;
   const { E2 } = x, en = E2("", "x") === "x", d = k.dmca;
-  const cuando = (s: string) => fechaEn(s, !en, "tz" in d ? d.tz : null, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const z = "tz" in d ? d.tz : null, cuando = (s: string) => (z ? horaLugar(s, en, z) : horaAdmin(s, en));
   const dia = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "long", timeZone: "UTC" });
   if (d.t === "reincide") {
     const nombre = d.persona ? d.quien ?? "—" : k.negocio?.name ?? "—";

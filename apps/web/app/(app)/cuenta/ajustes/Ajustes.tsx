@@ -13,7 +13,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export function Ajustes({ es, yo, ciudad, negocio, letra = false, pasar = [] }: { pasar?: { id: string; name: string }[]; es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
-  const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); };
+  const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); else ui.toast(r ? E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const [grande, setGrande] = useState(letra), [guardando, setGuardando] = useState(false);
   const cambiarLetra = async () => {
     if (guardando) return;

@@ -7,6 +7,7 @@ import { fechaCasa } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import { APELABLE, MOTIVO_REP, REP } from "@/lib/moderacion-comun";
+import { PLANT_COM } from "@/lib/motivos-plantilla";
 import { SANCIONES, type Sancion } from "@/lib/sanciones";
 import { decidirApel, decidirFotoCom, decidirRepCom, decidirRepUsr } from "./acciones-confianza";
 import type { Confirmar } from "./Colas";
@@ -20,14 +21,6 @@ type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () =>
 type Ctx = { setConf: (c: Confirmar) => void; run: (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => void; fuera: () => void; abrir: (h: string) => void; mirar: (id: string, tipo: "mp4" | "jpg") => Promise<ResAdm>; usuario: (id: string) => void; apelarDias: number; ahora: number; E2?: EF };
 const fecha = (d: string, en = false) => fechaCasa(d, !en, { day: "numeric", month: "short" });
 const hace = (d: string, ahora: number, E2: EF = ES) => { const h = (ahora - new Date(d).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
-export const PLANT_COM = (E2: EF): Record<"ocultar" | "queda" | "usr" | "levantar" | "mantener" | "foto", string[]> => ({
-  ocultar: [E2("Venta, spam o cadena", "Sales, spam or chain message"), E2("Datos de otra persona", "Someone else's personal info"), E2("Insulto o acoso", "Insult or harassment"), E2("Lenguaje discriminatorio", "Discriminatory language"), E2("Información falsa", "False information"), E2("Se recomienda a sí mismo", "Self-promotion")],
-  queda: [E2("No rompe las reglas del barrio", "Doesn't break the neighborhood rules"), E2("Es una opinión", "It's an opinion"), E2("El reporte no trae evidencia", "The report has no evidence")],
-  usr: [E2("Reincidente", "Repeat offender"), E2("Primera vez", "First time"), E2("Cuentas vinculadas al mismo dispositivo", "Accounts linked to the same device"), E2("El contexto justifica la acción", "The context justifies the action")],
-  levantar: [E2("Tenía razón: no rompe las reglas", "They were right: it doesn't break the rules"), E2("El contexto lo justifica", "The context justifies it"), E2("Primera vez: basta con la advertencia", "First time: a warning is enough")],
-  mantener: [E2("Rompe las reglas del barrio", "Breaks the neighborhood rules"), E2("Reincidente", "Repeat offender"), E2("La evidencia lo sostiene", "The evidence supports it")],
-  foto: [E2("Desnudez", "Nudity"), E2("Violencia", "Violence"), E2("Muestra a otra persona sin permiso", "Shows another person without permission"), E2("Es publicidad", "It's advertising")]
-});
 export const plantCom = (E2: EF = ES) => PLANT_COM(E2);
 /* REGLA_L de lib/moderacion-comun.ts (el servidor la usa en español) con su inglés: el mismo español, por E2. */
 const REGLA_T = (E2: EF): Record<string, string> => ({
@@ -110,6 +103,9 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
     if (a.mia) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.") });
     // 30 nov (0258) · La apelación de su propia persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó): sin botones; decidirApelacion y la base lo vuelven a exigir.
     else if (a.suya) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.") });
+    // ADM-4 · Lo apelado ya volvió (se levantó, terminó o ya se ve): no se «mantiene» (decidirApelacion y la base lo rechazan); solo queda cerrarla a su favor.
+    if (a.volvio) B.push({ type: "note", tone: "warn", icon: "warning", t: a.k === "sanction" ? E2("Esta sanción ya se levantó o ya terminó: no se puede mantener. Ciérrala con «Levantar» para que la persona reciba su respuesta.", "This sanction was already lifted or has ended: it can't be upheld. Close it with “Lift” so the person gets an answer.")
+      : E2("Lo apelado ya se ve otra vez: no se puede mantener. Ciérrala con «Levantar» para que la persona reciba su respuesta.", "The appealed item is already visible again: it can't be upheld. Close it with “Lift” so the person gets an answer.") });
     B.push({ type: "kv", cols: 2, items: [{ k: E2("APELACIÓN", "APPEAL"), v: a.numero }, { k: E2("QUÉ APELA", "APPEALING"), v: a.sancion ? (en ? SANCIONES[a.sancion].en : SANCIONES[a.sancion].es) : en ? APELABLE[a.k].en : APELABLE[a.k].es }, { k: E2("LO DECIDIÓ", "DECIDED BY"), v: a.por ? a.por_nombre ?? E2("Equipo", "Team") : E2("Las reglas (auto-ocultar)", "The rules (auto-hide)") },
       { k: E2("ENVIADA", "SENT"), v: `${fecha(a.at, en)} · ${hace(a.at, x.ahora, E2)}` }, ...(a.hasta ? [{ k: E2("TERMINA", "ENDS"), v: fecha(a.hasta, en) }] : [])] });
     B.push({ type: "rows", items: [{ icon: "users", t: a.quien, s: E2("Quien apela · ver su 360°", "Appellant · see their 360°"), chev: true, onClick: () => x.usuario(a.uid) }] });
@@ -123,7 +119,7 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
       ...(a.contenido.href ? [{ l: E2("Ver dónde estaba", "See where it was"), icon: "search", onClick: () => x.abrir(a.contenido.href!) }] : []),
       { l: E2("Levantar", "Lift"), v: "action", icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se levanta?", "Why is it lifted?"), sub: a.k === "sanction" ? E2("La sanción termina y la cuenta vuelve a la normalidad. La persona recibe el motivo.", "The sanction ends and the account goes back to normal. The person gets the reason.") : E2("El contenido vuelve a verse y los casos abiertos se cierran. La persona recibe el motivo.", "The content is shown again and open cases are closed. The person gets the reason."), cta: E2("Levantar", "Lift"), plantillas: P.levantar, nota: "persona", hacer: (m) => decidirApel(k.id, "lifted", m) }) },
       ...(a.k === "media" ? [retenerAcc(k.id, x)] : []),
-      { l: E2("Mantener", "Uphold"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: E2("¿Por qué se mantiene?", "Why is it upheld?"), sub: E2("Esta revisión es final. La persona recibe el motivo.", "This review is final. The person gets the reason."), peligro: true, cta: E2("Mantener", "Uphold"), plantillas: P.mantener, nota: "persona", hacer: (m) => decidirApel(k.id, "upheld", m) }) },
+      ...(a.volvio ? [] : [{ l: E2("Mantener", "Uphold"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: E2("¿Por qué se mantiene?", "Why is it upheld?"), sub: E2("Esta revisión es final. La persona recibe el motivo.", "This review is final. The person gets the reason."), peligro: true, cta: E2("Mantener", "Uphold"), plantillas: P.mantener, nota: "persona", hacer: (m) => decidirApel(k.id, "upheld", m) }) }]),
     ] };
   }
   // S-47 · Lo retenido por protección de menores (solo un Admin): sin miniatura; verla es un paso aparte.

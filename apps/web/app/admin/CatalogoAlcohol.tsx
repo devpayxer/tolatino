@@ -13,7 +13,7 @@ import { alcCatalogoConfirmar, alcPropuestaCancelar, reglaProponer, zonaProponer
 import type { ResAdm } from "./acciones-colas";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { fechaCasa } from "@/lib/zona";
+import { horaAdmin } from "@/lib/hora-admin";
 import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,7 +24,7 @@ export function CatalogoAlcohol({ d, puede, desk, setConf, run, historial }: { d
   const [vista, setVista] = useState<"reglas" | "zonas">("reglas"), [editando, setEditando] = useState<ReglaAlcohol | null>(null);
   const tipoL = (k: string) => { const t = d.tipos.find((x) => x.key === k); return t ? E2(t.t.es, t.t.en) : k; };
   const tramo = (t: [number, number] | null) => (t ? `${horaDeMinuto(t[0])} – ${horaDeMinuto(t[1])}` : E2("Cerrado", "Closed"));
-  const cuando = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const cuando = (iso: string) => horaAdmin(iso, en);
   const sinAbogado = d.reglas.some((r) => !r.abogado);
   const si = (v: unknown) => (v ? E2("sí", "yes") : E2("no", "no"));
   const zonaL = (k: unknown) => { const z = ZONA_ALCOHOL[String(k) as keyof typeof ZONA_ALCOHOL]; return z ? E2(z.es, z.en) : String(k); };

@@ -22,7 +22,7 @@ export function viviendaJustaEnCadaTexto({ falla, sinComent }) {
     if (!b) { falla(G, f, 0, `no encuentro ${n}(): el guardián se quedó sin qué comprobar`); continue; }
     if (i < 0) falla(G, f, 0, `${n}() guarda un texto público sin pasar por frenoVivienda`);
     else if (tx >= 0 && i > tx) falla(G, f, 0, `${n}(): frenoVivienda va antes de abrir la transacción (deja su registro aunque no se guarde nada)`);
-    else if (n === "servicioGuardar" ? !/\}, async \(a\) => \(await import\("@\/lib\/vivienda-textos"\)\)\.frenoVivienda\(a\.negocio\.id/.test(b) : !/if \(vj\) return /.test(b)) falla(G, f, 0, `${n}(): si frenoVivienda responde, no se guarda`);
+    else if (n === "servicioGuardar" ? !/\}, true, async \(a\) => \(await import\("@\/lib\/vivienda-textos"\)\)\.frenoVivienda\(a\.negocio\.id/.test(b) : !/if \(vj\) return /.test(b)) falla(G, f, 0, `${n}(): si frenoVivienda responde, no se guarda`);
   }
   if (!/const alto = await antes\?\.\(a\);\s*if \(alto\) return no\(/.test(sinComent("apps/web/app/panel/acciones-servicios.ts"))) falla(G, "apps/web/app/panel/acciones-servicios.ts", 0, "hacer(): lo que frena `antes` no se guarda");
   for (const n of COM) if (!/\.frenoViviendaCom\(p\.body\);\s*if \(vj\) return /.test(fn("apps/web/lib/comunidad.ts", n))) falla(G, "apps/web/lib/comunidad.ts", 0, `${n}(): una publicación que ofrece vivienda pasa por frenoViviendaCom`);

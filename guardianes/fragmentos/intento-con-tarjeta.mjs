@@ -1,6 +1,6 @@
 // 24 dic (ADM-50, VII) · Guardián intentoConTarjeta: tras un «no» del banco el siguiente intento estrena llave (Stripe repite el «no» a la misma), y un doble toque, un corte de red o la
 // verificación del banco es el mismo intento, con la suya. Una sola función para todos los motores (lib/pagos/intento-tarjeta.ts, dentro de la pasarela). Lo carga cargarFragmentos.
-// Al revés: pruebas/alreves/alrevesIntentoConTarjeta.cjs. De punta a punta: pruebas/e2e/intento-nuevo.cjs.
+// Al revés: pruebas/alreves/alrevesIntentoConTarjeta.cjs. De punta a punta: pruebas/e2e/intento-nuevo.cjs y tarjeta-y-llave.cjs.
 const G = "intentoConTarjeta";
 export const NOMBRE = G;
 
@@ -22,8 +22,14 @@ export function intentoConTarjeta({ falla, sinComent, codigo, readFileSync }) {
   pide(P, p, /e\.tipo === "idempotency_error" \|\| e\.estado >= 500\) \? \{ otraLlave: true \}/, "una caída de Stripe deja la tarjeta atascada en la misma llave");
   pide(P, p, /qAcceso\(\{ sistema: "cobros" \}, `select 1 from payments where stripe_payment_intent = \$1::text union all select 1 from sponsorship_payments where pi = \$1::text limit 1`, \[pi\]\)\)\.rowCount\) return false/, "se puede soltar lo que respalda una compra guardada");
   pide(P, p, /=> soltarIntento\(pi, x\), simulada/, "el intento suelta sin mirar si hay una compra guardada");
-  pide(P, p, /a\.monto === centavos \|\| .{0,90}return true; return soltarIntento\(a\.pi, \{ monto: a\.monto, persona \}, true\);/, "una verificación del banco por un monto sirve para otro");
+  pide(P, p, /a\.monto === centavos \|\| .{0,90}return true; return soltarIntento\(a\.pi, \{ monto: a\.monto, persona \}\);/, "una verificación del banco por un monto sirve para otro");
   if ((p.match(/if \(x\.usuario && !x\.fuera && !\(await soltarPrevioDeOtroMonto\(x\.idem, x\.centavos, x\.usuario\.id\)\)\) return/g) ?? []).length + (p.match(/if \(x\.usuario && !\(await soltarPrevioDeOtroMonto/g) ?? []).length !== 2) falla(G, P, 0, "retener y retenerPlataforma no miran si la verificación era por otro monto");
+  // 24 dic (con S-65) · Con otra tarjeta, y al cambiar de llave: lo retenido o verificándose de antes no se queda vivo al lado del nuevo.
+  pide(P, p, /return \(await C\.soltarVerificacion\(pi, k\)\)\.e === "liberada";/, "al soltar un intento, la verificación del banco sigue viva: aprobarla después retendría otra vez");
+  pide(I, i, /status in \('retenido', 'accion'\) and base_idem <> \$2\s+and not exists \(select 1 from payments p where p\.stripe_payment_intent = card_attempts\.payment_intent\) and not exists \(select 1 from sponsorship_payments s where s\.pi = card_attempts\.payment_intent\) order by.{0,120}for \(const o of otras\) \{ const st = o\.pi \? \(await m\.intento\(o\.pi\)\)\?\.estado : null; if \(!st \|\| \(st !== "canceled" && st !== "failed" && !\(await m\.soltar\(o\.pi!, \{ monto: o\.monto, persona: x\.usuario!\.id \}\)\)\)\) return espera;.*insert into card_attempts/, "con otra tarjeta queda viva la retención (o la verificación) de la anterior, o se suelta la que ya respalda una compra");
+  const LL = `${L}llave-servidor.ts`, ll = lee(LL);
+  pide(LL, ll, /const conElBanco = .{0,400}union all select 1 from card_attempts where user_id = \$1::uuid and status not in \('no', 'soltado'\) and position\(lower\(\$2::text\) in lower\(base_idem\)\) > 0/, "se cambia la llave de un pago con un intento sin terminar: el siguiente no pregunta por él y se retiene dos veces");
+  pide(LL, ll, /&& !\(await conElBanco\(c, persona, como\.no\)\)\) await c\.query\(`update action_keys set status = 'no'/, "la llave se cambia sin mirar qué hay con el banco");
   pide(I, i, /if \(!st\) return espera;/, "una retención que no se pudo mirar se da por buena");
   pide(I, i, /if \(f && f\.uid !== x\.usuario!\.id\) return espera;/, "se usa el intento de otra persona");
   // 24 dic · El contrato con Stripe compila la pasarela aparte: una pieza nueva de lib/pagos/ que no se copia lo deja sin correr.
@@ -45,6 +51,9 @@ export function intentoConTarjeta({ falla, sinComent, codigo, readFileSync }) {
       vistos++;
       const con = /idem: `[^`]*\$\{(?:\w+\.)?(?:pm|pmOk|p)\.slice\(-24\)\}[^`]*`/.test(y);
       if (!con) falla(G, f, 0, "una retención con la persona en la app sin la tarjeta en su llave (…-${pm.slice(-24)})");
+      // 24 dic · Los intentos del mismo pago se reconocen por su llave: con el monto o la versión del precio dentro, al cambiar el precio nadie suelta lo que el banco verificaba de antes.
+      for (const [, v] of (/idem: `([^`]*)`/.exec(y)?.[1] ?? "").matchAll(/\$\{([^}]*)\}/g))
+        if (/(?:^|\.)(?:v|version|cents|centavos|monto|mas|total|dep|falta)$/.test(v) || (/^q\.id$|^seq$/.test(v))) falla(G, f, 0, `la llave de una retención lleva el monto o la versión de lo que se paga (${v}): al cambiar, la anterior queda viva`);
     }
   }
   if (vistos < 13) falla(G, L, 0, `solo se vieron ${vistos} retenciones con la persona en la app: la búsqueda del guardián se quedó corta`);

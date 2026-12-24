@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OpcionesPieza } from "@/lib/apartados";
 import { apartarConEste } from "../acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { verAviso } from "@/lib/ver-aviso";
@@ -26,7 +26,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), num = o.numero;
   const [nota, setNota] = useState(""), [sms, setSms] = useState(true), [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
-  const clave = useRef(uuid());
+  const llave = useLlave("pieza", num, es, true), clave = llave.clave; // Seguridad · S-65
   const dia = o.dias[i] ?? null, d12 = (f: string) => new Date(`${f}T12:00:00Z`);
   // Con «la consigo en N días» el día «hoy» o «mañana» del servidor no aplica: se dice con la fecha.
   const dL = (d: OpcionesPieza["dias"][number]) => (o.desde === 0 && d.k === "hoy" ? E2("Hoy", "Today") : o.desde === 0 && d.k === "man" ? E2("Mañana", "Tomorrow") : `${DOW(es)[d12(d.f).getUTCDay()]!.charAt(0)}${DOW(es)[d12(d.f).getUTCDay()]!.slice(1).toLowerCase()} ${d12(d.f).getUTCDate()}`);
@@ -35,8 +35,10 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   const enviar = async () => {
     if (miss.length || ocupado || !dia || h == null) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await apartarConEste({ numero: num, negocio: o.negocio.id, dia: dia.f, hora: h, nota, sms, clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
+    if (!(await llave.contesto(r, r.ok ? `/apartado/${r.numero}` : null))) return;
     if (r.ok) router.push(`/apartado/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
   };
   const ll = o.n > 1 || o.pieza.startsWith("Llanta "); // C-2b · llantas: el precio es por llanta y el total, precio × cantidad (los dos los dice el servidor)
@@ -84,6 +86,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   );
   return (
     <div data-screen-label="APP-NEG-AUTO-PIEZA-APARTAR" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
+      {llave.hoja}
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/pre/${num}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Apartar con este", "Hold with this one")}</div>

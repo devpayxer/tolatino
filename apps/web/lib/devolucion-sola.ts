@@ -36,7 +36,7 @@ const FILA = `select d.id::text, d.operation_id::text as op, d.idem_key as idem,
        o.number as num, o.kind, o.user_id::text as uid, o.business_id as biz, o.city_id as city from refund_dues d join operations o on o.id = d.operation_id`;
 
 /* Un cobro como está AHORA. dev: lo que ya volvió o va de vuelta, y duda: todavía no se sabe con certeza (lib/cobro-queda.ts). espera: hay una que Stripe todavía puede contestar. fuera: fallidas que el equipo resolvió por fuera de Stripe.
-   perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda. */
+   perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda (una que no llegó a mandarse por una disputa no cuenta: al cerrarse la disputa se decide otra vez). */
 type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
 const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => (await qAcceso<Pago>({ sistema: "cobros" },
@@ -44,12 +44,13 @@ const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]
           cobro_devuelto(p.id) as dev, cobro_en_duda(p.id) as duda,
           exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera,
           coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int as fuera,
-          exists (select 1 from disputes x where (x.payment_id = p.id or (x.payment_id is null and x.operation_id = p.operation_id)) and x.status in ('needs_response', 'under_review')) as disp,
+          cobro_en_disputa(p.id) as disp,
           coalesce((select sum(x.amount_cents) from disputes x where x.payment_id = p.id and x.status in ('lost', 'accepted')), 0)::int as perd,
           m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok
      from payments p
      left join lateral (select r.status as st, r.amount_cents as amt, r.status = 'done' or r.manual_at is not null or r.outside_at is not null as bien from refunds r
-                         where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id) order by r.id desc limit 1) m on true
+                         where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id)
+                           and not (r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed' and r.manual_at is null and r.outside_at is null) order by r.id desc limit 1) m on true
     where p.operation_id = $1::bigint and (cardinality($3::text[]) = 0 or p.kind = any($3::text[])) order by p.id`, [d.op, d.idem, d.kinds])).rows;
 
 const COBRADO = new Set(["captured", "partially_refunded"]);
@@ -74,6 +75,7 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     if (p.mia === "pending") return [{ e: "en_camino", monto: p.mia_amt }];
     const f = F.get(p.id) ?? 0;
     if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
+    if (p.perd > 0 && COBRADO.has(p.st)) return [{ e: "banco", monto: Math.min(p.perd, p.amt) }]; // S-98 · ya se lo devolvió su banco
     return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
   });
 }
@@ -114,6 +116,8 @@ async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void>
   await db().query(`update refund_dues set status = $2, done_at = case when $2 = 'done' then now() end, next_at = now() + make_interval(mins => $3::int) where id = $1::bigint`,
     [d.id, st, disp ? 360 : P.some((p) => p.st === "held") ? 10 : st === "stuck" || viva ? 60 : 10]);
   if (st === "done" && d.tries >= VUELTAS - 1) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `deuda:${d.id}`, { es: "El dinero ya volvió a quien pagó", en: "The money is back with the payer" }).catch(() => false);
+  if (st === "done") for (const r of (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select r.id::text from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed'`, [d.op])).rows)
+    await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", r.id, { es: "La disputa se cerró y no falta nada por devolver", en: "The dispute closed and nothing is left to refund" }).catch(() => false);
   if (st !== "open" || disp || d.tries + 1 < VUELTAS) return;
   const monto = deben.reduce((s, p) => s + (F.get(p.id) ?? 0), 0) || P.filter((p) => p.st === "held").reduce((s, p) => s + p.ret, 0);
   if (monto <= 0) return; // solo falta que Stripe conteste una devolución ya mandada, o el cobro está en duda: cada una tiene su propia alerta

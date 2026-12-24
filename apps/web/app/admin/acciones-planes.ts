@@ -13,7 +13,8 @@ import { centesimasDeTexto } from "@/lib/margenes-calculo";
 import { enteroDe, leerEntero, milesimasDeTexto, primerMal, type CambioPrecio } from "@/lib/dinero-comun";
 import { esClaseConTasa } from "@/lib/impuesto-clases";
 import { anularMargen, nuevoMargen, simularMargen, type EjemploMargen, type ValoresMargen } from "@/lib/margenes";
-import { avisarCambiosDeComision } from "@/lib/comision-aviso";
+import { avisarCambiosDeComision, avisarComisionesAnuladas } from "@/lib/comision-aviso";
+import { anularComision } from "@/lib/comision-anular";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 
@@ -77,7 +78,7 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   if (bp === null || bp > 3000) return { ok: false, mensaje: E2("La comisión va de 0 a 30 %, con dos decimales como mucho (por ejemplo 10 o 9.5).", "The fee ranges from 0 to 30 %, with at most two decimals (for example 10 or 9.5).") };
   const p = bp / 100;
   const id = await tx(async (c) => {
-    const actual = (await c.query<{ fixed_cents: number; rate_bp: number }>(`select fixed_cents, rate_bp from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [kind])).rows[0];
+    const actual = (await c.query<{ fixed_cents: number; rate_bp: number }>(`select fixed_cents, rate_bp from fee_rules where kind = $1 and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`, [kind])).rows[0];
     const n = (await c.query<{ id: string }>(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, created_by, reason) values ($1, $2, $3, now() + interval '30 days', $4, $5) returning id::text`, [kind, bp, actual?.fixed_cents ?? 0, s.id, m])).rows[0]!.id;
     await auditar(c, { actor: s.id, action: "plan.comision_programar", targetKind: "fee_rule", targetId: kind, before: { tasa: `${(actual?.rate_bp ?? 0) / 100} %` }, after: { tasa: `${p} %`, desde: "en 30 días" }, reason: m });
     return n;
@@ -85,6 +86,17 @@ export async function comisionProgramar(kind: string, pct: string, motivo: strin
   // 9dd-10 · «Los negocios reciben el aviso»: el de este cambio sale ya, después de responder (lo que no quede lo termina el barrido: lib/comision-aviso.ts).
   after(() => avisarCambiosDeComision({ fuente: "fee", id }).catch((e) => console.error(`[comision-aviso] fee:${id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
   return { ok: true, mensaje: E2(`Programado: ${p} % en 30 días. Lo ya vendido no cambia.`, `Scheduled: ${p} % in 30 days. What was already sold does not change.`) };
+}
+
+/* ADM-40 (23 dic) · Anular una comisión programada (la que rige sigue): lib/comision-anular.ts. A quien le llegó el aviso de la tasa se le dice que ya no cambia. */
+export async function comisionAnular(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") };
+  const r = await anularComision(s, String(id ?? ""), String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  after(() => avisarComisionesAnuladas(String(id)).catch((e) => console.error(`[comision-aviso] anulada:${id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
+  return { ok: true, mensaje: E2(`Anulada. Sigue en ${r.sigue / 100} %. A los negocios que recibieron el aviso les llega que ya no cambia.`, `Canceled. It stays at ${r.sigue / 100}%. Businesses that got the notice are told it’s no longer changing.`) };
 }
 
 /* P-3 · Mayorista confirmado: con la confirmación, sus pedidos al por mayor pagan la comisión «mayor»; sin ella, la de Mercados. Mismo permiso que cambiar una

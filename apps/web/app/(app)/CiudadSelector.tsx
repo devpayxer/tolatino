@@ -29,9 +29,9 @@ type Lugar = Awaited<ReturnType<typeof lugares>>[number];
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const N = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }: {
+export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, onFallo }: {
   lang: "es" | "en"; modo: "sheet" | "pop"; ancla?: { left: number; top: number } | null; pedir?: boolean;
-  onClose: () => void; onAplicada: (abierta: boolean) => void;
+  onClose: () => void; onAplicada: (abierta: boolean) => void; onFallo: (m: string) => void;
 }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   // 8a · En la app To'Latino, la hoja previa antes de que el sistema pida la ubicación (en la web, el navegador pregunta solo).
@@ -57,7 +57,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
       if (!vivo) return;
       setD(x); setDr({ ...x.actual }); setMios(x.mios);
       if (x.actual.z === "gps" && x.actual.g) { setGps("ok"); setGi({ ciudad: x.actual.c, d: 0, zona: null, g: x.actual.g }); }
-    }).catch(() => { if (vivo) onClose(); }); // sin la lista no hay nada que elegir
+    }).catch(() => { if (vivo) { onFallo(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); onClose(); } }); // sin la lista no hay nada que elegir
     const kd = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", kd);
     return () => { vivo = false; document.removeEventListener("keydown", kd); };
@@ -185,7 +185,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
 
   // ── Botón de abajo ──
   const a = d.actual, same = dr.c === a.c && dr.z === a.z && dr.r === a.r, isDef = dr.c === d.defecto.c && dr.z === "centro" && dr.r === d.defecto.r;
-  const aplicar = async () => { const r = await conRed(() => elegirUbicacion(dr)); if (r.ok) onAplicada(r.abierta); };
+  const aplicar = async () => { setError(null); const r = await conRed(() => elegirUbicacion(dr)); if (r.ok) onAplicada(r.abierta); else setError(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); };
   let foot = { dis: on && !m, icon: on ? "search" : "right",
     l: on ? (same ? E2("Listo · ", "Done · ") : E2("Ver ", "See ")) + `${biz} ${E2("negocios a", "businesses within")} ${dr.r} mi` : E2(`Ver ${city.corto}`, `See ${city.corto}`),
     onClick: same ? onClose : aplicar, reset: !isDef, onReset: () => setDr({ c: d.defecto.c, z: "centro", r: d.defecto.r, g: null }) };
@@ -214,7 +214,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     doneS: askDone ? (askDone.n > 1 ? E2(`Eres el vecino N.º ${askDone.n} en pedirla. Te escribimos solo cuando abra.`, `You are neighbor #${askDone.n} to ask. We only text you when it opens.`) : E2("Eres el primero en pedirla. Te escribimos solo cuando abra.", "You are the first to ask. We only text you when it opens.")) : "",
   };
   if (view === "ask") foot = { ...foot, l: askDone ? E2("Listo", "Done") : E2("Avísame", "Notify me"), icon: askDone ? "check" : "bell", dis: askDone ? false : askDis, onClick: askDone ? () => { setView("main"); setAskDone(null); } : enviar, reset: false };
-  const quitar = async (id: string) => { const r = await conRed(() => quitarPedido(id)); if (r.ok) setMios(r.mios); };
+  const quitar = async (id: string) => { setError(null); const r = await conRed(() => quitarPedido(id)); if (r.ok) setMios(r.mios); else setError(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); };
   const widen = () => { if (!cercano) return; setView("main"); setDr({ c: cercano.c.id, z: "centro", r: ask.widen, g: null }); };
 
   // ── Mi ciudad (comunidad) va aparte ──
@@ -352,6 +352,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     </div>) : null;
   const pie = (
     <>
+      {error && (view !== "ask" || askDone) ? <span role="alert" style={txt("700 12.5px/1.5 Manrope,sans-serif", { color: "var(--tl-danger)" })}>{error}</span> : null}
       <div style={{ display: "flex" }}><Button block size={sheet ? undefined : "md"} disabled={foot.dis} icon={foot.icon} onClick={foot.onClick}>{foot.l}</Button></div>
       {foot.reset ? <span role="button" onClick={foot.onReset} {...tec(foot.onReset)} style={txt(`700 ${sheet ? 12.5 : 12}px Manrope,sans-serif`, { textAlign: "center", color: "rgba(11,14,18,.6)", cursor: "pointer" })}>{L.reset}</span> : null}
     </>

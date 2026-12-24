@@ -267,7 +267,8 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
     if (ls.length) guardarCarrito(p.negocio.id, ls.map(({ id, ch, k, q, nt }) => ({ id, ch, k, q, nt })));
     // P-2 · Lo que era por encargo no se copia: se abre su hoja para personalizarlo otra vez.
     const enc = E ? await conRed(() => encargoOtraVez(p.numero)) : null;
-    if (enc && !esFallo(enc) && enc.items[0]) pedirAbrir({ negocio: enc.negocio, id: enc.items[0], otra: true });
+    if (enc && esFallo(enc)) { setSinCopiar(E2(enc.msg.es, enc.msg.en)); return; }
+    if (enc && enc.items[0]) pedirAbrir({ negocio: enc.negocio, id: enc.items[0], otra: true });
     router.push(`/n/${p.negocio.id}?tab=menu`);
   };
   const puedeCancelar = cancelaPedido(p);

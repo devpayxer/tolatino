@@ -25,7 +25,7 @@ const formulaPuerta = (p: Pick<AutosPublica, "taxBp" | "carros">, es: boolean) =
   sinPlacas(p) ? (es ? `Precio + ${p.taxBp != null ? pctBp(p.taxBp) : "impuesto"} + cargo · placas aparte` : `Price + ${p.taxBp != null ? pctBp(p.taxBp).replace(" %", "%") : "tax"} + fee · tags separate`) :
   es ? `Precio + ${p.taxBp != null ? pctBp(p.taxBp) : "impuesto"} + placas + cargo` : `Price + ${p.taxBp != null ? pctBp(p.taxBp).replace(" %", "%") : "tax"} + tags + fee`;
 
-export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, acc: Acc) {
+export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   // 9m · Desde «Buscar por propiedad o por carro» (L559): ?item= abre esa hoja al llegar (si se ve en esta página).
@@ -77,7 +77,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   const sub = vende ? [cMin ? puertaK(cMin.puerta, es) : "", k === "bhph" ? E2("SIN CRÉDITO", "NO CREDIT") : ap.itin ? E2("CON ITIN", "WITH ITIN") : "", ap.lot ? E2(`${ap.lot} EN EL LOTE`, `${ap.lot} ON THE LOT`) : ""].filter(Boolean).join(" · ") : "";
   return { ap, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: ap.td ?? [],
     abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else if (pide) acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null),
-    primeros: [...ap.carros.map(itemC), ...ap.servicios.map(itemS)].slice(0, pro ? 4 : 5), itemC, itemS, pide, pedirHref };
+    primeros: [...ap.carros.map(itemC), ...ap.servicios.map(itemS)].slice(0, tope), total: ap.carros.length + ap.servicios.length, itemC, itemS, pide, pedirHref };
 }
 export type DlV = NonNullable<ReturnType<typeof useDealer>>;
 

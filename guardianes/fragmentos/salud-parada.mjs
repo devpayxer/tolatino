@@ -31,5 +31,5 @@ export function saludParada({ readFileSync, existsSync, falla, sinComent, codigo
   if (!pq || /svc|seguro|motivo|nota|phone|details->/.test(pq)) falla(G, L, 0, "Colas enseña el nombre y la hora, nada más");
   if (!ll.includes('requerir("colas", "aprobar")') || !ll.includes('colasVisibles(s).includes("sop")') || !ll.includes("city_id = any($2::text[])) for update`") || !ll.includes("esSuNegocio(c, s.id, q.biz)") || !ll.includes('action: "cita.parada_llamada"')) falla(G, AC, 0, "decir que ya se le habló pide decidir en Colas, en su ciudad, no en lo suyo, y queda en la auditoría");
   const es = sinComent(ES), frase = /c\.salud\?\.parada \? E2\("Este consultorio[^)]*\)/.exec(es)?.[0] ?? "licencia";
-  if (/licencia|suspend|segurid|license|safety/i.test(frase) || /licencia|suspend|segurid|license|safety/i.test(sinComent(OT)) || !es.includes('c.cxRazon !== "chg" && !sal?.parada')) falla(G, ES, 0, "a la persona no se le dice por qué, ni se le ofrece otra hora en el suspendido");
+  if (/licencia|suspend|segurid|license|safety/i.test(frase) || /licencia|suspend|segurid|license|safety/i.test(sinComent(OT)) || !/c\.cxRazon !== "chg" && (?:!urg && )?!sal\?\.parada/.test(es)) falla(G, ES, 0, "a la persona no se le dice por qué, ni se le ofrece otra hora en el suspendido");
 }

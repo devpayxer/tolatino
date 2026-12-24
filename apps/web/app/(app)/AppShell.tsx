@@ -1,6 +1,6 @@
 "use client";
 /* Marco de la app del vecino: SiteHeader (patrón 2e) + BottomNav (móvil). Desktop = header con tabs, sin barra inferior. */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -13,6 +13,7 @@ import { ProveedorBuscador, type BuscadorPagina } from "./BuscadorPagina";
 import { Desplegable, type AnclaBuscar } from "./buscar/Desplegable";
 import { abrirTeclado } from "./buscar/teclado";
 import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
+import { useAvisoFallo } from "./AvisoFallo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { SiteHeader, BottomNav } = UI as unknown as Record<"SiteHeader" | "BottomNav", ComponentType<any>>;
@@ -43,6 +44,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   const [, pasar] = useTransition();
   // 18 dic · La campana con su número en vivo (como Facebook e Instagram): arranca con el del servidor y cambia sin recargar (/api/avisos/vivo).
   const [avisos, setAvisos] = useState(yo?.avisos ?? 0);
+  const [fallo, decir] = useAvisoFallo();
   useEffect(() => { setAvisos(yo?.avisos ?? 0); }, [yo?.avisos]);
   useAvisosVivo(setAvisos, !yo);
   // APP-CIUDAD: hoja en el teléfono, ventana bajo el botón de ciudad en escritorio. /ciudad y ?ciudad la abren.
@@ -109,7 +111,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
             setDrop(r ? { left: Math.max(16, Math.min(r.left, window.innerWidth - 780 - 16)), top: Math.max(8, r.top + r.height / 2 - 27), width: Math.max(r.width, 780) } : null);
           }}
           onCity={abrir}
-          onLang={() => pasar(async () => { await conRed(() => cambiarIdioma(lang === "es" ? "en" : "es")); refrescar(router); })}
+          onLang={() => pasar(async () => { const r = await conRed(async () => { await cambiarIdioma(lang === "es" ? "en" : "es"); return { ok: true as const }; }); if (esFallo(r)) decir(r.msg[lang]); else refrescar(router); })}
           onLogin={() => router.push("/entrar")}
           onAvatar={() => router.push("/cuenta")}
           unread={yo && ruta !== "/avisos" ? avisos : 0}
@@ -121,7 +123,8 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
       <div className={desk || pantallaCompleta || compacto ? "" : "pb-[96px]"}><Pendiente>{children}</Pendiente></div>
       {drop !== false && desk ? <Desplegable lang={lang} ancla={drop} ciudad={ciudad.nombre} lugar={`${ciudad.nombre} · ${ciudad.radio}`} ph={bp?.ph ?? t.searchDesk} phTodo={t.searchDesk} cat={bp?.cat ?? null} onClose={cerrarDrop}
         onCiudad={(r) => { setDrop(false); setAncla({ left: Math.max(16, Math.min(r.left - 1, window.innerWidth - 780 - 16)), top: r.bottom + 8 }); setSel({ pedir: false }); }} /> : null}
-      {sel ? <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} /> : null}
+      {sel ? <CiudadSelector lang={lang} modo={desk ? "pop" : "sheet"} ancla={ancla} pedir={sel.pedir} onClose={cerrar} onAplicada={aplicada} onFallo={decir} /> : null}
+      {fallo}
       {!desk && !pantallaCompleta && !compacto && (
         <div className="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]">
           <BottomNav items={t.nav.map((label, i) => ({ id: ["home", "neg", "com", "evt", "me"][i], label, icon: ICONOS[i] }))} active={activo} onChange={ir} homeIndicator={false} />

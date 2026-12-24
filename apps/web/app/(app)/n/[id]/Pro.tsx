@@ -22,7 +22,7 @@ const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const LANG = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { es: E2("Español", "Spanish"), en: E2("English", "English"), pt: E2("Português", "Portuguese"), ht: E2("Kreyòl", "Haitian Creole") }; };
 
-export function usePro(pp: ProPublico | null, es: boolean) {
+export function usePro(pp: ProPublico | null, es: boolean, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   if (!pp) return null;
@@ -43,7 +43,8 @@ export function usePro(pp: ProPublico | null, es: boolean) {
       : dicho.est ? E2("Presupuesto antes de empezar. Nada se cobra sin tu OK.", "Estimate before starting. Nothing is charged without your OK.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]);
     if (pp.cant) notes.push(["ban", `${E2("No hace: ", "Does not: ")}${nm(pp.cant)}`]);
   }
-  if (pp.booking) notes.push(["calendar", E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
+  if (pp.booking) notes.push(["calendar", pp.sinNadie ? E2("Por ahora no toma citas en línea: llama a la oficina.", "Not taking online bookings right now: call the office.")
+    : E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
   const cons = pp.servicios.find((s) => s.k === "cons"), soloSinCita = pp.servicios.every((s) => s.k === "walk");
   const dl = (n: number) => (n <= 1 ? E2("El mismo día", "Same day") : E2(`${n} días`, `${n} days`));
   const riel = (legal
@@ -54,7 +55,7 @@ export function usePro(pp: ProPublico | null, es: boolean) {
   const desde = cons && !cons.cents ? E2("Consulta gratis", "Free consultation") : precios.length ? `${E2("Desde ", "From ")}${usd(precios[0]!.v)}${precios[0]!.gx ? E2(" + gobierno", " + government") : ""}` : E2("Servicios", "Services");
   const llamar = () => { if (pp.negocio.telefono) location.href = `tel:${pp.negocio.telefono}`; };
   const llegar = () => abrirComoLlegar({ dir: pp.negocio.direccion ?? pp.negocio.nombre });
-  return { pp, dicho, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, 4).map(item), llamar, llegar };
+  return { pp, dicho, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, tope).map(item), total: pp.servicios.length, llamar, llegar };
 }
 export type Pr = NonNullable<ReturnType<typeof usePro>>;
 
@@ -69,7 +70,7 @@ function Fila({ v, it, tarjeta }: { v: Pr; it: Pr["top"][number]; tarjeta?: bool
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.price}</div>
         </div>
       </button>
-      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else v.abrir(it.id, e); }}>{it.walk ? v.E2("Cómo llegar", "Directions") : it.pide ? "Booking" : v.E2("Ver", "See")}</Button>
+      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else if (v.pp.sinNadie && v.pp.negocio.telefono) { stop(e); v.llamar(); } else v.abrir(it.id, e); }}>{it.walk ? v.E2("Cómo llegar", "Directions") : v.pp.sinNadie ? v.E2("Llamar", "Call") : it.pide ? "Booking" : v.E2("Ver", "See")}</Button>
     </div>
   );
 }

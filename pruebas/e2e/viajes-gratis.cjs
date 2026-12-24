@@ -46,7 +46,7 @@ const TX = 'taxi-latino-hzl';
 
     // 6 · El mismo envío otra vez da el mismo viaje; y mientras el primero no termina, el segundo espera (no llega a la tarjeta).
     const clave = randomUUID(), igual = () => VJ.reservarViaje(gente[5], TX, { visto: { total: 9999999 }, svc, day: D3, m: 660, adults: 1, pickup: casa[gente[5]], pm: 'pm_sim_visa_4242', clave }, 'pruebas');
-    await D.query('begin'); await D.query(`select pg_advisory_xact_lock(hashtext('viaje-clave:' || $1 || ':' || $2))`, [gente[5], clave]); await q(`set local statement_timeout = '600ms'`);
+    await D.query('begin'); await D.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [gente[5], clave]); await q(`set local statement_timeout = '600ms'`);
     ok(await igual().then(() => false, (e) => /statement timeout/.test(e.message)), '6 · el segundo envío espera al primero'); await D.query('rollback'); await q(`set local statement_timeout = 0`);
     const d1 = await igual(), d2 = await igual(); ok(d1.ok && d2.ok && d1.numero === d2.numero, '6 · y recibe el mismo viaje', [d1, d2]);
 

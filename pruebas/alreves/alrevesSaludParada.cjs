@@ -23,7 +23,7 @@ const casos = [
   [AC, 'if (await esSuNegocio(c, s.id, q.biz)) return E2("Este negocio es tuyo: lo', 'if (false) return E2("Este negocio es tuyo: lo', LLAMA],
   [AC, 'action: "cita.parada_llamada"', 'action: "otra"', LLAMA],
   [C + 'Estado.tsx', 'E2("Este consultorio no puede atenderte ese día.', 'E2("Este consultorio está suspendido.', 'a la persona no se le dice por qué'],
-  [C + 'Estado.tsx', 'c.cxRazon !== "chg" && !sal?.parada', 'c.cxRazon !== "chg"', 'a la persona no se le dice por qué'],
+  [C + 'Estado.tsx', 'c.cxRazon !== "chg" && !urg && !sal?.parada', 'c.cxRazon !== "chg" && !urg', 'a la persona no se le dice por qué'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

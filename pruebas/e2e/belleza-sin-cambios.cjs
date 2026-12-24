@@ -44,6 +44,9 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     igual(antes, await F(L), 'cargada y apagada: reserva, servicios, lista, Buscar, panel y alta de todos, idénticos');
     await C.query(`update categories set catalog_on = true where id = $1`, [CAT]);
     const on = await F(L);
+    // S-106: encendida, una especialidad que pide permiso y nadie ha comprobado deja de contar en Buscar. Solo a esos salones les cambia el puntaje; su lugar en la lista se sigue comparando.
+    const tapa = new Set((await C.query(`select b.id from businesses b where b.category_id = $1 and exists (select 1 from unnest(b.subcategory_ids) s where not exists (select 1 from subcategory_profiles p where p.subcategory_id = s and p.control = 'normal'))`, [CAT])).rows.map((x) => x.id));
+    for (const f of [antes, on]) for (const b of Object.values(f.buscar)) for (const x of b.negocios?.items ?? []) if (tapa.has(x.id)) delete x.score;
     igual({ r: antes.reserva, s: antes.servicios, b: antes.buscar }, { r: on.reserva, s: on.servicios, b: on.buscar }, 'encendida: ningún servicio, precio, reserva ni resultado de Buscar de un salón que ya está cambia');
   } catch (e) { fallas++; console.log(`  ✗ error: ${e.stack || e.message}`); } finally { await C.query('rollback').catch(() => {}); await C.end(); }
   console.log(`\n${checks - fallas}/${checks} · ${fallas ? `${fallas} FALLAS` : 'todo en verde'}`);

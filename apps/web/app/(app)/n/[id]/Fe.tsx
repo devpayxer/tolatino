@@ -15,7 +15,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
 const lst = (L: string[]) => L.join(" · ");
-export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc) {
+export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   const [contacto, setContacto] = useState(false);
@@ -88,7 +88,7 @@ export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc)
     : algoConFecha ? { l: E2("Pedir fecha", "Ask for a date"), icon: "calendar", go: acc.irTab } : { l: E2("Ver horarios", "See times"), icon: "calendar", go: acc.irTab };
   const sub = k === "fun" ? (fp.h24 ? E2("ATIENDE LAS 24 HORAS", "OPEN 24 HOURS") : "") : k === "ayuda" ? hoyA.v.toUpperCase() : nx ? `${nxK} · ${nxV}` : fp.h24 ? E2("ATIENDE LAS 24 HORAS", "OPEN 24 HOURS") : "";
   return { turnos: fp.turnos, irTurno: () => acc.pedir(`/n/${fp.negocio.id}/turno`), fp, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: fp.td ?? [], contacto, setContacto, especiales: fp.fechas.slice(0, 6).map((x) => ({ id: x.id, t: fechaFeTexto(x, es) })), dias, alDia, transmision: fp.transmision, libre, conPrecio, paises: fp.paises.length > 1 ? fp.paises.map((x) => ({ id: x.p, t: paisTexto(x, es) })) : [],
-    abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null), primeros: fp.servicios.slice(0, pro ? 4 : 5).map(item), item, pide, pedirHref };
+    abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null), primeros: fp.servicios.slice(0, tope).map(item), total: fp.servicios.length, item, pide, pedirHref };
 }
 export type FeV = NonNullable<ReturnType<typeof useFe>>;
 

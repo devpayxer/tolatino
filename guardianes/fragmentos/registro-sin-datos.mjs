@@ -1,13 +1,14 @@
 // 23 dic · Seguridad · S-75 · Guardián registroSinDatos (datos personales): lo que nginx deja escrito, en el sandbox y en producción.
 //   (1) los formatos: ninguno usa una variable con lo que va detrás del «?» ni el código de un enlace; la ruta y el referer salen de sus dos mapas;
 //   (2) cada server dice su registro (con uno de esos formatos, o apagado) y su registro de errores en «emerg»: nada hereda los formatos de fábrica;
+//       Las rutas con código son las de apps/web/lib/errores/rutas-con-codigo.ts, la lista única: la misma en los dos nginx y en los errores de la app;
 //   (3) la prueba con un nginx de verdad está y corre con las demás de infraestructura.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRegistroSinDatos.cjs. Prueba: pruebas/infra/registro-nginx.test.sh.
 const G = "registroSinDatos";
 export const NOMBRE = G;
-const ENLACES = "envio|e|eventos/+recibir|eventos/+orden|cuenta/+boletos|admin/+eventos/+boleto|compa/+e|beta/+apk|sala|api/+sala|api/+pases/+apple|api/+pases/+v1/+devices";
+const LISTA = "apps/web/lib/errores/rutas-con-codigo.ts";
 const RARA = String.raw`(?:%(?:2[5def]|[3-7][0-9a-f])|\x5c|/\.\.?(?:[/?#]|$))`;
-const MAPAS = [
+const mapas = (ENLACES) => [
   `map $request_uri $tolatino_ruta { "~*^[^?#]*${RARA}" "/-"; "~*^/+teselas/" "/teselas/-"; "~*^(?<tl_enlace>/+(?:${ENLACES})/+)[^/?#]" "$tl_enlace-"; "~^(?<tl_ruta>[^?#]*)" $tl_ruta; }`,
   `map $http_referer $tolatino_viene { "~*^[^?#]*${RARA}" "-"; "~*^(?<tl_venlace>https?://[^/?#]+/+(?:${ENLACES})/+)[^/?#]" "$tl_venlace-"; "~^(?<tl_viene>[^?#]*)" $tl_viene; }`,
 ];
@@ -15,11 +16,15 @@ const PUEDE = new Set(["remote_addr", "remote_user", "time_local", "request_meth
 
 export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) {
   const C = ["infra/pruebas/nginx-pruebas.conf", "infra/produccion/nginx-produccion.conf"], T = "pruebas/infra/registro-nginx.test.sh", K = "pruebas/infra/correr.sh";
-  for (const f of [...C, T, K]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+  for (const f of [...C, T, K, LISTA]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+  // La lista única, tal como la escribe la app; en nginx cada «/» admite varias.
+  const lista = [...(/RUTAS_CON_CODIGO = \[([^\]]*)\] as const;/.exec(readFileSync(LISTA, "utf8"))?.[1] ?? "").matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  if (lista.length < 10 || lista.some((r) => !/^[a-z0-9]+(?:\/[a-z0-9]+)*$/.test(r))) return falla(G, LISTA, 0, "no reconozco la lista de rutas con código (en minúsculas, sin «/» a los lados)");
+  const MAPAS = mapas(lista.map((r) => r.replaceAll("/", "/+")).join("|"));
   // Cualquier otra configuración de nginx que aparezca en infra/ entra sola.
   for (const f of new Set([...C, ...archivos.filter((x) => /^infra\/.*\.conf$/.test(x) && existsSync(x) && /^\s*server\s*\{/m.test(readFileSync(x, "utf8")))])) {
     const t = readFileSync(f, "utf8").replace(/(^|\s)#.*$/gm, "$1"), una = t.replace(/\s+/g, " ");
-    for (const m of MAPAS) if (!una.includes(m)) falla(G, f, 0, `falta o cambió el mapa ${m.split(" ").slice(1, 3).join(" → ")} (la ruta y el referer, sin lo que va detrás del «?» ni el código de un enlace)`);
+    for (const m of MAPAS) if (!una.includes(m)) falla(G, f, 0, `falta o cambió el mapa ${m.split(" ").slice(1, 3).join(" → ")} (la ruta y el referer, sin lo que va detrás del «?» ni el código de un enlace; las rutas, las de ${LISTA})`);
     // (1) Los formatos.
     const formatos = new Set();
     for (const m of una.matchAll(/\blog_format (\S+) ([^;]*);/g)) {

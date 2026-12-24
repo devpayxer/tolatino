@@ -96,7 +96,9 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
       const antesT2 = op(T2, 'coalesce(status_detail, \'\')'); await pasoRechazado(p, /Voy en camino/);
       ok(antesT2 === '' && op(T2, 'coalesce(status_detail, \'\')') === '' && aviso('cita_camino_auto', T2) === '0' && aviso('cita_camino', T2) === '0', 'en camino en una cita de taller: el servidor lo rechaza, sin aviso');
       // ── No había nadie (a domicilio) ──
-      const N = crear('dom'); await abrir(p, N); await paso(p, /No había nadie/);
+      const N = crear('dom'); await abrir(p, N); ok(!(await hay(p, /No había nadie/)), 'a domicilio: «No había nadie» no se ofrece antes de «Llegué»'); await paso(p, /Llegué/); ok(await espera(() => op(N, 'status_detail'), 'in') === 'in', 'a domicilio: llegué → in');
+      ok((await espera(() => aviso('cita_llego', N), '1')) === '1', 'y avisa cita_llego');
+      sql(`update operations set scheduled_at = now() - interval '20 minutes' where number = '${N}'; set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${N}')`); await abrir(p, N); await paso(p, /No había nadie/);
       ok(await espera(() => op(N, 'status_detail'), 'noshow') === 'noshow', 'a domicilio: «No había nadie» → noshow');
       ok((await espera(() => aviso('cita_nadie_auto', N), '1')) === '1' && aviso('cita_nadie', N) === '0', 'llegó el aviso cita_nadie_auto');
       // ── Hogar sigue igual ──

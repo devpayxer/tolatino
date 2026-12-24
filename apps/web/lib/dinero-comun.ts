@@ -82,6 +82,14 @@ export const centavosDeTexto = (escrito: unknown): number | null => {
 };
 export const centavosEnteros = (n: unknown): number | null => (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= MONTO_MAX_CENTAVOS ? n : null);
 const CONTROL = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+/* 24 dic · Un importe que escribe un negocio y se pasa de su límite se DICE y no se guarda: nunca se recorta. `c` y los límites, en centavos; `que` es el nombre del importe
+   («El precio»). null = vale. La misma frase que Auto y Hogar (lib/oficios.ts limpiarOficio). Guardián importeSinRecorte. */
+export const fueraDeTope = (que: TextoBi, c: number, max: number, min = 0): TextoBi | null => {
+  const n = Math.round(c);
+  if (Number.isNaN(n)) return { es: `${que.es}: escribe solo el número, por ejemplo 15 o 15.50.`, en: `${que.en}: write only the number, for example 15 or 15.50.` };
+  if (n > max) return { es: `${que.es} llega hasta ${usd(max)}.`, en: `${que.en} goes up to ${usd(max)}.` };
+  return n < min ? { es: `${que.es} no puede ser menos de ${usd(min)}.`, en: `${que.en} can’t be less than ${usd(min)}.` } : null;
+};
 export const sinControl = (t: unknown): string => String(t ?? "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
 export const motivoDinero = (t: unknown, o: { min?: number; max?: number; etiqueta?: "motivo" | "nota" } = {}): { ok: true; m: string } | { ok: false; msg: TextoBi } => {
   const min = o.min ?? 1, max = o.max ?? 500, m = typeof t === "string" ? sinControl(t) : "", nota = o.etiqueta === "nota";
@@ -186,6 +194,7 @@ export const PANTALLA_VIEJA: FraseNumero = { es: "Hay una versión nueva de esta
 export const LIM_NUM = {
   propina: { min: 0, max: 100 }, ayuda: { max: 10000, cero: false }, plato: { max: 10000, cero: false }, opcion: { max: 1000 }, carta: { min: 0.01, max: 1000 }, cartaOpcion: { min: 0, max: 1000 }, servicio: { max: 10000 }, servicioFe: { max: 30000 },
   boleto: { min: 0, max: 500 }, boletoVenta: { min: 1, max: 500 }, boletos: { min: 0, max: 5000 }, mesaMin: { min: 20, max: 3000 }, mesaDep: { min: 5, max: 3000 }, extraEvt: { min: 1, max: 1000 },
+  costoCasa: { max: 1000000 }, cobertura: { max: 100000000, cero: false },
 } satisfies Record<string, LimitesNumero>;
 /* Dólares enteros (precios que la plataforma guarda sin centavos) → centavos: «45» y «45.00» pasan; «45.50» se dice, no se redondea. */
 export const leerDolares = (t: unknown, o: LimitesNumero = {}): Leido => { const r = leerDinero(t, o); return r.ok && r.v % 100 ? { ok: false, msg: { es: "Escribe dólares enteros, sin centavos: 15", en: "Write whole dollars, with no cents: 15" } } : r; };

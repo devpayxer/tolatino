@@ -4,6 +4,8 @@ import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { usd as money } from "./dinero-comun";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
+import { dicho, dineroCliente, dineroNegocio, llaveSalida, saldar } from "./devolucion-sola";
+import { deber, tomarCobros } from "./salida-tienda";
 
 /* Layaway: plan de pagos de Tiendas (Fase 4 · bloque 4r). Diseño: neg-tienda-flow.js (abono del plan) y plan §4r.
    - Solo artículos «en plan» (shop_kind 'plan') de una Tienda con plan en Tu herramienta y cobro con tarjeta. Se recoge en la
@@ -61,14 +63,14 @@ export async function planDe(opId: string, de: Acceso | PoolClient): Promise<Pla
        from layaway_plans where operation_id = $1::bigint`, [opId])).rows[0];
   if (!p) return null;
   const pagos = (await c.query<PagoPlan>(`select seq, amount_cents as monto, due_at as vence, status as st, paid_where as donde, paid_at as pagado from layaway_payments where plan_id = $1::bigint order by seq`, [p.id])).rows;
-  const enApp = Number((await c.query<{ n: number }>(`select coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as n from payments p where p.operation_id = $1::bigint and p.kind in ('deposit', 'balance') and p.status in ('captured', 'partially_refunded', 'refunded')`, [opId])).rows[0]!.n);
+  const enApp = Number((await c.query<{ n: number }>(`select coalesce(sum(cobro_queda(p.id)), 0)::int as n from payments p where p.operation_id = $1::bigint and p.kind in ('deposit', 'balance') and p.status in ('captured', 'partially_refunded', 'refunded')`, [opId])).rows[0]!.n);
   const enTienda = pagos.filter((x) => x.st === "waived").reduce((s, x) => s + x.monto, 0);
   const pagado = pagos.filter((x) => x.st === "paid" || x.st === "waived").reduce((s, x) => s + x.monto, 0);
   const siguiente = pagos.find((x) => x.seq >= 1 && (x.st === "due" || x.st === "late")) ?? null;
   const tarde = pagos.filter((x) => x.st === "late" && x.vence).map((x) => new Date(x.vence!).getTime());
   const atrasoDias = tarde.length ? Math.floor((Date.now() - Math.min(...tarde)) / 86400000) : 0;
   // Decisión DE · Si la tienda dejó de recibir, cancelar no cuesta: la persona recupera todo lo que no recibió.
-  const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0, app = Math.max(0, enApp - cargo), tienda = Math.max(0, pagado - cargo - app);
+  const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0, app = Math.max(0, enApp - cargo), tienda = Math.max(0, enTienda - Math.max(0, cargo - enApp)); // el cargo sale primero de lo pagado en la app
   return { id: p.id, st: p.st, total: p.total, abono: p.abono, pct: p.pct, n: p.n, cada: p.cada, cargo: p.cargo, terminos: p.terminos, aceptado: p.aceptado, version: p.version,
     pagado, enApp, enTienda, falta: p.total - pagado, siguiente, pagos, atrasoDias, puedeCancelarTienda: p.st === "late" && atrasoDias >= DIAS_PARA_CANCELAR,
     siCancela: { cargo, app, tienda }, cancelado: p.st === "cancelled" ? { cargo: p.kept } : null };
@@ -102,7 +104,7 @@ export async function activarPlan(opId: string, quien: Acceso): Promise<void> {
   const cob = await import("./cobros");
   await cob.cobrarOperacion(opId);
   const r = await txAcceso(quien, async (c) => {
-    await c.query(`select 1 from payments where operation_id = $1::bigint order by payments.id for update`, [opId]); // cobros antes que el plan, como soltar (lib/apartado-soltar.ts)
+    await tomarCobros(c, opId);
     const p = (await c.query<{ id: string; cada: number; pid: string | null }>(
       `select lp.id::text, lp.every_days as cada, (select p.id::text from payments p where p.operation_id = lp.operation_id and p.kind = 'deposit' and p.status = 'captured' limit 1) as pid
          from layaway_plans lp join operations o on o.id = lp.operation_id where lp.operation_id = $1::bigint and lp.status = 'pending' and o.status = 'confirmed' for update of lp`, [opId])).rows[0];
@@ -122,24 +124,38 @@ export async function cerrarPlanPendiente(c: Q, opId: string, st: "declined" | "
   await c.query(`update layaway_plans set status = $2, cancelled_at = now(), updated_at = now() where operation_id = $1::bigint and status = 'pending'`, [opId, st]);
 }
 
+/* El plan, con candado (después de los cobros, antes de la operación): su estado ahora mismo, o null si no es un plan. */
+export const planTomado = async (c: PoolClient, opId: string): Promise<string | null> => (await c.query<{ st: string }>(`select status as st from layaway_plans where operation_id = $1::bigint for update`, [opId])).rows[0]?.st ?? null;
+
 /* ── Pagar un pago en la app (con la persona presente): se retiene y se cobra en el acto ── */
-export async function pagarCuota(userId: string, numero: string, pm: string): Promise<Res<{ monto: number; listo: boolean }>> {
+const SE_CANCELO = no("Este plan se canceló: ya no hay nada que pagar. No se te cobró nada ahora.", "This plan was cancelled: there is nothing left to pay. Nothing was charged now.");
+/* Seguridad · S-65 */
+const cuotaPagada = async (c: PoolClient, plan: string, cuota: number) => (await c.query<{ monto: number; listo: boolean }>(
+  `select amount_cents as monto, not exists (select 1 from layaway_payments z where z.plan_id = $1::bigint and z.seq >= 1 and z.status in ('due', 'late')) as listo
+     from layaway_payments where plan_id = $1::bigint and seq = $2::int and status in ('paid', 'waived')`, [plan, cuota])).rows[0] ?? null;
+const cuotaValida = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 100;
+const NO_CUOTA = no("Ese pago ya cambió. Actualiza la pantalla.", "That payment already changed. Refresh the screen.");
+export async function pagarCuota(userId: string, numero: string, pm: string, cuota: number): Promise<Res<{ monto: number; listo: boolean; ya?: true }>> {
   if (!NUM.test(String(numero)) || typeof pm !== "string" || !/^pm_[A-Za-z0-9_]{3,80}$/.test(pm)) return no("Elige la tarjeta con que pagas.", "Choose the card you pay with.");
+  if (!cuotaValida(cuota)) return NO_CUOTA;
   const x = await opDe("o.number = $1 and o.user_id = $2", [numero, userId]);
   if (!x) return no("Ese plan no existe.", "That plan does not exist.");
+  const antes = await txAcceso({ usuario: userId }, (c) => cuotaPagada(c, x.plan, cuota));
+  if (antes) return { ok: true, ya: true, ...antes };
+  if (x.st === "cancelled") return SE_CANCELO;
   if (x.st !== "active" && x.st !== "late") return no("Este plan no tiene pagos pendientes.", "This plan has no pending payments.");
   const cob = await import("./cobros"), T = await cob.tarjetaDe(x.biz);
   if (!T.on || !T.cuenta) return no("La tienda no está cobrando con tarjeta ahora. Paga en la tienda.", "The store is not taking cards right now. Pay at the store.");
   // 26 nov · La retención recién creada y de quién es: si el pago no se guarda, se suelta por cobros › soltarSuelta (alerta si Stripe no la suelta).
   let pi = null as import("./cobros").Retenida | null;
   try {
-    const r = await tx(async (c): Promise<Res<{ pid: string; monto: number; fee: number; seq: number }>> => {
+    const r = await tx(async (c): Promise<Res<{ pid: string; monto: number; fee: number; seq: number } | { ya: true; monto: number; listo: boolean }>> => {
       await ponerAcceso(c, { usuario: userId });
-      // Con el candado puesto se mira otra vez: la tienda pudo soltarlo, o alguien cancelarlo, mientras tanto (nada se retiene en un plan cerrado).
-      const vivo = (await c.query<{ st: string }>(`select status as st from layaway_plans where id = $1::bigint for update`, [x.plan])).rows[0]?.st;
-      if (vivo !== "active" && vivo !== "late") return no("Este plan ya no tiene pagos pendientes. Actualiza la pantalla.", "This plan has no pending payments anymore. Refresh the screen.");
+      const vivo = await planTomado(c, x.op); // con el candado: si se canceló hace un instante, no se retiene nada
+      if (vivo === "cancelled") return SE_CANCELO;
+      if (vivo !== "active" && vivo !== "late") return no("Este plan no tiene pagos pendientes.", "This plan has no pending payments.");
       const s = (await c.query<{ seq: number; monto: number }>(`select seq, amount_cents as monto from layaway_payments where plan_id = $1::bigint and seq >= 1 and status in ('due', 'late') order by seq limit 1`, [x.plan])).rows[0];
-      if (!s) return no("Ya pagaste todo el plan.", "You already paid the whole plan.");
+      if (s?.seq !== cuota) { const p = await cuotaPagada(c, x.plan, cuota); return p ? { ok: true, ya: true, ...p } : NO_CUOTA; }
       const ya = (await c.query<{ id: string; st: string }>(`select id::text, status as st from payments where operation_id = $1::bigint and kind = 'balance' and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rows[0];
       if (ya) return no("Ese pago ya se está procesando. Actualiza la pantalla.", "That payment is already being processed. Refresh the screen.");
       // Decisión DE · Una cuota más no se cobra si la tienda se fue (cancelar sigue abierto). Por la persona no se pregunta: paga ella misma algo que ya le aceptaron,
@@ -158,7 +174,11 @@ export async function pagarCuota(userId: string, numero: string, pm: string): Pr
     });
     if (!r.ok) { if (pi) await cob.soltarSuelta(pi.pi, pi); return r; }
     pi = null;
+    if ("ya" in r) return r;
     const l = await liquidarCuota(r.pid, { usuario: userId });
+    // Se canceló mientras se pagaba: ni «pagado» ni «el banco no aprobó». Si alcanzó a cobrarse, vuelve entero con la deuda del plan.
+    if (l.cancelado) return l.ok ? no(`Tu plan se canceló mientras se cobraba este pago. Los ${money(r.monto)} vuelven completos a tu tarjeta, sin que hagas nada.`, `Your plan was cancelled while this payment was being charged. The full ${money(r.monto)} goes back to your card automatically.`)
+      : no("Tu plan se canceló mientras pagabas. Este pago no se cobra: lo retenido se suelta solo y, si alcanzó a cobrarse, vuelve completo a tu tarjeta.", "Your plan was cancelled while you were paying. This payment is not charged: the hold comes off automatically and, if it did go through, it goes back to your card in full.");
     if (!l.ok) return no("El banco no aprobó el cobro. Prueba con otra tarjeta o paga en la tienda.", "The bank did not approve the charge. Try another card or pay at the store.");
     return { ok: true, monto: r.monto, listo: l.listo };
   } catch (e) {
@@ -167,26 +187,32 @@ export async function pagarCuota(userId: string, numero: string, pm: string): Pr
   }
 }
 /* Cobra un pago del plan retenido y lo marca pagado. Idempotente: también lo usa la reparación. */
-export async function liquidarCuota(paymentId: string, quien: Acceso): Promise<{ ok: boolean; listo: boolean }> {
+/* cancelado: el plan se cerró y este pago no quedó como abono (ok dice si alcanzó a cobrarse). */
+export async function liquidarCuota(paymentId: string, quien: Acceso): Promise<{ ok: boolean; listo: boolean; cancelado?: true }> {
+  const seCancelo = async (): Promise<{ cancelado?: true }> => ((await qAcceso(quien, `select 1 from payments p join layaway_plans lp on lp.operation_id = p.operation_id
+    where p.id = $1::bigint and lp.status = 'cancelled' and not exists (select 1 from layaway_payments y where y.payment_id = p.id and y.status = 'paid')`, [paymentId])).rowCount ? { cancelado: true } : {});
   const { pasarela } = await import("./pagos/pasarela");
-  const p = (await qAcceso<{ id: string; pi: string; monto: number; fee: number; seq: number; op: string; st: string }>(quien,
-    `select id::text, stripe_payment_intent as pi, amount_cents as monto, fee_cents as fee, seq, operation_id::text as op, status as st from payments where id = $1::bigint and kind = 'balance'`, [paymentId])).rows[0];
-  if (!p || p.st !== "held") return { ok: p?.st === "captured", listo: false };
+  const p = (await qAcceso<{ id: string; pi: string; monto: number; fee: number; seq: number; op: string; st: string; vivo: boolean }>(quien,
+    `select id::text, stripe_payment_intent as pi, amount_cents as monto, fee_cents as fee, seq, operation_id::text as op, status as st,
+            exists (select 1 from layaway_plans lp where lp.operation_id = payments.operation_id and lp.status in ('active', 'late')) as vivo from payments where id = $1::bigint and kind = 'balance'`, [paymentId])).rows[0];
+  if (!p || p.st !== "held") return { ok: p?.st === "captured", listo: false, ...(await seCancelo()) };
+  if (!p.vivo) { await soltarCuotas(p.op, p.id); return { ok: false, listo: false, cancelado: true }; } // el plan se canceló mientras se pagaba: no se cobra, se suelta
   const r = await pasarela.cobrar(p.pi, p.monto, Math.min(p.fee, p.monto));
-  if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); return { ok: false, listo: false }; }
+  if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]); return { ok: false, listo: false, ...(await seCancelo()) }; }
   const hecho = await txAcceso(quien, async (c) => {
     // 25 nov · Ya capturado con otro monto (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad.
     const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2::int), captured_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, r.cobrado ?? p.monto]);
     if (!u.rowCount) return null;
-    const plan = (await c.query<{ id: string }>(`select id::text from layaway_plans where operation_id = $1::bigint for update`, [p.op])).rows[0]!.id;
+    const { id: plan, vivo } = (await c.query<{ id: string; vivo: boolean }>(`select id::text, status in ('active', 'late') as vivo from layaway_plans where operation_id = $1::bigint for update`, [p.op])).rows[0]!;
+    if (!vivo) return { listo: false, vivo };
     await c.query(`update layaway_payments set status = 'paid', paid_at = now(), paid_where = 'app', payment_id = $3::bigint where plan_id = $1::bigint and seq = $2 and status in ('due', 'late')`, [plan, p.seq, p.id]);
     await ev(c, p.op, "lay_paid", "user", null, { es: `Pagó ${money(p.monto)} del plan en la app (pago ${p.seq})`, en: `Paid ${money(p.monto)} of the plan in the app (payment ${p.seq})` });
-    return recalcular(c, plan);
+    return { ...(await recalcular(c, plan)), vivo };
   });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
   if (hecho) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, p.monto, r.cobrado);
-  if (hecho) await avisarPago(p.op, p.monto, hecho.listo);
-  return { ok: true, listo: !!hecho?.listo };
+  if (hecho?.vivo) await avisarPago(p.op, p.monto, hecho.listo); // cancelado mientras la pasarela cobraba: vuelve entero con la deuda del plan, que sigue abierta
+  return { ok: true, listo: !!hecho?.listo, ...(hecho?.vivo ? {} : await seCancelo()) };
 }
 async function avisarPago(opId: string, monto: number, listo: boolean) {
   const x = await opDe("o.id = $1::bigint", [opId]), v = await planDe(opId, { sistema: "avisos-layaway" }), av = await import("./avisos");
@@ -198,16 +224,19 @@ async function avisarPago(opId: string, monto: number, listo: boolean) {
 }
 
 /* ── La tienda: «Pagó en la tienda» (el pago que sigue; sin comisión) ── */
-export async function pagoEnTienda(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
+export async function pagoEnTienda(negocio: string, numero: string, cuota: number, actorId: string, alGuardar?: AlGuardar): Promise<Res<{ ya?: true }>> {
+  if (!cuotaValida(cuota)) return NO_CUOTA;
   const x = NUM.test(String(numero)) ? await opDe("o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
   if (!x) return no("Ese plan no existe.", "That plan does not exist.");
   let monto = 0;
-  const r = await tx(async (c): Promise<Res<{ listo: boolean }>> => {
+  const r = await tx(async (c): Promise<Res<{ listo: boolean; ya?: true }>> => {
     await ponerAcceso(c, { negocio });
     const st = (await c.query<{ st: string }>(`select status as st from layaway_plans where id = $1::bigint for update`, [x.plan])).rows[0]!.st;
+    const antes = await cuotaPagada(c, x.plan, cuota);
+    if (antes) return { ok: true, ya: true, listo: antes.listo };
     if (st !== "active" && st !== "late") return no("Este plan no tiene pagos pendientes.", "This plan has no pending payments.");
     const s = (await c.query<{ seq: number; monto: number }>(`select seq, amount_cents as monto from layaway_payments where plan_id = $1::bigint and seq >= 1 and status in ('due', 'late') order by seq limit 1`, [x.plan])).rows[0];
-    if (!s) return no("Ya pagó todo el plan.", "The plan is fully paid.");
+    if (s?.seq !== cuota) return NO_CUOTA;
     if ((await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'balance' and seq = $2 and status = 'held'`, [x.op, s.seq])).rowCount) return no("Ese pago se está cobrando en la app ahora mismo.", "That payment is being charged in the app right now.");
     await c.query(`update layaway_payments set status = 'waived', paid_at = now(), paid_where = 'store' where plan_id = $1::bigint and seq = $2`, [x.plan, s.seq]);
     await ev(c, x.op, "lay_paid", "business", actorId, { es: `Pagó ${money(s.monto)} del plan en la tienda (pago ${s.seq})`, en: `Paid ${money(s.monto)} of the plan at the store (payment ${s.seq})` });
@@ -217,26 +246,66 @@ export async function pagoEnTienda(negocio: string, numero: string, actorId: str
     return { ok: true, ...listo };
   });
   if (!r.ok) return r;
+  if (r.ya) return { ok: true, ya: true };
   await avisarPago(x.op, monto, r.listo);
   return { ok: true };
 }
 
-/* ── Cancelar el plan: lo abonado menos el cargo; lo de la app vuelve por la tarjeta; la unidad vuelve al estante ── */
-export async function cancelarPlan(f: { numero: string; userId?: string; negocio?: string }, por: "user" | "business" | "admin", actorId: string | null, alGuardar?: AlGuardar): Promise<Res<{ devuelto: number; tienda: number }>> {
+/* ── Cancelar el plan: lo abonado menos el cargo; lo de la app vuelve por la tarjeta; la unidad vuelve al estante ──
+   S-82 · Lo que vuelve por la tarjeta es una deuda (lib/devolucion-sola.ts, llave lay-<número>) escrita en la misma transacción: todo lo cobrado en la app menos el cargo que la persona aceptó. */
+const DEL_PLAN = ["deposit", "balance"], llavePlan = (num: string) => `lay-${num}`;
+const deberPlan = (c: PoolClient, x: { op: string; numero: string }, cargo: number, por: "business" | "policy", actorId: string | null, dicha = false) =>
+  deber(c, { opId: x.op, idem: llavePlan(x.numero), seQueda: cargo, kinds: DEL_PLAN, motivo: { es: "Plan cancelado: lo abonado menos el cargo", en: "Plan cancelled: what was paid minus the fee" }, por, actorId, dicha });
+/* TIE-0 · S4 · La cuota que quedó retenida en un plan ya cancelado (el banco no dejó cobrarla, o el proceso cayó) se suelta: nunca se cobra para devolverla. La de los últimos 10 minutos no se
+   toca: quien la está pagando la termina, y si entra, vuelve entera (la deuda del plan sigue abierta mientras haya algo retenido). Si Stripe ya la había cobrado, queda en el libro y vuelve con lo
+   demás; si no la suelta, el barrido la repite y al tope alerta al equipo. Es quien suelta los «balance»: lib/devolucion-sola.ts solo suelta el abono. */
+export async function soltarCuotas(opId: string, yaMismo: string | null = null): Promise<void> {
+  const cob = await import("./cobros"), S: Acceso = { sistema: "cobros" };
+  const L = (await qAcceso<{ id: string; pi: string; monto: number; uid: string; biz: string; city: string; num: string; seq: number }>(S,
+    `select p.id::text, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as monto, p.user_id::text as uid, p.business_id as biz, p.city_id as city, o.number as num, p.seq
+       from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id
+      where p.operation_id = $1::bigint and p.kind = 'balance' and p.status = 'held' and (p.held_at is null or p.held_at < now() - interval '10 minutes' or p.id = $2::bigint) and lp.status = 'cancelled' order by p.id`, [opId, yaMismo])).rows;
+  for (const x of L) {
+    const r = await cob.soltarSuelta(x.pi, { que: { es: `Plan ${x.num} cancelado con el pago ${x.seq} retenido`, en: `Plan ${x.num} cancelled with payment ${x.seq} on hold` }, monto: x.monto, persona: x.uid, negocio: x.biz, ciudad: x.city, pago: x.id, luego: "sigue" });
+    if (r.e === "liberada") await qAcceso(S, `update payments set status = 'released', released_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [x.id]);
+  }
+}
+/* Lo cobrado en la app de un plan ya cancelado, menos lo que se queda la tienda (fee_kept_cents), vuelve: escribe la deuda si nadie la escribió al cerrarlo y la salda. Se puede repetir. */
+export async function reembolsarPlan(opId: string, _quien: Acceso): Promise<{ objetivo: number; devuelto: number; disputa: number }> {
+  const p = (await db().query<{ op: string; numero: string; kept: number }>(
+    `select o.id::text as op, o.number as numero, lp.fee_kept_cents as kept from layaway_plans lp join operations o on o.id = lp.operation_id where lp.operation_id = $1::bigint and lp.status = 'cancelled'`, [opId])).rows[0];
+  if (!p) return { objetivo: 0, devuelto: 0, disputa: 0 };
+  await soltarCuotas(opId);
+  await tx(async (c) => { await tomarCobros(c, opId); await deberPlan(c, p, p.kept, "policy", null, true); });
+  const L = await saldar(llavePlan(p.numero)), suma = (...E: string[]) => L.reduce((s, d) => s + (E.includes(d.e) ? d.monto : 0), 0);
+  return { objetivo: suma("hecha", "en_camino", "fallida"), devuelto: suma("hecha"), disputa: suma("disputada") };
+}
+export async function cancelarPlan(f: { numero: string; userId?: string; negocio?: string }, por: "user" | "business" | "admin", actorId: string | null, alGuardar?: AlGuardar): Promise<Res<{ devuelto: number; tienda: number; dinero: Bi }>> {
   if (!NUM.test(String(f.numero))) return no("Ese plan no existe.", "That plan does not exist.");
   const x = f.userId ? await opDe("o.number = $1 and o.user_id = $2", [f.numero, f.userId]) : f.negocio ? await opDe("o.number = $1 and o.business_id = $2", [f.numero, f.negocio]) : await opDe("o.number = $1", [f.numero]);
   if (!x) return no("Ese plan no existe.", "That plan does not exist.");
   const quien: Acceso = f.userId ? { usuario: f.userId } : f.negocio ? { negocio: f.negocio } : actorId ? { equipo: actorId } : { sistema: "cancelar-plan" };
+  const YA = no("Este plan ya no está vivo.", "This plan is no longer active."),
+    // Pagado entero no se cancela solo: va por Ayuda.
+    PAGADO = f.negocio ? no("El cliente ya pagó todo el plan: no se cancela desde aquí. Escríbenos por Ayuda y lo resolvemos contigo y con el cliente.", "The client already paid the whole plan: it cannot be cancelled here. Write to us in Help and we will sort it out with you and the client.")
+      : no("Ya pagaste todo el plan: está listo para recoger. Si ya no lo quieres, no se cancela solo: escríbenos por Ayuda y lo resolvemos contigo y con la tienda.", "Your plan is fully paid: it is ready for pickup. If you no longer want it, it is not cancelled automatically: write to us in Help and we will sort it out with you and the store."),
+    PRONTO = no(`Solo puedes cancelar un plan con ${DIAS_PARA_CANCELAR} días de atraso.`, `You can only cancel a plan ${DIAS_PARA_CANCELAR} days late.`);
   const v0 = await planDe(x.op, quien);
-  if (!v0 || (v0.st !== "active" && v0.st !== "late")) return no("Este plan ya no está vivo.", "This plan is no longer active.");
-  if (por === "business" && !v0.puedeCancelarTienda) return no(`Solo puedes cancelar un plan con ${DIAS_PARA_CANCELAR} días de atraso.`, `You can only cancel a plan ${DIAS_PARA_CANCELAR} days late.`);
-  const r = await tx(async (c): Promise<Res<{ cargo: number }>> => {
-    await ponerAcceso(c, quien);
-    const u = await c.query(`update layaway_plans set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, updated_at = now() where id = $1::bigint and status in ('active', 'late')`, [x.plan, por]);
-    if (!u.rowCount) return no("Este plan ya no está vivo.", "This plan is no longer active.");
+  if (v0?.st === "paid") return PAGADO;
+  if (!v0 || (v0.st !== "active" && v0.st !== "late")) return YA;
+  if (por === "business" && !v0.puedeCancelarTienda) return PRONTO;
+  const r = await tx(async (c): Promise<Res<{ cargo: number; tienda: number }>> => {
+    await ponerAcceso(c, { sistema: "cancelar-plan" }); // de quién es ya se miró (opDe)
+    await tomarCobros(c, x.op);
+    const st = await planTomado(c, x.op);
+    await c.query(`select 1 from operations where id = $1::bigint for no key update`, [x.op]);
+    if (st === "paid") return PAGADO;
+    if (st !== "active" && st !== "late") return YA;
+    // Con los candados puestos se vuelve a mirar: un pago pudo entrar (y ya no está atrasado). El que sigue a medio cobrar no es un abono: no cuenta para el cargo y vuelve entero (soltarCuotas).
     const v = (await planDe(x.op, c))!;
+    if (por === "business" && !v.puedeCancelarTienda) return PRONTO;
     // fee_kept_cents se fija una vez (es lo que se queda la tienda); el disparador no lo protege porque nace en 0.
-    await c.query(`update layaway_plans set fee_kept_cents = $2::int where id = $1::bigint`, [x.plan, v.siCancela.cargo]);
+    await c.query(`update layaway_plans set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, fee_kept_cents = $3::int, updated_at = now() where id = $1::bigint`, [x.plan, por, v.siCancela.cargo]);
     const o = await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, status_detail = 'plan_cancelado', updated_at = now() where id = $1::bigint and status = 'confirmed'`, [x.op, por === "admin" ? "system" : por]);
     if (o.rowCount) {
       // La unidad que estaba guardada para el plan vuelve al estante.
@@ -244,51 +313,31 @@ export async function cancelarPlan(f: { numero: string; userId?: string; negocio
       await c.query(`update items i set stock_left = i.stock_left + l.qty, updated_at = now() from operation_lines l where l.operation_id = $1::bigint and l.item_id = i.id and l.status = 'ok' and l.variant_id is null and i.stock_mode = 'qty'`, [x.op]);
     }
     await ev(c, x.op, "lay_cancelled", por === "user" ? "user" : por === "business" ? "business" : "system", actorId, { es: `Plan cancelado · cargo ${money(v.siCancela.cargo)} · se devuelven ${money(v.siCancela.app)} por la tarjeta${v.siCancela.tienda ? ` y ${money(v.siCancela.tienda)} en la tienda` : ""}`, en: `Plan cancelled · fee ${money(v.siCancela.cargo)} · ${money(v.siCancela.app)} back to the card${v.siCancela.tienda ? ` and ${money(v.siCancela.tienda)} at the store` : ""}` });
+    await deberPlan(c, x, v.siCancela.cargo, por === "business" ? "business" : "policy", actorId);
     await alGuardar?.(c);
-    return { ok: true, cargo: v.siCancela.cargo };
+    return { ok: true, cargo: v.siCancela.cargo, tienda: v.siCancela.tienda };
   });
   if (!r.ok) return r;
-  const dev = await reembolsarPlan(x.op, quien);
-  // Lo abonado menos el cargo: por la tarjeta vuelve lo cobrado en la app menos el cargo; el resto lo devuelve la tienda.
-  const v = (await planDe(x.op, quien))!, tienda = Math.max(0, v.pagado - r.cargo - dev.objetivo);
-  const av = await import("./avisos"), msg: Bi = { es: `Te devuelven ${money(dev.devuelto)} a tu tarjeta${tienda ? ` y la tienda te devuelve ${money(tienda)}` : ""} (lo abonado menos ${v.cargo} %).`, en: `You get back what you paid minus ${v.cargo}%: ${money(dev.devuelto)} to your card${tienda ? ` and ${money(tienda)} from the store` : ""}.` };
-  if (!r.cargo) { msg.es = msg.es.replace(`menos ${v.cargo} %`, "completo"); msg.en = msg.en.replace(`what you paid minus ${v.cargo}%`, "everything you paid"); }
-  // Lo que todavía no volvió a la tarjeta se dice aparte: lo que está en disputa lo decide el banco; lo demás se sigue mandando solo (repararPlanes).
-  const camino = Math.max(0, dev.objetivo - dev.devuelto - dev.disputa);
-  if (!dev.devuelto && (dev.disputa || camino)) { msg.es = tienda ? `La tienda te devuelve ${money(tienda)}.` : ""; msg.en = tienda ? `The store gives you back ${money(tienda)}.` : ""; }
-  if (dev.disputa) { msg.es += ` Los ${money(dev.disputa)} que reclamaste a tu banco los decide tu banco.`; msg.en += ` The ${money(dev.disputa)} you disputed with your bank is decided by your bank.`; }
-  if (camino) { msg.es += ` Faltan ${money(camino)}: la devolución se sigue mandando sola.`; msg.en += ` ${money(camino)} is still pending: we keep sending the refund automatically.`; }
-  msg.es = msg.es.trim(); msg.en = msg.en.trim();
-  await av.avisar(x.uid, "lay_cancelado", { negocio: x.bname, devuelto: msg }, hrefC(x));
-  await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: por === "user" ? { es: `canceló su plan · ${tienda ? `devuélvele ${money(tienda)} de lo que pagó en la tienda` : "vuelve al estante"}`, en: `canceled their plan · ${tienda ? `give them back the ${money(tienda)} they paid at the store` : "it goes back on the shelf"}` } : { es: "plan cancelado · vuelve al estante", en: "plan canceled · it goes back on the shelf" } }, hrefN(x));
-  return { ok: true, devuelto: dev.devuelto, tienda };
-}
-/* Devuelve por la tarjeta lo que toca de un plan cancelado (lo cobrado en la app menos lo que falte del cargo), del pago más
-   nuevo al más viejo. Idempotente por pago: si una devolución falla, la reparación la vuelve a intentar. */
-/* devuelto: todo lo que ya volvió a la tarjeta (también de antes). disputa: lo que tocaría de un pago en disputa, que no se manda. */
-export async function reembolsarPlan(opId: string, quien: Acceso): Promise<{ objetivo: number; devuelto: number; disputa: number }> {
-  const cob = await import("./cobros");
-  const p = (await db().query<{ id: string; kept: number }>(
-    `select lp.id::text, lp.fee_kept_cents as kept from layaway_plans lp where lp.operation_id = $1::bigint and lp.status = 'cancelled'`, [opId])).rows[0];
-  if (!p) return { objetivo: 0, devuelto: 0, disputa: 0 };
-  await soltarCuotas(opId);
-  const P = (await qAcceso<{ id: string; amount: number; refunded: number; disputa: boolean }>(quien,
-    `select id::text, amount_cents as amount, refunded_cents as refunded,
-            exists (select 1 from disputes d where d.payment_id = payments.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa from payments where operation_id = $1::bigint and kind in ('deposit', 'balance') and status in ('captured', 'partially_refunded', 'refunded') order by payments.id desc`, [opId])).rows;
-  // El cargo se toma primero de lo cobrado en la app; lo que sobre del cargo sale de lo pagado en la tienda.
-  const cobrado = P.reduce((s, x) => s + x.amount, 0), objetivo = Math.max(0, cobrado - p.kept);
-  let devuelto = P.reduce((s, x) => s + x.refunded, 0), falta = objetivo - devuelto, disputa = 0;
-  for (const x of P) {
-    if (falta <= 0) break;
-    if (x.disputa) continue; // Decisión DE · con una disputa abierta (o perdida) ese dinero lo decide el banco: nunca dos veces
-    const n = Math.min(falta, x.amount - x.refunded);
-    if (n <= 0) continue;
-    const r = await cob.devolverPago({ paymentId: x.id, centavos: n, por: "policy", actorId: null, motivo: "Plan cancelado: lo abonado menos el cargo", idem: `lay-cx-${p.id}-${x.id}` });
-    if (r.ok) { falta -= n; devuelto += n; }
-  }
-  // Lo que falta y está en un pago en disputa.
-  disputa = Math.min(Math.max(0, objetivo - devuelto), P.reduce((s, x) => s + (x.disputa ? x.amount - x.refunded : 0), 0));
-  return { objetivo, devuelto, disputa };
+  await soltarCuotas(x.op);
+  // Lo que de verdad pasó con cada pago (saldar lo lee de la base): lo que volvió, lo que va en camino, lo que decide el banco y lo que Stripe negó, cada cosa con su nombre.
+  const L = (await saldar(llavePlan(x.numero))).filter((d) => d.e !== "liberada"), suma = (...E: string[]) => L.reduce((s, d) => s + (E.includes(d.e) ? d.monto : 0), 0), { cargo, tienda } = r;
+  const dev = suma("hecha"), disputa = suma("disputada"), camino = suma("en_camino"), ret = suma("retenida"), otros = L.filter((d) => !["hecha", "disputada", "en_camino", "retenida"].includes(d.e));
+  const regla: Bi = cargo ? { es: `(lo abonado menos ${v0.cargo} %)`, en: `(what you paid minus ${v0.cargo}%)` } : { es: "(todo lo abonado)", en: "(everything you paid)" };
+  const T: Bi[] = [];
+  if (dev) T.push({ es: `Te devuelven ${money(dev)} a tu tarjeta${tienda ? ` y la tienda te devuelve ${money(tienda)}` : ""} ${regla.es}.`, en: `You get back ${money(dev)} to your card${tienda ? ` and ${money(tienda)} from the store` : ""} ${regla.en}.` });
+  else if (tienda) T.push({ es: `La tienda te devuelve ${money(tienda)}.`, en: `The store gives you back ${money(tienda)}.` });
+  if (disputa) T.push({ es: `Los ${money(disputa)} que reclamaste a tu banco los decide tu banco.`, en: `The ${money(disputa)} you disputed with your bank is decided by your bank.` });
+  if (camino) T.push({ es: `Faltan ${money(camino)}: la devolución se sigue mandando sola.`, en: `${money(camino)} is still pending: we keep sending the refund automatically.` });
+  if (ret) T.push({ es: `La retención de ${money(ret)} de tu último pago se suelta sola de tu tarjeta.`, en: `The ${money(ret)} hold from your last payment comes off your card automatically.` });
+  if (otros.length) T.push(dineroCliente(otros)); // la que Stripe negó o la que resolvió el banco, con su frase
+  if (!T.length) T.push({ es: "No queda nada por devolver.", en: "There is nothing left to refund." });
+  const av = await import("./avisos"), dinero = L.length ? dineroNegocio(L) : { es: "", en: "" }, sin = (t: string) => t.replace(/\.$/, "");
+  await av.avisar(x.uid, "lay_cancelado", { negocio: x.bname, devuelto: { es: T.map((t) => t.es).join(" "), en: T.map((t) => t.en).join(" ") } }, hrefC(x));
+  const que: Bi = { es: `${por === "user" ? "canceló su plan" : "plan cancelado"} · vuelve al estante${tienda ? ` · devuélvele ${money(tienda)} de lo que pagó en la tienda` : ""}${cargo ? ` · te quedas ${money(cargo)} del cargo` : ""}`,
+    en: `${por === "user" ? "canceled their plan" : "plan canceled"} · it goes back on the shelf${tienda ? ` · give them back the ${money(tienda)} they paid at the store` : ""}${cargo ? ` · you keep the ${money(cargo)} fee` : ""}` };
+  await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: dinero.es ? { es: sin(`${que.es}.${dinero.es}`), en: sin(`${que.en}.${dinero.en}`) } : que }, hrefN(x));
+  await dicho(llavePlan(x.numero));
+  return { ok: true, devuelto: dev, tienda, dinero };
 }
 
 /* ── El barrido (idempotente): aviso 2 días antes, atrasado al pasar la fecha ── */
@@ -336,26 +385,11 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
   });
 }
 
-/* TIE-0 · S4 (revisión) · La cuota que quedó retenida en un plan ya cancelado (el banco no dejó cobrarla, o el proceso cayó): se suelta, nunca se cobra. La de los
-   últimos minutos no se toca: quien la está pagando la termina, y si entra se devuelve (reembolsarPlan). Si la pasarela no la suelta, el barrido la repite y
-   al tope alerta al equipo; si ya estaba cobrada, queda en el libro y se devuelve con lo demás. */
-export async function soltarCuotas(opId: string): Promise<void> {
-  const cob = await import("./cobros");
-  const L = (await qAcceso<{ id: string; pi: string; monto: number; uid: string; biz: string; city: string; num: string }>({ sistema: "cobros" },
-    `select p.id::text, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as monto, p.user_id::text as uid, p.business_id as biz, p.city_id as city, o.number as num
-       from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id
-      where p.operation_id = $1::bigint and p.kind = 'balance' and p.status = 'held' and p.held_at < now() - interval '10 minutes' and lp.status = 'cancelled' order by p.id`, [opId])).rows;
-  for (const x of L) {
-    const r = await cob.soltarSuelta(x.pi, { que: { es: `Plan ${x.num} cancelado con una cuota retenida`, en: `Plan ${x.num} cancelled with an installment on hold` }, monto: x.monto, persona: x.uid, negocio: x.biz, ciudad: x.city, pago: x.id, luego: "sigue" });
-    if (r.e === "liberada") await qAcceso({ sistema: "cobros" }, `update payments set status = 'released', released_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [x.id]);
-  }
-}
-
 /* Lo que quedó a medias con el plan: abono retenido de un apartado confirmado → cobrar y empezar; pago retenido → cobrar;
    plan cancelado con devolución pendiente → devolver. */
 export async function repararPlanes(negocio: string) {
-  const L = (await qAcceso<{ op: string; pid: string; kind: string; ost: string; lst: string }>({ negocio },
-    `select o.id::text as op, p.id::text as pid, p.kind, o.status as ost, lp.status as lst from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id
+  const L = (await qAcceso<{ op: string; num: string; pid: string; kind: string; ost: string; lst: string; debe: boolean }>({ negocio },
+    `select o.id::text as op, o.number as num, p.id::text as pid, p.kind, o.status as ost, lp.status as lst, exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done') as debe from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id
       where p.business_id = $1 and p.status = 'held' and p.kind in ('deposit', 'balance') and o.kind = 'hold'
       order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   // 9t9 · Lo más viejo primero (antes sin orden) y cada uno por su cuenta (lib/barrido-uno.ts).
@@ -364,15 +398,18 @@ export async function repararPlanes(negocio: string) {
     if (x.kind === "balance" && x.lst === "cancelled") await soltarCuotas(x.op); // un plan cancelado no cobra más
     else if (x.kind === "balance") await liquidarCuota(x.pid, { negocio });
     else if (x.ost === "confirmed") await activarPlan(x.op, { negocio });
-    // Sigue retenida: la alerta hold_stuck ya la tiene el equipo (soltarRetencion) y el próximo barrido la vuelve a soltar.
-    else if (x.ost !== "pending" && x.ost !== "change_proposed") { // D4 · con un cambio propuesto sigue vivo: el cliente todavía decide
-      const cob = await import("./cobros"); if ((await cob.soltarRetencion(x.op, cob.SWEEP)).e === "retenida") return; }
+    // S-82 · Cerrado sin su deuda (de antes de que la escribieran las salidas): se escribe y la termina el motor. Con ella abierta, barrerDeudas. Por contestar o con un cambio propuesto
+    // sigue vivo: el abono no se toca.
+    else if (["cancelled", "declined", "expired"].includes(x.ost) && !x.debe) {
+      await tx(async (c) => { await tomarCobros(c, x.op); await deber(c, { opId: x.op, idem: llaveSalida(x.num), motivo: { es: "El plan no siguió", en: "The plan did not go ahead" }, por: "policy", actorId: null, dicha: true }); });
+      await saldar(llaveSalida(x.num));
+    }
   });
   const C = (await qAcceso<{ op: string }>({ negocio },
     `select o.id::text as op from layaway_plans lp join operations o on o.id = lp.operation_id where o.business_id = $1 and lp.status = 'cancelled'
-        and (select coalesce(sum(amount_cents - refunded_cents), 0) from payments p where p.operation_id = o.id and p.kind in ('deposit', 'balance') and p.status in ('captured', 'partially_refunded')) > lp.fee_kept_cents
+        and (select coalesce(sum(cobro_queda(p.id)), 0) from payments p where p.operation_id = o.id and p.kind in ('deposit', 'balance') and p.status in ('captured', 'partially_refunded')) > lp.fee_kept_cents
+        and not exists (select 1 from refund_dues d where d.operation_id = o.id)
       order by lp.updated_at, o.id limit 10`, [negocio])).rows;
-  await B.cada(C, (x) => `op ${x.op}`, (x) => reembolsarPlan(x.op, { negocio }));
-
+  await B.cada(C, (x) => `op ${x.op}`, (x) => reembolsarPlan(x.op, { negocio })); // un plan cancelado sin su deuda (de antes de S-82)
   B.fin();
 }

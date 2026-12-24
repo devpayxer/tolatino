@@ -5,9 +5,9 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { ALGUIEN_LO_HACE, NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import { ALGUIEN_LO_HACE, NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, CON_FILTRO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
-import { SIN_DESDE } from "./oficios-texto";
+import { MAS_BARATA_SQL, SIN_DESDE } from "./oficios-texto";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -93,14 +93,15 @@ export type PedidoGrupos = { subGrupos?: string[][]; tagsOr?: string[]; sqls?: C
 export type Cond = (add: (v: unknown) => string) => string;
 export type Pedido = { punto: Punto; cat: string; sub: Regla | null; filtros: string[]; orden: Orden; pagina: number; porPagina?: number } & PedidoGrupos;
 /* C-018 · Tipo de lugar de Comida, derivado (sin columna): camión de comida (NEG-FOOD-06/07), hecho en casa (opera desde casa o «Comida casera»),
-   cafetería (49), panadería (42) y restaurante (el resto). La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
+   cafetería (49), panadería (42) y restaurante (el resto). S-106 · Sale de sus especialidades a la vista; si la que lo decide no está a la vista, no se dice ninguno. La tarjeta lo muestra y el filtro «Tipo de lugar» lo usa: la MISMA expresión. */
 export const LUGARES = ["truck", "casa", "cafe", "panaderia", "restaurante"] as const;
 export type Lugar = (typeof LUGARES)[number];
 export const LUGAR_SQL = (b: string) => `case when ${b}.category_id <> 'NEG-FOOD' then null
-    when ${b}.subcategory_ids && array['NEG-FOOD-06', 'NEG-FOOD-07'] then 'truck'
-    when ${b}.operation = 'casa' or ${b}.subcategory_ids && array['NEG-FOOD-01'] then 'casa'
-    when ${b}.subcategory_ids && array['NEG-FOOD-49'] then 'cafe'
-    when ${b}.subcategory_ids && array['NEG-FOOD-42'] then 'panaderia' else 'restaurante' end`;
+    when ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-06', 'NEG-FOOD-07']")} then 'truck'
+    when ${b}.operation = 'casa' or ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-01']")} then 'casa'
+    when ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-49']")} then 'cafe'
+    when ${TIENE_SUB_A_LA_VISTA(b, "array['NEG-FOOD-42']")} then 'panaderia'
+    when ${b}.subcategory_ids && array['NEG-FOOD-01', 'NEG-FOOD-06', 'NEG-FOOD-07', 'NEG-FOOD-42', 'NEG-FOOD-49'] then null else 'restaurante' end`;
 /* La oferta viva de un negocio Pro: su Novedad «oferta» publicada, visible y de las últimas 24 horas (la misma regla que «Hoy en el barrio», lib/hoy.ts,
    que es la que la tarjeta ya mostraba). Usa business_posts_negocio_idx (business_id, status, publish_at). */
 export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} and ${p}.kind = 'oferta' and ${p}.status = 'live' and ${p}.hidden_at is null
@@ -136,14 +137,8 @@ export function condicionClave(f: string, add: (v: unknown) => string): string {
   const envio = ENVIO.find((k) => k === f), dieta = claveDieta(f); // C-6, pieza 2
   if (envio) return CON_ENVIO(envio);
   if (dieta) return CON_PLATO_DECLARADO(add(JSON.stringify(declarado([dieta]))));
-  return ETIQUETA(f, add);
+  return CON_FILTRO("b", "@>", `array[${add(f)}]`);
 }
-/* DI (0787) · Una etiqueta que nombra una forma de vender que se cierra por estado sigue guardada: aquí se cuenta solo donde esa forma está abierta. */
-const CON_FORMA = ["layaway", "tele", "itin", "sincredito", "enganche", "reporta", "deposit"];
-const ETIQUETA = (f: string, add: (v: unknown) => string) => {
-  const n = add(f);
-  return CON_FORMA.includes(f) ? `(b.filter_values @> array[${n}]::text[] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) @> array[${n}]::text[])` : `b.filter_values @> array[${n}]::text[]`;
-};
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
 export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, params: unknown[]) {
@@ -151,8 +146,8 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const s = p.sub;
   if (s) {
-    if (s.subs?.length) w.push(`b.subcategory_ids && ${add(s.subs)}::text[]`);
-    if (s.tag) w.push(ETIQUETA(s.tag, add));
+    if (s.subs?.length) w.push(TIENE_SUB_A_LA_VISTA("b", add(s.subs)));
+    if (s.tag) w.push(CON_FILTRO("b", "@>", `array[${add(s.tag)}]`));
     if (s.attr && s.value != null) w.push(`(jsonb_typeof(b.category_attrs->${add(s.attr)}) = 'array' and b.category_attrs->$${params.length} ? ${add(String(s.value))})`);
     if (s.cap_gte != null) w.push(`(b.category_attrs->>'cap' is null or (b.category_attrs->>'cap')::numeric >= ${add(s.cap_gte)})`);
     if (s.dia && /^\d{4}-\d{2}-\d{2}$/.test(s.dia)) {
@@ -174,8 +169,8 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
     else w.push(condicionClave(f, add));
   }
   for (const c of p.sqls ?? []) w.push(c(add));
-  if (orTags.length) { const n = add(orTags); w.push(orTags.some((f) => CON_FORMA.includes(f)) ? `(b.filter_values && ${n}::text[] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) && ${n}::text[])` : `b.filter_values && ${n}::text[]`); }
-  for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
+  if (orTags.length) w.push(CON_FILTRO("b", "&&", add(orTags)));
+  for (const g of p.subGrupos ?? []) if (g.length) w.push(TIENE_SUB_A_LA_VISTA("b", add(g)));
   if (dietas.length) { const d = declarado(dietas); w.push(d ? CON_PLATO_DECLARADO(add(JSON.stringify(d))) : "false"); } // todas en el mismo plato
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
   if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
@@ -192,7 +187,7 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
                    case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                    b.service_radius_mi as radius, b.works_from_home as "fromHome", b.phone,
                    ${PUNTO_PUBLICO("b")},
-                   b.subcategory_ids as subs, filtros_a_la_vista(b.id, b.category_id, b.filter_values) as tags,
+                   ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, 
                    case when b.category_id = 'NEG-DEALER' and not forma_abierta('auto_financiamiento', b.id) then b.category_attrs #- '{tarjeta,fee}' else b.category_attrs end as attrs,
                    negocio_abierto(b.id, t.t) as open,
                    coalesce(s.rating_avg, 0) * ln(s.review_count + 2) as score,
@@ -223,14 +218,14 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 /* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
    por tarjeta). «desde $N» usa items_biz_idx (Belleza y Auto); el perfil de la principal, la llave de subcategory_profiles; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
 /* «desde» de Auto: la misma regla que la ficha (lib/oficios-texto.ts desdeDe): fuera lo que se cotiza, por hora, planes, grúa y emergencia; el lavado
-   cuenta con su precio del tamaño chico (svc_attrs.sz[0]). El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
+   cuenta con su precio del tamaño chico (svc_attrs.sz[0]); con opciones, la combinación más barata (MAS_BARATA_SQL), también en Belleza. El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
    en toda categoría con la experiencia encendida (categories.catalog_on, CA-2b; una lectura por su llave primaria). */
 const SIN_DESDE_SQL = `array[${SIN_DESDE.map((k) => `'${k}'`).join(", ")}]::text[]`;
 export const EXTRAS = (x: string) =>
-  `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
-                                            and not i.is_extra and i.price_cents > 0)
-        when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
-                                           from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
+  `case when ${x}.cat = 'NEG-BELL' then (select min(d.c) from (select i.price_cents + ${MAS_BARATA_SQL("i")} as c from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
+                                            and not i.is_extra and i.price_cents > 0) d where d.c > 0)
+        when ${x}.cat = 'NEG-AUTO' then (select min(d.c + d.o) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c, ${MAS_BARATA_SQL("i")} as o
+                                           from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0 and d.c + d.o > 0) end as "desdeCents",
    case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) and (bb.category_id <> 'NEG-TIENDA' or not (coalesce(bb.modules_off, '{}'::jsonb) ? 'svc') and exists (select 1 from items i where i.business_id = bb.id and ${SERVICIO_BELLEZA("i")} and not i.is_extra and ${ALGUIEN_LO_HACE("i")})) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",
@@ -335,7 +330,7 @@ export async function cifras(p: Punto, cat: string, tag: string) {
   const r = await db().query<{ total: number; abiertos: number; con: number }>(
     `${CTE(p)}
      select count(*)::int as total, (count(*) filter (where negocio_abierto(b.id, t.t)))::int as abiertos,
-            (count(*) filter (where filtros_a_la_vista(b.id, b.category_id, b.filter_values) @> array[$3]::text[]))::int as con
+            (count(*) filter (where ${CON_FILTRO("b", "@>", "array[$3]")}))::int as con
        from businesses b, c, t where b.city_id = $1 and b.category_id = $2 and b.status = 'active' and ${DENTRO("c.default_radius")}`,
     [p.ciudad, cat, tag],
   );

@@ -10,6 +10,7 @@
    Lo que se ve mientras se arma es solo para mirar: la base calcula el total, el impuesto y el depósito al mandarla. */
 import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { cobradoVisto, hayQueDevolver, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { enGuardado } from "@/lib/dos-idiomas";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AREAS_EVP, DURACIONES, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm, vistaPrevia, type AjustesEvp, type ExtraEvp, type MenuEvp } from "@/lib/evento-privado-comun";
 import type { EvpPanelV, FilaEvp } from "@/lib/evento-privado";
@@ -86,7 +87,7 @@ export function evpAjustes(c: Ctx): Sec {
     const z = v.menus[mi]!, set = (p: Partial<FormA["menus"][number]>) => F.set({ menus: v.menus.map((y, j) => (j === mi ? { ...y, ...p } : y)) });
     out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: z.es, max: 60, ph: E2("Ej.: Buffet criollo", "E.g.: Creole buffet"), onChange: (x) => set({ es: x.slice(0, 60) }) },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: z.en, max: 60, onChange: (x) => set({ en: x.slice(0, 60) }) },
-      { type: "field", k: E2("QUÉ TRAE", "WHAT IT INCLUDES"), val: z.des ?? "", max: 120, area: true, rows: 2, onChange: (x) => set({ des: x.slice(0, 120) }) },
+      { type: "field", k: E2("QUÉ TRAE", "WHAT IT INCLUDES"), val: z.des ?? "", max: 120, area: true, rows: 2, onChange: (x) => { const v = x.slice(0, 120); set({ des: v, desEn: enGuardado(v, base.menus.map((m) => ({ es: m.des ?? "", en: m.desEn }))) }); } },
       cajaDinero(E2, { k: E2("PRECIO POR PERSONA · VACÍO = QUE ME PROPONGAN", "PRICE PER PERSON · EMPTY = LET THEM SUGGEST"), val: z.usd, cero: true, onChange: (x) => set({ usd: x }) }));
   }
   // Extras

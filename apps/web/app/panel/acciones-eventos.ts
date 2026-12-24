@@ -121,14 +121,14 @@ export async function evtReenviar(negocio: string, numero: string): Promise<Res>
 /* 6d · Después de comprar (Panel › Eventos › la ficha): DAR CORTESÍA (evCompDet: nombre, teléfono opcional, cuántas; con tope por fecha de
    Configuración; toman existencia; nunca se venden), quitar una cortesía, «Devolver» a un comprador (total o por boleto, 100 %: pide la
    parte de Cobros, como devolver un pedido) y «Avisar a la lista» de espera (solo si hay lugar). El servidor decide y audita. */
-export async function evtCortesia(negocio: string, eventoId: string, x: { nombre: string; tel: string; q: number; tipo: string | null }): Promise<Res & { numero?: string }> {
+export async function evtCortesia(negocio: string, eventoId: string, x: { nombre: string; tel: string; q: number; tipo: string | null }): Promise<Res & { numero?: string; ya?: true }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await (await import("@/lib/boletos-despues")).darCortesia(a.negocio.id, a.yo.id, String(eventoId), x ?? {},
     (c, g) => auditar(c, a, "eventos.cortesia.dar", { evento: String(eventoId), orden: g.numero, entradas: Math.floor(Number(x?.q)) || 0, sms: g.sms ? "Sí" : "No" }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true, numero: r.numero };
+  return { ok: true, numero: r.numero, ...(r.ya ? { ya: true as const } : {}) };
 }
 export async function evtQuitarCortesia(negocio: string, numero: string): Promise<Res> {
   const a = await entrar(negocio);

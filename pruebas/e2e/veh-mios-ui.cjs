@@ -65,7 +65,24 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       await dlg().getByRole('button', { name: 'Toyota', exact: true }).click();
       await dlg().getByRole('button', { name: 'Corolla', exact: true }).click();
       await dlg().getByRole('button', { name: '2018', exact: true }).click();
-      await dlg().getByLabel('Millaje').fill('40000');
+      // AUT-46 · «85,000.5» no se vuelve 850,005: se dice y no deja guardar; «40,000» vale. AUT-12 · los años de antes de 2000 están en la lista.
+      const guardar = dlg().getByRole('button', { name: 'Guardar vehículo' });
+      await dlg().getByLabel('Millaje').fill('85,000.5');
+      ok(await dlg().locator('#veh-mil-e').count() === 1 && await guardar.isDisabled(), 'un millaje con decimales se dice y no deja guardar');
+      await cap('millaje-mal');
+      await dlg().getByLabel('Millaje').fill('40,000');
+      ok(await dlg().locator('#veh-mil-e').count() === 0 && await guardar.isEnabled(), '«40,000» vale');
+      await dlg().getByRole('button', { name: /^Más antiguo/ }).click();
+      await dlg().getByLabel('Año, antes de 2000').selectOption('1995');
+      ok(await dlg().getByRole('button', { name: /^1995/ }).count() === 1, 'un carro de 1995 se puede elegir');
+      await cap('anio-antiguo');
+      await dlg().getByRole('button', { name: '2018', exact: true }).click();
+      ok(await dlg().getByRole('button', { name: String(new Date().getFullYear() + 1), exact: true }).count() === 1, 'el modelo del año que viene se puede elegir');
+      const goma = dlg().getByLabel('MEDIDA DE LAS GOMAS');
+      ok(await goma.inputValue() === '', 'la medida de las gomas no se llena sola');
+      await goma.fill('LT265/70R17');
+      ok(await guardar.isDisabled(), 'una medida que no se puede leer no deja guardar');
+      await goma.fill('');
       await dlg().locator('#veh-placa').fill('ABC1234');
       await cap('agregar');
       await dlg().getByRole('button', { name: 'Guardar vehículo' }).click();
@@ -73,6 +90,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       const lista = await p.locator('main, body').first().innerText();
       ok(/PRINCIPAL/.test(lista) && /40,000 MI/.test(lista), 'la tarjeta: PRINCIPAL y su millaje');
       ok(/PLACA ••1234/.test(lista) && !/ABC1234/.test(lista), 'la placa enmascarada (solo los últimos 4)');
+      ok(sql(`select (tire_size is null)::text || mileage from user_vehicles where user_id = '${U}' and removed_at is null`) === 'true40000', 'se guarda 40,000 millas y ninguna medida que la persona no dio');
       const V = sql(`select id from user_vehicles where user_id = '${U}' and removed_at is null`).split('\n')[0];
       // Una cita entregada con su estimado (lo aprobado y lo rechazado) para el historial.
       const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, done_at, details, subtotal_cents, total_cents, pay_mode, client_key, vehicle_id, is_test)

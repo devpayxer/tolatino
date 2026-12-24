@@ -11,7 +11,10 @@ const M = [
 export function precioVistoAlReservar({ falla, sinComent }) {
   const t = sinComent(TS);
   for (const [x, m] of [["if (ahora.total > x.total)", "no frena un precio que subió"], ["dep > x.dep)", "no frena un depósito que subió"], ["ahora.cxh > x.cxh)", "no frena una cancelación gratis más corta"]]) if (!t.includes(x)) falla(NOMBRE, TS, 0, `subioLoVisto ${m} (o frena también la baja)`);
-  if (!sinComent("apps/web/lib/citas.ts").includes("idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`")) falla(NOMBRE, "apps/web/lib/citas.ts", 0, "la llave de la retención no lleva el monto: tras verificar la tarjeta se tomaría la de otro depósito");
+  // Tras verificar la tarjeta por un depósito, otro monto nunca toma lo verificado: la pasarela lo mira y suelta lo de antes. La llave va sin el monto para que lo encuentre (guardián intentoConTarjeta).
+  const PA = "apps/web/lib/pagos/pasarela.ts";
+  if (!sinComent("apps/web/lib/citas.ts").includes("idem: `cita-${f.clave}-${pm.slice(-24)}`")) falla(NOMBRE, "apps/web/lib/citas.ts", 0, "la llave de la retención no es la del intento con su tarjeta: la pasarela no encontraría lo que se verificó por otro depósito");
+  if (!sinComent(PA).includes("if (!a || a.monto === centavos ||")) falla(NOMBRE, PA, 0, "tras verificar la tarjeta se tomaría la de otro depósito: nadie compara el monto");
   // Salud · El precio de un paquete es de todas sus sesiones: se compara el que dice el consultorio, también en las que esta cita no suma.
   if (!sinComent("apps/web/lib/citas-salud.ts").includes("const dice = sinSeguroDe(it), visto = f.visto?.total ?? 0, subio = !acc && dice === null && visto > 0")) falla(NOMBRE, "apps/web/lib/citas-salud.ts", 0, "no compara con el precio que dice el consultorio, o calla cuando dejó de decirlo");
   for (const [lib, llama, pant, manda] of M) {

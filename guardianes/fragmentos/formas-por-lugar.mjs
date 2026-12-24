@@ -33,7 +33,7 @@ const ENSENA = [
   [`${L}autos-publico.ts`, "forma_abierta('auto_financiamiento', b.id) as financia"], [`${L}autos-publico.ts`, "(b.financia ? x : { ...x, ep: null, bt: null })"], [`${L}pro-publico.ts`, "formaAbierta(\"cita_video\", negocio)"],
   [`${L}salud-publico.ts`, "(i.svc_kind is distinct from 'tele' or forma_abierta('cita_video', $1))"], [`${L}layaway.ts`, "r.layaway and forma_abierta('apartado_abonos', b.id)"],
   [`${L}fiestas-reservas.ts`, "if (aj.dep > 0 && !(await formaAbierta(\"fiesta_deposito\", negocio))) aj.dep = 0;"], [`${L}fiestas-publico.ts`, "if (s && s.dep > 0 && !(await formaAbierta(\"fiesta_deposito\", negocio))) s.dep = 0;"],
-  [`${L}categoria.ts`, "filtros_a_la_vista(b.id, b.category_id, b.filter_values) as tags"], [`${L}categoria.ts`, "const CON_FORMA = [\"layaway\", \"tele\", \"itin\", \"sincredito\", \"enganche\", \"reporta\", \"deposit\"];"],
+  [`${L}categoria.ts`, "${FILTROS_A_LA_VISTA(\"b\")} as tags"], [`${L}visible-publico.ts`, "`formas_a_la_vista(${b}.id, ${b}.category_id, (case when"], [`${L}visible-publico.ts`, "and ${FILTROS_A_LA_VISTA(b)} ${op} ${ks}::text[])`"],
 ];
 export function formasPorLugar({ readFileSync, existsSync, falla, ultimaFn, sinComent, codigo }) {
   for (const f of [M, AD, AC, `${L}formas-lugar.ts`]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las formas por estado");
@@ -53,7 +53,7 @@ export function formasPorLugar({ readFileSync, existsSync, falla, ultimaFn, sinC
     if (/\bforma_exigir\(/.test(txt(f))) falla(G, f, 0, "la puerta se pregunta con formaExigir (lib/formas-lugar.ts)");
   }
   for (const [f, x] of ENSENA) if (!txt(f).includes(x)) falla(G, f, 0, `ya no deja de enseñar lo que está cerrado en ese estado: falta «${x.slice(0, 90)}»`);
-  if (!/p_cat = 'NEG-FIESTA' and p_fv && array\['deposit'\] and not forma_abierta\('fiesta_deposito', p_business\) then array_remove\(p_fv, 'deposit'\)/.test(ultimaFn("filtros_a_la_vista"))) falla(G, M, 0, "filtros_a_la_vista: «aparta con depósito» ya no se quita donde está cerrado");
+  if (!/p_cat = 'NEG-FIESTA' and p_fv && array\['deposit'\] and not forma_abierta\('fiesta_deposito', p_business\) then array_remove\(p_fv, 'deposit'\)/.test(ultimaFn("formas_a_la_vista"))) falla(G, M, 0, "formas_a_la_vista: «aparta con depósito» ya no se quita donde está cerrado");
   const FI = txt(`${L}fiestas-reservas.ts`), fa = FI.search(/if \(dep === 0\) \{\s*await ponerAcceso\(c, \{ usuario: userId \}\);\s*if \(!\(await soltarSinDeposito\(c, userId, x, f\.clave\)\)\)/); if (fa < 0 || fa > FI.indexOf("pasarela.retener(")) falla(G, `${L}fiestas-reservas.ts`, 0, "una fiesta que ya no pide depósito suelta la verificación del banco que dejó su envío");
   const u = (n) => ultimaFn(n).replace(/\s+/g, " ").toLowerCase();
   const ab = u("forma_abierta"), ex = u("forma_exigir"), ca = u("formas_por_lugar_candado");

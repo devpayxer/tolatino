@@ -192,7 +192,7 @@ async function aLaVez() {
     const v1 = async (q, p = []) => (await S.query(q, p)).rows[0];
     flags = (await S.query(`select key, enabled, scope from feature_flags where key = 'reparto.envios'`)).rows;
     await S.query(`update feature_flags set enabled = true, scope = 'all' where key = 'reparto.envios'`);
-    const NEG = (await v1(`select b.id from businesses b where b.city_id = 'hzl' and b.geo is not null and not exists (select 1 from delivery_drivers d where d.business_id = b.id and d.status = 'active') order by b.id desc limit 1`)).id;
+    const NEG = (await v1(`select b.id from businesses b where b.city_id = 'hzl' and b.status = 'active' and b.geo is not null and not exists (select 1 from delivery_drivers d where d.business_id = b.id and d.status = 'active') order by b.id desc limit 1`)).id;
     const usuario = async (n) => (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), $2, 'Prueba', 'hzl', true) returning id::text`, [await tel.telNuevo((q, p) => v1(q, p)), n])).id;
     quien = await usuario('Dueña');
     const u = await usuario('Candado');

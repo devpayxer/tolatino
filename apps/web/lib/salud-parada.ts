@@ -1,4 +1,5 @@
 import "server-only";
+import { CON_FILTRO, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import type { Bi } from "./partes-vivas";
@@ -105,8 +106,8 @@ export async function trasLaParada(negocio: string, seguro: { kind?: string; ins
     qAcceso<{ v: boolean }>(SISTEMA, `select negocio_recibe($1) as v`, [negocio]),
     qAcceso<OtroConsultorio>(SISTEMA,
       `select b.id, b.name as nombre, round((st_distance(b.geo_publico, y.geo_publico) / 1609.34)::numeric, 1)::float as mi from businesses y join businesses b on b.city_id = y.city_id and b.category_id = y.category_id
-        where y.id = $1 and b.id <> y.id and b.status = 'active' and (b.temp_closed_until is null or b.temp_closed_until < now()) and b.subcategory_ids && y.subcategory_ids and 'cita' = any(b.filter_values)
-          and case when $2::text is null then 'sinseguro' = any(b.filter_values) else b.category_attrs->'ins' ? $2 end and negocio_recibe(b.id)
+        where y.id = $1 and b.id <> y.id and b.status = 'active' and (b.temp_closed_until is null or b.temp_closed_until < now()) and ${TIENE_SUB_A_LA_VISTA("b", "y.subcategory_ids")} and ${CON_FILTRO("b", "@>", "array['cita']")}
+          and case when $2::text is null then ${CON_FILTRO("b", "@>", "array['sinseguro']")} else b.category_attrs->'ins' ? $2 end and negocio_recibe(b.id)
         order by st_distance(b.geo_publico, y.geo_publico) nulls last, b.id limit 3`, [negocio, ins]),
   ]);
   return { activo: a.rows[0]?.v === true, otros: o.rows };

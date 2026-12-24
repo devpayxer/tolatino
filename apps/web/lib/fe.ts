@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, CONTROL_OK } from "./visible-publico";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
@@ -20,13 +21,13 @@ import { diasEspeciales, horasDelDia, rangosDia, type Semana } from "./dias-espe
 type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
 const MIXTA_SQL = `exists (select 1 from subcategorias_vivas sm where sm.id = any(b.subcategory_ids) and sm.business_type is distinct from 'tienda')`;
-type Fila = { subs: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; answers: RespFe | null; confirmado: string | null; transmision: string | null; agot: string | null;
+type Fila = { subs: string[]; vista: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; answers: RespFe | null; confirmado: string | null; transmision: string | null; agot: string | null;
   cat: boolean | null; h24: boolean | null; plan_n: number | null; paises: unknown; al: string | null; hoy: string; ahora: number; cerrado: string | null; caja: boolean; pieza: boolean; turnos: boolean; mixta: boolean };
 
 export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrFe | null> {
   const b = (await c.query<Fila>(
     `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
-            b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.answers, s.sched_checked_on::text as confirmado, s.stream_url as transmision, s.out_today_on::text as agot, s.catequesis_open as cat,
+            coalesce((select array_agg(sc.name->>'es' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as vista, b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.answers, s.sched_checked_on::text as confirmado, s.stream_url as transmision, s.out_today_on::text as agot, s.catequesis_open as cat,
             s.h24, s.plan_n, s.rep_countries as paises, s.prices_on::text as al, fe_forma_cabe(b.id, 'pcaja') as caja, fe_forma_cabe(b.id, 'pieza') as pieza, ${MIXTA_SQL} as mixta, flag_en_ciudad('iglesias.turnos', b.city_id) as turnos, ${HOY_SQL}::text as hoy,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
             case when b.temp_closed_until > now() then (b.temp_closed_until at time zone ci.timezone)::date::text end as cerrado
@@ -34,8 +35,8 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   if (!b) return null;
   // Una tras otra: herramientaFe también corre dentro de la transacción del panel (guardián transaccionEnFila).
   const H = await c.query<HorarioFe>(`select id::text, dow, start_min as min, end_min as fin, label, lang, kind from worship_times where business_id = $1 and removed_at is null order by dow, start_min, worship_times.id`, [negocio]);
-  const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean }>(
-    `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende from items
+  const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean; ok: boolean }>(
+    `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende, ${CONTROL_OK("items")} as ok from items
       where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by sort, items.id`, [negocio]);
   const fv = b.fv ?? [], kind = kindFeDe(b.tipo, b.ov), paises = kind === "fun" ? paisesOk(b.paises) : [], help = (b.help ?? AYUDA.map((a) => a[0]).filter((a) => fv.includes(a))) as HelpFe[];
   const precios = (fe: string) => I.rows.filter((x) => x.fe === fe).map((x) => ({ id: x.id, name: x.name, cents: x.cents, vende: x.vende }));
@@ -56,13 +57,14 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   const ayudaViva = ayudaHor.filter((x) => help.includes(x.que) || (kind === "ayuda" && x.que === "despensa"));
   const ayudaDia = lleva ? await diaDeAyuda(c, negocio, kind, ayudaViva, b.hoy) : null;
   return {
-    kind, forzado: !!b.ov, subs: b.subs, horarios: H.rows,
+    kind, forzado: !!b.ov, subs: b.subs, subsVista: b.vista, horarios: H.rows,
     // Sin fila todavía: lo que dice hoy la página (los tags del prototipo), como state() L183–184.
     bil: b.bil ?? fv.includes("bil"), help, sinid: b.sinid ?? fv.includes("sinid"),
     resp: b.answers ?? (fv.includes("sinid") ? { papeles: "no" } : {}), fechas: E, ayudaHor, ayudaViva, sinCulto, ayudaDia, confirmado: b.confirmado, transmision: b.transmision, cerradoHasta: b.cerrado, ahora: b.ahora,
     agotado: b.agot === b.hoy, catequesis: b.cat ?? true, hayCurso: I.rows.some((x) => x.k === "curso" && x.vende),
     h24: b.h24 ?? fv.includes("24h"), plan: (b.plan_n ?? 0) > 0, paises,
     repatria: paises.length > 0 || b.subs.includes("Repatriación de restos") || I.rows.some((x) => x.vende && /^repatriaci/i.test(x.name.es)),
+    repatriaVista: b.vista.includes("Repatriación de restos") || I.rows.some((x) => x.vende && x.ok && /^repatriaci/i.test(x.name.es)),
     totales: precios("tot"), piezas: precios("pieza"), preciosAl: kind === "fun" ? b.al : null, hoy: b.hoy,
     turnos: b.turnos, conCaja: b.caja, conPieza: b.pieza, mixta: b.mixta,
   };
@@ -352,7 +354,7 @@ export async function recalcularFiltrosFe(c: Q, negocio: string) {
     if (h.h24) F.add("24h");
     if (h.repatria) F.add("repatria");
     const px = h.paises[0], al = listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende));
-    if (px) tj.eta = { es: `Repatriación · ${paisTexto(px, true)}`, en: `Repatriation · ${paisTexto(px, false)}` };
+    if (h.repatriaVista && px) tj.eta = { es: `Repatriación · ${paisTexto(px, true)}`, en: `Repatriation · ${paisTexto(px, false)}` };
     else if (h.h24) tj.eta = { es: "Atiende las 24 horas", en: "Open 24 hours" };
     // «Precio claro» solo con su lista de precios puesta (decisión GV 4).
     tj.fee = al ? { es: `Precio claro · ${minIni(listaTexto(al, h.hoy, true))}`, en: `Clear price · ${listaTexto(al, h.hoy, false)}` } : { es: "Pregunta el precio", en: "Ask for the price" };

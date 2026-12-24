@@ -33,7 +33,7 @@ type Seg = SeguroRef & { id: string; last4: string | null; para: string; cuenta:
 
 /* alElegir: quien lleva su propia elección (el Booking) se entera solo cuando la persona elige en la hoja «Tu seguro»;
    `seg` es un objeto nuevo en cada pintado y no sirve para eso. */
-export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: string) => void) {
+export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: string) => void, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -62,7 +62,8 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   notes.push(["calendar", soloSinCita ? E2("No toma citas: llegas y te atienden por orden. La espera se actualiza aquí.", "No appointments: walk in and you are seen in order. The wait updates here.")
     : sp.debeLlamar ? E2(`No llegaste a ${sp.h.faltas.veces} citas aquí en los últimos ${sp.h.faltas.meses} meses. Para pedir otra, llama ${alSitio(sp.tipo)}.`, `You missed ${sp.h.faltas.veces} visits here in the last ${sp.h.faltas.meses} months. To request another, call ${sitio}.`)
     : !sp.h.nuevos && sp.sesion && !sp.paciente ? (conSeg ? E2("Por ahora solo atiende a sus pacientes. Si ya eres paciente, llama para pedir tu cita.", "For now it only sees its own patients. If you already are one, call to request your visit.") : E2("Por ahora solo atiende a sus clientes. Si ya lo eres, llama para pedir tu cita.", "For now it only sees its own customers. If you already are one, call to request your visit."))
-    : !sp.h.nuevos ? (conSeg ? E2("Por ahora solo atiende a sus pacientes: si ya eres paciente, pide tu cita aquí.", "For now it only sees its own patients: if you already are one, request your visit here.") : E2("Por ahora solo atiende a sus clientes: si ya lo eres, pide tu cita aquí.", "For now it only sees its own customers: if you already are one, request your visit here."))
+    : !sp.h.nuevos ? (conSeg ? E2("Por ahora solo atiende a sus pacientes: si ya eres paciente, pide tu cita aquí.", "For now it only sees its own patients: if you already are one, request your visit here.") : sp.sinNadie ? E2("Por ahora no toma citas en línea: llama al consultorio.", "Not taking online bookings right now: call the clinic.")
+        : E2("Por ahora solo atiende a sus clientes: si ya lo eres, pide tu cita aquí.", "For now it only sees its own customers: if you already are one, request your visit here."))
       : conSeg ? E2(`Booking es una solicitud: ${sitio} revisa tu seguro y confirma la hora.`, `Booking is a request: ${sitio} checks your insurance and confirms the time.`) : E2(`Booking es una solicitud: ${sitio} confirma la hora.`, `Booking is a request: ${sitio} confirms the time.`)]);
   const insL = sp.h.ins.map((k) => { const c = sp.cat.find((z) => z.key === k); return c ? nm(c.name).replace(/ \(.*\)$/, "") : k; });
   const sinL = !sp.h.sin ? E2("Solo con seguro", "Insurance only") : sp.h.cash ? usd(sp.h.cash) : E2("Pregunta el precio", "Ask the price");
@@ -78,7 +79,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const llegar = () => abrirComoLlegar({ dir: sp.negocio.direccion ?? sp.negocio.nombre });
   return {
     sp, es, E2, medico, conSeg, sitio, Sitio, nm, secs, notes, seg, segs, cp, riel, desde, soloSinCita, insL, tg, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null),
-    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, cita: !!alElegir, sel, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
+    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, cita: !!alElegir, sel, top: sp.servicios.slice(0, tope).map(item), total: sp.servicios.length, llamar, llegar, router,
   };
 }
 export type Sa = NonNullable<ReturnType<typeof useSalud>>;
@@ -103,7 +104,7 @@ function TuSeguro({ v, it }: { v: Sa; it?: SvcPub }) {
 }
 
 function Fila({ v, it, tarjeta }: { v: Sa; it: Sa["top"][number]; tarjeta?: boolean }) {
-  const cta = it.walk ? v.E2("Cómo llegar", "Directions") : "Booking";
+  const sinNadie = !it.walk && v.sp.sinNadie, cta = it.walk ? v.E2("Cómo llegar", "Directions") : sinNadie ? v.E2("Llamar", "Call") : "Booking";
   return (
     <div className={tarjeta ? "flex items-center gap-[13px] rounded-[18px] border border-ink/[.08] bg-white p-3.5" : "flex items-center gap-[13px] border-b border-ink/[.07] py-3.5"}>
       <button type="button" onClick={(e) => v.abrir(it.id, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-[13px] text-left">
@@ -114,7 +115,7 @@ function Fila({ v, it, tarjeta }: { v: Sa; it: Sa["top"][number]; tarjeta?: bool
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.price}</div>
         </div>
       </button>
-      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else v.abrir(it.id, e); }}>{cta}</Button>
+      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else if (sinNadie && v.sp.negocio.telefono) { stop(e); v.llamar(); } else v.abrir(it.id, e); }}>{cta}</Button>
     </div>
   );
 }
@@ -242,7 +243,7 @@ export function SaSeguro({ v }: { v: Sa }) {
       v.elegir(r.id); cerrar(); refrescar(v.router);
     });
   };
-  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
+  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { setErr(""); const r = await seguroUsar(x.id).catch(() => null); if (!r?.ok) { setErr(r ? E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); return; } refrescar(v.router); }); };
   const lista = modo === "list" && v.segs.length > 0;
   const para = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   return (
@@ -350,8 +351,8 @@ export function SaRiel({ v, onCta }: { v: Sa; onCta: () => void }) {
       <div className="grid grid-cols-3 gap-2">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.conSeg && E2("To’Latino no da consejo médico. ", "To’Latino does not give medical advice. ")}{v.soloSinCita ? E2("Ve directo: no hace falta cita.", "Just walk in.") : v.conSeg ? E2(`Booking es una solicitud: ${v.sitio} revisa tu seguro y confirma.`, `Booking is a request: ${v.sitio} checks your insurance and confirms.`) : E2(`Booking es una solicitud: ${v.sitio} la confirma.`, `Booking is a request: ${v.sitio} confirms it.`)}</div>
-      <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : <Button icon="calendar" block onClick={onCta}>Booking</Button>}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.conSeg && E2("To’Latino no da consejo médico. ", "To’Latino does not give medical advice. ")}{v.soloSinCita ? E2("Ve directo: no hace falta cita.", "Just walk in.") : v.sp.sinNadie ? E2(`Por ahora no toma citas en línea: llama a ${v.sitio}.`, `Not taking online bookings right now: call ${v.sitio}.`) : v.conSeg ? E2(`Booking es una solicitud: ${v.sitio} revisa tu seguro y confirma.`, `Booking is a request: ${v.sitio} checks your insurance and confirms.`) : E2(`Booking es una solicitud: ${v.sitio} la confirma.`, `Booking is a request: ${v.sitio} confirms it.`)}</div>
+      <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.sp.sinNadie ? v.sp.negocio.telefono && <Button icon="phone" block onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button icon="calendar" block onClick={onCta}>Booking</Button>}</div>
     </div>
   );
 }
@@ -364,7 +365,7 @@ export function SaBarra({ v, onCta }: { v: Sa; onCta: () => void }) {
         <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{v.desde}</div>
         <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${v.riel[0]!.k} · ${v.riel[0]!.v}`.toUpperCase()}</div>
       </div>
-      {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : <Button icon="calendar" onClick={onCta}>Booking</Button>}
+      {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.sp.sinNadie ? v.sp.negocio.telefono && <Button icon="phone" onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button icon="calendar" onClick={onCta}>Booking</Button>}
     </div>
   );
 }

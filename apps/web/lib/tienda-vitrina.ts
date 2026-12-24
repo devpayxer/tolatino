@@ -2,7 +2,7 @@ import "server-only";
 import { esAlcoholSql } from "./alcohol-comun";
 import { db } from "./db";
 import { ctaTienda } from "./catalogo-sub-comun";
-import { ARTICULO_TIENDA_VIVO, PRODUCTO_MERCADO_VIVO } from "./visible-publico";
+import { ARTICULO_TIENDA_VIVO, PRODUCTO_MERCADO_VIVO, SUBS_A_LA_VISTA } from "./visible-publico";
 
 /* TIE-0 (S2, S5 y S6 de docs/diseno/plan/tiendas-completa.md; decisión FL) · Lo que la página de una tienda enseña y NO se aparta: lo de 21+, lo de «solo en la
    tienda», lo que el dueño dejó como catálogo («Se pide en línea» apagado) y lo que va en plan con el plan de pagos apagado. Sale con su precio y «se compra en la
@@ -28,7 +28,7 @@ export async function vitrinaTienda(negocio: string, conPlan: boolean): Promise<
         order by i.sort, i.id limit 120`, [negocio, conPlan]),
     db().query<{ d: number }>(`select returns_days::int as d from retail_settings where business_id = $1`, [negocio]),
     db().query<{ cta: string | null; tel: boolean }>(
-      `select b.phone is not null as tel, case when k.catalog_on then (select p.cta from unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
+      `select b.phone is not null as tel, case when k.catalog_on then (select p.cta from unnest(${SUBS_A_LA_VISTA("b")}) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                 left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as cta
          from businesses b join categories k on k.id = b.category_id where b.id = $1 and b.category_id = 'NEG-TIENDA'`, [negocio]),
   ]);

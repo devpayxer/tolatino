@@ -37,6 +37,8 @@ un **abono** y lo pagas en partes, **sin intereses**. Te lo entregan cuando term
 | La tienda no responde en 4 horas | Vence y se libera el abono. |
 | Cancelas antes de que confirmen | Se libera el abono. |
 | Cancelas un plan vivo | Te devuelven **lo pagado menos el cargo** (10 % de todo lo que pagaste, o lo que diga el acuerdo). El cargo se descuenta de lo pagado en la app: eso, menos el cargo, vuelve a tu tarjeta; lo pagado en la tienda te lo devuelve la tienda. Antes de confirmar, la pantalla te dice cuánto va a cada lado. El artículo vuelve al estante. |
+| Cancelas mientras un pago se está cobrando | El plan se cancela igual. Ese pago no lleva cargo: si no se cobró, se suelta de tu tarjeta en unos minutos; si se cobró, vuelve completo. |
+| Ya pagaste todo el plan | No se cancela desde la app: pasa a recogerlo o habla con la tienda. |
 | Un pago se atrasa | Se marca atrasado y te avisamos. Te avisamos también 2 días antes de cada pago. |
 | La tienda ya no te lo puede dar (se dañó, se vendió) | Lo cancela ella y te vuelve **todo** lo que pagaste, sin cargo, aunque ya hubieras terminado de pagar: lo de la app a tu tarjeta, lo pagado en la tienda te lo da la tienda. |
 | 14 días de atraso | La tienda puede cancelar el plan con la misma regla de devolución. |
@@ -91,6 +93,8 @@ pay for it in parts, **with no interest**. They hand it to you when you finish p
 | The store does not reply within 4 hours | It expires and the down payment is released. |
 | You cancel before they confirm | The down payment is released. |
 | You cancel a live plan | You get back **what you paid minus the fee** (10 % of everything you paid, or whatever the agreement says). The fee comes out of what you paid in the app: that amount, minus the fee, goes back to your card; what you paid at the store is refunded by the store. Before you confirm, the screen shows how much goes each way. The item goes back on the shelf. |
+| You cancel while a payment is being charged | The plan is cancelled anyway. That payment has no fee: if it was not charged, it comes off your card in a few minutes; if it was charged, all of it goes back. |
+| You already paid the whole plan | It cannot be cancelled from the app: pick it up or talk to the store. |
 | A payment is late | It is marked late and we notify you. We also notify you 2 days before each payment. |
 | The store can no longer give it to you (damaged, sold) | The store cancels it and you get back **everything** you paid, with no fee, even if you had finished paying: what you paid in the app goes to your card, what you paid at the store comes from the store. |
 | 14 days late | The store can cancel the plan with the same refund rule. |

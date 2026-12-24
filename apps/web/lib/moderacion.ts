@@ -7,6 +7,7 @@ import { sinBloqueo, sinBloqueos } from "./comunidad";
 import { leerObjeto } from "./medios";
 import { revisarImagen } from "./moderacion-img";
 import { LIMITES, MAX_NOTA, REP, type Limite, type ReglaKey } from "./moderacion-comun";
+import { MOTIVO_AUTO_BI, motivoBi, sinPunto } from "./motivos-plantilla";
 import { SANCIONES, type Sancion } from "./sanciones";
 import { fechaEn, ZONA_CASA } from "./zona";
 import { avisarOculto } from "./apelaciones";
@@ -95,7 +96,7 @@ export async function efectoSancion(c: Q, userId: string): Promise<Efecto> {
 /* El mensaje de «no puedes … hasta …: motivo» (Publicar, el hilo y Mensajes dicen hasta cuándo y por qué). */
 export function noPuede(e: Efecto, que: { es: string; en: string }): { ok: false; msg: Bi } {
   if (e.kind === "susp14" || e.kind === "ban" || !e.kind) return no("Tu cuenta no puede hacer esto ahora.", "Your account can't do this right now.");
-  return no(`No puedes ${que.es} hasta el ${fecha(e.hasta, true, e.tz)}${e.motivo ? `: ${e.motivo}` : "."}`, `You can't ${que.en} until ${fecha(e.hasta, false, e.tz)}${e.motivo ? `: ${e.motivo}` : "."}`);
+  return no(`No puedes ${que.es} hasta el ${fecha(e.hasta, true, e.tz)}${e.motivo ? `: ${motivoBi(e.motivo).es}` : "."}`, `You can't ${que.en} until ${fecha(e.hasta, false, e.tz)}${e.motivo ? `: ${motivoBi(e.motivo).en}` : "."}`);
 }
 
 /* El aviso que ve quien tiene silencio o «bloquear publicación» (banner de Publicar y del hilo): qué no puede, hasta cuándo (zona de su ciudad), por qué y lo que SÍ puede
@@ -106,9 +107,9 @@ export function avisoSancion(e: Efecto): AvisoSancion | null {
   const m = e.kind === "mute7";
   const quees = m ? "publicar ni comentar" : "publicar", quen = m ? "post or comment" : "post";
   const hasta = e.hasta ? ` hasta el ${fecha(e.hasta, true, e.tz)}` : " por ahora", hastaEn = e.hasta ? ` until ${fecha(e.hasta, false, e.tz)}` : " for now";
-  const mot = e.motivo ? `: ${e.motivo}.` : ".";
+  const b = e.motivo ? motivoBi(e.motivo) : null, mot = b ? `: ${sinPunto(b.es)}.` : ".", motEn = b ? `: ${sinPunto(b.en)}.` : ".";
   const si = m ? ["Puedes leer, votar y reportar.", "You can read, vote and report."] : ["Puedes leer, comentar, votar, escribir mensajes y reportar.", "You can read, comment, vote, message and report."];
-  return { kind: e.kind, hasta: e.hasta, puedeComentar: e.comentar, es: `No puedes ${quees}${hasta}${mot} ${si[0]}`, en: `You can't ${quen}${hastaEn}${mot} ${si[1]}` };
+  return { kind: e.kind, hasta: e.hasta, puedeComentar: e.comentar, es: `No puedes ${quees}${hasta}${mot} ${si[0]}`, en: `You can't ${quen}${hastaEn}${motEn} ${si[1]}` };
 }
 
 /* ── Marcar: mod_flags (solo inserción) + el caso en su cola ── */
@@ -268,7 +269,7 @@ export async function reportar(viewer: string, que: QueReporto, id: string, moti
 }
 
 /* ── Auto-ocultar: personas y dispositivos distintos, nunca cuentas del mismo teléfono ── */
-export const MOTIVO_AUTO = "Varios vecinos la reportaron. Queda oculta mientras una persona de To'Latino la revisa.";
+export const MOTIVO_AUTO = MOTIVO_AUTO_BI.es;
 export async function autoOcultar(c: Q, kind: "com_post" | "com_comment", id: string): Promise<string | null> {
   const R = await reglasMod(c);
   if (!R.autohide.on) return null;

@@ -131,7 +131,7 @@ Arriba de Negocios hay tres vistas: **Lista**, **Posibles duplicados** y **Recla
 
 | Caso | Qué pasa |
 |---|---|
-| Quien lo pidió abre el caso | Ve «Lo pediste tú» y no puede aplicarlo. |
+| Quien lo pidió abre el caso | Ve «Lo pediste tú» y no puede aplicarlo. Si se equivocó, **Retirar mi pedido** (con motivo; también sale en el 360°) lo cierra y el botón vuelve a su 360°. |
 | El duplicado tiene pedidos, citas o reservas abiertas | No se aplica: hay que esperar a que terminen. |
 | El duplicado paga Pro | No se aplica: primero se cancela en su pestaña Dinero. |
 | Los dos tienen dueño distinto | No se pide ni se aplica: que uno reclame o transfiera antes. |
@@ -163,9 +163,16 @@ cuenta por Soporte sin pedirle capturas.
 - **Mirar no deja huella:** abrir una conversación no la marca leída para el dueño, abrir una solicitud de empleo o un pre-estimado no los marca vistos, y
   no se cobra ni se libera nada al mirar (eso lo hace el sistema solo, cada minuto). Las tarjetas guardadas y los términos que se muestran son los del
   dueño, no los de quien mira (las tarjetas no salen).
+- **Mensajes, sin el texto:** salen con quién es cada conversación, cuántos mensajes tiene y la fecha; tampoco sale el texto de lo que contestó El Compa. El equipo
+  lee una conversación solo con un caso abierto de esa conversación (Colas › Mensajes reportados), y cada lectura queda en la auditoría.
+- **Lo que escriben las personas, tampoco:** en pedidos, citas, reservas, solicitudes y ayudas ves qué es, en qué va y cuánto, sin sus notas, motivos, respuestas ni
+  fotos. Una ayuda se lee en Colas, con su caso.
+- **«Hay una nota para el negocio»:** si el cliente dejó una nota en el pedido, la cita, la reserva o la solicitud que abriste, arriba sale ese aviso, sin el texto.
+  **Leer con motivo** pide por qué la necesitas (10 letras o más); la lee quien trabaja las ayudas de esa ciudad y queda en la auditoría con tu nombre. Se tapa otra
+  vez al salir. La de salud, trámites, niños o fe no se abre desde aquí: solo la lee el negocio.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
-  Super Admin. Nombres y teléfonos de clientes salen como en Transacciones.
+  Super Admin. De los teléfonos de los clientes, solo los últimos 2 números.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
 
@@ -177,7 +184,8 @@ dirección se hace pública. El negocio no puede pasarse de casa a local por su 
 ## Operación (360°)
 La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con lo que le piden: en 90 días, cuántas operaciones tuvo, cuánto
 acepta de lo que le piden, en cuántos minutos responde (promedio) y cuántas se cancelaron o no se dieron; en 30 días, sus vistas, los
-contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o citas y la conversión; las vistas de los últimos 7 días; lo que
+contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o citas y la conversión (de cada 100 personas que vieron su
+ficha, cuántas pidieron después; con menos de 20 personas dice «Sin datos suficientes»); las vistas de los últimos 7 días; lo que
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
 Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Una cita terminada
 dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
@@ -194,6 +202,20 @@ calcula la base (no se guarda ni se edita). Dónde se ve:
   de «otro»), en qué estado estaba, si tenía DoorDash o repartidor propio, quién lo hizo y cuándo; cada una abre Transacciones. Solo la ve quien ve
   Transacciones.
 Cada cancelación queda también en la auditoría (`pedido.cancelar_aceptado`) y en el historial del pedido.
+
+## Precios que cambiaron diez veces o más (24 dic)
+**Negocios › Precios** enseña los servicios, platos y artículos de tus ciudades cuyo precio cambió **diez veces o más de una sola vez**, arriba o abajo, el más
+reciente primero, con el antes y el después. Suele ser un punto corrido ($12.75 por $127.50). **SIGUE ASÍ**: hoy tiene ese precio y se vende. **YA CAMBIÓ**: después
+lo cambiaron otra vez. **NO SE VENDE**: ese precio sigue, pero el artículo o el negocio no está visible. El número de la pestaña son los de los últimos 7 días.
+Tocar uno abre el **historial de su precio** (los últimos 50 cambios, también los chicos), con **Ver el servicio** y **Abrir el negocio**. Aquí solo se mira: el
+precio lo cambia el negocio. Se anota desde el 24 de diciembre de 2026; lo anterior no está. Un descuento en porcentaje no cuenta, ni pasar de $0 a un precio.
+
+**Muy por encima de lo suyo** (24 dic) es la otra lista de esa pestaña: lo que hoy se vende a **diez veces o más** del precio de en medio (la mediana) de lo demás de su
+menú, su tienda o sus servicios. Sirve para lo que se guardó mal antes de que se anotaran los cambios. Puede estar bien (una reparación grande): solo avisa y no cambia
+nada. No entran casas ni vehículos, extras, porcentajes ni lo que está a $0; lo que se cobra por pie² se compara aparte; y un negocio con menos de 5 precios no sale.
+Va negocio por negocio, así que una página puede venir corta y tener siguiente. Tocar uno dice por qué sale y enseña su historial.
+
+Al negocio, cuando escribe un cambio así, la app le pregunta antes de guardar: «Este precio cambia diez veces o más. ¿Es correcto?», con **Sí, guardar** o **Corregir**.
 
 ## Tu propio negocio (30 nov)
 Si eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya, su 360° sale con el candado arriba, en cada pestaña: «Este negocio es tuyo (…): desde aquí no cambias nada de él. Lo hace otra
@@ -383,7 +405,7 @@ At the top of Businesses there are three views: **List**, **Possible duplicates*
 
 | Case | What happens |
 |---|---|
-| The person who asked opens the case | They see «You requested it» and cannot apply it. |
+| The person who asked opens the case | They see «You requested it» and cannot apply it. If they got it wrong, **Withdraw my request** (with a reason; it's also on the 360°) closes it and the button returns to its 360°. |
 | The duplicate has open orders, bookings or reservations | It is not applied: wait until they finish. |
 | The duplicate pays for Pro | It is not applied: cancel it first in its Money tab. |
 | Both have different owners | It cannot be requested or applied: one claims or transfers first. |
@@ -416,9 +438,16 @@ what the owner reports through Support without asking for screenshots.
 - **Looking leaves no trace:** opening a conversation does not mark it read for the owner, opening a job application or a pre-estimate does not mark
   them seen, and nothing is charged or released by looking (the system does that on its own, every minute). Saved cards and terms shown belong to the
   owner, not to whoever is looking (cards are not shown).
+- **Messages, without the text:** you see who each conversation is with, how many messages it has and the date; the text of what El Compa replied does not show either.
+  The team only reads a conversation with an open case on it (Queues › Reported messages), and every read is logged.
+- **Nor what people write:** in orders, appointments, bookings, applications and help requests you see what it is, its status and the amount, without their notes,
+  reasons, answers or photos. A help request is read in Queues, with its case.
+- **“There’s a note for the business”:** if the customer left a note on the order, appointment, booking or request you opened, that notice shows at the top, without the
+  text. **Read with a reason** asks why you need it (10 letters or more); it can be read by whoever works help requests in that city, and it stays in the audit log with
+  your name. It is hidden again when you leave. Notes about health, legal matters, children or faith do not open from here: only the business reads them.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
-  church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. Client
-  names and phones show as they do in Transactions.
+  church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. For client
+  phones, only the last 2 digits show.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
 
@@ -431,7 +460,8 @@ Nobody changes it on their own business.
 ### Operations (360°)
 The **Operations** tab of the Business 360° shows how the business handles what people ask for: in 90 days, how many operations it had, how much
 of what is requested it accepts, in how many minutes it replies (average) and how many were cancelled or did not happen; in 30 days, its views,
-contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings and the conversion; views for the last 7 days; what people tap on its
+contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings and the conversion (of every 100 people who viewed
+its page, how many ordered afterward; with fewer than 20 people it says “Not enough data”); views for the last 7 days; what people tap on its
 page and, if it is Free, how many online orders or bookings it has left this month. Below, its operations from the last 90 days by type (Orders,
 Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. A finished booking
   shows its final total and, if the business marked it, how it was paid in person (“according to the business”): that is their note, not a To'Latino charge. Only people who can see Transactions see it
@@ -449,6 +479,20 @@ calculates the rate (it is never stored or edited). Where you see it:
   reason (or the «other» text), what state it was in, whether it had DoorDash or its own driver, who did it and when; each opens Transactions. Only
   those who see Transactions see it.
 Each cancellation also goes into the audit trail (`pedido.cancelar_aceptado`) and the order's history.
+
+### Prices that changed ten times or more (Dec 24)
+**Businesses › Prices** shows the services, dishes and items in your cities whose price changed **ten times or more at once**, up or down, latest first, with the
+before and after. It is usually a misplaced decimal ($12.75 for $127.50). **STILL SO**: it has that price today and it is on sale. **CHANGED SINCE**: the price was
+changed again later. **NOT ON SALE**: the price is still that one, but the item or the business is not visible. The number on the tab counts the last 7 days. Tapping
+one opens its **price history** (the last 50 changes, small ones too), with **See the service** and **Open the business**. View only: the business changes the price.
+It is recorded since December 24, 2026; nothing earlier is there. A percentage discount does not count, nor going from $0 to a price.
+
+**Far above their own** (Dec 24) is the other list on that tab: what sells today for **ten times or more** the middle price (the median) of the rest of its menu, store or
+services. It catches what was saved wrong before changes were recorded. It may be right (a big repair): it only warns and changes nothing. Homes and vehicles, extras,
+percentages and $0 items are left out; what is charged per square foot is compared separately; and a business with fewer than 5 prices does not show. It goes business by
+business, so a page can be short and still have a next one. Tapping one says why it is there and shows its history.
+
+When a business types such a change, the app asks before saving: «This price changes ten times or more. Is it right?», with **Yes, save** or **Fix it**.
 
 ### Your own business (Nov 30)
 If you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is, its 360° shows the lock at the top, on every tab: «This business is yours (…): you can't change anything on it from here.

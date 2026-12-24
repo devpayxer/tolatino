@@ -78,7 +78,8 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     const persona = async (nombre) => { const x = await br.newContext(TEL); await medios(x); const p = await x.newPage(), tel = telLibre(); await entrar(p, tel); let id = sql(`select id from users where phone = '+1${tel}'`);
       if (!id) id = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${tel}', now(), '${nombre}', 'Prueba', 'hzl', true) returning id`).split('\n')[0]; sql(`update users set first_name = '${nombre}' where id = '${id}'`); return { p, tel, id }; };
     const Ana = await persona('Ana'), c = Ana.p, pm = tarjeta(Ana.tel); CLI = Ana.id;
-    const PASO = idDe('citaResponder', 'acciones-citas'), CLIENTE = idDe('citaAccion', 'cita/[num]/acciones'), MANDAR = idDe('estimadoMandar', 'acciones-estimado'), DECIDIR = idDe('estimadoDecidir', 'cita/[num]/acciones');
+    const PASO = idDe('citaResponder', 'acciones-citas'), CLIENTE = idDe('citaAccion', 'cita/[num]/acciones'), MANDAR = idDe('estimadoMandar', 'acciones-estimado'), DECIDIR = idDe('estimadoDecidir', 'cita/[num]/acciones'), CXN = idDe('citaCancelar', 'acciones-citas');
+    const cxNeg = (n, num) => accion(n.p, CXN, [n.id, num, 'No se pudo hacer la visita']);
     const PEDIR = idDe('ayudaCitaPedir', 'ayuda/acciones'), RESPONDE = idDe('ayudaCitaResponder', 'ayuda/acciones'), NEG = idDe('citaAyudaResponder', 'acciones-citas'), SOP = idDe('decidirSop', 'acciones-colas');
     const H = await publicar(br, 'Hogar', 'Plomería', 'Plomeria AM'), A = await publicar(br, 'Auto', 'Mecánico general', 'Taller AM');
     for (const n of [H, A]) await n.p.goto(B + `/panel/${n.id}/hoy`);
@@ -135,9 +136,9 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     malo(await pide(viejo, 'igual'), /hasta 7 días/, 'a los 8 días ya no');
 
     console.log('4 · La cita no se dio');
-    const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h2, 'win', { amount: '20' }), 'pedir en camino'); bien(await contesta(H, h2, 'ok', '20'), 'aceptar'); bien(await paso(H, h2, 'nadie'), 'nadie');
-    ok(acuerdo(h2) === '2000|cancelled|-' && plata(h2) === '8900|0' && salio(h2) === '0|0', '«No había nadie»: lo acordado se cancela y no se devuelve nada');
-    const h3 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h3, 'win', { amount: '20' }), 'pedir'); bien(await contesta(H, h3, 'alt', '15'), 'proponer'); bien(await paso(H, h3, 'nadie'), 'nadie');
+    const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h2, 'win', { amount: '20' }), 'pedir en camino'); bien(await contesta(H, h2, 'ok', '20'), 'aceptar'); malo(await paso(H, h2, 'nadie'), /Ayuda sin resolver|Primero marca/, 'con su Ayuda abierta no vale «No había nadie»');
+    bien(await cxNeg(H, h2), 'cancelar'); ok(acuerdo(h2) === '2000|cancelled|-' && salio(h2) === '1|3000', 'el negocio la cancela: lo acordado se cancela y vuelve lo pagado, una vez');
+    const h3 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h3, 'win', { amount: '20' }), 'pedir'); bien(await contesta(H, h3, 'alt', '15'), 'proponer'); sql(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where number = '${h3}'`); // una de antes, que ya quedó así
     malo(await dice(h3, 'aceptar'), /no se dio/, 'la propuesta de antes ya no vale'); bien(await dice(h3, 'revisar'), 'revisar'); ok(ay(h3, 'status') === 'escalated' && salio(h3) === '0|0', 'pero la puede revisar To\'Latino');
 
     console.log('5 · El equipo');
@@ -198,8 +199,8 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     // Con el depósito retenido y sin cobrar, el equipo también puede darle la razón: se suelta y no se devuelve nada.
     const b5 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); sql(`update payments set status = 'held', held_cents = 1000 where operation_id = ${deOp(b5)} and kind = 'deposit'; insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) select stripe_payment_intent, 1000, 'acct_sim_${BAR}', 'requires_capture', 0, 'pm_sim_visa_4242' from payments where operation_id = ${deOp(b5)} and kind = 'deposit' on conflict (id) do update set status = 'requires_capture', captured_cents = 0`); bien(await pide(b5, 'noatendio'), 'pedir'); bien(await contesta(Z, b5, 'no'), 'no'); bien(await dice(b5, 'revisar'), 'revisar');
     bien(await accion(S, SOP, [cola(b5), 'Tienes razón, disculpa.', '10', uuid(), null]), 'equipo, retenido'); ok(estado(b5) === 'cancelled|-|no_atendio' && salio(b5) === '0|0' && sql(`select status from payments where operation_id = ${deOp(b5)} and kind = 'deposit'`) === 'released', 'el equipo le da la razón con el depósito retenido: cancelada y se suelta');
-    // La que se cortó entre la cancelación y el dinero la termina el barrido.
-    const b4 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); bien(await pide(b4, 'noatendio'), 'pedir'); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() - interval '5 minutes', cancel_reason = 'no_atendio' where number = '${b4}'`); await barrido('citasNoAtendidas'); await barrido('citasNoAtendidas');
+    // La que canceló la app anterior y se cortó antes del dinero: al abrirla (o en la pasada por hora de las citas) queda anotada y el barrido la devuelve.
+    const b4 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); bien(await pide(b4, 'noatendio'), 'pedir'); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() - interval '5 minutes', cancel_reason = 'no_atendio' where number = '${b4}'`); await c.request.get(B + `/cita/${b4}`); await barrido('citasNoAtendidas', 'deudas'); await barrido('citasNoAtendidas', 'deudas');
     ok(salio(b4) === '1|1000', 'si se cortó a la mitad, el barrido devuelve una vez');
   } finally {
     tope?.(); restaurar?.();

@@ -59,7 +59,7 @@ drop trigger if exists formas_por_lugar_candado on formas_por_lugar;
 create trigger formas_por_lugar_candado before insert or update on formas_por_lugar for each row execute function formas_por_lugar_candado();
 
 -- Los filtros de un negocio que nombran una forma (businesses.filter_values) no cambian al cerrarla: se enseñan sin ella. Solo pregunta la regla si trae alguno.
-create or replace function filtros_a_la_vista(p_business text, p_cat text, p_fv text[]) returns text[] language sql stable as $$
+create or replace function formas_a_la_vista(p_business text, p_cat text, p_fv text[]) returns text[] language sql stable as $$
   select case
     when p_cat = 'NEG-TIENDA' and p_fv && array['layaway'] and not forma_abierta('apartado_abonos', p_business) then array_remove(p_fv, 'layaway')
     when p_cat = 'NEG-SALUD' and p_fv && array['tele'] and not forma_abierta('cita_video', p_business) then array_remove(p_fv, 'tele')
@@ -68,7 +68,7 @@ create or replace function filtros_a_la_vista(p_business text, p_cat text, p_fv 
     else p_fv end
 $$;
 
-grant execute on function forma_abierta(text, text), forma_exigir(text, text), filtros_a_la_vista(text, text, text[]) to tolatino_app;
+grant execute on function forma_abierta(text, text), forma_exigir(text, text), formas_a_la_vista(text, text, text[]) to tolatino_app;
 
 select tolatino_privilegios();
 revoke delete, truncate on formas_por_lugar from tolatino_app;

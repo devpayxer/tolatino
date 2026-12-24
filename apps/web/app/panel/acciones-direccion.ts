@@ -4,12 +4,15 @@
    dirección y el punto, y lo anota en la auditoría. Lo que el Super Admin corrigió (geo_fixed_*) queda en el historial; gana lo más reciente.
    E (revisión, datos personales) · El taller de Auto o el oficio de Hogar que solo va a domicilio (works_from_home u operation = 'casa') no tiene local: su punto base es su casa.
    Aquí, como en el alta, se guarda SOLO el punto (address = null) y queda «desde casa» (works_from_home = true), así la ficha, el mapa, las millas, la cita
-   confirmada y el recibo nunca dan su casa (guardián puntoBaseNuncaExacto). */
+   confirmada y el recibo nunca dan su casa (guardián puntoBaseNuncaExacto). BEL-4 · También la persona de Belleza que solo va a domicilio.
+   Hasta dónde llega (service_radius_mi) la de Belleza que va a domicilio se pone aquí también (radioGuardar). */
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { PIN_MAX_M, puntoFinal } from "@/lib/direcciones";
 import { accesoPanel } from "@/lib/panel";
+import { recalcularFiltros } from "@/lib/oficios";
 import { direccionNegocio, type DirNegocio } from "@/lib/direccion-negocio";
+import { RADIOS_MI } from "@/lib/radio-comun";
 
 type Bi = { es: string; en: string };
 export type { DirNegocio };
@@ -32,10 +35,11 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
   if (!/^\d{5}$/.test(zip)) return no("El código postal tiene 5 números.", "ZIP has 5 digits.");
   const pin = Array.isArray(x?.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
   return tx(async (c) => {
-    const b = (await c.query<{ address: string | null; estado: string | null; deCiudad: string; lat: number | null; lng: number | null; city_id: string; casa: boolean }>(
-      `select address, state as estado, (select c.state from cities c where c.id = city_id) as "deCiudad", st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa')) as casa
+    const b = (await c.query<{ address: string | null; estado: string | null; deCiudad: string; lat: number | null; lng: number | null; city_id: string; casa: boolean; bell: boolean }>(
+      `select address, state as estado, (select c.state from cities c where c.id = city_id) as "deCiudad", st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa')) as casa, (category_id = 'NEG-BELL' and operation = 'casa') as bell
          from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
+    b.casa ||= b.bell;
     const u = await puntoFinal(c, calle, zip, pin);
     if (u.error) return no(`El pin quedó muy lejos de esa dirección. Ponlo en la puerta (hasta ${PIN_MAX_M} m).`, `The pin is too far from that address. Put it at the door (within ${PIN_MAX_M} m).`);
     if (u.lat == null || u.lng == null) return no("No encontramos esa dirección en el mapa. Revisa la calle, el número y el código postal.", "We could not find that address on the map. Check the street, number and ZIP code.");
@@ -50,6 +54,26 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
     await c.query(`update businesses set state = $2::text where id = $1`, [negocio, estado]);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.direccion', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
       [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, estado: b.estado, lat: b.lat, lng: b.lng }), JSON.stringify({ address, estado, lat: u.lat, lng: u.lng, calidad: u.calidad })]);
+    await recalcularFiltros(c, negocio); // con su punto, un taller que va a domicilio sale con esa etiqueta
+    return { ok: true } as const;
+  });
+}
+
+/* BEL-4 · Hasta dónde llega quien va a domicilio en Belleza. Sin esto no recibe reservas a domicilio en línea (lib/citas.ts enviarCita): el radio de fábrica no vale. */
+export async function radioGuardar(negocio: string, millas: number): Promise<ResDirNeg> {
+  if (!(await mismoOrigen())) return no("No se pudo guardar.", "Could not save.");
+  const acc = await accesoPanel(negocio, "page");
+  if (!acc) return no("No tienes acceso a esta parte del panel.", "You do not have access to this part of the dashboard.");
+  const mi = Number(millas);
+  if (!RADIOS_MI.includes(mi)) return no("Elige hasta cuántas millas llegas.", "Choose how many miles you go.");
+  return tx(async (c) => {
+    const b = (await c.query<{ mi: number | null; city_id: string }>(
+      `select service_radius_mi as mi, city_id from businesses where id = $1 and category_id = 'NEG-BELL' and operation in ('casa', 'ambos') for update`, [negocio])).rows[0];
+    if (!b) return no("Esto es para quien va a domicilio.", "This is for businesses that go to the client.");
+    if (b.mi === mi) return { ok: true } as const;
+    await c.query(`update businesses set service_radius_mi = $2, updated_at = now() where id = $1`, [negocio, mi]);
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.radio', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
+      [acc.yo.id, negocio, b.city_id, JSON.stringify({ millas: b.mi }), JSON.stringify({ millas: mi })]);
     return { ok: true } as const;
   });
 }

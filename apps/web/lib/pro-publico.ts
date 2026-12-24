@@ -1,4 +1,5 @@
 import "server-only";
+import { alguienRecibe } from "./recibe-citas";
 import { db } from "./db";
 import { formaAbierta } from "./formas-lugar";
 import { tomanSP } from "./citas-salud";
@@ -17,6 +18,8 @@ export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPro[]; gente: ProfPro[]; h: HerrPro;
   lic: { titulo: Bi; puede: Bi } | null; licRev: boolean; cant: Bi | null; langs: string[]; booking: boolean; video: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
+  /* Nadie recibe citas (lib/recibe-citas.ts): no se ofrece reservar, se ofrece llamar. */
+  sinNadie: boolean;
 };
 
 export async function proPublico(negocio: string): Promise<ProPublico | null> {
@@ -48,14 +51,14 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
   if (!H || H.rubro !== "pro" || !I.rows.length) return null;
   // PR-2a · Se ofrece pedir solo lo que alguien puede tomar, con la regla del motor (quienToma); lo demás dice «Llama».
   const servicios = I.rows.map((s) => ({ ...s, toma: s.k === "walk" || !toman ? [] : toman(s.who) })), hay = new Set(servicios.flatMap((s) => s.toma));
-  const usados = new Set(I.rows.map((s) => s.sec));
+  const usados = new Set(I.rows.map((s) => s.sec)), recibe = await alguienRecibe(db(), negocio);
   const cant = Array.isArray(b.attrs?.cant) ? { es: String((b.attrs.cant as string[])[0] ?? ""), en: String((b.attrs.cant as string[])[1] ?? (b.attrs.cant as string[])[0] ?? "") } : null;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios, gente: G.rows.filter((p) => (p.lic || !H.legal) && (!hay.size || hay.has(p.id))), h: H,
     lic: L.rows[0] ?? null, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
     // 4l: la consulta se pide en línea (/n/{id}/tramite) cuando la oficina toma citas y alguien puede tomar algo.
-    booking: hay.size > 0, licRev: (R.rowCount ?? 0) > 0, auto: b.auto,
+    booking: hay.size > 0 && recibe, sinNadie: !recibe, licRev: (R.rowCount ?? 0) > 0, auto: b.auto,
     video: !I.rows.some((s) => s.rem) || (await formaAbierta("cita_video", negocio)), // DI (0787) · «Por video», solo donde está abierto
   };
 }

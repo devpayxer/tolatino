@@ -45,7 +45,7 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   R("evt-liquidacion.ts", /\(\$3::boolean or evt_liq_de_hoy\(d\.id\)\)/, "el dueño nuevo ve lo liquidado al anterior");
   R("cobros.ts", /p\.transfer_group is null and not cuenta_de_dueno_anterior\(\$1, p\.cuenta_cobro\) order by p\.id desc limit 30/, "el dueño nuevo ve los cobros que le llegan al anterior");
   if ((lee(`${L}cobros.ts`).match(/not cuenta_de_dueno_anterior\(\$1, /g) ?? []).length !== 5) falla(G, `${L}cobros.ts`, 0, "la semana de Cobros mezcla el dinero de dos dueños");
-  R("pagos/pasarela.ts", /!\(await soltarOtraCuenta\(x\.idem, x\.destino, x\.usuario\.id\)\)\) return .{0,90}const v = await this\.verificacionPrevia/, "una verificación del banco para la cuenta anterior paga un pedido del dueño nuevo");
+  R("pagos/pasarela.ts", /!\(await soltarOtraCuenta\(x\.idem, x\.destino, x\.usuario\.id\)\)\) return .{0,90}(?:if \(x\.usuario && !x\.fuera && !\(await soltarOtrasDelPago\(x, x\.usuario\.id\)\)\) return .{0,90})?const v = await this\.verificacionPrevia/, "una verificación del banco para la cuenta anterior paga un pedido del dueño nuevo");
   R("rentas.ts", /payment_method, cuenta_cobro\) values .{0,700}a\.pm, a\.destino\]\);/, "el depósito de una renta se anota en una cuenta que no lo recibió");
   pide(C, c, /if \(k\.anterior && k\.dueno !== a\.yo\.id\) return no\(/, "quien manejaba Cobros con el dueño anterior puede poner su propia cuenta");
   // 1147 · Lo que la mirada corta encontró: el archivo del negocio, DoorDash y los viajes también separan el dinero por dueño.

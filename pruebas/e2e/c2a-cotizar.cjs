@@ -45,7 +45,7 @@ const UUID = () => require('crypto').randomUUID();
   const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} });
   // La casa de una solicitud de Hogar: la regla real (direccionCita y millasCasa).
   const LAR = cargar('apps/web/lib/lugar-auto.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './direcciones': {}, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
-  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './urgencia-ronda': cargar('apps/web/lib/urgencia-ronda.ts', { './config': CFG }), './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './solicitudes-comun': comun,
@@ -53,7 +53,7 @@ const UUID = () => require('crypto').randomUUID();
     './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: LAR.direccionCita, millasCasa: LAR.millasCasa },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
-  const ADM = cargar('apps/web/lib/admin-cotizaciones.ts', { './acceso-db': { qAcceso: (_a, t, p) => q(t, p) } });
+  const ADM = cargar('apps/web/lib/admin-cotizaciones.ts', { './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p) } });
   const pon = (k, v) => q(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, v]);
   const quita = (k) => q(`delete from platform_config where key = $1`, [k]);
   try {
@@ -283,7 +283,9 @@ const UUID = () => require('crypto').randomUUID();
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and b.city_id = o.city_id and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && o.subs))
       order by (b.id = $1) desc, ok desc, b.name limit 12`;
     const hAntes = (await q(ANTES, [hog.b, hog.i, cris.id])).rows, hAhora = await S.candidatosPq(cris.id, hog.b, hog.i);
-    ok(hAhora.length > 0 && JSON.stringify(hAhora) === JSON.stringify(hAntes), `candidatos de Hogar como antes (${hAhora.length})`);
+    // Los mismos negocios con los mismos datos (la foto: su logo o, sin logo, su primera foto, desde H-2). El orden (del más cerca al más lejos) es la regla de H-2 y la prueba hogar-hasta-3.
+    const porId = (l) => JSON.stringify(l.map(({ foto: _f, ...x }) => x).sort((a, b) => (a.id < b.id ? -1 : 1)));
+    ok(hAhora.length > 0 && porId(hAhora) === porId(hAntes), `candidatos de Hogar como antes (${hAhora.length})`);
     const rh = await S.pedirPq(cris.id, { negocio: hog.b, svc: hog.i, negocios: [hog.b], areas: ['cocina'], nota: 'Remodelar el gabinete de la cocina.', fotos: [await foto(cris.id)], clave: UUID() });
     const fh = rh.ok ? await v1(`select rubro, category_id as cat, home_id is not null as casa, form->'casa'->>'dir' as dir, form->>'k' as k from service_requests where number = $1`, [rh.numero]) : null;
     ok(rh.ok && fh.rubro === 'hogar' && fh.cat === 'NEG-HOGAR' && fh.casa && /Calle Hogar/.test(fh.dir) && fh.k === 'pres', `presupuesto de Hogar como antes (${rh.ok ? rh.numero : rh.msg.es})`);

@@ -2,8 +2,9 @@ import "server-only";
 import { filaPublica } from "./salud-fila";
 import type { FilaPublica } from "./salud-fila-comun";
 import { tipoSalud, type TipoSalud } from "./salud-tipo";
+import { alguienRecibe } from "./recibe-citas";
 import { db } from "./db";
-import { CONTROL_OK, SERVICIO_VIVO } from "./visible-publico";
+import { CONTROL_OK, SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { misSeguros, type Seguro } from "./mis-seguros";
 import { traeValido, type CatSeguro, type Clinica, fasesDe, type Fase } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
@@ -22,12 +23,14 @@ export type SaludPublico = {
   clinica: Clinica; h: Omit<HerrSalud, "cat">; espera: { min: number; hace: number } | null; fila: FilaPublica | null; tags: string[];
   cat: CatSeguro[]; segs: Seguro[]; sesion: boolean; can: boolean; booking: boolean; paciente: boolean; debeLlamar: boolean; auto: boolean; // paciente · debeLlamar: su historia con ESTE consultorio (lib/salud-faltas.ts) · auto: confirma al instante (no hay plazo que decir)
   tipo: TipoSalud; // DO-2 · consultorio, farmacia, laboratorio, equipo o veterinario
+  /* Nadie recibe citas (lib/recibe-citas.ts): no se ofrece reservar, se ofrece llamar. */
+  sinNadie: boolean;
 };
 
 export async function saludPublico(negocio: string, userId: string | null): Promise<SaludPublico | null> {
   const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[]; subs: string[] | null; cat: string; auto: boolean }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.subcategory_ids as subs, b.category_id as cat, coalesce((select p.auto_approve from booking_policies p where p.business_id = b.id), false) as auto
+            b.modules_on as mods, b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.subcategory_ids as subs, b.category_id as cat, coalesce((select p.auto_approve from booking_policies p where p.business_id = b.id), false) as auto
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-SALUD") return null;
   const off = b.off ?? {};
@@ -54,6 +57,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   if (!H || H.rubro !== "salud" || !I.rows.length) return null;
   const { cat: cat0, ...h } = H;
   const planes = (await db().query<{ key: string; plans: CatSeguro["plans"] }>(`select key, plans from insurers where state = $2 and key = any($1)`, [cat0.map((x) => x.key), h.st])).rows;
+  const hay = await alguienRecibe(db(), negocio);
   const cat: CatSeguro[] = cat0.map((x) => ({ ...x, plans: planes.find((p) => p.key === x.key)?.plans ?? [] }));
   const w = C.rows[0];
   // La espera sin cita solo se muestra si la actualizaron hace menos de 3 horas (si no, no se inventa).
@@ -61,14 +65,14 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const tipo = tipoSalud(b.subs);
   const usados = new Set(I.rows.map((s) => s.sec));
   // DO-3 · «Solo mis pacientes»: quien ya fue sí pide su cita aquí (sin cuenta abierta no se sabe: se comprueba al entrar). Quien no llegó varias veces, llama.
-  const enLinea = (b.mods ?? []).includes("citas") && !off.citas && (h.nuevos || !userId || hist.paciente) && !hist.debeLlamar;
+  const enLinea = hay && (b.mods ?? []).includes("citas") && !off.citas && (h.nuevos || !userId || hist.paciente) && !hist.debeLlamar;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, fases: fasesDe(s.fases, s.cents, s.k, s.esc, s.gratis || (tipo !== "mascota" && !h.sin)), seg: tipo === "mascota" ? [] : s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
     clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, fila: h.walk ? await filaPublica(negocio, userId, h.fila) : null, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: enLinea, paciente: hist.paciente, debeLlamar: hist.debeLlamar,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
-    booking: enLinea, auto: b.auto,
+    booking: enLinea, sinNadie: !hay, auto: b.auto,
   };
 }
 

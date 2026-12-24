@@ -28,7 +28,7 @@ const casos = [
   // … el Inicio deja de decir «el dinero no cuadra»
   ['conciliacionDiaria', HO, 'EL DINERO NO CUADRA', 'DIFERENCIAS'],
   // tresDSecure: la pasarela deja de reusar la verificación (cobraría otra vez), o el simulador da por retenido un «requires_action»
-  ['tresDSecure', PA, '    const v = await this.verificacionPrevia(x.idem, !!x.usuario);\n    if (v && "r" in v) return v.r;\n    const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);', '    const I = await empezarIntento(x, x.idem, mirarIntento);'],
+  ['tresDSecure', PA, '    const v = await this.verificacionPrevia(x.idem, !!x.usuario, x.centavos);\n    if (v && "r" in v) return v.r;\n    const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);', '    const I = await empezarIntento(x, x.idem, mirarIntento);'],
   ['tresDSecure', PA, '      if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido"', '      if (ya) return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido"'],
   // … el pedido vuelve a soltar el cobro y pedir otra tarjeta, o la pantalla deja de abrir la hoja
   ['tresDSecure', PE, 'const v = (await import("./pagos/verificacion")).pideVerificar(ret);', 'const v = null as null | { verificar: never };'],
@@ -87,8 +87,8 @@ const casos = [
   ['pagoAlBancoMartes', WH, '    case "payout.paid":\n', ''],
   ['pagoAlBancoMartes', M, `    false, '{"es":"Fijo los martes por decisión del fundador.","en":"Fixed on Tuesdays by founder decision."}', null, 950),`, `    true, null, null, 950),`],
   // devolverRepartido: una sola llave para todas las partes; Transacciones vuelve a devolver de un solo cobro
-  ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, conservar: x.conservar, delCierre: x.delCierre },', 'idem: x.idem, conservar: x.conservar, delCierre: x.delCierre },'], // 9dd-2: la llamada a devolverPago lleva «conservar»
-  ['devolverRepartido', TX, 'const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },', 'const r = await devolverUna({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },'],
+  ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, ...(x.visto', 'idem: x.idem, ...(x.visto'], // 9dd-2: la llamada a devolverPago lleva «conservar»
+  ['devolverRepartido', TX, 'const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },', 'const r = await devolverUna({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },'],
   // contratoCubreLaPasarela (ampliado): el contrato vuelve a correr sin el doble de la base, o deja de probar la huella
   ['contratoCubreLaPasarela', CS, 'const clientes = new Map<string, string | null>();', 'const otros = new Map<string, string | null>();'],
   ['contratoCubreLaPasarela', CP, "const hu = await pasarela.huella('pm_card_visa_123');", "const hu = null;"],

@@ -18,6 +18,7 @@ import type { PlantillaAdmin } from "@/lib/admin-catalogo";
 import type { FilaAutoSub } from "@/lib/admin-analitica";
 import { ASK_ETIQ, DONDE_ETIQ, KIND_ETIQ, MARCA_ETIQ, PERMISO_ETIQ, type Control } from "@/lib/catalogo-sub-comun";
 import { PQ_ETIQ, ESP, TIPO_ETIQ } from "@/lib/catalogo-auto-comun";
+import { unidadL } from "@/lib/oficios-texto";
 import { VERBO_SUB } from "./catalogo-verbos";
 import { leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
@@ -25,6 +26,8 @@ import { leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun
 const A = UI as unknown as Record<"AuditLog" | "AdminNote", ComponentType<any>>;
 type Bi = { es: string; en: string };
 type EF = (es: string, en: string) => string;
+/* Por medida, también su unidad («Por área · por cuadro»): la que lee el cliente. */
+const uniDe = (t: PlantillaAdmin, es: boolean) => (t.k === "area" && typeof t.a.u === "string" ? (unidadL(es) as Record<string, string>)[t.a.u] : undefined);
 export type SubExp = {
   id: string; cat: string; catEs: string; catEn: string; es: string; en: string; status: string; rubro: string | null; kinds: string[];
   /* CA-2b · la experiencia de la categoría (categories.catalog_on), sus familias (catalog_families) y lo que acepta en ask y biz_fields (lib/catalogo-kinds.ts). */
@@ -231,7 +234,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           ...(encender ? [{ type: "acts", items: [{ l: E2("Cambiar el control", "Change the control"), v: "secondary", icon: "lock", onClick: () => setEd(ctlDe(t)) }] } as Bloque] : []),
           { type: "kv", cols: desk ? 2 : 1, items: [
             { k: E2("QUÉ ES", "WHAT IT IS"), v: L(t.desc) || "—" }, { k: E2("SECCIÓN", "SECTION"), v: t.seccion ? L(t.seccion) : "—" },
-            { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? kn(t.k) : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
+            { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: t.mod === "svc" ? `${kn(t.k)}${uniDe(t, !en) ? ` · ${E2("por", "per")} ${uniDe(t, !en)}` : ""}` : MODL(E2)[t.mod] }, { k: E2("DURACIÓN", "DURATION"), v: t.dur ? `${t.dur} min` : "—" },
             ...(t.k === "plan" ? [{ k: E2("CADA CUÁNTO", "HOW OFTEN"), v: cadaL(t.cada, E2) }] : []),
             { k: E2("LO BUSCAN COMO", "PEOPLE SEARCH IT AS"), v: t.alias.join(" · ") || "—" }, { k: E2("MARCAS", "MARKS"), v: t.marcas.map((m) => marcaL(m, en)).join(" · ") || "—" }, ...(t.edad ? [{ k: E2("EDAD MÍNIMA", "MINIMUM AGE"), v: E2(`${t.edad} años`, `${t.edad} years`) }] : [])] },
           ...(t.aviso ? [{ type: "note", tone: "info", icon: "warning", t: `${E2("Aviso para el cliente", "Notice for the customer")}: ${L(t.aviso)}` } as Bloque] : []),

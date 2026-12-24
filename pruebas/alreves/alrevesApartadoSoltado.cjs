@@ -31,7 +31,7 @@ const casos = [ // [archivo, texto, defecto, lo que debe decir]
   [L, 'if (vivo !== "active" && vivo !== "late") return no(', 'if (vivo === "paid") return no(', 'con el candado puesto'],
   [L, 'if (x.kind === "balance" && x.lst === "cancelled") await soltarCuotas(x.op);', '', 'un plan cancelado no cobra'],
   [L, '  await soltarCuotas(opId);\n', '', 'un plan cancelado no cobra'],
-  [L, ' && x.ost !== "change_proposed"', '', 'D4'],
+  [L, '["cancelled", "declined", "expired"].includes(x.ost)', 'x.ost !== "pending"', 'D4'],
 ];
 let bien = 0, total = 0;
 const correr = (dice) => {

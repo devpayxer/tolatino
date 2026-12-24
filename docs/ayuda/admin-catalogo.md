@@ -51,7 +51,8 @@ _Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo 
     - **Staff apagado:** su página deja de presentar al equipo (la pestaña, el riel de personas, «Ver equipo» y «Quién está detrás»). **Reservar un servicio
       no cambia**: elegir con quién sigue siendo de Citas (la política «elegir con quién» del negocio) y la hora sale igual.
     - Negocios 360° también pausa **Cotizaciones** (en Lo que vende, de Auto, Hogar, Transporte y Fiestas) y **Staff** (en Equipo) para **un solo negocio**.
-  - **Límites Free y Pro:** ítems que se ven y se piden con Free (Menú, Servicios, Tienda), pedidos o citas en línea al mes
+  - **Límites Free y Pro:** ítems a la vista con Free (en Servicios y Mercados, el resto sale con «Ver todos», y todos los servicios se reservan; en el Menú, solo esos
+    se ven y se piden), pedidos o citas en línea al mes
     con Free, fotos de la galería con Free y con Pro, y personas del equipo con Free. **Solo un Admin** los cambia (con
     motivo); son los mismos valores de Sistema › Configuración › Negocios. La página del negocio, los pedidos, el panel y
     «Publica tu negocio» los usan al momento.
@@ -136,7 +137,8 @@ cada negocio cambia el suyo en su panel.
     - **Staff off:** its page stops presenting the team (the tab, the people rail, «See team» and «Who is behind it»). **Booking a service does not change**:
       choosing who with stays part of Bookings (the business's «choose who with» policy) and the time comes out the same.
     - Business 360° also pauses **Quotes** (under What it sells, for Auto, Home, Transport and Parties) and **Staff** (under Team) for **a single business**.
-  - **Free and Pro limits:** items shown and ordered on Free (Menu, Services, Shop), online orders or bookings a month on Free, gallery photos on Free and
+  - **Free and Pro limits:** items in view on Free (in Services and Markets the rest open with “See all”, and every service can be booked; in the Menu, only
+    those show and can be ordered), online orders or bookings a month on Free, gallery photos on Free and
     on Pro, and team members on Free. **Only an Admin** changes them (with a reason); they are the same values as System › Settings › Businesses. The
     business page, orders, the panel and «List your business» use them right away.
 

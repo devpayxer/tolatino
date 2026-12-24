@@ -1,4 +1,5 @@
 import "server-only";
+import { fueraDeTope } from "./dinero-comun";
 import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { valor } from "./config";
 import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
@@ -86,7 +87,9 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
   }
   // En una tienda nada se da con «donativo sugerido» (D1).
   if (familia === "tienda" && forma !== "gratis") return { ok: false, es: "En tu tienda el precio es el de la caja.", en: "In your store the price is the register price." };
-  if (!Number.isFinite(cents) || cents < 0 || cents % 100 || cents > 5000000) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
+  const tope = fueraDeTope({ es: "El precio", en: "The price" }, cents, 5000000);
+  if (tope) return { ok: false, ...tope };
+  if (cents % 100) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
   const inc = lista(x.inc, 8, 60), no = lista(x.no, 6, 120), dur = bi(x.dur, 40);
   if (inc.length) a.inc = inc;
   if (no.length) a.no = no;

@@ -6,12 +6,16 @@ import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { semanaValida } from "@/lib/panel-reglas";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
+import type { ListaFuera } from "@/lib/cierre-txt";
+import { empezarSalida, terminarSalidas } from "@/lib/equipo-salida";
+import { mirando } from "./mirando";
 
 /* Tu página · Equipo (dash2-stf.js): invitar por SMS, reenviar, cancelar, aceptar a quien pide unirse, lo que pone el
    negocio de cada persona, si sale en la página y quitar del equipo. Nada se borra: estados ('removed' + motivo).
    Solo sale quien aceptó; la foto, la bio y los idiomas los pone cada persona (el dueño, los suyos). */
 type Bi = { es: string; en: string };
 export type ResEq = { ok: true; sms?: boolean } | { ok: false; mensaje: Bi };
+type ConDentro = ResEq & { dentro?: ListaFuera };
 const no = (es: string, en: string): ResEq => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -116,35 +120,31 @@ export async function equipoResponder(id: string, mid: string, aceptar: boolean)
   return { ok: true };
 }
 
-export async function equipoMostrar(id: string, mid: string, show: boolean): Promise<ResEq> {
+export async function equipoMostrar(id: string, mid: string, show: boolean): Promise<ConDentro> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "active" || m.kind === "owner") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
-  await tx(async (c) => {
+  // Quien no sale en la página no recibe citas nuevas: las que ya tenía se deciden.
+  return (await mirando(a, async (c) => {
     await c.query(`update business_members set show_on_page = $2, updated_at = now() where id = $1`, [m.id, !!show]);
     await auditar(c, a, show ? "panel.equipo_mostrar" : "panel.equipo_ocultar", m.id, null);
-  });
-  return { ok: true };
+  })).res;
 }
 
-export async function equipoQuitar(id: string, mid: string): Promise<ResEq> {
+/* Quitar, en dos tiempos (belleza-cierre.md, regla 5): al tocar, deja de recibir citas y pierde su acceso; la baja completa llega cuando no le queda ninguna cita por delante (lib/equipo-salida.ts):
+   en el momento si no tenía, o al decidir la última. */
+export async function equipoQuitar(id: string, mid: string): Promise<ConDentro> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "active" || m.kind === "owner") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
-  await tx(async (c) => {
-    await c.query(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), show_on_page = false, panel_access = '{}', updated_at = now() where id = $1`, [m.id]);
-    // Su licencia se va con la persona (nada se borra: queda retirada) y los filtros dejan de contarla.
-    await c.query(`update licenses set status = 'withdrawn', updated_at = now() where member_id = $1 and status <> 'withdrawn'`, [m.id]);
-    await c.query(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'La persona salió del equipo', decided_at = now() where queue = 'lic' and status = 'open' and subject_id in (select id::text from licenses where member_id = $1)`, [m.id]);
-    await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
-    await recalcularFiltrosSP(c, a.negocio.id);
+  const g = await mirando(a, async (c) => {
+    await empezarSalida(c, m.id, a.yo.id);
     await auditar(c, a, "panel.equipo_quitar", m.id, null);
   });
-  // 9n-2 · La persona quitada se entera (si ya tiene cuenta): L1741.
-  await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(m.id, "equipo_quitado");
-  return { ok: true };
+  await terminarSalidas(a.negocio.id);
+  return g.res;
 }
 
 class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: deshace todo lo del pedido
@@ -152,7 +152,7 @@ class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: desha
    palabras y sus idiomas. Lo de cada persona solo lo cambia esa persona. */
 export async function equipoGuardar(id: string, mid: string, x: {
   role: [string, string]; y: number | null; sp: [string, string][]; same: boolean; wk: unknown; photo?: string | null; bio?: [string, string]; langs?: string[];
-}): Promise<ResEq> {
+}): Promise<ConDentro> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
@@ -167,7 +167,8 @@ export async function equipoGuardar(id: string, mid: string, x: {
   const propio = m.kind === "owner" && m.user_id === a.yo.id;
   const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [role.es, ...sp.map((s) => s.es), ...(propio ? [limpioArea(x?.bio?.[0], 280)] : [])], en: [role.en, ...sp.map((s) => s.en), ...(propio ? [limpioArea(x?.bio?.[1], 280)] : [])], donde: "Tu equipo", actor: a.yo.id }); // Br-2
   if (vj) return no(vj.es, vj.en);
-  try { await tx(async (c) => {
+  // Su horario propio puede dejar citas suyas fuera: pasa por la misma puerta que los demás (CIT-3).
+  try { const g = await mirando(a, async (c) => {
     await c.query(
       `update business_members set role = $2::jsonb, since_year = $3, specialties = $4::jsonb, same_as_business_hours = $5, weekly_schedule = $6::jsonb, updated_at = now() where id = $1`,
       [m.id, JSON.stringify(role), y, JSON.stringify(sp), same, same ? null : JSON.stringify(x.wk)]);
@@ -190,6 +191,6 @@ export async function equipoGuardar(id: string, mid: string, x: {
     }
     await recalcularFiltrosSP(c, a.negocio.id); // sus idiomas cuentan para «El médico habla español»
     await auditar(c, a, "panel.equipo_guardar", m.id, { role, y, sp, same });
-  }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
+  }); return g.res; } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
   return { ok: true };
 }

@@ -1,8 +1,10 @@
 import "server-only";
 import { DE_SU_APARATO_SQL } from "./voto-aparato";
+import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA } from "./visible-publico";
 import type { PoolClient } from "pg";
 import { CARA_NEG, FOTO_CUENTA } from "./foto-se-ve";
 import { db, tx } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
 import { cfgSql, valor } from "./config";
@@ -90,7 +92,7 @@ export const JOINS = `
   left join city_official_accounts oa on p.author_kind = 'official' and oa.city_id = p.city_id
   left join businesses b on b.id = p.business_id
   left join business_stats_cache bs on bs.business_id = b.id
-  left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]`;
+  left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]`;
 export type Fila = {
   id: string; kind: Pub["kind"]; topic: string | null; body: string; lang: Pub["lang"]; author_kind: string; autor: string | null; city_id: string; status: Pub["estado"]; hidden_reason: string | null;
   at: string; editada: boolean; editar_hasta: string; editable: boolean; fijada: boolean; salud: boolean; resuelta: boolean; cerrados: boolean;
@@ -246,12 +248,12 @@ export async function negociosParaRecomendar(ciudad: string, q: string) {
   const palabras = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5) ?? [];
   if (!palabras.length) return [];
   const r = await db().query<{ id: string; name: string; sub: Bi | null; subs: Bi[]; foto: string | null; ver: boolean }>(
-    `select b.id, b.name, sc.name as sub, coalesce((select array_agg(s.name order by s.sort) from subcategorias_vivas s where s.id = any(b.subcategory_ids)), '{}') as subs,
+    `select b.id, b.name, sc.name as sub, coalesce((select array_agg(s.name order by s.sort) from subcategorias_vivas s where s.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as foto,
             coalesce(bs.verified, false) as ver
-       from businesses b left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]
-      where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2)
-      order by ts_rank(b.search_doc, to_tsquery('simple', $2)) desc, b.name limit 8`, [ciudad, palabras.map((p) => `${p}:*`).join(" & ")]);
+       from businesses b left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]
+      where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2) and ${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', $2)
+      order by ts_rank(${DOC_A_LA_VISTA("b")}, to_tsquery('simple', $2)) desc, b.name limit 8`, [ciudad, palabras.map((p) => `${p}:*`).join(" & ")]);
   return r.rows.map((x) => ({ id: x.id, nombre: x.name, meta: x.sub ?? { es: "", en: "" }, subs: x.subs.slice(0, 4), foto: x.foto, verificado: x.ver }));
 }
 export type NegocioRec = Awaited<ReturnType<typeof negociosParaRecomendar>>[number];
@@ -289,6 +291,7 @@ async function ponerFotos(c: PoolClient, userId: string, post: string, fotos: st
 }
 
 export type Entrada = Borrador;
+const UUID_FOTO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* AO 5b · `extra.fuente`: el enlace a la fuente de una nota de una voz de la casa (solo lo pasa lib/compa/noticias.ts; la acción de los vecinos nunca,
    y la base lo rechaza si quien publica no es una voz: com_posts_fuente_anfitrion). */
 export async function publicar(userId: string, ciudad: string, p: Entrada, extra: { fuente?: { url: string; medio: string } } = {}): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
@@ -305,6 +308,14 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     // 5d · La sanción viva decide (silencio o «bloquear publicación»: hasta cuándo y por qué).
     const e = await efectoSancion(c, userId);
     if (!e.publicar) return noPuede(e, { es: "publicar", en: "post" });
+    // Seguridad · S-65
+    await unoPorUno(c, "publicar", userId);
+    const igual = (await c.query<{ id: string }>(
+      `select p.id::text from com_posts p where p.author_user_id = $1::uuid and p.created_at > now() - interval '10 minutes' and p.city_id = $2 and p.kind = $3 and p.body = $4 and p.status in ('visible', 'hidden') and p.business_id is not distinct from $5::text
+          and p.poll_options is not distinct from $6::text[] and coalesce((select array_agg(m.id order by m.id) from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status in ('visible', 'review')), '{}') = coalesce((select array_agg(x order by x) from unnest($7::uuid[]) x), '{}')
+        order by p.id desc limit 1`,
+      [userId, ciudad, p.kind, p.body.trim(), p.kind === "recomendacion" ? String(p.business) : null, p.kind === "encuesta" ? (p.opts ?? []).map((x) => x.trim()).filter(Boolean) : null, p.kind === "encuesta" ? [] : (p.fotos ?? []).map(String).filter((x) => UUID_FOTO.test(x))])).rows[0];
+    if (igual) return { ok: true as const, id: igual.id, crisis: false, ya: true as const };
     // Límite del día (día local; la mitad el primer día de la cuenta). Las borradas cuentan.
     const lim = await limiteDia(c, userId, "publicaciones");
     if (!lim.ok) return lim;
@@ -335,6 +346,7 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     throw e;
   });
   if (!r.ok) return r;
+  if ("ya" in r) return { ok: true, id: r.id, crisis: false, revision: 0 };
   const { revision } = await revisarFotosCom(r.id);
   return { ok: true, id: r.id, crisis: r.crisis, revision };
 }

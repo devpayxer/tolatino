@@ -46,6 +46,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   texto**. Si vuelves a «Entrar» antes, ves cómo va (no se apela dos veces). Si se te pasó el tiempo de la pantalla (30 minutos
   después del código), pide otro código.
 - **Apelé y se mantiene:** la segunda revisión es final.
+- **Levantaron mi sanción antes de responder mi apelación:** te llega un aviso y tu apelación queda como **levantada**: no tienes que hacer nada más.
+- **Quiero ver un aviso de antes:** ábrelo desde la campana o desde Mi cuenta › Avisos de moderación › Apelaciones decididas. Dice cómo quedó («Tenías razón: lo devolvimos.», que la sanción
+  ya se levantó o que ya terminó). Solo lo ves tú.
 - **Es de mi otra cuenta (la que To'Latino juntó con esta):** lo tuyo no se reporta, tampoco lo que se quedó en tu otra cuenta: «Eso es de tu otra cuenta, la
   que To'Latino juntó con esta: no se reporta.». Si quieres que se quite, escríbele a Soporte.
 
@@ -105,6 +108,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   reviews it within 72 h. Since you cannot open the app, **the answer reaches you by text message**. If you go back to «Enter» earlier, you see how it is going
   (you cannot appeal twice). If the screen's time ran out (30 minutes after the code), ask for another code.
 - **I appealed and it stands:** the second review is final.
+- **They lifted my sanction before answering my appeal:** you get a notice and your appeal shows as **lifted**: you do not need to do anything else.
+- **I want to see an earlier notice:** open it from the bell or from My account › Moderation notices › Decided appeals. It says how it ended («You were right: we restored it.», that the
+  sanction was lifted or that it has ended). Only you can see it.
 - **It is from my other account (the one To'Latino merged into this one):** your own content cannot be reported, and neither can what stayed in your other
   account: «That's from your other account, the one To'Latino merged into this one: you can't report it.». If you want it removed, write to Support.
 

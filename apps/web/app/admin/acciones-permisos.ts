@@ -15,6 +15,7 @@ import { ESTADOS, estadoDeKind, estadoNombre } from "@/lib/estados";
 import { idioma } from "@/lib/idioma";
 import { diaReal } from "@/lib/licencias-comun";
 import type { ResAdm } from "./acciones-colas";
+import { NO_EXISTE } from "@/lib/fecha-real";
 
 type EF = (es: string, en: string) => string;
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -124,6 +125,7 @@ export async function subControl(sub: string, d: { control: string; need?: strin
     const razon = control === "abogado" ? { es: limpio(d.razon?.es, 300), en: limpio(d.razon?.en, 300) } : null;
     if (razon && (razon.es.length < 5 || razon.en.length < 5)) return E2("Escribe por qué, en español y en inglés.", "Write why, in Spanish and in English.");
     const gTxt = control !== "normal" ? limpio(d.gracia, 10) : "", gIso = gTxt ? fechaIso(gTxt) : null;
+    if (gIso && !diaReal(gIso)) return E2(NO_EXISTE.es, NO_EXISTE.en);
     if (gTxt && !diaReal(gIso)) return E2("Escribe el plazo como MM/DD/AAAA, o déjalo vacío.", "Type the deadline as MM/DD/YYYY, or leave it empty.");
     // Orden único de bloqueos del catálogo: categoría → subcategoría → control.
     const de = (await c.query<{ cat: string }>(`select category_id as cat from subcategories where id = $1`, [sub])).rows[0];

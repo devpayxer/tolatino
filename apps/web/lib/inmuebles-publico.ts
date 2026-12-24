@@ -11,7 +11,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuotaCasa, prestamoDe, type Prestamo, type RefCuota } from "./cuota-casa";
 import { referenciasCuota } from "./cuota-referencia";
 import { reglasVivienda } from "./vivienda-estado";
-import { CONTROL_OK, MAYORES_OK } from "./visible-publico";
+import { CONTROL_OK, MAYORES_OK, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 
 /* La ficha de Bienes Raíces (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3, §4id; neg-inm-kind.js faq L38–53, metaOf L84–88,
    btnOf L90, tabL L91, post L94–142). Ver una propiedad es gratis; «Para mudarte» lo calculó el servidor al guardar (lib/inmuebles.ts) y la
@@ -43,9 +43,9 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; ciudad: string; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; hoy: string; plan: string; city: string;
     off: Record<string, unknown> | null; ov: string | null; itin: boolean | null; s8: boolean | null; pets: boolean | null; down: number | null; pre: number | null; soft: boolean | null; com: boolean | null;
     libre: string | null; util: boolean | null; mueb: boolean | null }>(
-    `select b.id, b.city_id as city, b.name, b.phone, b.service_radius_mi as radio, ci.name as ciudad, b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
+    `select b.id, b.city_id as city, b.name, b.phone, b.service_radius_mi as radio, ci.name as ciudad, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             (now() at time zone ci.timezone)::date::text as hoy, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.itin, s.s8, s.pets, s.min_down_pct::float as down, s.prequal_days as pre, s.soft_pull as soft, s.buyer_no_commission as com,
             s.free_from::text as libre, s.util, s.furnished as mueb

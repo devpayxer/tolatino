@@ -42,6 +42,7 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Fusionas una subcategoría que pide permiso en otra | Solo se puede si la otra pide **el mismo** permiso, desde la misma fecha o antes y sin más plazo. Si no, no se cambia nada y la pantalla dice qué hacer. |
 | Separas dos que se fusionaron | Si a la que recibió a la otra se le puso un permiso después, primero ponle el mismo a la que vuelve. |
 | Una oferta o novedad lleva un servicio que hoy no sale por su permiso | No sale, y tampoco se avisa a quienes siguen al negocio. |
+| Una especialidad de un negocio tiene control | El público ve su nombre, la filtra y encuentra al negocio por ella con la misma regla que sus servicios: con el permiso vigente, o si la tenía antes del control y su plazo sigue. Aquí y en su panel se ven todas. La que se le agrega después cuenta desde ese día. |
 | Un sugerido dice **Pide permiso** | Se puede encender si su permiso tiene al menos una regla. Solo lo ofrece quien tenga el permiso. |
 | Enciendes juntos los de una categoría apagada, o de un permiso sin regla | No deja: primero se enciende la categoría, o se agrega la regla. |
 | Alguno del grupo no se puede encender (pide una edad que la app todavía no exige, o su forma de cobrar ya no está en su subcategoría) | Se encienden los demás y el mensaje dice cuántos se quedan apagados. Ábrelos uno a uno para ver por qué. |
@@ -98,6 +99,7 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | You merge a subcategory that needs a permit into another one | Only if the other one needs **the same** permit, from the same date or earlier and with no longer deadline. Otherwise nothing changes and the screen says what to do. |
 | You split two that were merged | If the one that received the other was given a permit afterwards, first set the same one on the one that comes back. |
 | An offer or update carries a service that doesn’t show today because of its permit | It doesn’t show, and the business’s followers aren’t notified either. |
+| One of a business’s specialties has a control | The public sees its name, filters by it and finds the business through it under the same rule as its services: with a current permit, or if it had it before the control and its deadline hasn’t passed. Here and in its panel, all of them show. One added later counts from that day. |
 | A suggestion says **Needs a permit** | It can be turned on if its permit has at least one rule. Only those with the permit can offer it. |
 | You turn on together those of a category that is off, or of a permit with no rule | It won’t let you: first turn on the category, or add the rule. |
 | Some in the group can’t be turned on (they need an age the app doesn’t enforce yet, or their way to charge is no longer in their subcategory) | The rest are turned on and the message says how many stay off. Open them one by one to see why. |

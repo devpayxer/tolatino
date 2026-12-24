@@ -330,8 +330,7 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     // 23 nov · El mes que se renueva no pierde su día, también en el patrocinio de un EVENTO (lib/patrocinio.ts › fechasPeriodo con la cadena de
     // event_sponsorships, LA regla de lib/periodo-pro.ts): el mismo día del mes siguiente, o su último día; manda el día en que empezó el primer
     // mes de la cadena. Antes: 31 ene → 28 feb → 28 mar → 28 abr (interval '1 month'). Es la misma prueba que «7» de pat002, para event_sponsorships.
-    // Fechas FIJAS de 2026 (en el pasado: el barrido las renueva en el acto). Dos puestos; dos eventos ocupan desde el 30 abr 2026 (hasta mañana: no
-    // vencen y el barrido no los toca), así la cadena se renueva exactamente dos veces y la tercera no encuentra puesto.
+    // Dos puestos: las dos que se renuevan hoy los ocupan y la tercera no encuentra.
     console.log('10 · El mes renovado de un evento no pierde su día: 31 ene → 28 feb → 31 mar → 30 abr');
     terminarVivos(); tarjeta(DUENO);   // la 4242 de siempre (la sección 9 dejó otra), que es la tarjeta de las cadenas
     ok(HOY > '2026-05-31', `las fechas fijas de esta parte ya pasaron (hoy en la ciudad: ${HOY})`);
@@ -341,24 +340,41 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     const NY = (d) => `'${d} 00:00 America/New_York'::timestamptz`;
     const insM = (ev, st, a, z) => sql(`with x as (insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew, ended_at, end_kind)
       values (${ev}, '${NEG}', 'hzl', ${a}, ${z}, 'month', '${st}', ${MES}, '${D0}', '${PM}', ${st === 'activo'}, ${st === 'terminado' ? 'now()' : 'null'}, ${st === 'terminado' ? "'vencio'" : 'null'}) returning id) select id from x`);
-    const EM = evento('Cadena mensual que empezó el 31', 40), EV = evento('Cadena mensual que ya venía corrida', 41), L1 = evento('Puesto ocupado uno', 42), L2 = evento('Puesto ocupado dos', 43);
-    for (const l of [L1, L2]) sql(`insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id)
-      values (${l}, '${NEG}', 'hzl', ${NY('2026-04-30')}, now() + interval '1 day', 'month', 'activo', ${MES}, '${D0}')`);
-    // Un evento: su primer mes empezó el 31 ene 2026. Otro evento: una cadena que YA venía corrida de antes (31 ene → 28 feb → 28 mar), nada hacia atrás.
-    const M1 = insM(EM, 'activo', NY('2026-01-31'), NY('2026-02-28'));
-    insM(EV, 'terminado', NY('2026-01-31'), NY('2026-02-28'));
-    const V2 = insM(EV, 'activo', NY('2026-02-28'), NY('2026-03-28'));
-    // Un barrido renueva una generación (lo vencido al empezar): tres pasadas = dos renovaciones y la tercera sin puesto.
-    for (let i = 0; i < 3; i++) await barrer();
+    const EM = evento('Cadena mensual que empezó el 31', 40), EV = evento('Cadena mensual que ya venía corrida', 41), L1 = evento('Cadena mensual sin puesto', 42), L2 = evento('Cadena mensual de hace meses', 43);
+    const PM_ = require('../lib/patrocinio-meses.cjs');
+    // 23 dic · Un período que ya pasó entero no se cobra: las fechas FIJAS de 2026 se calculan con la fechasPeriodo real contra la base (todo se deshace).
+    // El evento: su primer mes empezó el 31 ene 2026. Otro evento: una cadena que YA venía corrida de antes (31 ene → 28 feb → 28 mar), nada hacia atrás.
+    const FM = await PM_.calcular({ tabla: 'event_sponsorships', negocio: NEG, evento: EM, payer: D0 }, ['2026-01-31', '2026-02-28'], 2);
+    ok(FM[0] === '2026-02-28 00:00 → 2026-03-31 00:00', `1.er mes siguiente: 28 feb → 31 mar (el día del ancla, no 28 mar): ${FM[0]}`);
+    ok(FM[1] === '2026-03-31 00:00 → 2026-04-30 00:00', `2.º mes siguiente: 31 mar → 30 abr (abril no tiene 31: su último día): ${FM[1]}`);
+    const FV = await PM_.calcular({ tabla: 'event_sponsorships', negocio: NEG, evento: EV, payer: D0 }, ['2026-01-31', '2026-02-28', '2026-03-28'], 1);
+    ok(FV[0] === '2026-03-28 00:00 → 2026-04-28 00:00', `una cadena que ya venía corrida sigue con su día (28 mar → 28 abr): lo comprado no se recalcula hacia atrás: ${FV[0]}`);
+    // La renovación de verdad: una cadena de dos meses y otra corrida, que terminan hoy, y una que venció hace meses.
+    const C31 = PM_.cadenaHoy(HOY, 2), CC = PM_.cadenaCorrida(HOY);
+    const sembrar = (x, c) => c.bordes.slice(1).map((z, i) => insM(x, i === c.bordes.length - 2 ? 'activo' : 'terminado', NY(c.bordes[i]), NY(z))).pop();
     const per = (id) => sql(`select to_char(starts_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') || ' → ' || to_char(ends_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') from event_sponsorships where id = ${id}`);
     const sig = (id) => sql(`select coalesce((select id::text from event_sponsorships where renewed_from = ${id}), '')`);
-    const M2 = sig(M1), M3 = M2 && sig(M2);
-    ok(!!M2 && per(M2) === '2026-02-28 00:00 → 2026-03-31 00:00', `1.ª renovación: 28 feb → 31 mar (el día del ancla, no 28 mar): ${M2 && per(M2)}`);
-    ok(!!M3 && per(M3) === '2026-03-31 00:00 → 2026-04-30 00:00', `2.ª renovación: 31 mar → 30 abr (abril no tiene 31: su último día): ${M3 && per(M3)}`);
-    ok(sql(`select count(*) || '|' || min(amount_cents) || '|' || min(reason) from sponsorship_payments where kind = 'evento' and ref_id in (${M2 || 0}, ${M3 || 0})`) === `2|${MES}|renovacion`, `dos cobros de renovación del mes ($${(MES / 100).toFixed(2)}), uno por período`);
-    ok(M3 && sql(`select status || '|' || coalesce(renew_note, '') from event_sponsorships where id = ${M3}`) === 'terminado|no quedaba puesto' && sig(M3) === '', 'la tercera no encuentra puesto: termina sin cobrar');
-    const V3 = sig(V2);
-    ok(!!V3 && per(V3) === '2026-03-28 00:00 → 2026-04-28 00:00', `una cadena que ya venía corrida sigue con su día (28 mar → 28 abr): lo comprado no se recalcula hacia atrás: ${V3 && per(V3)}`);
+    const estado = (id) => sql(`select status || '|' || coalesce(renew_note, '') from event_sponsorships where id = ${id}`), fin = (c) => c.bordes[c.bordes.length - 1];
+    const barrerHasta = async (f) => { for (let i = 0; i < 4 && !f(); i++) await barrer(); };
+    const P1 = insM(L2, 'activo', NY('2026-01-31'), NY('2026-02-28')), M1 = sembrar(EM, C31), V2 = sembrar(EV, CC);
+    await barrerHasta(() => sig(M1) && sig(V2) && estado(P1).startsWith('terminado'));
+    const M2 = sig(M1), V3 = sig(V2);
+    ok(!!M2 && per(M2) === `${fin(C31)} 00:00 → ${C31.sigue} 00:00`, `la renovación que toca hoy sigue desde donde terminó, hasta el mismo día del mes que viene: ${M2 && per(M2)}`);
+    ok(!!V3 && per(V3) === `${fin(CC)} 00:00 → ${CC.sigue} 00:00`, `y la de una cadena que ya venía corrida sigue con su día: ${V3 && per(V3)}`);
+    ok(sql(`select count(*) || '|' || min(amount_cents) || '|' || min(reason) from sponsorship_payments where kind = 'evento' and ref_id in (${M2 || 0}, ${V3 || 0})`) === `2|${MES}|renovacion`, `dos cobros de renovación del mes ($${(MES / 100).toFixed(2)}), uno por período`);
+    ok(estado(P1) === 'terminado|las fechas que tocaba renovar ya pasaron y no se cobró nada' && sig(P1) === '' && sql(`select count(*) from offsession_charges where kind = 'patrocinio_evento' and ref_id = '${P1}'`) === '0',
+      `lo que venció hace meses (28 feb → 31 mar ya pasó entero): termina con 0 cobros y sin renovación: ${estado(P1)}`);
+    ok(await espera(async () => Number(sql(`select count(*) from notifications where user_id = '${D0}' and tpl = 'biz_patevt_no_renovo' and created_at > now() - interval '5 minutes' and body::text like '%ya pasaron y no se cobró nada%'`)) === 1), 'y se le avisa una vez, con su motivo');
+    // Los dos puestos quedaron ocupados por las dos renovadas: a la siguiente que toca hoy no le queda.
+    const M3 = sembrar(L1, C31);
+    await barrerHasta(() => estado(M3).startsWith('terminado'));
+    ok(estado(M3) === 'terminado|no quedaba puesto' && sig(M3) === '', 'la tercera no encuentra puesto: termina sin cobrar');
+    // 23 dic · Vencida hace cinco días con el barrido parado: esos días no salió, así que la renovación empieza HOY, un mes entero, y se cobra uno.
+    terminarVivos();
+    const CT = PM_.cadenaTarde(HOY, 5), T1 = sembrar(L2, CT);
+    await barrerHasta(() => sig(T1));
+    const T2 = sig(T1);
+    ok(!!T2 && per(T2).startsWith(`${HOY} `) && per(T2).endsWith(` → ${CT.sigue} 00:00`) && sql(`select count(*) || '|' || min(amount_cents) from sponsorship_payments where kind = 'evento' and ref_id = ${T2 || 0}`) === `1|${MES}`, `vencida hace cinco días: empieza hoy, un mes entero, un cobro: ${T2 && per(T2)}`);
     terminarVivos(); ponerCfg('patrocinio_evt_puestos', Number(PUESTOS0));
 
     console.log('11 · «Renovar otro mes» con un fin a más de 60 días: la pantalla enseña las fechas que se cobran');

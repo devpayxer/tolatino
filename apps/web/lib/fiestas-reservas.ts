@@ -1,8 +1,9 @@
 import "server-only";
 import { formaAbierta, formaExigir } from "./formas-lugar";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { LOGO_NEG } from "./foto-se-ve";
-import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
@@ -19,7 +20,7 @@ import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
 import { diaFiesta, EVT, sumarDias, type Bi, type SvcFiesta, diasVenta, seVendeEl } from "./fiestas-comun";
 import { esPolitica, pierdeDeposito, razonCancelar, diasDe, type Plazo, type Politica, type RazonCx, type Terminos } from "./fiestas-politica";
 import { cfgSql } from "./config";
-import { devolverLoCobrado, devolverTodo } from "./citas-salidas";
+import { devolverLoCobrado, devolverTodo } from "./fiestas-devolver";
 import { vigilarCancelan } from "./fiestas-vigilar";
 import { barrerDia, puedeTerminar, vistaDia, type DiaVista } from "./fiestas-dia";
 import { PAUSA_COT } from "./modulo-pausa";
@@ -112,7 +113,7 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
   for (const t of T) (tom[t.dia] ??= []).push({ m: t.m, d: t.d });
   const va = (b.zone ?? 0) > 0 && s.k !== "visita";
   const S = await (va ? c.query<{ id: string; nombre: string; dir: string | null; cancel: number }>(
-      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir, (select dias from fiesta_plazo($2, coalesce((select ci.state from cities ci where ci.id = b.city_id), ''))) as cancel from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
+      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir, (select dias from fiesta_plazo($2, coalesce((select ci.state from cities ci where ci.id = b.city_id), ''))) as cancel from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and ${TIENE_SUB_A_LA_VISTA("b", "array['NEG-FIESTA-07']")} and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
   const A = await (va && userId ? c.query<{ id: string; t: string; enZona: boolean; def: boolean; cancel: number }>(
       `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
               (select dias from fiesta_plazo($2, coalesce(a.state, estado_de_zip(a.zip), ''))) as cancel,
@@ -151,11 +152,12 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
-    // El mismo envío dos veces a la vez (como en viajes, TR-2): el segundo espera y recibe la reserva del primero, sin tocar su retención.
-    await c.query(`select pg_advisory_xact_lock(hashtext('fiesta-clave:' || $1 || ':' || $2))`, [userId, f.clave]);
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const yaEntro = async () => (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     let ya = await yaEntro();
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "fiesta", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [negocio, f.day]);
     ya = await yaEntro(); // el mismo toque, que entró mientras este esperaba el candado: no puede contestar «no se cobró nada»
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
@@ -263,6 +265,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       [op, s.id, JSON.stringify(s.name), s.k === "hora" ? calc.horas : calc.qty, s.cents, calc.tot]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "fiesta", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero, ...(visto.bajo ? { bajo: true as const } : {}) };

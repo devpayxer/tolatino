@@ -288,7 +288,8 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
       const ACT = cargarApp('apps/web/app/admin/acciones-contenido.ts', STUBS), ATX = cargarApp('apps/web/app/admin/acciones-tx.ts', STUBS), AS = cargarApp('apps/web/app/admin/acciones.ts', {
         ...STUBS, 'next/navigation': { redirect: () => undefined }, 'next/headers': { cookies: async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined }) } });
       SESION.staff = equipo(H); SESION.lang = 'es';
-      const cuantas = async () => (await q1(`select (select count(*)::int from audit_entries where actor_id = $1::text) as a, (select count(*)::int from admin_notes where by_staff = $1::uuid) as n,
+      const cuantas = async () => (await q1(`select (select count(*)::int from audit_entries where actor_id = $1::text and action <> 'mensajes.leer') as a, -- abrir un caso para leerlo sí deja su rastro
+         (select count(*)::int from admin_notes where by_staff = $1::uuid) as n,
         (select count(*)::int from sensitive_changes where requested_by = $1::uuid) as c, (select count(*)::int from featured where by_staff_id = $1::uuid or retired_by = $1::uuid) as f,
         (select count(*)::int from businesses where id = any($2::text[]) and (status <> 'hidden' or temp_closed_until is not null)) as b, (select payouts_paused::int from stripe_accounts where business_id = $3) as pp,
         (select status from sponsorships where id = $4::bigint) as pat, (select status from event_settlements where id = $5::bigint) as liq, (select count(*)::int from gateway_reviews where staff_id = $1::uuid) as gr,
@@ -322,7 +323,7 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
       ok((await AEV.evtOcultar(EV.e, true, 'Prueba equipo9b2', 'otra')).mensaje === EVT && (await AEV.evtCancelarAdmin(EV.e, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtOrganizador(NH, 'verificar', 'Prueba equipo9b2')).mensaje === NEG_H,
         'Eventos no oculta, cancela ni verifica lo de su negocio');
       ok((await AK.alertaDecidir(REV, 'ninguno', 'Prueba equipo9b2')).mensaje === DIN, '«Elegir cuál vale» no decide el dinero de su negocio (la revisión de la pasarela de un pedido de NH)');
-      ok((await ATX.devolverTx(PH.num, '5', 'Prueba equipo9b2', crypto.randomUUID())).mensaje === DIN, 'Transacciones no devuelve desde un pedido de su negocio');
+      ok((await ATX.devolverTx(PH.num, '5', 'Prueba equipo9b2', crypto.randomUUID(), 0)).mensaje === DIN, 'Transacciones no devuelve desde un pedido de su negocio');
       // Colas: decidir, «Tomar», el lote, «Asignar a…», «Tomar siguiente».
       ok((await ACO.decidirSop(PH.sop, 'Revisamos tu pedido con el negocio', null, null)).mensaje === CASO && (await ACO.decidirRep(RNH.q, 'ocultar', 'Prueba equipo9b2')).mensaje === CASO,
         'Colas no decide un caso de su negocio (la ayuda de un pedido de NH; la reseña de un vecino a NH)');
