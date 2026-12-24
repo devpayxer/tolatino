@@ -68,6 +68,49 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
     const anota = async (x, c) => { const r = await sistema((t) => CO.anotarDevolucionOperacion(t, { opId: x.op, centavos: c, kinds: ['deposit'], por: 'business', actorId: null, motivo: 'El resto', idem: `anota-${x.op}` })); for (const id of r.ok ? r.ids : []) await cierra(id); return r; };
     await ordenes('Lo mismo, anotado en la transacción de quien llama', () => nace(), async (x, p) => { const r = await anota(x, 3000 - p); if (r.ok || !/en camino/.test(r.msg.es)) ok(false, `con una en camino dice que espere, no un tope: ${JSON.stringify(r)}`); }, (x, p) => anota(x, 3000 - p)); }
 
+  // 24 dic · Dos devoluciones de la misma cita a la vez, y el aviso del banco en medio: los cobros antes que la cita, en todos. Una espera a la otra; la base nunca cuenta un bloqueo mutuo.
+  if (va('a-la-vez')) { console.log('Dos a la vez, con el aviso del banco');
+    const ET = app('ayuda-etapa'), trabas = () => { sql('select pg_stat_force_next_flush()'); return Number(sql('select deadlocks from pg_stat_database where datname = current_database()')); }, antes = trabas();
+    for (const [que, banco] of [['la que cierra una devolución', false], ['el aviso del banco', true]]) {
+      const fallos = [];
+      for (let i = 0; i < 6; i++) {
+        const x = nace(), id = await nuestra(x, 900);
+        const toma = sistema(async (c) => { await ET.etapaConCandado(c, x.biz, x.op); await c.query('select pg_sleep(0.15)'); return CO.anotarDevolucionOperacion(c, { opId: x.op, centavos: 2100, kinds: ['deposit'], por: 'admin', actorId: null, motivo: 'El resto', idem: `vez-${x.op}` }); });
+        const otra = new Promise((r) => setTimeout(r, i * 20)).then(() => (banco ? aviso(x) : cierra(id)));
+        for (const r of await Promise.allSettled([toma, otra])) if (r.status === 'rejected') fallos.push(r.reason.message);
+        await cierra(id); await aviso(x);
+        if (real(x) > 3000) fallos.push(`salieron $${real(x) / 100}`);
+      }
+      ok(!fallos.length, `quien devuelve desde la cola y ${que}, seis veces: ninguna se cae y nunca salen más de $30${fallos.length ? ` (${fallos.join(' / ')})` : ''}`);
+    }
+    await new Promise((r) => setTimeout(r, 1200)); ok(trabas() === antes, 'la base no cuenta ningún bloqueo mutuo'); }
+
+  // Seguridad · S-124 · Lo que quedó a medias antes de la 0774: se siembra como lo dejaba la app de antes, se aplica la migración y pasa a revisión del equipo de dinero.
+  if (va('a-medias')) { console.log('A medias al actualizar (0774)');
+    const DC = app('devolucion-consulta'), mig = require('fs').readFileSync(require('path').join(__dirname, '../../packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql'), 'utf8');
+    const fila = (x, idem, st, seg) => sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, created_at) values (${x.pid}, 900, 'Una parte', 'admin', '${st}', '${idem}', now() - interval '${seg}') returning id`).split('\n')[0];
+    const deAntes = (x, idem, conFallida) => { if (conFallida) fila(x, idem + '~fallida-0', 'failed', '20 minutes'); const id = fila(x, idem, 'pending', '10 minutes');
+      sql(`update refunds set sent_at = now(), last_sent_at = now(), gateway_ref = 'refunds:${id}', attempts = 1 where id = ${id}`); return id; };
+    const alerta = (s) => sql(`select count(*) from money_alerts where kind = 'refund_stuck' and subject_id = '${s}'`), nota = (s) => sql(`select coalesce((select n.action from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'refund_stuck' and a.subject_id = '${s}' order by n.id desc limit 1), '-')`);
+    const est = (id) => sql(`select status || ':' || coalesce(sent_key_n::text, 'sin') from refunds where id = ${id}`);
+    const x = nace(), id = deAntes(x, `med-${x.op}`, true), y = nace(), idY = deAntes(y, `med-${y.op}`, false), z = nace(), idZ = deAntes(z, `med-${z.op}`, true);
+    sql(`insert into money_alerts (kind, subject_id, amount_cents) values ('refund_stuck', '${idZ}', 900)`); sql(`insert into money_alert_notes (alert_id, action, note) select id, 'resuelta_sola', 'Cerrada antes' from money_alerts where kind = 'refund_stuck' and subject_id = '${idZ}'`);
+    const cola = nace({ st: 'done', detalle: 'done' }), caso = () => { const h = sql(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, status) values ('H-8${String(Date.now()).slice(-7)}${Math.floor(Math.random() * 90 + 10)}', ${cola.op}, '${BIZ}', 'hzl', '${U}', 'cobro', 'devolver', 'escalated') returning id`).split('\n')[0];
+      return sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', '${h}', '${BIZ}', 'hzl') returning id`).split('\n')[0]; };
+    const q = caso(), idQ = deAntes(cola, `sop-q${q}`, true); await sistema((c) => c.query(`update refunds set status = 'done', done_at = now(), stripe_refund_id = 're_med_${q}' where id = $1`, [idQ]));
+    sql(mig); sql(mig);
+    ok(alerta(id) === '1' && est(id) === 'pending:sin', 'la que iba en camino con otra fallida antes: una alerta y nada cambió en ella'); ok(alerta(idY) === '0', 'la que no tiene una fallida antes: sin alerta');
+    ok(alerta(idZ) === '1' && nota(idZ) === 'reabierta_sola', 'con su alerta ya cerrada: se reabre, una vez'); ok(alerta(`cola:${q}`) === '1', 'el caso de Colas hecho en parte y abierto: una alerta');
+    const r1 = await cierra(id); ok(!r1.ok && r1.enCamino && /equipo de dinero/.test(r1.msg.es) && real(x) === 0, `quien la vuelve a tocar no la manda: ${r1.msg?.es}`);
+    await CO.barrerDevolucionesPago(); ok(real(x) === 0 && est(id) === 'pending:sin' && real(z) === 0, 'el barrido tampoco'); ok(real(y) === 900 && est(idY).startsWith('done'), 'la que no estaba en duda sale como siempre');
+    const ya = await DC.resolverDevolucion(id, { origen: 'equipo', staff: DUENO, alGuardar: async () => undefined }); ok(ya.quedo === 'sigue' && ya.resultado === 'no_hallado' && est(id) === 'pending:sin', `el equipo puede preguntar desde el primer momento, y todavía no se da por no llegada (${ya.resultado})`);
+    sql(`set session_replication_role = replica; update refunds set created_at = now() - interval '40 hours', sent_at = now() - interval '40 hours', last_sent_at = now() - interval '40 hours' where id = ${id}`);
+    const v = await DC.resolverDevolucion(id, { origen: 'barrido' }); ok(v.quedo === 'sigue' && real(x) === 0 && est(id) === 'pending:sin' && sql(`select key_n from refunds where id = ${id}`) === '0', `al día siguiente se le pregunta a Stripe y, aunque no la tenga, no sale otra (${v.resultado})`);
+    const p = await DC.resolverDevolucion(id, { origen: 'equipo', staff: DUENO, alGuardar: async () => undefined }); ok(p.quedo === 'no_llego' && real(x) === 0 && est(id) === 'failed:sin', `cuando pregunta una persona del equipo, se cierra como no llegada y sigue sin salir nada (${p.quedo})`);
+    const otra = await CO.devolverPago({ paymentId: x.pid, centavos: 900, por: 'admin', actorId: null, motivo: 'Otra vez', idem: `med-${x.op}` }); ok(otra.ok && real(x) === 900, 'y al pedirla otra vez, sale una sola');
+    process.env.TOLATINO_SIM_DEVOLVER = 'caida'; const w = nace(); fila(w, `med-${w.op}~fallida-0`, 'failed', '20 minutes'); await CO.devolverPago({ paymentId: w.pid, centavos: 900, por: 'admin', actorId: null, motivo: 'Una parte', idem: `med-${w.op}` }); delete process.env.TOLATINO_SIM_DEVOLVER;
+    const idW = sql(`select id from refunds where idem_key = 'med-${w.op}'`); ok(est(idW) === 'pending:1', `la que manda la app nueva anota su llave (${est(idW)})`); await cierra(idW); ok(real(w) === 900 && est(idW) === 'done:1', 'y se termina sola con esa misma llave'); }
+
   if (va('sola')) {
     const debe = (x) => tx((c) => DS.seDebe(c, { opId: x.op, idem: `sal-${x.num}`, motivo: { es: 'Prueba', en: 'Test' }, por: 'policy', actorId: null }));
     await ordenes('Lo que se debe devolver vuelve solo (0610)', () => nace({ st: 'expired' }), async (x) => { await debe(x); await DS.saldar(`sal-${x.num}`); }, deudas); }
@@ -87,7 +130,8 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
 
   if (va('noentrega')) { const NE = app('encargo-no-entregado');
     const manda = async (x) => { const v = await NE.vistaNoEntrega(x.op, BIZ); return NE.noEntregado({ negocio: BIZ, numero: x.num, userId: DUENO, motivo: 'enc_no_llevado', visto: v?.negocio }); };
-    await ordenes('Salió y no se entregó', () => nace({ kind: 'order', stage: 'on_the_way', mode: 'delivery' }), async (x) => { const r = await manda(x); if (r.ok || !/en camino/.test(r.msg.es)) ok(false, `con una en camino dice que espere: ${JSON.stringify(r)}`); }, manda); }
+    await ordenes('Salió y no se entregó', () => nace({ kind: 'order', stage: 'on_the_way', mode: 'delivery' }), async (x) => { const r = await manda(x); // S-82 · si Stripe todavía no contó la que va, el pedido se cierra y el resto queda como deuda; si ya la contó y no está cerrada, espera.
+        if (r.ok ? r.devolucion.e !== 'en_camino' : !/en camino/.test(r.msg.es)) ok(false, `con una en camino lo dice: ${JSON.stringify(r)}`); }, async (x) => { if (sql(`select status from operations where id = ${x.op}`) !== 'cancelled') await manda(x); await deudas(x); }); }
 
   if (va('ayuda')) { console.log('Lo que ven la persona, el negocio y el equipo'); const AY = app('ayuda-cita'), SP = app('soporte-equipo');
     const x = nace({ st: 'done', detalle: 'done' }); sql(`set session_replication_role = replica; update operations set done_at = now() where id = ${x.op}`);

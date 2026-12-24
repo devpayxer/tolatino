@@ -40,6 +40,7 @@ const casos = [
   [G, FR, 'if (await contenidoRetenido(sha, c)) return', 'if (false) return', 'la memoria la deja pasar'],
   [G, FR, 'if (bloquear) await candadoRetencion(c, id);', '', 'filaRev sin candado'],
   [G, FR, ' and not retencion_de_foto(id)', '', 'filaRev la devuelve'],
+  [G, 'packages/db/migrations/1160_apelacion_de_lo_que_ya_volvio.sql', '(m.rev_llave is not null or retencion_de_foto(m.id))', 'm.rev_llave is not null', 'la última appeals_antes pierde lo de la 1123'],
   [G, FR, 'if (await fotoRetenida(f.id, c)) throw', 'if (false) throw', 'aVisible la publica'],
   [G, FC, 'if (await fotoRetenida(f.id, c)) return "rechazada";', '', 'vuelve a lo público'],
   [G, FC, 'await candadoRetencion(c, x.id);', '', 'devolverQuitada sin candado'],

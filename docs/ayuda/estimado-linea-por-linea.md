@@ -25,7 +25,9 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   se hace ni se cobra. Si dices que sí, se retiene lo que de verdad sube tu total: si la visita ya cubre una parte, la pregunta lo dice.
 - **El botón dice lo que se retiene.** Lo que ibas a pagar en persona sigue en persona: si reservaste un servicio de $45 y apruebas
   algo más de $106, se retienen $106 y los $45 se le pagan al negocio. Al final se cobra ese mismo número, o menos si baja.
-- **Si el estimado o el precio cambia mientras lo miras,** no se responde ni se retiene nada: ves lo nuevo y decides otra vez.
+- **Si el estimado o el precio cambia mientras lo miras,** no se responde ni se retiene nada: ves lo nuevo, con lo necesario marcado y un aviso de que cambió, y decides otra vez.
+- **Decir que no a todo se pregunta antes.** Si no dejas nada marcado, la pantalla te dice qué pagas (la visita, el diagnóstico o nada) y te pide confirmarlo, porque después no se puede cambiar.
+- **«Tu dinero» dice lo que hay de verdad:** el depósito que ya pagaste y que se descuenta de lo que apruebes, lo retenido en cada tarjeta si usaste más de una, y lo que vuelve si apruebas menos que tu depósito. Mientras no contestas, el total dice «Por aprobar».
 - **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea («Bajó a $50 (aprobaste $106)») y se
   libera la diferencia. Lo mínimo sigue siendo la visita: con una visita de $89, ese total queda en $89. Si tu total baja, te avisamos
   con el de antes y el de ahora. Si después vuelve a subir, también; nunca pasa de lo que aprobaste.
@@ -123,7 +125,9 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   done or charged. If you say yes, only what really raises your total is held: if the visit already covers part of it, the question says so.
 - **The button says what is held.** What you were going to pay in person stays in person: if you booked a $45 service and approve
   something else for $106, $106 is held and the $45 is paid to the business. At the end that same number is charged, or less if it goes down.
-- **If the estimate or the price changes while you look at it,** nothing is answered or held: you see the new one and decide again.
+- **If the estimate or the price changes while you look at it,** nothing is answered or held: you see the new one, with what is needed checked and a note that it changed, and decide again.
+- **Saying no to everything asks first.** If nothing is checked, the screen tells you what you pay (the visit, the diagnosis or nothing) and asks you to confirm, because it cannot be changed later.
+- **«Your money» says what is really there:** the deposit you already paid, which comes off what you approve; what is held on each card if you used more than one; and what goes back if you approve less than your deposit. Until you answer, the total says «To approve».
 - **The final amount never goes up:** if a part turns out cheaper, the business lowers that line's price («Lowered to $50 (you approved
   $106)») and the difference is released. The visit is still the minimum: with an $89 visit, that total stays at $89. If your total goes down, we let
   you know with the total before and now. If it goes back up later, we do too; it never goes over what you approved.

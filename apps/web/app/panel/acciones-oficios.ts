@@ -133,8 +133,6 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       suben.push(...cambiosDeOpciones(opts, o.v));
       opts = o.v;
     }
-    const pide = pideConfirmar(suben, confirmado ?? p?.confirma);
-    if (pide) return pide;
     if (rub === "hogar" && !llevaOpciones(v.v.k)) opts = [];
     // Un presupuesto no cobra por sus opciones: ni las nuevas ni las que ya tenía al cambiar de forma de cobrar.
     if (presCobra(v.v.k, opts)) return no(PRES_NO_CAMBIA.es, PRES_NO_CAMBIA.en);
@@ -154,6 +152,13 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (mal) return no(mal.es, mal.en);
     if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))
       return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+    // HGR-40 (24 dic) · Un servicio nuevo, o uno al que se le quita el precio o la marca, no queda en $0 callado: su precio, o «Gratis» si su forma lo admite. En la visita y el presupuesto
+    // $0 es «sin cargo de visita» (DS), y un diagnóstico a $0 lleva su «si no» (limpiarOficio lo pide). Lo que ya estaba a $0 se sigue editando.
+    if (v.v.cents === 0 && !gratis && !["visita", "pres", "diag"].includes(v.v.k) && (!antes || antes.cents > 0 || antes.gratis || antes.k !== v.v.k))
+      return puedeGratis(rub, v.v.k) ? no("Ponle precio o toca «Gratis».", "Set a price or tap “Free”.") : no("Ponle precio.", "Set a price.");
+    // Confirmar un cambio grande va al final: nunca se pide el sí a algo que después no se puede guardar.
+    const pide = pideConfirmar(suben, confirmado ?? p?.confirma);
+    if (pide) return pide;
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] });

@@ -2,7 +2,7 @@
 // con SU mensaje; se restaura y al final todo queda limpio. Un caso con texto original null crea el archivo y después lo quita.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'especialidadesALaVista', L = 'apps/web/lib/', VP = L + 'visible-publico.ts', M = 'packages/db/migrations/1207_especialidades_a_la_vista.sql', M0 = 'packages/db/migrations/0570_control_de_subcategoria.sql';
+const R = ENT.RAIZ, G = 'especialidadesALaVista', L = 'apps/web/lib/', VP = L + 'visible-publico.ts', M = 'packages/db/migrations/1207_especialidades_a_la_vista.sql', M0 = 'packages/db/migrations/1330_articulo_permitido_una_sola.sql';
 const TAL = 'tal cual (', ETQ = 'sin mirar sus especialidades', REGLA = 'ya no es la regla de los artículos';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
@@ -11,7 +11,7 @@ const casos = [
   [L + 'categoria.ts', '${SUBS_A_LA_VISTA("b")} as subs', 'b.subcategory_ids as subs', 'la tarjeta de la categoría', TAL],
   [L + 'categoria-vista.ts', 'TIENE_SUB_A_LA_VISTA("b", add(ids))', '`b.subcategory_ids && ${add(ids)}::text[]`', 'el filtro de la categoría', TAL],
   ['apps/web/app/api/buscar/route.ts', '${TIENE_SUB_A_LA_VISTA("b", "array[s.sub]")}', 's.sub = any(b.subcategory_ids)', 'la vista previa de Buscar', TAL],
-  [L + 'buscar.ts', '(${DOC_A_LA_VISTA("b")} @@ to_tsquery(', '(b.search_doc @@ to_tsquery(', 'Buscar mira solo el documento guardado', 'sin DOC_A_LA_VISTA'],
+  [L + 'buscar.ts', '`${DOC_A_LA_VISTA("b")} @@ to_tsquery(', '`b.search_doc @@ to_tsquery(', 'Buscar mira solo el documento guardado', 'sin DOC_A_LA_VISTA'],
   [L + 'fe-publico.ts', 'subs: h.subsVista, otra', 'subs: h.subs, otra', 'la ficha de Iglesias con las del panel', 'usa subsVista'],
   [VP, 'then subcategorias_a_la_vista(${b}.id) else', 'then ${b}.subcategory_ids else', 'la puerta no pregunta a la base', 'SUBS_A_LA_VISTA ya no'],
   [VP, 'and ${SUBS_A_LA_VISTA(b)} && ${ids}::text[])', ')', 'el filtro mira solo la columna', 'TIENE_SUB_A_LA_VISTA ya no'],

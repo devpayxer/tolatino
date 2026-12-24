@@ -14,7 +14,7 @@ const casos = [
   [V, FP, " and r.status = 'answered' and r.valid_until > now())", " and r.status = 'answered')"], // la cotización respondida, viva sin plazo
   [V, FP, " and (t.reply->>'hasta')::timestamptz > now())", ')'], // la pieza respondida, viva aunque su precio venció
   [V, FP, " and r.status in ('sent', 'answered') and r.respond_by > now())", " and r.status in ('sent', 'answered'))"], // el aviso sin responder, vivo fuera de su plazo
-  [V, FP, "  or t.status in ('used', 'taken'))`;", "  or t.status in ('used', 'taken', 'closed'))`;"], // un destino cerrado cuenta como vivo
+  [V, FP, "  or (t.status in ('used', 'taken') and not exists", "  or (t.status in ('used', 'taken', 'closed') and not exists"], // un destino cerrado cuenta como vivo
   [V, FP, "join request_targets t on t.request_id = r.id\n      where ${DESTINO_VIVO})`;", "join request_targets t on t.request_id = r.id)`;"], // la foto a cualquier destino
   [V, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`", "where x.id = $1::uuid`"], // el equipo ve las fotos de cualquier solicitud
   [V, FP, 'if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)', 'if (S) return true'], // el equipo de otra ciudad

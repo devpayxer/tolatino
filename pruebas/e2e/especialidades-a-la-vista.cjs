@@ -44,7 +44,7 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     ok((await vista()).join() === LIBRE, 'sin licencia, solo la que no tiene control');
     await q(`insert into license_kinds select (jsonb_populate_record(k, jsonb_build_object('key', $1::text, 'category_id', 'NEG-BELL', 'local_issuer', false))).* from license_kinds k where not k.alcohol order by k.key limit 1`, [KIND]);
     await q(`delete from license_rules where license_class = 'permiso_arte_corporal'`); await q(`insert into license_rules (license_class, scope, kind) values ('permiso_arte_corporal', 'PA', $1)`, [KIND]);
-    const lic = (await v1(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id) select id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', 'valid', now(), city_id from businesses where id = $1 returning id::text`, [NEG, KIND])).id;
+    const lic = (await v1(`insert into licenses (business_id, kind, title, number, status, checked_at, expires_on, city_id) select id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', 'valid', now(), current_date + 200, city_id from businesses where id = $1 returning id::text`, [NEG, KIND])).id;
     ok((await vista()).join() === [LIBRE, TATU].join(), 'con la licencia vigente sale la que pide permiso; la de abogado no la cumple ninguna');
     await deshecho(async () => { await q(`update licenses set status = 'review' where id = $1`, [lic]); ok((await vista()).join() === LIBRE, 'en revisión todavía no'); });
     await deshecho(async () => { await q(`update licenses set checked_at = now() + interval '10 seconds', expires_on = fecha_en_ciudad(city_id, now()) - 1 where id = $1`, [lic]); ok((await vista()).join() === LIBRE, 'vencida ayer, hoy ya no sale, sin que nadie la toque'); });
@@ -135,7 +135,7 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     await q(`insert into business_links (a_id, b_id, kind, status) values ($1, $2, (select kind from business_links limit 1), 'ok')`, [OT, FB]);
     const chips = async () => /"chips":\[[^\]]*Catering/.test(JSON.stringify(await L('ficha').ficha(OT, 'es', P))); ok(JSON.stringify(await L('ficha').ficha(OT, 'es', P)).includes(`"${FB}"`) && !(await chips()), 'ni en la ficha de un negocio relacionado');
     await q(`delete from license_rules where license_class = 'alimentos'`); await q(`insert into license_rules (license_class, scope, kind) values ('alimentos', 'PA', $1)`, [KIND]);
-    const lf = (await v1(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id) select id, $2, '{"es":"Prueba","en":"Test"}', 'P-2', 'valid', now(), city_id from businesses where id = $1 returning id::text`, [FB, KIND])).id;
+    const lf = (await v1(`insert into licenses (business_id, kind, title, number, status, checked_at, expires_on, city_id) select id, $2, '{"es":"Prueba","en":"Test"}', 'P-2', 'valid', now(), current_date + 300, city_id from businesses where id = $1 returning id::text`, [FB, KIND])).id;
     ok((await filtros(FB)).includes('catering') && (await chips()) && !!(await busca(FB, 'NEG-FOOD', ['catering'])), 'con su licencia vigente, sí, sin tocar la fila');
     await q(`update licenses set checked_at = now() + interval '10 seconds', expires_on = fecha_en_ciudad(city_id, now()) - 1 where id = $1`, [lf]); ok(!(await filtros(FB)).includes('catering'), 'y vencida, tampoco, sin tocar la fila');
     // Los motores: Autos, Iglesias y Bienes Raíces.

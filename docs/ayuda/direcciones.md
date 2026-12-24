@@ -16,7 +16,7 @@ teléfono no se guarda.
 2. Escribe la calle y el número: por ejemplo «123 N Wyo». Elige la sugerencia correcta (con flechas y Enter en una computadora).
 3. Si hace falta, mueve el mapa hasta que el pin quede en tu puerta. **Volver al punto de la dirección** lo deja como estaba.
 4. Agrega el apartamento y las indicaciones para el repartidor, y toca **Guardar dirección**.
-5. ¿Tienes negocio? En **Panel › Tu página › Dirección y mapa** haces lo mismo con la dirección de tu negocio. Si es de Belleza y vas a domicilio, ahí pones también hasta cuántas millas llegas.
+5. ¿Tienes negocio? En **Panel › Tu página › Dirección y mapa** haces lo mismo con la dirección de tu negocio. Si es de Belleza y vas a domicilio, ahí pones también hasta cuántas millas llegas. Si es un taller que va a domicilio, sin ese punto nadie puede reservarlo a domicilio.
 
 ## Qué pasa en cada caso
 | Caso | Qué ve la persona | Qué hacer |

@@ -36,6 +36,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, [a, b]
     const telDe = async (id) => (await q1(`select phone from users where id = $1`, [id])).phone;
     const telOtra = await telDe(otra), telDueno = await telDe(dueno);
     await P.sesion(dueno);
+    P.jar.tl_dev = crypto.randomUUID(); // S-94 · el código solo vale en el aparato que lo pidió
     const yo = { id: dueno, phone: telDueno, lang: 'es' };
 
     // 1 · Cambiar el teléfono

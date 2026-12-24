@@ -24,7 +24,7 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   si(["b.category_id = 'NEG-HOGAR' and b.status = 'active' and ${SIN_CIERRE} and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and solicitud_admitida(b.id, ${sub})", "< ${cfgSql(SOL.hogar.maxNeg)}"].every((x) => R.includes(x)), S, "RECIBE_HOGAR: activo, abierto, cotizaciones sin pausa, licencia declarada si su trabajo la pide y bajo su tope del día");
   si(fn("candHogar").includes('${RECIBE_HOGAR("o.sub")}') && fn("aptosHogar").includes('${RECIBE_HOGAR("item_subcategoria(i.id)")}') && fn("recibeHogar").includes('${RECIBE_HOGAR("item_subcategoria($2::bigint)")}'), S, "la lista, «Mandar otra vez» y el pre-estimado miran las mismas condiciones (RECIBE_HOGAR)");
   // (3)
-  si(/const MOTIVO_CASA = `case \$\{ZONA\("b", "a\.g"\)\} when 'fuera' then 'fuera' when 'sin_punto_negocio' then 'fuera' when 'sin_punto_destino' then 'sin_punto'/.test(s) && /'inq' and coalesce\(b\.filter_values, '\{\}'\) && array\['dueno', 'land'\]/.test(s), S, "MOTIVO_CASA: la regla única de la zona (sin punto no se promete) y quien solo trabaja con dueños");
+  si(/const MOTIVO_CASA = `case \$\{ZONA\("b", "a\.g"\)\} when 'fuera' then 'fuera' when 'sin_punto_negocio' then 'fuera' when 'sin_punto_destino' then 'sin_punto'/.test(s) && /a\.tenure = 'inq' and b\.filter_values && array\['dueno','land'\] and not \(b\.filter_values && array\['inq'\]\) then 'duenos'/.test(s), S, "MOTIVO_CASA: la regla única de la zona (sin punto no se promete) y quien solo trabaja con dueños");
   const c = fn("candHogar"), p = fn("pedirPqHogar");
   si(c.includes("(o.sub is null or coalesce(i.subcategory_id, tp.subcategory_id) = o.sub)") && c.includes('${PUNTO_CASA("a")} as g') && c.includes("(b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and") && c.includes("l.motivo is null as ok,"), S, "candHogar: un servicio de la misma subcategoría que el pedido, el punto de la casa por su regla y solo Pro (más el de la ficha)");
   si(p.includes("if (elegidos.some((x) => !x)) return SIN_PQ;") && /const malo = elegidos\.find\(\(x\) => !x!\.ok\); if \(malo\) return/.test(p), S, "el servidor niega a quien no está en la lista de ese momento o está marcado (fuera de zona, sin punto, solo dueños)");
@@ -39,7 +39,7 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   // (6)
   const pe = fn("pedirEm");
   si(pe.includes('respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)') && pe.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas)\b\s*:/.test(pe), S, "las respuestas de una urgencia pasan por sus preguntas y van en customer_answers, nunca dentro de form");
-  si(fn("emergenciasPanel").includes("case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,"), S, "las respuestas de una urgencia: solo quien puede tomarla o la tiene, nunca la vista del equipo");
+  si(fn("emergenciasPanel").includes("case when not $3::boolean and v.vivo then r.customer_answers end as resp,"), S, "las respuestas de una urgencia: solo quien puede tomarla o la tiene, nunca la vista del equipo");
   // (7)
   const v = una(sinComent(V)), re = fn("responderSolicitud"), env = v.slice(v.indexOf("async function enviarVisita("));
   si(/shown_visit_cents\) values \(\$1::bigint, \$2, \$3::bigint, \$4, \$5::int\)`, \[id, x!\.id, x!\.item, k\+\+, x!\.visita\]/.test(p) && p.includes('typeof v === "number" && x!.visita > v'), S, "pedirPqHogar guarda la visita que enseñó la lista y no manda si subió con la lista abierta");

@@ -80,6 +80,7 @@ const js = JSON.stringify, MOT = { es: 'Un motivo de prueba.', en: 'A test reaso
 
     parte('4 · Las tres listas');
     const LISTAS = [['comida', 'NEG-FOOD', 811, 60, 10], ['mercados', 'NEG-MERC', 397, 27, 5], ['tiendas', 'NEG-TIENDA', 685, 49, 3]];
+    await q(`delete from catalogo_frases where template_id in (select id from service_templates where key like 'zz_pp_%')`); // 1146 · las frases de las plantillas de esta prueba
     await q(`delete from service_templates where key like 'zz_pp_%' and not exists (select 1 from items i where i.template_id = service_templates.id)`);
     await q(`delete from item_variants where item_id in (select id from items where name->>'es' = 'Fila de prueba')`); await q(`delete from items where name->>'es' = 'Fila de prueba'`); await q(`delete from service_templates where key like 'zz_pp_%'`);
     const huella = async (si) => (await v1(`select md5(coalesce(string_agg(t::text, '|' order by id), '')) as h from service_templates t where (subcategory_id ~ '^NEG-(FOOD|MERC|TIENDA)-') = $1`, [si])).h, antes = await huella(false);

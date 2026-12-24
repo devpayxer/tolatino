@@ -39,7 +39,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_sal_sifui_ok', 'biz', null, true, 'sin_push', true, true, 'negocio', 'citas', '{"es":"No contestaste «Sí fui»","en":"You did not answer “I was there”"}',
     '{"es":"Sobre la cita {num} dijeron que sí llegaron y no contestaste a tiempo: vale lo que dijeron.","en":"For appointment {num} they said they came and you did not reply in time: their word stands."}'),
   ('vis_noshow', 'tx', null, false, 'nunca', true, false, 'cliente', null, '{"es":"Marcaron que no fuiste","en":"You were marked as a no-show"}',
-    '{"es":"{negocio} marcó que no llegaste ({cuando}). No te cuesta nada. Si sí fuiste, dilo desde la Ayuda de tu visita.","en":"{negocio} marked that you did not come ({cuando}). It costs you nothing. If you did come, say so from Help in your visit."}')
+    '{"es":"{negocio} marcó que no llegaste ({cuando}). No te cuesta nada. Si sí fuiste, escríbele por Mensaje desde tu visita.","en":"{negocio} marked that you did not come ({cuando}). It costs you nothing. If you did come, message them from your visit."}')
 on conflict (key) do nothing;
 update notif_templates set body = '{"es":"Marcaron que no llegaste a tu cita del {dia} a las {hora}.{dinero}","en":"You were marked as a no-show for your {dia} appointment at {hora}.{dinero}"}'::jsonb
  where key = 'sal_cita_noshow' and body->>'es' = 'Marcaron que no llegaste a tu cita del {dia} a las {hora}. Si no fue así, escríbeles desde la app.';

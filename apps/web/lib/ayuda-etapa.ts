@@ -38,9 +38,11 @@ export const PUEDE_SIFUI = `coalesce(${FALTO} and ${SIFUI_HASTA} > now() and not
 export const DETENIDO_SQL = `coalesce(${FALTO} and ((${SIFUI_HASTA} > now() and not ${RECLAMO("")}) or ${RECLAMO(" and hs.status in ('open', 'escalated')")}), false)`;
 /* El negocio todavía puede deshacerlo. */
 export const DESHACE_SQL = `coalesce(${FALTO} and o.done_at > now() - make_interval(mins => ${cfgSql("cita_nollego_deshacer_min")}) and not ${RECLAMO("")}, false)`;
-export type Falto = { hasta: Limite; puede: boolean; detenido: boolean; deshace: boolean };
+/* Quedó que sí fue: el negocio le dio la razón, no contestó a tiempo o el equipo devolvió lo pagado. */
+export const ACEPTADO_SQL = `coalesce(${FALTO} and ${RECLAMO(" and hs.status in ('answered', 'resolved') and (hs.decision = 'ok' or (hs.closed_by = 'system' and hs.decision is null) or hs.refunded_cents > 0)")}, false)`;
+export type Falto = { hasta: Limite; puede: boolean; detenido: boolean; deshace: boolean; aceptado: boolean };
 /* Lo mismo para la persona y para el panel. `limite` = LIMITE_SQL(SIFUI_HASTA, zona): lib/citas-salidas › FALTO_SQL. */
-export const FALTO_CON = (limite: string) => `case when ${FALTO} then jsonb_build_object('hasta', ${limite}, 'puede', ${PUEDE_SIFUI}, 'detenido', ${DETENIDO_SQL}, 'deshace', ${DESHACE_SQL}) end`;
+export const FALTO_CON = (limite: string) => `case when ${FALTO} then jsonb_build_object('hasta', ${limite}, 'puede', ${PUEDE_SIFUI}, 'detenido', ${DETENIDO_SQL}, 'deshace', ${DESHACE_SQL}, 'aceptado', ${ACEPTADO_SQL}) end`;
 
 /* 24 dic (S-85) · Con su «No me atendieron» sin contestar, el negocio no mueve la cita: ni la empieza, ni la cierra, ni le cambia la hora. Primero contesta; si calla, se cumple lo que se le
    dijo al cliente. Una sola pregunta para todos los pasos y categorías, con la cita ya bloqueada (el reclamo bloquea la misma fila al entrar). En revisión del equipo también frena: con la cita empezada ya no podría cancelarla y devolver (cancelarNoAtendida pide que no haya empezado).
@@ -55,5 +57,7 @@ export async function frenoPorReclamo(c: Pick<PoolClient, "query">, opId: string
 /* El mismo candado que cada paso de la cita (lib/citas-flujo.ts): quien lo toma ve la cita como quedó, y dos a la vez se deciden aquí. */
 export async function etapaConCandado(c: PoolClient, negocio: string, opId: string): Promise<Etapa> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+  // Los cobros antes que la cita: el orden de todos (salida-tienda › tomarCobros) y el de quien cierra una devolución. Al revés, dos a la vez se bloqueaban entre sí.
+  await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);
   return (await c.query<{ e: Etapa }>(`select ${ETAPA_SQL} as e from operations o where o.id = $1::bigint and o.business_id = $2 for update of o`, [opId, negocio])).rows[0]?.e ?? "fuera";
 }

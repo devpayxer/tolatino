@@ -26,7 +26,7 @@ const casos = [
   [G, S, "$2::text is null and b.status = 'active'", '$2::text is null'], // la lista de Hoy para un negocio que ya no puede aceptar
   [G, 'apps/web/lib/estimados.ts', 'if (o.det.rubro === "auto" && o.det.emer) return URGENCIA_AUTO;', ''], // la urgencia de Auto entra al estimado y a «algo más»
   [G, S, "case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest", "r.form->>'acceso' as acceso, r.tow_dest as dest"], // el acceso y el destino antes de aceptar
-  [G, S, "case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota", "coalesce(r.form->>'nota', '') as nota"], // la nota a la vista del equipo
+  [G, S, "case when $3::boolean or not v.vivo then '' else coalesce(r.form->>'nota', '') end as nota", "coalesce(r.form->>'nota', '') as nota"], // la nota a la vista del equipo
   [G, S, 'if ((await urgenciasHoy(c, userId, rubro)) >= tope) return topeDia(tope, rubro);', 'if (false) return topeDia(tope, rubro);'], // sin tope por día
   [G, S, "await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);\n    const ya = ", "const ya = "], // sin candado por persona al pedir
   [G, S, "where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro')\n        returning", "where b.id = $2 and b.status = 'active')\n        returning"], // aceptar sin ser Pro ni tener 24/7
