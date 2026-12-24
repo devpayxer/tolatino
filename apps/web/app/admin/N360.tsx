@@ -469,8 +469,10 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       ...((): Bloque[] => {
         const a = cpa.auto;
         if (!a) return [{ type: "note", tone: "info", icon: "info", t: E2("Este negocio no tiene respuestas automáticas.", "This business has no automatic replies.") }];
-        // Doctores y Medicina: apagadas siempre y para todos; no hay botón que las encienda.
-        if (a.salud) return [{ type: "note", tone: "info", icon: "shield", t: E2("APAGADAS EN DOCTORES Y MEDICINA · El Compa no lee ni contesta los mensajes de los pacientes, y nadie lo puede encender aquí.", "OFF IN DOCTORS & MEDICINE · El Compa does not read or reply to patients’ messages, and nobody can turn it on here.") }];
+        // Doctores, abogados y Profesionales: apagadas siempre y para todos; no hay botón que las encienda.
+        if (a.caso) return [{ type: "note", tone: "info", icon: "shield", t: a.caso === "abogados" ? E2("APAGADAS EN ABOGADOS E INMIGRACIÓN · El Compa no lee ni contesta los mensajes de los clientes, y nadie lo puede encender aquí.", "OFF IN LEGAL & IMMIGRATION · El Compa does not read or reply to clients’ messages, and nobody can turn it on here.")
+          : a.caso === "profesionales" ? E2("APAGADAS EN PROFESIONALES · El Compa no contesta solo y nadie lo puede encender aquí. El negocio Pro puede pedirle un borrador, que revisa y manda una persona.", "OFF IN PROFESSIONALS · El Compa does not reply on its own and nobody can turn it on here. A Pro business can ask it for a draft, which a person reviews and sends.")
+          : E2("APAGADAS EN DOCTORES Y MEDICINA · El Compa no lee ni contesta los mensajes de los pacientes, y nadie lo puede encender aquí.", "OFF IN DOCTORS & MEDICINE · El Compa does not read or reply to patients’ messages, and nobody can turn it on here.") }];
         const est = a.pausa ? E2(`APAGADAS POR TO'LATINO · ${a.pausa.motivo}`, `TURNED OFF BY TO'LATINO · ${a.pausa.motivo}`) : !a.pro ? E2("SIN PRO · no contestan", "NO PRO · not answering") : a.enabled ? E2("ENCENDIDAS POR EL NEGOCIO · fuera de su horario", "TURNED ON BY THE BUSINESS · outside their hours") : E2("APAGADAS POR EL NEGOCIO", "TURNED OFF BY THE BUSINESS");
         return [
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [

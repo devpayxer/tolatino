@@ -107,7 +107,8 @@ function conFoto(L: FilaMsj[], yo: string | null): Msj[] {
 }
 
 export type Conversacion = { id: string | null; negocio: { id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean }; ctx: Bi | null; msjs: Msj[]; bloqueado: boolean; puede: boolean; motivo: Bi | null;
-  compaEscribe: boolean };
+  compaEscribe: boolean;
+  emergencia: boolean };   // la línea fija del 911 y el 988: Doctores, abogados y Profesionales (donde El Compa no contesta solo)
 /* La conversación del vecino con un negocio (aunque todavía no exista: se crea al primer mensaje). Marca leído. */
 export async function conversacionCliente(userId: string, negocio: string, opId?: string | null): Promise<Conversacion | null> {
   const b = (await db().query<{ id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean; activo: boolean; dueño: boolean }>(
@@ -126,8 +127,10 @@ export async function conversacionCliente(userId: string, negocio: string, opId?
   const msjs = t ? conFoto((await qAcceso<FilaMsj>({ usuario: userId }, MSJS.replace("__filtro__", ""), [t.id])).rows.reverse(), userId) : [];
   if (t?.unread) await qAcceso({ usuario: userId }, `update chat_threads set user_unread = 0, user_read_at = now() where id = $1`, [t.id]);
   const puede = b.activo && b.dueño && !t?.blocked;
+  // Si la lectura falla, la conversación abre igual y la línea sale: de más no hace daño.
+  const emergencia = await (await import("./compa/respuesta-auto")).lineaEmergencia(b.id).catch(() => true);
   return {
-    id: t?.id ?? null, negocio: { id: b.id, nombre: b.nombre, foto: b.foto, cat: b.cat, rating: b.rating, abierto: b.abierto }, ctx, msjs, bloqueado: !!t?.blocked, puede, compaEscribe: !!t?.escribe,
+    id: t?.id ?? null, negocio: { id: b.id, nombre: b.nombre, foto: b.foto, cat: b.cat, rating: b.rating, abierto: b.abierto }, ctx, msjs, bloqueado: !!t?.blocked, puede, compaEscribe: !!t?.escribe, emergencia,
     motivo: puede ? null : t?.blocked ? { es: "Este negocio no recibe mensajes tuyos.", en: "This business does not take messages from you." }
       : !b.dueño ? { es: "Este negocio todavía no está en To’Latino: llámalo.", en: "This business is not on To’Latino yet: call them." }
       : { es: "Este negocio no recibe mensajes ahora.", en: "This business is not taking messages now." },

@@ -32,6 +32,7 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
 | To'Latino oculta un mensaje | En la conversación sale «Mensaje oculto por To'Latino» y a quien lo escribió le llega el motivo. |
 | El negocio está cerrado y tiene El Compa | Te contesta El Compa con la página del negocio (marcado **EL COMPA · IA**); no sale la respuesta fija. Tu mensaje sigue llegándole al negocio. |
 | Le pides a El Compa un descuento, que te guarde algo o si hay lugar | «Eso lo decide {negocio}: le pasé tu mensaje y te contesta cuando abra.» |
+| Le escribes a un negocio de Doctores o de Profesionales (abogados, impuestos, seguros…) | Te contesta una persona: ahí El Compa no contesta solo. Arriba del chat ves siempre «Emergencia: 911. Crisis emocional: 988.». |
 | Una respuesta de El Compa no está bien | **Reportar › Una respuesta de El Compa**. To'Latino la revisa y puede apagar El Compa en esa conversación. |
 
 ## Mensajes entre vecinos y reportes
@@ -122,6 +123,7 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
 | To'Latino hides a message | The conversation shows "Message hidden by To'Latino" and whoever wrote it gets the reason. |
 | The business is closed and has El Compa | El Compa answers you using the business page (marked **EL COMPA · AI**); the fixed reply does not show. Your message still reaches the business. |
 | You ask El Compa for a discount, to hold something for you or whether there is room | "{business} decides that: I passed on your message and they will answer you when they open." |
+| You write to a business in Doctors or Professionals (lawyers, taxes, insurance…) | A person replies: El Compa does not reply on its own there. At the top of the chat you always see "Emergency: 911. Emotional crisis: 988.". |
 | An El Compa reply is not right | **Report › An El Compa reply**. To'Latino reviews it and can turn El Compa off in that conversation. |
 
 ### Messages between neighbors and reports

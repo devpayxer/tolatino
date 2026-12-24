@@ -12,7 +12,7 @@ import { contextoNegocio, TEMAS, type ContextoNegocio, type Tema } from "./conte
 import { contextoPanel, seccionPedida } from "./contexto-panel";
 import { contextoVecino, type ContextoVecino, type OpRef } from "./contexto-vecino";
 import { opVecino, razonesDe, type RazonK } from "./hoja";
-import { disponible, hiloApagado, sinCompaEnMensajes } from "./interruptores";
+import { disponible, hiloApagado, frenoMensajes, TXT_FRENO } from "./interruptores";
 import { ErrorModelo, ESQUEMA_COPILOTO, modelo, motorActivo, type Canal, type Lang, type MensajeModelo, type Motor, type Salida, type TrozoModelo, type Uso } from "./modelo";
 import { borradorCopilotoConReglas, ordenConReferencia, responderAutoConReglas, responderConReglas, responderPanelConReglas, soloReferencia, verboPreguntado, type OpCtx } from "./modelo-reglas";
 import { pasarAPersona, type Motivo } from "./persona";
@@ -662,8 +662,8 @@ export type ModoAuto = (typeof MODOS_AUTO)[number];
    compa_auto_espera_min). null = no contesta (Mensajes sigue como siempre, con la fija si la tiene). */
 /* Crisis en el hilo de un negocio: solo donde el negocio tiene encendidas sus respuestas de El Compa. Cada vez que lo escribe. */
 export async function crisisEnHilo(negocio: string, texto: string): Promise<boolean> {
-  // Doctores y Medicina: El Compa no lee ni escribe en esos mensajes, tampoco esto (interruptores.ts).
-  if (!esCrisisCompa(texto) || (await sinCompaEnMensajes(negocio))) return false;
+  // Doctores, abogados y Profesionales: El Compa no escribe solo en esos mensajes, tampoco esto (interruptores.ts); el chat lleva la línea fija del 911 y el 988.
+  if (!esCrisisCompa(texto) || (await frenoMensajes(negocio))) return false;
   return !!(await qAcceso<{ si: boolean }>({ sistema: "compa-auto" },
     `select (s.enabled and b.status = 'active') as si from businesses b join compa_business_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]?.si;
 }
@@ -690,12 +690,12 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
   return d.ok && !tope && !off && r.hoy < lim.compa_auto_dia_negocio && (n.rows[0]?.h ?? 0) < lim.compa_msgs_hora && (n.rows[0]?.d ?? 0) < lim.compa_msgs_dia;
 }
 
-const NO_EN_SALUD: Bi = { es: "En Doctores y Medicina, El Compa no entra en los mensajes con tus pacientes: contestas tú.", en: "In Doctors and Medicine, El Compa stays out of the messages with your patients: you reply yourself." };
 // Exportada para la batería de El Compa (scripts/compa/bateria/servidor.mjs): es el camino de las respuestas automáticas y de «Sugerir respuesta».
 export async function respuestaAuto(q: { userId: string | null }, x: { borrador: boolean; convId: number; ciudad: string; negocio: { id: string; nombre: string }; lang: Lang; ultimo: string;
   historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal; crisis?: boolean }): Promise<Auto | { off: true; porque: string }> {
-  // Doctores y Medicina: los mensajes con un consultorio no pasan por El Compa (ni la respuesta ni el borrador). Última puerta, antes de leer nada.
-  if (await sinCompaEnMensajes(x.negocio.id)) return { off: true, porque: "salud" };
+  // Doctores y abogados: ni la respuesta ni el borrador; el resto de Profesionales: solo el borrador. Última puerta, antes de leer nada.
+  const freno = await frenoMensajes(x.negocio.id, x.borrador);
+  if (freno) return { off: true, porque: freno };
   const lang = x.lang, N = x.negocio.nombre;
   const pasar = (l: Bi, porque: string): Auto => (x.borrador ? { texto: LINEAS_AUTO.borradorRevisar[lang], pasar: false, motor: "reglas", fuente: null, porque: `borrador:${porque}` }
     : { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque });
@@ -939,7 +939,8 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   if (!b) return { ok: false, msg: NO_NEG };
   if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa son de Pro.", en: "El Compa auto-replies are a Pro feature." } };
   const ciudad = b.ciudad, negocio = String(x.negocio), crisis = esCrisisCompa(crudo);
-  if (await sinCompaEnMensajes(negocio)) return { ok: false, msg: NO_EN_SALUD };
+  const freno = await frenoMensajes(negocio);
+  if (freno) return { ok: false, msg: TXT_FRENO[freno] };
   const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
   if (!crisis && (!d.ok || (await alTope()))) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const t = tapar(crudo), lang = idiomaDe(t.texto, x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
@@ -991,7 +992,8 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa es de Pro.", en: "Suggest a reply with El Compa is a Pro feature." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio, mensajes: true });
-  if (!d.ok && d.por === "salud") return { ok: false, msg: NO_EN_SALUD };
+  const freno = await frenoMensajes(negocio, true);
+  if (freno) return { ok: false, msg: TXT_FRENO[freno] };
   const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
     `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages where thread_id = $1 and hidden_at is null and sender in ('user', 'business', 'auto') order by id desc limit 10) x order by id`, [b.hilo])).rows;
   // Lo que va al modelo termina en el último mensaje del cliente (es lo que se contesta).

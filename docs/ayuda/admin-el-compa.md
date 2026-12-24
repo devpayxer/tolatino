@@ -53,7 +53,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   30 días, los reportes «Una respuesta de El Compa» y **Apagar El Compa aquí** (con motivo; aviso al dueño, que apela por Soporte) o **Volver a
   permitirlas**.
 - **Pestaña Negocios:** dónde están encendidas las respuestas automáticas y dónde las apagó To'Latino, con sus cifras de 30 días. En Doctores y
-  Medicina están siempre apagadas (El Compa no lee los mensajes con pacientes) y nadie las enciende. Cada fila lleva
+  Medicina y en abogados e inmigración están siempre apagadas (El Compa no lee los mensajes con pacientes ni con clientes) y nadie las enciende. En el
+  resto de Profesionales también están apagadas: ahí El Compa solo propone un borrador que manda una persona. La etiqueta de la fila dice cuál es el
+  caso (**APAGADAS · DOCTORES**, **· ABOGADOS E INMIGRACIÓN** o **· PROFESIONALES**), y la ficha del negocio, el porqué. Cada fila lleva
   a la ficha del negocio. **DÓNDE › Respuestas automáticas** en Conversaciones muestra sus conversaciones (la ficha con el hilo, anotada).
 - **Pestaña Canales (WhatsApp y SMS):** cifras (ENTRADAS · 24 H con firma buena, RECHAZADAS · 24 H por firma, hora o tamaño, RESPUESTAS · 24 H,
   STOP · 30 D y los enlaces de un uso de 7 días), el **modo** de cada canal (simulador del sandbox, proveedor real o apagado), los **NÚMEROS QUE
@@ -171,7 +173,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   the business in 30 days, the «An El Compa reply» reports, and **Turn off El Compa here** (with a reason; the owner is notified and appeals through
   Support) or **Allow them again**.
 - **Businesses tab:** where auto-replies are on and where To'Latino turned them off, with their 30-day numbers. In Doctors and
-  Medicine they are always off (El Compa does not read messages with patients) and nobody turns them on. Each row leads to the business's
+  Medicine and in legal and immigration services they are always off (El Compa does not read messages with patients or clients) and nobody turns them
+  on. In the rest of Professionals they are off too: there El Compa only suggests a draft that a person sends. The row's label says which case it is
+  (**OFF · DOCTORS**, **· LEGAL & IMMIGRATION** or **· PROFESSIONALS**), and the business's record says why. Each row leads to the business's
   record. **WHERE › Auto-replies** in Conversations shows their conversations (the record with the thread, logged).
 - **Channels tab (WhatsApp and SMS):** numbers (ENTRIES · 24 H with a good signature, REJECTED · 24 H for signature, time or size, REPLIES · 24 H,
   STOP · 30 D and the one-use links of 7 days), each channel's **mode** (sandbox simulator, real provider or off), the **NUMBERS THAT RECEIVE**

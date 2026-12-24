@@ -17,7 +17,8 @@ Audiencia: vecino. Tema: cuenta._
   dónde encenderlo. Nunca datos de nadie.
 - Si un negocio Pro conectó su número de WhatsApp o SMS a To'Latino y encendió las respuestas automáticas, El Compa puede contestar en su nombre
   cuando está fuera de su horario (o a cualquier hora, si el negocio lo eligió) con lo que dice su página (horario, dirección, lo que ofrece y cómo
-  pedir). No usa nada de tu cuenta y lo que no sabe se lo pasa al negocio. En Doctores y Medicina no contesta.
+  pedir). No usa nada de tu cuenta y lo que no sabe se lo pasa al negocio. En Doctores y Medicina y en Profesionales
+  (abogados, impuestos, seguros, notaría…) no contesta.
 
 - **Siempre sabes que es una IA**: el primer mensaje de una conversación empieza por «Soy El Compa, el asistente de IA de To'Latino» (o del
   negocio) y los que siguen por «El Compa, IA:». Lo que te escribe una persona del equipo y las confirmaciones de STOP y START no llevan esa marca.
@@ -72,7 +73,8 @@ Audiencia: vecino. Tema: cuenta._
   To'Latino and where to turn it on. Never anyone's data.
 - If a Pro business connected its WhatsApp or SMS number to To'Latino and turned on automatic replies, El Compa can reply on its behalf outside its
   hours (or at any time, if the business chose that) with what its page says (hours, address, what it offers and how to order). It uses nothing from
-  your account, and what it does not know it passes to the business. It does not reply for businesses in Doctors and Medicine.
+  your account, and what it does not know it passes to the business. It does not reply for businesses in Doctors and Medicine or in
+  Professionals (lawyers, taxes, insurance, notary…).
 
 - **You always know it is an AI**: the first message of a conversation starts with «I'm El Compa, To'Latino's AI assistant» (or the business's)
   and the following ones with «El Compa, AI:». What a person on the team writes to you and the STOP and START confirmations do not carry that mark.

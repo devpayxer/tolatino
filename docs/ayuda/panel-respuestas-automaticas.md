@@ -7,7 +7,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 ## Qué hace
 - **El Compa contesta por ti** (Pro): cuando tu negocio está **cerrado** (según el horario de tu página, tus feriados y si cerraste por hoy), El
   Compa contesta a tus clientes en el chat de To'Latino con lo que dice **tu página**: horario y dirección, lo que ofreces con sus precios, cómo
-  pedir o reservar y tus preguntas frecuentes. Viene **apagado**; lo enciendes tú.
+  pedir o reservar y tus preguntas frecuentes. Viene **apagado**; lo enciendes tú. En Doctores y en Profesionales no se puede encender (abajo, en
+  «Qué pasa en cada caso»).
 - **Siempre dice que es IA.** La primera vez que contesta en una conversación empieza con «Soy El Compa, el asistente de IA de {tu negocio}.» y
   cada respuesta sale marcada **EL COMPA · IA**. Nunca se hace pasar por ti.
 - **Nunca promete por ti:** no confirma citas, pedidos ni reservaciones, no dice que hay lugar, no da descuentos ni cambia precios, no promete
@@ -60,6 +61,10 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | Ese canal está apagado en Por dónde o estás abierto | El Compa no contesta: lo ves y contestas tú, como siempre. |
 | El cliente responde STOP | No le vuelve a escribir por ese número hasta que responda START. |
 | Tu negocio es de Doctores y Medicina | El Compa no lee ni contesta los mensajes de tus pacientes, y tampoco sale «Sugerir respuesta»: contestas tú. No se puede encender. |
+| Tu negocio es de abogados o ayuda con documentos de inmigración (aunque sea uno solo de tus servicios) | Igual: El Compa no lee ni contesta los mensajes de tus clientes, y no sale «Sugerir respuesta». No se puede encender. |
+| Tu negocio es de otro servicio de Profesionales (impuestos, seguros, notaría…) | El Compa no contesta solo, ni en el chat ni por WhatsApp o SMS, y no se puede encender. Con Pro sí puedes tocar **Sugerir respuesta con El Compa**: lees el borrador y lo mandas tú. |
+| Las tenías encendidas y tu negocio es de uno de esos tres casos | Dejan de contestar solas. No tienes que hacer nada; tus clientes reciben tu respuesta fija, si la tienes. |
+| Un cliente abre el chat con un negocio de esos tres casos | Arriba ve siempre «Emergencia: 911. Crisis emocional: 988.». Sale igual para todos: nadie lee el mensaje para mostrarla. |
 | Eres del equipo sin la parte Mensajes | No ves ni cambias las respuestas automáticas ni Sugerir respuesta. |
 
 ## Preguntas frecuentes
@@ -76,7 +81,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 ### What it does
 - **El Compa replies for you** (Pro): when your business is **closed** (per the hours on your page, your holidays and whether you closed for
   today), El Compa replies to your customers in the To'Latino chat with what **your page** says: hours and address, what you offer with its
-  prices, how to order or book and your frequently asked questions. It starts **off**; you turn it on.
+  prices, how to order or book and your frequently asked questions. It starts **off**; you turn it on. In Doctors and in Professionals it cannot
+  be turned on (see «What happens in each case» below).
 - **It always says it is an AI.** The first time it replies in a conversation it starts with «I'm El Compa, {your business}'s AI assistant.»
   and every reply is marked **EL COMPA · AI**. It never passes itself off as you.
 - **It never promises for you:** it does not confirm appointments, orders or reservations, it does not say there is room, it gives no discounts
@@ -130,6 +136,10 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | That channel is off in Where or you are open | El Compa does not reply: you see it and reply, as always. |
 | The customer replies STOP | It does not write to them again at that number until they reply START. |
 | Your business is in Doctors and Medicine | El Compa does not read or reply to your patients' messages, and «Suggest a reply» does not show either: you reply yourself. It cannot be turned on. |
+| Your business offers legal services or help with immigration documents (even if it is only one of your services) | The same: El Compa does not read or reply to your clients' messages, and «Suggest a reply» does not show. It cannot be turned on. |
+| Your business offers another Professionals service (taxes, insurance, notary…) | El Compa does not reply on its own, in the chat or on WhatsApp or SMS, and it cannot be turned on. With Pro you can still tap **Suggest a reply with El Compa**: you read the draft and send it yourself. |
+| You had them on and your business is one of those three cases | They stop replying on their own. You do not have to do anything; your customers get your fixed reply, if you have it. |
+| A customer opens the chat with a business in one of those three cases | At the top they always see «Emergency: 911. Emotional crisis: 988.». It shows the same for everyone: nobody reads the message to show it. |
 | You are on the team without the Messages part | You do not see or change the auto-replies or Suggest a reply. |
 
 ### FAQ

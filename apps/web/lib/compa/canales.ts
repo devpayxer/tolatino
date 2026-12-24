@@ -11,7 +11,7 @@ import { crearEnlace } from "./enlace";
 import { CRISIS_CANAL_DIA, esCrisisCompa, TEXTO_CRISIS } from "./crisis";
 import { hayLlaves, mandar, mandarPlantilla, type Entrante } from "./canales-proveedor";
 import { enviarSms } from "../sms";
-import { canalEncendido, disponible, sinCompaEnMensajes } from "./interruptores";
+import { canalEncendido, disponible, frenoMensajes } from "./interruptores";
 import type { Lang } from "./modelo";
 import { TAPADO, tapar } from "./tapar";
 import { alTope } from "./tope";
@@ -299,7 +299,7 @@ async function turnoNegocio(e: Fila, n: Numero, tel: string, texto: string, lang
        from businesses b join cities c on c.id = b.city_id left join compa_business_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   // 9n-7 · Por WhatsApp o SMS el negocio contesta fuera de To'Latino, así que «Si no contestas en N min» no se puede medir aquí: cuenta como «Fuera
   // de tu horario». «Siempre, al instante» contesta a cualquier hora.
-  if (!b || !b.on || !b.canales.includes(canal) || (await sinCompaEnMensajes(negocio))) return { result: "auto_nada" };
+  if (!b || !b.on || !b.canales.includes(canal) || (await frenoMensajes(negocio))) return { result: "auto_nada" };
   if (!crisis && (!b.pro || !["closed", "no_reply_10m", "always"].includes(b.cuando) || (b.cuando !== "always" && b.abierto))) return { result: "auto_nada" };
   const [d, tope, dia] = await Promise.all([disponible({ uso: "auto_reply", canal, ciudad: b.ciudad, negocio }), alTope(), valor("compa_auto_dia_negocio")]);
   if ((!crisis && !d.ok) || !(await canalEncendido(canal))) return { result: "apagado" };
