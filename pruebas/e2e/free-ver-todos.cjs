@@ -6,13 +6,13 @@ const B = ENT.B, OUT = ENT.S + '/cap/';
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
 const N0 = sql(`select value from platform_config where key = 'free_items'`), CATS = ['NEG-BELL', 'NEG-HOGAR', 'NEG-SALUD', 'NEG-MERC'], antes = [];
-const volver = () => { for (const [id, plan] of antes) sql(`update business_stats_cache set plan = '${plan}' where business_id = '${id}'`); if (N0) sql(`update platform_config set value = '${N0}' where key = 'free_items'`); };
+const volver = () => { for (const [id, plan] of antes) sql(`update business_stats_cache set plan = '${plan}' where business_id = '${id}'`); sql(N0 ? `update platform_config set value = '${N0}' where key = 'free_items'` : `delete from platform_config where key = 'free_items'`); };
 (async () => {
   const b = await chromium.launch();
   const tel = await (await b.newContext({ ...devices['iPhone 13'], locale: 'es-US' })).newPage(), pc = await (await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'es-US' })).newPage();
   const filas = async (p, desk) => { const z = p.locator(`[data-screen-label="${desk ? 'Resumen desktop' : 'Resumen'} · servicios"]:visible, [data-screen-label="${desk ? 'Resumen desktop' : 'Resumen'} · productos"]:visible`).first(); await z.waitFor({ timeout: 15000 }); return z.locator('> *').count(); };
-  const boton = (p) => p.getByRole('button', { name: /^Ver todos/ }).locator('visible=true');
-  sql(`update platform_config set value = '3' where key = 'free_items'`);
+  const boton = (p) => p.getByRole('button', { name: /^Ver (todos|todo|productos|el surtido)/ }).locator('visible=true');
+  sql(`insert into platform_config (key, value) values ('free_items', '3') on conflict (key) do update set value = '3'`);
   let vistos = 0;
   for (const cat of CATS) {
     const [id, plan] = sql(`select b.id || '|' || s.plan from businesses b join business_stats_cache s on s.business_id = b.id
