@@ -72,7 +72,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       const b = await negocio(DU), m = await silla(b), z = async () => (await v1(`select a.payouts_paused as neg, a.payouts_sync_at is null as ya, m.payouts_paused as silla, m.payouts_sync_at is null as sya from stripe_accounts a join member_payout_accounts m on m.business_id = a.business_id and m.member_id = $2::uuid where a.business_id = $1`, [b, m]));
       const causas = async (x = b) => (await PB.pausasDe(x)).map((h) => h.causa).join();
       const acep = await op(b, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' });
-      let r = await NEG.cambiarEstado(b, 'suspended', RAZON), e = await z();
+      let r = await NEG.cambiarEstado(b, 'suspended', RAZON, 'otra'), e = await z();
       ok(r.ok && e.neg && e.silla && e.ya && e.sya && (await causas()) === 'suspension', 'suspender: pagos en pausa en el negocio y en su silla, y Stripe enterado', { r, e });
       ok(pausas.filter((p) => p[1] === true).length === 2, 'Stripe recibió la pausa de las dos cuentas', pausas);
       const s2 = await silla(b); ok((await v1(`select payouts_paused as p from member_payout_accounts where member_id = $1::uuid`, [s2])).p, 'una silla que nace con el negocio suspendido nace en pausa');
@@ -82,12 +82,12 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       const h = await op(b, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'held' }); await COB.cobrarOperacion(h.id); ok((await de(h)).pago === 'captured', 'congelado, lo ya aceptado se cobra', await de(h));
       r = await NEG.restaurar(b, 'Todo bien'); e = await z(); ok(r.ok && /siguen en pausa/.test(r.mensaje) && e.neg && e.silla && (await causas()) === 'equipo', 'restaurar no suelta la pausa del equipo', { r, e });
       r = await DIN.pagosPausar(b, false, 'Aclarado'); e = await z(); ok(r.ok && !e.neg && !e.silla && e.ya && (await causas()) === '', 'el equipo la quita: vuelven los dos', { r, e });
-      await NEG.cambiarEstado(b, 'suspended', RAZON); r = await NEG.restaurar(b, 'Todo bien'); e = await z(); ok(r.ok && !e.neg && !e.silla && e.ya && e.sya, 'sin otra causa, restaurar los suelta', { r, e });
+      await NEG.cambiarEstado(b, 'suspended', RAZON, 'otra'); r = await NEG.restaurar(b, 'Todo bien'); e = await z(); ok(r.ok && !e.neg && !e.silla && e.ya && e.sya, 'sin otra causa, restaurar los suelta', { r, e });
       await q(`update stripe_accounts set payouts_paused = true where business_id = $1`, [b]); ok((await causas()) === 'equipo' && (await z()).silla, 'la versión anterior de la app escribe la columna: cuenta como pausa del equipo y alcanza a la silla');
       await q(`update stripe_accounts set payouts_paused = false where business_id = $1`, [b]); ok((await causas()) === '' && !(await z()).silla, 'y al quitarla, se suelta');
       const nb = await negocio(DU, { cuenta: false }); r = await DIN.pagosPausar(nb, true, 'Revisión'); await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, 'acct_sim_' || $1, 'enabled', true, true, true)`, [nb]);
       ok(r.ok && (await v1(`select payouts_paused as p from stripe_accounts where business_id = $1`, [nb])).p, 'sin cuenta de cobro se puede pausar, y la cuenta nace en pausa', r);
-      SES = { ...puede, puede: () => false }; r = await DIN.pagosPausar(b, true, 'Revisión'); const r2 = await NEG.cambiarEstado(b, 'suspended', RAZON); ok(!r.ok && !r2.ok && (await causas()) === '', 'sin permiso: no', { r, r2 });
+      SES = { ...puede, puede: () => false }; r = await DIN.pagosPausar(b, true, 'Revisión'); const r2 = await NEG.cambiarEstado(b, 'suspended', RAZON, 'otra'); ok(!r.ok && !r2.ok && (await causas()) === '', 'sin permiso: no', { r, r2 });
       SES = puede; r = await DIN.pagosPausar(b, true, ' '); ok(!r.ok && (await causas()) === '', 'sin motivo: no', r);
       SES = { ...puede, id: DU }; r = await DIN.pagosPausar(b, true, 'Revisión'); ok(!r.ok && /tuyo/.test(r.mensaje) && (await causas()) === '', 'sobre su propio negocio: no', r); SES = puede;
       ok((await v1(`select count(*)::int as n from audit_entries where target_id = $1 and action in ('negocio.pagos.pausar', 'negocio.pagos.reanudar') and reason is not null`, [b])).n === 2, 'cada pausa del equipo queda en la auditoría con su motivo');

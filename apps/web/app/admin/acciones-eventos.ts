@@ -55,7 +55,7 @@ export async function evtPagosCongelados(negocio: string, soltar: boolean, motiv
   const r = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo)) : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
   if (r.err) return no(r.err);
   revalidatePath("/admin/eventos/liquidaciones"); revalidatePath("/admin/colas");
-  return { ok: true, mensaje: soltar ? E2("Sueltos: cada fecha se paga en su día.", "Released: each date is paid on its day.") : E2("Siguen congelados. Se sueltan desde Eventos › Liquidaciones.", "Still frozen. Release them from Events › Payouts.") };
+  return { ok: true, mensaje: soltar ? E2("Sueltos: cada pago sale en su día.", "Released: each payout goes out on its day.") : E2("Siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "Still frozen. Release them from the business 360° › Money.") };
 }
 
 export async function evtOrganizador(negocio: string, paso: "verificar" | "quitar_verificado" | "bloquear" | "desbloquear", motivo: string): Promise<ResAdm> {

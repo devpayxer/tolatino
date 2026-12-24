@@ -46,6 +46,21 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 **Al ocultar** un negocio, un artículo (plato, producto, servicio, propiedad o carro), a alguien del equipo, una vacante o un evento se elige además por qué: **Seguridad o
 posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría; el negocio lee el motivo que escribes, no
 esta elección. «Pausar» no lo pide: todavía no se ha decidido nada.
+**Suspender y cerrar** un negocio también lo piden.
+
+**Con «Seguridad o posible estafa»** en un negocio (ocultar, suspender o cerrar), antes de confirmar lees a cuántas personas se les cancela, cuánto se devuelve, cuánto se suelta y
+cuántas ya empezaron. Al confirmar:
+- Sus pagos al banco quedan congelados en ese mismo momento, también los de sus eventos y los de las personas de su equipo con cuenta propia.
+- Lo pedido o pagado que nadie ha recibido (pedidos, apartados, citas, reservaciones, fiestas, viajes, visitas, rentas sin recoger, clases, boletos y planes) se cancela. Lo cobrado en
+  la app vuelve completo, cargos incluidos, sin que nadie lo pida; lo retenido se suelta; los códigos canjeados con monedas vuelven a monedas.
+- Lo que ya empezó o ya se entregó no se devuelve solo: queda en Colas › «Pagos congelados», para decidir una por una. Lo que está en disputa lo decide el banco.
+- Cada cliente recibe un aviso: se canceló, no es culpa suya y qué pasa con su dinero. No dice por qué. El negocio recibe el motivo que escribes.
+- Si una devolución no sale, se intenta hasta tres veces y queda a la vista en el caso y en Planes › Ingresos › Alertas.
+
+**Volver a mostrarlo no suelta los pagos ni revive lo cancelado.** Los suelta quien aprueba transacciones, con motivo, desde su caso en Colas o en su 360° › Dinero › «Soltar los pagos
+congelados». Mientras estén congelados, el negocio no se fusiona ni cambia de dueño. Uno que ya estaba oculto, suspendido o cerrado por otra cosa pasa a seguridad con «Es por seguridad».
+**Quitar a una persona del equipo por seguridad** hace lo mismo solo con lo suyo: se cancelan sus citas sin atender, se congela su cuenta de cobro si tiene, y el negocio sigue. Las
+visitas de un plan no se cancelan: el negocio las da con otra persona. **«Otra cosa» no cancela, no devuelve y no congela nada.**
 
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
 después, motivo y cuándo. Nada se borra.
@@ -251,6 +266,21 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 **When you hide** a business, an item (dish, product, service, property or car), someone on its team, a job or an event, you also pick why: **Safety or possible scam** or
 **Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log; the business reads the reason you write,
 not this choice. “Pause” does not ask for it: nothing has been decided yet.
+**Suspending and closing** a business ask for it too.
+
+**With “Safety or possible scam”** on a business (hide, suspend or close), before confirming you read how many people are affected, how much is refunded, how much is released and how
+many have already started. When you confirm:
+- Its bank payouts are frozen right then, including those of its events and of team members with their own account.
+- Anything ordered or paid that no one has received (orders, holds, appointments, reservations, parties, trips, visits, rentals not picked up, classes, tickets and plans) is cancelled.
+  What was charged in the app goes back in full, fees included, without anyone asking; what was held is released; codes redeemed with coins go back to coins.
+- What already started or was delivered is not refunded automatically: it stays in Queues › “Frozen payouts”, to decide one by one. What is in dispute is decided by the bank.
+- Each customer gets a notice: it was cancelled, it is not their fault and what happens with their money. It does not say why. The business gets the reason you write.
+- If a refund fails, it is tried up to three times and stays visible in the case and in Plans › Revenue › Alerts.
+
+**Showing it again does not release the payouts or bring back what was cancelled.** Whoever approves transactions releases them, with a reason, from the case in Queues or in its 360° ›
+Money › “Release the frozen payouts”. While they are frozen, the business can’t be merged or change owners. One already hidden, suspended or closed for another reason moves to safety with
+“It’s for safety”. **Removing a team member for safety** does the same only with what is theirs: their upcoming appointments are cancelled, their payout account is frozen if they have one, and
+the business goes on. Plan visits are not cancelled: the business gives them with someone else. **“Something else” cancels, refunds and freezes nothing.**
 
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
 Nothing is deleted.

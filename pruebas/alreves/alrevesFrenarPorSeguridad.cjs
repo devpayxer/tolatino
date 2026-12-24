@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const R = ENT.RAIZ, G = 'frenarPorSeguridad';
 const ER = 'apps/web/lib/evt-revision.ts', CX = 'apps/web/lib/evt-cambios.ts', FR = 'apps/web/lib/frenar.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', AC = 'apps/web/app/admin/acciones-eventos.ts';
 const IN = 'apps/web/lib/inscripciones.ts';
+const FN = 'apps/web/lib/frenar-negocio.ts', AN = 'apps/web/app/admin/acciones-negocios.ts', CO = 'apps/web/app/admin/acciones-colas.ts', PL = 'apps/web/lib/planes.ts', MN = 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql';
 const MG = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql';
 const casos = [
   [ER, 'const seguridad = ocultar && causa === "seguridad";', 'const seguridad = ocultar;', '«otra cosa» también cancela'],
@@ -29,6 +30,22 @@ const casos = [
   [IN, "+ 1) <= (now() at time zone c.timezone)::date and not ${EN_REVISION} and not ${EN_ESPERA}", '+ 1) <= (now() at time zone c.timezone)::date', 'lo que está en espera termina solo'],
   ['apps/web/lib/ayuda-estafa.ts', 'cortarInscSeguridad(c, h.business_id, staffId)', 'personasInscSeguridad(c, h.business_id)', 'sancionar no cancela lo pendiente'],
   ['apps/web/lib/evt-avisos.ts', "and e.hidden_cause is distinct from 'seguridad'`", '`', 'siguen los recordatorios de un evento oculto por seguridad'],
+  [AN, 'if (!k) return no(FALTA_CAUSA(E2));\n  let nombre', 'let nombre', 'suspender sin decir por qué'],
+  [AN, 'frenarNegocio(c, { negocio: b.id', 'frenarNegocio(db(), { negocio: b.id', 'el negocio se congela fuera de la transacción'],
+  [AN, 'if (r.ok && seguridad) await', 'if (r.ok && false) await', 'por seguridad no se cancela nada'],
+  [AN, '.frenarPersona(c, ', '.frenarPersona(db(), ', 'la persona se congela fuera de la transacción'],
+  [CO, 'if (frenado) await', 'if (false) await', 'desde Colas no se cancela'],
+  [FN, 'select ${SIN_RECIBIR} and ${FRENADO} as ok', 'select ${SIN_RECIBIR} as ok', 'no se vuelve a mirar si el negocio sigue frenado'],
+  [FN, 'p.disputa || p.falta <= 0', 'p.falta <= 0', 'se devuelve lo que está en disputa'],
+  [FN, 'idem: llave(p.id)', 'idem: `${Date.now()}`', 'una devolución repetida con otra llave'],
+  [FN, 'if (await sinMasIntentos(p.id)) continue;', '', 'una que falla se pide cada minuto'],
+  [FN, 'if (q === false) throw new Error("el aviso no quedó");', '', 'se da por terminada sin avisar'],
+  [FN, '[x.negocio, MOTIVO_NEUTRO, x.staff]', '[x.negocio, x.motivo, x.staff]', 'el motivo del equipo sale en Cobros'],
+  ['apps/web/lib/barrido.ts', '.barrerFrenados()', '.barrerNada()', 'el barrido no sigue lo que falta'],
+  [PL, "and b.hidden_cause = 'seguridad' for update of s", 'for update of s', 'se cancela el plan de un negocio oculto por otra cosa'],
+  [MN, 'h.id is not null or m.pay_frozen_at is not null as p', 'h.id is not null as p', 'restaurar el negocio suelta la cuenta de la persona'],
+  [MN, " or (b.status = 'hidden' and b.hidden_cause = 'seguridad')", '', 'oculto por seguridad sigue cobrando cuotas'],
+  [CO, 'frenaElCambio(c, [sc.target_id, p.dup])', 'nada(c, [sc.target_id, p.dup])', 'se fusiona con los pagos congelados'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };
 let bien = 0;

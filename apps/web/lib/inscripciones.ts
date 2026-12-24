@@ -591,7 +591,7 @@ export async function cancelarInscNegocio(negocio: string, numero: string, motiv
 const EN_REVISION = `exists (select 1 from businesses bz where bz.id = o.business_id and bz.modules_off->'svc'->>'reason' like 'Pausa por revisión de To''Latino%')`;
 const EN_ESPERA = `coalesce((select e.kind from operation_events e where e.operation_id = o.id and e.kind in ('insc_espera', 'insc_sigue') order by e.id desc limit 1), '') = 'insc_espera'`;
 // A quien se le pidió esperar no fue: aunque su fecha ya pasara, cuenta como sin empezar.
-const SEG_VIVAS = `o.business_id = $1 and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') not in ('started', 'cancel_req')
+export const SEG_VIVAS = `o.business_id = $1 and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') not in ('started', 'cancel_req')
   and (o.status <> 'confirmed' or o.details->>'starts_on' is null or (o.details->>'starts_on')::date >= (select (now() at time zone ci.timezone)::date from cities ci where ci.id = o.city_id) or ${EN_ESPERA})`;
 export async function personasInscSeguridad(c: Q, negocio: string): Promise<number> {
   return (await c.query<{ n: number }>(`select count(distinct o.user_id)::int as n from operations o where o.kind = 'enrollment' and ${SEG_VIVAS}`, [negocio])).rows[0]?.n ?? 0;

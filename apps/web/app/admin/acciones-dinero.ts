@@ -20,14 +20,16 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
   // 23 dic (0700) · La pausa del equipo es una causa más (payout_holds 'equipo'): se puede poner sin cuenta de cobro y con el negocio suspendido, y quitarla no suelta los
   // pagos de un negocio que sigue suspendido. Vale para la cuenta del negocio y las de sus sillas.
-  const a = (await qAcceso<{ mia: boolean; otra: boolean; sync: boolean; city: string; name: string }>({ equipo: s.id },
+  const a = (await qAcceso<{ mia: boolean; otra: boolean; seg: boolean; sync: boolean; city: string; name: string }>({ equipo: s.id },
     `select exists (select 1 from payout_holds h where h.business_id = b.id and h.cause = 'equipo' and h.released_at is null) as mia,
             exists (select 1 from payout_holds h where h.business_id = b.id and h.cause <> 'equipo' and h.released_at is null) as otra,
+            exists (select 1 from payout_holds h where h.business_id = b.id and h.cause = 'seguridad' and h.released_at is null) as seg,
             exists (select 1 from stripe_accounts a where a.business_id = b.id and a.payouts_sync_at is not null) or exists (select 1 from member_payout_accounts m where m.business_id = b.id and m.payouts_sync_at is not null) as sync,
             b.city_id as city, b.name from businesses b where b.id = $1 and b.status <> 'merged' and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
   if (!a) return { ok: false, mensaje: E2("Ese negocio no está en tus ciudades.", "That business is not in your cities.") };
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni pausar ni reanudar los pagos de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
+  if (!pausar && !a.mia && a.seg) return { ok: false, mensaje: E2("Los pagos están congelados por seguridad: se sueltan con «Soltar los pagos congelados», aquí o en su caso en Colas.", "Payouts are frozen for safety: release them with “Release the frozen payouts”, here or in their case in Queues.") };
   if (!pausar && !a.mia && a.otra) return { ok: false, mensaje: E2("Los pagos están en pausa porque el negocio está suspendido: vuelven solos al restaurarlo.", "Payouts are paused because the business is suspended: they resume by themselves when you restore it.") };
   if (a.mia === !!pausar && !a.sync) return { ok: true, mensaje: pausar ? E2("Los pagos ya estaban en pausa.", "Payouts were already paused.") : E2("Los pagos ya estaban activos.", "Payouts were already active.") };
   // 21 nov (9t2) · (1) La decisión, ANTES de Stripe: la causa (una abierta por negocio, la base no deja dos), la marca «Stripe todavía no lo confirmó» que la base pone en
@@ -49,6 +51,7 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
   // (2) Stripe, con lo que dice la base. Si no contesta (o el proceso muere aquí), el barrido se lo vuelve a pedir hasta que quede igual.
   const igual = await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(id);
   // Ya estaban en pausa por la suspensión, o lo siguen estando: para el negocio no cambió nada y no se le avisa.
+  if (hecho && a.seg) return { ok: true, mensaje: pausar ? E2("Anotado: aunque se suelten desde su caso en Colas, sus pagos siguen en pausa hasta que los reanudes.", "Noted: even if they are released from their case in Queues, its payouts stay paused until you resume them.") : E2("Tu pausa se quitó. Los pagos siguen congelados por seguridad: se sueltan desde su caso en Colas.", "Your pause was removed. Payouts stay frozen for safety: release them from their case in Queues.") };
   if (hecho && a.otra) return { ok: true, mensaje: pausar ? E2("Anotado: aunque el negocio se restaure, sus pagos siguen en pausa hasta que los reanudes.", "Noted: even if the business is restored, its payouts stay paused until you resume them.") : E2("Tu pausa se quitó. Los pagos siguen en pausa porque el negocio está suspendido: vuelven al restaurarlo.", "Your pause was removed. Payouts stay paused because the business is suspended: they resume when you restore it.") };
   if (hecho) await avisarNegocio(id, pausar ? "pay_hold" : "pay_resume", { negocio: a.name }, { href: `/panel/${id}/cobros` }).catch(() => undefined);
   if (!igual) return { ok: true, mensaje: pausar ? E2("Pagos en pausa aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts paused here. Stripe did not respond: we will ask it again in a few minutes on our own.") : E2("Pagos reanudados aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts resumed here. Stripe did not respond: we will ask it again in a few minutes on our own.") };

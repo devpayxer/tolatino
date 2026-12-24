@@ -3,6 +3,7 @@
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
 import { elegirCausa } from "@/lib/causa-oculto";
+import { previoNegocio } from "./previo-negocio";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -261,7 +262,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       acts = [
         { l: E2("Ver como cliente", "View as customer"), icon: "search", onClick: () => window.open(`/n/${n.id}`, "_blank") },
         { l: E2("Todo bien", "All good"), v: "action", icon: "check", onClick: () => run(() => decidirNuevo(k.id, "ok", ""), () => ir({ caso: null })) },
-        { l: E2("Ocultar", "Hide"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2("¿Por qué se oculta?", "Why is it hidden?"), plantillas: P.biz, peligro: true, elegir: elegirCausa(E2), nota: "persona", hacer: (m, x) => decidirNuevo(k.id, "ocultar", m, x) }) },
+        { l: E2("Ocultar", "Hide"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2("¿Por qué se oculta?", "Why is it hidden?"), plantillas: P.biz, peligro: true, elegir: elegirCausa(E2), previo: previoNegocio(n.id, E2), nota: "persona", hacer: (m, x) => decidirNuevo(k.id, "ocultar", m, x) }) },
       ];
     }
     if (k.queue === "cambio" && "reclamo" in k && k.reclamo && n) {

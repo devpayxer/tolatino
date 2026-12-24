@@ -81,7 +81,7 @@ export const ESTADO_PAYOUT: Record<string, Bi> = { pending: { es: "Programado", 
 /* 23 dic (decisión DE, subida 2, 0700) · Los pagos están en pausa si hay alguna causa abierta (payout_holds): 'equipo' (una persona, con su motivo) o 'suspension' (el
    negocio está suspendido: la base la abre y la cierra con su estado). La pausa vale para la cuenta del negocio y para las de sus sillas; no toca cobrar, capturar,
    devolver ni la paga de un repartidor. Para el equipo (Negocio 360° › Dinero): las abiertas, con quién y por qué. Al negocio nunca se le manda el motivo. */
-export type CausaPausa = "equipo" | "suspension";
+export type CausaPausa = "equipo" | "suspension" | "seguridad";
 export async function pausasDe(negocio: string): Promise<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }[]> {
   return (await qAcceso<{ causa: CausaPausa; motivo: string | null; quien: string | null; desde: string }>({ sistema: "pagos-banco" },
     `select h.cause as causa, h.reason as motivo, u.first_name as quien, to_char(h.held_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
@@ -91,7 +91,7 @@ export async function pausasDe(negocio: string): Promise<{ causa: CausaPausa; mo
    ya los tenía en pausa, suspender no avisa otra vez y restaurar no los suelta. Lo que Stripe no conteste lo repite el barrido. */
 export async function pausaPorEstado(negocio: string): Promise<{ pausados: boolean }> {
   const h = (await qAcceso<{ id: string | null; suelta: boolean | null; otra: boolean; cuenta: boolean; nombre: string }>({ sistema: "pagos-banco" },
-    `select s.id::text, s.released_at is not null as suelta, exists (select 1 from payout_holds e where e.business_id = b.id and e.cause = 'equipo' and e.released_at is null) as otra,
+    `select s.id::text, s.released_at is not null as suelta, exists (select 1 from payout_holds e where e.business_id = b.id and e.cause <> 'suspension' and e.released_at is null) as otra,
             exists (select 1 from stripe_accounts a where a.business_id = b.id) as cuenta, b.name as nombre
        from businesses b left join lateral (select id, released_at from payout_holds where business_id = b.id and cause = 'suspension' order by payout_holds.id desc limit 1) s on true where b.id = $1::text`, [negocio])).rows[0];
   await aplicarPausaEnStripe(negocio);

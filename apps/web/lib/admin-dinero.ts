@@ -62,6 +62,7 @@ export async function datosDinero(s: Staff, negocio: string) {
   return {
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     drive,
+    congelado: (await db().query<{ x: boolean }>(`select pagos_congelados($1) as x`, [negocio])).rows[0]!.x, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
     kpi: k.rows[0]!,
     cuenta: c,
     pagos,

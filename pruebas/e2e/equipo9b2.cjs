@@ -302,7 +302,7 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
         [H, [NH, NG, NM], NH, PAT_ID, EV.s, [PH.sop, QPH, QPG, RNH.q, RHV.q, QVIV, QCH, APEV.q, AORG.q], [PHP, PG], [RNH.id, RHV.id], PH.p, EV.e, NUM, [APEV.a, AORG.a], FOTO]));
       const antes = await cuantas();
       // Negocio 360° (hacer): su negocio, el de su fusionada y el negocio donde está en el equipo con panel.
-      const r360 = [await AN.nota(NH, 'Prueba equipo9b2'), await AN.cambiarEstado(NG, 'suspended', 'Prueba equipo9b2'), await AN.cierreTemporal(NM, 1, 'Prueba equipo9b2'),
+      const r360 = [await AN.nota(NH, 'Prueba equipo9b2'), await AN.cambiarEstado(NG, 'suspended', 'Prueba equipo9b2', 'otra'), await AN.cierreTemporal(NM, 1, 'Prueba equipo9b2'),
         await AN.pedirCategoria(NH, 'NEG-HOGAR', 'Prueba equipo9b2'), await AN.mensajeAlDueno(NM, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b2')];
       ok(r360.every((x) => !x.ok && x.mensaje === NEG), `Negocio 360° no hace nada sobre su negocio (nota, suspender, cierre temporal, categoría, mensaje al dueño): «${NEG}»${r360.some((x) => x.mensaje !== NEG) ? ` (${JSON.stringify(r360.map((x) => x.mensaje))})` : ''}`);
       ok((await AN.nota(NG, 'Prueba equipo9b2')).mensaje === NEG, 'ni sobre el de su fusionada (la persona: cuenta_que_queda)');
