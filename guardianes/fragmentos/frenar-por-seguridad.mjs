@@ -26,7 +26,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   ], FR);
   pide(fn(FR, "congelarPagosEvt"), [[/insert into queue_items .*'evtpago', 'business'/, "congelar deja el caso en la cola del equipo"]], FR);
   pide(fn(FR, "soltarPagosEvt"), [
-    [/if \(faltan\) return \{ err:/, "con devoluciones a clientes por salir no se suelta"],
+    [/for update`, \[negocio, s\.cities\]\).*pg_advisory_xact_lock\(hashtext\('evt-liq:' \|\| \$1\)\).*const faltan = await \(await import\("\.\/frenar-negocio"\)\)\.sinTerminar\(c, negocio\); if \(faltan\) return \{ err:.*update event_organizers set pay_frozen_at = null/, "con algo de sus clientes por cancelar o devolver no se suelta, y se cuenta con el negocio y sus liquidaciones bloqueados"],
     [/if \(m\.length < 4\) return/, "soltar los pagos pide el motivo"], [/auditar\(c, \{ actor: s\.id, action: "evento\.pagos\.soltar"/, "soltar los pagos queda en la auditoría, en su transacción"],
   ], FR);
   for (const f of codigo) if (f !== FR && f.startsWith("apps/") && /event_organizers[^`]*pay_frozen_at = (?:null|now)|pay_frozen_at = null/.test(una(f))) falla(G, f, 0, "los pagos se congelan y se sueltan solo en lib/frenar.ts");
@@ -64,6 +64,8 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   pide(fn(PZ, "revisarArticulo"), [[/set hidden_prev = case when status = 'hidden' then jsonb_strip_nulls\(/, "la revisión guarda debajo por qué estaba oculto"]], PZ);
   pide(fn(PZ, "levantarArticulo"), [[/set status = case when hidden_prev is null then 'live' else 'hidden' end/, "al levantar la revisión, si había otra sigue oculto"]], PZ);
   pide(fn(PZ, "enRevision"), [[/unpaused_at is null and status <> 'resolved'/, "solo cuenta la revisión abierta"]], PZ);
+  for (const n of ["reanudarPausa", "sancionarPorAyuda"]) pide(fn(ES, n), [[/if \(h\.kind === "item"(?: && h\.ref)?\) await \(await import\("\.\/visitas-inm"\)\)\.cerrarAnuncio\(c, h\.business_id, h\.ref\);/, `${n}: el negocio y el artículo primero, como al pausar`]], ES);
+  pide(fn(ES, "reanudarPausa"), [[/const queda = await quitarRevision\(c, .*?\); await c\.query\(`insert into audit_entries/, "levantar la revisión deja rastro siempre"]], ES);
   pide(fn(ES, "pausarPorAyuda"), [[/\.revisarModulo\(c, h\.business_id, "svc", motivo\); kind = "svc";/, "la denuncia se anota aunque ya estuviera en pausa"], [/\.revisarArticulo\(c, h\.business_id, o\.item, motivo\); if \(r\) \{ kind = "item";/, "la denuncia se anota aunque ya estuviera oculto"]], ES);
   pide(una(AN0).split("async function otraPausa(")[1]?.split(" export ")[0] ?? "", [[/if \(rev && !ocultar\) return \{ err:/, "360° no vuelve a mostrar lo que está en revisión"]], AN0);
   for (const n of ["platoOcultar", "propiedadOcultar", "carroOcultar"]) pide(fn(AN0, n), [[/await otraPausa\(c, s, b, String\(itemId\), ocultar, m, k, E2\); if \(otra\) \{.*update items set status/, "mira si hay otra pausa antes de cambiarlo"]], AN0);
@@ -84,6 +86,10 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
     [/from payments where operation_id = \$1::bigint order by payments\.id for update.*from operations where id = \$1::bigint for update.*\$\{SIN_RECIBIR\} and \$\{FRENADO\} as ok/, "cada una se vuelve a mirar ya bloqueada: si se recibió, o el negocio volvió, no se toca"],
     [/await M\?\.candado\?\.\(c, o0\)/, "con el candado de su motor"],
   ], FN);
+  pide(fn(FN, "sinTerminar"), [
+    [/\$\{SIN_RECIBIR\} and \$\{FRENADO\}/, "cuenta lo que aún no se ha cancelado"], [/o\.cancel_reason = '\$\{RAZON\}' and not \(o\.details \? 'segAt'\)/, "cuenta lo cancelado sin terminar"], [/from plan_subscriptions s/, "cuenta los planes"], [/\$\{SEG_VIVAS\}/, "cuenta las inscripciones"], [/\$\{SIN_EMPEZAR\}/, "cuenta los eventos"],
+  ], FN);
+  pide(fn(PL, "terminarPlanSeguridad"), [[/else \{ cerrado = true;.*alertar\("refund_stuck"/, "si la devolución de un plan ya no se puede pedir, el plan termina o lo mira el equipo"]], PL);
   pide(fn(FN, "cerrarDinero"), [
     [/p\.disputa \|\| p\.falta <= 0\) continue;/, "lo que está en disputa, o ya volvió, no se devuelve"], [/idem: llave\(p\.id\)/, "una sola llave por cobro"],
     [/if \(await sinMasIntentos\(p\.id\)\) continue;.*p\.st === "held" \|\| \(await enCaminoDev\(p\.id\)\)\) return false;/, "una que falla se reintenta con tope"], [/unaVez: `seg:\$\{id\}`/, "un aviso por operación"], [/if \(q === false && x\.vueltas < VUELTAS_AVISO\) throw .*'segAt'/, "sin su aviso no se da por terminada"],

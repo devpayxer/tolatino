@@ -46,34 +46,38 @@ export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" 
   return nombre;
 }
 
-/* Reanuda SOLO la pausa de esta ayuda (no la de otra revisión abierta ni un ocultado del equipo por otra razón). */
-export async function reanudarPausa(c: PoolClient, helpId: string, staffId: string, motivo: string): Promise<string | null> {
+/* Reanuda SOLO la pausa de esta ayuda (no la de otra revisión abierta ni un ocultado del equipo por otra razón). Siempre queda en la auditoría. null: no había nada en pausa. */
+export async function reanudarPausa(c: PoolClient, helpId: string, staffId: string, motivo: string): Promise<{ nombre: string; volvio: boolean } | null> {
   const h = (await c.query<{ number: string; business_id: string; city_id: string; kind: string | null; ref: string | null; cat: string; nombre: string | null }>(
     `select h.number, h.business_id, h.city_id, h.paused_kind as kind, h.paused_ref as ref, b.category_id as cat,
             case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) else 'Pedir fecha e inscripciones' end as nombre
        from help_requests h join businesses b on b.id = h.business_id where h.id = $1::bigint and h.paused_at is not null and h.unpaused_at is null for update of h`, [helpId])).rows[0];
   if (!h || !h.kind || !h.ref) return null;
+  if (h.kind === "item") await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, h.ref); // el negocio y el artículo primero, como al pausar
   await c.query(`update help_requests set unpaused_at = now(), updated_at = now() where id = $1::bigint`, [helpId]);
+  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref });
+  await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, 'ayuda.estafa.reanudar', 'business', $2, $3, $4::jsonb, $5::jsonb, $6)`,
+    [staffId, h.business_id, h.city_id, JSON.stringify({ [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre, estado: "en pausa" }), JSON.stringify({ estado: queda ? `sigue fuera: ${queda}`.slice(0, 200) : "visible", solicitud: h.number }), motivo]);
+  return { nombre: h.nombre ?? "—", volvio: !queda }; // si queda otra pausa, no se dice que volvió
+}
+/* Devuelve por qué sigue fuera, o null si volvió. */
+async function quitarRevision(c: PoolClient, helpId: string, h: { business_id: string; kind: string; ref: string; cat: string }): Promise<string | null> {
   // ¿Otra revisión abierta pausa lo mismo? Entonces sigue en pausa.
   const otra = (await c.query(`select 1 from help_requests where paused_kind = $1 and paused_ref = $2 and paused_at is not null and unpaused_at is null and status <> 'resolved' and id <> $3::bigint limit 1`, [h.kind, h.ref, helpId])).rowCount;
-  if (otra) return null;
+  if (otra) return "hay otra revisión abierta";
   const P = await import("./pausas");
-  let queda: string | null;
   if (h.kind === "item") {
-    if (!(await c.query(`select 1 from items where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3 for update`, [h.ref, h.business_id, `${MARCA_PAUSA}%`])).rowCount) return null;
-    queda = await P.levantarArticulo(c, h.business_id, h.ref);
+    if (!(await c.query(`select 1 from items where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3 for update`, [h.ref, h.business_id, `${MARCA_PAUSA}%`])).rowCount) return "no lo tenía fuera esta revisión";
+    const queda = await P.levantarArticulo(c, h.business_id, h.ref);
     if (!queda) {
       await (await import("./visitas-inm")).seguirVisitas(c, h.business_id, h.ref);
       if (h.cat === "NEG-INMUEBLE") { const I = await import("./inmuebles"); await I.horasVisita(c, h.business_id, h.ref); await I.recalcularFiltrosInm(c, h.business_id); }
       if (h.cat === "NEG-DEALER") await (await import("./autos")).recalcularFiltrosAutos(c, h.business_id);
     }
-  } else {
-    if (!(await c.query(`select 1 from businesses where id = $1 and modules_off->'svc'->>'reason' like $2 for update`, [h.business_id, `${MARCA_PAUSA}%`])).rowCount) return null;
-    queda = await P.levantarModulo(c, h.business_id, "svc");
+    return queda;
   }
-  await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, 'ayuda.estafa.reanudar', 'business', $2, $3, $4::jsonb, $5::jsonb, $6)`,
-    [staffId, h.business_id, h.city_id, JSON.stringify({ [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre, estado: "en pausa" }), JSON.stringify({ estado: queda ? `sigue fuera: ${queda}`.slice(0, 200) : "visible", solicitud: h.number }), motivo]);
-  return queda ? null : h.nombre; // si queda otra pausa, no se dice que volvió
+  if (!(await c.query(`select 1 from businesses where id = $1 and modules_off->'svc'->>'reason' like $2 for update`, [h.business_id, `${MARCA_PAUSA}%`])).rowCount) return "no lo tenía en pausa esta revisión";
+  return P.levantarModulo(c, h.business_id, "svc");
 }
 
 /* «Sancionar»: lo pausado se queda fuera (ya no como pausa de revisión: con el motivo de To'Latino, que el dueño ve en su panel) y queda una
@@ -85,6 +89,7 @@ export async function sancionarPorAyuda(c: PoolClient, helpId: string, staffId: 
             case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) when h.paused_kind = 'svc' then 'Pedir fecha e inscripciones' end as nombre
        from help_requests h where h.id = $1::bigint for update`, [helpId])).rows[0];
   if (!h) return null;
+  if (h.kind === "item" && h.ref) await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, h.ref); // el negocio y el artículo primero
   const razon = `${MARCA_RETIRO} (${h.number}): ${motivo}`.slice(0, 300);
   if (h.kind === "item" && h.ref) await c.query(`update items set hidden_reason = $3, hidden_by = $4, hidden_cause = 'seguridad', updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $5`, [h.ref, h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   if (h.kind === "svc" && (await c.query(`update businesses set modules_off = jsonb_set(modules_off, '{svc}', jsonb_strip_nulls(jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text, 'antes', modules_off#>'{svc,antes}'))), updated_at = now() where id = $1 and modules_off->'svc'->>'reason' like $4`, [h.business_id, razon, staffId, `${MARCA_PAUSA}%`])).rowCount) {

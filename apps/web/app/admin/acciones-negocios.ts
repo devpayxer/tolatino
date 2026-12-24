@@ -462,7 +462,7 @@ export async function vacanteOcultar(id: string, job: string, ocultar: boolean, 
     if (k === "seguridad") cortadas = await (await import("@/lib/frenar-negocio")).cortarVacantes(c, b.id, String(job));
     // 9m · Los reportes abiertos de la vacante (L309) quedan resueltos al ocultarla.
     if (ocultar) await c.query(`update content_reports set status = 'actioned', decided_by = $2, decided_at = now() where target_kind = 'job' and target_id = $1 and status = 'open'`, [String(job), s.id]);
-    await auditar(c, { actor: s.id, action: ocultar ? "vacante.ocultar" : "vacante.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { vacante: j.title, estado: j.hidden ? "oculta" : "visible" }, after: { estado: ocultar ? "oculta" : "visible", ...(k ? { causa: k } : {}), ...(k === "seguridad" ? { solicitudes_cerradas: cortadas.length } : {}) }, reason: m });
+    await auditar(c, { actor: s.id, action: ocultar ? "vacante.ocultar" : "vacante.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { vacante: j.title, estado: j.hidden ? "oculta" : "visible" }, after: { estado: ocultar ? "oculta" : "visible", ...(k ? { causa: k } : {}), ...(cortadas.length ? { solicitudes_cerradas: cortadas.length } : {}) }, reason: m });
     return null;
   }, ocultar ? E2("Vacante oculta. El dueño ve el motivo en su panel.", "Job opening hidden. The owner sees the reason in their panel.") : E2("La vacante se ve otra vez.", "The job opening shows again."));
   if (r.ok) await (await import("@/lib/frenar-negocio")).avisarCortadas(cortadas);
@@ -595,9 +595,9 @@ export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "del
   const nombre = modulo === "cot" ? "Cotizaciones" : modulo === "staff" ? "Staff" : modulo === "eventos" ? "Eventos" : modulo === "svc" ? "Servicios" : modulo === "citas" ? "Citas" : modulo === "menu" ? "Menú" : modulo === "jobs" ? "Jobs" : modulo === "nov" ? "Novedades" : modulo === "rsv" ? "Reservaciones" : modulo === "delivery" ? "Delivery" : "Pedidos en línea";
   let nota = "";
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
-    const cur = (await c.query<{ off: Record<string, { ciudad?: boolean } | undefined> }>(`select modules_off as off from businesses where id = $1`, [b.id])).rows[0]?.off ?? {};
     // S-46 · Con una revisión de «Posible estafa» encima (lib/pausas.ts): esta pausa queda anotada debajo, y reanudar se decide en su caso.
     const P = await import("@/lib/pausas"), debajo = pausar ? await P.moduloDebajo(c, b.id, modulo, m, s.id) : "no";
+    const cur = (await c.query<{ off: Record<string, { ciudad?: boolean } | undefined> }>(`select modules_off as off from businesses where id = $1`, [b.id])).rows[0]?.off ?? {};
     if (debajo !== "anotada" && !!cur[modulo] === pausar) return pausar ? E2("Ya está pausado.", "It is already paused.") : E2("No está pausado.", "It is not paused.");
     // 9n · La pausa de toda la ciudad (Catálogo › Módulos › activo por ciudad) se quita allí, para todos sus negocios a la vez.
     if (!pausar && cur[modulo]?.ciudad === true) return E2("Está apagado en toda su ciudad: se enciende en Catálogo › Módulos.", "It is turned off in its whole city: turn it on in Catalog › Modules.");

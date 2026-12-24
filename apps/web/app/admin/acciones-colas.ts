@@ -1038,7 +1038,7 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
     const mod = q.queue === "grupo" || q.queue === "plantones" ? "svc" : "rsv";
     if (pausar) {
       // Con una revisión de «Posible estafa» encima, esta queda anotada debajo (lib/pausas.ts).
-      if ((await (await import("@/lib/pausas")).moduloDebajo(c, q.business_id, mod, m, s.id)) === "no") await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
+      if ((await (await import("@/lib/pausas")).moduloDebajo(c, q.business_id, mod, m, s.id, true)) === "no") await c.query(`update businesses set modules_off = modules_off || jsonb_build_object($4::text, jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and not (modules_off ? $4::text)`, [q.business_id, m, s.id, mod]);
       await auditar(c, { actor: s.id, action: "negocio.modulo.pausar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { modulo: q.queue === "grupo" ? "Inscripciones" : q.queue === "plantones" ? "Visitas" : "Mesas y lista", estado: "activo" }, after: { estado: "pausado", cola: q.queue === "mesa" ? "Mesas no respetadas" : q.queue === "plantones" ? "Plantones" : q.queue === "grupo" ? "Grupos que no abrieron" : "Sin identificación" }, reason: m });
     }
     await cerrar(c, q, s, pausar ? "pausar" : "revisado", m);
@@ -1122,7 +1122,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
     if (!h || h.status === "resolved") return E2("Esta solicitud ya se resolvió.", "This request has already been resolved.");
     // 30 nov (0258 · segunda revisión de Fable) · Su propia ayuda tampoco se decide aquí (sancionar al negocio o «sin acción»). Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, h.uid)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
-    const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : await E.reanudarPausa(c, h.id, s.id, m);
+    const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : volvioDe(await E.reanudarPausa(c, h.id, s.id, m));
     await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now() where id = $1::bigint`, [h.id, m, s.id]);
     await cerrar(c, q, s, accion === "sancion" ? "sancion" : "sin_accion", m);
     await auditar(c, { actor: s.id, action: accion === "sancion" ? "estafa.sancionar" : "estafa.sin_accion", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: h.number, caso: "abierto" }, after: { caso: accion === "sancion" ? "sanción: advertencia y anuncio retirado" : "sin acción", anuncio: item ?? "—", ...(accion === "sancion" && item ? { causa: "seguridad" } : {}) }, reason: m });
@@ -1144,6 +1144,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   return { ok: true, mensaje: accion === "sancion" ? E2("Sancionado: el anuncio queda fuera y el negocio tiene una advertencia. La persona ve tu respuesta.", "Penalized: the listing is taken down and the business gets a warning. The person sees your reply.") : item ? E2("Sin acción: el anuncio se ve otra vez. La persona ve tu respuesta.", "No action: the listing shows again. The person sees your reply.") : E2("Sin acción. La persona ve tu respuesta.", "No action. The person sees your reply.") };
 }
 
+const volvioDe = (x: { nombre: string; volvio: boolean } | null) => (x?.volvio ? x.nombre : null);
 /* 4if · Pausar o reanudar lo señalado mientras decides (con motivo; queda en la auditoría). */
 export async function pausaEstafa(id: string, pausar: boolean, texto: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -1152,6 +1153,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
   const E = await import("@/lib/ayuda-estafa");
+  let sigue = false;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -1162,13 +1164,14 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
     if (await esSuPersona(c, s.id, h.user_id)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     if (h.on === pausar) return pausar ? E2("Ya está en pausa.", "It is already paused.") : E2("No está en pausa.", "It is not paused.");
     const item = pausar ? await E.pausarPorAyuda(c, h, { kind: "staff", id: s.id }) : await E.reanudarPausa(c, h.id, s.id, m);
-    if (item == null) return pausar ? E2("No hay nada que pausar.", "There is nothing to pause.") : E2("Tu parte quedó levantada, pero sigue sin verse: hay otra revisión abierta o está en pausa por otra razón.", "Your part was lifted, but it still doesn’t show: another review is open or it is paused for another reason.");
-    await auditar(c, { actor: s.id, action: pausar ? "estafa.pausar" : "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: pausar ? "visible" : "en pausa" }, after: { anuncio: pausar ? "en pausa" : "visible", solicitud: h.number }, reason: m });
+    if (item == null) return pausar ? E2("No hay nada que pausar.", "There is nothing to pause.") : E2("No está en pausa.", "It is not paused.");
+    sigue = typeof item === "object" && !item.volvio;
+    await auditar(c, { actor: s.id, action: pausar ? "estafa.pausar" : "estafa.reanudar", targetKind: "case", targetId: q.id, city: q.city_id, before: { anuncio: pausar ? "visible" : "en pausa" }, after: { anuncio: pausar ? "en pausa" : sigue ? "sigue fuera por otra revisión o pausa" : "visible", solicitud: h.number }, reason: m });
     return "ok";
   });
   if (r !== "ok") return no(r);
   listo();
-  return { ok: true, mensaje: pausar ? E2("En pausa mientras decides.", "Paused while you decide.") : E2("Se ve otra vez; el caso sigue abierto.", "It shows again; the case stays open.") };
+  return { ok: true, mensaje: pausar ? E2("En pausa mientras decides.", "Paused while you decide.") : sigue ? E2("Tu parte quedó levantada, pero sigue sin verse: hay otra revisión abierta o está en pausa por otra razón.", "Your part was lifted, but it still doesn’t show: another review is open or it is paused for another reason.") : E2("Se ve otra vez; el caso sigue abierto.", "It shows again; the case stays open.") };
 }
 
 /* 4ig · «Vivienda justa». Una propiedad para mayores: «Confirmar» la deja como está; «No se confirma» la oculta con el motivo (la misma decisión

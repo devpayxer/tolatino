@@ -137,7 +137,11 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       await FN.barrerFrenados(); const c2 = await op(b, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }); await FN.terminarFreno(b); ok((await de(c2)).st === 'confirmed', 'con el negocio de vuelta, lo nuevo no se cancela');
       r = await DIN.pagosPausar(b, false, 'Quiero soltarlos'); ok(!r.ok && /Colas/.test(r.mensaje), 'desde Dinero no se sueltan: manda a su caso', r);
       await S.query(`update operations set details = details - 'segAt' where id = (select max(id) from operations where business_id = $1 and cancel_reason = 'cierre_equipo')`, [b]);
-      r = await FR.soltarPagosEvt(puede, b, 'Revisado con calma'); ok(/falta 1 devolución/.test(r.err ?? ''), 'con devoluciones a clientes por salir no se suelta', r); await FN.barrerFrenados();
+      r = await FR.soltarPagosEvt(puede, b, 'Revisado con calma'); ok(/falta 1 cancelación o devolución/.test(r.err ?? ''), 'con devoluciones a clientes por salir no se suelta', r); await FN.barrerFrenados();
+      { // Lo que aún no se ha cancelado también cuenta: frenado y guardado, pero con todo lo suyo por cortar.
+        const bx = await negocio(DU); await frena(bx); const cx = await op(bx, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }), px = await plan(bx, cli, { visita: '5 days' });
+        r = await FR.soltarPagosEvt(puede, bx, 'Revisado con calma'); ok(/faltan 3 /.test(r.err ?? '') && (await abiertas(bx)) === 'seguridad', 'con citas o planes sin cancelar todavía, tampoco', r);
+        await FN.barrerFrenados(); r = await FR.soltarPagosEvt(puede, bx, 'Revisado con calma'); ok(!r.err && (await de(cx)).dev === 5000 && (await de(px)).dev === 14900 && (await abiertas(bx)) === '', 'cuando todo volvió, sí', { r, c: await de(cx), p: await de(px) }); }
       const fz = await FR.frenaElCambio(A, [b]); ok(typeof fz === 'string' && (await FR.frenaElCambio(A, ['no-existe', null])) === null, 'con los pagos congelados no se fusiona ni cambia de dueño', fz);
       r = await FR.soltarPagosEvt(puede, b, 'no'); ok(r.err, 'sin motivo no se sueltan', r);
       r = await FR.soltarPagosEvt({ ...puede, id: DU }, b, 'Revisado con calma'); ok(r.err && (await abiertas(b)) === 'seguridad', 'quien es del negocio no los suelta', r);
@@ -187,6 +191,12 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       await S.query(`update sim_intents set captured_cents = 5000, status = 'succeeded' where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [c2.pid]);
       await FN.barrerFrenados(); x = await de(c2); const f2 = (await caso(b2)).negocioFrenado; ok(x.dev === 5000 && x.pago === 'refunded' && f2.faltan === 0 && f2.fallidas === 0, 'se reintenta sola y, cuando pasa, el caso queda limpio', { x, f2 });
       ok((await avisos(cli, c2.numero, 'seg_cx')).length === 1, 'y el aviso no se repite');
+      // La visita de un plan: su devolución falla y el equipo la devuelve a mano. El plan termina, sin devolver dos veces.
+      { const b4 = await negocio(DU), p4 = await plan(b4, cli, { visita: '5 days' }), sim = (st, n) => S.query(`update sim_intents set captured_cents = $2, status = $3 where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [p4.pid, n, st]);
+        await sim('canceled', 0); await frena(b4); const a1 = await de(p4); await sim('succeeded', 14900);
+        await S.query('begin'); const mano = await COB.anotarDevolucionPago(S, { paymentId: p4.pid, centavos: 14900, por: 'admin', actorId: EQ, motivo: 'A mano', idem: `mano-${p4.pid}`, nadieMira: true }); await S.query('commit'); if (mano.ok) await COB.ejecutarDevolucionPago(mano.id, { nadieMira: true });
+        await S.query(`update refunds set created_at = created_at - interval '2 hours' where payment_id = $1::bigint`, [p4.pid]); await FN.barrerFrenados(); const a2 = await de(p4), f4 = (await caso(b4)).negocioFrenado;
+        ok(a1.rst === 'failed' && mano.ok && a2.dev === 14900 && f4.faltan === 0, 'devuelta a mano, el plan termina y no se devuelve dos veces', { a1, mano, a2, f4 }); }
       // Un código canjeado con monedas.
       const COD = (await v1(`select cup_codigo() as c`)).c, b3 = await negocio(DU), u = await persona('Mina'), cp = (await S.query(`insert into coupons (business_id, city_id, title, cost_coins, monthly_stock, status) values ($1, 'hzl', '{"es":"Café gratis","en":"Free coffee"}', 100, 10, 'live') returning id::text`, [b3])).rows[0].id;
       const en = (await S.query(`insert into coin_entries (user_id, city_id, delta, reason_key, ref_kind, ref_id) values ($1::uuid, 'hzl', -100, 'canje', 'cupon', $2) returning id::text`, [u, COD]).catch((e) => ({ e: e.message }))); if (en.e) throw new Error(en.e);

@@ -843,7 +843,7 @@ export async function terminarPlanSeguridad(op: string): Promise<void> {
   // El cobro del mes que iba en camino se cierra: no puede entrar después.
   const a = await CF.enCamino("plan", x.sub);
   if (a) await terminarCobroPlan(a);
-  let dinero = DC.dineroAlCancelar({ e: "nada", monto: 0 });
+  let dinero = DC.dineroAlCancelar({ e: "nada", monto: 0 }), cerrado = false;
   if (x.pid && x.revisar) {
     await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
       es: `El plan ${x.numero} se canceló al frenar el negocio por seguridad y su último cobro (${money(x.monto)}) no se devolvió solo: su visita ya pasó y nadie la marcó como hecha. Decide si se devuelve.`,
@@ -856,13 +856,20 @@ export async function terminarPlanSeguridad(op: string): Promise<void> {
     if ((await FN.pasoDevolucion(x.pid, idem)) === "repite") {
       const a = await tx(async (c) => { await ponerAcceso(c, { sistema: "planes" }); return cob.anotarDevolucionPago(c, { paymentId: x.pid!, centavos: x.monto, por: "policy", actorId: null, motivo: `Plan ${x.numero} cancelado por To'Latino: la visita pagada no se dio`, idem, nadieMira: true }); });
       if (a.ok) await cob.ejecutarDevolucionPago(a.id, { nadieMira: true }).catch((e) => console.error(`[planes] la devolución de la visita del plan ${x.numero}: la retoma el barrido`, e));
+      else {
+        // Ya no se puede pedir: la devolvió una persona, o el banco tiene el cobro en disputa. No se insiste; si no es ninguna de las dos, lo mira el equipo.
+        cerrado = true;
+        const listo = (await qAcceso({ sistema: "planes" }, `select 1 from payments p where p.id = $1::bigint and (p.refunded_cents >= least($2::int, p.amount_cents) or exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')))`, [x.pid, x.monto])).rowCount;
+        if (!listo) await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
+          es: `La devolución de la última visita del plan ${x.numero} (${money(x.monto)}) no se pudo pedir otra vez: ${a.msg.es} Decide si se devuelve.`, en: `The refund for the last visit of plan ${x.numero} (${money(x.monto)}) could not be requested again: ${a.msg.en} Decide whether to refund it.` } });
+      }
     }
     dinero = DC.dineroAlCancelar((await cob.devDeLaLlave(x.pid, idem)) ?? { e: "en_camino", monto: x.monto });
   }
   const q = await (await import("./avisos")).avisar(x.uid, x.salud ? "sal_seg_cx" : "seg_cx", x.salud ? {} : { negocio: x.negocio, cosa: { es: "Plan", en: "Plan" }, numero: x.numero, dinero }, { href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `seg:${op}` });
   if (q === false && x.vueltas < 60) throw new Error("el aviso no quedó");
   // Con la devolución en camino, o con otro intento por delante, no está terminado: el barrido lo vuelve a mirar.
-  if (x.pid && !x.revisar && (await FN.pasoDevolucion(x.pid, llaveVisita({ sub: x.sub, pid: x.pid }))) !== "fin") return;
+  if (x.pid && !x.revisar && !cerrado && (await FN.pasoDevolucion(x.pid, llaveVisita({ sub: x.sub, pid: x.pid }))) !== "fin") return;
   await db().query(`update operations set details = details || jsonb_build_object('segAt', now()), updated_at = now() where id = $1::bigint and not (details ? 'segAt')`, [op]);
 }
 export async function planCliente(userId: string, numero: string, que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", pm?: string): Promise<Res<{ dinero?: Bi }>> {

@@ -18,7 +18,7 @@ type Q = Pick<PoolClient, "query">;
 const ID = /^\d{1,18}$/, NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /* Una fecha sin empezar de un evento publicado. Un evento de varios días es un solo boleto: si ya empezó el primero, ya empezó entero. */
-const SIN_EMPEZAR = `e.status in ('live', 'paused') and d.status = 'scheduled' and d.starts_at > now()
+export const SIN_EMPEZAR = `e.status in ('live', 'paused') and d.status = 'scheduled' and d.starts_at > now()
   and not (e.kind = 'span' and exists (select 1 from event_dates y where y.event_id = e.id and y.status in ('scheduled', 'done') and y.starts_at <= now()))`;
 export async function tieneSinEmpezar(id: string): Promise<boolean> {
   return !!(await db().query(`select 1 from event_dates d join events e on e.id = d.event_id where e.id = $1::bigint and ${SIN_EMPEZAR} limit 1`, [id])).rowCount;
@@ -74,16 +74,17 @@ export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, 
   const m = String(motivo ?? "").trim().slice(0, 300);
   if (!NEG.test(negocio)) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
   if (m.length < 4) return { err: E2("Escribe el motivo.", "Write the reason.") };
-  // Con devoluciones a clientes todavía saliendo, el dinero no se suelta: primero vuelve lo suyo.
-  const g0 = await casoCongelado(negocio), faltan = (g0?.negocioFrenado?.faltan ?? 0) + (g0?.eventos ?? []).reduce((a, e) => a + e.faltan, 0);
-  if (faltan) return { err: E2(`Todavía ${faltan === 1 ? "falta 1 devolución" : `faltan ${faltan} devoluciones`} a sus clientes. Salen solas: suelta los pagos cuando terminen.`, `${faltan === 1 ? "1 customer refund is" : `${faltan} customer refunds are`} still going out. They finish on their own: release the payouts after that.`) };
   const r = await tx(async (c): Promise<{ err: string | null; nombre?: string; banco?: boolean; soloGente?: boolean; otra?: boolean }> => {
     const b = (await c.query<{ name: string; city: string }>(`select name, city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [negocio, s.cities])).rows[0];
     if (!b) return { err: E2("Ese negocio no existe.", "That business does not exist.") };
     if (await esSuNegocio(c, s.id, negocio)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     const N = que === "negocio";
-    // Primero las liquidaciones y después el organizador: el mismo orden que el pago.
+    // Primero las liquidaciones y después el organizador: el mismo orden que el pago. Con el candado, quien esté ocultando algo suyo termina antes o congela después.
     await c.query(`select 1 from event_settlements where business_id = $1 and status = 'held' and hold_kind = 'seguridad' order by id for update`, [negocio]);
+    await c.query(`select pg_advisory_xact_lock(hashtext('evt-liq:' || $1))`, [negocio]);
+    // Con algo de sus clientes por cancelar o por devolver, el dinero no se suelta: primero vuelve lo suyo. Se cuenta aquí, con todo bloqueado.
+    const faltan = await (await import("./frenar-negocio")).sinTerminar(c, negocio);
+    if (faltan) return { err: E2(`Todavía ${faltan === 1 ? "falta 1 cancelación o devolución" : `faltan ${faltan} cancelaciones o devoluciones`} de sus clientes. Salen solas: suelta los pagos cuando terminen.`, `${faltan === 1 ? "1 customer cancellation or refund is" : `${faltan} customer cancellations or refunds are`} still going out. They finish on their own: release the payouts after that.`) };
     const u = await c.query(`update event_organizers set pay_frozen_at = null, pay_frozen_by = null, pay_frozen_reason = null, updated_at = now() where business_id = $1 and pay_frozen_at is not null and $2::boolean`, [negocio, N]);
     // Sus pagos al banco, si se frenó el negocio entero. Con otra causa abierta (suspendido, o en pausa por el equipo) siguen en pausa por esa.
     await ponerAcceso(c, { equipo: s.id });

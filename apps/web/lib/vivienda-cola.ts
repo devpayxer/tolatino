@@ -27,7 +27,7 @@ export async function revisarMayores(c: PoolClient, negocio: string, itemId: str
   if (confirma && x.rev !== visto) return { ok: false, error: "La propiedad cambió desde que la abriste. Ábrela otra vez y revisa lo nuevo.", cambio: true };
   await c.query(`update property_listings set senior_status = $2, updated_at = now() where item_id = $1::bigint`, [itemId, confirma ? "ok" : "rejected"]);
   // Con una revisión de «Posible estafa» abierta, esto queda anotado debajo y sigue cuando termine (lib/pausas.ts).
-  if (!confirma && (await (await import("./pausas")).articuloDebajo(c, negocio, itemId, `Vivienda para mayores no confirmada: ${motivo}`, staffId, "otra")) === "no") await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, hidden_cause = 'otra', updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, negocio, `Vivienda para mayores no confirmada: ${motivo}`, staffId]);
+  if (!confirma && (await (await import("./pausas")).articuloDebajo(c, negocio, itemId, `Vivienda para mayores no confirmada: ${motivo}`, staffId, "otra", true)) === "no") await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, hidden_cause = 'otra', updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, negocio, `Vivienda para mayores no confirmada: ${motivo}`, staffId]);
   if (!confirma) await V.retirarAnuncio(c, negocio, itemId, "equipo"); // S-40 · sus visitas vivas se cancelan aquí; el aviso, el barrido
   const I = await import("./inmuebles");
   await I.horasVisita(c, negocio, itemId);

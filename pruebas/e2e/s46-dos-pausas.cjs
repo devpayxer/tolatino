@@ -40,7 +40,7 @@ const RUN = randomBytes(4).toString('hex');
         [num(kind === 'visit' ? 'D' : 'I'), kind, b, CL, J({ k: 'clase', rubro: kind === 'visit' ? 'inm' : 'fe', item_id: it, what: 'visita' })])).id;
       return v1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, body, status) values ($1, $2::bigint, $3, 'hzl', $4::uuid, $5, 'Prueba de dos pausas', 'escalated') returning id::text, number, business_id, city_id, user_id::text`, [num('H'), o, b, CL, reason]);
     };
-    const pausar = (h) => tx((c) => E.pausarPorAyuda(c, h, { kind: 'user', id: h.user_id })), reanudar = (h) => tx((c) => E.reanudarPausa(c, h.id, EQ, 'No era una estafa')), resuelve = (h) => q(`update help_requests set status = 'resolved' where id = $1::bigint`, [h.id]);
+    const pausar = (h) => tx((c) => E.pausarPorAyuda(c, h, { kind: 'user', id: h.user_id })), reanudar = (h) => tx((c) => E.reanudarPausa(c, h.id, EQ, 'No era una estafa')).then((x) => (x?.volvio ? x.nombre : null)), resuelve = (h) => q(`update help_requests set status = 'resolved' where id = $1::bigint`, [h.id]);
     const svc = async (b) => (await v1(`select modules_off->'svc'->>'reason' as r from businesses where id = $1`, [b])).r, art = (i) => v1(`select status as st, hidden_reason as r, hidden_cause as k, hidden_prev as p from items where id = $1::bigint`, [i]);
     const REV = /^Pausa por revisión de To'Latino/;
 
@@ -70,6 +70,15 @@ const RUN = randomBytes(4).toString('hex');
     ok((await reanudar(h5)) === null && /ciudad/.test(await svc(b1)), 'la ciudad se apagó mientras tanto: sigue apagado', await svc(b1));
     await q(`update module_types set off_cities = $1 where key = 'svc'`, [ciudadAntes]); ciudadAntes = null; await q(`update businesses set modules_off = '{}' where id = $1`, [b1]);
 
+    // Dos pausas debajo de la misma revisión: la de una cola no se pierde. Una revisión ya cerrada no sostiene nada.
+    const Z = L('lib/pausas'), h10 = await ayuda(b1, 'enrollment', null, 'cobro'); await NEG.moduloPausar(b1, 'svc', true, 'Primera'); await pausar(h10);
+    r = await tx((c) => Z.moduloDebajo(c, b1, 'svc', 'Segunda, de una cola', EQ, true)); ok(r === 'anotada', 'una cola puede sumar la suya', r);
+    const rastro = async () => (await v1(`select count(*)::int as n from audit_entries where action = 'ayuda.estafa.reanudar' and target_id = $1`, [b1])).n, r0 = await rastro();
+    await reanudar(h10); const s1 = await svc(b1); ok((await rastro()) === r0 + 1, 'levantarla deja rastro aunque siga en pausa por otra');
+    await NEG.moduloPausar(b1, 'svc', false, 'Listo'); const s2 = await svc(b1); await NEG.moduloPausar(b1, 'svc', false, 'Listo'); ok(s1 === 'Segunda, de una cola' && s2 === 'Primera' && (await svc(b1)) === null, 'salen una por una', { s1, s2 });
+    const h11 = await ayuda(b1, 'enrollment', null, 'cobro'); await pausar(h11); await resuelve(h11);
+    r = await NEG.moduloPausar(b1, 'svc', true, 'Pausa normal'); ok(r.ok && (await svc(b1)) === 'Pausa normal', 'una revisión ya cerrada no recibe pausas debajo', { r, m: await svc(b1) }); await NEG.moduloPausar(b1, 'svc', false, 'Listo');
+
     console.log('3 · Sancionar con otra pausa debajo');
     const insc = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ($1, 'enrollment', 'hzl', $2, $3::uuid, 'confirmed', now() + interval '9 days', $4::jsonb || jsonb_build_object('starts_on', (current_date + 9)::text), 0, 0, 'none', gen_random_uuid(), true) returning id::text`,
       [num('I'), b1, CL, J({ k: 'clase', rubro: 'fe', g1: false, no: [], for: 'yo', dows: [], fecha: true, group: { es: 'Tarde', en: 'Afternoon' }, svc: { es: 'Bendición', en: 'Blessing' }, plan_n: 0, mat_app: 0, mat_cents: 0, price_cents: 0 })])).id;
@@ -95,11 +104,18 @@ const RUN = randomBytes(4).toString('hex');
     await NEG.propiedadOcultar(b2, i1, true, 'Fotos', false, 'otra'); const hs = await ayuda(b2, 'visit', i1, 'ver'); await pausar(hs); await tx((c) => E.sancionarPorAyuda(c, hs.id, EQ, 'Cobraba por ver')); await resuelve(hs);
     r = await NEG.propiedadOcultar(b2, i1, false, 'Se aclaró'); z = await art(i1); ok(r.ok && /sigue oculto por otra/.test(r.mensaje) && z.st === 'hidden' && z.r === 'Fotos', 'sancionado y levantado: queda la de antes', { r, z });
 
+    const i2 = await item(b2, 'NEG-INMUEBLE'), hz = await ayuda(b2, 'visit', i2, 'ver'); await NEG.propiedadOcultar(b2, i2, true, 'Primera', false, 'otra'); await pausar(hz);
+    r = await tx((c) => Z.articuloDebajo(c, b2, i2, 'Segunda', EQ, 'otra', true)); await reanudar(hz); z = await art(i2); ok(r === 'anotada' && z.r === 'Segunda' && z.p?.reason === 'Primera', 'un anuncio también guarda las dos', { r, z });
+    // Reanudar y ocultar a la vez sobre el mismo anuncio: ninguna de las dos se cae.
+    const i3 = await item(b2, 'NEG-INMUEBLE'), hy = []; for (let j = 0; j < 6; j++) { const h = await ayuda(b2, 'visit', i3, 'ver'); await pausar(h); hy.push(await Promise.allSettled([reanudar(h), NEG.propiedadOcultar(b2, i3, true, 'A la vez', false, 'otra')])); await NEG.propiedadOcultar(b2, i3, false, 'Listo'); }
+    ok(hy.flat().every((x) => x.status === 'fulfilled'), 'reanudar y ocultar a la vez no se cruzan', hy.flat().filter((x) => x.status !== 'fulfilled').map((x) => String(x.reason)));
+
     console.log('5 · Una vacante');
     const job = (await v1(`insert into job_postings (business_id, city_id, title, pay_from_cents, days, start_min, end_min, status) values ($1, 'hzl', '{"es":"Cajera","en":"Cashier"}', 1500, '{1,2}', 540, 1020, 'live') returning id::text`, [b2]).catch(async (e) => { throw new Error('vacante: ' + e.message); })).id;
     r = await NEG.vacanteOcultar(b2, job, true, 'Texto repetido', 'otra'); ok(r.ok && !cortes.length, 'por otra cosa: sus solicitudes siguen', r);
     r = await NEG.vacanteOcultar(b2, job, true, 'Pide dinero para aplicar', 'seguridad'); ok(r.ok && J(cortes) === J([[b2, job]]) && J(avisos) === J([['91', 'cut'], ['92', 'cut']]), 'pasa a seguridad: se cierran las de esa vacante y se avisa a cada persona', { r, cortes, avisos });
     r = await NEG.vacanteOcultar(b2, job, true, 'Pide dinero para aplicar', 'seguridad'); ok(!r.ok && cortes.length === 1, 'dos veces, no', r);
+    const N0 = cortes.length; await L('lib/frenar-negocio').barrerFrenados(); ok(cortes.slice(N0).some((x) => x[0] === b2 && x[1] === job), 'el barrido la repasa');
   } catch (e) { fallas++; console.log(`  ✗ excepción: ${e.stack}`); }
   finally {
     if (ciudadAntes) await q(`update module_types set off_cities = $1 where key = 'svc'`, [ciudadAntes]).catch(() => undefined);

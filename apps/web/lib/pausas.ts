@@ -29,12 +29,14 @@ export async function levantarModulo(c: PoolClient, negocio: string, mod: string
   await c.query(`update businesses set modules_off = case when $3::jsonb is null then modules_off - $2::text else modules_off || jsonb_build_object($2::text, $3::jsonb) end, updated_at = now() where id = $1`, [negocio, mod, q ? JSON.stringify(q) : null]);
   return q?.reason ?? null;
 }
-/* Con la revisión arriba, la pausa nueva se guarda debajo. «no»: no hay revisión arriba (la pausa se pone como siempre); «ya»: ya había otra debajo. */
-export async function moduloDebajo(c: PoolClient, negocio: string, mod: string, motivo: string, por: string): Promise<"no" | "ya" | "anotada"> {
+/* Con la revisión arriba, la pausa nueva se guarda debajo. «no»: no hay revisión arriba (la pausa se pone como siempre); «ya»: ya había otra debajo; con `sumar`
+   (lo decidió una cola, por su propia razón) se guarda igual y la que había queda debajo de ella. Una revisión que ya terminó no cuenta: su marca se quita. */
+export async function moduloDebajo(c: PoolClient, negocio: string, mod: string, motivo: string, por: string, sumar = false): Promise<"no" | "ya" | "anotada"> {
   const x = (await c.query<{ rev: boolean; antes: boolean }>(`select coalesce(modules_off->$2::text->>'reason', '') like $3 as rev, coalesce(modules_off->$2::text ? 'antes', false) as antes from businesses where id = $1 for update`, [negocio, mod, REV])).rows[0];
   if (!x?.rev) return "no";
-  if (x.antes) return "ya";
-  await c.query(`update businesses set modules_off = jsonb_set(modules_off, array[$2::text, 'antes'], jsonb_build_object('reason', $3::text, 'at', now(), 'by', $4::text)), updated_at = now() where id = $1`, [negocio, mod, motivo, por]);
+  if (!(await enRevision(c, "svc", negocio))) { await levantarModulo(c, negocio, mod); return "no"; }
+  if (x.antes && !sumar) return "ya";
+  await c.query(`update businesses set modules_off = jsonb_set(modules_off, array[$2::text, 'antes'], jsonb_strip_nulls(jsonb_build_object('reason', $3::text, 'at', now(), 'by', $4::text, 'antes', modules_off->$2::text->'antes'))), updated_at = now() where id = $1`, [negocio, mod, motivo, por]);
   return "anotada";
 }
 
@@ -55,10 +57,11 @@ export async function levantarArticulo(c: PoolClient, negocio: string, item: str
     `update items set status = case when hidden_prev is null then 'live' else 'hidden' end, hidden_reason = hidden_prev->>'reason', hidden_by = (hidden_prev->>'by')::uuid, hidden_cause = hidden_prev->>'cause',
             hidden_prev = hidden_prev->'antes', updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' returning case when status = 'hidden' then coalesce(hidden_reason, '—') end as queda`, [item, negocio])).rows[0]?.queda ?? null;
 }
-export async function articuloDebajo(c: PoolClient, negocio: string, item: string, motivo: string, por: string, causa: string | null): Promise<"no" | "ya" | "anotada"> {
+export async function articuloDebajo(c: PoolClient, negocio: string, item: string, motivo: string, por: string, causa: string | null, sumar = false): Promise<"no" | "ya" | "anotada"> {
   const x = (await c.query<{ rev: boolean; antes: boolean }>(`select status = 'hidden' and coalesce(hidden_reason, '') like $3 as rev, hidden_prev is not null as antes from items where id = $1::bigint and business_id = $2 for update`, [item, negocio, REV])).rows[0];
   if (!x?.rev) return "no";
-  if (x.antes) return "ya";
-  await c.query(`update items set hidden_prev = jsonb_strip_nulls(jsonb_build_object('reason', $3::text, 'by', $4::text, 'cause', $5::text)), updated_at = now() where id = $1::bigint and business_id = $2`, [item, negocio, motivo, por, causa]);
+  if (!(await enRevision(c, "item", item))) { await levantarArticulo(c, negocio, item); return "no"; }
+  if (x.antes && !sumar) return "ya";
+  await c.query(`update items set hidden_prev = jsonb_strip_nulls(jsonb_build_object('reason', $3::text, 'by', $4::text, 'cause', $5::text, 'antes', hidden_prev)), updated_at = now() where id = $1::bigint and business_id = $2`, [item, negocio, motivo, por, causa]);
   return "anotada";
 }
