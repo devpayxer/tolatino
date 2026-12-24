@@ -1,7 +1,7 @@
 // C-6, pieza 7 (docs/diseno/plan/c6-menu-y-alergias.md, reglas 12 y 13) · La petición de alergia de punta a punta en el navegador, con el interruptor encendido solo mientras corre: se escribe al
 // pagar, el negocio la contesta antes de aceptar (en Hoy no se acepta desde la fila), propone un cambio, el cliente lo aprueba, y el negocio puede dejar de atenderlas. Capturas de teléfono y
 // computadora en $S/cap/alergia-*. Crea su negocio. Uso: node pruebas/e2e/c6-alergia.cjs   (base y app levantadas)
-const ENT = require('../lib/entorno.cjs'), F = require('../lib/fabrica.cjs'), path = require('path'), crypto = require('crypto');
+const ENT = require('../lib/entorno.cjs'), F = require('./c6-culpas-base.cjs'), path = require('path'), crypto = require('crypto');
 const { chromium, devices } = require('playwright');
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ` · ${JSON.stringify(d).slice(0, 500)}`}`); } };
