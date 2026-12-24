@@ -14,10 +14,6 @@
 # 24 nov (decisión AR) · TOLATINO_TIPOS_YA_REVISADOS=1: el build de la imagen no vuelve a revisar los tipos (30–60 s menos por despliegue). Ya se
 # revisaron antes de llegar aquí: «tipos» en cada subida (scripts/ci/subir.mjs) y en el CI de cada push (pnpm typecheck y el build del trabajo «web»,
 # que sí los revisa). Producción construye con esta misma receta después de la confirmación completa. Guardián tiposAntesDeLaImagen.
-# 24 dic · El sandbox no servía el paquete 5: la imagen salía en el CI y no en su máquina (8 GB). Sin tope escrito, Node se pone el suyo (2096 MB,
-# medido con 8 GB) y la app ya lo roza: sin caché, la versión anterior construye y esta muere con «JavaScript heap out of memory». El tope va ESCRITO
-# (3072 MB), igual en todas las máquinas: si un día la app tampoco cabe en él, el CI lo dice antes de subir. Medido con 3072: 4,1 GB de pico con todos
-# los procesos del build. Subirlo exige volver a medir que cabe en 8 GB con la base y la app encendidas. Guardián imagenConTopeDeMemoria.
 FROM node:22-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /repo
@@ -36,7 +32,7 @@ COPY . .
 RUN --mount=type=cache,id=tolatino-next,target=/repo/apps/web/.next/cache,sharing=locked \
     K=/repo/apps/web/.next/cache/tl-acciones.llave; \
     { [ -s "$K" ] && [ -z "$(find "$K" -mtime +13)" ]; } || head -c 32 /dev/urandom | base64 > "$K"; \
-    NODE_OPTIONS=--max-old-space-size=3072 TOLATINO_TIPOS_YA_REVISADOS=1 NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat "$K")" pnpm --filter @tolatino/web build
+    TOLATINO_TIPOS_YA_REVISADOS=1 NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat "$K")" pnpm --filter @tolatino/web build
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

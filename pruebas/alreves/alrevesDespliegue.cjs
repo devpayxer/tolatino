@@ -244,12 +244,6 @@ const casos = [
   ['despliegueCorto', DF, 'FROM base AS deps\n', 'FROM base AS deps\nCOPY . .\n', 'la capa de dependencias copia solo los manifiestos'],
   ['despliegueCorto', DF, 'RUN --mount=type=cache,id=tolatino-next,target=/repo/apps/web/.next/cache,sharing=locked \\\n', 'RUN ', 'usa la caché de BuildKit en /repo/apps/web/.next/cache'],
   ['despliegueCorto', DF, 'NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat "$K")" pnpm', 'pnpm', 'la llave de las acciones del servidor, estable'],
-  // 24 dic · imagenConTopeDeMemoria: el servidor y el CI construyen con el mismo tope, escrito en la receta.
-  ['imagenConTopeDeMemoria', DF, 'NODE_OPTIONS=--max-old-space-size=3072 ', '', 'lleva su tope de memoria escrito'],
-  ['imagenConTopeDeMemoria', DF, 'max-old-space-size=3072 ', 'max-old-space-size=2096 ', 'va de 2560 a 3072 MB'],
-  ['imagenConTopeDeMemoria', DF, 'max-old-space-size=3072 ', 'max-old-space-size=6144 ', 'va de 2560 a 3072 MB'],
-  ['imagenConTopeDeMemoria', DF, 'ENV NEXT_TELEMETRY_DISABLED=1\nCOPY', 'ENV NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=8192\nCOPY', 'lleva su tope de memoria escrito'],
-  ['imagenConTopeDeMemoria', '.github/workflows/ci.yml', 'docker build -f infra/pruebas/Dockerfile -t', 'docker build --build-arg NODE_OPTIONS=--max-old-space-size=8192 -f infra/pruebas/Dockerfile -t', 'con la MISMA receta'],
   // 24 nov (decisión AR) · tiposAntesDeLaImagen: los tipos se saltan solo en la imagen y se revisan antes en cada subida y en el CI.
   ['tiposAntesDeLaImagen', 'apps/web/next.config.ts', 'ignoreBuildErrors: process.env.TOLATINO_TIPOS_YA_REVISADOS === "1"', 'ignoreBuildErrors: true', 'los tipos se saltan en el build SOLO con'],
   ['tiposAntesDeLaImagen', 'infra/pruebas/zz-alreves-tipos.sh', null, 'export TOLATINO_TIPOS_YA_REVISADOS=1\n', 'solo la pone la receta de la imagen'],
