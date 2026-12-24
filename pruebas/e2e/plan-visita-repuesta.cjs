@@ -214,6 +214,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('11 · Nadie la marcó');
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await q(`update operations set status = 'expired', status_detail = 'sinmarcar', updated_at = now() where number = $1`, [a]);
       const V = await AY.ayudaDeCita(yo, a); ok(V.puede === true, 'la ayuda está abierta', { p: V.puede, m: V.motivo }); }
+    { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, `now() - interval '4 days'`), b = await visita(p, `now() - interval '4 days'`); await q(`update operations set details = details - 'plan' where number = $1`, [b]);
+      await abre(async () => { for (const n of [a, a, b]) await F.vencerCitas({ numero: n }); });
+      const o = await det(a), t = avisados.filter((z) => z.u === yo && z.tpl === 'plan_repone'), ob = await det(b);
+      ok(o.st === 'expired' && !!o.d.repuesta && t.length === 1 && limpio(await pinta(t[0])), 'nadie la marcó: se cierra sola, nace una de repuesto y la persona recibe la fecha, una sola vez', { o, a: avisados.map((z) => z.tpl) });
+      ok(ob.st === 'expired' && !ob.d.repuesta, 'control: la que no es de un plan se cierra sin repuesta', ob); }
     console.log('12 · «No llegó»');
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, `now() - interval '1 day'`), r = await abre(() => F.citaCliente(yo, a, 'nollego')), o = await det(a), t = avisados.find((z) => z.u === yo && z.tpl === 'plan_repone'), tt = t && await pinta(t);
       ok(r.ok && !!o.d.repuesta && !!t && limpio(tt) && tt.es.includes(largo((await det(o.d.repuesta)).ymd).es), 'el aviso dice la fecha de la nueva', tt ?? { r, a: avisados.map((z) => z.tpl) });

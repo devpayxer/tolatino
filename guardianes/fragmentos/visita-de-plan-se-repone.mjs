@@ -7,18 +7,18 @@
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesPlanRepone.cjs. Lo que pasa de verdad: pruebas/e2e/plan-visita-repuesta.cjs.
 const G = "visitaDePlanSeRepone";
 export const NOMBRE = G;
-const L = "apps/web/lib/", P = `${L}planes.ts`, F = `${L}citas-flujo.ts`, N = `${L}citas-negocio.ts`, C = `${L}cambio-cita.ts`, A = `${L}ayuda-cita.ts`, W = "apps/web/app/(app)/", E = `${W}cita/[num]/Estado.tsx`, PE = `${W}plan/[num]/PlanEstado.tsx`, PC = `${W}n/[id]/plan/Plan.tsx`, AC = "apps/web/app/admin/acciones-colas.ts";
+const L = "apps/web/lib/", P = `${L}planes.ts`, F = `${L}citas-flujo.ts`, N = `${L}citas-negocio.ts`, S = `${L}citas-salidas.ts`, C = `${L}cambio-cita.ts`, A = `${L}ayuda-cita.ts`, W = "apps/web/app/(app)/", E = `${W}cita/[num]/Estado.tsx`, PE = `${W}plan/[num]/PlanEstado.tsx`, PC = `${W}n/[id]/plan/Plan.tsx`, AC = "apps/web/app/admin/acciones-colas.ts";
 
 export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
-  for (const f of [P, F, N, C, A, E, PE, PC, AC]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la visita de un plan");
-  const t = Object.fromEntries([P, F, N, C, A, E, PE, PC].map((f) => [f, sinComent(f)]));
+  for (const f of [P, F, N, S, C, A, E, PE, PC, AC]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la visita de un plan");
+  const t = Object.fromEntries([P, F, N, S, C, A, E, PE, PC].map((f) => [f, sinComent(f)]));
   const i = t[P].indexOf("export async function reponerVisita("), re = i < 0 ? "" : t[P].slice(i, t[P].indexOf("\n}\n", i));
   // (1)
   if (!re.includes("for update of s`") || !re.includes("for update of o`") || re.indexOf("if (v.repuesta) return") < 0 || re.indexOf("if (v.repuesta) return") > re.indexOf("await crearVisita(")) falla(G, P, 0, "reponerVisita puede dejar dos reposiciones de la misma visita");
   // (2)
   if (!/v\.por === "nadie" \|\| !!\(await c\.query\(/.test(re) || !re.includes("o.details->>'repuestaPor' = 'nadie'") || !re.includes("date_trunc('month', ${DIA_PLAN(\"o\", \"$3\")}::timestamp) = date_trunc('month', $4::date::timestamp)") || !re.includes("[plan, opId, s.tz, v.de ?? v.ymd]") || !re.includes(`'{"cuenta": true}'`)) falla(G, P, 0, "«No había nadie» no cuenta una reposición por mes del plan");
   // (3)
-  if (!t[F].includes('P.reponerVisita(c, o.id, "nadie")') || !t[F].includes('const rep = (nadie || lic) && typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, lic ? "licencia" : "nollego")') || !t[N].includes('reponerVisita(c, o.id, "negocio")')) falla(G, F, 0, "un cierre de la visita de un plan no la repone");
+  if (!t[F].includes('P.reponerVisita(c, o.id, "nadie")') || !t[F].includes('const rep = (nadie || lic) && typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, lic ? "licencia" : "nollego")') || !t[N].includes('reponerVisita(c, o.id, "negocio")') || !t[S].includes('if (o.plan) rep = await (await import("./planes")).reponerVisita(c, x.id, "silencio")') || !t[S].includes('avisarReposicion(x.number, rep, "otro")')) falla(G, F, 0, "un cierre de la visita de un plan no la repone");
   // (13) KG · la visita de un plan ya pagada no se cancela: el servidor dice que no y la pantalla ofrece escribir o pedir ayuda.
   if (!/if \(!nadie && !lic && typeof o\.det\?\.plan === "string" && \(await \(await import\("\.\/planes"\)\)\.visitaYaPagada\(c, numero\)\)\) return no\(/.test(t[F])) falla(G, F, 0, "«Cancelar» quita una visita del plan que ya se pagó");
   if (!t[E].includes('hoja === "cx" && pagada ?')) falla(G, E, 0, "la cita no dice que la visita del plan ya se pagó");
