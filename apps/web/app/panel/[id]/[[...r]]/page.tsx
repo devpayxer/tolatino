@@ -300,7 +300,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
     const detMay = ruta.det?.startsWith("merc:") && mercOk ? await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : null;
     const tz = d.hoy.tz;
-    const may = { tz, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
+    // S-89 · Uno aceptado que pasó su hora, el armado que nadie recoge y cómo quedó el que se cerró por eso.
+    const T = detMay && ["aceptado", "armando", "listo", "cancelado"].includes(detMay.estado) ? await import("@/lib/pedido-tarde") : null, vivoMay = detMay?.estado !== "cancelado";
+    const tardeMay = T && detMay ? { otraHora: vivoMay ? await T.tardeDelPanel(d.id, detMay.numero) : null, sinRecoger: detMay.estado === "listo" ? await T.sinRecogerDelPanel(d.id, detMay.numero) : null, cierreTarde: vivoMay ? null : (await T.cierreTarde({ negocio: d.id }, detMay.numero))?.negocio ?? null } : null;
+    const may = { tz, tarde: tardeMay, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
     if (ruta.sec === "hoy" && mercOk) await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     return {
       may,

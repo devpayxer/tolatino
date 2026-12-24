@@ -249,13 +249,13 @@ const SOLTAR = { es: "Un encargo que ya no va", en: "A special order that is off
 const NUMERO = /^(?:[A-Z]{1,3}-)?\d{1,12}$/;
 const NO_ES: No = no("Ese encargo no existe.", "That special order does not exist.");
 /* Lo cobrado de un encargo que todavía no vuelve (ni está en camino de volver). */
-async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
+export async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
   return (await c.query<{ pid: string; falta: number }>(
     `select p.id::text as pid, (p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))::int as falta
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [op])).rows[0];
 }
 /* El cobro se toma antes que la operación, como todo lo que mueve dinero (cobros.ts): cancelar mientras se cobra espera su turno, no se bloquean entre sí. */
-const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold', 'market_order')) and p.kind = 'full' order by p.id for update`, [numero]);
+export const tomarCobro = (c: Q, numero: string) => c.query(`select 1 from payments p where p.operation_id = (select o.id from operations o where o.number = $1 and o.kind in ('order', 'hold', 'market_order')) and p.kind = 'full' order by p.id for update`, [numero]);
 /* P-3 · Mayoreo: las cajas de un pedido que ya no va vuelven al inventario, en la transacción que lo cierra: lo que el mayorista dijo tener (o lo pedido) menos lo
    que faltó. Solo existencias fijas. Lo que no es mayoreo no tiene operation_line_mayoreo: no toca nada. */
 export async function cajasVuelven(c: PoolClient, opId: string): Promise<void> {
@@ -360,7 +360,7 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
         and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
         and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
-        and coalesce(o.cancel_reason, '') <> 'no_recogido' -- S-89 · se preparó y nadie lo recogió
+        and (o.mayoreo or coalesce(o.cancel_reason, '') <> 'no_recogido') -- S-89 · se preparó y nadie lo recogió; en mayoreo las cajas vuelven y el dinero también
       order by o.updated_at, o.id limit 50`)).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("encargosSinDevolver");

@@ -33,11 +33,18 @@ const min = (enc: ClaveConfig, normal: ClaveConfig) => `make_interval(mins => ca
 export const PROMETIDA_SQL = `coalesce((select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id), o.ready_at)`;
 /* La que cuenta para el equipo y para cerrarlo solo: la prometida o la que propuso el negocio, la más tarde. */
 export const EFECTIVA_SQL = `greatest(${PROMETIDA_SQL}, (select td.new_at from operation_delays td where td.operation_id = o.id))`;
+/* Lo que lleva este reloj: el pedido (también con fecha) y el de mayoreo (s89-mayoreo.md). El mercado de cada semana, no: lo pesa y lo lleva con sus propios pasos. */
+export const DEL_RELOJ_SQL = `(o.kind = 'order' or o.kind = 'market_order' and o.mayoreo)`;
+/* Su número en palabras (#1051, M-1051) y sus páginas. */
+const esMayoreo = (n: string) => n.startsWith("M-");
+export const verNumero = (n: string) => (esMayoreo(n) ? n : `#${n}`);
+export const paginaDe = (n: string) => `/${esMayoreo(n) ? "mercado" : "pedido"}/${n}`;
+export const panelDe = (negocio: string, n: string) => `/panel/${negocio}/hoy?det=${esMayoreo(n) ? "merc" : "ped"}:${n}`;
 const RECOGIDO = `exists (select 1 from delivery_codes tk where tk.operation_id = o.id and tk.recogido_at is not null)`;
 const DRIVE_VIVO = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected'))`;
 const DRIVE_SOPORTE = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') and dd.support_at is not null)`;
 /* Aceptado y todavía en manos del negocio: sin «Listo» (para recoger) o sin salir (con entrega). */
-export const SIN_LISTO_SQL = `(o.kind = 'order' and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
+export const SIN_LISTO_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
   and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}))`;
 /* Listo y esperando a DoorDash: el atraso no es del negocio. No se cancela solo (lo ve el equipo) y el viaje lo cancela To'Latino. */
 export const ESPERA_DOORDASH_SQL = `(coalesce(o.stage, '') = 'ready' and ${DRIVE_VIVO})`;
@@ -67,7 +74,7 @@ export const PROPONE_SQL = `(${SIN_LISTO_SQL} and not ${DRIVE_VIVO} and now() >=
   and not exists (select 1 from operation_delays td where td.operation_id = o.id and (td.times >= ${OTRA_HORA_VECES} or td.new_at > now())))`;
 
 /* ── Listo y nadie lo recoge ── */
-export const SIN_RECOGER_SQL = `(o.kind = 'order' and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery')`;
+export const SIN_RECOGER_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery')`;
 /* Desde cuándo espera: desde que está listo o desde su hora, lo que sea después. */
 export const ESPERA_DESDE_SQL = `greatest(coalesce((select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), o.updated_at), ${PROMETIDA_SQL})`;
 export const NADIE_DESDE_SQL = `(${ESPERA_DESDE_SQL} + make_interval(mins => ${cfgSql("sinrecoger_aviso_min")}))`;
@@ -103,4 +110,4 @@ export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA
 /* Lo que ve el cliente en su pedido y el negocio en su panel. Las horas ya vienen en palabras y en el reloj del negocio. */
 export type TardeCliente = { era: Bi; nueva: Bi | null; hora: Bi | null; dd: boolean; visto: string | null; paso: boolean; veces: number; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null };
 export type TardePanel = { era: Bi; dd: boolean; paso: boolean; nueva: Bi | null; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null; propone: { min: number; hora: Bi }[] };
-export type SinRecoger = { hasta: Bi | null; puede: boolean; mas: Bi | null; alcohol: boolean };
+export type SinRecoger = { hasta: Bi | null; puede: boolean; mas: Bi | null; alcohol: boolean; devuelve: boolean /* mayoreo: si nadie lo recoge, vuelve todo */ };
