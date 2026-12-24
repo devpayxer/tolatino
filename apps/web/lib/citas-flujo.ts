@@ -682,6 +682,12 @@ export async function avisarCambioPedido(numero: string) {
   await avisarNeg(numero, "biz_cita_chg", { dia: { es: `${Number(p.ymd.slice(8))}/${Number(p.ymd.slice(5, 7))}`, en: `${Number(p.ymd.slice(5, 7))}/${Number(p.ymd.slice(8))}` }, hora: horaL(p.m), min: p.min, ...(await venceDeAviso(numero)) });
 }
 
+/* BEL-3 · El cambio quedó guardado solo: el negocio lo sabe, con la hora y la persona que quedaron. */
+export async function avisarCitaMovida(numero: string) {
+  const con = (await db().query<{ n: string }>(`select split_part(m.display_name, ' ', 1) as n from operations o join business_members m on m.id = o.member_id where o.number = $1 and o.kind = 'appointment'`, [numero])).rows[0]?.n;
+  await avisarNeg(numero, "biz_cita_movida", { con: con ? { es: ` con ${con}`, en: ` with ${con}` } : "" });
+}
+
 /* Doctores · «No aceptan tu seguro» (neutro). */
 async function avisarSeg(numero: string) {
   const d = await datos(numero);

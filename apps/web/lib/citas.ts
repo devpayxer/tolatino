@@ -398,7 +398,7 @@ export type CitaIn = Pedido & { vistoGratis?: boolean; visto?: Visto | null;
   conNota?: boolean; // BEL-3 · al cambiar una cita, la pantalla enseñó la nota que ya tenía: vacía quiere decir «sin nota». Una página abierta de antes no lo manda, y su nota vacía no borra nada
   resp?: string[]; mayor?: boolean; // S-1 · las respuestas a las preguntas del servicio, por posición, y «tiene la edad que pide el servicio»
 };
-type ResCita = { ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; persona?: true; entrar?: true; verificar?: import("./pagos/pasarela").Verificar };
+type ResCita = { ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend"; movida?: true } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; persona?: true; entrar?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, x: { tarjeta?: true; hora?: true; precio?: true; persona?: true } = {}): ResCita => ({ ok: false, msg: { es, en }, ...x });
 
 export async function enviarCita(userId: string, negocio: string, f: CitaIn, entorno: string): Promise<ResCita> {
@@ -470,7 +470,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
         if (!movida) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
         if (N.v != null) { const g = await NP.ponerNotaCita(c, { usuario: userId }, cam.id, cam.nino, N.v); if (!g.ok) { await c.query("rollback"); return no(g.es, g.en); } }
         await c.query("commit");
-        return { ok: true, numero: cam.number, st: cam.status === "pending" ? "pend" : "ok" };
+        return { ok: true, numero: cam.number, st: cam.status === "pending" ? "pend" : "ok", movida: true };
       }
       // La propuesta lleva a la persona y dice SI la nota cambia; el texto va cifrado aparte (ninos-privado › pedirNotaCita), nunca en ella.
       const prop = (await c.query<{ id: string }>(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)

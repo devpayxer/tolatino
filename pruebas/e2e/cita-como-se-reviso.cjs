@@ -106,6 +106,18 @@ const precioDe = (item, m, cents) => sql(`update staff_services set price_cents 
     r = await acepta(q); ok(r.ok && de(q) === luis && nota(q) === '' && (await visto(q)) === 'Trae su peine', `aceptada: sigue cifrada, con la nota nueva (${r.msg?.es ?? 'bien'})`);
     ok(/Trae su peine/.test(JSON.stringify(await NP.privadoDe(cli.id))), 'y sale en su propia copia de datos');
 
+    console.log('El negocio se entera');
+    const av = pend(n, cli, { d: 11, h: 9 }, base); r = await cambia(n, S, av, { con: ana, i: 11, m: 600 }); await CF.avisarCitaMovida(av);
+    const cuerpo = sql(`select body::text from notifications where user_id = '${due.id}' and tpl = 'biz_cita_movida' order by id desc limit 1`);
+    ok(r.movida === true && /cambió su cita/.test(cuerpo) && /10:00 AM con Ana/.test(cuerpo), `un cambio que se guarda solo le llega, con la hora y la persona (${cuerpo.slice(0, 90)})`);
+    const FH = app('fuera-de-horario'), { tx } = app('db'), fh = X.cita(n, cli, '', { d: 12, h: 10 }, base); r = await cambia(n, S, fh, { con: ana, i: 12, m: 660 });
+    const fuera = async () => (await tx((c) => FH.fueraDeHorario(c, n))).filter((z) => z.numero === fh);
+    ok(r.ok && r.cambio === 'pend' && !(await fuera()).length, 'la hora pedida cabe en el horario de Ana');
+    const turno = sql(`select same_as_business_hours || '~' || coalesce(weekly_schedule::text, '') from business_members where id = '${ana}'`).split('~');
+    sql(`update business_members set same_as_business_hours = false, weekly_schedule = '[null,null,null,null,null,null,null]' where id = '${ana}'`);
+    const f1 = await fuera(); ok(f1.length === 1 && f1[0].cual === 'suya', 'si Ana ya no trabaja ese día, la hora pedida queda fuera, aunque Luis sí trabaje');
+    sql(`update business_members set same_as_business_hours = ${turno[0]}, weekly_schedule = ${turno[1] ? `'${turno[1]}'::jsonb` : 'null'} where id = '${ana}'`);
+
     console.log('Dos cambios a la vez');
     const d1 = pend(n, cli, { d: 9, h: 9 }, base), d2 = pend(n, otraCli, { d: 9, h: 10 }, base);
     let par = await Promise.all([cambia(n, S, d1, { con: ana, i: 9, m: 900 }), cambia(n, S, d2, { con: ana, i: 9, m: 900 }, otraCli)]);

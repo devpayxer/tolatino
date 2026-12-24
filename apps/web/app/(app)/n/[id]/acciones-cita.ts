@@ -2,7 +2,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { ENTORNO } from "@/lib/entorno";
 import { alertaDe, alertaHora, avisarCitaNueva, enviarCita, horasCita, idCita, proximas, type CitaIn } from "@/lib/citas";
-import { avisarCambioPedido } from "@/lib/citas-flujo";
+import { avisarCambioPedido, avisarCitaMovida } from "@/lib/citas-flujo";
 import { plazoAntesDeEnviar, type PlazoCita } from "@/lib/plazo-negocio";
 
 /* Pedir hora desde la ficha (pestaña Servicios → hoja → Booking). Ver las horas no pide cuenta; enviar sí. El servidor
@@ -49,6 +49,7 @@ export async function pedirCita(negocio: string, f: CitaIn): Promise<{ ok: true;
   if (typeof negocio !== "string" || !ID.test(negocio) || !f || typeof f !== "object") return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
   const r = await enviarCita(u.id, negocio, { ...f, ...limpio(f), cambiar: typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? f.cambiar : null }, ENTORNO);
   if (r.ok && r.cambio) await avisarCambioPedido(r.numero).catch(() => undefined);
+  else if (r.ok && r.movida) await avisarCitaMovida(r.numero).catch(() => undefined);
   else if (r.ok && !f.cambiar) await avisarCitaNueva(r.numero, u.first_name).catch(() => undefined);
   return r;
 }
