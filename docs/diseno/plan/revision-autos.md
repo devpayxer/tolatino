@@ -33,6 +33,11 @@ Dónde: `/cita/<número>`, a domicilio, computadora, EN. Pasos: confirmar, Voy e
 
 **Comprobación:** repetido en pantalla; confirmado en el código.
 
+### AUT-42 · Diagnóstico «Gratis con el arreglo; si no, $95»: los $95 no se cobran nunca · frena abrir
+Dónde: ficha de un taller, un diagnóstico con esa forma de cobro, computadora, EN. Pasos: reservar, recibir el carro, mandar el estimado y tocar «No hacer arreglos». Se ve: $0 por pagar y «POR COBRAR $0» en el panel; ni la revisión ni el estimado mencionan los $95. Código: `lib/oficios.ts:171` guarda el precio y solo lo usa el texto de la ficha (`lib/oficios-texto.ts:35`). Hogar sí cobra su caso equivalente. Regla de la coordinación: el precio se congela en la cita, se dice antes de reservar y en el botón, y es $0 si aprueba algo.
+
+**Comprobación:** en pantalla una vez y repetido dos veces con las funciones del servidor.
+
 ## Se nota
 
 ### AUT-4 · Un carro nuevo se publica con «Inspección del estado: Sí» sin que nadie lo diga, también con título salvage · se nota
