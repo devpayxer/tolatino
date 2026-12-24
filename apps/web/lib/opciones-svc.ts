@@ -104,9 +104,10 @@ export function conLoQueFalta(opts: readonly GrupoOpc[] | null | undefined, eleg
   const L = opts ?? [], falta = L.flatMap((g, gi) => (g.o.length && !g.o[elegidas[String(gi)] ?? -1] ? [gi] : []));
   return { opts: { ...elegidas, ...Object.fromEntries(falta.map((gi) => { const p = L[gi]!.o.map((o) => o.p); return [String(gi), p.indexOf(Math.min(...p))]; })) }, desde: falta.some((gi) => L[gi]!.o.some((o) => o.p !== 0)) };
 }
-/* El precio en la lista de la ficha y del panel (Auto y Hogar): el de desdeDe si las opciones lo cambian; si no, precioL. Por hora, el de la hora con lo más barato. */
+/* El precio en la lista de la ficha y del panel (Auto y Hogar): lo más barato si las opciones lo cambian; si no, precioL. Es el precio de UNA unidad (pie², hora, goma…): el cobro mínimo
+   no entra aquí, que es del total (desdeDe, para ordenar y filtrar). El lavado, el de su tamaño chico. */
 export function precioLista(s: Parameters<typeof precioL>[0] & { opts?: readonly GrupoOpc[] | null }, es: boolean): string {
   if (s.gratis || !llevaOpciones(s.k) || s.k === "cotiza" || desdeOpciones(s.cents, s.opts) === null) return precioL(s, es);
-  const lo = s.k === "hora" ? desdeOpciones(s.cents, s.opts) : desdeDe(s);
+  const lo = s.k === "lav" ? desdeDe(s) : desdeOpciones(s.cents, s.opts);
   return lo === null ? precioL(s, es) : `${dosIdiomas(es, "Desde ", "From ")}${precioL({ ...s, k: s.k === "desde" || s.k === "lav" ? "fijo" : s.k, cents: lo }, es)}`;
 }
