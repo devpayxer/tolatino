@@ -79,11 +79,12 @@ begin
   -- Autos (lib/autos.ts): «sin crédito», «enganche bajo» y «reporta al buró» salen del tipo «compre aquí, pague aquí»; las dos primeras, además, de su herramienta.
   if b.category_id = 'NEG-DEALER' then
     select s.no_credit, s.itin and s.itin_down_cents <= 150000 as itin, s.kind_override as ov into d from dealer_settings s where s.business_id = b.id;
-    if (tipo = 'bhph' or ocultas && array['NEG-DEALER-05']) and coalesce(d.ov, tipo_v) is distinct from 'bhph' then
+    tipo := coalesce(d.ov, tipo); tipo_v := coalesce(d.ov, tipo_v);
+    if tipo = 'bhph' and tipo_v is distinct from 'bhph' then
       quita := quita || 'reporta'::text;
-      if d.no_credit is not true then quita := quita || 'sincredito'::text; end if;
       if d.itin is not true then quita := quita || 'enganche'::text; end if;
     end if;
+    if (tipo = 'bhph' or ocultas && array['NEG-DEALER-05']) and tipo_v is distinct from 'bhph' and not (vista && array['NEG-DEALER-05']) and d.no_credit is not true then quita := quita || 'sincredito'::text; end if;
   end if;
   -- Iglesias (lib/fe.ts): «repatriación» también sale de un servicio suyo que está a la venta.
   if ocultas && array['NEG-FE-32'] and not exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and not i.is_extra and i.sell and i.status = 'live'
@@ -100,6 +101,20 @@ begin
       if coalesce(tipo_v, '') not in ('venta', 'hipo') then quita := quita || 'comprar'::text; end if;
       if coalesce(tipo_v, '') <> 'venta' then quita := quita || 'nocom'::text; end if;
     end if;
+    -- «Sin seguro social» sin viviendas publicadas sale del tipo (renta o cuartos); con ellas, de una que no lo pide.
+    if tipo in ('rent', 'cuarto') and coalesce(tipo_v, '') not in ('rent', 'cuarto') and not exists (select 1 from property_listings p join items i on i.id = p.item_id where p.business_id = b.id and i.svc_kind = 'renta'
+        and p.kind not in ('local', 'oficina', 'bodega', 'cocina', 'salon', 'almacen', 'parqueo') and not p.ssn_required and p.status in ('available', 'pending') and p.senior_status in ('none', 'ok') and i.status = 'live' and i.removed_at is null
+        and articulo_permitido(b.id, i.template_id, i.subcategory_id, i.created_at)) then quita := quita || 'sinssn'::text; end if;
+  end if;
+  -- Deporte (lib/deporte.ts): «sin contrato» es de los que venden membresía (esMembresia, lib/deporte-comun.ts).
+  if b.category_id = 'NEG-DEPORTE' then
+    select s.kind_override as ov into d from insc_settings s where s.business_id = b.id;
+    if coalesce(d.ov, tipo) in ('gym', 'trainer', 'box', 'clase', 'alberca') and coalesce(d.ov, tipo_v, '') not in ('gym', 'trainer', 'box', 'clase', 'alberca') then quita := quita || 'sincontrato'::text; end if;
+  end if;
+  -- Noche (lib/noche.ts): lo de la puerta no es de quien trabaja por fecha (POR_FECHA, lib/noche-comun.ts).
+  if b.category_id = 'NEG-NOCHE' then
+    select s.kind_override as ov into d from noche_settings s where s.business_id = b.id;
+    if coalesce(d.ov, tipo) not in ('dj', 'promo', 'salon') and coalesce(d.ov, tipo_v) in ('dj', 'promo', 'salon') then quita := quita || array['cover', 'sincover', 'lista', 'fila', 'e18', 'e21', 'vestimenta']; end if;
   end if;
   return array(select x from unnest(b.filter_values) with ordinality u(x, n) where not (x = any (quita)) order by n);
 end $$;

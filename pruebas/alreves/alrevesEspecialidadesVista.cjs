@@ -28,6 +28,8 @@ const casos = [
   [L + 'fe-publico.ts', 'repatria: h.repatriaVista', 'repatria: h.repatria', 'la repatriación del panel en la ficha', 'usa repatriaVista'],
   [L + 'autos.ts', 'h.subs.includes("Sin crédito")) F.add("sincredito")', 'h.subs.includes("Sin crédito")) F.add("otra")', 'una etiqueta nueva que da la especialidad', 'entra en DE_ESPECIALIDAD y en'],
   [L + 'autos.ts', 'if (bhph && h.reporta) F.add("reporta")', 'if (bhph && h.reporta) F.add("otra")', 'una etiqueta nueva que da el tipo del negocio', 'el tipo del negocio da la etiqueta'],
+  [L + 'deporte.ts', 'if (h.memb && !h.contrato) F.add("sincontrato")', 'if (h.memb && !h.contrato) F.add("otra")', 'una etiqueta nueva que da la membresía', 'el tipo del negocio da la etiqueta'],
+  [L + 'noche-comun.ts', '= ["dj", "promo", "salon"]', '= ["dj", "promo"]', 'la app cambia los tipos y la base no', 'la lista de tipos cambió'],
   [M, "quita := quita || 'comprar'::text;", 'null;', 'una etiqueta del tipo que se deja de quitar', 'filtros_a_la_vista ya no'],
   [VP, 'then filtros_a_la_vista(${b}.id) else', 'then ${b}.filter_values else', 'las etiquetas no preguntan a la base', 'FILTROS_A_LA_VISTA ya no'],
   [M, 'b.subcategory_ids := vista;', '', 'las etiquetas se calculan con todas', 'filtros_a_la_vista ya no'],

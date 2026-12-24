@@ -35,7 +35,7 @@ export const CRUDO = {
   "lib/tipo-negocio.ts": [1, "TIPO_SQL: decide el tipo del negocio, no enseña la especialidad"],
 };
 // Las etiquetas (filter_values) que alguna especialidad pone sola: filtros_derivados y los motores de Autos, Iglesias y Bienes Raíces. Comparar la columna con otra etiqueta fija no cuenta.
-const DE_ESPECIALIDAD = ["catering", "domicilio", "kids", "lic", "garantia", "sincredito", "repatria", "primera", "enganche", "reporta", "comprar", "nocom", "gratis"];
+const DE_ESPECIALIDAD = ["catering", "domicilio", "kids", "lic", "garantia", "sincredito", "repatria", "primera", "enganche", "reporta", "comprar", "nocom", "gratis", "sinssn", "sincontrato"];
 // archivo → [lecturas tal cual de businesses.filter_values, por qué]
 export const CRUDO_FILTROS = {
   "app/(app)/publica/acciones.ts": [1, ALTA],
@@ -93,12 +93,17 @@ export function especialidadesALaVista({ readdirSync, existsSync, falla, sinCome
   if (!d.includes("ts_filter(b.search_doc, '{a,c,d}')") || !d.includes("select subcategorias_a_la_vista(b.id) as subs") || !d.includes("s.id = any (v.subs)")) falla(G, M, 0, "documento_a_la_vista ya no se arma con las especialidades a la vista");
   const w = u(ultimaFn("filtros_a_la_vista"));
   if (!w.includes("todas := filtros_derivados(b); b.subcategory_ids := vista;") || !w.includes("select x from unnest(todas) x except select x from unnest(filtros_derivados(b)) x") || !w.includes("vista := subcategorias_a_la_vista(p_business);")
-    || !w.includes("array(select x from unnest(b.filter_values) with ordinality u(x, n) where not (x = any (quita)) order by n)") || !["sincredito", "repatria", "primera", "enganche", "reporta", "comprar", "nocom", "gratis"].every((x) => w.includes(`quita := quita || '${x}'::text`)))
+    || !w.includes("array(select x from unnest(b.filter_values) with ordinality u(x, n) where not (x = any (quita)) order by n)") || !["sincredito", "repatria", "primera", "enganche", "reporta", "comprar", "nocom", "gratis", "sinssn", "sincontrato"].every((x) => w.includes(`quita := quita || '${x}'::text`)))
     falla(G, M, 0, "filtros_a_la_vista ya no quita lo que solo da una especialidad que no está a la vista");
+  // Las listas de tipos que la base repite de la app: iguales.
+  for (const [f, re] of [[`${LIB}/deporte-comun.ts`, /esMembresia = [^\n]*/], [`${LIB}/noche-comun.ts`, /POR_FECHA: KindNoche\[\] = [^\n]*/], [`${LIB}/inmuebles.ts`, /VIVIENDA = [^\n]*/]]) {
+    const L2 = [...(sinComent(f).match(re)?.[0] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    if (!L2.length || !w.includes(`(${L2.map((x) => `'${x}'`).join(", ")})`)) falla(G, f, 0, "la lista de tipos cambió y filtros_a_la_vista (1207) lleva otra");
+  }
   // Una etiqueta nueva que salga de una especialidad entra en DE_ESPECIALIDAD (las de los motores, además, en filtros_a_la_vista).
   for (const m of u(ultimaFn("filtros_derivados")).matchAll(/if ([^;]*?subcategory_ids[^;]*?) then pone := pone \|\| '(\w+)'::text/g)) if (!DE_ESPECIALIDAD.includes(m[2])) falla(G, M, 0, `filtros_derivados da «${m[2]}» por la especialidad y no está en DE_ESPECIALIDAD`);
   for (const f of L.filter((x) => x.startsWith(`${LIB}/`))) for (const m of sinComent(f).matchAll(/if \([^\n;]*\bsubs\.(?:includes|some)\([^\n;]*\bF\.add\("(\w+)"\)/g)) if (!DE_ESPECIALIDAD.includes(m[1])) falla(G, f, 0, `la especialidad da la etiqueta «${m[1]}»: entra en DE_ESPECIALIDAD y en filtros_a_la_vista (1207)`);
   // Y la que sale del TIPO del negocio, que también lo dan sus especialidades. «misaesp» sale de una misa de su horario.
-  for (const f of L.filter((x) => x.startsWith(`${LIB}/`))) for (const m of sinComent(f).matchAll(/if \([^\n;]*(?:\bbhph\b|\bh\.kind === )[^\n;]*\bF\.add\("(\w+)"\)/g)) if (m[1] !== "misaesp" && !DE_ESPECIALIDAD.includes(m[1])) falla(G, f, 0, `el tipo del negocio da la etiqueta «${m[1]}»: entra en DE_ESPECIALIDAD y en filtros_a_la_vista (1207)`);
+  for (const f of L.filter((x) => x.startsWith(`${LIB}/`))) for (const m of sinComent(f).matchAll(/if \([^\n;]*(?:\bbhph\b|\bh\.memb\b|\bh\.kind === )[^\n;]*\bF\.add\("(\w+)"\)/g)) if (m[1] !== "misaesp" && !DE_ESPECIALIDAD.includes(m[1])) falla(G, f, 0, `el tipo del negocio da la etiqueta «${m[1]}»: entra en DE_ESPECIALIDAD y en filtros_a_la_vista (1207)`);
   if (!s.includes("new.subcategory_since := old.subcategory_since;") || !s.includes("new.subcategory_since := new.subcategory_since || jsonb_build_object(x, now());")) falla(G, M, 0, "desde cuándo tiene el negocio una especialidad lo pone la base: la que se agrega hoy, desde hoy");
 }

@@ -124,7 +124,7 @@ const FILTRO: Record<string, string> = {
   chip: `b.filter_values @> array['chip']`,
   ebt: `b.filter_values @> array['ebt']`,
   sinseg: `b.filter_values && array['sinseguro','escala']`,
-  sinssn: `b.filter_values && array['sinssn','itin']`,
+  sinssn: CON_FILTRO("b", "&&", "array['sinssn','itin']"),
   free: CON_FILTRO("b", "&&", "array['gratis','sincover','gratis1','diagfree','presfree']"),
 };
 
