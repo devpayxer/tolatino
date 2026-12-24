@@ -8,6 +8,7 @@ import { tx } from "./db";
 import { enteroONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
 import { horarioMesas } from "./reservas";
+import { CON_CUPO } from "./visitas-inm-comun";
 
 /* 24 dic (CIT-3 y Belleza pieza A; docs/diseno/plan/cierre-con-citas.md y belleza-cierre.md) · Las reservas vivas que un cambio del negocio deja sin resolver: citas, mesas y visitas.
    · Por el horario: lo que ya no cabe. «Cabe» lo contesta la misma cuenta con la que cada motor ofrece horas (citas.ts › trabaja, reservas.ts › horarioMesas y, en las visitas, negocio_rangos_dia
@@ -97,7 +98,7 @@ async function cuentas(c: PoolClient, negocio: string, L: Fila[]): Promise<Recor
       return { cabe: r.cabe, causa: causa(ymd, r.causa) };
     },
     visit(f, ymd, m) {
-      const v = V.get(ymd), cupo = ["visita", "prueba"].includes(String(f.det.what ?? "visita")), cerrado = !!v?.cerrado || (b.hoyNo && ymd === b.hoy);
+      const v = V.get(ymd), cupo = CON_CUPO.includes(String(f.det.what ?? "visita")), cerrado = !!v?.cerrado || (b.hoyNo && ymd === b.hoy);
       // Con cupo, el negocio puso esa fecha a mano: solo un día cerrado entero la deja fuera. Las demás, una hora entera dentro del horario.
       const cabe = !cerrado && (cupo || (v?.r ?? []).some(([a, z]) => { const A = hm2m(a), Z = hm2m(z); return m >= A && m + 60 <= (Z <= A ? 1440 : Z); }));
       return { cabe, causa: causa(ymd) };
