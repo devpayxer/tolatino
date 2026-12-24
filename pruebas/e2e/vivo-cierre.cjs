@@ -294,10 +294,10 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       for (let i = 0; i < 6; i++) { const u = await persona('Rita'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PL.visitaSinMarcar(p.v.id), PLB.visitaSinMarcar(p.v.id)]); const x = await de(p); if (r.filter((y) => y === 'devuelta').length !== 1 || x.n !== 1 || x.dev !== 14900 || (await avisos(u, p.v.numero, 'plan_visita_dev')).length !== 1) mal.push({ r, x }); }
       ok(!mal.length, 'la visita sin marcar, dos barridos a la vez, 6 veces: una devolución y un aviso', mal);
       mal = []; gana = { empieza: 0, vuelve: 0 };
-      for (let i = 0; i < 10; i++) { const u = await persona('Rosa'), p = await plan(b, u); await vence(p.v); const par = [() => PLB.visitaSinMarcar(p.v.id), () => CF.citaPaso(b, p.v.numero, 'camino', DU)]; 
+      for (let i = 0; i < 10; i++) { const u = await persona('Rosa'), p = await plan(b, u); await vence(p.v); const par = [() => PLB.visitaSinMarcar(p.v.id), () => CF.citaPaso(b, p.v.numero, 'sehizo', DU)]; /* pasado el tope de llegada ya no vale «Voy en camino»: el negocio dice «Sí, se hizo» */ 
         const r = i === 0 ? [await par[0](), await par[1]()] : i === 9 ? [await par[1](), await par[0]()] : await Promise.all([new Promise((s) => setTimeout(s, i * 5)).then(par[0]), par[1]()]), x = await de(p), v = await de(p.v);
-        if (v.st === 'confirmed' && v.dt === 'road' && x.n === 0) gana.empieza++; else if (v.st === 'cancelled' && x.n === 1 && x.dev === 14900) gana.vuelve++; else mal.push({ r, x, v }); }
-      ok(!mal.length && gana.empieza && gana.vuelve, `el barrido y quien la empieza a la vez, 10 veces: o se hace o vuelve, nunca las dos (${gana.empieza} empezadas, ${gana.vuelve} devueltas)`, mal);
+        if (v.st === 'confirmed' && v.dt === 'ready' && x.n === 0) gana.empieza++; else if (v.st === 'cancelled' && x.n === 1 && x.dev === 14900) gana.vuelve++; else mal.push({ r, x, v }); }
+      ok(!mal.length && gana.empieza && gana.vuelve, `el barrido y el negocio que dice «Sí, se hizo» a la vez, 10 veces: o se hizo o vuelve, nunca las dos (${gana.empieza} hechas, ${gana.vuelve} devueltas)`, mal);
       mal = [];
       for (let i = 0; i < 6; i++) { const u = await persona('Raúl'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PLB.visitaSinMarcar(p.v.id), PL.planCliente(u, p.numero, 'cancelar').catch((e) => ({ ok: false, e: e.message }))]); const x = await de(p); if (x.n > 1 || x.dev > 14900 || r[1].e || !r[1].ok) mal.push({ r, x }); }
       ok(!mal.length, 'el barrido y quien cancela su plan a la vez, 6 veces: nunca dos devoluciones ni un candado cruzado', mal);
