@@ -37,3 +37,14 @@ nunca se revierte la transferencia de otra reserva · una disputa del mismo cobr
 
 ## Falta saber antes de escribirlo
 En el modo de prueba de Stripe: qué código da una devolución con la cuenta del negocio en cero, y si revertir la transferencia de un cobro ya devuelto por la plataforma se acepta. Si no se acepta, el paso 4 cambia. Costo: 1 a 1.5 días.
+
+## Acordado con Productos (24 dic; donde choque con lo de arriba, manda esto)
+1. **Enganche:** Productos lo pone en `fallarDevolucionPago` (por ahí pasan todos los «no»), después de guardar `failed` y solo con el código de falta de saldo. Llama a `adelantarSinSaldo({ devolucion, pago, operacion, codigo }): Promise<{ adelantado, falta } | null>`; null = no toca. Llamarla dos veces adelanta una.
+2. **Nunca sale más que lo pagado:** la original queda `failed` y el equipo puede repetirla o marcarla resuelta a mano. Prueba: adelanto de $500 en vuelo y alguien repite la de $800; en total, como mucho $800.
+3. **La alerta al equipo se mantiene** mientras falte algo por devolver, y si el adelanto falla.
+4. **Candados:** `adelanto:<negocio>` → `payments` → `operations`. No se invierte: el cierre de una disputa toma el cobro primero.
+5. **Disputas (C-5b) usan el mismo libro:** cada asiento lleva `payment_id`, `motivo` se puede ampliar y los topes de $500 y $1,500 son del motivo de Fiestas, no de la tabla. Una sola pantalla de deuda.
+6. **Negocio que se fue:** lo que no se recupera se enseña al equipo de dinero como pérdida, no como pendiente para siempre.
+7. **Las dudas de Stripe se resuelven antes de escribir la migración:** pueden cambiar la tabla de lo recuperado.
+
+Productos avisa con su commit cuando P-3 y «lo vivo» 2 estén en `main`.
