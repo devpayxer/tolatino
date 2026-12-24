@@ -7,7 +7,8 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Persona } from "@/lib/panel";
 import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reglas";
 import { subirFoto } from "@/lib/subir-foto";
-import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
+import { abrirSalida, salidaBloques } from "./EquipoSalida";
+import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaQuitar } from "./acciones";
 import type { Ctx, Editor, Sec } from "./Panel";
 import { noTocas, partesBloques, resumenPartes } from "./EquipoPartes";
@@ -194,11 +195,10 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (z) => equipoGuardar(d.id, m.id, { role: z.role, y: z.y, sp: z.sp, same: z.same, wk: z.wk, ...(propio ? { photo: z.photo, bio: z.bio, langs: z.langs } : {}) }) };
   const tail: (Bloque | null)[] = [];
   if (!own) {
-    const del = c.ui.stfDel === m.id;
-    if (del) tail.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${fn} sale de tu página y de tu equipo.${rent ? " Su página propia sigue igual." : ""}`, `${fn} leaves your page and your team.${rent ? " Their own page stays the same." : ""}`) });
-    tail.push({ type: "acts", items: del
-      ? [{ l: E2("Sí, quitar del equipo", "Yes, remove from team"), v: "danger", icon: "trash", onClick: () => c.run(() => equipoQuitar(d.id, m.id), E2(`${fn} ya no está en tu equipo.`, `${fn} is no longer on your team.`), () => { c.setUi({ stfDel: null }); c.closeDet(); }) }, { l: "No", v: "secondary", onClick: () => c.setUi({ stfDel: null }) }]
-      : [{ l: E2("Quitar del equipo", "Remove from team"), icon: "trash", v: "secondary", onClick: () => c.setUi({ stfDel: m.id }) }] });
+    // E-4 · No abre Hoy (se lo quitaste, o To'Latino lo suspendió) y puede tener citas a su nombre: se miran y se reparten sin quitarlo.
+    const u = c.ui.sal as { de: string; modo: string } | null | undefined;
+    if (m.st === "ok" && (m.fuera || !m.partes.includes("ord")) && !(u?.de === m.id)) tail.push({ type: "acts", items: [{ l: E2("Ver las citas a su nombre", "See bookings in their name"), icon: "calendar", v: "secondary", off: c.pending, onClick: () => abrirSalida(c, m, "soltar") }] });
+    tail.push(...salidaBloques(c, m));
   }
   return { blocks: out, ed, tail };
 }

@@ -19,6 +19,7 @@ import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
+import { equipoSalir } from "./acciones-equipo";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
 import { equipoBloques, equipoDetalle, licenciaDetalle } from "./Equipo";
@@ -988,6 +989,8 @@ function masBloques(c: Ctx): Bloque[] {
       ...(d.kind === "owner" && !d.soloVer ? [{ icon: "folder", t: E2("Exportar los datos del negocio", "Export business data"), s: E2("Lo que tu panel muestra, en un archivo. Lo bajas aquí durante 24 horas.", "What your dashboard shows, in one file. Download it here for 24 hours."), onClick: () => c.nav(`/panel/${d.id}/exportar`) }] : []),
       // 8i · Mi cuenta en las cuatro apps (Apple 5.1.1(v), Google Play): idioma, teléfono, privacidad y Borrar mi cuenta (guardián borrarCuentaEnCadaApp).
       { icon: "shield", t: E2("Mi cuenta y ajustes", "My account and settings"), s: E2("Tu teléfono, idioma, privacidad y borrar tu cuenta.", "Your phone, language, privacy and deleting your account."), onClick: () => c.nav("/cuenta/ajustes") },
+      ...(d.kind !== "owner" && !d.soloVer ? [{ icon: "right", t: E2("Salir de este equipo", "Leave this team"), s: c.ui.salgo ? E2("¿Seguro? Toca otra vez para salir. Tus citas quedan por asignar y el negocio se entera.", "Sure? Tap again to leave. Your bookings go back to be assigned and the business is told.") : E2("Dejas de abrir este panel. Tu cuenta sigue igual.", "You stop opening this dashboard. Your account stays the same."),
+        onClick: () => { if (!c.ui.salgo) c.setUi({ salgo: true }); else if (!c.pending) void c.run(() => equipoSalir(d.id), E2("Saliste del equipo.", "You left the team."), () => window.location.assign("/cuenta")); } }] : []),
       { icon: "help", t: E2("Ayuda", "Help"), s: E2("Cómo funciona cada parte de tu panel, en español y en inglés.", "How each part of your dashboard works, in Spanish and English."), onClick: () => window.location.assign("/ayuda?t=panel") },
       // 7b · Ayuda y Soporte (DASH-MAS L1298, hueco #8): los casos del negocio con To'Latino.
       // 8f · Reportar un problema (algo no funciona en la app; hueco #5): el caso es del negocio, con la pantalla y lo que pasó.

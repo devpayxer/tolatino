@@ -6,7 +6,8 @@ import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { dichas } from "@/lib/equipo-partes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { partesPedidas, ponerPartes, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
+import { candadoEquipo, partesPedidas, ponerPartes, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
+import { esSalida, queTiene, resolverLoSuyo, soltarLoSuyo, type Hecho, type QueTiene, type Salida } from "@/lib/equipo-salida";
 import { semanaValida } from "@/lib/panel-reglas";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 
@@ -169,25 +170,79 @@ export async function equipoPermisos(id: string, mid: string, pedidas: string[])
   return r;
 }
 
-export async function equipoQuitar(id: string, mid: string): Promise<ResEq> {
+/* E-4 · Lo que tiene a su nombre (cuentas, sin nombres de clientes), para decidir antes de quitarla. */
+export async function equipoTiene(id: string, mid: string): Promise<QueTiene | null> {
+  const a = await entrar(id);
+  return a ? queTiene(a.negocio.id, String(mid ?? "")) : null;
+}
+export type ElegirSalida = { que: Salida; a?: string | null };
+type ResSalida = { ok: true; hecho: Hecho } | { ok: false; mensaje: Bi };
+/* Primero se mira que pueda tocar a esa persona; después, lo elegido con sus citas. */
+async function resolver(a: Acceso, id: string, mid: string, x: ElegirSalida): Promise<ResSalida> {
+  if (!esSalida(x?.que)) return { ok: false, mensaje: { es: "Elige qué hacer con sus citas.", en: "Choose what to do with their bookings." } };
+  const puede = await cambio(async (c) => { exige(await puedeTocar(c, a, mid)); });
+  if (!puede.ok) return puede;
+  const r = await resolverLoSuyo({ negocio: a.negocio.id, miembro: mid, que: x.que, a: x.a ?? null, actor: a.yo.id, ord: !!(await accesoPanel(id, "ord")), pay: !!(await accesoPanel(id, "pay")) });
+  return r.ok ? r : { ok: false, mensaje: r.msg };
+}
+/* E-4 · Sigue en el equipo pero deja de atender (la suspendió To'Latino, o ya no lleva Hoy): lo mismo, sin quitarla. */
+export async function equipoSoltar(id: string, mid: string, x: ElegirSalida): Promise<ResSalida> {
+  const a = await entrar(id);
+  if (!a || !UUID.test(String(mid))) return SIN_ACCESO as { ok: false; mensaje: Bi };
+  const r = await resolver(a, id, mid, x);
+  if (!r.ok) return r;
+  if (x.que !== "cancelar") r.hecho.sueltas = await soltarLoSuyo(a.negocio.id, mid, a.yo.id);
+  await cambio((c) => auditar(c, a, "panel.equipo_soltar", mid, { salida: x.que, ...r.hecho }));
+  return r;
+}
+/* E-4 · Salir por su cuenta: cualquiera del equipo menos quien es dueño. Todo queda por asignar (1245) y el negocio lo sabe. */
+export async function equipoSalir(id: string): Promise<ResEq> {
+  const a = (await mismoOrigen()) && typeof id === "string" ? await accesoPanel(id, "") : null;
+  if (!a) return SIN_ACCESO;
+  if (a.kind === "owner") return no("Quien es dueño no puede salirse. Escríbenos por Ayuda y Soporte para pasar el negocio a otra persona.", "The owner cannot leave. Write to us in Help and Support to hand the business to someone else.");
+  const S = await tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [a.negocio.id]);
+    await candadoEquipo(c, a.negocio.id);
+    const L = (await c.query<{ id: string; nombre: string }>(`select e.member_id::text as id, m.display_name as nombre from equipo_hoy e join business_members m on m.id = e.member_id where e.business_id = $1 and e.user_id = $2::uuid and e.kind <> 'owner'`, [a.negocio.id, a.yo.id])).rows;
+    let citas = 0;
+    for (const m of L) {
+      citas += (await c.query<{ n: number }>(`select count(*)::int as n from citas_vivas_de($1::uuid)`, [m.id])).rows[0]!.n;
+      await retirar(c, a, m.id, "left");
+      await auditar(c, a, "panel.equipo_salir", m.id, { citas });
+    }
+    return L[0] ? { nombre: L[0].nombre, citas } : null;
+  });
+  if (!S) return no("Ya no estás en este equipo.", "You are no longer on this team.");
+  await (await import("@/lib/avisos")).avisarNegocio(a.negocio.id, "biz_equipo_salio", { persona: S.nombre, citas: String(S.citas) }, { href: `/panel/${a.negocio.id}/hoy`, ref: ["business", a.negocio.id] }).catch(() => undefined);
+  return { ok: true };
+}
+/* Sale del equipo: su fila queda «removed» (nada se borra), con su licencia retirada; lo que llevaba lo suelta la base. */
+async function retirar(c: PoolClient, a: Acceso, mid: string, motivo: "owner" | "left") {
+  await c.query(`update business_members set status = 'removed', removed_reason = $2, removed_at = now(), show_on_page = false, panel_access = '{}', updated_at = now() where id = $1`, [mid, motivo]);
+  // Su licencia se va con la persona (nada se borra: queda retirada) y los filtros dejan de contarla.
+  await c.query(`update licenses set status = 'withdrawn', updated_at = now() where member_id = $1 and status <> 'withdrawn'`, [mid]);
+  await c.query(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'La persona salió del equipo', decided_at = now() where queue = 'lic' and status = 'open' and subject_id in (select id::text from licenses where member_id = $1)`, [mid]);
+  await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
+  await recalcularFiltrosSP(c, a.negocio.id);
+}
+export async function equipoQuitar(id: string, mid: string, x?: ElegirSalida): Promise<ResEq & { hecho?: Hecho }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "active" || m.kind === "owner") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
+  const t = await queTiene(a.negocio.id, m.id);
+  let hecho: Hecho = { pasadas: 0, sueltas: 0, canceladas: 0 };
+  if (t && t.citas + t.empezadas > 0) { const q = await resolver(a, id, m.id, x ?? ({} as ElegirSalida)); if (!q.ok) return q; hecho = q.hecho; }
   const r = await cambio(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [a.negocio.id]); // antes que su fila: el mismo orden que reservar y pasar una cita
     exige(await puedeTocar(c, a, m.id));
-    await c.query(`update business_members set status = 'removed', removed_reason = 'owner', removed_at = now(), show_on_page = false, panel_access = '{}', updated_at = now() where id = $1`, [m.id]);
-    // Su licencia se va con la persona (nada se borra: queda retirada) y los filtros dejan de contarla.
-    await c.query(`update licenses set status = 'withdrawn', updated_at = now() where member_id = $1 and status <> 'withdrawn'`, [m.id]);
-    await c.query(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'La persona salió del equipo', decided_at = now() where queue = 'lic' and status = 'open' and subject_id in (select id::text from licenses where member_id = $1)`, [m.id]);
-    await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
-    await recalcularFiltrosSP(c, a.negocio.id);
-    await auditar(c, a, "panel.equipo_quitar", m.id, null);
+    await retirar(c, a, m.id, "owner");
+    await auditar(c, a, "panel.equipo_quitar", m.id, hecho);
   });
   if (!r.ok) return r;
   // 9n-2 · La persona quitada se entera (si ya tiene cuenta): L1741.
   await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(m.id, "equipo_quitado");
-  return { ok: true };
+  return { ok: true, hecho };
 }
 
 class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: deshace todo lo del pedido

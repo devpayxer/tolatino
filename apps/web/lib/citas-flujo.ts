@@ -53,6 +53,10 @@ export async function citaDelNegocio(c: import("pg").PoolClient, negocio: string
   await ponerAcceso(c, { negocio });
   return leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], bloquear);
 }
+/* E-4 · La llevaba alguien que ya no está y nadie la tomó todavía. (Una cita que nunca tuvo persona, de un negocio que no elige con quién, no es esto.) */
+export const POR_ASIGNAR = `(o.member_id is null and exists (select 1 from cita_relevos z where z.operation_id = o.id))`;
+export const porAsignar = async (c: Q, o: Pick<Op, "id" | "mid">): Promise<boolean> => !o.mid && !!(await c.query(`select 1 from operations o where o.id = $1::bigint and ${POR_ASIGNAR}`, [o.id])).rowCount;
+const SIN_QUIEN = no("Primero asigna a alguien: quien la llevaba ya no está en tu equipo.", "Assign someone first: whoever had it is no longer on your team.");
 /* Al empezar la cita ya no hay hora que cambiar: el cambio abierto, de cualquiera de los dos lados, se cierra (si no, seguiría abierto en el panel y en su cita). */
 const cerrarCambio = (c: Q, op: string) => c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [op]);
 export const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "system" | "compa", actorId: string | null, note?: Bi) =>
@@ -321,9 +325,10 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // H-1b · «No puedo» vale también mientras el cliente decide si le sirve la otra hora: se cierra la propuesta y sigue el mismo camino (la retención se suelta y la hora queda libre).
       const ok = paso === "confirmar", alt = !ok && o.status === "change_proposed";
       if (o.status !== "pending" && !alt) return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
+      if (ok && (await porAsignar(c, o))) return SIN_QUIEN; // E-4 · primero se dice quién la atiende
       if (alt) await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);
       await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
-      await ev(c, o.id, ok ? "accepted" : "declined", "member", actorId);
+      await ev(c, o.id, ok ? "accepted" : "declined", actorId ? "member" : "system", actorId || null); // E-4 · "" = lo dijo el sistema (barrerRelevos)
       despues = ok
         ? async () => { await cobrarOperacion(o.id); await avisarCliente(numero, o.dep ? "cita_ok_dep" : "cita_ok"); }
         : async () => { const s = await soltarRetencion(o.id, { es: "No puede tomar la cita (el negocio)", en: "Cannot take the booking (the business)" }); await avisarCliente(numero, "cita_no", { dev: o.pay === "held" ? devS(s, o.dep) : "" }); await horaLibre(numero); };
@@ -457,6 +462,7 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
       await ev(c, o.id, "change_declined", "member", actorId);
       return { ok: true };
     }
+    if (await porAsignar(c, o)) return SIN_QUIEN;
     if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
     const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
     const G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);

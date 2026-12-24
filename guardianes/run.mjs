@@ -30599,7 +30599,7 @@ const guardianes = {
     // no es un aviso: no se mira.
     for (const f of archivos.filter((x) => /^apps\/web\/lib\/.+\.ts$/.test(x) || /^apps\/web\/app\/.*\/acciones[^/]*\.ts$/.test(x))) {
       const t = sinComent(f); TXT = t;
-      if (!/\bavisar(Negocio|Telefono)?\(/.test(t)) continue;
+      if (!/\bavisar(Negocio|Telefono|Hilo)?\(/.test(t)) continue;
       // « con Ana» armado en español (un valor que EMPIEZA con « con ${…}») sin SU « with ${…}» (cada aparición, no solo la primera): al dueño en inglés le llega «Cita con …».
       for (const conEs of t.matchAll(/`\s*con \$\{/g)) {
         if (!/`\s*with \$\{/.test(t.slice(conEs.index, conEs.index + 220))) falla(G, f, t.slice(0, conEs.index).split("\n").length, "un valor « con ${…}» va solo en español (sin su « with ${…}» al lado): va { es: ` con ${…}`, en: ` with ${…}` }");
@@ -30608,7 +30608,7 @@ const guardianes = {
       // (revisar: un .es suelto, texto sin su par en inglés, (…, true), el [0] de un par) y el dinero con usd (nunca «$» + toFixed a mano).
       // (revisión de b5edd4c) Cada objeto de primer nivel del argumento (también los de un ternario «x ? { … } : { … }»), no solo el que lo abre.
       const dinero = (f, ln, que, ob) => { for (const p of props(ob)) if (!p.startsWith("...") && !/en:/.test(p) && /\$\$\{[^}]*\.toFixed\(|\$\$\{[^}]*toLocaleString\(/.test(p)) falla(G, f, ln, `${que}: un valor de dinero armado a mano («$» + toFixed): usa lib/dinero-comun › usd`); };
-      for (const m of t.matchAll(/(?<![\w$])(?<!function )avisar(?:Negocio|Telefono)?\(/g)) {
+      for (const m of t.matchAll(/(?<![\w$])(?<!function )avisar(?:Negocio|Telefono|Hilo)?\(/g)) {
         const a = argumentos(t, m.index + m[0].length - 1);
         if (!a[2]) continue;
         const ln = t.slice(0, m.index).split("\n").length, que = "una llamada a " + m[0].slice(0, -1), claves = clavesDe(a[1]?.s ?? "");
@@ -30626,7 +30626,7 @@ const guardianes = {
       // del archivo, en cualquier argumento y en los objetos de un ternario. Las propias avisar, avisarNegocio, avisarTelefono y avisarMuchos se miran arriba o en su sitio.
       for (const d of t.matchAll(/\n(?:export )?(?:async )?function (avis[\wñÑ]+)\(/g)) {
         const nom = d[1];
-        if (/^avisar(?:Negocio|Telefono|Muchos)?$/.test(nom)) continue;
+        if (/^avisar(?:Negocio|Telefono|Muchos|Hilo)?$/.test(nom)) continue;
         if (!/\bavis\w+\(/.test(cuerpoFn(t, nom).replace(/^[^\n]*\n/, ""))) continue;
         for (const m of t.matchAll(new RegExp(`(?<![\\w$.])(?<!function )${nom}\\(`, "g"))) {
           const ln = t.slice(0, m.index).split("\n").length, a = argumentos(t, m.index + m[0].length - 1), claves = clavesDe(a.map((x) => x.s).filter((x) => /^"[^"]*"$/.test(x)).join(","));

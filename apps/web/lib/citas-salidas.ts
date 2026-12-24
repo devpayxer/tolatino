@@ -69,8 +69,11 @@ export async function moverHora(c: Q, x: Mover): Promise<boolean> {
 }
 
 /* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. */
-export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"] }): Promise<boolean> {
-  const r = await c.query(`update operations set member_id = $2::uuid, updated_at = now()
+export async function cambiarPersona(c: Q, x: { id: string; a: string; relevo?: true; por: Mover["por"] }): Promise<boolean> {
+  // E-4 · `relevo`: quien la llevaba se va (citas-relevo); vale para toda cita viva. La que esperaba respuesta a otra hora vuelve a pendiente, a su hora.
+  const r = x.relevo ? await c.query(`update operations set member_id = $2::uuid, status = case when status = 'change_proposed' then 'pending' else status end, respond_by = case when status = 'change_proposed' then greatest(respond_by, now() + interval '2 hours') else respond_by end, updated_at = now()
+      where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') not in ('done', 'noshow') and member_id is distinct from $2::uuid`, [x.id, x.a])
+    : await c.query(`update operations set member_id = $2::uuid, updated_at = now()
       where id = $1::bigint and kind = 'appointment' and status = 'confirmed' and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a]);
   if (!r.rowCount) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);

@@ -32,7 +32,7 @@ Quién es del equipo hoy y con qué partes se contesta en un solo sitio de la ba
 | 6 | El aviso guarda de qué persona del equipo es (`notifications.member_id`). Al leer la campana, al mandar el push y al soltar el SMS se vuelve a mirar: si ya no está o perdió la parte, no se ve, no cuenta y no sale. Caminos: campana, contador, en vivo, abrir el aviso, encolar y mandar el push, respaldo por SMS, SMS en cola que se reintenta, y la descarga de datos de la persona. Los que insertan por su cuenta (Mensajes, El Compa) pasan por la función |
 | 7 | `unaVez` sigue siendo por persona: un reintento no repite. «Correo»: hoy no hay avisos por correo; no se promete en ningún texto |
 
-## E-4 · Quitar, suspender, cambiar permiso, irse (1243-1244)
+## E-4 · Quitar, suspender, cambiar permiso, irse (1245)
 | Regla | Cómo |
 |---|---|
 | 1 | Antes de quitar: cuántas citas por venir, trabajos empezados, conversaciones y clientes tiene, y tres salidas: pasarlas a otra persona, dejarlas «por asignar», cancelarlas con aviso |

@@ -1,0 +1,79 @@
+// Equipo E-4 (docs/diseno/plan/carril-equipo.md) · Nada queda a nombre de quien ya no está: quitar (pasar, dejar por asignar, cancelar), soltar sin quitar, salirse, y las vías sin pantalla.
+// Acciones reales del panel con sesiones reales; datos propios, vale dos veces seguidas. Uso: node pruebas/e2e/equipo-quitar.cjs
+const crypto = require('crypto');
+const { panelAcciones } = require('../lib/panel-acciones.cjs');
+const P = panelAcciones(), { q1, db } = P;
+let malas = 0;
+const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; console.log('  ✗', m + (x === undefined ? '' : ' · ' + JSON.stringify(x))); };
+(async () => {
+  try {
+    const u = {}; for (const k of ['duena', 'meche', 'ana', 'estela', 'solo', 'jefa', 'c1', 'c2']) u[k] = await P.persona(k);
+    const N = (await P.negocio('NEG-BELL', u.duena, 'Salón Quitar')).id;
+    await db.query(`insert into business_hours (business_id, weekday, open, ranges, module) select $1, d, true, '[["00:00","24:00"]]'::jsonb, '' from generate_series(0, 6) d on conflict do nothing`, [N]);
+    const m = {}, pon = async (k, L) => { m[k] = await P.equipoCon(N, u[k], L, k[0].toUpperCase() + k.slice(1)); await q1(`update business_members set show_on_page = true, takes_bookings = true, same_as_business_hours = true where id = $1::uuid returning id`, [m[k]]); };
+    for (const [k, L] of [['meche', ['ord']], ['ana', ['ord']], ['estela', ['ord']], ['solo', ['ord']], ['jefa', ['team']]]) await pon(k, L);
+    let h = 0;
+    const cita = async (mid, st = 'confirmed', cli = 'c1', o = {}) => { const num = `C-${crypto.randomInt(1e8, 1e9)}`; h += 60;
+      await q1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, pay_mode, details, scheduled_at, duration_min, client_key, respond_by) values ($1, 'appointment', 'hzl', $2, $3, $4::uuid, $5, $6, 'app', '{"svc":{"es":"Corte","en":"Cut"}}'::jsonb, ((now() at time zone 'America/New_York')::date + 3 + time '08:00' + make_interval(mins => $7)) at time zone 'America/New_York', 30, gen_random_uuid(), now() + interval '5 hours') returning id`, [num, N, u[cli], mid, st, o.det ?? null, h]);
+      return num; };
+    const de = async (num) => (await q1(`select o.status as st, o.member_id::text as mid, (select status from change_proposals p where p.operation_id = o.id order by p.id desc limit 1) as prop, (select count(*)::int from cita_relevos r where r.operation_id = o.id) as rel from operations o where o.number = $1`, [num]));
+    const E = P.equipo, C = P.accion('app/panel/acciones-citas'), R = P.accion('lib/citas-relevo'), como = (k) => P.sesion(u[k]);
+    const act = async (k) => (await q1(`select status from business_members where id = $1::uuid`, [m[k]])).status;
+    const leLlego = async (num, tpl) => (await q1(`select count(*)::int as n from notifications where ref_id = $1 and tpl = $2 and user_id = any($3::uuid[])`, [num, tpl, [u.c1, u.c2]])).n;
+
+    // 1 · Sin elegir no se quita; y se ve lo que tiene
+    const a1 = await cita(m.meche), a2 = await cita(m.meche, 'pending', 'c2'), a3 = await cita(m.meche);
+    await q1(`insert into change_proposals (operation_id, kind, proposed, side, respond_by) select id, 'time', '{"ymd":"2030-01-01","m":600}'::jsonb, 'business', now() + interval '1 day' from operations where number = $1 returning id`, [a3]);
+    await como('duena');
+    let r = await E.equipoTiene(N, m.meche); ok(r?.citas === 3 && r.clientes === 2 && r.empezadas === 0 && r.aQuien.some((p) => p.id === m.ana), 'antes de quitar se ve: 3 citas de 2 clientes, y a quién dárselas', r);
+    r = await E.equipoQuitar(N, m.meche); ok(!r.ok && (await act('meche')) === 'active', 'sin elegir qué hacer con sus citas, no se quita', r);
+    // 2 · Pasarlas
+    r = await E.equipoQuitar(N, m.meche, { que: 'pasar', a: m.ana }); ok(r.ok && r.hecho.pasadas === 3 && (await act('meche')) === 'removed', 'pasárselas a Ana y quitar a Meche', r);
+    let x = [await de(a1), await de(a2), await de(a3)]; ok(x.every((z) => z.mid === m.ana), 'las tres son de Ana', x);
+    ok(x[0].st === 'confirmed' && x[1].st === 'pending' && x[2].prop === 'declined', 'la confirmada sigue confirmada, la pendiente pendiente y la hora propuesta se cierra', x);
+    await R.barrerRelevos(a1); await R.barrerRelevos(a1); ok((await leLlego(a1, 'cita_pasada')) === 1, 'al cliente se le dice una sola vez quién lo atiende');
+    // 3 · Por asignar
+    const b1 = await cita(m.ana, 'confirmed', 'c2');
+    r = await E.equipoQuitar(N, m.ana, { que: 'soltar' }); ok(r.ok && r.hecho.sueltas === 4, 'dejarlas por asignar', r);
+    x = await de(b1); ok(x.mid === null && x.st === 'confirmed' && x.rel === 1, 'la cita sigue en pie, sin nadie', x);
+    ok(!(await q1(`select 1 as x from operations o join business_members z on z.id = o.member_id where o.business_id = $1 and z.status <> 'active' and o.status in ('pending', 'change_proposed', 'confirmed')`, [N])), 'nada vivo a nombre de quien se fue');
+    await R.barrerRelevos(b1); ok((await leLlego(b1, 'cita_por_asignar')) === 0, 'con tiempo por delante, el aviso espera a que se asigne');
+    r = await C.citaPasar(N, b1, m.estela); ok(!r.ok, 'por asignar no se «pasa»: se asigna', r);
+    r = await C.citaResponder(N, a2, 'confirmar'); ok(!r.ok && (await de(a2)).st === 'pending', 'no se confirma sin decir quién la atiende', r);
+    r = await C.citaParaAsignar(N, b1); ok(r.ok && r.L.some((p) => p.id === m.estela) && !r.L.some((p) => p.id === m.ana), 'se ofrece a quien está libre, no a quien se fue', r);
+    r = await C.citaAsignar(N, b1, m.meche); ok(!r.ok, 'no se le pone a quien ya no está', r);
+    r = await C.citaAsignar(N, b1, m.estela); ok(r.ok && (await de(b1)).mid === m.estela && (await leLlego(b1, 'cita_pasada')) === 1, 'se le asigna a Estela y al cliente se le dice', r);
+    r = await C.citaAsignar(N, b1, m.solo); ok(!r.ok, 'la que ya tiene persona no se «asigna» otra vez', r);
+    r = await C.citaAsignar(N, a2, m.estela); r = await C.citaResponder(N, a2, 'confirmar'); ok(r.ok && (await de(a2)).st === 'confirmed', 'ya con alguien, se confirma', r);
+    // 4 · La base no deja poner a quien no está
+    let e = null; try { await db.query(`update operations set member_id = $2::uuid where number = $1`, [b1, m.meche]); } catch (z) { e = z; } ok(/cita_sin_quien/.test(String(e?.message)), 'la base rechaza una cita viva a nombre de quien no está', String(e?.message));
+    // 5 · Permisos: quien maneja el equipo sin llevar Hoy no decide citas; quien no lo maneja, nada
+    await como('jefa'); r = await E.equipoQuitar(N, m.solo, { que: 'soltar' }); ok(!r.ok, 'quien no tiene lo que esa persona tiene no la quita', r);
+    await q1(`update business_members set panel_access = '{}' where id = $1::uuid returning id`, [m.estela]);
+    r = await E.equipoQuitar(N, m.estela, { que: 'cancelar' }); ok(!r.ok && (await act('estela')) === 'active' && (await de(b1)).st === 'confirmed', 'sin Hoy no decide qué pasa con las citas', r);
+    await como('solo'); r = await E.equipoTiene(N, m.estela); ok(r === null, 'quien no maneja el equipo no ve lo que tiene otra persona', r);
+    // 6 · Soltar sin quitar (dejó de abrir Hoy)
+    await como('duena'); r = await E.equipoSoltar(N, m.estela, { que: 'pasar', a: m.solo }); ok(r.ok && r.hecho.pasadas === 2 && (await act('estela')) === 'active' && (await de(b1)).mid === m.solo, 'sin quitarla, sus citas pasan a otra persona', r);
+    // 7 · Un trabajo empezado no se deja a medias
+    const t1 = await cita(m.solo, 'confirmed', 'c1', { det: 'work' });
+    r = await E.equipoQuitar(N, m.solo, { que: 'soltar' }); ok(!r.ok && (await act('solo')) === 'active', 'con un trabajo empezado, primero se cierra o se pasa', r);
+    await q1(`update operations set status_detail = null where number = $1 returning id`, [t1]);
+    // 8 · Cancelar
+    r = await E.equipoQuitar(N, m.solo, { que: 'cancelar' }); ok(r.ok && r.hecho.canceladas >= 3 && (await de(t1)).st === 'cancelled' && (await leLlego(t1, 'cita_biz_cx')) === 1, 'cancelarlas: se cancelan y se avisa', r);
+    // 9 · Salirse
+    const s1 = await cita(m.estela);
+    const hilo = await P.accion('lib/mensajes').enviarCliente(u.c1, N, 'Hola'); await q1(`update chat_threads set assigned_user_id = $2::uuid where id = $1::bigint returning id`, [hilo.id, u.estela]);
+    await como('duena'); r = await E.equipoSalir(N); ok(!r.ok, 'quien es dueño no puede salirse', r);
+    await como('estela'); r = await E.equipoSalir(N); ok(r.ok && (await act('estela')) === 'removed' && (await de(s1)).mid === null, 'Estela sale por su cuenta y su cita queda por asignar', r);
+    ok((await q1(`select assigned_user_id as a from chat_threads where id = $1::bigint`, [hilo.id])).a === null, 'su conversación queda para el equipo');
+    ok(!!(await q1(`select 1 as x from notifications where user_id = $1 and tpl = 'biz_equipo_salio' and body::text like '%1%'`, [u.duena])), 'la dueña lo sabe, con cuántas citas quedan');
+    r = await P.accion('lib/panel').accesoPanel(N, 'ord'); ok(r === null, 'su panel de este negocio ya no abre', r);
+    r = await E.equipoSalir(N); ok(!r.ok, 'dos veces no hace nada', r);
+    // 10 · Una vía sin pantalla (reclamo, unión, cuenta borrada): lo mismo, y con la cita cerca se avisa ya
+    await pon('meche', ['ord']); const z1 = await cita(m.meche); await q1(`update operations set scheduled_at = now() + interval '5 hours' where number = $1 returning id`, [z1]);
+    await q1(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now() where id = $1::uuid returning id`, [m.meche]);
+    ok((await de(z1)).mid === null, 'por un reclamo, también se suelta', await de(z1)); await R.barrerRelevos(z1); await R.barrerRelevos(z1); ok((await leLlego(z1, 'cita_por_asignar')) === 1, 'y al cliente se le dice, una vez');
+  } catch (e) { malas++; console.log('  ✗', String(e?.stack ?? e).slice(0, 900)); }
+  finally { await P.cerrarSesiones().catch(() => undefined); await db.end().catch(() => undefined); }
+  console.log(malas ? `✗ equipo-quitar: ${malas} fallo(s)` : 'OK equipo-quitar'); process.exit(malas ? 1 : 0);
+})();
