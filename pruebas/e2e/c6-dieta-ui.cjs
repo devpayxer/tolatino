@@ -4,6 +4,7 @@
 const ENT = require('../lib/entorno.cjs');
 const path = require('path');
 const { hidratado } = require('../lib/hidratado.cjs');
+const { abiertoTodoElDia } = require('../lib/negocio-nuevo.cjs'); // desde 15 min antes de cerrar, un plato no se abre
 const { chromium, devices } = require('playwright');
 const { Client } = require(path.join(ENT.RAIZ, 'apps/web/node_modules/pg'));
 let fallas = 0, checks = 0;
@@ -14,7 +15,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
 (async () => {
   const A = new Client({ connectionString: ENT.DBURL }); await A.connect();
   const q1 = async (s, v = []) => (await A.query(s, v)).rows[0], err = [];
-  let br, id, g;
+  let br, vuelve = () => {}, id, g;
   try {
     // La categoría de Tostones no tiene horario (Almuerzo deja de pedirse a las 4 PM).
     const sec = (await q1(`select section_id::text as s from items where business_id = $1 and module = 'menu' and removed_at is null and name->>'es' = 'Tostones'`, [BIZ])).s;
@@ -23,7 +24,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     id = (await q1(`insert into items (business_id, module, section_id, name, descr, price_cents, tax_pct, sell, channels, group_ids, tags, sort) values ($1, 'menu', $2::bigint, $3::jsonb, '{"es":"","en":""}', 900, 6, true, '{pick,dlv}', array[$4::bigint], '{mar}', -999) returning id::text`,
       [BIZ, sec, JSON.stringify({ es: NOM, en: NOMEN }), g])).id;
     const fila = () => q1(`select dietary, tags from items where id = $1::bigint`, [id]);
-    br = await chromium.launch();
+    vuelve = abiertoTodoElDia(BIZ); br = await chromium.launch();
     const abre = async (tel, lang, dueno) => {
       const c = await br.newContext({ ...(tel ? devices['iPhone 13'] : { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 }) });
       await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]);
@@ -74,7 +75,7 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
       await p.context().close();
     }
     ok(!err.length, 'sin errores en las páginas', err.slice(0, 3));
-  } catch (e) { fallas++; console.log(`  ✗ se cortó: ${String(e.stack ?? e).split('\n').slice(0, 5).join(' | ')}`); } finally {
+  } catch (e) { fallas++; console.log(`  ✗ se cortó: ${String(e.stack ?? e).split('\n').slice(0, 5).join(' | ')}`); } finally { vuelve();
     await br?.close().catch(() => {});
     if (id) await A.query(`update items set removed_at = now(), sell = false where id = $1::bigint`, [id]);
     if (g) await A.query(`update option_groups set removed_at = now() where id = $1::bigint`, [g]);
