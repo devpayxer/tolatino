@@ -128,6 +128,8 @@ export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: stri
   return null;
 }
 
+/* AUT-66 · El mismo nombre no crea dos servicios: se compara sin tildes, mayúsculas ni espacios de más. */
+export const nombreIgual = (t: unknown) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
   alcohol?: { clase: string; ml: number; abv: number | null } }; // solo lo pone el editor de alcohol
 /* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. En Hogar, la de su plantilla
@@ -204,8 +206,12 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
   const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
+  const yaEsta = new Set(filas.flatMap((f) => [nombreIgual(f.name.es), nombreIgual(f.name.en)]));
   for (const cu of sub0 && modC ? x.cust : []) {
     if (filas.length >= TOPE_ALTA) break;
+    const nm = nombreIgual(cu.n);
+    if (yaEsta.has(nm)) continue; // AUT-66
+    yaEsta.add(nm);
     const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, {}) : null;
     filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
   }

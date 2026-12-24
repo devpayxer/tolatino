@@ -475,13 +475,13 @@ export function citaDetalle(c: Ctx): Sec {
     // 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: solo con el carro en el taller (in, est, work, xtra); avisa al cliente cuando cambia.
     if (auto && ["in", "est", "work", "xtra"].includes(x.st) && !armando && !xt) {
       const hoyYmd = new Date(Date.parse(`${x.ymd}T12:00:00Z`) - x.dia * 864e5).toISOString().slice(0, 10);
-      const FE = c.form(`eta:${x.numero}`, { on: false, d: 0, m: 0 }), ymdDe = (d: number) => new Date(Date.parse(`${hoyYmd}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
+      const FE = c.form(`eta:${x.numero}`, { on: false, d: 0, m: 0, mas: false }), ymdDe = (d: number) => new Date(Date.parse(`${hoyYmd}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
       const cuando = x.eta ? `${diaL(c, x.eta.ymd, dias(x.eta.ymd, hoyYmd))} · ${hora(x.eta.m)}` : null;
       out.push({ type: "group", k: E2("LISTO APROX.", "READY ABOUT") });
       if (cuando) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`${n} ve «Listo aprox. ${cuando}». Si cambia, le avisamos.`, `${n} sees “Ready about ${cuando}”. If it changes, we let them know.`) });
       if (!FE.d.on) out.push({ type: "acts", items: [{ l: x.eta ? E2("Cambiar la hora", "Change the time") : E2("Poner «Listo aprox.»", "Set “Ready about”"), v: "secondary", icon: "clock", off: c.pending, onClick: () => FE.set({ on: true, d: x.eta ? dias(x.eta.ymd, hoyYmd) : 0, m: x.eta ? x.eta.m : 17 * 60 }) }] });
       else {
-        out.push({ type: "chips", k: E2("DÍA", "DAY"), items: [0, 1, 2, 3].map((d) => ({ l: diaL(c, ymdDe(d), d), v: FE.d.d === d ? "selected" : "filter", onClick: () => FE.set({ d }) })) });
+        out.push({ type: "chips", k: E2("DÍA", "DAY"), items: [...Array.from({ length: FE.d.mas || FE.d.d > 3 ? 15 : 4 }, (_, d) => ({ l: diaL(c, ymdDe(d), d), v: FE.d.d === d ? "selected" : "filter", onClick: () => FE.set({ d }) })), ...(FE.d.mas || FE.d.d > 3 ? [] : [{ l: E2("Más días", "More days"), v: "filter", onClick: () => FE.set({ mas: true }) }])] }); // AUT-72 · hasta 14 días, los que acepta el servidor
         out.push({ type: "step", t: E2("Hora", "Time"), s: E2("De 30 en 30 minutos, hora del negocio", "In 30-minute steps, business time"), v: hora(FE.d.m), onM: () => FE.set({ m: Math.max(0, FE.d.m - 30) }), onP: () => FE.set({ m: Math.min(1410, FE.d.m + 30) }) });
         out.push({ type: "acts", items: [
           { l: E2("Guardar", "Save"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaListoAprox(c.d.id, x.numero, { ymd: ymdDe(FE.d.d), m: FE.d.m }), E2(`${n} ya ve «Listo aprox.».`, `${n} now sees “Ready about”.`), () => FE.set({ on: false })) },

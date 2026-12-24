@@ -8,7 +8,7 @@ Mientras tu carro está en el taller, ves cada paso con su hora y no tienes que 
 - **Cada paso con su hora.** En tu cita: «En el taller», «Estimado aprobado», «Trabajando» y «Listo para recoger» muestran la hora a la que pasaron (si fue otro día, con la fecha). Solo ves el paso y la hora: nunca las notas internas del taller ni quién del equipo lo hizo.
 - **Se actualiza sola.** Mientras el carro está en el taller, la pantalla se refresca cada 15 segundos. No hace falta recargarla.
 - **Listo aprox.** Si el taller calcula una hora de entrega, la ves arriba del camino («Listo aprox. 3:30 PM»). Si la cambia, te llega un aviso.
-- **Avisos, uno por etapa.** «Empezaron con tu carro» (cuando empiezan a trabajar), «Listo aprox.» (cuando cambia la hora), «Te espera tu OK» (si el estimado lleva 4 horas sin tu respuesta) y «Tu carro está entregado» (con lo que se cobró). Cada uno llega una sola vez por cita.
+- **Avisos, uno por etapa.** «Empezaron con tu carro» (cuando empiezan a trabajar), «Listo aprox.» (cuando cambia la hora), «Te espera tu OK» (si el estimado lleva 4 horas sin tu respuesta) y «Terminaron con tu carro» (con lo que se cobró). Cada uno llega una sola vez por cita.
 - **Mis citas y el Resumen.** Tu cita dice **EN EL TALLER**, **ESPERA TU OK** o **LISTO PARA RECOGER**, aunque la hora original ya haya pasado: sigue en «Próximas» hasta que entregues. El Resumen de tu cuenta muestra **Tu carro en el taller** mientras dure.
 
 ## Cómo se usa
@@ -28,8 +28,8 @@ Mientras tu carro está en el taller, ves cada paso con su hora y no tienes que 
 | El carro ya está listo | Ya no hay «Listo aprox.»: el cliente ve «Listo para recoger». |
 | El estimado lleva 4 horas sin respuesta | Un aviso «Te espera tu OK», solo entre las 7 AM y las 9 PM de la ciudad; si se cumple de noche, llega a las 7 AM. |
 | «Algo más» (el taller para y pregunta) | También cuenta para «Te espera tu OK»; no repite «Empezaron con tu carro». |
-| El taller dice «Lo entregué» o tú «Ya lo recogí» | Llega «Tu carro está entregado» (una vez, con lo cobrado; si todavía debes algo, «lo pagas en el negocio»; si tu depósito alcanzó, «tu depósito cubrió todo» y lo que vuelve a tu tarjeta). |
-| El cobro a tu tarjeta no pasa al entregar | No te llega «lo pagas en el negocio»: el cobro se vuelve a intentar solo y, cuando pasa, te llega «Tu carro está entregado» con lo cobrado. |
+| El taller dice «Lo entregué» o tú «Ya lo recogí» | Llega «Terminaron con tu carro» (una vez, con lo cobrado; si todavía debes algo, «le pagas al negocio en persona»; si tu depósito alcanzó, «tu depósito cubrió todo» y lo que vuelve a tu tarjeta). |
+| El cobro a tu tarjeta no pasa al entregar | No te llega «le pagas al negocio en persona»: el cobro se vuelve a intentar solo y, cuando pasa, te llega «Terminaron con tu carro» con lo cobrado. |
 
 ## Preguntas frecuentes
 **¿Por qué no veo las horas?** Solo salen las de los pasos que ya pasaron. Si el taller todavía no recibió el carro, ves la hora de tu cita.
@@ -45,7 +45,7 @@ While your car is at the shop you see each step with its time.
 - **Each step with its time.** On your booking: “At the shop”, “Estimate approved”, “In progress” and “Ready for pickup” show when they happened (with the date if it was another day). You only see the step and the time: never the shop's internal notes or which team member did it.
 - **It updates by itself.** While the car is at the shop, the screen refreshes every 15 seconds.
 - **Ready about.** If the shop estimates a pickup time you see it above the steps (“Ready about 3:30 PM”). If it changes, you get a notice.
-- **One notice per stage.** “Work on your car started”, “Ready about” (when the time changes), “Waiting for your OK” (if the estimate has gone 4 hours without your reply) and “Your car was handed over” (with what was charged). Each arrives once per booking.
+- **One notice per stage.** “Work on your car started”, “Ready about” (when the time changes), “Waiting for your OK” (if the estimate has gone 4 hours without your reply) and “Your car is done” (with what was charged). Each arrives once per booking.
 - **My bookings and Home.** Your booking says **AT THE SHOP**, **WAITING FOR YOUR OK** or **READY FOR PICKUP**, even if the original time has passed: it stays in “Upcoming” until it is handed back. Home shows **Your car at the shop** while it lasts.
 
 ### How to use it
@@ -64,8 +64,8 @@ While your car is at the shop you see each step with its time.
 | “Ready about” is in the past or more than 14 days away | It is not saved. |
 | The car is already ready | No “Ready about”: the customer sees “Ready for pickup”. |
 | The estimate has gone 4 hours without a reply | One “Waiting for your OK” notice, only between 7 AM and 9 PM in the city; if it falls at night it arrives at 7 AM. |
-| The shop says “Delivered” or you say “I picked it up” | «Your car is delivered» arrives once, with the amount charged; if you still owe something, «you pay at the business»; if your deposit was enough, «your deposit covered everything» and what goes back to your card. |
-| The charge to your card does not go through at delivery | You do not get «you pay at the business»: the charge is retried automatically and, when it goes through, «Your car is delivered» arrives with the amount charged. |
+| The shop says “Delivered” or you say “I picked it up” | «Your car is done» arrives once, with the amount charged; if you still owe something, «you pay the business in person»; if your deposit was enough, «your deposit covered everything» and what goes back to your card. |
+| The charge to your card does not go through at delivery | You do not get «you pay the business in person»: the charge is retried automatically and, when it goes through, «Your car is done» arrives with the amount charged. |
 
 ### FAQ
 **Why don't I see the times?** Only steps that already happened show one.

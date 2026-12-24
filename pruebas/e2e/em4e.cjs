@@ -89,6 +89,6 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   await m.screenshot({ path: OUT + 'e5-emergencia-nadie-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Mandarla otra vez' })); await m.getByText('BUSCANDO QUIEN VAYA').first().waitFor();
   ok(sql(`select status || '|' || (respond_by > now() + interval '14 minutes') from service_requests where id = ${rid3}`) === 'sent|true', 'mandada otra vez: 15 min nuevos');
-  await clic(m.getByRole('button', { name: 'Ya no la necesito' })); await m.getByText('CANCELADA').first().waitFor(); ok(true, 'ya no la necesito → cancelada');
+  await clic(m.getByRole('button', { name: 'Ya no la necesito' })); await clic(m.getByRole('button', { name: 'Sí, cancelarla' })); await m.getByText('CANCELADA').first().waitFor(); ok(true, 'ya no la necesito → cancelada');
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); limpiar(); await b.close(); console.log('OK');
 })().catch(async e => { console.error(e); try { for (const p of globalThis.__p || []) { await p.screenshot({ path: OUT + 'fail-' + Math.random().toString(36).slice(2, 6) + '.png', fullPage: true }); console.log('url', p.url()); } } catch {} try { limpiar(); } catch {} process.exit(1); });

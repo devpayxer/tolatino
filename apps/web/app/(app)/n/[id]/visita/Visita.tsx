@@ -190,7 +190,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       <button type="button" onClick={volver} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</button>
     </div>
   );
-  const rangoPre = pre ? `${dinero(pre.lo)}–${dinero(pre.hi)}` : "";
+  const rangoPre = pre ? rangoCot(pre.lo, pre.hi) : "";
   const bloqueDato = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
       {pre && <div data-screen-label="Booking · con tu pre-estimado" className="flex items-start gap-2.5 rounded-[14px] bg-signal/[.14] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="dollar" size={16} color="var(--tl-open-text)" /></span>
@@ -301,14 +301,15 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     ...P.preguntas.slice(0, 3).flatMap((q, i) => (resp[i]?.trim() ? [[nm(q), resp[i]!.trim()] as [string, string]] : []))] : [];
   const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], ...(uni ? [[E2("CANTIDAD", "QUANTITY"), mide && !sinMid && !midN ? "—" : cantidadTexto({ n: cant, u: uni, nose: mide && sinMid, m: pideMedida && !noSe ? (normalizarMedida(medida) || null) : null }, es)] as [string, string]] : []), ...(vehM === "no" || (vehM === "opt" && !v.veh) ? [] : [[auto ? E2("VEHÍCULO", "VEHICLE") : E2("CASA", "HOME"), auto && vehU ? vehName(vehU, es) : v.casa?.dir ?? "—"] as [string, string]]),
     ...(verPlaca && vehU ? [[E2("PLACA O VIN", "PLATE OR VIN"), [vehU.placa, vehU.vin].filter(Boolean).join(" · ")] as [string, string]] : []), ...resR,
-    [E2("CUÁNDO", "WHEN"), cuandoL], ...(auto ? [[E2("TU CARRO", "YOUR CAR"), a.days ? E2(`En el taller ${a.days[0]}–${a.days[1]} días`, `At the shop ${a.days[0]}–${a.days[1]} days`) : dom ? E2("Van a donde está tu carro", "They come to where your car is") : wL] as [string, string]] : [[E2("DÓNDE", "WHERE"), area ? (AREAS(es).find((z) => z[0] === area)?.[1] ?? "") : E2("Tu casa", "Your home")] as [string, string]]),
+    [E2("CUÁNDO", "WHEN"), cuandoL], ...(auto && pre?.mode === "tr" ? [] /* AUT-77 · un traslado dice RECOGER y ENTREGAR, no el taller */ : auto ? [[E2("TU CARRO", "YOUR CAR"), a.days ? E2(`En el taller ${a.days[0]}–${a.days[1]} días`, `At the shop ${a.days[0]}–${a.days[1]} days`) : dom ? E2("Van a donde está tu carro", "They come to where your car is") : wL] as [string, string]] : [[E2("DÓNDE", "WHERE"), area ? (AREAS(es).find((z) => z[0] === area)?.[1] ?? "") : E2("Tu casa", "Your home")] as [string, string]]),
     ...(pre?.mode === "tr" && trLugares ? [[E2("RECOGER", "PICK UP"), trLugares.origen] as [string, string], [E2("ENTREGAR", "DELIVER"), trLugares.destino] as [string, string]] : []),
     ...(dom && lugar && pre?.mode !== "tr" ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), textoLugar(lugar, dirs)] as [string, string]] : dom && pre?.lugar && pre.mode !== "tr" ? [[E2("DÓNDE ESTÁ", "WHERE IT IS"), E2("El lugar de tu pre-estimado", "The place from your pre-estimate")] as [string, string]] : []),
     [E2("NEGOCIO", "BUSINESS"), op.negocio.nombre]];
+  const mueve = auto && (pre?.mode === "tr" || s.k === "grua"); // AUT-77 · solo lo llevan de un lugar a otro
   // Cómo se cobra (diseño payNote): hoy · al llegar o al dejarlo · al terminar.
   const como: [string, string][] = auto ? [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : E2("No se cobra nada.", "Nothing is charged.")],
-    [E2("Antes de tocar el carro", "Before touching the car"), desdeK ? E2("Te llega el estimado línea por línea; apruebas solo lo que quieras.", "The estimate reaches you line by line; you approve only what you want.") : E2("El precio es el publicado.", "The price is the posted one.")],
-    [dom ? E2("Al terminar", "When done") : E2("Al recogerlo", "At pickup"), E2("Se cobra lo final (nunca más de lo aprobado).", "The final amount is charged (never more than approved).")]]
+    [mueve ? E2("Antes de moverlo", "Before moving it") : E2("Antes de tocar el carro", "Before touching the car"), desdeK ? E2("Te llega el estimado línea por línea; apruebas solo lo que quieras.", "The estimate reaches you line by line; you approve only what you want.") : E2("El precio es el publicado.", "The price is the posted one.")],
+    [mueve ? E2("Al entregarlo", "On delivery") : dom ? E2("Al terminar", "When done") : E2("Al recogerlo", "At pickup"), E2("Se cobra lo final (nunca más de lo aprobado).", "The final amount is charged (never more than approved).")]]
     : [[E2("Hoy", "Today"), dep ? E2(`Depósito de ${dinero(dep)}; se descuenta del total.`, `${dinero(dep)} deposit; taken off the total.`) : gratis ? E2("No se cobra nada.", "Nothing is charged.") : zipM ? zipM.t : E2("$0. No se cobra nada.", "$0. Nothing is charged.")],
       [E2("Al llegar", "On arrival"), desdeK ? E2("Revisa o mide y te manda el precio completo; tú decides.", "They check or measure and send the full price; you decide.") : E2("El precio cerrado, el publicado.", "The fixed price, as posted.")],
       [E2("Al terminar", "When done"), E2("Revisas el trabajo y se cobra lo final.", "You check the work and the final amount is charged.")]];
@@ -321,7 +322,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   );
   const rest = Math.max(0, total - dep);
   const pay = {
-    screenLabel: "Booking · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), sub: ol.map((x) => `${nm(x.g.t)}: ${nm(x.o!.n).toLowerCase()}`).join(" · ") || undefined, value: precioL }, ...al.map((x) => ({ label: nm(x.n), value: dinero(x.p) }))],
+    screenLabel: "Booking · pago", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(s.name), sub: ol.map((x) => `${nm(x.g.t)}: ${nm(x.o!.n).toLowerCase()}`).join(" · ") || undefined, value: total > extraT && extraT > 0 && !cot && s.k !== "cotiza" ? precioL.replace(dinero(total), dinero(total - extraT)) /* AUT-76 · sin los extras: cada uno sale abajo con lo suyo */ : precioL }, ...al.map((x) => ({ label: nm(x.n), value: dinero(x.p) }))],
     totalLabel: cot ? E2("Según tu cotización", "Per your quote") : visitaCot != null ? E2("Costo de la visita", "Visit cost") : uni && libre && !(mide && (sinMid || !midN)) ? E2("Total estimado", "Estimated total") : desdeK && !gratis ? E2("Desde", "From") : E2("Total del servicio", "Service total"), total: totalV, howLabel: E2("CÓMO SE COBRA", "HOW YOU PAY"),
     bar: dep > 0 && rest > 0 ? { a: dep, b: rest } : null,
     rows: como.map(([label, sub], k) => ({ label, sub, value: gratis && k !== 1 ? E2("Gratis", "Free") : k === 0 ? dinero(dep) : k === 2 && !desdeK && !cot ? dinero(rest) : "—", dot: k === 0 && dep ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
@@ -344,7 +345,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const extras = (
     <div className={`flex flex-col gap-3.5 p-4 ${caja}`}>
       {inq && toggle(landlord, setLandlord, E2("Tengo el permiso de mi landlord", "I have my landlord’s permission"), E2("Obligatorio si alquilas: el negocio lo puede pedir al llegar.", "Required if you rent: the business may ask for it on arrival."))}
-      {!(auto && ["lav", "insp"].includes(s.k)) && toggle(piezas, setPiezas, auto ? E2("Guárdame las piezas viejas", "Keep my old parts") : E2("Déjame las piezas que cambien", "Leave me the parts they replace"), E2("Te las entregan al terminar.", "They hand them to you when done."))}
+      {!mueve && !(auto && ["lav", "insp"].includes(s.k)) && toggle(piezas, setPiezas, auto ? E2("Guárdame las piezas viejas", "Keep my old parts") : E2("Déjame las piezas que cambien", "Leave me the parts they replace"), E2("Te las entregan al terminar.", "They hand them to you when done."))}
       {toggle(sms, setSms, E2("Recordatorio", "Reminder"), E2("Te recordamos la cita en Avisos.", "We remind you of the booking in Alerts."))}
     </div>
   );

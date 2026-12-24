@@ -54,7 +54,7 @@ export function reciboCitaTxt(es: boolean, r: ReciboCita, como: ComoPago | null,
 export function montoEntrega(r: ReciboCita | null): { es: string; en: string } {
   const f = (es: boolean) => {
     const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-    if (!r || r.porPagar) return E2("lo pagas en el negocio", "you pay at the business");
+    if (!r || r.porPagar) return E2("le pagas al negocio en persona", "you pay the business in person");
     if (r.persona) return E2(`pagaste ${dinero(r.persona)} en persona`, `you paid ${dinero(r.persona)} in person`);
     if (!r.deposito) return E2("no debes nada", "you owe nothing");
     const v = r.volvio + r.porVolver;

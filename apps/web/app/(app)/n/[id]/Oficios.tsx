@@ -156,7 +156,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
       ...seccionesDe(op.servicios.filter((s) => !grupos.some((g) => g.e.id === s.sub)))];
   }
   const notes: [string, string][] = [];
-  notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. El taller te da el estimado antes de tocar el carro.", "Nothing is done or charged without your OK. The shop gives you the estimate before touching the car.")]
+  notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. Si hace falta un estimado, te llega antes de tocar el carro.", "Nothing is done or charged without your OK. If an estimate is needed, you get it before they touch the car.")]
     : ["shield", E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first.")]);
   for (const k of ESP_NOTA) if (op.esp[k] === true) notes.push(["check", espPublica(k, !es)]);
   for (const x of op.etq ?? []) notes.push(["check", nm(x)]); // ASE, inspector de PA, seguros: el rótulo vigente del Super Admin
