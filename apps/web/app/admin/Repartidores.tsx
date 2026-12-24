@@ -12,15 +12,18 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import type { ResAdm } from "./acciones-colas";
 import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
+import { CobrosTarde } from "./CobrosTarde";
 
 type EF = (es: string, en: string) => string;
 
 export const KIND_INC = (E2: (a: string, b: string) => string): Record<string, string> => ({ accidente: E2("ACCIDENTE", "ACCIDENT"), codigo: E2("CÓDIGO", "CODE"), reclamo: E2("RECLAMO", "CLAIM"), otro: E2("INCIDENCIA", "INCIDENT"), ubicacion: E2("UBICACIÓN", "LOCATION") });
+/* La nota que escribe lib/cobro-tardio.ts › alEquipo. */
+export const esDeCobro = (nota: string) => /el repartidor dice que cobró/.test(nota);
 const SANC = (E2: EF): Record<string, string> => ({ suspension: E2("SUSPENDIDO", "SUSPENDED"), baneo: E2("BANEADO", "BANNED") });
 export const cuandoDlv = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 
 export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = false, pagos = false }: {
-  tab: "lista" | "incid"; f: FiltroDlv; lista: { filas: FilaDlv[]; mas: string | null; cab: { total: number; linea: number; sancion: number; incid: number } } | null;
+  tab: "lista" | "incid" | "cobros"; f: FiltroDlv; lista: { filas: FilaDlv[]; mas: string | null; cab: { total: number; linea: number; sancion: number; incid: number } } | null;
   incid: Incidencia[] | null; todas: boolean; puede: { editar: boolean; sancionar: boolean }; tarifas?: boolean; pagos?: boolean;
 }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", sanc = SANC(E2);
@@ -37,7 +40,7 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
     { type: "head", eye: E2("OPERAR · ADM-DLV", "OPERATE · ADM-DLV"), t: E2("Repartidores", "Drivers"), s: cab ? E2(`${cab.total} ${cab.total === 1 ? "persona reparte" : "personas reparten"} para un negocio · ${cab.linea} en línea · ${cab.sancion} con sanción · ${cab.incid} ${cab.incid === 1 ? "incidencia abierta" : "incidencias abiertas"}`,
         `${cab.total} ${cab.total === 1 ? "person delivers" : "people deliver"} for a business · ${cab.linea} online · ${cab.sancion} sanctioned · ${cab.incid} open ${cab.incid === 1 ? "incident" : "incidents"}`)
       : E2("Las personas que reparten para los negocios, sus entregas, incidencias y sanciones.", "The people who deliver for businesses, their deliveries, incidents and sanctions."), h1: desk ? 26 : 22 },
-    { type: "tabs", items: [{ l: E2("Repartidores", "Drivers"), on: tab === "lista", onClick: () => router.push(path) }, { l: E2("Incidencias", "Incidents"), n: cab?.incid ? String(cab.incid) : undefined, on: tab === "incid", onClick: () => router.push(`${path}?tab=incid`) },
+    { type: "tabs", items: [{ l: E2("Repartidores", "Drivers"), on: tab === "lista", onClick: () => router.push(path) }, { l: E2("Cobros por decidir", "Payments to decide"), on: tab === "cobros", onClick: () => router.push(`${path}?tab=cobros`) }, { l: E2("Incidencias", "Incidents"), n: cab?.incid ? String(cab.incid) : undefined, on: tab === "incid", onClick: () => router.push(`${path}?tab=incid`) },
       ...(tarifas ? [{ l: E2("Tarifas", "Rates"), on: false, onClick: () => router.push(`${path}/tarifas`) }, { l: E2("Lo que no se manda", "What can't be sent"), on: false, onClick: () => router.push(`${path}/prohibidos`) }, { l: "DoorDash", on: false, onClick: () => router.push(`${path}/doordash`) }] : []),
       // 9w-9b · Papeles por revisar (Colas › Repartidores) y los pagos y costos del dinero de los repartidores.
       { l: E2("Papeles", "Documents"), on: false, onClick: () => router.push("/admin/colas/repartidores") },
@@ -61,6 +64,8 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
     // exige), y lo dice una vez. Guardián equipoNoActuaSobreSuNegocio.
     if (puede.editar && incid.some((i) => i.status === "open" && i.suyoNeg)) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Las incidencias de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin «Resolver»: las resuelve otra persona del equipo.", "Incidents for a business of yours (you’re its owner or on its team, or an account merged with yours is) show without “Resolve”: another team member resolves them.") });
     if (puede.editar && incid.some((i) => i.status === "open" && i.suya)) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Las incidencias de tus entregas (tu cuenta o una que se juntó con la tuya es la del repartidor) salen sin «Resolver»: las resuelve otra persona del equipo.", "Incidents on your deliveries (your account or one merged with yours is the driver’s) show without “Resolve”: another team member resolves them.") });
+    // REP-1 · La de un cobro en efectivo sin decidir se decide en su pestaña.
+    if (incid.some((i) => i.status === "open" && esDeCobro(i.nota.es))) B.push({ type: "note", tone: "warn", icon: "dollar", t: E2("Hay incidencias por un cobro en efectivo que subió tarde.", "Some incidents are about a cash payment that came in late."), cta: E2("Ver los cobros", "See the payments"), onCta: () => router.push(`${path}?tab=cobros`) });
     B.push(incid.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: incid.map((i): Fila => ({ key: i.id, icon: i.kind === "accidente" ? "warning" : "truck",
       t: `${i.rep}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoDlv(i.at, en), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
       tag: i.status === "open" ? KIND_INC(E2)[i.kind] ?? E2("INCIDENCIA", "INCIDENT") : E2("RESUELTA", "RESOLVED"), tone: i.status === "open" ? (i.kind === "accidente" ? "danger" : "action") : "neutral", chev: true,
@@ -69,5 +74,5 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
         plantillas: [E2("Hablamos con el repartidor y el negocio", "We spoke with the driver and the business"), E2("La prueba de la entrega está bien", "The proof of delivery checks out"), E2("Fue un accidente: nadie salió herido", "It was an accident: no one was hurt")], sub: E2("Queda en la auditoría.", "It stays in the audit log."), nota: "interna", hacer: (m) => dlvResolver(i.id, m) }) }] : undefined })) }
       : { type: "empty", icon: "check", t: todas ? E2("Sin incidencias todavía", "No incidents yet") : E2("Ninguna incidencia abierta", "No open incidents"), s: E2("Un accidente que reporta un repartidor, un código del cliente que falla varias veces o lo que abre el equipo sale aquí y en Colas.", "An accident a driver reports, a customer code that fails several times, or anything the team opens shows here and in Queues.") });
   }
-  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} />{tab === "cobros" ? <CobrosTarde desk={desk} numero={sp.get("num")} /> : null}<Toast t={toast} desk={desk} /></div>;
 }
