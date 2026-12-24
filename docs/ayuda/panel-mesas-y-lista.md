@@ -16,7 +16,8 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
 2. **La puerta, lista:** busca el nombre o el código de 4 cifras que el cliente dice en la puerta y marca **cuántos entraron**
    (0 a los que se anotaron).
 3. **La puerta, mesa:** **Llegaron**; **No llegaron** (se puede marcar desde los 30 minutos después de su hora, lo que se guarda
-   la mesa); **No entró: sin identificación**.
+   la mesa); **No entró: sin identificación** (se puede marcar desde su hora de llegada). Si ya marcaste que llegaron, no se puede
+   cerrar como «No llegaron» ni «Sin identificación».
 4. **Cancelar una mesa confirmada:** escribe el motivo (el cliente lo ve). **Siempre se devuelve todo el depósito.**
 
 ## Qué pasa en cada caso
@@ -24,7 +25,7 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
   sin respuesta:** se libera completo, y si no contestan a tu otra hora te llega el aviso «Venció la otra hora» (ellos reciben el suyo).
 - **No contestas a tiempo:** la solicitud vence sola y pedimos que se suelte la retención del depósito (el aviso de «Responde en…» solo lo dice si hay depósito retenido).
 - **No llegaron / sin identificación:** la noche se cierra y el depósito se queda con el local (la regla de la edad y la
-  identificación se le mostró antes de pagar). La app **nunca** guarda la foto de un ID ni pide fecha de nacimiento.
+  identificación se le mostró antes de pagar). El cliente recibe un aviso con lo que pasó con su depósito y puede pedir ayuda desde su reserva. La app **nunca** guarda la foto de un ID ni pide fecha de nacimiento.
 - **Cancelas tú:** devolución completa al cliente, siempre. Cuenta para la revisión de **Mesas no respetadas**.
 - **A las 6 AM** la noche se cierra sola: la lista que entró queda «entró»; la que no, «no entró»; una mesa sin marcar,
   «sin marcar».
@@ -36,6 +37,7 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
 - **¿Por qué no veo el código de la lista en mi panel?** Sí lo ves en «La lista para la puerta» y en el detalle mientras la reserva
   está confirmada; nunca sale en la página pública ni en los SMS.
 - **¿Puedo marcar «No llegaron» antes?** No: la mesa se guarda 30 minutos después de su hora; el botón dice hasta qué hora.
+- **¿Y «Sin identificación»?** Desde la hora a la que dijeron que llegan; antes, el botón está apagado.
 - **¿Qué hago si alguien sin ID insiste?** No entra; marca «No entró: sin identificación». No le pidas datos a la app.
 - **¿Quién me paga el depósito?** Se cobra con tarjeta en la app y llega a tu cuenta con los pagos de To'Latino, menos la comisión
   de Noche ($1 + 5 %). El cover, los tragos y el mínimo los cobras tú en el local.
@@ -61,7 +63,8 @@ you answer, mark the door or cancel with a reason.
 2. **The door, list:** search the name or the 4-digit code the customer says at the door and mark **how many got in** (0 up to those who
    signed up).
 3. **The door, table:** **They arrived**; **They did not show up** (it can be marked from 30 minutes after their time, how long the table is
-   held); **Turned away: no ID**.
+   held); **Turned away: no ID** (can be marked from their arrival time). Once you mark that they arrived, the table can no longer be closed as
+   «No-show» or «no ID».
 4. **Cancel a confirmed table:** type the reason (the customer sees it). **The whole deposit is always refunded.**
 
 ### What happens in each case
@@ -69,7 +72,7 @@ you answer, mark the door or cancel with a reason.
   **rejected or unanswered:** it is released in full, and if they do not answer your other time you get the notice «The new time expired» (they get theirs).
 - **You do not answer in time:** the request expires on its own and we ask for the deposit hold to come off (the «Reply within…» note only says so if a deposit is held).
 - **They did not show up / no ID:** the night is closed and the deposit stays with the venue (the age and ID rule was shown to them before
-  paying). The app **never** stores a photo of an ID or asks for a date of birth.
+  paying). The client gets a notice with what happened to their deposit and can ask for help from their booking. The app **never** stores a photo of an ID or asks for a date of birth.
 - **You cancel:** full refund to the customer, always. It counts toward the **Tables not honored** review.
 - **At 6 AM** the night closes on its own: the list that got in stays «got in»; the one that did not, «did not get in»; a table left unmarked,
   «unmarked».
@@ -81,6 +84,7 @@ you answer, mark the door or cancel with a reason.
 - **Why don't I see the list code in my dashboard?** You do see it in «The door list» and in the detail while the reservation is confirmed; it
   never appears on the public page or in SMS messages.
 - **Can I mark «They did not show up» earlier?** No: the table is held for 30 minutes after its time; the button says until what time.
+- **And «no ID»?** From the time they said they would arrive; before that, the button is off.
 - **What do I do if someone without ID insists?** They do not get in; mark «Turned away: no ID». Do not ask the app for their data.
 - **Who pays me the deposit?** It is charged by card in the app and reaches your account with the To'Latino payouts, minus the Nightlife
   fee ($1 + 5 %). The cover, the drinks and the minimum you charge yourself at the venue.

@@ -16,7 +16,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false }: { d: { d: str
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [step, setStep] = useState(1), [why, setWhy] = useState(""), [code, setCode] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [prueba, setPrueba] = useState<string | null>(null);
-  const dia = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "long" }).format(new Date(iso));
+  const dia = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "long" }).format(new Date(iso));
   // 9t · La llave: el servidor dice si la cuenta tiene una y aquí se ofrecen (`llave`); el dispositivo, si puede usarla (`cap`). `enviado`: ya
   // pidió el código (entonces se ve el campo, como siempre).
   const [cap, setCap] = useState(false), [enviado, setEnviado] = useState(false);
