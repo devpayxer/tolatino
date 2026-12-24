@@ -16,6 +16,7 @@ import { LineaTr, useTraducir } from "../../../Traducir";
 import type { Conversacion, Msj } from "@/lib/mensajes";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { cuando, sistema } from "../Mensajes";
+import { diaCorto } from "../../fechas";
 import { mensajeEnviar, mensajeReportar, mensajesNuevos } from "../acciones";
 import { useAhora } from "@/lib/ahora";
 import { normalizarDatos } from "@/lib/texto-datos";
@@ -78,6 +79,8 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
   if (rep && hilo) B.push({ type: "note", tone: "info", ic: "warning", s: E2("¿Por qué la reportas? To’Latino la revisa y, solo con tu reporte, puede leerla.", "Why are you reporting it? To’Latino reviews it and, only with your report, can read it.") },
     { type: "acts", btns: ([...(msjs.some((m) => m.compa) ? [["compa", E2("Una respuesta de El Compa", "An El Compa reply")]] as const : []), ["spam", E2("Spam o publicidad", "Spam or ads")], ["off", E2("Ofensivo o amenaza", "Offensive or threat")], ["pii", E2("Pide datos o dinero", "Asks for data or money")], ["otro", E2("Otra cosa", "Something else")]] as const).map(([k, l]) => [l, "secondary", "warning", () => start(async () => { const r = await mensajeReportar(hilo, k, ""); setRep(false); ui.toast(r.ok ? E2("Gracias. To’Latino lo revisa en 48 horas.", "Thank you. To’Latino reviews it within 48 hours.") : (es ? r.msg.es : r.msg.en)); })] as [string, string, string, () => void]), cols: "1fr 1fr" });
   if (hilo) B.unshift({ type: "tel", b: [{ type: "sec", t: E2("Conversación", "Conversation"), a: rep ? E2("Cancelar", "Cancel") : E2("Reportar", "Report"), onA: () => setRep((x) => !x), mt: "0" }] });
+  // 24 dic (DO-3) · Con un consultorio: qué no escribir aquí y cuánto se guarda; con el aviso ya mandado, el día en que se borra.
+  if (c.salud) B.push({ type: "note", tone: "info", ic: "shield", s: `${E2("No escribas aquí síntomas ni resultados. Los mensajes con un consultorio se borran 12 meses después del último.", "Do not write symptoms or results here. Messages with a health office are deleted 12 months after the last one.")}${c.borra ? E2(` Esta conversación se borra el ${diaCorto(c.borra, yo.tz, true)}, si nadie escribe antes.`, ` This conversation will be deleted on ${diaCorto(c.borra, yo.tz, false)}, unless someone writes first.`) : ""}` });
   B.push({
     type: "chat", ph: c.negocio.foto, ini: c.negocio.nombre.slice(0, 1), ctx, onBiz: () => router.push(`/n/${c.negocio.id}`),
     msgs: msjs.length ? [...msjs.map((m) => {

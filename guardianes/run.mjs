@@ -21835,6 +21835,7 @@ const guardianes = {
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
       "apps/web/lib/datos/retener.ts": "privadas (privado/r/): sin copias",
+      "apps/web/lib/salud-mensajes.ts": "privadas de Mensajes (privado/m/, media_chat_privada en la base): sin copias",
       "apps/web/lib/mandao-barrido.ts": "privadas (privado/e/) de lo que se manda en un Mandao, que ningún envío tomó: sin copias",
     };
     for (const x of codigo) {
