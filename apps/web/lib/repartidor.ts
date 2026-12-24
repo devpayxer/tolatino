@@ -176,6 +176,7 @@ export type EntregaRep = {
   stage: string; status: string; listo: string | null; llega: string | null; llegue: boolean; at: string; empezo: boolean;
   // 9n · Lo que pide el negocio: código de recogida (que el negocio te dice) y prueba de entrega (foto o el código que te dice el cliente).
   pideRecogida: boolean; recogido: boolean; pidePrueba: boolean; pruebaUbicacion: boolean; codigoAgotado: boolean; mensajes: number; foto: boolean;
+  cobrado: number | null; // JW · ya entregado: lo que el cliente dio en efectivo (no el total)
   delCliente: { kind: string; body: string | null }[]; // 9w-con · lo que el cliente le escribió (llave de frase o texto), lo más nuevo primero
   /* 9al-6 · Lleva alcohol: se revisa la identificación en la puerta (nunca se deja en la puerta: entrega.drop siempre «mano»); revisionOk = hay una
      revisión «ok» de ESTE repartidor sin un «no» después (la base decide al «Entregado»); vuelta = ya avisó que vuelve con él a la tienda. */
@@ -185,12 +186,12 @@ const ESTADO_SQL = repartoSql("o"); // 9n · el pedido de comida y el envío del
 /* Las entregas de hoy del repartidor: activas primero (con lo necesario para entregar) y las terminadas de hoy. */
 export async function misEntregas(userId: string, numero?: string): Promise<EntregaRep[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  type FilaEntrega = { number: string; bid: string; bname: string; baddr: string | null; btel: string | null; first_name: string | null; last_name: string | null; det: Record<string, any>;
+  type FilaEntrega = { cobrado: number | null; number: string; bid: string; bname: string; baddr: string | null; btel: string | null; first_name: string | null; last_name: string | null; det: Record<string, any>;
     total_cents: number; tip_cents: number; pay_mode: string; stage: string | null; status: string; listo: string | null; at: string; llegue: boolean; empezo: boolean; lineas: { q: number; name: Bi; lb: number | string | null }[];
     mercado: boolean; franja: string | null; pide_rec: boolean; recogido: boolean; pide_prueba: boolean; agotado: boolean; mensajes: number; foto: boolean; del_cliente: { kind: string; body: string | null }[];
     alcohol: boolean; rev_ok: boolean; vuelta: boolean; pide_ubic: boolean; enc: boolean };
   const r = await qAcceso<FilaEntrega>({ usuario: userId },
-    `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, o.total_cents, o.tip_cents, o.pay_mode, o.stage, o.status,
+    `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, o.total_cents, o.tip_cents, o.pay_mode, o.stage, o.status, o.cash_collected_cents as cobrado,
             coalesce(ds.pickup_code, false) as pide_rec, dc.recogido_at is not null as recogido, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba,
             coalesce(dc.intentos, 0) >= ${cfgSql("entrega_codigo_intentos")} as agotado, o.kind = 'market_order' as mercado,
             case when o.kind = 'market_order' or exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') end as franja,
@@ -221,7 +222,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
       stage: x.stage ?? "accepted", status: x.status, listo: h(x.listo), llega: win ?? (eta ? `${h(`${Math.floor(eta.d1 / 60)}:${eta.d1 % 60}`)}–${h(`${Math.floor(eta.d2 / 60)}:${eta.d2 % 60}`)}` : null),
       llegue: x.llegue, at: x.at, empezo: x.empezo,
       pideRecogida: x.pide_rec, recogido: x.recogido, pidePrueba: x.pide_prueba || x.pide_ubic, pruebaUbicacion: x.pide_ubic, ...(x.enc ? { pidePrueba: true } : {}), /* P-2b · un encargo, siempre */ codigoAgotado: x.agotado, mensajes: x.mensajes, foto: x.foto,
-      delCliente: x.del_cliente, alcohol: x.alcohol, revisionOk: x.rev_ok, vuelta: x.vuelta,
+      cobrado: x.cobrado, delCliente: x.del_cliente, alcohol: x.alcohol, revisionOk: x.rev_ok, vuelta: x.vuelta,
     };
   });
 }
@@ -334,7 +335,7 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
                           cash_collected_at = case when pay_mode = 'entrega' then now() end, updated_at = now() where id = $1::bigint`, [o.id, dado]);
     await ev("delivered", ef ? { es: `Entregado · cobró ${money(dado!)} en efectivo · al negocio ${money(ef.negocio)}${ef.falta ? ` (faltaron ${money(ef.falta)})` : ""} · propina ${money(ef.propina)}`,
       en: `Delivered · collected ${money(dado!)} cash · to the business ${money(ef.negocio)}${ef.falta ? ` (${money(ef.falta)} short)` : ""} · tip ${money(ef.propina)}` } : { es: "Entregado por el repartidor", en: "Delivered by the driver" });
-    return { ok: true, op: o.id, merc: o.merc } as const;
+    return { ok: true, op: o.id, merc: o.merc, ...(ef?.falta ? { falto: { negocio: o.negocio, falta: ef.falta } } : {}) } as const;
   });
   // P-2b · Un encargo que no pasó por el cobro pendiente: se intenta cobrar una vez y se prueba de nuevo (lo demás no hace ninguna consulta de más).
   if (!r.ok && "encargo" in r && !yaCobro && (paso === "recogi" || paso === "entregado")) {
@@ -348,6 +349,9 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
   if (merc && "op" in r && r.op) await (await import("./mercado")).liquidarMercado(r.op as string).catch(() => undefined);
   else if (r.ok && "op" in r && r.op) await cobrarOperacion(r.op as string).catch(() => undefined); // comida con tarjeta: ya se cobró al aceptar; esto solo repara
   if (r.ok && "op" in r && r.op && !merc) await (await import("./correo/recibos")).reciboPedido(r.op as string); // 2q: recibo por correo
+  // JW · Al negocio le faltó efectivo: se entera en el momento y de qué pedido, no solo en la suma del corte.
+  if (r.ok && "falto" in r && r.falto) { const f = r.falto as { negocio: string; falta: number };
+    await (await import("./avisos")).avisarNegocio(f.negocio, "biz_dlv_falta", { num: numero, monto: money(f.falta) }, { href: `/panel/${f.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch(() => undefined); }
   if (r.ok && "op" in r && r.op) await (await import("./avisos")).avisarEntregado(r.op as string); // 9l: «Tu pedido llegó»
   return r;
 }

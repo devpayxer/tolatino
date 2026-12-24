@@ -52,6 +52,11 @@ const toca = (p, n) => p.getByRole('button', { name: n }).first().click();
     n = await nuevo(); await abrir(n); await toca(j, 'Me dieron otra cantidad'); await caja.fill('18'); await j.getByText(/Le faltan \$2 al negocio/).first().waitFor();
     await caja.scrollIntoViewIfNeeded(); await j.screenshot({ path: OUT + 'efectivo-3-falta-tel.png' });
     r = await entregar(n, /^Cobré \$18 · Entregado$/); ok(r.dado === 1800 && /al negocio \$18 \(faltaron \$2\) · propina \$0$/.test(r.nota), 'dieron $18: todo es del negocio y le faltan $2', r);
+    { const falto = n, av = await F.q1(`select count(*)::int as n from notifications where tpl = 'biz_dlv_falta' and ref_id = $1 and body like '%$2%'`, [falto]).catch((e) => ({ e: e.message }));
+      ok(av?.n > 0, 'al negocio le llega el aviso con el pedido y lo que faltó', av);
+      await j.goto(B + '/repartidor?p=' + falto); await j.getByText('Cobrados $18 en efectivo').first().waitFor(); ok(true, 'el detalle del repartidor dice lo que le dieron, no el total');
+      const d = await (await br.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(d, '5705550133'); await d.goto(B + `/panel/${BIZ}/hoy?det=ped:${falto}`);
+      await d.getByText(/cobró \$18 en efectivo · al negocio \$18 \(faltaron \$2\)/).first().waitFor(); ok(true, 'el historial del pedido en el panel dice que faltaron $2'); await d.context().close(); }
 
     n = await nuevo(); await abrir(n); await toca(j, 'Me dieron otra cantidad'); await caja.fill('900');
     ok(await j.getByText('Escribe cuánto te dieron', { exact: true }).first().isVisible(), 'un monto imposible no deja entregar');

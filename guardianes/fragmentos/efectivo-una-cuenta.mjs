@@ -2,6 +2,7 @@
 // la propina, de quien lo lleva; lo que falta sale primero de la propina. Afirma:
 //   (a) La cuenta y su gemela en SQL dicen lo mismo.
 //   (b) «Entregado» guarda lo que el cliente DIO (no el total) y lo reparte el servidor.
+//   (d) Lo que le faltó al negocio se sabe: en el historial del pedido y con un aviso.
 //   (c) La pantalla de cobro, el corte del negocio, Ganancias y el Super Admin la usan: nadie más suma lo cobrado entero ni la propina escrita en el pedido.
 // Al revés: pruebas/alreves/alrevesEfectivoUnaCuenta.cjs. En el navegador: pruebas/e2e/rep2l.cjs y c6-efectivo.cjs.
 export const NOMBRE = "efectivoUnaCuenta";
@@ -17,4 +18,7 @@ export function efectivoUnaCuenta({ falla, sinComent, archivos }) {
   for (const [f, q] of [[R, "efectivoNegocioSql()"], [R, "propinaRealSql()"], [GA, "propinaRealSql()"], [L + "repartidor-admin.ts", "efectivoNegocioSql()"]]) if (!sinComent(f).includes(`\${${q}}`)) falla(G, f, 0, `no usa la cuenta del efectivo (${q})`);
   if (!/repartirEfectivo\(dado, x\.efectivo!, x\.propina\)/.test(sinComent(P))) falla(G, P, 0, "la pantalla de cobro separa lo del negocio y la propina con la cuenta");
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && x !== RC)) if (/sum\([^)]*cash_collected_cents/.test(sinComent(f))) falla(G, f, 0, "suma lo cobrado entero: el corte y las ganancias van sin la propina (efectivoNegocioSql)");
+  // (d) Lo que faltó se sabe: el historial del pedido dice la cuenta y al negocio le llega un aviso con el número.
+  if (!/e\.kind === "delivered" && !pago && e\.note \? e\.note/.test(sinComent(L + "pedidos.ts"))) falla(G, L + "pedidos.ts", 0, "el historial del pedido ya no dice cuánto se cobró en efectivo ni si faltó");
+  if (!/avisarNegocio\(f\.negocio, "biz_dlv_falta"/.test(r)) falla(G, R, 0, "si al negocio le falta efectivo, se le avisa con el número del pedido");
 }

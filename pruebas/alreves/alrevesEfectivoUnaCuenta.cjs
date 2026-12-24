@@ -11,6 +11,8 @@ const casos = [
   [RP, 'sum(${efectivoNegocioSql()})::int as efectivo, sum', 'sum(o.cash_collected_cents)::int as efectivo, sum', 'suma lo cobrado entero'],
   [L + 'repartidor-ganancias.ts', 'sum(${propinaRealSql()})', 'sum(o.tip_cents)', 'no usa la cuenta del efectivo'],
   ['apps/web/app/repartidor/Repartidor.tsx', 'repartirEfectivo(dado, x.efectivo!, x.propina)', '{ negocio: x.efectivo! - x.propina, propina: x.propina, falta: 0 }', 'la pantalla de cobro separa'],
+  [L + 'pedidos.ts', 'e.kind === "delivered" && !pago && e.note ? e.note', 'e.kind === "nunca" && e.note ? e.note', 'el historial del pedido'],
+  [RP, 'avisarNegocio(f.negocio, "biz_dlv_falta"', 'avisarNegocio(f.negocio, "biz_dlv_otra"', 'se le avisa con el n'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {

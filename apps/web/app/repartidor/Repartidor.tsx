@@ -191,7 +191,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
           if (!r.ok) { if (r.sinSesion) resto.push(x); else if (r.reintentar) resto.push({ ...x, no: r.msg }); if (!r.reintentar) setErr(es ? r.msg.es : r.msg.en); }
           continue;
         }
-        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (r.ok && r.ruta) iniciar(r.ruta);
+        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (!r.ok) setErr(`${numVisible(x.numero)}: ${es ? r.msg.es : r.msg.en}`); /* un «no» del servidor se dice: el paso no quedó hecho */ if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
     await guardarCola(resto); setCola(resto);
@@ -233,7 +233,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (ok) setToast(ok); luego?.(); refrescar(router);
   });
   const paso = (numero: string, ps: PasoRep, ok: string, efectivo?: number, prueba?: { codigo?: string; foto?: string }) => {
-    const guardar = async () => { const c = [...(await leerCola()), { numero, paso: ps, efectivo, at: Date.now() }]; await guardarCola(c); setCola(c); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
+    const guardar = async () => { const c = [...(await leerCola()).filter((x) => x.numero !== numero || x.paso !== ps), { numero, paso: ps, efectivo, at: Date.now() }]; await guardarCola(c); setCola(c); /* el mismo paso tocado otra vez cambia lo guardado, no lo repite */ setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
     // 9n · Un paso con código o foto necesita señal: el servidor los revisa en el momento.
     if (sinRed() && (prueba?.codigo || prueba?.foto)) { setErr(E2("Necesitas señal para revisar el código o la foto. Muévete a donde haya señal.", "You need signal to check the code or photo. Move to where there is signal.")); return; }
     if (sinRed()) { void guardar(); return; }
@@ -246,6 +246,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         if (ps === "entregado") { vibrar("hecho"); if (rutas.length <= 1) void dejarDeCompartir(); }
         setToast(ok); setCobro(false); refrescar(router);
       } catch {
+        if (prueba?.codigo || prueba?.foto) { setErr(E2("Se cortó la señal y no sabemos si quedó. Vuelve a tocarlo cuando tengas señal.", "The signal dropped and we don't know if it went through. Tap it again when you have signal.")); return; }
         await guardar();
       }
     });
@@ -524,8 +525,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     const x = det, cash = x.efectivo != null, vivo = x.status === "confirmed";
     B.push({ type: "head", eye: `${x.negocio.nombre.toUpperCase()} · ${x.mercado ? E2("PEDIDO DEL MERCADO", "MARKET ORDER") : x.encargo ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} ${numVisible(x.numero)}`, t: x.calle ?? E2("Entrega", "Delivery"), s: [x.apto, x.zip, x.mi != null ? `${x.mi} mi` : null].filter(Boolean).join(" · "), onBack: () => ir(t === "inicio" ? "" : `?t=${t}`) });
     B.push({ type: "kv", items: [{ k: E2("CLIENTE", "CUSTOMER"), v: x.cliente }, { k: E2("LLEGA", "ARRIVES"), v: x.encargo ? franjaTexto(x.encargo.hora) : x.llega ?? x.listo ?? "—" },
-      { k: E2("COBRO", "PAYMENT"), v: cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.efectivo!)} en efectivo`, `${money(x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
-      { k: E2("PROPINA", "TIP"), v: x.propina ? cash && vivo ? E2(`${money(x.propina)} · te la quedas`, `${money(x.propina)} · you keep it`) : money(x.propina) : "—" }] });
+      { k: E2("COBRO", "PAYMENT"), v: cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.cobrado ?? x.efectivo!)} en efectivo`, `${money(x.cobrado ?? x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
+      { k: E2("PROPINA", "TIP"), v: cash && x.cobrado != null ? money(repartirEfectivo(x.cobrado, x.efectivo!, x.propina).propina) : x.propina ? cash && vivo ? E2(`${money(x.propina)} · te la quedas`, `${money(x.propina)} · you keep it`) : money(x.propina) : "—" }] });
     if (x.encargo && vivo) B.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Encargo: se entrega entre ${franjaTexto(x.encargo.hora).replace("–", " y ")}, en la mano.`, `Special order: deliver between ${franjaTexto(x.encargo.hora).replace("–", " and ")}, handed over in person.`) });
     // 9n · El envío del mercado: ya está pesado y pagado con tarjeta (no se cobra nada al entregar) y siempre lleva prueba.
     if (x.mercado && vivo) B.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedido del mercado: ya está pesado y pagado con tarjeta, no cobras nada. Al entregar, toma la foto o escribe el código que te dice el cliente: es obligatorio.", "Market order: it is already weighed and paid by card, you collect nothing. On delivery, take the photo or type the code the customer tells you: it is required.") });
