@@ -1,11 +1,11 @@
 # Relevo · Iglesias y Vida Nocturna (24 dic)
 
-Rama `claude/carril-iglesias-noche`. El código entregado a Integración es `d64c56840`; después solo va este documento. Las dos categorías siguen
+Rama `claude/carril-iglesias-noche`. El código entregado a Integración es el del commit que trae esta versión del documento. Las dos categorías siguen
 apagadas. Planes: `iglesias-completa.md` y `noche-completa.md`. Decisiones: GV, GS y JV.
 
 ## Lo primero al volver
-**S-83 (dinero, Noche): sin empezar.** Va antes que cualquier otra cosa. La regla y el caso los tiene la coordinadora; aquí va solo el número.
-Pide prueba de punta a punta hasta el dinero, guardián, «al revés» y otro modelo. No-1 no se da por cerrada sin esto.
+Nada abierto a medias. S-83 (dinero, Noche) está hecha: migración 1104, prueba por la pantalla `noche-no-llegaron`, casos finos y carreras en
+`noche-cuentas`, guardián `nocheCuentas` y su «al revés».
 
 ## Hecho
 | Pieza | Qué es | Migraciones |
@@ -13,14 +13,15 @@ Pide prueba de punta a punta hasta el dinero, guardián, «al revés» y otro mo
 | Ig-2 | Precios de verdad (ya entregada antes); la 1020 trae también las respuestas y fechas | 1020, 1021 |
 | Ig-6 | Turno de despensa; interruptor `iglesias.turnos`, apagado | 1025–1028 |
 | Ig-7 | Aviso de velorio; interruptor `iglesias_velorio`, apagado | 1029–1032 |
-| No-1 | Cuentas y avisos de la mesa, con S-48, S-62 y la mesa de S-46. Le falta S-83 | 1102, 1103 |
+| No-1 | Cuentas y avisos de la mesa, con S-48, S-62, S-83 y la mesa de S-46. Completa | 1102, 1103, 1104 |
 | S-70 en Noche | Marcar la llegada a su hora; trae `lib/ya-es-hora.ts` de Servicios | 0607 |
 | No-3, parte | 207 servicios sugeridos cargados y apagados | 1100 |
 | Programa de la semana y día cerrado (Noche) | Parte de No-8 | 1101 |
 
-## Decidido por la coordinadora (24 dic, reversible) y SIN construir
+## Decidido por la coordinadora (24 dic, reversible). El 1 está hecho; los demás, SIN construir salvo lo que diga cada uno
 1. Noche: si el cliente calla, vale lo que diga el local, siempre que al cliente se le avise con su monto y tenga 48 horas para decir que sí llegó.
-   Se construye junto con S-83. Necesita letra en DECISIONES (la pide Integración).
+   **Hecho con S-83** para la mesa que nadie marcó. Letra KB (1). Las 48 horas corren desde que el aviso le llega al teléfono o lo abre; si no hay forma de que le llegue,
+   decide el equipo. «No llegaron» marcado la misma noche sigue como estaba: aviso al momento con el monto y Ayuda, sin esas 48 horas.
 2. Noche: si el cobro falla y la retención caduca, se queda como está (aviso 48 h antes).
 3. Noche: la mesa de antes dice «El local te confirma si el cover está incluido».
 4. Velorio: el permiso de la familia, 12 meses. Ya está así.
@@ -44,9 +45,13 @@ Pide prueba de punta a punta hasta el dinero, guardián, «al revés» y otro mo
 ## Probado y no probado
 - En verde aquí: las pruebas de cada pieza. Sobre base recién sembrada, once; no todas sobre el último commit (después solo cambiaron los botones de la
   página del aviso, su prueba y un caso «al revés»).
-- Guardianes sobre `d64c56840`: un rojo, `dirigidaEnPartes` (25 suites «al revés» sin medir).
+- Guardianes: un rojo, `dirigidaEnPartes` (25 suites «al revés» sin medir).
 - **Sin correr:** la batería completa, los 9 dispositivos y todo lo de arriba junto con los otros carriles.
 - **Sin otra mirada:** los arreglos hechos tras la revisión de Ig-7 (esconder un aviso) y de S-70 (cancelar una mesa ya marcada).
+
+## Menores conocidos de S-83 (para LAUNCH)
+- Un depósito solo retenido puede esperar hasta unos 6 días entre las tres esperas de 48 h; la tarjeta suelta a los 7. Si se suelta, pierde el local, no el cliente.
+- «Marcar todo como leído» cuenta como haber abierto el aviso. Un SMS en reintento cuenta como salido; si al final falla, al vencer decide el equipo.
 
 ## Después, sin empezar
 No-2 (exigir la edad y añadir NEG-NOCHE a `catalog_age_ready`), resto de No-3, No-5, No-6, No-7, No-9, Ig-3, Ig-5, Ig-8.
