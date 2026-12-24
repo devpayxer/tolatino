@@ -652,10 +652,12 @@ async function tel() {
     const fC = await filaAlerta('refund_failed', FC.rf);
     ok(fC?.sinResolver === false && fC?.porFuera == null && fC?.otraVez == null, 'la alerta ya no ofrece ni «Devolver otra vez» ni «Devuelta por fuera»');
     const pf = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', FC.rf), 'Se le mandó un cheque.');
-    const crudaB = await falla(() => D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: OC.p, centavos: 2000, por: 'admin', actorId: staffU, motivo: 'otra vez', idem: `bol-otra-b-${FC.rf}`, otraVezDe: FC.rf })));
+    let otraB; const crudaB = await falla(async () => { otraB = await D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: OC.p, centavos: 2000, por: 'admin', actorId: staffU, motivo: 'otra vez', idem: `bol-otra-b-${FC.rf}`, otraVezDe: FC.rf })); });
+    // S-98: se niega con su respuesta, antes de llegar a la base; no queda nada anotado.
+    const anotadas = (await db.query(`select count(*)::int as n from refunds where idem_key = $1`, [`bol-otra-b-${FC.rf}`])).rows[0].n;
     const cambiaB = await falla(() => db.query(`update refunds set chargeback_dispute_id = null where id = $1::bigint`, [FC.rf]));
-    ok(!pf.ok && /el banco ya le devolvió|ya no se puede marcar/i.test(pf.msg) && crudaB !== '' && /por_banco: lo del banco no cambia/.test(cambiaB),
-      `después, ni «por fuera», ni otra vez, ni se cambia (${pf.msg} | ${crudaB.slice(0, 50)})`);
+    ok(!pf.ok && /el banco ya le devolvió|ya no se puede marcar/i.test(pf.msg) && (crudaB !== '' || (otraB?.ok === false && /banco ya (le )?devolvió/i.test(otraB.msg.es))) && anotadas === 0 && /por_banco: lo del banco no cambia/.test(cambiaB),
+      `después, ni «por fuera», ni otra vez, ni se cambia (${pf.msg} | ${crudaB.slice(0, 50) || otraB?.msg?.es})`);
     await alertas.cerrarAlertasResueltas();
     ok(await ultNota(await idAlerta('refund_failed', FC.rf)) === 'resuelta_sola' && /banco/.test((await q1(`select note from money_alert_notes where alert_id = $1::bigint order by id desc limit 1`, [await idAlerta('refund_failed', FC.rf)])).note),
       'la alerta se cierra sola, diciendo que lo devolvió el banco');
