@@ -1,6 +1,6 @@
 // 23 dic (Seguridad · S-58) · Una licencia con la fecha pasada no vale en ningún sitio: la función licencia_vale (1234) y las lecturas REALES del servidor (cargarApp), con
 // el rol de la app en la base. Sin navegador ni servidor.
-//   1. La función: verificada sin fecha, hoy (vale el día entero), ayer, en revisión, vencida, retirada; en la ciudad del negocio; para la fecha de una cita; de una persona.
+//   1. La función: verificada sin fecha (solo la de antes, hasta su plazo: 1235), hoy (vale el día entero), ayer, en revisión, vencida, retirada; en la ciudad del negocio; para la fecha de una cita; de una persona.
 //   2. La de licor: manda la fecha de su ficha.
 //   3. Niños: la ficha dice vencida, no «verificada», y no recibe solicitudes; la fecha que enseña es hasta cuándo vale, no la próxima revisión.
 //   4. El barrido quita la marca «con licencia» de la tarjeta al pasar la fecha, y no la toca si vale.
@@ -33,6 +33,8 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   const HOY = (await q1(`select fecha_en_ciudad('hzl', now())::text d`)).d, dia = (n) => new Date(Date.parse(`${HOY}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
   const lic = async (biz, kind, st, vence, miembro = null) => (await q1(`insert into licenses (business_id, city_id, kind, title, status, source, number, member_id, expires_on, checked_at, verified_at, next_review)
       values ($1, 'hzl', $2, '{"es":"L","en":"L"}', $3, 'panel', 'X-1', $5::uuid, $4::date, now(), now(), $6::date) returning id::text`, [biz, kind, st, vence, miembro, dia(80)])).id;
+  // Una verificada de antes de 1235: sin fecha y con el plazo que le puso la base (aquí, su dueño).
+  const vieja = (biz, kind, dias) => dueno(`insert into licenses (business_id, city_id, kind, title, status, source, number, checked_at, verified_at, sin_fecha_hasta) values ('${biz}', 'hzl', '${kind}', '{"es":"L","en":"L"}', 'valid', 'panel', 'V-1', now(), now(), fecha_en_ciudad('hzl', now()) + ${dias}) returning id`);
   // Que pase el tiempo: el equipo es quien pone la fecha (la base no deja moverla sola).
   const fecha = (id, d) => q(`update licenses set expires_on = $2::date, checked_at = now() + interval '1 second' where id = $1::bigint`, [id, d]);
   const vale = async (id, at = null) => (await q1(at ? `select licencia_vale($1::bigint, $2::timestamptz) v` : `select licencia_vale($1::bigint) v`, at ? [id, at] : [id])).v;
@@ -40,7 +42,8 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   console.log('1 · licencia_vale');
   ok((await q1(`select session_user u`)).u === 'tolatino_app', 'la prueba entra a la base con el rol de la app');
   const P = await negocio('pro', 'NEG-PRO');
-  ok(await vale(await lic(P, 'cpa', 'valid', null)), 'verificada sin fecha: vale');
+  ok(await falla(() => lic(P, 'cpa', 'valid', null), /hasta cuándo vale/), 'verificada sin fecha: la base no se la deja poner a la app');
+  ok(await vale(vieja(P, 'cpa', 10)) && !await vale(vieja(P, 'ptin', -1)), 'una de antes, sin fecha: vale hasta su plazo y ni un día más');
   const a = await lic(P, 'abogado', 'valid', HOY);
   ok(await vale(a), 'vence hoy: vale todo el día');
   ok(!await vale(a, `${dia(1)}T17:00:00Z`), 'y no para una cita de mañana');
@@ -54,7 +57,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   ok(await vale('999999999999') === false, 'una que no existe: no');
 
   console.log('2 · la de licor');
-  const N = await negocio('noche', 'NEG-NOCHE'), l = await lic(N, 'pa_plcb', 'valid', null);
+  const N = await negocio('noche', 'NEG-NOCHE'), l = vieja(N, 'pa_plcb', 10);
   ok(await vale(l), 'verificada antes de tener ficha: por la regla general');
   await q(`insert into alcohol_licenses (license_id, business_id, city_id, type_key, expires_on) select $1::bigint, $2, 'hzl', key, $3::date from alcohol_license_types order by key limit 1`, [l, N, dia(3)]);
   ok(!await vale(l), 'con su ficha sin verificar: no vale');
@@ -81,6 +84,16 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   ok(!(await marca(K)).f && !(await marca(K)).v.length, 'quita la marca de la vencida');
   ok((await marca(PV)).f && (await marca(PV)).v.includes('cpa'), 'no toca la que vale');
   ok((await LI.licenciasDe(K))[0]?.status === 'expired', 'la página de su licencia dice lo mismo: vencida');
+
+  console.log('5 · la tarjeta «¿Puede hacerlo por ley?»');
+  const TL = await negocio('ley', 'NEG-PRO'), t1 = await lic(TL, 'abogado', 'valid', dia(20)), ley = async (cant = null) => LI.tarjetaLey(await LI.licenciasDe(TL), cant, 'es'), can = async (k) => (await q1(`select can->>'es' c from license_kinds where key = $1`, [k])).c;
+  await q(`update licenses set title = '{"es":"Abogados","en":"Lawyers"}' where id = $1::bigint`, [t1]);
+  let y = await ley('No litiga'); ok(y?.titulo === 'Abogados' && y.enlace && y.cant === 'No litiga' && y.texto === await can('abogado'), 'vigente: sale con su título y lo que puede', y);
+  await fecha(t1, dia(-1)); ok(await ley() === null, 'vencida: no sale');
+  y = await ley('No litiga'); ok(y?.titulo === 'No litiga' && y.enlace === false && y.texto === '', 'vencida y con «lo que no hace»: solo eso, como sin licencia', y);
+  const t2 = await lic(TL, 'cpa', 'valid', dia(20)); await q(`update licenses set title = '{"es":"Contadores","en":"CPAs"}' where id = $1::bigint`, [t2]);
+  y = await ley(); ok(y?.titulo === 'Contadores' && y.texto === await can('cpa'), 'una vencida y otra vigente: solo la vigente', y);
+  await fecha(t2, dia(-1)); await lic(TL, 'ptin', 'review'); ok(await ley() === null, 'en revisión: tampoco sale');
 
   await q(`update businesses set status = 'closed' where id like $1`, [`lic-${RUN}-%`]).catch(() => dueno(`update businesses set status = 'closed' where id like 'lic-${RUN}-%'`));
   await db.end(); console.log(`\n${bien} bien · ${mal} mal`); process.exit(mal ? 1 : 0);

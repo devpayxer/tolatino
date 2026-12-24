@@ -159,8 +159,8 @@ select t.b, case when t.k = 0 then bz.owner_user_id end, case when t.k = 0 then 
   const lic = negocios.flatMap((b) => b.licenses.map((l, k) => `(${s(b.id)}, ${s(l.kind)}, ${j(l.title)}, ${s(l.num)}, ${k}, ${dateLit(l.review)})`));
   if (lic.length) {
     P(`insert into _l values\n${lic.join(",\n")};`);
-    P(`insert into licenses (business_id, kind, title, number, status, city_id, source, sort, verified_at, next_review, checked_at)
-select l.b, l.kind, l.title, l.num, 'valid', bz.city_id, 'semilla', l.k, now(), l.review, now() from _l l join businesses bz on bz.id = l.b
+    P(`insert into licenses (business_id, kind, title, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on)
+select l.b, l.kind, l.title, l.num, 'valid', bz.city_id, 'semilla', l.k, now(), l.review, now(), (now() + interval '1 year')::date from _l l join businesses bz on bz.id = l.b
  where not exists (select 1 from licenses x where x.business_id = l.b and x.kind = l.kind and x.status = 'valid');`);
   }
   /* lo que vende, calendario y ajustes propios de la categoría */

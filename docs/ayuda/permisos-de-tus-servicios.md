@@ -21,7 +21,8 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 |---|---|
 | **Falta** | Tu estado lo pide y no lo has mandado. Escribe el número. |
 | **En revisión** | La estamos buscando en el registro. Todavía no cuenta. |
-| **Verificada** | Cuenta. Si tiene fecha, dice cuándo vence. |
+| **Verificada** | Cuenta. Dice cuándo vence. |
+| **Falta la fecha** | Está verificada, pero no sabemos hasta cuándo vale. Dice hasta qué día cuenta así (30 días). Escribe la fecha de tu documento en **Vence** y guarda: el equipo la confirma. Pasado ese día, deja de contar. |
 | **Vencida** | Pasó su fecha: lo que la pide dejó de salir ese día. Renuévala y toca **Ya la renové**. |
 | **No verificada** | Dice por qué: no aparece, el número no coincide, está a otro nombre o es de otro estado. Corrige el número y guarda: vuelve a revisión. |
 | **Aún no** | Todavía no podemos comprobar este permiso en tu estado. Hasta entonces, lo que lo pide no sale ni se vende. |
@@ -30,12 +31,13 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | Vas a la casa de un cliente en **otro estado** | El permiso cuenta en tu estado y en el del cliente. Agrega la del otro estado en la misma pantalla; sin ella no te llegan visitas allá. |
 | Tenías citas confirmadas cuando venció | Siguen como estaban. Lo nuevo no se puede reservar. |
 
-**Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
+**Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Si le falta la fecha, te avisamos al empezar el plazo, 7 días antes de que termine y al pasar. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
 
 **Al publicar tu negocio:** nadie se queda fuera. Los servicios que piden permiso no vienen marcados; si los marcas, se crean sin salir y «Lo que sigue» te dice qué falta.
 
 ## Preguntas frecuentes
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
+**¿La fecha que escribo cuenta enseguida?** No. Es lo que dices tú; cuenta cuando el equipo la comprueba. Si no la escribes, el equipo igual la busca.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
 **¿Quién ve el número?** Tú y quien tenga «Tu página» en tu equipo, y el equipo de To’Latino que la revisa.
 **¿Puedo quitar una licencia?** Sí, si no es la única de tu categoría. Lo que la pide deja de salir.
@@ -61,7 +63,8 @@ Only the license To’Latino finds in the official registry counts. What needs a
 |---|---|
 | **Needed** | Your state requires it and you haven’t sent it. Enter the number. |
 | **In review** | We are looking it up in the registry. It doesn’t count yet. |
-| **Verified** | It counts. If it has a date, it says when it expires. |
+| **Verified** | It counts. It says when it expires. |
+| **Date missing** | It is verified, but we don’t know how long it is valid. It says until which day it counts this way (30 days). Enter the date on your document in **Expires** and save: the team confirms it. After that day, it stops counting. |
 | **Expired** | Its date passed: what needs it stopped showing that day. Renew it and tap **I renewed it**. |
 | **Not verified** | It says why: not in the registry, the number doesn’t match, it’s under another name, or it’s from another state. Fix the number and save: it goes back to review. |
 | **Not yet** | We can’t check this permit in your state yet. Until then, what needs it doesn’t show or get sold. |
@@ -70,12 +73,13 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | You go to a client’s home in **another state** | The permit counts in your state and in the client’s. Add the other state’s on the same screen; without it you don’t get visits there. |
 | You had confirmed appointments when it expired | They stay as they were. New ones can’t be booked. |
 
-**Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
+**Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. If its date is missing, we let you know when the period starts, 7 days before it ends and when it ends. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
 
 **When you list your business:** no one is left out. Services that need a permit don’t come checked; if you check them, they are created without showing and “What’s next” tells you what is missing.
 
 ### FAQ
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.
+**Does the date I type count right away?** No. It is what you say; it counts once the team checks it. If you don’t enter it, the team still looks it up.
 **Do permits change by state?** Yes: your state’s requirements apply. If we can’t check that permit there yet, the screen says so.
 **Who sees the number?** You and whoever has “Your page” on your team, and the To’Latino team that reviews it.
 **Can I remove a license?** Yes, unless it is the only one in your category. What needs it stops showing.

@@ -38,7 +38,7 @@ async function servidor() {
     const AP = cargarApp('apps/web/app/panel/acciones.ts', { ...comun, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: yo }) },
       'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: neg, city_id: (await v1(`select city_id from businesses where id = $1`, [neg])).city_id, category_id: cat }, yo: { id: yo }, partes: ['all'], kind: 'owner' }) } });
     const lic = async (k) => v1(`select id::text, status, number, issued_by as dio, expires_on::text as vence from licenses where business_id = $1 and kind = $2 and status <> 'withdrawn'`, [neg, k]);
-    const verifica = (id, dias = null) => q(`update licenses set status = 'valid', checked_at = coalesce(checked_at, now()) + interval '1 second', expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end where id = $1`, [id, dias]);
+    const verifica = (id, dias = 200) => q(`update licenses set status = 'valid', checked_at = coalesce(checked_at, now()) + interval '1 second', expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end where id = $1`, [id, dias]);
 
     console.log('A1 · Una licencia por clase, con regla US: vale en todo estado que no tenga la suya');
     for (const [clase, kind, sub] of CLASES) await deshecho(async () => {

@@ -188,7 +188,7 @@ cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, 
 algo vivo con él abre su página y ve lo suyo; para los demás no existe. Si se va porque su dueño pidió borrar la cuenta, los demás la siguen viendo
 hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es neutro: no dice el nombre. Una mesa o un viaje que ya pasó y nadie marcó no cuenta.
 
-**Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
+**Licencias desde el 360° › Lo que vende.** **Verificar** pide hasta cuándo vale. Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
 
 Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
 
@@ -392,7 +392,7 @@ If you reactivate the business before that sweep, the notice does not go out; af
 something live with it opens its page and sees what is theirs; for everyone else it does not exist. If it leaves because its owner asked to delete the account, others keep seeing the page
 until it is deleted. For Doctors and private enrollments the notice is neutral: it does not say the name. A table or a trip that already passed and nobody marked does not count.
 
-**Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
+**Licenses from the 360° › What it sells.** **Verify** asks for its expiration date. Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 
 If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
 

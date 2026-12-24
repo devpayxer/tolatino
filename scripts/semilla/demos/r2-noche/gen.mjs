@@ -75,8 +75,8 @@ function local(c, si, k, idx, baseOps) {
   values (b, ${q(city)}, ${cover}, ${after ? after.min : "null"}, ${after ? after.cents : "null"}, ${edad}, ${!!lista}, ${lista ? lista.until : "null"}, ${lista ? r.pick([150, 200, 300]) : "null"}, ${fila}, (((now() at time zone 'America/New_York')::date - 1) + time '12:00' + make_interval(mins => ${filaMin})) at time zone 'America/New_York',
           ${arr(c.mus)}, ${j(bi(c.musN[0], c.musN[1]))}, ${c.dress ? j(bi(c.dress[0], c.dress[1])) : "null"}) on conflict (business_id) do nothing;
 `;
-  if (c.lic) sql += `  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review)
-  values (b, 'pa_plcb', ${j(bi("Licencia de licor (PLCB)", "Liquor license (PLCB)"))}, null, ${q(`R-${10000 + ((2000 + idx) * 137) % 9000}`)}, 'valid', ${q(city)}, 'semilla', 1, now(), now() + interval '1 year') on conflict do nothing;
+  if (c.lic) sql += `  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on)
+  values (b, 'pa_plcb', ${j(bi("Licencia de licor (PLCB)", "Liquor license (PLCB)"))}, null, ${q(`R-${10000 + ((2000 + idx) * 137) % 9000}`)}, 'valid', ${q(city)}, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date) on conflict do nothing;
 `;
   const flat = [];
   let so = 0, sec = 0;

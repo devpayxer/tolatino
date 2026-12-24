@@ -25,7 +25,7 @@ const shot = async (p, n, full = true) => { await p.waitForTimeout(450); await p
   // Admin verifica desde la cola
   const ac = await b.newContext({ viewport: { width: 1440, height: 900 } }); const a = await ac.newPage(); watch(a, 'admin'); await entrar(a, '5705550199');
   await a.goto(B + '/admin/colas?cola=lic'); await a.getByText('Licencia · ' + (await (async () => require('../lib/negocio-nuevo.cjs').sql(`select name from businesses where id = '${BIZ}'`))()), { exact: true }).first().click(); /* 9b-1 · el caso de ESTE negocio, no «el primero» */ await a.locator('text=ESTADO HOY').waitFor(); await shot(a, 'k5-cola-lic-d.png');
-  await t(a, 'Verificada').click(); await a.locator('text=Listo. Quedó en la auditoría.').waitFor();
+  await a.getByRole('button', { name: 'Verificada con vencimiento' }).click(); await a.getByPlaceholder('MM/DD/AAAA').pressSequentially(require('../lib/negocio-nuevo.cjs').sql(`select to_char(now() + interval '300 days', 'MMDDYYYY')`)); await a.getByRole('button', { name: 'Verificar', exact: true }).last().click(); /* 1235 · verificar pide hasta cuándo vale */ await a.locator('text=Listo. Quedó en la auditoría.').waitFor();
   await a.goto(B + '/admin/negocios/' + BIZ + '?tab=vende'); await a.locator('text=/^SU HERRAMIENTA/').first().waitFor(); await shot(a, 'k6-360-vende-d.png');
   await vd.goto(B + '/n/' + BIZ + '/licencia'); const n = await vd.locator('text=/VERIFICADA POR TO’LATINO/').count(); await shot(vd, 'k7-licencia-despues-d.png');
   // 9b-1 · Antes solo lo imprimía (la corrida la contaba «en verde con 0 ✓»): ahora se comprueba.

@@ -32,8 +32,9 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await a.goto(B + `/admin/negocios/${S}?tab=vende`); await a.getByText('Asistente médico (PA-C) · Luis Fernández, PA-C').first().waitFor(); ok(true, 'admin 360 › Lo que vende: «Asistente médico (PA-C) · Luis Fernández, PA-C»');
   await clic(a.getByRole('button', { name: 'Verificar' }));
   await clic(a.getByText('Coincide con el registro oficial', { exact: true }));
+  await a.getByPlaceholder('MM/DD/AAAA').pressSequentially(sql(`select to_char(now() + interval '300 days', 'MMDDYYYY')`)); // 1235 · verificar pide hasta cuándo vale
   await clic(a.getByRole('button', { name: 'Confirmar' }));
-  ok(await espera(() => sql(`select status from licenses where member_id = '${L}' and status <> 'withdrawn'`), 'valid') === 'valid', 'verificada');
+  ok(await espera(() => sql(`select status from licenses where member_id = '${L}' and status <> 'withdrawn'`), 'valid') === 'valid' && sql(`select expires_on > current_date from licenses where member_id = '${L}' and status = 'valid'`) === 't', 'verificada, con su fecha');
   ok(sql(`select 'medesp' = any(filter_values) from businesses where id = '${S}'`) === 't', 'filtro «El médico habla español» (Luis habla español y tiene licencia verificada)');
   // ── Catálogo › Seguros ──
   await a.goto(B + `/admin/catalogo?tab=seg`); await a.getByText('PRIVADOS', { exact: true }).first().waitFor();
