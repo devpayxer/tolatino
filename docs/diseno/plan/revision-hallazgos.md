@@ -1103,7 +1103,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
 |---|---|---|---|---|---|
 | COM-19 | Un precio con coma se guarda por cien | Super Admin | — | Paquete 6 | No |
-| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 5b | No |
+| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | No |
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
 | BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | — | — | No |
