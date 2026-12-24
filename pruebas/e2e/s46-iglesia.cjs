@@ -22,13 +22,14 @@ const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}'
   const limpiar = () => {
     sql(`update operations set status = 'cancelled', cancelled_at = now(), cancel_reason = 'prueba' where business_id = '${NEG}' and kind = 'enrollment' and details->>'s46i' = '1' and status in ('pending', 'confirmed', 'change_proposed')`);
     sql(`update queue_items set status = 'decided', decision = 'prueba', decided_at = now() where status = 'open' and queue = 'estafa' and business_id = '${NEG}'`);
-    sql(`update help_requests set status = 'resolved', unpaused_at = coalesce(unpaused_at, now()) where business_id = '${NEG}' and status <> 'resolved'`);
+    sql(`update help_requests set status = 'resolved', unpaused_at = coalesce(unpaused_at, now()) where business_id = '${NEG}' and (status <> 'resolved' or paused_at is not null and unpaused_at is null)`);
     sql(`update sanctions set lifted_at = now(), lift_reason = 'Prueba s46i' where target_kind = 'business' and target_id = '${NEG}' and lifted_at is null and reason like 'Retirado por%'`);
     sql(`update businesses set modules_off = modules_off - 'svc' where id = '${NEG}'`);
   };
   limpiar(); U.forEach((u) => sql(`update users set notif_prefs = coalesce(notif_prefs, '{}'::jsonb) || '{"quiet": false}'::jsonb where id = '${u}'`));
+  let ser = 0;
   const pedir = (i, dias, estado, neutro = false) => {
-    const num = `I-9${String(base).padStart(6, '0')}${i}`, det = { s46i: '1', k: 'clase', g1: false, no: [], for: 'yo', sms: true, svc: { es: 'Prueba s46i · Bendición', en: 'Test s46i · Blessing' }, dows: [], fecha: true, group: { es: 'En la tarde', en: 'Afternoon' }, rubro: 'fe', franja: 'tarde', neutro, plan_n: 0, item_id: ITEM, mat_app: 0, mat_cents: 0, start_min: 1439, price_cents: 0, contract_m: 0, cancel_fee_cents: 0 };
+    const num = `I-9${String(base).padStart(6, '0')}${ser++}`, det = { s46i: '1', k: 'clase', g1: false, no: [], for: 'yo', sms: true, svc: { es: 'Prueba s46i · Bendición', en: 'Test s46i · Blessing' }, dows: [], fecha: true, group: { es: 'En la tarde', en: 'Afternoon' }, rubro: 'fe', franja: 'tarde', neutro, plan_n: 0, item_id: ITEM, mat_app: 0, mat_cents: 0, start_min: 1439, price_cents: 0, contract_m: 0, cancel_fee_cents: 0 };
     sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, pay_mode, scheduled_at, respond_by, confirmed_at, client_key, is_test) select '${num}', 'enrollment', b.city_id, b.id, '${U[i]}', '${estado}', '${JSON.stringify(det)}'::jsonb || jsonb_build_object('starts_on', ((now() at time zone 'America/New_York')::date + ${dias})::text), 'none', now() + interval '${Math.max(dias, 0)} days', ${estado === 'pending' ? "now() + interval '5 days'" : 'null'}, ${estado === 'pending' ? 'null' : 'now()'}, gen_random_uuid(), true from businesses b where b.id = '${NEG}'`);
     return num;
   };
@@ -58,18 +59,28 @@ const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}'
     ok(await espera(() => /^insc_fe_espera,(insc_fe_sigue,insc_fe_empieza|insc_fe_empieza,insc_fe_sigue)$/.test(avisos(M))), 'a quien esperaba: «Tu fecha sigue en pie», y vuelve su recordatorio');
     await p0.reload(); ok(await contiene(p0, 'CONFIRMADA') && !(await texto(p0)).includes('EN ESPERA'), 'su pantalla vuelve a «Confirmada»');
 
+    // Una fecha que pasó mientras se revisaba: al reanudar se cancela y se le dice; no se le pide reseña.
+    ok(await pausar(), 'en pausa para la que pasa'); const D = pedir(3, 1, 'confirmed'); barrido(); ok(await espera(() => avisos(D) === 'insc_fe_espera'), 'también espera');
+    sql(`update operations set details = details || jsonb_build_object('starts_on', ((now() at time zone 'America/New_York')::date - 1)::text) where number = '${D}'`); barrido(); barrido();
+    ok(est(D) === 'confirmed||' && avisos(D) === 'insc_fe_espera', 'en espera no se da por terminada aunque pase su día');
+    ok(Number(sql(`select count(*) from operations where number = '${D}' and status = 'confirmed'`)) === 1, 'sigue contando como pendiente');
+    sql(`update businesses set modules_off = modules_off - 'svc' where id = '${NEG}'`); barrido(); barrido();
+    ok(await espera(() => est(D) === 'cancelled|seguridad_oculto|system' && avisos(D) === 'insc_fe_espera,insc_fe_paso'), 'al volver el lugar: su fecha pasó, se canceló y puede pedir otra');
+    sql(`update help_requests set unpaused_at = coalesce(unpaused_at, now()) where id = ${H}`);
+
     // ── 3 · Se confirma: se cancela lo pendiente ──
-    ok(await pausar(), 'otra vez en pausa'); await caso(); await clic(btn(pa, 'Sancionar'));
-    ok(await contiene(pa, 'Se cancela lo pendiente de 3 personas y se les avisa, sin decir por qué. No se puede deshacer.'), 'antes de confirmar se lee a cuántas personas se les cancela');
+    ok(await pausar(), 'otra vez en pausa'); const W = pedir(3, 1, 'confirmed'); barrido(); ok(await espera(() => avisos(W) === 'insc_fe_espera'), 'otra que espera, y su día pasa');
+    sql(`update operations set details = details || jsonb_build_object('starts_on', ((now() at time zone 'America/New_York')::date - 1)::text) where number = '${W}'`); await caso(); await clic(btn(pa, 'Sancionar'));
+    ok(await contiene(pa, 'Se cancela lo pendiente de 4 personas y se les avisa, sin decir por qué. No se puede deshacer.'), 'antes de confirmar se lee a cuántas personas se les cancela');
     await pa.waitForTimeout(500); await pa.screenshot({ path: OUT + 's46i-confirmar-d.png', fullPage: true });
     await clic(btn(pa, 'La ayuda de la iglesia es gratis.')); await clic(pa.getByRole('button', { name: 'Sancionar', exact: true }).last());
-    ok(await espera(() => [M, P, C].every((x) => est(x) === 'cancelled|seguridad_oculto|admin')), 'lo confirmado y lo que esperaba respuesta se cancela');
+    ok(await espera(() => [M, P, C, W].every((x) => est(x) === 'cancelled|seguridad_oculto|admin')), 'lo confirmado y lo que esperaba respuesta se cancela');
     ok(await espera(() => avisos(P) === 'insc_fe_seg_cx' && avisos(C) === 'insc_fen_seg_cx' && avisos(M).endsWith('insc_fe_seg_cx')), 'a cada persona, su aviso'); barrido();
     ok(avisos(P) === 'insc_fe_seg_cx' && sql(`select count(*) from operations where number in ('${M}', '${P}', '${C}') and details ? 'segAt'`) === '3', 'el barrido no lo repite');
     const tx = [P, C].map((x) => sql(`select title || ' ' || body from notifications where ref_kind = 'enrollment' and ref_id = '${x}' order by id desc limit 1`));
     ok(!tx.some((t) => /estafa|segurid|reporte|dinero/i.test(t)) && tx[0].includes('No es culpa tuya') && !/advent/i.test(tx[1]), 'ningún aviso dice por qué, y el de consejería no nombra el lugar');
     ok(est(R) === 'done||', 'lo que ya pasó no se toca');
-    ok(sql(`select (after->>'causa') || '|' || (after->>'canceladas') from audit_entries where action = 'ayuda.estafa.sancionar' and target_id = '${NEG}' order by id desc limit 1`) === 'seguridad|3', 'la auditoría guarda la causa y cuántas se cancelaron');
+    ok(sql(`select (after->>'causa') || '|' || (after->>'canceladas') from audit_entries where action = 'ayuda.estafa.sancionar' and target_id = '${NEG}' order by id desc limit 1`) === 'seguridad|4', 'la auditoría guarda la causa y cuántas se cancelaron');
     await p0.reload(); ok(await contiene(p0, 'La canceló To’Latino') && !(await texto(p0)).includes('La cancelaste tú'), 'su pantalla dice quién la canceló'); await p0.waitForTimeout(500); await p0.screenshot({ path: OUT + 's46i-cancelada-m.png', fullPage: true });
     ok(!err.length, `sin errores en la página${err.length ? ': ' + err[0] : ''}`);
     console.log(`\n✓ s46-iglesia: ${n}/${n}`);
