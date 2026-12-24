@@ -39,7 +39,7 @@ const casos = [
   [NC, 'return m === "enc_no_llevado" ? queda :', 'return m === "enc_no_llevado" ? queda - x.envio :', 'vuelve:'],
   [NE, 'const L = z.pago ? await saldarCierre(op, z) : [];', 'const L: DevCancelar[] = [];', 'trasCerrar:'],
   [MC, 'let queda = NADIE_ABRIO(o) ? o.viaje : 0;', 'let queda = o.viaje;', 'solo «nadie abrió» deja algo cobrado'],
-  [MC, '  await soltarMercado(opId, motivo);\n', '  await soltarRetencion(opId, motivo);\n', 'suelta sus dos retenciones'],
+  [MC, '  await saldarSalida(opId, motivo);\n', '  await soltarRetencion(opId, motivo);\n', 'suelta sus dos retenciones'],
   [MC, '["confirmed", "done"].includes(o.status) || (', '["confirmed", "done", "cancelled"].includes(o.status) || (', 'liquidarMercado:'],
   [AP, " and o.status in ('confirmed', 'done')\n", '\n', 'cobrarApartado:'],
   // (5) «No me llegó».

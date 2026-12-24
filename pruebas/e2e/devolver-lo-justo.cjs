@@ -83,7 +83,7 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
       async () => { await RE.barrerRebajas(); }); }
 
   if (va('mercado')) { const ME = app('mercado');
-    await ordenes('Mercados · cancelado', () => nace({ kind: 'market_order', st: 'cancelled', mode: 'pickup' }), (x) => ME.devolverCancelado(x.op), (x) => ME.devolverCancelado(x.op)); }
+    await ordenes('Mercados · cancelado', () => nace({ kind: 'market_order', st: 'cancelled', mode: 'pickup' }), (x) => ME.devolverCancelado(x.op), deudas); }
 
   if (va('noentrega')) { const NE = app('encargo-no-entregado');
     const manda = async (x) => { const v = await NE.vistaNoEntrega(x.op, BIZ); return NE.noEntregado({ negocio: BIZ, numero: x.num, userId: DUENO, motivo: 'enc_no_llevado', visto: v?.negocio }); };

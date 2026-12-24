@@ -1,4 +1,6 @@
 // 24 dic (S-82, Mercados) · «El mercado no puede»: lo retenido se suelta y, si la pasarela ya lo había cobrado, vuelve solo, una vez, y las dos partes leen lo que de verdad pasó.
+// Y las demás salidas (venció, canceló el cliente, el negocio o el equipo, no se pudo llevar, se cerró mientras se aprobaba, y lo que quedó de antes): nada retenido, retenido, cobrado,
+//   con lo de más, la pasarela caída, cortado a la mitad, dos barridos a la vez y la disputa del banco. Guardián ningunaSalidaSoloAvisa.
 // Con los archivos reales, el papel de la app en la base (tolatino_app, con RLS) y el simulador de la pasarela. Crea y borra lo suyo; vale en una base recién sembrada.
 // Uso: node pruebas/e2e/mercado-no-puede.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -28,6 +30,7 @@ const COB = cargarApp('apps/web/lib/cobros.ts', S); S['apps/web/lib/cobros.ts'] 
 const VER = cargarApp('apps/web/lib/pagos/verificacion.ts', S); S['apps/web/lib/pagos/verificacion.ts'] = VER;
 const MER = cargarApp('apps/web/lib/mercado.ts', S); S['apps/web/lib/mercado.ts'] = MER;
 
+const PC = cargarApp('apps/web/lib/pedido-cancelar.ts', S), NE = cargarApp('apps/web/lib/encargo-no-entregado.ts', S);
 const ACC = cargarApp('apps/web/lib/acceso-db.ts', S);
 const RUN = crypto.randomBytes(4).toString('hex'), B = `mernp-${RUN}`, ops = [], personas = [];
 let U, DUENA, NUM = Number(String(Date.now()).slice(-7)), CARNE, ARROZ, JABON;
@@ -60,10 +63,30 @@ async function porContestar(o = {}) {
   if (o.cobrada) await q(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id = $1`, [`pi_sim_mer0_${RUN}_${m.num}`]);
   return m;
 }
-const devs = async (m) => (await q(`select r.amount_cents::int as amt, r.status as st from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [m.op])).map((r) => `${r.amt} ${r.st}`).join(',');
+const devs = async (m) => (await q(`select r.amount_cents::int as amt, r.status as st from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint order by p.id, r.id`, [m.op])).map((r) => `${r.amt} ${r.st}`).join(',');
 const alEquipo = async (m) => (await q1(`select count(*)::int as n from money_alerts where kind in ('refund_stuck', 'refund_failed', 'hold_stuck') and (detail::text like '%' || $1 || '%' or subject_id in (select 'cobrada:' || id from payments where operation_id = $2::bigint))`, [m.num, m.op])).n;
 const deuda = async (m) => (await q1(`select status || ' ' || (told_at is not null) as x from refund_dues where idem_key = $1`, [`sal-${m.num}`]))?.x;
 const otraVuelta = async (m) => { await q(`update refund_dues set created_at = now() - interval '10 minutes', next_at = now() where operation_id = $1::bigint`, [m.op]); await SOLA.barrerDeudas(m.num); };
+const deudaOp = async (m) => (await q(`select status || ' ' || (told_at is not null) as x from refund_dues where operation_id = $1::bigint`, [m.op])).map((x) => x.x).join(',');
+const PI = `(select stripe_payment_intent from payments where operation_id = $1::bigint)`;
+/* Lo retenido de más con su OK. */
+const conMas = async (m, n = 500) => { const pi = `pi_sim_mer0_${RUN}_${m.num}_x`;
+  await q(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, refunded_cents, card, capture_method) values ($1, $2, 0, $3, 'requires_capture', 0, 0, 'pm_sim_visa_4242', 'manual')`, [pi, n, `acct_sim_${B}`]);
+  await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method)
+    values ($1::bigint, $2::uuid, $3, 'hzl', 'extra', 1, 'card', $4, $5, $5, 0, 'held', 'visa', '4242', now(), true, 'pm_sim_visa_4242')`, [m.op, U, B, pi, n]); };
+const cobrada = (m) => q(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id in ${PI}`, [m.op]);
+const enCamino = (m) => q(`update operations set mode = 'delivery', stage = 'on_the_way', status_detail = 'camino', delivery_cents = 0 where id = $1::bigint`, [m.op]);
+const cierraYa = (m, st = 'cancelled') => q(`update operations set status = $2, cancelled_at = now(), cancelled_by = case when $2 = 'cancelled' then 'business' end, updated_at = now() where id = $1::bigint`, [m.op, st]);
+// [qué, cómo nace, cómo termina (con qué motor), estado, el aviso a quien pagó, admite lo de más]
+const motor = (s) => { const x = { ...S, ...s }, M = cargarApp('apps/web/lib/mercado.ts', x), y = { ...x, 'apps/web/lib/mercado.ts': M }; return { MER: M, PC: cargarApp('apps/web/lib/pedido-cancelar.ts', y), NE: cargarApp('apps/web/lib/encargo-no-entregado.ts', y) }; };
+const BIEN = { MER, PC, NE }, visto = async (m) => Number((await q1(`select coalesce(sum(amount_cents), 0)::int as n from payments where operation_id = $1::bigint`, [m.op])).n);
+const SALIDAS = [
+  ['venció sin que lo aceptaran', porContestar, async (z, m) => { await q(`update operations set respond_by = now() - interval '1 minute' where id = $1::bigint`, [m.op]); await z.MER.vencerMercado({ numero: m.num }); return { ok: true }; }, 'expired', 'merc_exp', false],
+  ['lo canceló el cliente', porContestar, (z, m) => z.MER.cancelarMercado(U, m.num), 'cancelled', 'dev_sola', false],
+  ['lo canceló el negocio, ya aceptado', pedido, (z, m) => z.PC.cancelarAceptadoNegocio({ negocio: B, numero: m.num, userId: DUENA, motivo: 'cierre', texto: null, puedeDrive: true }), 'cancelled', 'merc_cx_neg', true],
+  ['no se pudo llevar', async (o) => { const m = await pedido(o); await enCamino(m); return m; }, async (z, m) => z.NE.noEntregado({ negocio: B, numero: m.num, userId: DUENA, motivo: 'enc_no_llevado', visto: await visto(m) }), 'cancelled', 'dlv_no_entregado', true],
+  ['no quedó nada de lo que pidió', async (o) => { const m = await pedido(o); await q(`update operation_lines set status = 'out' where operation_id = $1::bigint`, [m.op]); return m; }, (z, m) => z.MER.pasoMercado(B, m.num, 'mandar', DUENA), 'declined', 'merc_no', true],
+];
 const loQueDijo = (t, n0) => avisados.slice(n0).filter((a) => a[0] === t).map((a) => a[1].dinero?.es ?? '').join('|');
 
 const BLOQUES = [
@@ -89,6 +112,50 @@ const BLOQUES = [
       const E = (await q1(`select count(*) filter (where kind = 'payment_released')::int as l, count(*) filter (where kind = 'payment_captured')::int as c from operation_events where operation_id = $1::bigint`, [m.op]));
       ok(t.paga === 0 && t.viva === 0 && await devs(m) === (cobrada ? '2200 done' : '') && E.l === (cobrada ? 0 : 1) && E.c === (cobrada ? 1 : 0) && await deuda(m) === 'done true', `… la próxima vuelta lo termina, con los dos barridos a la vez: una sola vez`, [t, await devs(m), E, await deuda(m)]);
     }
+  }],
+  ...SALIDAS.map(([que, nace, pasa, fin, tpl, mas]) => [`Salida: ${que}`, async () => {
+    const VUELVE = mas ? '2200 done,500 done' : '2200 done', nuevo = async (o = {}) => { const m = await nace(o); if (mas) await conMas(m); return m; }, TOTAL = mas ? 2700 : 2200;
+    let m = await nace({ local: true }), n0 = avisados.length, r = await pasa(BIEN, m);
+    ok(r.ok && (await est(m)).st === fin && await devs(m) === '' && !/retenci|devol/.test(loQueDijo(tpl, n0)) && !(await deudaOp(m)).startsWith('open'), 'nada retenido: se cierra y nadie habla de una devolución', [r, loQueDijo(tpl, n0), await deudaOp(m)]);
+    m = await nuevo(); n0 = avisados.length; r = await pasa(BIEN, m); let t = await tarjeta(m);
+    ok(r.ok && (await est(m)).st === fin && t.viva === 0 && t.paga === 0 && await devs(m) === '' && await deudaOp(m) === 'done true' && await alEquipo(m) === 0 && cuantos(tpl, n0) === 1, `retenido${mas ? ' (las dos)' : ''}: se suelta, la deuda se cierra y sale un aviso`, [r, t, await deudaOp(m), avisados.slice(n0).map((a) => a[0])]);
+    m = await nuevo(); await cobrada(m); n0 = avisados.length; r = await pasa(BIEN, m); t = await tarjeta(m);
+    ok(r.ok && t.paga === 0 && t.viva === 0 && await devs(m) === VUELVE && await deudaOp(m) === 'done true' && await alEquipo(m) === 0 && /Te devolvimos \$2[27]/.test(loQueDijo(tpl, n0)) && !/No se cobr/.test(loQueDijo(tpl, n0)), `Stripe ya lo había cobrado: vuelve entero, sin el equipo, y se dice`, [r, t, await devs(m), await alEquipo(m), await deudaOp(m), loQueDijo(tpl, n0)]);
+    await otraVuelta(m); await Promise.all([otraVuelta(m), MER.repararMercado(B), MER.saldarSalida(m.op)]); ok(await devs(m) === VUELVE && (await tarjeta(m)).paga === 0 && avisados.slice(n0).filter((a) => /dev_sola/.test(a[0])).length === (tpl === 'dev_sola' ? 1 : 0), '… y no se repite, ni el aviso', [await devs(m), avisados.slice(n0).map((a) => a[0])]);
+    for (const ya of [false, true]) { m = await nuevo(); if (ya) await cobrada(m); n0 = avisados.length; g.caida = true; try { r = await pasa(BIEN, m); } finally { g.caida = false; }
+      ok(r.ok && (await est(m)).st === fin && await deudaOp(m) === 'open true' && /todavía no se soltó/.test(loQueDijo(tpl, n0)) && (await tarjeta(m))[ya ? 'paga' : 'viva'] === TOTAL, `pasarela caída${ya ? ' (y ya cobrado)' : ''}: se cierra, la deuda queda abierta y se dice que sigue retenida`, [r, await deudaOp(m), loQueDijo(tpl, n0)]);
+      await Promise.all([otraVuelta(m), MER.repararMercado(B), MER.repararMercado(B)]); await otraVuelta(m); t = await tarjeta(m);
+      ok(t.paga === 0 && t.viva === 0 && await devs(m) === (ya ? VUELVE : '') && await deudaOp(m) === 'done true', '… vuelve la pasarela y, con los barridos a la vez, termina una sola vez', [t, await devs(m), await deudaOp(m)]); }
+    // Cortado justo después de cerrar: la deuda ya está escrita; el barrido la salda y avisa a los dos.
+    { const corte = async () => { throw new Error('corte'); }, C = motor({ 'apps/web/lib/devolucion-sola.ts': { ...SOLA, saldar: corte } }); m = await nuevo(); await cobrada(m); n0 = avisados.length; await pasa(C, m).catch(() => null);
+      ok((await est(m)).st === fin && await deudaOp(m) === 'open false', 'el proceso se corta después de cerrar: la deuda quedó escrita', [await est(m), await deudaOp(m)]);
+      await Promise.all([otraVuelta(m), MER.repararMercado(B)]); await otraVuelta(m); await otraVuelta(m); t = await tarjeta(m);
+      ok(t.paga === 0 && t.viva === 0 && await devs(m) === VUELVE && await deudaOp(m) === 'done true' && cuantos('dev_sola', n0) === 1 && cuantos('biz_dev_sola', n0) === 1, '… el barrido la termina y avisa una vez a cada parte', [t, await devs(m), await deudaOp(m), avisados.slice(n0).map((a) => a[0])]); }
+    // Con una disputa en el banco no se manda nada; cuando la cierra, vuelve lo que falte.
+    for (const [cierra, parte, vuelve] of [['won', 2200, '2200 done'], ['lost', 2200, ''], ['lost', 1500, '700 done']]) { m = await nace(); g.caida = true; try { await pasa(BIEN, m); } finally { g.caida = false; } await cobrada(m);
+      await q(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [m.op]);
+      await q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) select 'dp_mer_' || id, id, operation_id, business_id, 'hzl', $2, 'needs_response', true from payments where operation_id = $1::bigint`, [m.op, parte]);
+      await otraVuelta(m); await MER.repararMercado(B); const espera = await devs(m) === '' && await deudaOp(m) === 'open true';
+      await q(`update disputes set status = $2 where operation_id = $1::bigint`, [m.op, cierra]); await Promise.all([otraVuelta(m), otraVuelta(m), MER.repararMercado(B)]); await otraVuelta(m);
+      ok(espera && await devs(m) === vuelve && await deudaOp(m) === 'done true' && await alEquipo(m) === 0, `en disputa espera al banco; ${cierra === 'won' ? 'la gana el negocio: vuelve una vez' : vuelve ? 'perdida en parte: vuelve solo el resto' : 'perdida: no vuelve otra vez'}`, [espera, await devs(m), await deudaOp(m), await alEquipo(m)]); }
+  }]),
+  ['Se cerró mientras se aprobaba el peso', async () => {
+    const aprueba = async (m) => MER.aprobarPeso(U, m.num, { total: 2000 });
+    let m = await pedido(), n0; await conMas(m); await cierraYa(m); await cobrada(m); let r = await aprueba(m), t = await tarjeta(m);
+    ok(!r.ok && /se canceló\. Te devolvimos \$27/.test(r.msg.es) && t.paga === 0 && await devs(m) === '2200 done,500 done' && await deudaOp(m) === 'done false', 'cancelado y ya cobrado, sin su deuda: se escribe, vuelve y se lo dice', [r, t, await devs(m), await deudaOp(m)]);
+    // Lo de más entró cuando la deuda ya estaba saldada: se suelta (o vuelve) igual.
+    for (const ya of [false, true]) { m = await pedido(); await PC.cancelarAceptadoNegocio({ negocio: B, numero: m.num, userId: DUENA, motivo: 'cierre', texto: null, puedeDrive: true }); const antes = await deudaOp(m); await conMas(m); if (ya) await q(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id like $1`, [`%${m.num}_x`]);
+      n0 = avisados.length; r = await aprueba(m); t = await tarjeta(m); ok(!r.ok && antes === 'done true' && t.paga === 0 && t.viva === 0 && await devs(m) === (ya ? '500 done' : '') && await deudaOp(m) === 'done true', `lo de más entró después de saldar${ya ? ', y cobrado' : ''}: tampoco se queda`, [r, antes, t, await devs(m), await deudaOp(m)]); }
+  }],
+  ['Lo que cerró sin escribir su deuda', async () => {
+    for (const st of ['cancelled', 'declined', 'expired']) for (const como of ['retenido', 'cobrado']) { const m = await pedido(); await conMas(m); await cierraYa(m, st); if (como === 'cobrado') { await cobrada(m); await q(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [m.op]); }
+      const n0 = avisados.length; await Promise.all([MER.repararMercado(B), MER.repararMercado(B)]); await otraVuelta(m); const t = await tarjeta(m);
+      ok(t.paga === 0 && t.viva === 0 && await devs(m) === (como === 'cobrado' ? '2200 done,500 done' : '') && await deudaOp(m) === 'done true' && cuantos('dev_sola', n0) === 1, `${st} y ${como}: dos barridos a la vez lo terminan una vez, y se avisa`, [t, await devs(m), await deudaOp(m), avisados.slice(n0).map((a) => a[0])]); }
+    // Lo que el equipo ya resolvió no vuelve a salir; el otro cobro del mismo pedido, sí.
+    for (const [nota, vuelve, que] of [['resuelta', '500 done', 'resuelto por el equipo: ese cobro no sale otra vez; el otro, sí'], ['me_hago_cargo', '2200 done,500 done', 'solo la tomó: vuelve todo']]) { const m = await pedido(); await conMas(m); await cierraYa(m); await cobrada(m); await q(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [m.op]);
+      const p = (await q1(`select id::text from payments where operation_id = $1::bigint and kind = 'full'`, [m.op])).id, a = (await q1(`insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) values ('hold_stuck', $1, $2, 'hzl', 2200, '{"es":"prueba","en":"test"}') returning id::text`, [`cobrada:${p}`, B])).id;
+      await q(`insert into money_alert_notes (alert_id, action, note, staff_id) values ($1::bigint, $2, 'prueba', (select user_id from staff_members order by user_id limit 1))`, [a, nota]);
+      await MER.repararMercado(B); await otraVuelta(m); await MER.repararMercado(B); ok(await devs(m) === vuelve, que, await devs(m)); }
   }],
 ];
 

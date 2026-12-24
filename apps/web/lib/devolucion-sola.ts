@@ -28,6 +28,8 @@ export async function seDebe(c: Q, x: Deuda): Promise<void> {
 }
 /* Para quien termina varias de una vez con un solo `update … returning o.id, o.number` (en un with llamado `v`): la deuda entra en la misma sentencia. $M = el motivo (jsonb). */
 export const SE_DEBE_SQL = (param: string) => `insert into refund_dues (operation_id, idem_key, reason, initiated_by) select v.id, 'sal-' || v.number, ${param}::jsonb, 'policy' from v on conflict (idem_key) do nothing`;
+/* Algo cambió en sus cobros (la pasarela contestó, o cobró mientras se cerraba): la deuda abierta se mira ya, sin esperar su turno. */
+export async function yaToca(c: Q, opId: string | null): Promise<void> { await c.query(`update refund_dues set next_at = now() where operation_id = $1::bigint and status = 'open' and next_at > now()`, [opId]); }
 /* La llave de una salida sin pérdida (rechazo, vencida, «otra hora» que no fue). */
 export const llaveSalida = (numero: string) => `sal-${numero}`;
 
@@ -38,9 +40,10 @@ const FILA = `select d.id::text, d.operation_id::text as op, d.idem_key as idem,
 /* Un cobro como está AHORA. dev: lo que ya volvió o va de vuelta, y duda: todavía no se sabe con certeza (lib/cobro-queda.ts). espera: hay una que Stripe todavía puede contestar. fuera: fallidas que el equipo resolvió por fuera de Stripe.
    perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda (una que no llegó a mandarse por una disputa no cuenta: al cerrarse la disputa se decide otra vez). */
 type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
+/* Mercados suelta lo de más en la base antes que en la pasarela (failure_code «soltar»): mientras no conteste, sigue retenido (pudo haberse cobrado). */
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
 const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => (await qAcceso<Pago>({ sistema: "cobros" },
-  `select p.id::text, p.kind, p.status as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
+  `select p.id::text, p.kind, case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
           cobro_devuelto(p.id) as dev, cobro_en_duda(p.id) as duda,
           exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera,
           coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int as fuera,

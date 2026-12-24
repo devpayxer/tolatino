@@ -7,7 +7,8 @@ import { auditar, type Staff } from "./admin";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { cancelarDriveConPedidoNegocio, cerrarCierreNegocio, turnoDelPedido } from "./drive-staff";
 import { devolver as devolverInventario } from "./pedidos";
-import { devolverInventarioMercado, dineroDelCancelado, DISPUTA_VIVA, porDevolverCancelado } from "./mercado";
+import { devolverInventarioMercado, dineroDelCancelado, DISPUTA_VIVA, llaveDeuda, porDevolverCancelado } from "./mercado";
+import { dicho } from "./devolucion-sola";
 import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 import { CLIENTE_CANCELA_SQL, MOTIVO_TARDE_SQL, SE_CANCELA_SOLO_SQL, type MotivoTarde } from "./pedido-tarde-comun";
 import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "@/lib/acceso-db";
@@ -187,6 +188,7 @@ async function avisar(o: Op, numero: string, q: Quien, m: Bi, L: DevCancelar[]) 
   if (esTarde(q) || q.k === "equipo" || o.merc) {
     await (esTarde(q) ? avisarTarde(A, o, numero, q, m, L[0]!) : avisarA1(A, o, numero, q, m, L));
     if (o.encargo) await (await import("./encargos")).encargoDicho(o.id); // S-82 · ya se dijo aquí
+    if (o.merc) await dicho(llaveDeuda(o.id));
     return;
   }
   const d = L[0]!, din = dineroAlCancelar(d);

@@ -27,7 +27,7 @@ export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
   const enOrden = (t, ...P) => { let k = -1; for (const p of P) { const j = t.indexOf(p, k + 1); if (j < 0) return false; k = j; } return true; };
   const entre = (t, a, b) => { const i = t.indexOf(a), j = i < 0 ? -1 : t.indexOf(b, i); return j < 0 ? "" : t.slice(i, j); };
   // Lo que habla con la pasarela o abre otra transacción: nunca con los candados puestos.
-  const PASARELA = /\b(?:ejecutarDevolucionPago|soltarRetencion|soltarSuelta|soltarMercado|cobrarOperacion|cobrarApartado|liquidarMercado|devolverCancelado|devolverTarde|devolverTodo|devolverAlCancelar|devolverEncargo|dineroDelCancelado|dineroDeNadie|trasCerrar|saldar|saldarCierre)\(|\bpasarela\./;
+  const PASARELA = /\b(?:ejecutarDevolucionPago|soltarRetencion|soltarSuelta|soltarDeMas|saldarSalida|cobrarOperacion|cobrarApartado|liquidarMercado|devolverCancelado|devolverTarde|devolverTodo|devolverAlCancelar|devolverEncargo|dineroDelCancelado|dineroDeNadie|trasCerrar|saldar|saldarCierre)\(|\bpasarela\./;
   const ne = T(NE), pc = T(PC), mc = T(MC), nc = T(NC), na = T(NA);
 
   // (1) El orden de bloqueo.
@@ -100,7 +100,7 @@ export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
   const tc = de(ne, "trasCerrar");
   if (!/return frases\(z, await dineroDelCancelado\(op, /.test(tc) || !enOrden(tc, "const L = z.pago ? await saldarCierre(op, z) : [];", "return L.length ? frases(z, L, 0) : comoVa(op);")) no(NE, "trasCerrar: al no poder llevarlo, lo retenido se suelta y lo que la pasarela ya cobró se devuelve");
   if (!/const NADIE = "enc_nadie";/.test(mc) || !/const NADIE_ABRIO = \(o: [^\n]*\) => o\.status === "cancelled" && o\.motivo === NADIE;/.test(mc) || !/let queda = NADIE_ABRIO\(o\) \? o\.viaje : 0;/.test(pd)) no(MC, "Mercados: solo «nadie abrió» deja algo cobrado (el viaje); cualquier otro cierre devuelve todo");
-  if (!enOrden(de(mc, "dineroDelCancelado"), "await soltarMercado(opId, motivo);", "await devolverCancelado(opId);") || !/p\.kind in \('full', 'extra'\) and p\.status = 'held'/.test(de(mc, "soltarMercado"))) no(MC, "un pedido del mercado cancelado suelta sus dos retenciones y devuelve lo cobrado");
+  if (!enOrden(de(mc, "dineroDelCancelado"), "await saldarSalida(opId, motivo);", "return comoQuedo(opId);") || !enOrden(de(mc, "saldarSalida"), "await soltarDeMas(opId);", "await saldar(idem);") || !/p\.kind = 'extra' and \$\{VIVA_SQL\} and \$\{SALIDA_SQL\}/.test(de(mc, "soltarDeMas"))) no(MC, "un pedido del mercado cancelado suelta sus dos retenciones y devuelve lo cobrado");
   if (!/const SE_COBRA = \(o: [^\n]*\) => \["confirmed", "done"\]\.includes\(o\.status\) \|\| \(o\.status === "cancelled" && o\.motivo === NADIE\);/.test(mc) || !/if \(!o \|\| !P\.length \|\| !SE_COBRA\(o\)\) return null;/.test(de(mc, "liquidarMercado"))) no(MC, "liquidarMercado: un pedido cancelado no se cobra (salvo el viaje, si nadie abrió)");
   if (!/p\.status = 'held' and [^`]*o\.status in \('confirmed', 'done'\)/.test(de(T(AP), "cobrarApartado"))) no(AP, "cobrarApartado: un envío que se cerró sin entregarse ya no se cobra");
 
@@ -126,7 +126,7 @@ export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
   if (PASARELA.test(T(ET)) || /update (?:operations|payments)\b|\banotarDevolucionPago\(|\bnoEntregado\(/.test(T(ET))) no(ET, "la alarma solo avisa: no toca dinero ni estados");
 
   // (7) Quien reparte no cierra ni mueve dinero.
-  const CIERRA = /\b(?:noEntregado|cancelarAceptadoNegocio|cancelarAceptadoEquipo|anotarDevolucionPago|devolverTarde|devolverCancelado|soltarMercado|dineroDelCancelado|dineroDeNadie)\b/;
+  const CIERRA = /\b(?:noEntregado|cancelarAceptadoNegocio|cancelarAceptadoEquipo|anotarDevolucionPago|devolverTarde|devolverCancelado|saldarSalida|dineroDelCancelado|dineroDeNadie)\b/;
   const PANEL = new Set(["acciones-pedidos", "acciones-mercado", "acciones-apartados"].map((x) => `apps/web/app/panel/${x}.ts`));
   for (const f of archivos.filter((x) => /^apps\/web\/(?:lib|app)\/.*\.tsx?$/.test(x))) {
     const t = T(f);

@@ -4,7 +4,7 @@
 //   2. Aprobar va primero y lo cancelan mientras la pasarela cobra: cobró → vuelve todo, $0; soltaron antes → no cobra. (Y prueba que nada queda bloqueado
 //      durante la llamada: la cancelación entra en medio.)
 //   3. Liquidar solo cobra lo confirmado, lo terminado o lo cerrado porque nadie abrió; leído bajo candado.
-//   4. soltarMercado suelta la primera y la de más; si una no se suelta, lo dice y el pedido sigue 'held'.
+//   4. saldarSalida suelta la primera y la de más; si una no se suelta, lo dice y el pedido sigue 'held'.
 //   5. repararMercado: devuelve lo cobrado de un cancelado (una vez, dos barridos a la vez, tras devolución parcial, con otra en camino, la que falló no se
 //      repite, con disputa no) y cobra lo de «nadie abrió». Repetir no mueve nada.
 //   5b. «No me llegó» (pieza 5) contra el cierre, y la respuesta del negocio contra el cierre.
@@ -78,6 +78,10 @@ async function pedido(o = {}) {
 const pagos = async (op) => (await db.query(`select kind as k, status as st, amount_cents::int as amt, refunded_cents::int as ref, id::text from payments where operation_id = $1::bigint order by payments.id`, [op])).rows;
 const libro = async (op) => (await pagos(op)).map((p) => `${p.k}:${p.st}:${p.amt}:${p.ref}`).join(' ');
 const devs = async (op) => (await db.query(`select r.amount_cents::int as n, r.status as st, r.idem_key as k from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint order by r.id`, [op])).rows;
+// Cierra lo que se debe de un pedido ya cerrado (mercado › saldarSalida) y lo cuenta como quedó en la base.
+const soltar = async (m) => { const antes = (await pagos(m.op)).filter((p) => p.st === 'held').map((p) => p.id); await MER.saldarSalida(m.op); const P = (await pagos(m.op)).filter((p) => antes.includes(p.id)), suma = (...E) => P.filter((p) => E.includes(p.st)).reduce((a, p) => a + p.amt, 0);
+  const x = { liberado: suma('released'), retenido: suma('held'), cobrado: suma('captured', 'partially_refunded', 'refunded') }; return { ...x, e: x.cobrado ? 'cobrada' : x.retenido ? 'retenida' : x.liberado ? 'liberada' : 'nada', monto: x.cobrado || x.retenido }; };
+const vence = (m) => db.query(`update refund_dues set next_at = now() where operation_id = $1::bigint`, [m.op]); // la próxima vuelta, sin esperar 10 minutos
 const est = (op) => q1(`select status as st, cancelled_by as por, pay_status as pay, details ? 'approved_at' as ap from operations where id = $1::bigint`, [op]);
 // Lo que la tarjeta pagó de verdad en la pasarela (capturado − devuelto) y lo que sigue retenido.
 const tarjeta = async (m) => (await q1(`select coalesce(sum(captured_cents - refunded_cents), 0)::int as paga, count(*) filter (where status = 'requires_capture')::int as viva from sim_intents where id = any($1::text[])`, [[m.f, m.x]]));
@@ -156,15 +160,15 @@ async function limpiar() {
 
     console.log('2 · Aprobar primero, lo cancelan mientras la pasarela cobra');
     { const m = await pedido(); let c = 0; antes.set(m.f, async () => { c = await cancela(m.op); });
-      const n0 = avisados.length, r = await MER.aprobarPeso(U, m.num), D1 = await devs(m.op), e = await est(m.op);
+      const n0 = avisados.length, r = await MER.aprobarPeso(U, m.num), D1 = await devs(m.op), e = await est(m.op); await db.query(`update refund_dues set created_at = now() - interval '10 minutes' where operation_id = $1::bigint`, [m.op]); await SOLA.barrerDeudas(m.num); // aquí se canceló a mano, sin quien avise: lo dice el barrido
       ok(c === 1, 'la cancelación entra durante la llamada: no hay candados tomados');
       ok(await nada(m) && D1.length === 1 && D1[0].st === 'done' && D1[0].n === 3000 && D1[0].k === `mcx-${m.op}-p${(await pagos(m.op))[0].id}`, 'la pasarela cobró $30 y vuelven $30: el cliente acaba en $0', [await tarjeta(m), D1]);
-      ok(!r.cobrado && e.pay === 'refunded' && !avisados.slice(n0).some((a) => ['merc_cobrado', 'biz_merc_ok'].includes(a[0])) && avisados.slice(n0).some((a) => a[0] === 'pay_refund'), 'nadie le dice «se cobró»: le llega la devolución', [r, e]);
+      ok(!r.cobrado && e.pay === 'refunded' && !avisados.slice(n0).some((a) => ['merc_cobrado', 'biz_merc_ok'].includes(a[0])) && avisados.slice(n0).filter((a) => a[0] === 'dev_sola').length === 1, 'nadie le dice «se cobró»: le llega la devolución', [r, e]);
       const f = await foto(m.op); await MER.repararMercado(B); await MER.repararMercado(B); ok(await foto(m.op) === f, 'dos barridos más no mueven nada'); }
-    { const m = await pedido({ full: 2000, extra: 1500 }); let s; antes.set(m.f, async () => { await cancela(m.op); s = await MER.soltarMercado(m.op); });
+    { const m = await pedido({ full: 2000, extra: 1500 }); let s; antes.set(m.f, async () => { await cancela(m.op); s = await soltar(m); });
       const r = await MER.aprobarPeso(U, m.num);
       ok(s.e === 'liberada' && s.liberado === 3500 && !r.cobrado && await nada(m) && (await devs(m.op)).length === 0, 'si soltaron antes, la captura no sale: $0 y nada que devolver', [s, await libro(m.op)]); }
-    { const m = await pedido({ full: 2000, extra: 1500 }); let s; despues.set(m.f, async () => { if (!s) { await cancela(m.op); s = await MER.soltarMercado(m.op); } });
+    { const m = await pedido({ full: 2000, extra: 1500 }); let s; despues.set(m.f, async () => { if (!s) { await cancela(m.op); s = await soltar(m); } });
       await MER.aprobarPeso(U, m.num); await MER.repararMercado(B);
       ok(s.e === 'cobrada' && s.cobrado === 2000 && s.liberado === 1500 && s.retenido === 0, 'soltar en medio dice la verdad: $20 ya cobrados, $15 sueltos', s);
       ok(await nada(m) && (await devs(m.op)).reduce((a, x) => a + x.n, 0) === 2000, 'y los $20 vuelven', [await libro(m.op), await devs(m.op)]); }
@@ -182,15 +186,15 @@ async function limpiar() {
     { const m = await pedido({ st: 'cancelled', motivo: 'enc_nadie', flete: 300 }), k = await pedido({ st: 'cancelled', motivo: 'enc_nadie' }); await MER.liquidarMercado(m.op); await MER.liquidarMercado(k.op); const t = await tarjeta(m);
       ok(t.paga === 300 && t.viva === 0 && await nada(k), 'cancelled (enc_nadie): cobra solo el envío y suelta el resto; con envío gratis, nada', [t, await tarjeta(k)]); }
 
-    console.log('4 · soltarMercado suelta la primera y la de más');
-    { const m = await pedido({ st: 'cancelled', full: 2000, extra: 1000 }), s = await MER.soltarMercado(m.op);
+    console.log('4 · saldarSalida suelta la primera y la de más');
+    { const m = await pedido({ st: 'cancelled', full: 2000, extra: 1000 }), s = await soltar(m);
       ok(s.e === 'liberada' && s.liberado === 3000 && s.retenido === 0 && await nada(m) && (await est(m.op)).pay === 'released', 'las dos sueltas, en el libro y en la pasarela', [s, await libro(m.op)]);
-      const f = await foto(m.op), s2 = await MER.soltarMercado(m.op); ok(s2.e === 'nada' && await foto(m.op) === f, 'otra vez: nada'); }
+      const f = await foto(m.op), s2 = await soltar(m); ok(s2.e === 'nada' && await foto(m.op) === f, 'otra vez: nada'); }
     for (const cual of ['x', 'f']) {
       const m = await pedido({ st: 'cancelled', full: 2000, extra: 1000 }); atascadas.add(m[cual]);
-      const s = await MER.soltarMercado(m.op), n = cual === 'x' ? 1000 : 2000;
+      const s = await soltar(m), n = cual === 'x' ? 1000 : 2000;
       ok(s.e === 'retenida' && s.monto === n && s.retenido === n && s.liberado === 3000 - n && (await est(m.op)).pay === 'held', `${cual === 'x' ? 'la de más' : 'la primera'} no se suelta: «retenida» con su monto y el pedido sigue 'held'`, [s, await est(m.op)]);
-      atascadas.delete(m[cual]); await MER.repararMercado(B);
+      atascadas.delete(m[cual]); await vence(m); await MER.repararMercado(B);
       ok(await nada(m) && (await est(m.op)).pay === 'released' && (await pagos(m.op)).every((p) => p.st === 'released'), 'el barrido la suelta después', await libro(m.op));
     }
 
@@ -209,7 +213,7 @@ async function limpiar() {
       const a = await D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: p.id, centavos: 1000, por: 'admin', actorId: null, motivo: 'en camino de prueba', idem: `a1-${RUN}-camino` }));
       await MER.repararMercado(B); const D1 = await devs(m.op);
       ok(a.ok && D1.length === 1 && D1[0].st === 'pending', 'con otra devolución en camino no anota encima', D1);
-      await cobros.ejecutarDevolucionPago(a.id); await MER.repararMercado(B);
+      await cobros.ejecutarDevolucionPago(a.id); await vence(m); await MER.repararMercado(B); await SOLA.saldar(`mcx-${m.op}`); // la deuda se salda cuando le toca
       ok((await tarjeta(m)).paga === 0 && (await devs(m.op)).length === 2, 'cuando esa termina, vuelve el resto', await devs(m.op)); }
     { const m = await muerto(); noDevuelve = true; await MER.repararMercado(B); noDevuelve = false; const n = llamadas.devolver.length; await MER.repararMercado(B);
       const D1 = await devs(m.op), al = await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and business_id = $1`, [B]);

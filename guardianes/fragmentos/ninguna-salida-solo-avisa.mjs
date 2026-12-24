@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 export const NOMBRE = "ningunaSalidaSoloAvisa";
 const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
 // Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
-const TOPE = { mercado: 6, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3 };
+const TOPE = { "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3 };
 export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
   const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));
@@ -48,7 +48,22 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const van = (...P) => { let k = -1; return P.every((x) => (k = re.indexOf(x, k + 1)) >= 0); };
   if (!van("await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async")) mal(M, "«El mercado no puede» no escribe su deuda dentro de la transacción");
   if (!van("despues = async", "await saldar(llaveSalida(numero))", 'avisar(numero, "merc_no"', "await dicho(llaveSalida(numero))")) mal(M, "«El mercado no puede» no dice y anota lo que pasó con el dinero");
+  // S-82, segunda mitad · Las demás salidas del mercado: cada una escribe su deuda en la transacción que cierra y, tras el commit, saldar → aviso → dicho. Mayoreo y «nadie abrió» no entran.
+  const fn = (t, n) => { const i = t.search(new RegExp(`(?:async )?function ${n}\\(`)), j = t.indexOf("\n}\n", i); return i < 0 || j < 0 ? "" : t.slice(i, j); }, en = (t, ...P) => { let k = -1; return !!t && P.every((x) => (k = t.indexOf(x, k + 1)) >= 0); };
+  if (!en(fn(me, "vencerMercado"), "with v as (update operations o set status = 'expired'", "debe as (${SE_DEBE_SQL(", "select v.id::text, v.number from v`", "await saldar(llaveSalida(x.number))", 'avisar(x.number, "merc_exp", { dinero: dineroSinNada(L) })', "await dicho(llaveSalida(x.number))")) mal(M, "el pedido del mercado que venció no escribe su deuda en la misma sentencia, o no la salda, la dice y la da por dicha");
+  if (!en(fn(me, "cancelarMercado"), "status = 'cancelled'", "await seDebe(c, { opId: x.id, idem: llaveSalida(numero)", "return x;", "await saldar(k)", "await avisarSuDinero(k, L)", "await dicho(k)", "todoSuelto(L)")) mal(M, "el pedido del mercado que canceló el cliente no escribe su deuda en la transacción, o no la salda, la dice y la da por dicha");
+  if (!en(fn(me, "cerrarSinNada"), "status = 'declined'", "await seDebe(c, { opId, idem", "return async () => {", "await soltarMarcadas(extra);", "await saldar(idem)", 'avisar(numero, "merc_no"', "await dicho(idem)")) mal(M, "el pedido que se cierra sin nada no escribe su deuda en la transacción, o no la salda, la dice y la da por dicha");
+  if (!en(fn(me, "porDevolverCancelado"), "await tomarCobros(c, opId)", 'if (o?.status !== "cancelled") return L;', "if (!NADIE_ABRIO(o)) await deberMercado(c, opId);")) mal(M, "cancelar uno aceptado, o no poder llevarlo, no escribe su deuda en la transacción que cierra");
+  if (!en(fn(me, "saldarSalida"), "await tomarCobros(c, opId); return deberMercado(c, opId, motivo);", "await soltarDeMas(opId);", "if (idem) await saldar(idem);")) mal(M, "la deuda de un pedido cerrado se asegura con los cobros tomados, y se salda después del commit con lo de más ya suelto");
+  if (!en(fn(me, "deberMercado"), "and not ${DEL_EQUIPO_SQL}", "as deben", "and ${SALIDA_SQL}`", 'if (z.st === "done" && z.deben.length) await c.query(`update refund_dues set status = \'open\'', "return z.idem;", "await seDebe(c, { opId, idem: llaveDeuda(opId)") || !me.includes("const SALIDA_SQL = `(o.kind = 'market_order' and not o.mayoreo and o.status in ('declined', 'expired', 'cancelled') and not (o.status = 'cancelled' and o.cancel_reason is not distinct from '${NADIE}'))`;")) mal(M, "la deuda de un pedido cerrado: una sola, nunca de mayoreo ni de «nadie abrió», nunca lo que el equipo ya resolvió, y se abre otra vez si entró otro cobro");
+  if (!en(fn(me, "noAprobado"), "await saldarSalida(o.id,", "dineroSinNada(await comoQuedo(o.id))")) mal(M, "el que se cerró mientras se aprobaba el peso no salda su deuda y dice cómo quedó");
+  if (!en(fn(me, "repararMercado"), "CERRADOS_COBRADOS_SQL, [negocio, 20]", "if (SE_COBRA(", "await saldarSalida(x.op);") || !me.includes("d.operation_id = o.id and d.status <> 'done') and exists (select 1 from payments p where ${COBRADO_SIN_VOLVER} and not ${DEL_EQUIPO_SQL})")) mal(M, "la reparación no escribe la deuda que falta, o toca lo que el equipo ya resolvió");
+  if (!en(fn(me, "liquidarMercado"), "if (o && !SE_COBRA(o)) {", "await yaToca(c, opId);", 'return "cancelado" as const;')) mal(M, "lo que la pasarela cobró mientras se cerraba espera su turno en vez de volver ya");
+  if ((me.match(/\bsoltarSuelta\(/g) ?? []).length !== 6) mal(M, "suelta una retención en un lugar nuevo: soltarSuelta va solo en lo que sobra al cobrar, en lo de más (soltarMarcadas, soltarDeMas) y al deshacer lo recién retenido (crear el pedido, retenerMas)");
+  { const pc = sinComent(`${L}pedido-cancelar.ts`), ne = sinComent(`${L}encargo-no-entregado.ts`);
+    if (!pc.includes("if (o.merc) await dicho(llaveDeuda(o.id));") || !ne.includes("llave = tienda || comida ? llaveSegun(op, o.kind) : llaveDeuda(op);")) mal(M, "lo que ya dijo quien canceló, o quien no pudo llevarlo, lo repetiría el barrido"); }
   const d = sinComent(D);
+  pide(D, d, "case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st", "una retención que la pasarela todavía no soltó contaría como suelta, y la deuda se cerraría con el dinero en la tarjeta");
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
   pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
