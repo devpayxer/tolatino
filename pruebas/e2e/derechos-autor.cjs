@@ -40,7 +40,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   const uno = async (t, id) => q1(`select * from ${t} where id = $1`, [id]);
   const URL = 'https://pruebas.tolatino.com';
   let nc = 0;
-  const base = (enlaces, o = {}) => ({ nombre: 'Rosa Marte Peña', direccion: `77 Calle Secreta ${RUN}, Hazleton PA`, telefono: '570 555 0199', correo: `rosa${nc++}.${RUN}@ejemplo.com`, obra: `La foto del mural que tomé en 2024 ${RUN}`, enlaces: enlaces.map((x) => (typeof x === 'string' ? { url: x, detalle: '' } : x)), buenaFe: true, exacto: true, perjurio: true, firma: 'rosa marte pena', ...o });
+  const base = (enlaces, o = {}) => ({ nombre: 'Rosa Marte Peña', direccion: `77 Calle Secreta ${RUN}, Hazleton PA`, telefono: '570 555 0187', correo: `rosa${nc++}.${RUN}@ejemplo.com`, obra: `La foto del mural que tomé en 2024 ${RUN}`, enlaces: enlaces.map((x) => (typeof x === 'string' ? { url: x, detalle: '' } : x)), buenaFe: true, exacto: true, perjurio: true, firma: 'rosa marte pena', ...o });
   const mandar = (p, cx = null) => LD.mandarAviso(p, { host: 'pruebas.tolatino.com', conexion: cx, en: false });
   const caso = async (n, k = 'dmca_notice', st = 'open') => (await q1(`select q.id::text from queue_items q where q.queue = 'dmca' and q.subject_kind = $2 and q.status = $3 and q.subject_id in (select case $2 when 'dmca_notice' then n.id::text else (select k.id::text from dmca_counters k where k.notice_id = n.id order by k.id desc limit 1) end from dmca_notices n where n.number = $1) order by q.id desc limit 1`, [n, k, st]))?.id;
   const correos = async (n) => { const L = (await q(`select o.* from email_outbox o join dmca_notices n on o.ref_kind = 'dmca_notice' and o.ref_id = n.id::text where n.number = $1 order by o.id`, [n])).rows; return L.map((x) => ({ ...x, abierto: x.private_enc ? JSON.parse(CI.descifrar(x.private_enc)) : null })); };
@@ -77,7 +77,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   console.log('2 · Los datos');
   const priv = await q1(`select count(*) n from dmca_private`), co1 = await correos(a1.numero);
   ok(+priv.n === 0, 'sin declararse, la app no lee los datos (RLS)');
-  const secreto = new RegExp(`Calle Secreta|555.?0199|rosa\\d*\\.${RUN}|Rosa Marte`, 'i');
+  const secreto = new RegExp(`Calle Secreta|555.?0187|rosa\\d*\\.${RUN}|Rosa Marte`, 'i');
   const todo = async () => { const L = []; for (const t of ['dmca_notices', 'dmca_items', 'dmca_counters', 'queue_items', 'audit_entries', 'notifications', 'email_outbox']) L.push(JSON.stringify((await q(`select to_jsonb(x) j from ${t} x order by 1 desc limit 4000`)).rows)); return L.join('\n'); };
   ok(!secreto.test(await todo()), 'ni el nombre, ni la dirección, ni el teléfono ni el correo están en claro en la base');
   ok(co1.length === 1 && co1[0].to_email === 'privado@tolatino.invalid' && co1[0].abierto.to.startsWith('rosa') && co1[0].abierto.html.includes(a1.numero) && co1[0].abierto.html.includes('/dmca/confirmar?t='), 'el acuse sale con el número y el enlace, cifrado en la bandeja');
@@ -110,7 +110,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   ok(rs.ok, `completo: se acepta (${msg(rs)})`);
   ok((await uno('com_posts', P1)).status === 'hidden' && (await uno('media', F1)).status === 'removed' && (await uno('media', F2)).status === 'visible' && (await uno('com_posts', P2)).status === 'visible' && (await uno('businesses', N)).status === 'active', 'se oculta SOLO lo señalado: la otra foto, la otra publicación y la página siguen');
   const av = await avisos(AU, 'dmca_oculto'), avn = await avisos(DU, 'biz_dmca_oculto');
-  ok(av.length === 1 && avn.length === 1 && av[0].body.includes(a1.numero) && !/Rosa|mural|Secreta|0199|@/.test(JSON.stringify([av, avn])), 'a quien publicó le llega el aviso con su número, sin datos de nadie (el nombre y la obra los ve en su cuenta)');
+  ok(av.length === 1 && avn.length === 1 && av[0].body.includes(a1.numero) && !/Rosa|mural|Secreta|0187|@/.test(JSON.stringify([av, avn])), 'a quien publicó le llega el aviso con su número, sin datos de nadie (el nombre y la obra los ve en su cuenta)');
   ok((await avisos(AU, 'com_hide')).length === 0, 'y no le llega el aviso de siempre, que manda a apelar');
   ok(/lo ocultamos/.test((await correos(a1.numero)).at(-1).abierto.subject), 'a quien avisó se le escribe el resultado');
   ok(!(await como(E1, () => AC.decidirDmca(q01, 'no', 'x'))).ok, 'decidido una vez, no se decide otra');
