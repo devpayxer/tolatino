@@ -59,7 +59,7 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
   if ((rl.match(/set devuelta_at = now\(\)/g) ?? []).length !== 1) falla(G, R, 0, "devuelta_at lo pone solo cerrarDevueltas");
   pide(q, A, [[/const debe = await sinDevolver\(a\.negocio\.id, m\.id\); if \(debe\) return no\(/, "equipoQuitar: con una devolución sin salir, la persona no se quita"]]);
   // (8) el archivo de sus datos no trae los avisos de un negocio que ya no puede ver
-  if (!/notifications: " and \(member_id is null or aviso_vive\(member_id, tpl\)\)"/.test(u(sinComent(X)))) falla(G, X, 0, "el archivo de sus datos, sin los avisos de un negocio donde ya no está");
+  if (!/notifications: " and aviso_vive\(member_id, tpl\)"/.test(u(sinComent(X)))) falla(G, X, 0, "el archivo de sus datos, sin los avisos de un negocio donde ya no está");
   // (5)
   pide(fn(rl, "export async function relevar("), R, [["await aQuien(c, o, true)", "relevar mira quién puede tomarla (servicio, licencia, hora libre)"], ["insert into cita_relevos", "relevar lo anota"]]);
   pide(fn(rl, "export async function barrerRelevos("), R, [[/update cita_relevos set avisado_at = now\(\) where operation_id = \$1::bigint and avisado_at is null[\s\S]*await AVISOS\.cliente\(/, "el aviso se reclama antes de mandarlo"], ["await cancelarCitaNegocio(x.negocio, x.numero,", "lo cobrado por la silla de quien se fue se cancela y se devuelve"]]);

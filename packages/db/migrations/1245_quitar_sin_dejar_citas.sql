@@ -62,7 +62,13 @@ create trigger business_members_suelta after update of status on business_member
 
 /* Si cambia quién está en el equipo o qué puede hacer, los paneles abiertos de ese negocio lo saben en el momento: el de quien se fue se cierra (/api/panel/vivo vuelve a mirar el acceso). */
 create or replace function equipo_panel_vivo() returns trigger language plpgsql set search_path = public, pg_temp as $$
-begin perform pg_notify('panel', new.business_id || '|equipo'); return null; end $$;
+begin
+  perform panel_avisar(new.business_id, 'equipo');
+  return null;
+exception when others then
+  raise warning 'panel en vivo: sin aviso (%)', sqlstate;
+  return null;
+end $$;
 drop trigger if exists business_members_panel_vivo on business_members;
 create trigger business_members_panel_vivo after update of status, panel_access, hidden_by_admin on business_members for each row
   when (new.status is distinct from old.status or new.panel_access is distinct from old.panel_access or new.hidden_by_admin is distinct from old.hidden_by_admin) execute function equipo_panel_vivo();

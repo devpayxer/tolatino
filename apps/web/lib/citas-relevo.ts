@@ -75,7 +75,8 @@ export async function barrerRelevos(numero: string | null = null): Promise<numbe
   for (const x of D) try {
     const r = x.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, x.numero, "Quien te iba a atender ya no está disponible.", null, true) : await citaPaso(x.negocio, x.numero, "nopuedo", "", undefined, null, undefined, true);
     if (!r.ok) { console.error(`[relevos] ${x.numero}: ${r.msg.es}`); continue; }
-    await soltarRetencion(x.op, { es: "Quien la atendía se fue", en: "Whoever had it left" }); // lo aprobado y retenido de un trabajo que no se terminó
+    const s = await soltarRetencion(x.op, { es: "Quien la atendía se fue", en: "Whoever had it left" }); // lo aprobado y retenido de un trabajo que no se terminó
+    if (s.e === "retenida") console.error(`[relevos] ${x.numero}: la retención sigue en la tarjeta (el equipo de dinero ya tiene la alerta)`);
     n++;
   } catch (e) { console.error(`[relevos] ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
   await cerrarDevueltas();

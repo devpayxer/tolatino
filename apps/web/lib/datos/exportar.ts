@@ -102,8 +102,7 @@ async function ordenDe(tabla: string, c?: PoolClient): Promise<string> {
    son suyas: el reporte que abre To'Latino solo (content_reports.by_system: el «coi» de una fusión de cuentas va a nombre de quien la aplicó, porque
    reporter_user_id no puede quedar vacía). No salen en su archivo. Cada una solo estrecha la consulta (« and …» sobre columnas de la misma fila: el
    índice por la columna de la persona sigue sirviendo). Guardián reporteDelSistema. */
-export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system",
-  notifications: " and (member_id is null or aviso_vive(member_id, tpl))" }; // E-3 · lo que le llegó por trabajar en un negocio, solo mientras lo puede ver
+export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system", notifications: " and aviso_vive(member_id, tpl)" }; // E-3 · lo que le llegó por trabajar en un negocio, solo mientras lo puede ver
 
 /* El archivo de una persona, por el mapa: las consultas (nombre → SQL). Solo sus filas; sin las columnas de otra persona.
    29 nov (0244; LAUNCH 9b «Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra») · Y lo de sus cuentas fusionadas

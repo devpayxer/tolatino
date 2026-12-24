@@ -26,7 +26,7 @@ const casos = [
   ['apps/web/lib/citas-salidas.ts', 'and not ${POR_ASIGNAR}', '', 'no se cierra sola'],
   [R, 'and not exists (select 1 from payments p where p.operation_id = o.id', 'and not exists (select 1 from payments p where false', 'mirando el dinero'],
   [A, 'if (debe) return no(', 'if (false) return no(', 'con una devolución sin salir'],
-  ['apps/web/lib/datos/exportar.ts', ' and (member_id is null or aviso_vive(member_id, tpl))', '', 'el archivo de sus datos'],
+  ['apps/web/lib/datos/exportar.ts', ', notifications: " and aviso_vive(member_id, tpl)"', '', 'el archivo de sus datos'],
   [R, 'await aQuien(c, o, true), p = q.L.find', 'await aQuien(c, { ...o, det: {} }, true), p = q.L.find', 'relevar mira quién puede'],
   [R, 'set avisado_at = now() where operation_id = $1::bigint and avisado_at is null and', 'set avisado_at = avisado_at where operation_id = $1::bigint and', 'se reclama antes'],
   ['apps/web/app/panel/EnVivo.tsx', '{ morir(); refrescar(T.router); return; }', '{ morir(); return; }', 'no sigue enseñando'],

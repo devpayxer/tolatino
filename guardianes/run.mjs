@@ -21430,9 +21430,9 @@ const guardianes = {
     for (const f of codigo.filter((y) => /^apps\/web\/.*\.tsx?$/.test(y) && y !== F)) if (/insert into content_reports[^`;]*\bby_system\b/.test(sinComent(f))) falla(G, f, 0, "solo fusionar abre reportes de To'Latino (by_system): una persona nunca marca el suyo como del sistema");
     // (4) El archivo de la persona.
     const x = sinComent(X), dc = cuerpoFn(x, "datosDeCuenta");
-    if (!/export const NO_ES_SUYA: Record<string, string> = \{ content_reports: " and not by_system" \};/.test(x) || !dc.includes('where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by'))
+    if (!/export const NO_ES_SUYA: Record<string, string> = \{ content_reports: " and not by_system", notifications: " and aviso_vive\(member_id, tpl\)" \};/.test(x) || !dc.includes('where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by'))
       falla(G, X, 0, "el archivo de la persona no trae el reporte que abrió To'Latino a su nombre (NO_ES_SUYA: content_reports « and not by_system», en la consulta de datosDeCuenta)");
-    for (const [tb, c] of Object.entries(Object.fromEntries([...x.matchAll(/(\w+): " (and [^"]+)"/g)].map((m) => [m[1], m[2]])))) if (!/^and not \w+$|^and \w+ (?:is null|is not null|= '[a-z_]+')$/.test(c)) falla(G, X, 0, `NO_ES_SUYA.${tb}: solo estrecha con una condición simple sobre su misma fila («and not col», «and col is null», «and col = 'x'»)`);
+    for (const [tb, c] of Object.entries(Object.fromEntries([...x.matchAll(/(\w+): " (and [^"]+)"/g)].map((m) => [m[1], m[2]])))) if (!(tb === "notifications" && c === "and aviso_vive(member_id, tpl)") && !/^and not \w+$|^and \w+ (?:is null|is not null|= '[a-z_]+')$/.test(c)) falla(G, X, 0, `NO_ES_SUYA.${tb}: solo estrecha con una condición simple sobre su misma fila («and not col», «and col is null», «and col = 'x'»)`);
     // (5) La cola.
     const ac = sinComent(AC), co = sinComent(CO);
     if (!/case when cr\.by_system then null else cr\.note end as note, cr\.created_at as at, cr\.by_business, cr\.by_system,\s+case when cr\.by_system then null else nullif\(/.test(ac))

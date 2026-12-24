@@ -219,7 +219,7 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, guarda = fal
   // Lo que ocupa la agenda: pendientes y confirmadas en su hora; con «otra hora» del negocio, la hora propuesta (la pedida
   // quedó libre); con un cambio pedido por el cliente, su hora actual y la que pide.
   const r = await c.query<{ m: string; ymd: string; hm: string; d: number; b: number; pueden: string[] | null }>(
-    `select coalesce(o.member_id::text, '') as m, case when o.member_id is null then (select array_agg(s.member_id::text) from staff_services s where s.item_id::text = o.details->>'svcId') end as pueden, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
+    `select coalesce(o.member_id::text, '') as m, case when o.member_id is null then (select array_agg(s.member_id::text) from staff_services s where s.item_id = case when o.details->>'svcId' ~ '^[0-9]{1,18}$' then (o.details->>'svcId')::bigint end) end as pueden, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
        from operations o
        cross join lateral (
          select o.scheduled_at as at where o.status in ('pending', 'confirmed')

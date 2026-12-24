@@ -9,7 +9,7 @@ export function SinAcceso({ es, equipo, ir }: { es: boolean; equipo: boolean; ir
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const filas: Fila[] = [
     ...(ir ? [{ icon: "store", t: E2("Ir a lo que puedes hacer", "Go to what you can do"), s: E2("Tu parte del panel de este negocio.", "Your part of this business’s dashboard."), onClick: () => router.push(ir) }] : []),
-    { icon: "user", t: E2("Mi cuenta", "My account"), s: E2("Tus otros negocios, tus avisos y tus ajustes.", "Your other businesses, your notices and your settings."), onClick: () => router.push("/cuenta") },
+    { icon: "shield", t: E2("Mi cuenta", "My account"), s: E2("Tus otros negocios, tus avisos y tus ajustes.", "Your other businesses, your notices and your settings."), onClick: () => router.push("/cuenta") },
   ];
   const B: Bloque[] = [
     { type: "head", eye: E2("SIN ACCESO", "NO ACCESS"), t: E2("Sin acceso a esta área", "No access to this area"), s: equipo ? E2("Sigues en el equipo, pero esta parte no la llevas tú. Pídesela al dueño del negocio.", "You are still on the team, but you do not have this part. Ask the business owner for it.") : E2("Este panel es solo para su equipo. Si trabajas ahí, pídele acceso al dueño del negocio.", "This dashboard is only for its team. If you work there, ask the business owner for access.") },

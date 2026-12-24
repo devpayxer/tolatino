@@ -260,8 +260,8 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     .map((x) => ({ id: x.id, text: x.text[lang] ?? x.text.es }));
   // E-5 · Si «Cerrar por hoy» lo tocó otra persona del equipo, se dice quién (audit_entries_target_idx; solo cuando está cerrado).
   const cerro = b.closed_today ? (await db().query<{ n: string | null }>(
-    `select case when a.actor_id::text <> $2 then u.first_name end as n from audit_entries a left join users u on u.id::text = a.actor_id::text
-      where a.target_kind = 'business' and a.target_id = $1 and a.action = 'panel.cerrar_hoy' order by a.at desc limit 1`, [id, acc.yo.id])).rows[0]?.n ?? null : null;
+    `select case when $3::boolean then (select case when a.actor_id <> $2 then u.first_name end from audit_entries a left join users u on u.id = case when a.actor_kind = 'user' then a.actor_id::uuid end
+      where a.target_kind = 'business' and a.target_id = $1 and a.action = 'panel.cerrar_hoy' order by a.at desc limit 1) end as n`, [id, acc.yo.id, ord])).rows[0]?.n ?? null : null;
   return {
     anuncios, especiales: esp, feriados: fer, avisosOff: avOff, fueraTurno: avP.some((x) => x.pref === "turno" && !x.off),
     resenas: rs, novedades: nv, cupones: cu,

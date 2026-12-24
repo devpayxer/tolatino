@@ -63,7 +63,7 @@ const casosBase = [
   // 29 nov (0246) · el reporte «coi» sin la marca de To'Latino; el archivo con él; el cupo que lo cuenta; lo que H le dio a lo de D sigue contando
   // (votos, «útil»); la purga que saca fotos antes de su transacción; la foto que no sale queda hecha en silencio
   [F, "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true", "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', false", "✗ el reporte «coi» que abrió la fusión es de To'Latino"],
-  [X9, 'export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system" };', 'export const NO_ES_SUYA: Record<string, string> = {};', '✗ el archivo de quien aplicó la fusión no trae el reporte «coi»'],
+  [X9, 'export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system", notifications: " and aviso_vive(member_id, tpl)" };', 'export const NO_ES_SUYA: Record<string, string> = {};', '✗ el archivo de quien aplicó la fusión no trae el reporte «coi»'],
   ['apps/web/lib/reportar-contenido.ts', " and created_at > now() - interval '24 hours' and not by_system`", " and created_at > now() - interval '24 hours'`", "✗ el reporte «coi» de To'Latino no cuenta en el cupo"],
   [F, 'select n, p from com_votos_fusion_vuelta($1::uuid, $2::uuid)', 'select 0 as n, 0 as p where $1::uuid is not null and $2::uuid is not null', '✗ los votos de la que queda a lo de la que se va que se quedó en la fusionada dejan de contar'],
   [F, '  const utilesVuelta = (await c.query(UTIL, [P.todo, P.va])).rowCount ?? 0;', '  const utilesVuelta = 0;', '✗ el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar', '2b'],
