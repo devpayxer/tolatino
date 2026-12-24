@@ -18,6 +18,7 @@ export type Oper360 = {
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360; tz: string;
+  sal: { espera: number; faltas: number } | null; // DO-3 · solo Doctores, y solo conteos: quién espera una hora ahora y las faltas marcadas en 90 días
   plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
   plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
@@ -93,6 +94,11 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     cancelacionesNegocio(id),
     db().query<{ h: number }>(`select expires_h as h from booking_policies where business_id = $1`, [id]),
   ]);
+  // DO-3 · Doctores: solo cuántas; quiénes son no se le enseña al equipo.
+  const sal = F.rows[0]?.cat !== "NEG-SALUD" ? null : {
+    espera: (await (await import("./salud-espera")).esperasDelConsultorio(id)).reduce((n, x) => n + x.n, 0),
+    faltas: (await db().query<{ n: number }>(`select count(*)::int as n from operations o where o.business_id = $1 and o.kind = 'appointment' and o.status_detail = 'noshow' and o.sent_at > now() - interval '90 days'`, [id])).rows[0]!.n,
+  };
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
@@ -100,6 +106,6 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, sal, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };
 }

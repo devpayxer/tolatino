@@ -56,18 +56,29 @@ async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "N
 /* Hoy, desde dentro de 1 hora (por video, 30 min). */
 const filtroHoy = (x: Ctx, i: number, tele: boolean) => (h: Hueco) => i > 0 || h.m >= x.now + (tele ? 30 : 60);
 
-export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number };
+export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean; lleno: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number };
 export async function horasSalud(negocio: string, svc: string, con: string, i0: number, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD", remoto = false): Promise<HorasSalud | null> {
   const c = db(), P = await preparar(c, negocio, svc, con, cat);
   if (!P || !P.cand.length) return null;
   const tele = P.s.k === "tele" || remoto, dur = Math.max(15, P.s.dur);
   const L = (k: number) => huecos(P.x, P.cand, k, dur, 0, P.occ).filter(filtroHoy(P.x, k, tele));
   const i = Math.max(0, Math.min(DIAS_S - 1, Math.floor(i0) || 0));
-  const dias = Array.from({ length: DIAS_S }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });
+  const dias = Array.from({ length: DIAS_S }, (_, k) => { const ymd = fecha(P.x.hoy, k), H = L(k), off = !H.some((h) => h.free); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off, lleno: off && H.length > 0 }; });
   const sl = L(i).map((h) => ({ ...h, who: undefined }));
   let sig: HorasSalud["sig"] = null;
   if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_S && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
   return { dias, sl, sig, dur };
+}
+/* DO-3 · La lista de espera (lib/salud-espera.ts): cuántas citas de ese servicio caben todavía ese día, sin encimarse. null = ese día no se atiende (o ya no se pide en línea). */
+export async function libresSalud(negocio: string, svc: string, con: string, ymd: string): Promise<{ libres: number } | null> {
+  const P = await preparar(db(), negocio, svc, con);
+  if (!P || !P.cand.length || !P.x.mods.includes("citas") || P.x.off.citas || P.x.off.svc) return null; // lo mismo que rechaza enviarCitaSalud
+  const k = Math.round((Date.parse(ymd) - Date.parse(P.x.hoy)) / 864e5), dur = Math.max(15, P.s.dur);
+  if (!(k >= 0 && k < DIAS_S)) return null;
+  const H = huecos(P.x, P.cand, k, dur, 0, P.occ).filter(filtroHoy(P.x, k, P.s.k === "tele"));
+  let libres = 0, fin = -1;
+  for (const h of H) if (h.free && h.m >= fin) { libres++; fin = h.m + dur; }
+  return H.length ? { libres } : null;
 }
 
 export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; mayor?: boolean; clave: string };
@@ -151,6 +162,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     // Lo privado: motivo (clave) y nota cifrada. Nunca en operations. E5 (BM) · op_private tiene RLS: la escribe quien pide la cita (declarada arriba).
     await c.query(`insert into op_private (operation_id, reason, note_enc, interp) values ($1::bigint, $2, $3, $4)`, [op, why, nota ? cifrar(nota) : null, f.interp === true]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
+    await c.query(`delete from health_waits where user_id = $1 and business_id = $2 and day = $3::date`, [userId, x.id, ymd]); // DO-3 · ya tiene su cita ese día: deja de esperar
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     await c.query("commit");
     return { ok: true, numero, st: auto ? "ok" : "pend" };

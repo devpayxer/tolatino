@@ -13,7 +13,8 @@ import { compat, nombreSeguro, precioSalud, sinCostoCon, queLlevar, esDesde, pre
 import { alSitio, mayus, preguntaMotivo, preguntaSeguro, sitioSalud } from "@/lib/salud-tipo";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
-import { horasDeConsulta, pedirConsulta } from "./acciones";
+import { conRed } from "@/lib/con-red";
+import { diasQueEspero, esperarDia, horasDeConsulta, pedirConsulta } from "./acciones";
 import { QueTraer } from "../QueTraer";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
@@ -33,7 +34,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For my child"], ["otro", "Para otra persona", "For someone else"]] as const;
 const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimiento", "Follow-up"], ["receta", "Receta o resultados", "Prescription or results"], ["papeles", "Papeles (trabajo, escuela)", "Forms (work, school)"], ["chequeo", "Chequeo", "Checkup"]] as const;
 
-export function Consulta({ sa, svcId, con0, seg0, why0 = null, notaDias, edadMin, es, yo }: { why0?: string | null; sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
+export function Consulta({ sa, svcId, con0, seg0, why0 = null, notaDias, edadMin, es, yo, dia0 = null }: { dia0?: string | null; why0?: string | null; sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const conSeg = preguntaSeguro(sa.tipo), sitio = sitioSalud(sa.tipo, es), Sitio = mayus(sitio); // DO-2 · qué se pregunta y cómo se le dice al lugar
@@ -48,8 +49,10 @@ export function Consulta({ sa, svcId, con0, seg0, why0 = null, notaDias, edadMin
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
   const [mayor, setMayor] = useState(false), edadOk = !edadMin || (mayor && para !== "hijo"); // la edad mínima del servicio: se confirma, no se guarda
   const [interp, setInterp] = useState(false), [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const clave = useRef(uuid());
-  useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
+  const clave = useRef(uuid()), irA = useRef(dia0); // DO-3 · el día que esperaba: se abre en él si ya tiene hora
+  const [espero, setEspero] = useState<string[]>([]), [esperaMsg, setEsperaMsg] = useState<string | null>(null);
+  useEffect(() => { let vivo = true; setEspero([]); setEsperaMsg(null); if (yo) void diasQueEspero(sa.negocio.id, s.id, con).then((x) => { if (vivo) setEspero(x); }).catch(() => undefined); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, yo]);
+  useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); const d0 = irA.current ? x?.dias.find((d) => d.ymd === irA.current && !d.off) : null; irA.current = null; if (d0) setI(d0.i); else if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
 
   const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st, nombre: x.nombre } : null; })();
   const cp = compat({ ...sa.clinica, ...(conSeg ? {} : { sin: true }), ...(sinSeguroDe(s) == null ? { cash: null } : {}) }, segRef, sa.cat, es, sinCostoCon(s, sa.clinica, segRef)), P = precioSalud(s, sa.clinica, segRef, es);
@@ -59,6 +62,13 @@ export function Consulta({ sa, svcId, con0, seg0, why0 = null, notaDias, edadMin
   const prof = con !== "any" ? sa.gente.find((p) => p.id === con) ?? null : null;
   const hablaEs = prof ? prof.langs.includes("es") : sa.tags.includes("medesp");
   const ymd = H?.dias[i]?.ymd ?? "", dowN = ymd ? new Date(`${ymd}T12:00:00Z`).getUTCDay() : 0, diaL = ymd ? `${DL(es)[dowN]} ${Number(ymd.slice(8))}` : "";
+  const llenos = (H?.dias ?? []).filter((d) => d.lleno);
+  const esperaDia = async (ymd: string) => {
+    if (!yo) return entrar();
+    const on = !espero.includes(ymd), r = await conRed(() => esperarDia(sa.negocio.id, s.id, con, ymd, on));
+    if ("entrar" in r && r.entrar) return entrar();
+    if (r.ok) { setEsperaMsg(null); setEspero((L) => on ? [...L, ymd] : L.filter((x) => x !== ymd)); } else setEsperaMsg(r.msg ? nm(r.msg) : null);
+  };
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
   const slots = (H?.sl ?? []).map((h) => ({ t: horaL(h.m), taken: !h.free, m: h.m }));
   const hayLibres = slots.some((x) => !x.taken);
@@ -146,6 +156,13 @@ export function Consulta({ sa, svcId, con0, seg0, why0 = null, notaDias, edadMin
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(H.sig.m)}`, `See the next open day · from ${horaL(H.sig.m)}`)}</button>}
         </div>
       )}
+      {llenos.length > 0 && (
+        <div data-pieza="lista-de-espera"><div className={K}>{E2("DÍAS LLENOS · LISTA DE ESPERA", "FULL DAYS · WAITLIST")}</div>
+          <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Toca un día y te avisamos si se libera una hora.", "Tap a day and we tell you if a time opens up.")}</div>
+          <div className="mt-2 flex flex-wrap gap-2">{llenos.map((d) => <Chip key={d.ymd} variant={espero.includes(d.ymd) ? "selected" : "filter"} aria-pressed={espero.includes(d.ymd)} onClick={() => void esperaDia(d.ymd)}>{`${d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow]} ${d.num}`}</Chip>)}</div>
+          {esperaMsg && <div role="alert" className="mt-2 rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-danger">{esperaMsg}</div>}
+          {llenos.some((d) => espero.includes(d.ymd)) && <div role="status" className="mt-2 text-[12px] font-semibold leading-[1.5] text-action">{E2(`Estás en la lista. Avisamos por orden y la hora no queda apartada: entra pronto a pedirla. ${Sitio} solo ve cuántas personas esperan, y tu lugar se borra al pasar el día.`, `You are on the list. We notify people in order and the time is not held: come in soon to request it. ${Sitio} only sees how many people are waiting, and your spot is deleted once the day passes.`)}</div>}
+        </div>)}
       <div className="flex items-center gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]"><Icon name="clock" size={15} color="var(--tl-action)" /><span className="text-[12.5px] font-bold leading-[1.4] text-action-hover">{`${E2("DURA", "LASTS")} ${H?.dur ?? s.dur} MIN · ${hablaEs ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sa.h.interp ? E2("INTÉRPRETE SIN COSTO SI LO PIDES", "FREE INTERPRETER IF YOU ASK") : E2("PUEDES PEDIR INTÉRPRETE", "YOU CAN ASK FOR AN INTERPRETER")}`}</span></div>
       {hSel != null && <div className="text-[12.5px] font-bold">{cuandoL}</div>}
     </div>

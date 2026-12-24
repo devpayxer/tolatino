@@ -25,7 +25,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
-export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
+export type CitasData = { espera?: { ymd: string; n: number }[]; apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -459,6 +459,15 @@ export function hoyAyudasCitas(c: Ctx): Bloque[] {
   const tipo = (n: string) => (n.startsWith("B-") ? ["evt", E2("Boletos", "Tickets")] : n.startsWith("EP-") ? ["evp", E2("Evento privado", "Private event")] : n.startsWith("D-") ? ["vis", d.cat === "NEG-DEALER" ? E2("Prueba o cita", "Test drive or booking") : E2("Visita", "Visit")] : n.startsWith("M-") ? ["merc", E2("Pedido", "Order")] : n.startsWith("A-") ? ["apt", E2("Apartado", "Hold")] : n.startsWith("F-") ? ["fiesta", E2("Fiesta", "Party")] : n.startsWith("V-") ? ["viaje", E2("Viaje", "Trip")] : n.startsWith("N-") ? ["noche", E2("Noche", "Night")] : n.startsWith("I-") ? ["insc", d.cat === "NEG-FE" ? E2("Fecha", "Date") : E2("Inscripción", "Enrollment")] : ["cita", E2("Cita", "Booking")]);
   return [{ type: "rows", k: E2("AYUDA QUE ESPERA TU RESPUESTA", "HELP AWAITING YOUR REPLY"), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${tipo(a.num)[1]} #${a.num}`,
     s: `${motivoAyuda(E2, a.reason, a.rub)} · ${E2("hasta el", "until")} ${fecha(a.vence)}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/hoy?det=${tipo(a.num)[0]}:${a.num}`) })) }];
+}
+
+/* DO-3 (Doctores) · Hoy › la lista de espera: cuántas personas esperan cada día lleno. Nunca quiénes son. */
+export function hoyEspera(c: Ctx): Bloque[] {
+  const { E2, es } = c, L = c.citas?.espera ?? [];
+  if (!L.length) return [];
+  return [{ type: "rows", k: E2("LISTA DE ESPERA · DÍAS LLENOS", "WAITLIST · FULL DAYS"), items: L.map((x): Fila => { const d = new Date(`${x.ymd}T12:00:00Z`), dia = d.getUTCDay();
+    return { key: `espera-${x.ymd}`, icon: "clock", t: `${MDAY(es)[dia]!} ${es ? `${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]!}` : `${MES(es)[d.getUTCMonth()]!} ${d.getUTCDate()}`}`, s: x.n === 1 ? E2("1 persona espera una hora", "1 person is waiting for a time") : E2(`${x.n} personas esperan una hora`, `${x.n} people are waiting for a time`), chev: false }; }) },
+    { type: "note", tone: "info", icon: "lock", t: E2("Si se libera una hora o abres más horario ese día, les avisamos por orden. Por privacidad, aquí solo ves cuántas son.", "If a time opens up or you add hours that day, we notify them in order. For privacy, you only see how many there are.") }];
 }
 
 /* Clientes › Citas (Belleza): todas con filtros, buscar y ver más. */

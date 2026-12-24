@@ -33,6 +33,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | Enviaste 8 solicitudes al mismo negocio en 24 horas, o 15 en total | Vuelve a intentarlo más tarde o llama al negocio. Cuentan también las que cancelaste. |
 | El servicio es para mayores de 18 | Te pide confirmar la edad. No se puede pedir para un hijo o hija. La app no guarda la edad; al llegar pueden pedir identificación. |
 | La hora se ocupó mientras elegías | Te pide otra hora. |
+| El día que quieres está lleno | En **Días llenos · Lista de espera** toca el día. Si se libera una hora te avisamos, por orden: a la primera persona de la fila y, si en 20 minutos nadie la pidió, a la siguiente. La hora **no queda apartada**: es de quien la pide primero. El aviso no dice de qué consultorio es. |
+| Cuántos días puedes esperar | Hasta 5 a la vez. Los ves y los quitas en **Mi cuenta › Avisos › Tus alertas**. Al pasar el día, o al pedir tu cita ese día, tu lugar se borra. |
+| Entraste y la hora ya no está | Otra persona la pidió antes. Puedes volver a tocar el día: quedas al final de la fila. |
 | El consultorio solo atiende a sus pacientes | Si ya te atendieron ahí por una cita de la app, la pides como siempre. Si no, la página te dice que llames. Una cita a la que no llegaste no cuenta. |
 | No llegaste a tu cita | El consultorio puede marcar «No llegó» cuando pasa tu hora y el tiempo de espera; si avisaste que ibas tarde, también esos minutos. No se cobra nada en la app. Tu cita dice «No llegaste a tu cita»; si sí fuiste, llama al consultorio. |
 | No llegaste a 3 citas del mismo consultorio en 6 meses | Si ese consultorio lo eligió, la próxima se pide por teléfono. Solo ahí: los demás consultorios no lo saben. |
@@ -53,6 +56,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - **Confirmar · Otra hora · No puedo** y, si no aceptan ese seguro, **No aceptamos su seguro**: el paciente decide en 2 horas.
 - Si el paciente pide mover su cita, sale en **Hoy** con **PIDE CAMBIO**: **Aceptar el cambio** o **No se puede**. Si no contestas a tiempo, la cita sigue a su hora.
 - El día de la cita: **Llegó · en atención**, **Terminada** o **No llegó** (cuando pasa la hora y el tiempo de espera). «No llegó» se borra a los 6 meses.
+- Si un día está lleno, en **Hoy** ves **Lista de espera**: cuántas personas esperan ese día, nunca quiénes. Si se cancela una cita o abres más horario, les avisamos solas por orden; no tienes que hacer nada.
 - Al terminar: en **Cuándo volver** eliges de 2 semanas a 1 año (hasta 30 días después de la cita). La persona lo ve y le avisamos una vez cuando ya pueda pedirla. Es solo un recordatorio: no aparta una hora.
 - Si alguien falta mucho: en **Lo que vendes › Seguros e idiomas** enciende **Que llame si faltó 3 veces**. Viene apagado.
 
@@ -90,6 +94,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | You sent 8 requests to the same business in 24 hours, or 15 in total | Try again later or call the business. The ones you cancelled count too. |
 | The service is for people 18 or older | It asks you to confirm the age. It cannot be booked for a child. The app does not keep the age; they may ask for ID on arrival. |
 | The time was taken while you were choosing | It asks you for another time. |
+| The day you want is full | Under **Full days · Waitlist** tap the day. If a time opens up we notify people in order: the first person in line and, if nobody requested it within 20 minutes, the next one. The time is **not held**: it goes to whoever requests it first. The notification does not say which clinic it is. |
+| How many days you can wait for | Up to 5 at once. You see and remove them in **My account › Notifications › Your alerts**. Once the day passes, or when you request your visit for that day, your spot is deleted. |
+| You came in and the time is gone | Someone else requested it first. You can tap the day again: you go to the end of the line. |
 | The clinic only sees its own patients | If they already saw you there through a booking in the app, you request as usual. If not, the page tells you to call. A visit you missed does not count. |
 | You missed your visit | The clinic can mark “No-show” once your time and the waiting time have passed; if you said you were running late, those minutes too. Nothing is charged in the app. Your booking says “You missed your visit”; if you did go, call the clinic. |
 | You missed 3 visits at the same clinic in 6 months | If that clinic chose it, you request the next one by phone. Only there: other clinics do not know. |
@@ -111,5 +118,6 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
   2 hours.
 - If the patient asks to move the appointment, it shows in **Today** as **CHANGE ASKED**: **Accept the change** or **Can't**. If you do not reply in time, the appointment keeps its time.
 - On the day of the appointment: **Arrived · being seen**, **Finished** or **No-show** (once the time and the waiting time have passed). A “No-show” is erased after 6 months.
+- If a day is full, **Today** shows **Waitlist**: how many people are waiting for that day, never who they are. If a visit is cancelled or you add hours, we notify them in order automatically; you do not have to do anything.
 - When it ends: under **When to come back** you pick from 2 weeks to 1 year (up to 30 days after the visit). The person sees it and we notify them once when they can request it. It is only a reminder: it does not hold a time.
 - If someone misses a lot: in **What you sell › Insurance and languages** turn on **Ask for a call after 3 no-shows**. It starts off.
