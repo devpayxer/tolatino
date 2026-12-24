@@ -145,11 +145,14 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
     // Una devolución de boletos que Stripe dio por fallida (sin resolver), sobre un cobro cuya disputa llegó antes que él.
     const o = await operacion(X), pi = `pi_fake_e2d_${RUN}`, sid = `dp_fake_e2d_${RUN}`;
     await DI.registrarDisputa({ stripeId: sid, pi, amount: 2000, reason: 'fraudulent', dueBy: null });
-    const p = await cobro(X, o, pi);
+    const p = await cobro(X, o, null); // el intento llega al cobro después: la disputa todavía no está unida y la devolución se anotó sin verla
     const rf = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 2000, 'Evento cancelado', 'event_cancelled', 'pending', $2) returning id::text`, [p, `e2d-${RUN}`])).id;
     const l = (await q1(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, '{"es":"Boleto","en":"Ticket"}'::jsonb, 1, 2000, 2000) returning id::text`, [o.op])).id;
     await db.query(`insert into ticket_refund_lines (refund_id, operation_id, line_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, 'hzl', 2000, 0, 0)`, [rf, o.op, l]);
     await db.query(`update refunds set status = 'failed', last_error = 'stripe:prueba' where id = $1::bigint`, [rf]);
+    await db.query(`update payments set stripe_payment_intent = $2 where id = $1::bigint`, [p, pi]);
+    const e0 = await falla(() => db.query(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 100, 'Otra', 'business', 'pending', $2)`, [p, `e2d-b-${RUN}`]));
+    ok((await disputa(sid)).pid === p && /devolucion_en_disputa/.test(e0), `la disputa queda unida a su cobro y la base ya no deja anotar otra devolución (${e0.slice(0, 60)})`);
     const e = await falla(() => db.query(`update refunds set outside_at = now(), outside_by = $2::uuid, outside_note = 'Se le pagó en efectivo' where id = $1::bigint`, [rf, X.u]));
     ok(/disputa abierta/.test(e), `con la disputa abierta (llegó sin cobro y la base la unió), «Devuelta por fuera» se rechaza (${e.slice(0, 80)})`);
   }
