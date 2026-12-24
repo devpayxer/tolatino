@@ -30,14 +30,19 @@ const CERRADO = new Set(["no", "soltado"]);
 const HORAS_LLAVE = 23; // Stripe recuerda la llave un día: pasado eso no se manda otra vez sin preguntar antes
 type Abierto = { id: string; pm: string; st: string; hace: number };
 
-/* ¿Qué pasó con un intento que nadie contestó? Rechazado o nunca llegó → «no»; retenido → se suelta. Falso: todavía no se sabe. */
+const conCompra = async (L: string[]): Promise<string | null> => (await qAcceso<{ pi: string }>({ sistema: "cobros" },
+  `select stripe_payment_intent as pi from payments where stripe_payment_intent = any($1::text[]) union all select pi from sponsorship_payments where pi = any($1::text[]) limit 1`, [L])).rows[0]?.pi ?? null;
+
+/* ¿Qué pasó con un intento que nadie contestó? Rechazado o nunca llegó → «no»; retenido → se suelta, salvo el que ya respalda una compra. Falso: todavía no se sabe. */
 async function resolver(o: Abierto, persona: string, m: Mirar): Promise<boolean> {
   if (o.st === "enviado" && o.hace < EN_VUELO_S) return false;
   const q = await m.buscar(`card_attempts:${o.id}`, o.pm);
   if (!q.ok) return false;
   const L = "varios" in q ? q.varios : q.hallado ? [q.hallado] : [];
   if (!L.length && !m.simulada(o.pm) && o.hace < BUSQUEDA_S) return false;
-  const vivos = L.filter((h) => h.estado !== "fallido");
+  const vivos = L.filter((h) => h.estado !== "fallido"), compra = vivos.length ? await conCompra(vivos.map((h) => h.id)) : null;
+  // Ya respalda una compra (se guardó la compra y no la respuesta del intento): se anota como lo que es y no se toca.
+  if (compra) return !!(await db().query(`update card_attempts set status = 'retenido', payment_intent = $2 where id = $1::bigint and status not in ('no', 'soltado')`, [o.id, compra])).rowCount;
   for (const h of vivos) if (!(await m.soltar(h.id, { monto: h.centavos, persona }))) return false;
   await cerrar(o.id, vivos.length ? "soltado" : "no", L[0]?.id ?? null);
   return true;

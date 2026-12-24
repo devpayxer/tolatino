@@ -27196,6 +27196,11 @@ const guardianes = {
       falla(G, FR, 0, "aVisible: una privada aprobada vuelve a privado/o/ (nunca a n/)");
     // (4) El permiso: desde la fila (privada, visible, sin purgar, con SU dirección) y su operación; el equipo solo con un caso abierto en su cola y ciudad.
     const pf = cuerpoFn(fp, "permisoFotoPrivada");
+    // 24 dic · La foto del lugar de una urgencia que se cayó: su plazo es el de su lista, para el negocio y para el equipo.
+    const PL = "t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days'", UR = "apps/web/lib/urgencia-reclamo.ts";
+    if (!fp.includes("const FOTO_LUGAR = `(" + PL + ")`;") || !fp.includes("select null::uuid, case when ${FOTO_LUGAR} then t.business_id end, t.fell_op from m join request_targets t") || !pf.includes("where t.reply_photo = $1::uuid and ${FOTO_LUGAR} and not (t.business_id = any(sus_negocios($2::uuid)))`, [id, e.id])"))
+      falla(G, FP, 0, "la foto del lugar de una urgencia no lleva su plazo");
+    if (!existsSync(UR) || sinComent(UR).split(PL).length !== 3) falla(G, UR, 0, "las dos listas de la foto del lugar no llevan el mismo plazo que su foto");
     if (!/if \(!ES_UUID\.test\(id\) \|\| !quien\.userId\) return \{ ok: false \};/.test(pf)) falla(G, FP, 0, "sin sesión (o con un id que no es uuid) no hay permiso, sin consultar nada");
     if (!fp.includes("from media x where x.id = $1::uuid and x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text"))
       falla(G, FP, 0, "el permiso parte de la fila privada, visible, sin purgar y con su dirección privada");

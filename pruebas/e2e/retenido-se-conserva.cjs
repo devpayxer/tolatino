@@ -207,7 +207,9 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     const deEquipo = await AP.apelacionDeCaso(SOP, (await q1(`select id::text from appeals where target_id = $1`, [gA])).id);
     ok(deEquipo.motivoReal?.es === FD.MOTIVO_TEXTO.desnudez.es && deEquipo.motivo.includes(REGLAS.es), 'el equipo lee los dos: el que recibió y el de la revisión');
     const TXT = 'Es una prueba con un color liso, nada más.';
-    const ap = await AP.apelar(A, 'media', m1, TXT), apN = await AP.apelar(A, 'media', g1, TXT);
+    // Sin su copia de revisión (rev_llave) también se puede pedir que la miren otra vez.
+    const llave1 = (await q1(`select rev_llave as k from media where id = $1`, [m1])).k; await q(`update media set rev_llave = null where id = $1`, [m1]);
+    const ap = await AP.apelar(A, 'media', m1, TXT); await q(`update media set rev_llave = $2 where id = $1`, [m1, llave1]); const apN = await AP.apelar(A, 'media', g1, TXT);
     ok(ap.ok === true && apN.ok === true && /^\S+$/.test(ap.numero), 'su apelación se recibe como la otra');
     const colaDe = async (m) => (await q(`select q.id::text, q.status from queue_items q join appeals a on a.id::text = q.subject_id where q.queue = 'apel' and q.subject_kind = 'appeal' and a.target_kind = 'media' and a.target_id = $1 order by q.id`, [m]));
     ok((await colaDe(m1)).length === 0 && (await colaDe(g1)).length === 1, 'no sale en la cola general; la otra, sí');

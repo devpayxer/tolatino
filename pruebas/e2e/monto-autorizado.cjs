@@ -2,13 +2,16 @@
 //   1 · El estimado y «Algo más», con las acciones reales del cliente y el simulador.   2 · La pasarela: la misma llave con otro monto, y capturar de más (simulador y Stripe de mentira).
 // Uso: node pruebas/e2e/monto-autorizado.cjs
 const crypto = require('crypto');
+const ENT = require('../lib/entorno.cjs'), { Pool } = require(require.resolve('pg', { paths: [require('path').join(ENT.RAIZ, 'apps', 'web')] }));
 const { panelAcciones } = require('../lib/panel-acciones.cjs'), { cargar } = require('../lib/ts-servidor.cjs'), { tarjeta } = require('../lib/negocio-nuevo.cjs');
 let checks = 0, fallas = 0;
 const ok = (c, m) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓' : '✗'} ${m}`); return !!c; };
 const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) === JSON.stringify(b) ? m : `${m} → ${JSON.stringify(a)} y se esperaba ${JSON.stringify(b)}`);
 class ErrorStripe extends Error { constructor(tipo, codigo, estado) { super(codigo ?? tipo); Object.assign(this, { tipo, codigo, rechazo: null, estado, intento: null }); } }
 (async () => {
-  const P = panelAcciones(), { db, q1 } = P, C = P.accion('app/(app)/cita/[num]/acciones'), PA = P.accion('lib/pagos/pasarela').pasarela, V = P.accion('lib/pagos/verificacion');
+  // La app, con su rol de verdad (tolatino_app: la base le exige decir quién pide); lo que prepara la prueba, por su propia conexión.
+  process.env.PGOPTIONS = '-c role=tolatino_app'; const P = panelAcciones(), rol = (await P.q1('select current_user as u')).u; ok(rol === 'tolatino_app', `la app corre con su rol (${rol})`);
+  const db = new Pool({ connectionString: ENT.DBURL, max: 4, options: '-c timezone=UTC' }), q1 = async (s, v = []) => (await db.query(s, v)).rows[0], C = P.accion('app/(app)/cita/[num]/acciones'), PA = P.accion('lib/pagos/pasarela').pasarela, V = P.accion('lib/pagos/verificacion');
   const citas = [], negocios = [];
   try {
     const cli = await P.persona('Ana'), due = await P.persona('Dueña'), n = await P.negocio('NEG-HOGAR', due, 'Oficio S100'); negocios.push(n.id);
@@ -49,6 +52,10 @@ class ErrorStripe extends Error { constructor(tipo, codigo, estado) { super(codi
     igual([!!r.verificar && r.verificar.pi !== pA, (await q1(`select status as s from sim_intents where id = $1`, [pA])).s], [true, 'canceled'], 'otra pregunta del mismo monto: es otra confirmación, y la primera se suelta');
     await confirma(r); r = await si(x, '3184'); igual([r.ok, (await libro(x))[1]], [true, 'extra 5000 5000 requires_capture'], 'y queda la suya');
     await extra(x, 5000); r = await si(x, '3184'); ok(!!r.verificar && (await libro(x)).length === 2, 'la siguiente pregunta no suelta la que ya respalda un «Sí»');
+    // El primer «Sí» quedó guardado, pero no lo que contestó el banco: la siguiente pregunta pasa y la primera no se toca.
+    x = await cita([31800]); await aprueba(x, x.L, '4242'); await extra(x, 5000); r = await si(x, '4242'); await db.query(`update card_attempts set status = 'enviado', payment_intent = null, sent_at = now() - interval '5 minutes' where base_idem like $1`, [`extra-${x.id}-%`]);
+    await extra(x, 6000); r = await si(x, '4242'); igual([r.ok, (await libro(x)).slice(1), (await q1(`select string_agg(status, ',' order by id) as s from card_attempts where base_idem like $1`, [`extra-${x.id}-%`])).s],
+      [true, ['extra 5000 5000 requires_capture', 'extra 6000 6000 requires_capture'], 'retenido,retenido'], 'el «Sí» guardado sin la respuesta anotada no frena el siguiente, ni se suelta');
 
     // Sin respuesta en una pregunta y «Sí» a la siguiente: primero se averigua la primera, y se suelta lo que quedó retenido.
     x = await cita([31800]); await aprueba(x, x.L, '4242'); await extra(x, 5000); const l1 = x.X, idA = `extra-${x.id}-l${l1}-${PM['4242'].slice(-24)}`;
