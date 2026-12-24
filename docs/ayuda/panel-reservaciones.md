@@ -29,7 +29,8 @@ negocio. Tema: panel._
 - **Fila de hoy** (para quien quiere mesa ahora): la enciendes en **Lo que vendes › Reservaciones**, con los minutos por grupo (para calcular la espera
   que ve el cliente) y el grupo más grande. Sale en tu página mientras estás abierto. En **Hoy** llevas una sola lista, con los que se anotan en la app y
   los que anotas tú con **Anotar a quien llegó**: **Mesa lista** (le avisa al cliente y le guardas la mesa 10 minutos), **Se sentaron** y **Quitar**.
-  Con **Pausar la fila** nadie más se anota desde la app; los que ya están siguen.
+  Con **Pausar la fila** nadie más se anota desde la app; los que ya están siguen. **Quitar** te pregunta antes: quien sale pierde su lugar.
+  Si tocas **Cerrar por hoy** con gente en la fila, te decimos cuántos hay: los que esperan salen y se les avisa, y a quien ya llamaste se le deja media hora. Abrir de nuevo no los devuelve.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -104,7 +105,8 @@ detalle. Si no puedes, todo queda como estaba.
 - **Today's list** (for people who want a table now): turn it on in **What you sell › Reservations**, with the minutes per group (to estimate the wait
   customers see) and the largest group. It shows on your page while you are open. In **Today** you run one list, with those who join in the app and those
   you add with **Add a walk-in**: **Table ready** (it tells the customer and you hold the table for 10 minutes), **Seated** and **Remove**. With
-  **Pause the list** nobody else joins from the app; those already on it stay.
+  **Pause the list** nobody else joins from the app; those already on it stay. **Remove** asks first: whoever leaves loses their place.
+  If you tap **Close for today** with people on the list, we tell you how many: those waiting come off and are told, and anyone you already called gets half an hour. Reopening does not bring them back.
 
 ### What happens in each case
 | Case | What happens |

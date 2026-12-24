@@ -9,7 +9,7 @@ import { db } from "./db";
 export async function ponerCierreDeHoy(c: PoolClient, negocio: string, cerrar: boolean) {
   await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [negocio]);
   await c.query(
-    `update businesses b set closed_on = case when $2 then (clock_timestamp() at time zone c.timezone)::date else null end, updated_at = now()
+    `update businesses b set closed_on = case when $2 then (clock_timestamp() at time zone c.timezone)::date else null end, closed_on_at = case when $2 then clock_timestamp() end, updated_at = now()
        from cities c where c.id = b.city_id and b.id = $1`, [negocio, cerrar]);
 }
 

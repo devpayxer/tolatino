@@ -84,6 +84,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.
     if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
+    // 24 dic · Los plazos y las horas de un pedido que va tarde (lib/pedido-tarde-comun.ts): solo textos y SQL, la real. Lo que la prueba pasó en stubs manda.
+    if (/(^|\/)pedido-tarde-comun$/.test(m)) return cargar('apps/web/lib/pedido-tarde-comun.ts', { './encargos-comun': cargar('apps/web/lib/encargos-comun.ts', stubs), './entrega-tarde-comun': cargar('apps/web/lib/entrega-tarde-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts', stubs), ...stubs }), ...stubs });
     // 24 dic (ADM-50) · La llave de cada intento con tarjeta (lib/pagos/intento-tarjeta.ts): se carga la real, con la base que la prueba ya pasó.
     if (/(^|\/)intento-tarjeta$/.test(m)) return cargar('apps/web/lib/pagos/intento-tarjeta.ts', { '../db': stubs['../db'] });
     // 23 dic (IV) · «¿Este negocio cobra con tarjeta ahora?» (lib/cuenta-activa.ts): se carga la real, con la base y la pasarela que la prueba ya pasó en stubs.

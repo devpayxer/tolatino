@@ -687,9 +687,13 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...hoyRentas(c));
   out.push(...hoyJobs(c));
   out.push({ type: "group", k: E2("ACCIONES RÁPIDAS", "QUICK ACTIONS") });
-  out.push({ type: "acts", items: [d.st.closedToday
+  const enFila = c.rsv?.fila?.hay ?? 0, cierra = () => { c.setUi({ cierraHoy: null }); c.run(() => cerrarPorHoy(d.id, true), E2("Cerrado por hoy. Tu página lo dice.", "Closed for today. Your page says so.")); };
+  // C-11a · Con gente en la fila se pregunta: cerrar los saca, y abrir de nuevo no los devuelve.
+  if (!d.st.closedToday && enFila && c.ui.cierraHoy) out.push({ type: "note", tone: "warn", icon: "users", t: E2(`Hay ${enFila} en la fila de hoy. Si cierras, los que esperan salen y se les avisa; a quien ya llamaste se le deja media hora. Abrir de nuevo no los devuelve.`, `There ${enFila === 1 ? "is" : "are"} ${enFila} on today’s list. If you close, those waiting come off and are told; anyone you already called gets half an hour. Reopening does not bring them back.`) },
+    { type: "acts", items: [{ l: E2("Sí, cerrar por hoy", "Yes, close for today"), v: "danger", icon: "clock", off: c.pending, onClick: cierra }, { l: E2("Seguir abierto", "Stay open"), v: "secondary", icon: null, onClick: () => c.setUi({ cierraHoy: null }) }] });
+  else out.push({ type: "acts", items: [d.st.closedToday
     ? { l: E2("Abrir de nuevo", "Reopen"), icon: "clock", onClick: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) }
-    : { l: E2("Cerrar por hoy", "Close for today"), icon: "clock", onClick: () => c.run(() => cerrarPorHoy(d.id, true), E2("Cerrado por hoy. Tu página lo dice.", "Closed for today. Your page says so.")) }] });
+    : { l: E2("Cerrar por hoy", "Close for today"), icon: "clock", onClick: () => { if (!enFila) return cierra(); c.setUi({ cierraHoy: true }); setTimeout(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" }), 60); /* es lo último de Hoy: que la respuesta no quede debajo de la barra */ } }] });
   return out;
 }
 
