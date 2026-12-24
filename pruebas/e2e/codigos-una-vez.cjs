@@ -11,7 +11,7 @@ process.env.AUTH_SECRET = ENT.sec('AUTH_SECRET');
 const { randomUUID } = require('crypto');
 const { cargar } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
-const D = cargar('apps/web/lib/db.ts'), db = D.db(), K = cargar('apps/web/lib/codigos.ts', { './db': D });
+const D = cargar('apps/web/lib/db.ts'), db = D.db(), K = cargar('apps/web/lib/codigos.ts', { './db': D }), perfil = cargar('apps/web/lib/perfil.ts', { './db': D, './cuenta': {} });
 const q = async (s, v = []) => (await db.query(s, v)).rows;
 const suyos = [], bloqueados = []; const tel = () => { const t = '+1' + telLibre(); suyos.push(t); return t; };
 const A1 = randomUUID(); // un aparato cualquiera; las que prueban dos ponen el suyo
@@ -64,6 +64,13 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     const r7 = tel(), x7 = randomUUID(); await emite(r7, 'login', '888888', x7, red); ok(await usa(r7, 'login', '888888', x7, red) === 'demasiados', `con ${K.MAX_INTENTOS_RED_HORA} fallos desde una red, un aparato nuevo de esa red espera`);
     // Pedir desde una red y adivinar desde otra no la salta.
     const x8 = randomUUID(), r8 = tel(); await emite(r8, 'login', '888888', x8, red); ok(await usa(r8, 'login', '888888', x8, '192.0.2.7') === 'demasiados', 'y probarlo desde otra red no lo cambia');
+    // Una sola red no se lleva los códigos de un teléfono: 3, y desde otra red todavía sale.
+    const s3 = tel(), rA = '198.18.0.' + (1 + require('crypto').randomInt(250)), rB = '198.19.0.' + (1 + require('crypto').randomInt(250)); let deRed = 0;
+    for (let i = 0; i < 5; i++) { await envejece(s3); if (!(await emite(s3, 'login', '888888', randomUUID(), rA))) deRed++; }
+    await envejece(s3); ok(deRed === 3 && (await emite(s3, 'login', '888888', randomUUID(), rB)) === null, 'desde una red salen 3 códigos por teléfono; desde otra, todavía sale');
+    const s6 = tel(), blo = '2001:db8:' + require('crypto').randomInt(1, 65535).toString(16); let de6 = 0;
+    for (let i = 1; i < 6; i++) { await envejece(s6); if (!(await emite(s6, 'login', '888888', randomUUID(), `${blo}:7::${i}`))) de6++; }
+    await envejece(s6); ok(de6 === 3 && (await emite(s6, 'login', '888888', randomUUID(), `${blo}:8::1`)) === null, 'en IPv6 la red es el bloque /64: cambiar de dirección dentro de él no da más');
     // Todo lo que pueden hacer otros en una hora no llega al techo.
     const w = tel(); let fallosW = 0; for (const f of [...Array(7).fill('login'), ...Array(5).fill('claim_call')]) { const x = randomUUID(); await envejece(w); if (await emite(w, f, '888888', x)) continue; for (let k = 0; k < 6; k++) if (await usa(w, f, '000000', x) === 'codigo_incorrecto') fallosW++; }
     ok(fallosW === 40, `otros aparatos, pidiendo todo lo que pueden, fallan ${fallosW}: el teléfono sigue abierto`);
@@ -114,6 +121,34 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     ok(await vivos(h) === 3 && (await q(`select count(*)::int as n from otp_codes where phone = $1 and used_at is null and conocido`, [h]))[0].n === 2, 'tres aparatos conocidos y uno de fuera: tres vivos, y el de fuera no quita ninguno');
     let sal = 3; for (let i = 0; i < 12; i++) { await envejece(h); if (!(await emite(h, 'login', '900010', mios[i % 3]))) sal++; }
     ok(sal === 10, 'entre todos los aparatos de la cuenta salen 10 a la hora');
+    await q(`delete from otp_codes where phone = $1`, [h]);
+    // Cerrar la sesión: en su aparato sigue siendo suyo; a distancia, deja de serlo en ese momento, y el código que ya había pedido no le guarda nada.
+    const conoce = async (d) => { await q(`delete from otp_codes where phone = $1`, [h]); await emite(h, 'login', '900020', d); return (await q(`select conocido from otp_codes where phone = $1`, [h]))[0].conocido; };
+    const hs = await fetch(ENT.B + '/api/cuenta/codigo', { method: 'POST', headers: { 'content-type': 'application/json', origin: ENT.B, cookie: `tl_dev=${GH}` }, body: JSON.stringify({ telefono: h.slice(2) }) }).then((r) => r.json());
+    const en = await fetch(ENT.B + '/api/cuenta/verificar', { method: 'POST', headers: { 'content-type': 'application/json', origin: ENT.B, cookie: `tl_dev=${GH}` }, body: JSON.stringify({ telefono: h.slice(2), codigo: hs.codigoPrueba }) });
+    const gal = en.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');
+    await fetch(ENT.B + '/api/cuenta/salir', { method: 'POST', headers: { origin: ENT.B, cookie: `tl_dev=${GH}; ${gal}` } });
+    ok((await q(`select salio_solo from sessions where user_id = $1 and device = $2 and signed_out_at is not null order by signed_out_at desc limit 1`, [uh.id, GH]))[0]?.salio_solo === true && await conoce(GH), 'quien cierra sesión en su aparato lo conserva como conocido');
+    ok(await conoce(mios[0]), 'otro aparato con la sesión abierta es conocido');
+    // Desde Privacidad: una sesión vieja de ESTE aparato no le quita su trato; la de otro aparato cierra las dos que tenía y se lo quita.
+    const ses = async (d) => { const th = require('crypto').randomBytes(32).toString('hex'); return { th, id: (await q(`insert into sessions (user_id, token_hash, expires_at, device) values ($1, $2, now() + interval '1 day', $3) returning id::text`, [uh.id, th, d]))[0].id }; };
+    const vieja = await ses(mios[1]), aqui = await ses(mios[1]), otra = await ses(mios[0]);
+    ok((await perfil.cerrarSesionOtra(uh.id, vieja.id, aqui.th)).ok && await conoce(mios[1]), 'cerrar una sesión vieja de este mismo aparato no lo vuelve nuevo');
+    await conoce(mios[0]); ok((await perfil.cerrarSesionOtra(uh.id, otra.id, aqui.th)).ok && !(await q(`select 1 from sessions where user_id = $1 and device = $2 and signed_out_at is null`, [uh.id, mios[0]])).length, 'cerrar la de otro aparato cierra todas las suyas');
+    await q(`insert into otp_codes (phone, purpose, code_hash, attempts, channel, aparato, created_at, expires_at) select $1, 'login', repeat('0', 64), 5, 'pruebas', 'x' || g, now() - interval '3 hours', now() - interval '2 hours' from generate_series(1, 20) g`, [h]);
+    ok(await usa(h, 'login', '900020', mios[0]) === 'demasiados', 'con la sesión cerrada a distancia, el código que ya tenía pierde el trato de conocido');
+    ok(!(await conoce(mios[0])), 'y el siguiente ya no sale de su cupo');
+    // El tope del día: 100 fallos de aparatos nuevos los frenan a ellos, avisan al dueño y al equipo una vez, y la persona sigue entrando donde ya entró.
+    await q(`delete from otp_codes where phone = $1`, [h]);
+    await q(`insert into otp_codes (phone, purpose, code_hash, attempts, channel, aparato, created_at, expires_at) select $1, 'login', repeat('0', 64), case g when 1 then 4 else 5 end, 'pruebas', 'x' || g, now() - interval '3 hours', now() - interval '2 hours' from generate_series(1, 20) g`, [h]);
+    const nuevo = randomUUID(), pn = await pide(nuevo), otroMas = randomUUID(); ok(pn.s === 200, 'con 99 fallos en el día, un aparato nuevo todavía pide');
+    ok((await entra(nuevo, pn.j.codigoPrueba === '000000' ? '000001' : '000000')).j.error === 'codigo_incorrecto' && await (async () => { const r = await entra(nuevo, pn.j.codigoPrueba); return r.j.error === 'demasiados' && /Por hoy/.test(r.j.mensaje.es); })(), 'con el fallo 100, ni el bueno entra en el aparato nuevo');
+    await envejece(h); const pn2 = await pide(otroMas); ok(pn2.j.error === 'demasiados' && /Por hoy/.test(pn2.j.mensaje.es) && /For today/.test(pn2.j.mensaje.en), 'otro aparato nuevo lee que es por hoy, en los dos idiomas');
+    const pg = await pide(GH); ok(pg.s === 200 && (await entra(GH, pg.j.codigoPrueba)).s === 200, 'y la persona entra donde ya había entrado');
+    const avisos = async (t) => (await q(`select count(*)::int as n from notifications where tpl = $1 and created_at > now() - interval '5 minutes' and (($1 = 'cuenta_intentos' and user_id = $2) or ref_id = $3)`, [t, uh.id, h.slice(-4)]))[0].n;
+    const admins = (await q(`select count(*)::int as n from staff_members where role = 'admin' and status = 'active'`))[0].n;
+    for (let i = 0; i < 100 && await avisos('equipo_intentos') < admins; i++) await new Promise((r) => setTimeout(r, 100)); // salen de uno en uno, sin detener a quien entra
+    ok(await avisos('cuenta_intentos') === 1 && await avisos('equipo_intentos') === admins && admins > 0, `aviso al dueño (1) y a los Admins (${admins}), una vez`);
     await q(`delete from otp_codes where phone = $1`, [h]);
     const [u] = await q(`select id::text from users where phone = $1`, [h]);
     await q(`insert into blocked_devices (device, user_id, reason, by_staff) values ($1, $2, 'prueba S-94', $2)`, [GH, u.id]); bloqueados.push(GH);

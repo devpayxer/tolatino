@@ -1,3 +1,5 @@
 /* Lo que lee la persona al llegar a un tope: qué puede hacer ahora. Sin sesión no se puede escribir a Soporte; por eso ahí manda a la llave de acceso y a la Ayuda. */
 export const TOPE_ENTRAR = { es: "Demasiados intentos. Pide otro código. Si tampoco te deja, entra con tu llave de acceso o espera una hora. En Ayuda te decimos cómo seguir.", en: "Too many tries. Ask for another code. If that fails too, sign in with your passkey or wait an hour. Help tells you what to do next." };
 export const TOPE_DENTRO = { es: "Demasiados intentos. Pide otro código. Si tampoco te deja, espera una hora o escríbele a Soporte.", en: "Too many tries. Ask for another code. If that fails too, wait an hour or write to Support." };
+/* El tope del día, en un aparato nuevo: esperar una hora no basta. */
+export const TOPE_HOY = { es: "Hubo demasiados intentos con este número. Por hoy solo se puede entrar donde ya entraste antes o con tu llave de acceso. En Ayuda te decimos cómo seguir.", en: "There were too many tries with this number. For today, you can only sign in where you signed in before or with your passkey. Help tells you what to do next." };

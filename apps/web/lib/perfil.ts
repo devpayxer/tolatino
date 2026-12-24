@@ -148,7 +148,11 @@ export async function sesionesDe(userId: string, actual: string | null) {
 }
 export async function cerrarSesionOtra(userId: string, id: string, actual: string | null): Promise<ResP> {
   if (!/^[0-9a-f-]{36}$/.test(String(id))) return no("Esa sesión no existe.", "That session does not exist.");
-  const r = await db().query(`update sessions set signed_out_at = now() where id = $1::uuid and user_id = $2 and signed_out_at is null and token_hash <> $3`, [id, userId, actual ?? ""]);
+  // S-94 · Se cierra el aparato entero (todas sus sesiones de esta cuenta), y deja de ser conocido. Si es una sesión vieja de ESTE mismo aparato, solo ella, y sigue siendo conocido.
+  const r = await db().query(
+    `with a as (select (select device from sessions where id = $1::uuid and user_id = $2) as otro, (select device from sessions where token_hash = $3 and user_id = $2) as este)
+     update sessions s set signed_out_at = now(), salio_solo = coalesce(s.device = a.este, false) from a
+      where s.user_id = $2 and s.signed_out_at is null and s.token_hash <> $3 and (s.id = $1::uuid or (s.device = a.otro and s.device is distinct from a.este))`, [id, userId, actual ?? ""]);
   return r.rowCount ? { ok: true } : no("Esa sesión ya estaba cerrada.", "That session was already closed.");
 }
 
