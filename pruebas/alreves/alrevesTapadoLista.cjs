@@ -10,6 +10,9 @@ const casos = [
   [G, 'pruebas/lib/casos-tapado.cjs', "['mi social es uno dos tres cuatro cinco seis siete ocho nueve', 'siete'], ['my social is one two three four five six seven eight nine', 'seven'], ['mi seguro", "['mi seguro", 'la lista se encogió'],
   [G, P, 'where not texto_con_secretos(x)', 'where false', 'ya no pasa la lista entera por la base'],
   [G, P, "&& base(NO) === ''", '', 'acepte lo ya tapado y lo que no se tapa'],
+  [G, P, 'l.length > 10000 && !no.length', 'l.length > 10000', 'ya no mira las combinaciones'],
+  [G, T, '(n === 6 || DICE_CODIGO.test(va) ? DICHO_NUM : DICHO).test(va)', 'DICHO.test(va)', 'su codigo de WhatsApp'],
+  [G, T, String.raw`(\s{1,2}(?:y|o)\s{1,2}|\s{0,2},\s{0,2})`, String.raw`(\s{0,2}(?:y|,|o)\s{0,2})`, 'mi contraseña: Gato2025'],
   [G, M, '-- Contraseñas con cifras', '-- Otras', 'ya no cubre las contraseñas'],
 ];
 let bien = 0;

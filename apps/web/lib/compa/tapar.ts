@@ -21,11 +21,11 @@ const REGLAS: [RegExp, (m: string, ...g: string[]) => string][] = [
   // SSN / ITIN
   [/(^|[^\d])(\d{3}[- ]\d{2}[- ]\d{4})(?!\d)/g, (_m, a: string) => `${a}${TAPADO}`],
   // CVV / código de seguridad // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
-  [/\b(cvv2?|cvc|c[oó]digo de seguridad|security code)(\s*(?:es|is|:|#|=)?\s*)\d{3,4}\b/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`], // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
+  [/\b(cvv2?|cvc2?|cv2|c[oó]digo de seguridad|security code)(\s*(?:es|is|:|#|=)?\s*)\d{3,4}\b/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`], // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
   // Códigos de verificación o de entrada (4–8 dígitos junto a la palabra)
   [/(?<!\b(?:zip|area|postal|country|dress|promo|promotion|discount|coupon|gate|door|garage)\s{1,3})\b(c[oó]digo|code|pin|otp)((?:\s+de\s+(?:verificaci[oó]n|entrada|acceso))?\s*(?:es|is|:|=)?\s*)\d{4,8}\b/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
   // Contraseñas
-  [/\b(contrase[ñn]a|password|passcode|clave(?=\s*(?:es\s|is\s|:|=)))(\s*(?:es|is|:|=)\s*|\s+(?!(?:del|para|que|por|con|for|and|the|era|was)\s|(?:doesn|does|didn|isn|won|not|reset|link|please|page|field|manager|nunca|never|ya)(?![a-z])))(?!\[tapado\]|(?:correct[ao]|incorrect[ao]?|wrong)(?![a-z]))(\S{3,})/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
+  [/\b(contrase[ñn]a|password|passcode|clave(?=\s*(?:(?:es|is)[\s:=]|:|=)))(\s*(?:(?:es|is)\s*[:=]?|[:=])\s*|\s+(?!(?:del|para|que|por|con|for|and|the|era|was)\s|(?:doesn|does|didn|isn|won|not|reset|link|please|page|field|manager|nunca|never|ya)(?![a-z])|(?:es|is)\s{0,2}[:=]))(?!\[tapado\]|(?:correct[ao]|incorrect[ao]?|wrong)(?![a-z]))(\S{3,})/gi, (_m, a: string, b: string) => `${a}${b}${TAPADO}`],
   // Número A (inmigración)
   [/\bA[- ]?\d{8,9}\b/g, () => TAPADO],
   // Cuentas bancarias y de ruta
@@ -43,6 +43,9 @@ const PAL_FONO = String.raw`tel[eé]fono|tel|celular|cel|m[oó]vil|whats\s?app|p
 const DOS_FONOS = /^(?:1[ -])?(?:\d{10}|\d{3}[ -]\d{3}[ -]\d{4})[ -]+(?:1[ -])?(?:\d{10}|\d{3}[ -]\d{3}[ -]\d{4})(?!\d)/;
 const PAL_NUMERO = String.raw`pedido|orden|order|cita|appointment|caso|case|ticket|boleto|factura|invoice|recibo|receipt|rastreo|tracking|gu[ií]a|reserva(?:ci[oó]n)?|booking|cotizaci[oó]n|quote|sku|upc|modelo|model|serie|serial|vin|apto?|apartamento|suite|zip|postal|millas|miles`;
 /* ¿La cifra va dicha como teléfono, pedido, factura…? (la palabra justo antes, con hasta tres palabritas en medio). */
+/* Junto a la palabra «código», «WhatsApp» o «celular» no hacen teléfono a seis cifras: «su código de WhatsApp 482-913» es la estafa de siempre. */
+const DICHO_NUM = re(String.raw`(?:^|[^\p{L}])(?:${PAL_NUMERO})s?(?:[^\p{L}\d]{1,3}\p{L}{1,7}){0,3}[^\p{L}\d]{0,4}$`, "iu");
+const DICE_CODIGO = /(?<![\p{L}\d])(?:c[oó]digos?|codes?|pin|otp|verificaci[oó]n|verification)(?![\p{L}\d])/iu;
 const DICHO = re(String.raw`(?:^|[^\p{L}])(?:${PAL_FONO}|${PAL_NUMERO})s?(?:[^\p{L}\d]{1,3}\p{L}{1,7}){0,3}[^\p{L}\d]{0,4}$`, "iu");
 const MONEDA = /^\s{0,2}(?:pesos|d[oó]lares|dollars|usd|bucks|%)/i;
 const antes = (t: string, i: number, n: number) => t.slice(Math.max(0, i - n), i);
@@ -76,11 +79,11 @@ function tarjetas(t: string): string {
   }).replace(/(\[tapado\][\s,;.\-]{1,3}\d{1,2}\s?[/-]\s?\d{2,4}[\s,;.\-]{1,3})\d{3,4}(?!\d)/g, (_m, a: string) => a + TAPADO);
 }
 
-const SOCIAL = String.raw`(?:\bssn|\bitin|\bss\s?#|seguro\s+social|social\s+security|n[uú]mero\s+(?:de|del)\s+social|\b(?:mi|su|tu|el|my|your|his|her)\s+social)\b`;
+const SOCIAL = String.raw`(?:\bssn|\bitin|\bss\s?#|seguro\s+social|social\s+security|n[uú]mero\s+(?:de|del)\s+social|\b(?:mi|su|tu|el|my|your|his|her)\s+social)(?!\p{L})`;
 const ALIEN = String.raw`(?:\balien(?:\s+registration)?(?:\s+(?:number|no\.?))?|\ba[- ]number|n[uú]mero\s+(?:de\s+)?(?:a\b|alien|(?:registro\s+de\s+)?extranjer[oa])|\buscis)`;
 const ENLACE = String.raw`(?:[^\p{L}\d]{0,3}(?:n[uú]meros?|number|es|is|son|are|era|was|el|la|the|los|[uú]ltim[oa]s|last|termina|acaba|ends|in|en|con|with|4|cuatro|four|d[ií]gitos|digits|cifras|siguiente|este)(?![\p{L}\d])){0,8}[^\p{L}\d]{0,4}`;
 const ANIO = /^(?:19|20)\d{2}$/;
-const CVV = String.raw`(?:\bcvv2?|\bcvc2?|\bcsc|c[oó]digo\s+de\s+(?:seguridad|atr[aá]s)|security\s+code|(?:3|tres|three)\s+(?:n[uú]meros|d[ií]gitos|cifras|digits|numbers)\s+(?:(?:de|del|on|at|in|la|the|parte|que|est[aá]n)\s+){0,5}(?:atr[aá]s|detr[aá]s|reverso|back))`; // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
+const CVV = String.raw`(?:\bcvv2?|\bcvc2?|\bcsc|\bcv2|(?:c[oó]digo|clave)\s+de\s+(?:seguridad|atr[aá]s)|security\s+(?:code|number\s+on\s+the\s+back)|(?:3|tres|three)\s+(?:n[uú]meros|d[ií]gitos|cifras|digits|numbers)\s+(?:(?:de|del|on|at|in|la|the|parte|que|est[aá]n)\s+){0,5}(?:atr[aá]s|detr[aá]s|reverso|back))`; // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
 const CLAVE = String.raw`contrase[ñn]a|password|passcode|passwd|pwd|clave`;
 
 const FORMAS: [RegExp, (m: string, ...g: string[]) => string][] = [
@@ -129,10 +132,10 @@ const banco = (t: string) => t.replace(BANCO, (m, a: string, medio: string, d: s
 
 /* Códigos de verificación lejos de la palabra, antes de ella o partidos («482 913», «482913 es mi código»). Seis u ocho cifras se tapan hasta a 120 letras
    de la palabra; cuatro, cinco o siete, solo si la frase las une. Código postal, de área, de descuento, de recoger… no son de verificación. */
-const CODIGO = /(?<![\p{L}\d])(?:c[oó]digos?|codes?|pin|otp|token|verificaci[oó]n|verification|2fa|passcode)(?![\p{L}\d])/giu;
+const CODIGO = /(?<![\p{L}\d])(?:c[oó]digos?|c[oó]d|codes?|pin|nip|otp|token|clave|verificaci[oó]n|verification|2fa|passcode)(?![\p{L}\d])/giu;
 const NO_ANTES = /(?:zip|postal|area|country|promo|promotion|discount|coupon|gift|referral|dress|product|item|order|pickup|delivery|error|qr|bar|building|part|colou?r|paint|gate|door|garage)\s{1,3}$/i;
-const NO_DESPUES = /^\s{1,3}(?:(?:de|del|para)\s{1,3})?(?:(?:el|la|mi|su|tu)\s{1,3})?(?:postal|[aá]rea|descuento|promo\p{L}*|cup[oó]n|producto|barras?|qr|vestimenta|recogida|recoger|entrega|pedido|reserva|boleto|pa[ií]s|error|regalo|referido|invitaci[oó]n|colou?r|pintura|art[ií]culo|pieza|parte|puerta|port[oó]n|edificio|garaje|reja)(?![\p{L}])/iu;
-const CANDIDATO = /(?<![\p{L}\d$#/+]|\d[.,:\-]|\$\s)(?:G-)?(?:\d{3}[\s-]\d{3}|\d{4}[\s-]\d{4}|\d{2}[\s-]\d{2}[\s-]\d{2}|\d(?:[\s-]\d){3,7}|\d{4,8})(?![\p{L}\d%]|[.,:/]\d)/gu;
+const NO_DESPUES = /^[^\S\n]{1,3}(?:(?:de|del|para)\s{1,3})?(?:(?:el|la|mi|su|tu)\s{1,3})?(?:postal|[aá]rea|descuento|promo\p{L}*|cup[oó]n|producto|barras?|qr|vestimenta|recogida|recoger|entrega|pedido|reserva|boleto|pa[ií]s|error|regalo|referido|invitaci[oó]n|colou?r|pintura|art[ií]culo|pieza|parte|puerta|port[oó]n|edificio|garaje|reja)(?![\p{L}])/iu;
+const CANDIDATO = /(?<![\p{L}\d$#/+]|\d[.,:\-]|\$\s)(?:G-)?(?:\d{3}[\s.-]\d{3}|\d{4}[\s-]\d{4}|\d{2}[\s-]\d{2}[\s-]\d{2}|\d(?:[\s-]\d){3,7}|\d{4,8})(?![\p{L}\d%]|[.,:/]\d)/gu;
 const UNE = /(?:^|[^\p{L}])(?:es|is|era|was|fue|lleg[oó]|sent|sends?|mand\p{L}*|recib\p{L}*|got|get|dice|says|dieron|gave|puse|pongo|entered|n[uú]mero|number)(?![\p{L}])|[:=]\s*$/iu;
 const JUNTO = /(?:^|[^\p{L}])(?:es|is|era|was|fue)(?:\s+(?:el|la|the))?\W{0,3}$|[:=]\s*$/iu;
 function codigos(t: string): string {
@@ -144,7 +147,11 @@ function codigos(t: string): string {
   const fonos = [...t.matchAll(FONO)].map((x) => [x.index!, x.index! + x[0].length] as const);
   return t.replace(CANDIDATO, (m, i: number) => {
     const f = i + m.length, n = cifras(m).length;
-    if (fonos.some(([a, b]) => i < b && f > a) || DICHO.test(antes(t, i, 40)) || MONEDA.test(t.slice(f, f + 12))) return m;
+    const va = antes(t, i, 40), fono = fonos.some(([a, b]) => i < b && f > a);
+    // «… es mi código»: lo dice la frase, vaya lo que vaya delante.
+    const q = fono ? null : /^\s(?:es|is)\s(?:el|mi|the|my|your)\s([^\d\n]{0,30}?)(?:c[oó]digo|code|pin|otp)(?!\p{L})/iu.exec(t.slice(f, f + 60));
+    if (q && !NO_ANTES.test(q[1]!) && !NO_DESPUES.test(t.slice(f + q[0].length, f + q[0].length + 40))) return TAPADO;
+    if (fono || (n === 6 || DICE_CODIGO.test(va) ? DICHO_NUM : DICHO).test(va) || MONEDA.test(t.slice(f, f + 12))) return m;
     for (const [a, b] of ks) {
       const lejos = i >= b ? i - b : a - f;
       if (lejos < 0 || lejos > 120) continue;
@@ -188,11 +195,11 @@ function enPalabras(t: string): string {
   const dato = (m: string, i: number) => {
     if (!/\p{L}{2}/u.test(m)) return false;
     const n = enCifras(m), a = antes(t, i, 60), d = t.slice(i + m.length, i + m.length + 40);
-    if (DICHO.test(a)) return false;
+    if ((DICE_CODIGO.test(a) ? DICHO_NUM : DICHO).test(a)) return false;
     const hay = (p: string) => re(p, "iu").test(a) || re(String.raw`^[^\p{L}\d]{0,3}(?:es|son|is|are)\s[^\d\n]{0,20}?(?:${p})`, "iu").test(d);
-    return (n.length === 9 && hay(`${SOCIAL}|(?<![\\p{L}])social(?![\\p{L}])|${ALIEN}|routing|ruta|aba`)) || (n.length === 4 && hay(SOCIAL) && /[uú]ltim|last|termina|acaba|ends/iu.test(a + d))
-      || (n.length >= 3 && n.length <= 4 && re(CVV, "iu").test(a)) || (n.length >= 13 && n.length <= 19 && (luhn(n) || hay("tarjeta|card|visa|mastercard|cuenta|account")))
-      || (n.length >= 4 && n.length <= 8 && hay(String.raw`(?<![\p{L}])(?:c[oó]digo|code|pin|nip|otp|passcode|clave)(?![\p{L}])`) && !NO_ANTES.test(a) && !NO_DESPUES.test(a.replace(/^.*(?:c[oó]digo|code|pin|nip|otp|passcode|clave)/isu, "")));
+    return (n.length === 9 && hay(`${SOCIAL}|(?<![\\p{L}])social(?![\\p{L}])|${ALIEN}|routing|ruta|aba`)) || (n.length >= 5 && n.length <= 9 && hay(`${SOCIAL}|(?<![\\p{L}])social(?![\\p{L}])`)) || (n.length === 4 && hay(SOCIAL) && /[uú]ltim|last|termina|acaba|ends/iu.test(a + d))
+      || (n.length >= 3 && n.length <= 4 && re(CVV, "iu").test(a)) || (n.length >= 13 && n.length <= 19 && (luhn(n) || hay("tarjeta|card|visa|mastercard|cuenta|account"))) // GUARDIAN-OK: tapar() quita ese dato antes de guardar; nunca lo lee ni lo guarda
+      || (n.length >= 4 && n.length <= 8 && hay(String.raw`(?<![\p{L}])(?:c[oó]digo|c[oó]d|code|pin|nip|otp|token|passcode|clave|verificaci[oó]n|verification)(?![\p{L}])`) && !NO_ANTES.test(a) && !NO_DESPUES.test(a.replace(/^.*(?:c[oó]digo|code|pin|nip|otp|passcode|clave)/isu, "")));
   };
   // Si detrás o delante sigue otro número («… uno tres, 18201»), se prueba el tramo más corto.
   return t.replace(TRAMO, (m, i: number) => {
@@ -211,24 +218,27 @@ const CON_CIFRA = String.raw`(?=[^\s]*\d)`;
 const OTRAS: [RegExp, (m: string, ...g: string[]) => string][] = [
   // Seguro social: nueve cifras con lo que sea en medio, junto a «social»; «(123) 45-6789»; una letra que parece cifra; las últimas cuatro
   [re(String.raw`((?:${SOCIAL}|social|\bein)${ENLACE})(\d(?:[^\p{L}\d]{0,3}\d){8})(?!\d)`, "giu"), (_m, a: string) => a + TAPADO],
+  [/((?<!\p{L})(?:mi|su|tu|el|my)\s+seguro[^\p{L}\d]{0,3}(?:(?:es|son|el|n[uú]mero)[^\p{L}\d]{1,3}){0,3})\d(?:[^\p{L}\d]{0,3}\d){8}(?!\d)/giu, (_m, a: string) => a + TAPADO],
+  [/((?<!\p{L})(?:pin|nip|clave|contrase[ñn]a)\s+(?:de\s+(?:la|mi|su)|del)\s+(?:tarjeta|cuenta|banco|cajero)[^\p{L}\d]{1,3}(?:es[^\p{L}\d]{1,3})?)\d{4,8}(?![\p{L}\d])/giu, (_m, a: string) => a + TAPADO],
   [re(String.raw`\(\d{3}\)${S}{0,2}\d{2}${S}{1,2}\d{4}(?!\d)`, "g"), () => TAPADO],
   [/(?<![\p{L}\d])(?=(?:[^\s]*\d){7})[\dlIO]{3}[- .][\dlIO]{2}[- .][\dlIO]{4}(?![\p{L}\d])/gu, () => TAPADO],
   [/((?:[uú]ltim[oa]s|last)[^\d\n]{0,12}(?:4|cuatro|four)?[^\d\n]{0,20}(?:seguro|social|ssn|itin)[^\d\n]{0,12})\d{4}(?!\d)/giu, (_m, a: string) => a + TAPADO],
   [/((?:[uú]ltim[oa]s|last|termina|acaba|ends)[^\d\n]{0,12}(?:4(?!\d))?[^\d\n]{0,12})\d{4}(?=[^\p{L}\d]{1,3}(?:(?:de|del|of|mi|my|es|is|el|the)\s){0,3}(?:seguro\s+)?(?:social|ssn|itin)(?!\p{L}))/giu, (_m, a: string) => a + TAPADO],
+  [/((?:social|ssn|itin)[^\p{L}\d\n[]{1,3})(?!(?:19|20)\d{2}(?!\d))\d{4}(?!\d|[ .,-]{1,2}\d)/giu, (_m, a: string) => a + TAPADO],
   [/((?:social|ssn|itin)(?!\p{L})[^\d\n]{0,12}(?:[uú]ltim[oa]s|last)\s{1,2}4[^\d\n]{1,8})\d{4}(?!\d)/giu, (_m, a: string) => a + TAPADO],
   // Códigos que llegaron por mensaje sin decir «código», y los de letras y números revueltos
   [/((?<!\p{L})(?:me\s+(?:lleg[oó]|mandaron|enviaron|mand[oó])|recib[ií]|(?:texted|sent)\s+me|got\s+a\s+(?:text|message))(?!\p{L})(?:[^\p{L}\d\n]{1,3}(?:el|un|una|este|n[uú]mero|mensaje|texto|sms|que|dice|dec[ií]a|con|es|is|the|a|that|says|said|number|it|and)){1,6}[^\p{L}\d\n$]{1,3})(?:\d{6}|\d{3}[ -]\d{3})(?![\p{L}\d%]|[ .,\-]\d|\s+(?:pesos|d[oó]lares|dollars|personas|people|clientes))/giu, (_m, a: string) => a + TAPADO],
   [/((?<!\p{L})(?:use|usa|enter|ingresa|escribe|type)\s+)\d{4,8}(?=\s+(?:to|para)\s+(?:log|sign|entrar|verif|acceder|iniciar|continue))/giu, (_m, a: string) => a + TAPADO],
-  [/((?<!\p{L})(?:c[oó]d\.?|c[oó]digo|code|pin|nip|otp)\s{0,2}(?:es|is|:|=|#)?\s{0,3})(?:(?=[A-Z\d]{5,8}(?![\p{L}\d]))(?:[A-Z]+\d+[A-Z]+|\d+[A-Z]+\d+)[A-Z\d]*)(?![\p{L}\d])/gu, (_m, a: string) => a + TAPADO],
-  [/((?<!\p{L})(?:c[oó]digo|code|c[oó]d\.?|nip)\s{0,2}(?:es|is|:|=|#)?\s{0,3})(?:\d{3}\.\d{3}|\d{4}-\d{2})(?![\p{L}\d]|[.,]\d)/giu, (_m, a: string) => a + TAPADO],
-  [/((?<!\p{L})(?:nip|clave|c[oó]d)\.?\s{0,2}(?:es|is|:|=|#)?\s{0,3})\d{4,8}(?![\p{L}\d])/giu, (_m, a: string) => a + TAPADO],
+  [/((?<!\p{L})(?:c[oó]d\.?|c[oó]digo|code|pin|nip|otp)\s{0,2}(?:(?:es|is)\s{0,2}:?|[:=#])?\s{0,3})(?:(?=[A-Z\d]{5,8}(?![\p{L}\d]))(?:[A-Z]+\d+[A-Z]+|\d+[A-Z]+\d+)[A-Z\d]*)(?![\p{L}\d])/gu, (_m, a: string) => a + TAPADO],
+  [/((?<!\p{L})(?:c[oó]digo|code|c[oó]d\.?|nip)\s{0,2}(?:(?:es|is)\s{0,2}:?|[:=#])?\s{0,3})(?:\d{3}\.\d{3}|\d{4}-\d{2})(?![\p{L}\d]|[.,]\d)/giu, (_m, a: string) => a + TAPADO],
+  [/((?<!\p{L})(?:nip|clave|c[oó]d)\.?\s{0,2}(?:(?:es|is)\s{0,2}:?|[:=#])?\s{0,3})\d{4,8}(?![\p{L}\d])/giu, (_m, a: string) => a + TAPADO],
   [/(?<![\d.,$])\d{3}\.\d{3}(\s{1,3}(?:es|is)\s+(?:el|mi|the|my)\s+(?:c[oó]digo|code)(?!\p{L}))/giu, (_m, b: string) => TAPADO + b],
   // Contraseñas: entre comillas, enteras; «…: tres palabras»; la de varias palabras con números; con apodo o flecha; dos seguidas; «X como contraseña»
   [re(String.raw`((?<!\p{L})(?:${APODO})(?!\p{L})[^\n"“'«]{0,30}?(?:es|is|era|was|:|=)\s{0,3})(["“'«])[^"”'»\n]{3,60}["”'»]`, "giu"), (_m, a: string) => a + TAPADO],
   [/((?<!\p{L})(?:passphrase|frase\s+(?:secreta|de\s+paso))\s{0,2}(?:es|is|:|=)\s{0,3})[^\n.,;]{3,80}/giu, (_m, a: string) => a + TAPADO],
   [re(String.raw`((?<!\p{L})(?:contrase[ñn]a|password|clave)\s{1,3}(?:es|is|era|was)\s{1,3})(?:mi|my|el|la|the|un|una|a)(?:\s\p{L}{2,20}){1,4}\s?\d{1,8}(?![\p{L}\d])`, "giu"), (_m, a: string) => a + TAPADO],
-  [re(String.raw`((?<!\p{L})contrase[ñn]as?\s{0,2}(?:son|es|:)\s{0,3})${CON_CIFRA}[^\s,]{3,40}(\s{0,2}(?:y|,|o)\s{0,2})${CON_CIFRA}[^\s,]{3,40}`, "giu"), (_m, a: string, y: string) => a + TAPADO + y + TAPADO],
-  [re(String.raw`((?<!\p{L})(?:${APODO})(?!\p{L})(?:['’]s)?\s{0,3}(?:(?:es|is|era|was)\s|:|=|→|->|-)?\s{0,3})(?!\[)${CON_CIFRA}(?=[^\s]*\p{L})[^\s,;]{4,80}`, "giu"), (_m, a: string) => a + TAPADO],
+  [re(String.raw`((?<!\p{L})contrase[ñn]as?\s{0,2}(?:son|es|:)\s{0,3})${CON_CIFRA}[^\s,]{3,40}(\s{1,2}(?:y|o)\s{1,2}|\s{0,2},\s{0,2})${CON_CIFRA}[^\s,]{3,40}`, "giu"), (_m, a: string, y: string) => a + TAPADO + y + TAPADO],
+  [re(String.raw`((?<!\p{L})(?:${APODO})(?!\p{L})(?:['’]s)?\s{0,3}(?:(?:es|is|era|was)(?:\s{0,2}[:=]|\s)|:|=|→|->|-)?\s{0,3})(?!\[)${CON_CIFRA}(?=[^\s]*\p{L})[^\s,;]{4,80}`, "giu"), (_m, a: string) => a + TAPADO],
   [re(String.raw`(?<!\S)(?=[^\s]*\d)(?=[^\s]*\p{L})[^\s\[\]]{5,40}(\s{1,3}(?:(?:como|as)\s{1,3}(?:(?:mi|la|my|the)\s{1,3})?)?(?:contrase[ñn]a|password)(?!\p{L}))`, "giu"), (_m, b: string) => TAPADO + b],
   // Código de la tarjeta
   [/((?<!\p{L})(?:ccv|cid)\s{0,2}(?:es|is|:|#)?\s{0,3}|c[oó]digo\s+de\s+(?:la|mi)\s+tarjeta[^\d\n]{0,12}|exp\.?\s{0,2}\d{1,2}\/\d{2,4}[\s,]{1,3}\p{L}{2,9}\.?\s{1,3})\d{3,4}(?!\d)/giu, (_m, a: string) => a + TAPADO],
@@ -237,6 +247,7 @@ const OTRAS: [RegExp, (m: string, ...g: string[]) => string][] = [
   [/((?<!\p{L})(?:cta|acct|a\/c)\.?(?:\s{0,2}(?:no\.?|n[uú]m\.?|#|:|es|is))?\s{0,3})\d(?:[ -]?\d){5,16}(?!\d)/giu, (_m, a: string) => a + TAPADO],
   [/(?<![\p{L}\d])[A-Z]{2}\d{2}(?:\s?[A-Z\d]{4}){3,7}(?:\s?[A-Z\d]{1,3})?(?![\p{L}\d])/gu, (m) => (m.replace(/\D/g, "").length >= 12 ? TAPADO : m)],
   [/((?<!\p{L})clabe(?!\p{L})[^\d\n]{0,20})\d(?:[ -]?\d){17}(?!\d)/giu, (_m, a: string) => a + TAPADO],
+  [/((?<!\p{L})(?:routing|ruta|aba|rtn)(?!\p{L})[^\d\n[]{0,30})\d{3}[ -]?\d{3}[ -]?\d{3}(?![\d]|[ -]\d)/giu, (_m, a: string) => a + TAPADO],
   // Documentos de identidad de una persona (la licencia de un negocio no)
   [re(String.raw`((?:licencia\s+de\s+(?:conducir|manejar)|driver['’]?s?\s+licen[sc]e|pasaporte|passport|matr[ií]cula\s+consular)(?!\p{L})${ENLACE})[A-Z]{0,2}\d(?:[ -]?\d){5,11}(?!\d)`, "giu"), (_m, a: string) => a + TAPADO],
 ];
@@ -254,7 +265,7 @@ export function tapar(texto: string, o: { suelto?: boolean } = {}): { texto: str
   for (const [r, f] of FORMAS) t = t.replace(r, f);
   for (const [re, f] of REGLAS) t = t.replace(re, f as (m: string, ...g: string[]) => string);
   t = nueve(codigos(banco(t)));
-  if (o.suelto !== false) t = t.replace(/^([\s"'«“(]*)\d{3}[\s-]?\d{3}([\s"'»”).!?]*)$/, (_m, a: string, b: string) => `${a}${TAPADO}${b}`);
+  if (o.suelto !== false) t = t.replace(/^([^\p{L}\d$€#]*)\d{3}[\s-]?\d{3}([^\p{L}\d$€#%]*)$/u, (_m, a: string, b: string) => `${a}${TAPADO}${b}`);
   return { texto: t, tapado: t !== base };
 }
 
