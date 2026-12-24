@@ -8,7 +8,7 @@ escritorio. Acceso: «Tu página». Versión: 23 dic 2026. Audiencia: negocio. T
   5★) y cuántas son verificadas por pedido o reserva.
 - **Filtros:** Todas, Sin responder, 5★, ≤ 2★. Cada fila: estrellas, quién, el texto, el dato del pedido y cuándo, con
   RESPONDE o RESPONDIDA (Pro).
-- **Detalle:** la reseña y tu respuesta como conversación, la visita (Delivery, Pickup, Reservó mesa, Visitante) y el dato
+- **Detalle:** la reseña y tu respuesta como conversación, la visita (Delivery, Recoger, Reservó mesa, Visitante) y el dato
   del pedido (no se edita).
   - **Pro:** «Empieza con» (Gracias por venir · Tienes razón, lo vamos a mejorar · Te esperamos otra vez), tu respuesta (5
     a 300 letras, se ve en público) y **Publicar respuesta**. Se responde una vez.

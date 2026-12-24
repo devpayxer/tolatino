@@ -7,7 +7,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **Una línea de privacidad:** «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo». Además de eso, DoorDash recibe las indicaciones de entrega que escribas (y si es para dejar en la puerta), el número del pedido, el monto de los productos, la propina y cuántos artículos son. No se mandan los nombres de los platos.
 - **Avisos de DoorDash:** marca la casilla para aceptar recibir por mensaje de texto los avisos de DoorDash y de quien lleve tu pedido. Sin marcarla no se envía el pedido.
 - **El cargo de servicio y el precio final.** El total que ves antes de pagar ya incluye el cargo de servicio de To'Latino (ver «Cargo de servicio y pedido pequeño»); no cambia porque lo lleve el equipo o DoorDash. Si entre tanto cambia un precio, el envío o la propina, no se envía ni se retiene nada: sale «**El precio cambió: ahora son $X**», ves el total nuevo y decides.
-- **Si DoorDash no lleva algo de tu pedido** (por ejemplo, alcohol), y el negocio solo entrega con DoorDash, el pago dice «**Este pedido lleva … : solo para recoger**» y el botón **Cambiar a pickup**. Si el negocio tiene su propio equipo, el pedido sale con el envío del negocio y no ves ningún aviso.
+- **Si DoorDash no lleva algo de tu pedido** (por ejemplo, alcohol), y el negocio solo entrega con DoorDash, el pago dice «**Este pedido lleva … : solo para recoger**» y el botón **Cambiar a recoger**. Si el negocio tiene su propio equipo, el pedido sale con el envío del negocio y no ves ningún aviso.
 - **La propina se elige antes de pagar** y va completa («100 % para quien te lo lleva»). Después de la entrega no se puede dar propina en un pedido con DoorDash.
 - **En tu pedido:** «Lo lleva DoorDash», con el nombre corto del repartidor, la hora estimada, los pasos con su hora y **«Seguir en el mapa»**, que abre la página de DoorDash fuera de la app. Al entregarse, si DoorDash manda una foto de la entrega, la ves aquí durante 7 días (la guarda DoorDash, no To'Latino).
 - **No compartimos el teléfono del repartidor.** Si necesitas algo, escribe al negocio desde tu pedido.
@@ -23,13 +23,13 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 | DoorDash no pudo entregarlo | Dice «DoorDash no pudo entregarlo». To'Latino lo revisa; si el problema no fue tuyo, te devolvemos lo que corresponda. Mientras, puedes escribir al negocio. |
 | No marcas los avisos de DoorDash | El pedido no se envía y la pantalla te dice por qué. |
 | El precio cambió mientras pedías | No se envía ni se retiene nada; ves el total nuevo y lo confirmas con otro toque. Si tu banco ya había apartado el monto viejo, se suelta solo. |
-| DoorDash no lleva algo de tu pedido y el negocio solo entrega con DoorDash | El pago dice «solo para recoger» y te deja cambiar a pickup. |
+| DoorDash no lleva algo de tu pedido y el negocio solo entrega con DoorDash | El pago dice «solo para recoger» y te deja cambiar a recoger. |
 | El negocio cancela tu pedido ya aceptado | Ves el motivo y recibes todo de vuelta en una sola devolución. |
 
 ## Preguntas frecuentes
 - **¿Por qué no veo el teléfono del repartidor?** Porque el contacto es por el enlace de DoorDash; así no se comparte tu número ni el suyo.
 - **¿Puedo dejar propina al terminar?** No en un pedido que lleva DoorDash: DoorDash no deja cambiarla después de recoger. Se elige antes de pagar.
-- **¿Por qué me dice «solo para recoger»?** Porque algo de tu pedido no lo lleva DoorDash y ese negocio no tiene repartidores propios. Cambia a **pickup** o quita el producto.
+- **¿Por qué me dice «solo para recoger»?** Porque algo de tu pedido no lo lleva DoorDash y ese negocio no tiene repartidores propios. Cambia a **recoger** o quita el producto.
 - **¿Quién recibe mis datos?** DoorDash recibe tu nombre de pila, tu teléfono, tu dirección y las indicaciones de entrega que escribas (y si es para dejar en la puerta), además del número del pedido, el monto de los productos, la propina y cuántos artículos son (sin sus nombres), solo para esa entrega y no los usa para publicidad. Lo explica la Privacidad.
 
 ## English

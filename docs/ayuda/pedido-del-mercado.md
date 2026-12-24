@@ -12,11 +12,11 @@ Audiencia: vecino. Tema: pedidos._
      correos ni enlaces.
    - El mismo producto con otro corte u otra nota es **otra línea**. En **Tu pedido** puedes **Editar** o **Quitar** cada una.
    - Si el mercado cambió una opción o su precio antes de que envíes, te pide **elegirla otra vez**: nunca se cambia sola.
-2. **Tu pedido:** cómo lo recibes (pickup gratis o envío con su costo y mínimo), **si algo no hay** (Llámame · Uno parecido, con
+2. **Tu pedido:** cómo lo recibes (recoger gratis o envío con su costo y mínimo), **si algo no hay** (Llámame · Uno parecido, con
    mi OK · No sustituir) y una nota.
-3. **Cuándo:** hoy o mañana. Pickup cada 30 min (desde 45 min después); envío en franjas de 1 hora. Las horas llenas no salen.
+3. **Cuándo:** hoy o mañana. Recoger cada 30 min (desde 45 min después); envío en franjas de 1 hora. Las horas llenas no salen.
 4. **Revisa y envía:** con tarjeta **se retiene** el estimado + **10 % de lo que va por peso** + el envío. **No se cobra todavía.**
-   Si pagas con **EBT o efectivo**, elige **pagar en el mercado** (solo pickup): en la app no se retiene nada.
+   Si pagas con **EBT o efectivo**, elige **pagar en el mercado** (solo recoger): en la app no se retiene nada.
 
 ## Después de enviar
 - **Si el mercado no lo acepta en 10 minutos**, se cancela y **se libera todo**. Puedes cancelarlo gratis mientras no lo acepten.

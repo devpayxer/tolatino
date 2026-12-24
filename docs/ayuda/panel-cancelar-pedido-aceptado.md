@@ -1,6 +1,6 @@
 # Panel: Cancelar un pedido ya aceptado · Dashboard: Cancel an accepted order
 
-_Pantallas: `/panel/{negocio}/hoy?det=ped:{número}` (detalle del pedido) › **Cancelar pedido**. Teléfono y escritorio. Comida (pickup y delivery) y
+_Pantallas: `/panel/{negocio}/hoy?det=ped:{número}` (detalle del pedido) › **Cancelar pedido**. Teléfono y escritorio. Comida (para recoger y delivery) y
 pedidos del mercado (`?det=merc:{M-…}`). Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
