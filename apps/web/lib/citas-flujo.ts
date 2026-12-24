@@ -359,7 +359,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (o.status !== "pending" && !alt) return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
       if (ok && (await cierraA(c, o, o.ymd, hm2m(o.hm)))) return { ok: false, msg: YA_CIERRA.negocio }; // CIT-3 · cerró ese día después de que se la pidieran
       if (alt) await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);
-      await c.query(`update operations set status = $2, status_detail = null, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
+      await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, status_detail = null, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
       await ev(c, o.id, ok ? "accepted" : "declined", "member", actorId);
       if (!ok) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No puede tomar la cita (el negocio)", en: "Cannot take the booking (the business)" }, por: "business", actorId: null });
       despues = ok

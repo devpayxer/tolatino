@@ -4,7 +4,7 @@
 --   · «La atiendo igual» vive en details.igual ({ymd, m, causa}): no hace falta columna.
 --   · Avisos: al cliente, que su solicitud tiene más tiempo, o que su reserva sigue en pie si el negocio la atiende igual; al negocio, que To'Latino lo cerró por unos días y tiene reservas dentro. El de Doctores es neutro.
 --
--- compatible: la misma función con un dato más en details, un índice y filas nuevas de avisos; la app anterior no los lee. Vuelta atrás: la función de 0597. Repetible.
+-- compatible: la misma función con un dato más en details y filas nuevas de avisos; la app anterior no los lee. Vuelta atrás: la función de 0597. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -35,9 +35,6 @@ begin
   select count(*)::int into v_n from u;
   return v_n;
 end $$;
-
--- Lo que mira cada minuto el barrido: casi siempre vacío.
-create index if not exists operations_plazo_dicho_idx on operations (respond_by) where kind = 'appointment' and status = 'pending' and details ? 'plazoAntes';
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, title, body) values
   ('cita_plazo', 'tx', 'cit', true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Tu solicitud tiene más tiempo","en":"Your request has more time"}',
