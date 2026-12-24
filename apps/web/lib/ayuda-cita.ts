@@ -230,8 +230,8 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   let pausado: string | null = null, hnum = "", revisa = false, alEquipo = directo(reason, rubro);
   const r = await tx(async (c): Promise<ResC> => {
     await ponerAcceso(c, { usuario: userId });
-    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null; aus: boolean }>(
-      `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle, ${NO_ENTRO} as aus,
+    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null; aus: boolean; plazo: boolean }>(
+      `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle, ${NO_ENTRO} as aus, ${NO_ENTRO} and (o.details #>> '{ausencia,hasta}')::timestamptz > now() as plazo,
               exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and o.kind in ('trip', 'tickets'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -253,7 +253,8 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     // 9t · el tope sale de Configuración (ayuda_tope_dia, 0182), leído en la misma consulta que cuenta.
     const { n, tope } = (await c.query<{ n: number; tope: number }>(`select count(*)::int as n, ${cfgSql("ayuda_tope_dia")} as tope from help_requests where user_id = $1 and created_at > now() - interval '1 day'`, [userId])).rows[0]!;
     // Un reporte de seguridad («Manejo inseguro») nunca se frena por el límite del día.
-    if (n >= tope && !directo(reason, rubro)) return no("Abriste muchas solicitudes hoy. Prueba mañana.", "You opened many requests today. Try tomorrow.");
+    // 24 dic · Ni contestar a «No pude entrar» dentro de su plazo: es una sola por cita, y sin ella el depósito se queda con el negocio.
+    if (n >= tope && !directo(reason, rubro) && !o.plazo) return no("Abriste muchas solicitudes hoy. Prueba mañana.", "You opened many requests today. Try tomorrow.");
     // «No me atendieron» pide lo pagado, entero: no lleva monto. Lo demás, lo que eligió.
     const noAt = reason === "noatendio", pide = noAt ? (o.dep ? "devolver" : "avisar") : Q2W[q], monto = noAt ? null : cents;
     const h = (await c.query<{ id: string; number: string; revisa?: boolean }>(

@@ -34,8 +34,10 @@ export async function anotarAusencia(c: Q, opId: string, actorId: string, x: Aus
   if (falta) return { ok: false, msg: falta };
   const limpia = notaLinea(nota, 200);
   if (!limpia.ok) return limpia;
+  await c.query(`select 1 from media where id = $1::uuid for update`, [foto]); // primero la fila y después, en otra consulta, dónde está puesta: dos citas a la vez no toman la misma
   const m = await c.query(`select 1 from media m where m.id = $1::uuid and m.uploaded_by = $2::uuid and m.private and m.owner_kind = 'user' and m.status = 'visible' and m.created_at > now() - interval '1 day'
-      and not exists (select 1 from operations o where o.kind = 'appointment' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text) and not exists (select 1 from request_targets t where t.reply_photo = m.id) for update of m`, [foto, actorId]);
+      and not exists (select 1 from operations o where o.kind = 'appointment' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text) and not exists (select 1 from request_targets t where t.reply_photo = m.id)
+      and not exists (select 1 from rentals r where r.damage_photo = m.id) and not foto_de_un_puesto(m.id)`, [foto, actorId]);
   if (!m.rowCount) return no("Esa foto ya no está o es de otra cosa. Toma una del lugar.", "That photo is gone or belongs to something else. Take one of the place.");
   const hasta = await esperaDeRespuesta(c, { opId, clave: "ausencia", horas: "cita_ausencia_h", datos: { motivo, nota, foto, por: actorId } });
   return hasta ? { ok: true, motivo: MOTIVOS_ENTRAR[motivo!], nota, hasta } : no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");

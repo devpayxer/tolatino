@@ -251,10 +251,12 @@ export const DECIDE_EQUIPO = `(exists (select 1 from estimate_lines l where l.op
 /* Lo que se DICE en la pregunta: si nadie contesta, la revisa el equipo. Es lo de arriba, lo que ya tiene el equipo, y la rebaja acordada si el cliente no dijo que sí (si lo dijo, se cierra con ella). */
 export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is not null
           or (o.details #>> '{sm,si}' is null and exists (select 1 from help_requests h where h.operation_id = o.id and h.agreed_state = 'agreed')))`;
-/* El equipo la tiene: desde cuándo (eq) y en qué paso estaba (ep). Si después alguien la movió de paso, ya contestó: deja de tenerla. El carro que está en el taller entra solo si su taller lo pidió (pide: estimado-silencio › pedirPararAlEquipo). */
+/* El equipo la tiene: desde cuándo (eq) y en qué paso estaba (ep). Si después alguien la movió de paso, ya contestó: deja de tenerla. El carro que está en el taller entra solo si su taller lo pidió (pide: estimado-silencio › pedirPararAlEquipo).
+   Con `pide`, pasar de «Algo más» al trabajo o al revés no la suelta: solo la suelta terminarlo (citas-flujo › listo) o que el equipo decida. */
 export const EQ_NUEVO = `jsonb_build_object('eq', now(), 'ep', coalesce(o.status_detail, ''))`;
 export const LA_TIENE_EL_EQUIPO = `(o.details #>> '{sm,eq}' is not null and case when coalesce(o.status_detail, '') in ('', 'road') then coalesce(o.details #>> '{sm,ep}', '') in ('', 'road')
-          else (${DOM_SQL} or o.details #>> '{sm,pide}' is not null) and o.status_detail in ('in', 'est', 'work', 'xtra') and o.status_detail = o.details #>> '{sm,ep}' end)`;
+          else (${DOM_SQL} or o.details #>> '{sm,pide}' is not null) and o.status_detail in ('in', 'est', 'work', 'xtra')
+            and (o.status_detail = o.details #>> '{sm,ep}' or (o.details #>> '{sm,pide}' is not null and o.status_detail in ('work', 'xtra') and o.details #>> '{sm,ep}' in ('work', 'xtra'))) end)`;
 /* El equipo ya dio por resuelta su alerta (después de tenerla): la cita se cierra sin mover dinero. */
 const EQUIPO_RESOLVIO = `exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id
           and (select n.action in ('resuelta', 'resuelta_a_mano') and n.at >= (o.details #>> '{sm,eq}')::timestamptz from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1))`;
@@ -288,7 +290,7 @@ export async function negocioDiceQueNo(c: Q, opId: string): Promise<boolean> {
 }
 
 const VENCIO_SIN_MARCAR = `(o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))`;
-const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and o.scheduled_at < now()
+const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and (o.scheduled_at < now() or o.details #>> '{sm,pide}' is not null)
         and ((o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud') and ${VENCIO_SIN_MARCAR} and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held'))
           or (${LA_TIENE_EL_EQUIPO} and ${EQUIPO_RESOLVIO})
           or (coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null
@@ -300,7 +302,7 @@ async function cerrarSinMarcar(a: Avisos, numero: string | null) {
   for (let k = 0; k < 20; k++) {
     const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; cobra: boolean }>(
       `select o.id::text, o.number, o.business_id as biz, coalesce(o.status_detail = 'live', false) or (o.details #>> '{sm,si}' is not null and o.details #>> '{sm,eq}' is null and not ${RECLAMO_CONTESTADO} and not ${DECIDE_EQUIPO}) as cobra from operations o join cities c on c.id = o.city_id
-        where ${SIN_MARCAR} and ($1::text is null or o.number = $1) and ($1::text is not null or o.scheduled_at > now() - interval '60 days') and not (o.id = any($2::bigint[]))
+        where ${SIN_MARCAR} and ($1::text is null or o.number = $1) and ($1::text is not null or o.scheduled_at > now() - interval '60 days' or o.details #>> '{sm,pide}' is not null) and not (o.id = any($2::bigint[]))
         order by o.scheduled_at limit 50`, [numero, vistas]))).rows;
     for (const x of L) {
       vistas.push(x.id);

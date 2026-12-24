@@ -1,7 +1,7 @@
 // Prueba al revés del guardián estimadoSinRespuesta (dinero, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'estimadoSinRespuesta', L = 'apps/web/lib/', X = L + 'estimado-silencio.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', B = L + 'barrido.ts', A = 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx';
+const R = ENT.RAIZ, G = 'estimadoSinRespuesta', L = 'apps/web/lib/', X = L + 'estimado-silencio.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', B = L + 'barrido.ts', F = L + 'citas-flujo.ts', C = L + 'cita-silencio.ts', A = 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx';
 let bien = 0, total = 0;
 const casos = [
   [X, "<= now() and ${LE_QUEDO} and ${DE_DIA}", "<= now() and ${DE_DIA}", "sin la marca del recordatorio"],
@@ -20,6 +20,14 @@ const casos = [
   [X, "cfgSql(\"est_aviso1_h\")", "\"4\"", "est_aviso1_h sale de Configuración"],
   [B, "barrerEstimadosSinRespuesta(citas.AVISOS)", "nada()", "el barrido llama"],
   [S, "(!o.aprobado && (o.detail === \"est\"", "((o.detail === \"est\"", "el negocio no cancela solo"],
+  [S, "o.details #>> '{sm,pide}' is not null and o.status_detail in ('work', 'xtra')", "false and o.status_detail in ('work', 'xtra')", "la conserva el equipo"],
+  [E, "    if (si && pidioParar(o)) return EN_REVISION;", "", "el «sí» del cliente no retiene"],
+  [E, "    if (pidioParar(o)) return EN_REVISION;\n", "", "no se pregunta por algo más"],
+  [X, "    if (pidioParar(o)) return EN_REVISION;\n", "", "no se retira lo mandado"],
+  [F, " #- '{sm,pide}'", "", "terminarlo suelta"],
+  [C, ":${x.eq}`", "`", "la llave de esa vez"],
+  [A, "{c.parar ? <div", "{false ? <div", "no tiene botones"],
+  [X, "?.v !== false) return null;", "?.v === null) return null;", "con la cita ya bloqueada"],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

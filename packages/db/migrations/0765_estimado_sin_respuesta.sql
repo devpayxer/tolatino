@@ -1,7 +1,7 @@
 -- 0765 · 24 dic · El estimado o «Algo más» que el cliente no contesta (lib/estimado-silencio.ts) y la visita en la que el negocio no pudo entrar aunque el cliente avisó que no estaría
 --   (lib/no-pude-entrar.ts).
 --   · Configuración › Hogar y Auto: est_aviso1_h, est_aviso2_h, est_silencio_h y cita_ausencia_h, con sus límites.
---   · Avisos nuevos. Los de siempre (est_espera, xtra_pide) no cambian.
+--   · Avisos nuevos. Los de siempre (est_espera, xtra_pide) no cambian; xtra_espera es el primer recordatorio de «Algo más».
 --
 -- compatible: solo añade llaves y plantillas; la app anterior no las lee. Vuelta atrás: todo puede quedarse. Repetible.
 begin;
@@ -22,6 +22,8 @@ on conflict (key) do nothing;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, title, body) values
   ('est_espera2', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Contesta {limite}","en":"Answer {limite}"}',
     '{"es":"{negocio} espera tu respuesta. Si no contestas {limite}, lo tomamos como que no: no se hace ningún arreglo y pagas solo lo que ya aceptaste.","en":"{negocio} is waiting for your answer. If you do not answer {limite}, we take it as a no: no work is done and you pay only what you already accepted."}'),
+  ('xtra_espera', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Te espera tu OK","en":"Waiting for your OK"}',
+    '{"es":"{negocio} encontró algo más en la cita {num} y espera tu respuesta.","en":"{negocio} found something else on booking {num} and is waiting for your answer."}'),
   ('xtra_espera2', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Contesta {limite}","en":"Answer {limite}"}',
     '{"es":"{negocio} paró hasta que decidas. Si no contestas {limite}, lo tomamos como que no: eso no se hace ni se cobra, y siguen con lo que ya aprobaste.","en":"{negocio} stopped until you decide. If you do not answer {limite}, we take it as a no: it is not done or charged, and they go on with what you already approved."}'),
   ('biz_est_espera2', 'biz', null, false, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"El cliente todavía no contesta","en":"The customer has not answered yet"}',
@@ -37,7 +39,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('est_retiro', 'tx', null, false, 'sin_push', true, false, 'cliente', false, null, '{"es":"El negocio retiró lo que te mandó","en":"The business withdrew what it sent"}',
     '{"es":"{negocio} retiró {que}. No tienes que contestar nada.","en":"{negocio} withdrew {que}. There is nothing to answer."}'),
   ('cita_equipo_pide', 'tx', null, false, 'sin_push', true, false, 'cliente', false, null, '{"es":"To''Latino revisa tu cita","en":"To''Latino is reviewing your booking"}',
-    '{"es":"{negocio} pidió parar el trabajo. El equipo de To''Latino habla con los dos y decide; mientras tanto, el dinero no se mueve.","en":"{negocio} asked to stop the work. The To''Latino team talks to both and decides; meanwhile, the money does not move."}'),
+    '{"es":"{negocio} pidió parar el trabajo. El equipo de To''Latino habla con los dos y decide. Mientras tanto no se retiene nada nuevo en tu tarjeta.","en":"{negocio} asked to stop the work. The To''Latino team talks to both and decides. Meanwhile, nothing new is held on your card."}'),
   ('cita_noentro', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"{negocio} no pudo entrar","en":"{negocio} could not get in"}',
     '{"es":"Dice: {motivo}. En tu cita está la foto del lugar.{dinero} Si no fue así, contesta {limite}.","en":"They say: {motivo}. The photo of the place is in your booking.{dinero} If that is not right, answer {limite}."}')
 on conflict (key) do nothing;

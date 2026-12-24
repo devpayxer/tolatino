@@ -5,7 +5,7 @@ import { EQ_NUEVO, LA_TIENE_EL_EQUIPO, type Avisos } from "./citas-salidas";
 import { cfgSql } from "./config";
 import { tx, txAuditada, type AlGuardar } from "./db";
 import { usd } from "./dinero-comun";
-import { abrirEstimado, estadoEstimado, siNoCita } from "./estimados";
+import { abrirEstimado, EN_REVISION, estadoEstimado, pidioParar, siNoCita } from "./estimados";
 import { notaLinea } from "./nota-linea";
 import { LIMITE_SQL } from "./plazo-negocio";
 import { antesDe, type Limite } from "./plazo-txt";
@@ -60,7 +60,7 @@ export async function barrerEstimadosSinRespuesta(a: Avisos, numero: string | nu
       where o.kind = 'appointment' and ${de} and w.desde <= now() - make_interval(hours => ${cfgSql("est_aviso1_h")}) and ${EE("p1")} is null and u.merged_into is null and ${DE_DIA} and not ${FRENA} order by w.desde limit ${TOPE}`, [numero]))).rows;
   await B.cada(uno, (x) => x.num, async (x) => {
     const llave = `est_espera:${x.id}:${x.k}`;
-    await a.cliente(x.num, "est_espera", {}, { unaVez: llave });
+    await a.cliente(x.num, x.k.startsWith("x") ? "xtra_espera" : "est_espera", { num: x.num }, { unaVez: llave });
     avisos += await sistema(async (c) => (await c.query(`update operations o set details = jsonb_set(o.details, '{ee}', jsonb_build_object('k', $2::text, 'p1', now())) where o.id = $1::bigint and o.status_detail in ('est', 'xtra')
         and o.details #>> '{ee,k}' is distinct from $2 and exists (select 1 from notif_once n where n.key = $3)`, [x.id, x.k, `${llave}:${x.uid}`])).rowCount ?? 0);
   });
@@ -99,6 +99,8 @@ async function tomarComoNo(a: Avisos, biz: string, numero: string): Promise<bool
     const w = (await c.query<{ k: string }>(`select w.k from ${ESPERAN} join cities c on c.id = o.city_id where o.number = $1 and ${EE("p2")} is not null and (${EE("hasta")})::timestamptz <= now() and ${LE_QUEDO} and not ${FRENA} for update of o`, [numero])).rows[0];
     const o = w ? await abrirEstimado(c, biz, numero, null) : null;
     if (!w || !o || "msg" in o) return null;
+    // Otra vez, en su propia consulta y con la cita ya bloqueada: la Ayuda o la petición de parar que entró mientras se esperaba el candado no la veía la de arriba.
+    if ((await c.query<{ v: boolean }>(`select ${FRENA} as v from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.v !== false) return null;
     const extra = w.k.startsWith("x"), id = w.k.slice(1), ev = (kind: string, n: Bi) => c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, $2, 'system', $3::jsonb)`, [o.id, kind, JSON.stringify(n)]);
     if (extra) {
       const l = (await c.query<{ t: Bi }>(`update estimate_lines set decision = 'no', decided_at = now() where id = $1::bigint and is_extra and decision is null returning title as t`, [id])).rows[0];
@@ -139,6 +141,7 @@ export async function retirarLoMandado(negocio: string, numero: string, actorId:
     if (!o) return NO_ES;
     if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["est", "xtra"].includes(o.detail ?? "")) return YA;
+    if (pidioParar(o)) return EN_REVISION;
     const extra = o.detail === "xtra";
     if (extra) {
       const l = (await c.query<{ t: Bi }>(`update estimate_lines set decision = 'no', decided_at = now() where operation_id = $1::bigint and is_extra and decision is null returning title as t`, [o.id])).rows[0];
@@ -156,7 +159,8 @@ export async function retirarLoMandado(negocio: string, numero: string, actorId:
   return r;
 }
 
-/* Con trabajo aprobado o empezado, el negocio no cancela solo: pide que pare y decide el equipo (la misma alerta «visit_stuck» de una cita atascada: cita-silencio › pasarAlEquipo). El dinero no se mueve. */
+/* Con trabajo aprobado o empezado, el negocio no cancela solo: pide que pare y decide el equipo (la misma alerta «visit_stuck» de una cita atascada: cita-silencio › pasarAlEquipo). Desde ahí
+   no se retiene nada nuevo (EN_REVISION), también si el equipo ya la tenía por atascada. «Terminé» sigue valiendo y la suelta. */
 export async function pedirPararAlEquipo(negocio: string, numero: string, nota: string, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero)) return NO_ES;
   const t = String(nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200), limpia = notaLinea(t, 200);
@@ -168,7 +172,7 @@ export async function pedirPararAlEquipo(negocio: string, numero: string, nota: 
     if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["work", "xtra"].includes(o.detail ?? "")) return YA;
     if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and status <> 'resolved'`, [o.id])).rowCount) return no("Esta cita ya tiene una Ayuda abierta: lo que pasó se decide ahí.", "This booking already has an open help request: what happened is settled there.");
-    if (!(await c.query(`update operations o set details = jsonb_set(o.details, '{sm}', coalesce(o.details->'sm', '{}'::jsonb) || ${EQ_NUEVO} || jsonb_build_object('pide', $2::text)), updated_at = now() where o.id = $1::bigint and not ${LA_TIENE_EL_EQUIPO}`, [o.id, t])).rowCount)
+    if (!(await c.query(`update operations o set details = jsonb_set(o.details, '{sm}', coalesce(o.details->'sm', '{}'::jsonb) || case when ${LA_TIENE_EL_EQUIPO} then '{}'::jsonb else ${EQ_NUEVO} end || jsonb_build_object('pide', $2::text)), updated_at = now() where o.id = $1::bigint and not (${LA_TIENE_EL_EQUIPO} and o.details #>> '{sm,pide}' is not null)`, [o.id, t])).rowCount)
       return no("El equipo de To'Latino ya la revisa.", "The To'Latino team is already reviewing it.");
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'team_review', 'member', $2, $3::jsonb)`, [o.id, actorId, JSON.stringify({ es: "El negocio pidió parar el trabajo: lo decide el equipo de To'Latino", en: "The business asked to stop the work: the To'Latino team decides" })]);
     return { ok: true };

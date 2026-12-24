@@ -247,6 +247,9 @@ export async function abrirEstimado(c: PoolClient, negocio: string, numero: stri
   return o;
 }
 const YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+/* 24 dic · El negocio pidió parar (estimado-silencio › pedirPararAlEquipo): mientras el equipo decide no se pregunta, no se aprueba ni se retira nada (y nada nuevo se retiene). */
+export const pidioParar = (o: { detail: string | null; det: unknown }): boolean => ["work", "xtra"].includes(o.detail ?? "") && !!(o.det as { sm?: { pide?: string } } | null)?.sm?.pide;
+export const EN_REVISION = no("El equipo de To'Latino está revisando esta cita: por ahora no se pide ni se aprueba nada nuevo.", "The To'Latino team is reviewing this booking: for now nothing new is asked or approved.");
 const negocioDe = async (numero: string, userId: string) => (await db().query<{ b: string }>(`select business_id as b from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.b ?? null;
 
 /* 21 dic (Auto D-3, cambio 21) · unaVez: la llave de los avisos de progreso (cita_trabajando:<opId>, cita_entregada:<opId>): se llega a
@@ -363,6 +366,7 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     const pn = await puedeCobrarNuevo({ negocio }, c); // Decisión DE · preguntar por algo más es empezar algo nuevo
     if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") };
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
+    if (pidioParar(o)) return EN_REVISION;
     const freno = await frenoPorReclamo(c, o.id, "extra"); if (freno) return { ok: false, msg: freno }; // S-85
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
     // Un precio cerrado no trae estimado: «algo más» cuelga de un estimado sin líneas propias (con su tarifa e impuesto).
@@ -398,6 +402,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
     if (o.status !== "confirmed" || o.detail !== "xtra") return YA;
+    if (si && pidioParar(o)) return EN_REVISION; // un «no» no mueve dinero, y la cita sigue con el equipo
     const l = (await c.query<{ id: string; t: Bi; tot: number }>(`select id::text, title as t, line_total_cents as tot from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rows[0];
     if (!l) return YA;
     if (vioL != null && vioL !== l.id) return no("Lo que encontraron cambió. Míralo otra vez.", "What they found changed. Look at it again.");

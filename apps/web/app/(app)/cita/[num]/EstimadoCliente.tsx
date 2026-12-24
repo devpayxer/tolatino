@@ -75,7 +75,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
     </div>
   );
   const xt = e.extras.find((l) => l.dec == null) ?? null, xtL = e.extras.filter((l) => l.dec != null);
-  const tarjetaFila = conTarjeta && (abierto || (paso === "xtra" && xt)) && (
+  const tarjetaFila = conTarjeta && (abierto || (paso === "xtra" && xt && !c.parar)) && (
     <button type="button" onClick={() => setHoja(true)} className="mt-3 flex w-full items-center gap-3 rounded-[14px] border border-ink/10 px-3 py-2.5 text-left" data-screen-label="Cita · tarjeta">
       <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-ink/5"><Icon name="card" size={15} /></span>
       <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Elige tu tarjeta", "Choose your card")}</span>
@@ -103,16 +103,17 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
         <div data-screen-label="Cita auto · algo más" className="overflow-hidden rounded-[18px] border-[1.5px] border-pro/60 bg-white">
           <div className="h-[150px] bg-photo-bg" style={xt.foto ? { backgroundImage: fotoFondo(xt.foto, 540), backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
           <div className="p-4">
-            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("ALGO MÁS · TU OK", "SOMETHING ELSE · YOUR OK")}</div>
+            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{c.parar ? E2("ALGO MÁS · EN REVISIÓN", "SOMETHING ELSE · UNDER REVIEW") : E2("ALGO MÁS · TU OK", "SOMETHING ELSE · YOUR OK")}</div>
             <div className="mt-1.5 flex items-baseline gap-2.5"><span className="min-w-0 flex-1 font-display text-[17px] font-extrabold leading-[1.25] tracking-[-0.02em]">{nm(xt.t)}</span><span className="font-display text-[17px] font-extrabold">{dinero(xt.tot)}</span></div>
             <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/65">{nm(xt.why)}</div>
             <div className="mt-2 font-mono text-[9.5px] font-semibold leading-[1.6] text-ink/60">{xt.parts.map((p) => `${nm(p.n)} ${dinero(p.cents)}`).join(" · ")}<br />{xt.hrs ? `${E2("Mano de obra ", "Labor ")}${tarifa(xt)}` : E2("Sin mano de obra", "No labor")}</div>
             {sube < xt.tot && <div className="mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2(`Lo que pagas por ${visitaL} ya cubre ${dinero(xt.tot - sube)} de esto: tu total ${sube ? `pasa de ${dinero(totAhora)} a ${dinero(totAhora + sube)}` : `sigue en ${dinero(totAhora)}`}.`, `What you pay for ${visitaL} already covers ${dinero(xt.tot - sube)} of this: your total ${sube ? `goes from ${dinero(totAhora)} to ${dinero(totAhora + sube)}` : `stays at ${dinero(totAhora)}`}.`)}</div>}
             {tarjetaFila}
-            <div className="mt-3.5 flex flex-col gap-2">
+            {c.parar ? <div className="mt-3 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2("Por ahora no tienes que contestar: no se hace ni se cobra mientras el equipo de To'Latino lo revisa.", "You do not have to answer for now: it is not done or charged while the To'Latino team reviews it.")}</div>
+            : <div className="mt-3.5 flex flex-col gap-2">
               <div className="grid"><Button size="md" disabled={ocupado || faltaTarjeta} onClick={() => correr(() => extraDecidir(c.numero, true, pm, xt.id), E2("Aprobado: siguen con eso", "Approved: they go ahead"))}>{sube ? `${E2("Sí, hazlo · +", "Yes, do it · +")}${dinero(sube)}` : E2(`Sí, hazlo · tu total sigue en ${dinero(totAhora)}`, `Yes, do it · your total stays at ${dinero(totAhora)}`)}</Button></div>
               <div className="grid"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => correr(() => extraDecidir(c.numero, false, null, xt.id), E2("Listo: no se hace ni se cobra", "Done: not done or charged"))}>{E2("No, déjalo así", "No, leave it")}</Button></div>
-            </div>
+            </div>}
           </div>
         </div>
       )}

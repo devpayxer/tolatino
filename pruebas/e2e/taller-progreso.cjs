@@ -221,7 +221,7 @@ const parte = (m) => console.log(`\n${m}`);
     const est = (await v1(`select id from estimates where operation_id = $1::bigint`, [X.id])).id;
     await q(`insert into estimate_lines (estimate_id, operation_id, sort, urgency, title, why, parts, parts_cents, labor_hours, is_extra, created_at)
              select $1::bigint, $2::bigint, 1, 'now', '{"es":"Balatas","en":"Pads"}'::jsonb, '{"es":"Gastadas","en":"Worn"}'::jsonb, '[]'::jsonb, 0, 1, true, now() - interval '5 hours'`, [est, X.id]).catch((e) => { ok(false, 'la línea extra de la prueba: ' + e.message); });
-    ok((await avisarEspera()) === 1 && sale('est_espera', X.num) === 1, '«algo más» (xtra) sin respuesta también avisa');
+    ok((await avisarEspera()) === 1 && sale('xtra_espera', X.num) === 1 && sale('est_espera', X.num) === 0, '«algo más» (xtra) sin respuesta también avisa, con su propio texto');
   } catch (e) { fallas++; console.log('  ✗ EXCEPCIÓN', e.stack || e); }
   finally { await C.query('rollback').catch(() => {}); await C.end(); }
   console.log(`\n${fallas ? 'FALLO' : 'OK'} taller-progreso · ${checks} comprobaciones, ${fallas} fallas`);

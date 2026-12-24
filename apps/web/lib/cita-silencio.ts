@@ -65,23 +65,23 @@ export async function pasarAlEquipo(a: Avisos, numero: string | null): Promise<v
       where o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra') and ${DOM_SQL} and ($1::text is null or o.number = $1) and not ${LA_TIENE_EL_EQUIPO} and not ${ESPERA_AL_CLIENTE}
         and o.scheduled_at < now() - make_interval(hours => 2 * ${H}) and o.scheduled_at > now() - make_interval(hours => 2 * ${H} + 240)
         and not exists (select 1 from operation_events e where e.operation_id = o.id and e.actor = 'member' and e.at > now() - make_interval(hours => 2 * ${H}))`, [numero]));
-  const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; city: string; queda: number; ep: string; no: boolean; si: boolean; pide: string | null }>(
-    `select o.id::text, o.number, o.business_id as biz, o.city_id as city, coalesce(o.details #>> '{sm,ep}', '') as ep, o.details #>> '{sm,no}' is not null as no, o.details #>> '{sm,si}' is not null as si, o.details #>> '{sm,pide}' as pide,
+  const L = (await txAcceso({ sistema: "barrido-citas" }, (c) => c.query<{ id: string; number: string; biz: string; city: string; queda: number; ep: string; no: boolean; si: boolean; pide: string | null; eq: string }>(
+    `select o.id::text, o.number, o.business_id as biz, o.city_id as city, coalesce(o.details #>> '{sm,ep}', '') as ep, o.details #>> '{sm,no}' is not null as no, o.details #>> '{sm,si}' is not null as si, o.details #>> '{sm,pide}' as pide, extract(epoch from (o.details #>> '{sm,eq}')::timestamptz)::bigint::text as eq,
             coalesce((select sum(p.amount_cents - coalesce(p.refunded_cents, 0)) from payments p where p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')), 0)::int as queda
-       from operations o where o.kind = 'appointment' and o.status = 'confirmed' and ${LA_TIENE_EL_EQUIPO} and ($1::text is null or o.number = $1) and o.scheduled_at > now() - interval '60 days' and o.scheduled_at < now()
+       from operations o where o.kind = 'appointment' and o.status = 'confirmed' and ${LA_TIENE_EL_EQUIPO} and ($1::text is null or o.number = $1) and ((o.scheduled_at > now() - interval '60 days' and o.scheduled_at < now()) or o.details #>> '{sm,pide}' is not null)
         and not exists (select 1 from money_alerts m left join lateral (select n.action, n.at from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1) u on true
                          where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id and (coalesce(u.action, '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') or u.at >= (o.details #>> '{sm,eq}')::timestamptz))
       order by o.scheduled_at limit 100`, [numero]))).rows;
   const { alertarEnTx, anotarNuevaEnTx, avisarAlEquipo, cerrarAlertaSola } = await import("./dinero-alertas");
   for (const x of L) await (async () => {
     // Los avisos primero, con su llave: si se corta antes de la alerta, la vuelta siguiente termina sin repetirlos. Quien dijo «No se hizo» ya lo leyó en su pantalla.
-    if (x.no) await a.cliente(x.number, "cita_equipo_no", {}, { unaVez: `cita_equipo_no:${x.id}` });
-    else if (x.pide) await a.cliente(x.number, "cita_equipo_pide", {}, { unaVez: `cita_equipo_pide:${x.id}` });
+    if (x.no && !x.pide) await a.cliente(x.number, "cita_equipo_no", {}, { unaVez: `cita_equipo_no:${x.id}` });
+    else if (x.pide) await a.cliente(x.number, "cita_equipo_pide", {}, { unaVez: `cita_equipo_pide:${x.id}:${x.eq}` });
     else {
       await a.cliente(x.number, "cita_equipo", {}, { unaVez: `cita_equipo:${x.id}:${x.ep}` });
       await a.negocio(x.number, "biz_cita_equipo", {}, { unaVez: `biz_cita_equipo:${x.id}:${x.ep}` });
     }
-    const que = x.no ? { es: `el negocio dice que no se hizo${x.si ? " y el cliente, que sí" : ""}`, en: `the business says it did not happen${x.si ? " and the customer says it did" : ""}` }
+    const que = x.no && !x.pide ? { es: `el negocio dice que no se hizo${x.si ? " y el cliente, que sí" : ""}`, en: `the business says it did not happen${x.si ? " and the customer says it did" : ""}` }
       : x.pide ? { es: `el negocio pide parar el trabajo. Dice: «${x.pide}»`, en: `the business asks to stop the work. It says: “${x.pide}”` }
       : { es: "nadie ha dicho cómo terminó y tiene trabajo aprobado o empezado, una Ayuda o una disputa", en: "nobody has said how it ended and it has approved or started work, a Help request or a dispute" };
     const y = { monto: x.queda, negocio: x.biz, ciudad: x.city, detalle: {

@@ -585,6 +585,7 @@ export type CitaVista = {
   motivoNeg: string | null; // 23 dic · por qué la canceló el negocio (cxRazon 'negocio'), con sus palabras
   // 21 dic (Auto D-3, cambio 4) · La hora de cada paso (solo `paso` y la hora, de una lista blanca de eventos: nunca la nota ni quién lo hizo) y «Listo aprox.» si el taller lo puso.
   esperaEst: import("./silencio-texto").EsperaEstimado | null; // 24 dic · el estimado o «Algo más» que espera tu respuesta: hasta cuándo (lib/estimado-silencio.ts)
+  parar: boolean; // 24 dic · el negocio pidió parar y decide el equipo: por ahora no hay nada que contestar
   ausencia: { motivo: Bi; nota: string; foto: string | null; hasta: Limite; abierta: boolean; contesto: boolean } | null; // 24 dic · el negocio no pudo entrar aunque avisaste que no estarías
   prog: ProgresoPaso[]; eta: { hora: string; dia: Bi | null } | null;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
@@ -680,7 +681,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
     ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
-    esperaEst: r.ee, ausencia: ausenciaDe(r.det, r.aus),
+    esperaEst: r.ee, parar: r.sm_eq && !!(r.det as { sm?: { pide?: string } }).sm?.pide, ausencia: ausenciaDe(r.det, r.aus),
     prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
     eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,

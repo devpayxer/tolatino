@@ -1,12 +1,13 @@
 // 24 dic · Guardián estimadoSinRespuesta (dinero: CE, nace con su «al revés»). El estimado y «Algo más» que el cliente no contesta (lib/estimado-silencio.ts).
 //   (1) El silencio cuenta solo si el recordatorio con la hora límite quedó en los avisos del cliente, de día y con nada por resolver, y se vuelve a mirar todo con el candado del negocio y la cita bloqueada.
 //   (2) Nunca retiene ni cobra: quien no contestó no aprobó nada.   (3) Del estimado, todo lo no contestado es «no»; de «Algo más», solo esa línea.   (4) Contestar, mandar otra versión y retirarlo borran el plazo.
+//   (8) Si el negocio pidió parar, el equipo la conserva entre «Algo más» y el trabajo, y no se aprueba, se pregunta ni se retira nada; terminarlo la suelta.   (9) Qué frena se vuelve a mirar en su propia consulta, con la cita ya bloqueada.
 //   (5) La respuesta del cliente dice qué versión (o qué línea) vio.   (6) Los plazos salen de Configuración.   (7) Con trabajo aprobado, nadie cancela solo.
 // Al revés: pruebas/alreves/alrevesEstimadoSinRespuesta.cjs. De verdad: pruebas/e2e/estimado-sin-respuesta.cjs.
 export const NOMBRE = "estimadoSinRespuesta";
-const L = "apps/web/lib/", X = `${L}estimado-silencio.ts`, E = `${L}estimados.ts`, B = `${L}barrido.ts`, S = `${L}citas-salidas.ts`, A = "apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx";
+const L = "apps/web/lib/", X = `${L}estimado-silencio.ts`, E = `${L}estimados.ts`, B = `${L}barrido.ts`, S = `${L}citas-salidas.ts`, F = `${L}citas-flujo.ts`, C = `${L}cita-silencio.ts`, A = "apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx";
 export function estimadoSinRespuesta({ existsSync, falla, sinComent }) {
-  for (const f of [X, E, B, S, A]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza del plazo del estimado");
+  for (const f of [X, E, B, S, F, C, A]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza del plazo del estimado");
   const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (f) => sinComent(f).replace(/\s+/g, " "), x = u(X), e = u(E), entre = (t, a, b) => { const i = t.indexOf(a), j = i < 0 ? -1 : t.indexOf(b, i); return i < 0 || j < 0 ? "" : t.slice(i, j); };
   const orden = (t, ...p) => { let i = -1; for (const y of p) { i = t.indexOf(y, i + 1); if (i < 0) return false; } return true; };
   const no = entre(x, "async function tomarComoNo(", "export async function retirarLoMandado("), tres = entre(x, "const tres =", "B.fin();");
@@ -30,4 +31,15 @@ export function estimadoSinRespuesta({ existsSync, falla, sinComent }) {
   if (!u(B).includes('(await import("./estimado-silencio")).barrerEstimadosSinRespuesta(citas.AVISOS)')) mal(B, "el barrido llama al plazo del estimado");
   // (7)
   if (!u(S).includes('(!o.detail || o.detail === "road" || (!o.aprobado && (o.detail === "est" || (aDom(o.det) && o.detail === "in"))))')) mal(S, "con algo aprobado, el negocio no cancela solo");
+  // (8)
+  const s = u(S), fl = u(F), dx = entre(e, "export async function decidirExtra(", "export async function ajustarFinal("), px = entre(e, "export async function pedirExtra(", "export async function decidirExtra("), rx = entre(x, "export async function retirarLoMandado(", "export async function pedirPararAlEquipo(");
+  if (!s.includes("or (o.details #>> '{sm,pide}' is not null and o.status_detail in ('work', 'xtra') and o.details #>> '{sm,ep}' in ('work', 'xtra'))")) mal(S, "pidió parar: la conserva el equipo aunque cambie entre «Algo más» y el trabajo");
+  if (!orden(dx, "if (si && pidioParar(o)) return EN_REVISION;", "update estimate_lines", "retenerFalta(")) mal(E, "pidió parar: el «sí» del cliente no retiene");
+  if (!orden(px, "if (pidioParar(o)) return EN_REVISION;", "insertarLineas(")) mal(E, "pidió parar: no se pregunta por algo más");
+  if (!orden(rx, "if (pidioParar(o)) return EN_REVISION;", "update estimate")) mal(X, "pidió parar: no se retira lo mandado");
+  if (!orden(fl, 'parado = ["work", "xtra"].includes(d) && !!(o.det?.sm as { pide?: string } | undefined)?.pide;', "#- '{sm,pide}'", 'await pasa("ready", "ready")')) mal(F, "terminarlo suelta la petición de parar");
+  if (!u(C).includes("`cita_equipo_pide:${x.id}:${x.eq}`")) mal(C, "el aviso de parar lleva la llave de esa vez");
+  if (!u(A).includes("{c.parar ? <div")) mal(A, "pidió parar: el cliente no tiene botones que tocar");
+  // (9)
+  if (!orden(no, "for update of o`", "select ${FRENA} as v from operations o where o.id = $1::bigint", "?.v !== false) return null;", "update estimate")) mal(X, "qué frena se vuelve a mirar con la cita ya bloqueada");
 }
