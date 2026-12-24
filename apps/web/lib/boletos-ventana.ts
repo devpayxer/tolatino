@@ -12,6 +12,11 @@ export const QUEDA_EQUIPO = `cobro_tope_equipo(p.id)`;
 export const EN_CAMINO = `(cobro_en_duda(p.id) is not distinct from 'camino')`;
 /* 24 dic · Lo que queda de un cobro para la persona cuando no lo decide el equipo (la cuenta de la base, con lo del banco dentro). */
 export const QUEDA_COBRO = `cobro_queda(p.id)`;
+/* Seguridad · S-123 · El banco y un cobro (espera p = payments). Abierta: se espera, sin plazo (también la que todavía no se unió a su cobro). Cerrada: cuenta lo que el banco dio de verdad. */
+export const EN_EL_BANCO = `exists (select 1 from disputes w where w.status in ('needs_response', 'under_review') and (w.payment_id = p.id or (w.payment_id is null and (w.operation_id = p.operation_id or (w.leg_charge_id is null and w.payment_intent = p.stripe_payment_intent)))))`;
+export const DEL_BANCO = `least(p.amount_cents, coalesce((select sum(w.amount_cents) from disputes w where w.payment_id = p.id and w.status in ('lost', 'accepted')), 0))`;
+/* Lo que falta después de lo devuelto y de lo del banco. Vale igual si cobro_queda ya descuenta lo del banco: nunca se resta dos veces. */
+export const RESTO_COBRO = `greatest(0, least(${QUEDA_COBRO}, p.amount_cents - ${DEVUELTO_COBRO} - ${DEL_BANCO}))`;
 /* Lo que se resolvió por fuera de Stripe (a mano o por el equipo) ya le llegó. Lo del banco no va aquí: lo cuenta la base. */
 export const POR_FUERA = `coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)`;
 /* 24 dic · La frase de una devolución del equipo (operation_events 'team_refund') guarda SOLO lo que se hizo. Si la compra sigue valiendo se mira al leer: el evento pudo cancelarse o el boleto usarse

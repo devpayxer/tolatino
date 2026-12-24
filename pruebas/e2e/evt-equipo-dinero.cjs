@@ -13,6 +13,7 @@
 //  10. En varios días, la orden, el boleto, Mis boletos y el calendario dicen el día de ESE boleto.
 //  11. S-69 · Quien lleva «Eventos» sin «Cobros» no recibe montos: ni en lo vendido, ni en compradores, devoluciones, cancelación, ni en la hoja de devolver.
 //  12. El conteo sin señal: con la puerta que cerró el panel, contado antes de la hora de cerrar y subido después, con su porqué si no cuenta, repetido, y el aforo que se pasa y se dice.
+//  13. Seguridad · S-123 · Cancelar (o pedir el dinero por el cambio de fecha) con el cobro en disputa: se espera al banco sin plazo; ganada, perdida o en parte, vuelve lo exacto, una vez.
 //   6. S-61 y EVT-29 · En varios días, cada boleto se cancela, se transfiere y cambia de nombre contando desde SU primer día; una sola devolución; la cabecera del pago dice su día.
 // Uso: node pruebas/e2e/evt-equipo-dinero.cjs [--solo 1,3] [--de <commit>: carga la app de ese commit, para ver las reglas caer]. Al revés: alrevesBoletosDineroJusto y alrevesPuertaPorSuClave.
 const ENT = require('../lib/entorno.cjs');
@@ -490,6 +491,71 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
       ok(por(r) === 'ok:valid:accepted ok:valid:accepted ok:already_used:rejected cerrada::' && n === 3, `los RSVP, igual: nunca más de los que son, y lo que no cuenta lo dice (${por(r)}; llegaron ${n})`); }
     { const e = await libre(), s = await abrir(e); await q(`update door_sessions set ended_at = now(), ended_by = 'revoked' where id = $1::bigint`, [s]); const r = await sube(s, [cont(Date.now() - 5 * MIN)]); ok(!r.ok && r.revocada && (await dentro(e.f)).n === 0, 'un teléfono revocado sigue sin subir nada');
       const otro = await persona('Ajeno'), e2 = await libre(), s2 = await abrir(e2), r2 = await SY.aplicarCola(otro, s2, null, Date.now(), [cont(Date.now())]); ok(!r2.ok && r2.ajena, 'ni otra persona, la puerta que no es suya'); }
+  });
+  await seccion('13', async () => {
+    console.log('13 · Seguridad · S-123: se cancela con el cobro en disputa; se espera al banco, y ganada, perdida o en parte vuelve lo exacto, una vez');
+    const DE9 = app('apps/web/lib/boletos-despues.ts'), CX = app('apps/web/lib/evt-cambios.ts'), DI = app('apps/web/lib/disputas.ts'), DU = app('apps/web/lib/boletos-deuda.ts');
+    const u = await persona('Nora'), pm = await tarjeta(u, true);
+    const enStripe = async (pi) => (await q1(`select refunded_cents as d from sim_intents where id = $1`, [pi])).d;
+    const sinReglas = async (sql, p) => { const k = await D.db().connect(); try { await k.query('begin'); await k.query('set local session_replication_role = replica'); await k.query(sql, p); await k.query('commit'); } catch (x) { await k.query('rollback'); throw x; } finally { k.release(); } };
+    const cancelar = async (v) => { const r = await CX.cancelarEvento({ tipo: 'admin', userId: staff, cities: ['hzl'] }, v.id, 'event', null, 'admin', 'Se canceló en la prueba'); if (!r.ok) throw new Error(JSON.stringify(r.msg)); };
+    const mover = async (v) => { const x = await q1(`select ((now() at time zone 'America/New_York')::date + 12)::text as d`), r = await CX.moverFecha({ tipo: 'admin', userId: staff, cities: ['hzl'] }, v.f, { dia: x.d, h0: 1200, h1: 1380 }); if (!r.ok) throw new Error(JSON.stringify(r.msg)); };
+    const mandar = async () => { for (const r of (await q(`select r.id::text, exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) as b from refunds r join payments p on p.id = r.payment_id where p.business_id = $1 and r.status = 'pending' and r.manual_at is null order by r.id`, [NEG])).rows) await (r.b ? DE9.ejecutarDevolucion(r.id) : app('apps/web/lib/cobros.ts').ejecutarDevolucionPago(r.id, { barrido: true })).catch((e) => console.log(`    (mandar: ${e.message})`)); };
+    // Dos barridos a la vez, y después la pasarela.
+    const barrer = async () => { for (const f of [() => CX.barrerCancelaciones(), () => Promise.all([DU.barrerDeudas(), DU.barrerDeudas()])]) await f().catch((e) => console.log(`    (barrido: ${e.message})`)); await mandar(); };
+    const disputar = async (pago, parte = null) => { const r = await DI.simularDisputa(pago, 'product_not_received'); if (!r.ok) throw new Error(r.msg); const d = await q1(`select id::text, stripe_dispute_id as sid from disputes where payment_id = $1::bigint order by disputes.id desc limit 1`, [pago]); if (parte) await sinReglas(`update disputes set amount_cents = $2 where id = $1::bigint`, [d.id, parte]); return d; };
+    const cuenta = async (c, total, m, pi = c.pi, pago = c.pago) => { const e = await enStripe(pi), L = (await devs(pago)).filter((x) => ['pending', 'done'].includes(x.st)), s = L.reduce((a, x) => a + x.amt, 0); ok(e === total && s === total, `${m}: To'Latino devuelve ${total} (Stripe ${e}, nuestras ${s})`); };
+    const nada = async (v, m) => { const l = await libro(v.f); ok(l.base === 0, `${m}: el organizador recibe $0 (${JSON.stringify(l)})`); };
+    const avisosA = (n0, quien) => AVISOS.slice(n0).filter((y) => ['avisar', 'avisarNegocio'].includes(y[0]) && y[1] === quien);
+    const orden = async (c) => (await CX.cambioOrden(u, c.numero))?.cancelada?.dinero ?? { es: '', en: '' };
+    const porFuera = async (rf) => q(`update refunds set outside_by = $2::uuid, outside_note = 'Se le pagó en efectivo' where id = $1::bigint and status = 'failed'`, [rf, staff]).then(() => null, (e) => e.message);
+    const fallar = async (c, v) => { P.muda = true; await cancelar(v); const rf = (await devs(c.pago)).find((x) => x.st === 'pending').id; P.muda = false; return rf; };
+    for (const [fin, st, parte, vuelve] of [['ganada', 'won', null, 1500], ['perdida', 'lost', null, 0], ['perdida en parte', 'lost', 1000, 500], ['aceptada en parte', 'accepted', 1000, 500]]) {
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c.pago, parte); await cancelar(v);
+      await sinReglas(`update disputes set created_at = now() - interval '70 days' where id = $1::bigint`, [d.id]); await barrer(); await barrer();
+      const a0 = (await previo(c.op)), t0 = await orden(c); ok(!(await devs(c.pago)).length && !a0.opciones.length && /sin plazo/.test(a0.aviso.es) && /no deadline/.test(a0.aviso.en) && /esperamos/i.test(t0.es) && /wait/.test(t0.en), `70 días abierta: se espera, y lo dicen la hoja («${a0.aviso.es}») y la orden («${t0.es}»)`);
+      const n0 = AVISOS.length; await DI.cerrarDisputa(d.sid, st); await Promise.all([DI.cerrarDisputa(d.sid, st), DI.cerrarDisputa(d.sid, st)]); await barrer(); await DI.cerrarDisputa(d.sid, st); await barrer();
+      await cuenta(c, vuelve, `${fin} (aviso repetido, dos barridos a la vez)`); await nada(v, fin);
+      const per = avisosA(n0, u).map((y) => y[3].porque), biz = avisosA(n0, NEG).filter((y) => y[2] === 'biz_dispute_end').map((y) => y[3].resultado), a1 = (await previo(c.op)).aviso, t1 = await orden(c);
+      ok(vuelve ? per.length === 1 && (parte ? /te devolvió \$10/.test(per[0].es) && /returned \$10/.test(per[0].en) : /sin devolverte/.test(per[0].es)) : !per.length, `${fin}: la persona lee la verdad, una vez (${JSON.stringify(per)})`);
+      if (st !== 'accepted') ok(biz.length > 0 && biz.every((x) => !/se queda/.test(x.es) && (st === 'won' ? /vuelve a la persona/ : parte ? /una parte/ : /cliente|persona/).test(x.es) && x.en), `${fin}: y el organizador («${biz[0]?.es}»)`);
+      ok(!/en disputa con/.test(t1.es) && (parte ? /te devolvió \$10/.test(t1.es) && /\$5/.test(t1.es) : st === 'lost' ? /te devolvió \$15/.test(t1.es) : /\$15/.test(t1.es)) && t1.en, `${fin}: su orden dice «${t1.es}»`);
+      ok(!/Si nos da/.test(a1.es) && (parte ? /\$10/.test(a1.es) && /\$5/.test(a1.es) : /\$15/.test(a1.es)) && a1.en, `${fin}: la hoja dice «${a1.es}»`);
+    }
+    { // El proceso se cayó justo al cerrarse.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c.pago, 1000); await cancelar(v); await sinReglas(`update disputes set status = 'lost', closed_at = now() where id = $1::bigint`, [d.id]); await barrer(); await barrer(); await cuenta(c, 500, 'en parte y el proceso se cayó: lo termina el barrido'); }
+    { const v = await evento(9), c = await comprar(u, v, pm); await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); const d = await disputar(c.pago, 600); await cancelar(v); await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); await barrer(); await cuenta(c, 900, 'cortesía de $5 antes y el banco dio $6: vuelven $4 más'); await nada(v, 'cortesía y en parte'); }
+    { // Primero se cierra en parte y después se cancela.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c.pago, 1000); await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); ok(!(await devs(c.pago)).length, 'en parte con el evento en pie: no se devuelve nada'); await cancelar(v); await barrer(); await barrer(); await cuenta(c, 500, 'en parte y después se cancela'); await nada(v, 'en parte y después se cancela'); }
+    { // Dos disputas del mismo cobro, y una que todavía no se unió a él.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c.pago, 600); await cancelar(v);
+      const otra = async (sid, pago, amt) => sinReglas(`insert into disputes overriding system value select (jsonb_populate_record(z, jsonb_build_object('id', nextval(pg_get_serial_sequence('disputes', 'id')), 'stripe_dispute_id', $2::text, 'amount_cents', $3::int, 'payment_id', $4::bigint, 'operation_id', case when $4::bigint is null then null else z.operation_id end, 'payment_intent', $5::text))).* from disputes z where z.id = $1::bigint`, [d.id, sid, amt, pago, c.pi]);
+      const s2 = `dp_dos_${RUN}`, s3 = `dp_tres_${RUN}`; await otra(s2, c.pago, 400); await otra(s3, null, 100); await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); const n1 = (await devs(c.pago)).length;
+      await DI.cerrarDisputa(s2, 'lost'); await barrer(); const n2 = (await devs(c.pago)).length; await sinReglas(`update disputes set status = 'won', closed_at = now() where stripe_dispute_id = $1`, [s3]); await barrer(); await barrer();
+      ok(!n1 && !n2, `con otra abierta (unida o no al cobro) se espera (${n1}, ${n2})`); await cuenta(c, 500, 'dos disputas: se suma lo que dio el banco ($6 y $4)'); await nada(v, 'dos disputas'); }
+    { // La devolución de la cancelación falló y el banco dio una parte: solo el resto, y la fallida ya no se paga aparte.
+      const v = await evento(9), c = await comprar(u, v, pm), rf = await fallar(c, v), d = await disputar(c.pago, 1000); await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido');
+      await sinReglas(`update disputes set status = 'lost', closed_at = now() where id = $1::bigint`, [d.id]); const e0 = await porFuera(rf), al = (await q1(`select id::text from money_alerts where kind = 'refund_failed' and subject_id = $1`, [rf]))?.id, fila = al && (await app('apps/web/lib/dinero-alertas.ts').alertasDinero({ id: staff, cities: ['hzl'], role: 'super', perms: {} }, true, null, 200)).filas.find((x) => x.id === al);
+      ok(fila && fila.porFuera == null && fila.otraVez == null, `su alerta no ofrece pagarla entera (${JSON.stringify(fila && [fila.porFuera, fila.otraVez])})`); await barrer(); await barrer(); await cuenta(c, 500, 'falló y el banco dio $10'); await nada(v, 'falló y en parte');
+      const e1 = await porFuera(rf), z = await q1(`select outside_at is null as libre, evt_liq_fallida_abierta(id) as abierta from refunds where id = $1::bigint`, [rf]);
+      ok(e0 && e1 && z.libre && !z.abierta, `la fallida no se paga aparte, ni antes ni después (${JSON.stringify([e0, e1, z])})`); }
+    { // … y si el resto tampoco sale, no se da por pagado por el banco: queda para el equipo, por lo exacto.
+      const v = await evento(9), c = await comprar(u, v, pm), rf = await fallar(c, v), d = await disputar(c.pago, 1000); await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido'); P.muda = true; await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); P.muda = false;
+      const y = (await devs(c.pago)).find((x) => x.st === 'pending'); if (y) await DE9.fallarDevolucionBoletos(y.id, 'consulta_fallido'); const z = y && await q1(`select amount_cents as amt, chargeback_at is null as nobanco, evt_liq_fallida_abierta(id) as abierta from refunds where id = $1::bigint`, [y.id]); await barrer();
+      ok(z?.amt === 500 && z.nobanco && z.abierta && (await devs(c.pago)).length === 2, `el resto que Stripe no hizo queda sin resolver por $5 (${JSON.stringify(z)})`); ok(y && !(await porFuera(y.id)), 'y el equipo puede marcarlo pagado por fuera'); await barrer(); await cuenta(c, 0, 'después no sale otra vez'); }
+    { // Cambio de fecha: lo pidió, falló, y el banco dio una parte.
+      const v = await evento(9), c = await comprar(u, v, pm); await mover(v); P.muda = true; await CX.elegirCambio(u, c.numero, 'refund'); P.muda = false; const rf = (await devs(c.pago))[0].id, d = await disputar(c.pago, 1000); await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido');
+      const n0 = AVISOS.length; await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); await barrer(); await cuenta(c, 500, 'pidió su dinero por el cambio de fecha y el banco dio $10'); await nada(v, 'cambio de fecha y en parte'); ok(/cambio de fecha/.test(avisosA(n0, u)[0]?.[3]?.porque?.es ?? ''), 'y lee por qué'); }
+    { // Cambio de fecha: lo pide cuando el banco ya cerró en parte.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c.pago, 1000); await mover(v); const e0 = await CX.elegirCambio(u, c.numero, 'refund'); await DI.cerrarDisputa(d.sid, 'lost'); const e1 = await CX.elegirCambio(u, c.numero, 'refund'), e2 = await CX.elegirCambio(u, c.numero, 'refund'); await barrer(); await barrer();
+      ok(!e0.ok && e1.ok && e2.ok && await boletosDe(c.op) === 'void', `abierta no se puede pedir; cerrada en parte, sí (${JSON.stringify([e0.msg?.es, e1.msg?.es ?? e1.ok])})`); await cuenta(c, 500, 'pide su dinero después de que el banco dio $10'); await nada(v, 'lo pide después'); }
+    { // Dos cobros en una orden: el que sobra está en disputa y el banco da una parte.
+      const v = await evento(9), c = await comprar(u, v, pm), pi2 = `${c.pi}_b`;
+      await q(`insert into sim_intents select (jsonb_populate_record(z, jsonb_build_object('id', z.id || '_b', 'refunded_cents', 0))).* from sim_intents z where z.id = $1`, [c.pi]);
+      const p2 = (await q1(`insert into payments (operation_id, business_id, city_id, user_id, kind, amount_cents, fee_cents, status, stripe_payment_intent, captured_at, simulated, seq, transfer_group) select operation_id, business_id, city_id, user_id, kind, amount_cents, fee_cents, status, stripe_payment_intent || '_b', now(), simulated, 2, transfer_group from payments where id = $1::bigint returning id::text`, [c.pago])).id;
+      const d = await disputar(p2, 1000); await cancelar(v); await barrer(); const n = (await devs(p2)).length; await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); await barrer(); ok(!n, 'el segundo cobro espera al banco'); await cuenta(c, 500, 'el segundo cobro, en parte', pi2, p2); await cuenta(c, 1500, 'el primero, entero'); await nada(v, 'dos cobros y en parte'); }
+    { // Una consulta que se dio por perdida en parte y era ganada: vuelve lo que faltaba, sin repetir el resto.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c.pago, 1000); await cancelar(v); await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); await sinReglas(`update disputes set status = 'won', inquiry_closed_at = now() where id = $1::bigint`, [d.id]); await barrer(); await barrer(); await cuenta(c, 1500, 'el banco corrige: no había quitado nada'); }
   });
   await seccion('6', async () => {
     console.log('6 · S-61 y EVT-29 · En varios días, cada boleto se cancela y se transfiere contando desde SU día');

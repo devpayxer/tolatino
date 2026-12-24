@@ -4,8 +4,8 @@ import { FOTO_EVENTO } from "./foto-se-ve";
 import type { PoolClient, QueryResultRow } from "pg";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { EN_DUDA, anotarDevolucionTotal, dineroDevolucion, ejecutarDevolucion, estadoDevolucion, mandarDevolucion, mensajeDe, type DevTotal, type EstadoDev } from "./boletos-despues";
-import { COBRO_DE_MAS, anotarCobroDeMas, cobrosDeMas } from "./boletos-deuda";
-import { DEVUELTO_EN_DUDA, QUEDA_COBRO } from "./boletos-ventana";
+import { COBRO_DE_MAS, anotarCobroDeMas, anotarVueltaDisputa, cobrosDeMas, restoTrasElBanco } from "./boletos-deuda";
+import { DEL_BANCO, DEVUELTO_EN_DUDA, EN_EL_BANCO, QUEDA_COBRO } from "./boletos-ventana";
 import { cfgSql, valores } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import { costoSim } from "./pagos/pasarela";
@@ -184,7 +184,7 @@ async function yaAvisados(tpl: string, refKind: string, refId: string): Promise<
 /* ── «Me quedo con la nueva fecha» / «Devolución total» (quien pagó la orden, hasta el nuevo inicio; sin respuesta = se queda) ── */
 export async function elegirCambio(userId: string, numero: string, eleccion: "keep" | "refund", otraVez = false): Promise<Res<{ monto: number; devolucion?: EstadoDev; ya?: true; espera?: true }>> {
   if (!NUM_B.test(String(numero)) || !["keep", "refund"].includes(eleccion)) return falla("Esa orden no existe.", "That order does not exist.");
-  let hecho: { rf: string | null; ya?: string | null; espera?: true; total: number; fid: string; title: Bi; biz: string; holders: string[] } | null = null;
+  let hecho: { rf: string | null; ya?: string | null; espera?: true; trasBanco?: string; total: number; fid: string; title: Bi; biz: string; holders: string[] } | null = null;
   try {
     hecho = await tx(async (c) => {
       await ponerAcceso(c, { usuario: userId });
@@ -205,6 +205,12 @@ export async function elegirCambio(userId: string, numero: string, eleccion: "ke
       const idem = `evtmv-${o.ch}-${o.id}`;
       // 24 dic · Otra devolución de esta orden va en camino y Stripe no la confirma: lo elegido queda anotado y la devolución la termina sola el barrido (barrerElecciones), por lo que falte.
       const r: DevTotal | null = await anotarDevolucionTotal(c, { op: o.id, por: "event_moved", actor: userId, byKind: "user", idem, motivo: MOTIVO_MOVIDO, usados: false }).catch((e: unknown) => { if (mensajeDe(e) === EN_DUDA) return null; throw e; });
+      // Seguridad · S-123 · El banco ya cerró y dio solo una parte: lo pedido queda anotado y vuelve el resto (boletos-deuda), con la llave de esa disputa.
+      const trasBanco = r?.disputa ? await restoTrasElBanco(c, o.id) : null;
+      if (trasBanco) {
+        await c.query(`insert into ticket_choices (operation_id, change_id, user_id, city_id, choice) values ($1::bigint, $2::bigint, $3, $4, 'refund')`, [o.id, o.ch, userId, o.city]);
+        return { rf: null, espera: true as const, trasBanco, total: 0, fid: o.fid, title: o.title, biz: o.biz, holders: [] };
+      }
       if (r?.disputa) throw no("Tu cobro está en disputa con tu banco: lo que vuelve lo decide esa disputa. No cambió nada.", "Your charge is in a dispute with your bank: that dispute decides what comes back. Nothing changed.");
       if (!r) {
         await c.query(`insert into ticket_choices (operation_id, change_id, user_id, city_id, choice) values ($1::bigint, $2::bigint, $3, $4, 'refund')`, [o.id, o.ch, userId, o.city]);
@@ -221,6 +227,7 @@ export async function elegirCambio(userId: string, numero: string, eleccion: "ke
     if (e instanceof Error && /devolucion_de_mas|devolucion_sin_cobro/.test(e.message)) return falla("Esta orden ya no tiene tanto por devolver.", "This order no longer has that much to refund.");
     return atrapa(e);
   }
+  if (hecho.trasBanco) await anotarVueltaDisputa(hecho.trasBanco).catch((e: unknown) => console.error(`[eventos] resto tras el banco, disputa ${hecho.trasBanco}: ${mensajeDe(e)}`)); // si no, la anota el barrido
   if (hecho.espera) return { ok: true, monto: 0, espera: true };
   if (!hecho.rf) return { ok: true, monto: hecho.total, ...(hecho.ya ? { devolucion: await estadoDevolucion(hecho.ya) } : {}) };
   const devolucion = await terminarMovido({ ...hecho, rf: hecho.rf }, userId, numero);
@@ -395,16 +402,19 @@ export async function procesarCancelacion(cxId: string, lim: { ordenes: number; 
    (el cobro está en disputa con el banco: anotarDevolucionTotal no lo devuelve, anula los boletos) y falta (una orden que el lote todavía no tocó: la
    devolución total la hace el barrido). Lo usan el aviso de la cancelación y la orden del comprador. Antes el aviso decía «Te devolvemos todo» a todos,
    también a quien no se le devolvía nada (disputa, sin cobro). Guardián devueltoSoloSiSalio. */
-export type DineroCx = { hecha: number; camino: number; fallida: number; disputa: boolean; falta: boolean };
+export type DineroCx = { hecha: number; camino: number; fallida: number; disputa: boolean; abierta: boolean; banco: number; falta: boolean };
 const ORDENES_PAGADAS = `o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = any($1::bigint[])`;
 const ORDEN_PAGADA_2 = `o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = any($2::bigint[])`;
 /* Seguridad · S-02 · Lo devuelto y las disputas salen de los cobros (con RLS): el texto vive dentro de la consulta que declara quién pide. */
 async function dineroCx<R extends QueryResultRow>(quien: Acceso, cual: "porPersona" | "orden", valores: unknown[]): Promise<R[]> {
   const DISPUTA = `exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and p.kind = 'full' and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))`;
-  const DEV_CX = (st: string) => `(select coalesce(sum(r.amount_cents), 0) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.initiated_by = 'event_cancelled' and ${st})`;
-  const FALLIDA_ABIERTA = `r.status = 'failed' and r.manual_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)`;
+  const ABIERTA = `exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and ${EN_EL_BANCO})`;
+  const BANCO_DIO = `coalesce((select sum(${DEL_BANCO}) from payments p where p.operation_id = o.id and p.kind = 'full'), 0)`;
+  const DEV_CX = (st: string) => `(select coalesce(sum(r.amount_cents), 0) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and (r.initiated_by = 'event_cancelled' or r.idem_key like 'evtdsp-%' or r.idem_key like 'evtsob-%') and ${st})`;
+  const FALLIDA_ABIERTA = `r.status = 'failed' and r.manual_at is null and r.chargeback_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)`;
   const DINERO_CX = `coalesce(sum(${DEV_CX(`(r.status = 'done' or (r.status = 'failed' and r.manual_at is not null))`)}), 0)::int as hecha, coalesce(sum(${DEV_CX("r.status = 'pending'")}), 0)::int as camino,
                      coalesce(sum(${DEV_CX(FALLIDA_ABIERTA)}), 0)::int as fallida, coalesce(bool_or(${DISPUTA}), false) as disputa,
+                     coalesce(bool_or(${ABIERTA}), false) as abierta, coalesce(sum(${BANCO_DIO}), 0)::int as banco,
                      coalesce(bool_or(not ${DISPUTA} and exists (select 1 from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status in ('valid', 'used'))), false) as falta`;
   // Por persona (el aviso de la cancelación: $1 las fechas) o de una orden ($1 la orden, $2 sus fechas).
   const POR_PERSONA = `select o.user_id::text as u, ${DINERO_CX} from operations o where o.kind = 'tickets' and ${ORDENES_PAGADAS} group by o.user_id`;
@@ -413,24 +423,28 @@ async function dineroCx<R extends QueryResultRow>(quien: Acceso, cual: "porPerso
 }
 export function dineroCancelacion(d: DineroCx): Bi {
   const es: string[] = [], en: string[] = [];
-  const va = d.hecha + d.camino;
+  const va = d.hecha + d.camino, inc = d.banco > 0 ? { es: "", en: "" } : { es: ", cargos incluidos", en: ", fees included" };
   if (d.camino > 0 || d.falta) {
-    es.push(d.falta ? "Te devolvemos todo lo que pagaste, cargos incluidos: la devolución va en camino a tu tarjeta." : `Te devolvemos ${dinero(va)}, cargos incluidos: la devolución va en camino a tu tarjeta.`);
-    en.push(d.falta ? "We refund everything you paid, fees included: the refund is on its way to your card." : `We refund ${dinero(va)}, fees included: the refund is on its way to your card.`);
+    es.push(d.falta ? "Te devolvemos todo lo que pagaste, cargos incluidos: la devolución va en camino a tu tarjeta." : `Te devolvemos ${dinero(va)}${inc.es}: la devolución va en camino a tu tarjeta.`);
+    en.push(d.falta ? "We refund everything you paid, fees included: the refund is on its way to your card." : `We refund ${dinero(va)}${inc.en}: the refund is on its way to your card.`);
   } else if (d.hecha > 0) {
-    es.push(`Te devolvimos ${dinero(d.hecha)}, cargos incluidos; tu banco lo muestra en 3–5 días hábiles.`);
-    en.push(`We refunded ${dinero(d.hecha)}, fees included; your bank shows it in 3–5 business days.`);
+    es.push(`Te devolvimos ${dinero(d.hecha)}${inc.es}; tu banco lo muestra en 3–5 días hábiles.`);
+    en.push(`We refunded ${dinero(d.hecha)}${inc.en}; your bank shows it in 3–5 business days.`);
   }
   if (d.fallida > 0) {
     es.push(`La devolución de ${dinero(d.fallida)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`);
     en.push(`The ${dinero(d.fallida)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`);
   }
-  if (d.disputa) {
-    es.push("Tu cobro está en disputa con tu banco: lo que vuelve lo decide esa disputa, no una devolución de To'Latino.");
-    en.push("Your charge is in a dispute with your bank: that dispute decides what comes back, not a To'Latino refund.");
+  if (d.abierta) {
+    es.push("Tu cobro está en disputa con tu banco: esperamos lo que decida, sin plazo. Si no te devuelve todo, lo que falte te lo devolvemos nosotros y te avisamos.");
+    en.push("Your charge is in a dispute with your bank: we wait for its decision, with no deadline. If it does not return everything, we refund what is missing and let you know.");
+  }
+  if (d.banco > 0) {
+    es.push(`Tu banco te devolvió ${dinero(d.banco)} por la disputa.`);
+    en.push(`Your bank returned ${dinero(d.banco)} to you for the dispute.`);
   }
   if (!es.length) { es.push("No quedaba nada por devolverte de esta orden. Tus boletos ya no entran."); en.push("There was nothing left to refund on this order. Your tickets no longer get in."); }
-  else if (!d.fallida && !d.disputa) { es.push("No tienes que hacer nada."); en.push("Nothing to do on your end."); }
+  else if (!d.fallida && !d.abierta) { es.push("No tienes que hacer nada."); en.push("Nothing to do on your end."); }
   return { es: es.join(" "), en: en.join(" ") };
 }
 /* Los avisos de una cancelación (SMS crítico), una vez por persona: quien pagó (lo que de verdad pasa con su dinero: dineroCancelacion), quien tiene un

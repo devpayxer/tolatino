@@ -48,10 +48,10 @@ const casos = [
   // (5) 24 dic · lo que faltaba por devolver
   [L + 'disputas.ts', 'if (boletos) await (await import("./boletos-deuda")).anotarVueltaDisputa(d.id)', 'if (boletos) await Promise.resolve(d.id)', 'al ganar una disputa de una fecha cancelada'], // el fallo real: nadie la devolvía
   [L + 'boletos-deuda.ts', 'if (!v || v.ya || v.duda || !(v.monto > 0)) return null;', 'if (!v || v.ya || !(v.monto > 0)) return null;', 'nunca en duda'],
-  [L + 'boletos-deuda.ts', 'idem: `evtdsp-${disputa}`', 'idem: `evtdsp-${crypto.randomUUID()}`', 'con su llave'],
+  [L + 'boletos-deuda.ts', 'idem: v.llave,', 'idem: `evtdsp-${crypto.randomUUID()}`,', 'con su llave'],
   [L + 'boletos-ventana.ts', 'QUEDA_COBRO = `cobro_queda(p.id)`', 'QUEDA_COBRO = `greatest(0, p.amount_cents - p.refunded_cents)`', 'sale de la misma cuenta'],
   [L + 'boletos-deuda.ts', '    if (!v || v.duda) return null;', '    if (!v) return null;', 'el segundo cobro de una orden cancelada'],
-  [MG + '0822_lo_que_falta_por_devolver.sql', "and d.payment_id = new.payment_id and d.status = 'won'", "and d.payment_id = new.payment_id", 'el sistema solo hace otra vez'],
+  [MG + '1366_boletos_resto_tras_el_banco.sql', "and d.payment_id = new.payment_id and d.status = 'won'", "and d.payment_id = new.payment_id", 'el sistema solo hace otra vez'],
   [L + 'barrido.ts', '(await import("./boletos-deuda")).barrerDeudas()', '0', 'lo termina el barrido'],
   [L + 'evt-cambios.ts', 'await barrerElecciones(B)', '0', 'lo termina el barrido'],
   [L + 'disputas.ts', '  if (deQuien) return (', '  if (false) return (', 'no se le dice que se queda'],
@@ -64,6 +64,15 @@ const casos = [
   [MG + '0822_lo_que_falta_por_devolver.sql', 'create trigger refunds_a_mano_en_duda before update', 'create trigger refunds_a_mano_en_duda before insert', 'no se marca a mano'],
   [A + '(app)/eventos/orden/[num]/Orden.tsx', 'ev.dias.flatMap(', '[ev].flatMap(', 'SU día'],
   [A + 'admin/Colas.tsx', 'if (k.devBoletos?.aviso && !k.devBoletos.opciones.length) cuerpoB', 'if (false) cuerpoB', 'Colas dice por qué'], // el fallo real: el botón desaparecía sin explicación
+  // (7) S-123
+  [L + 'disputas.ts', 'boletos = o?.k === "tickets";', 'boletos = st === "won" && o?.k === "tickets";', 'al cerrarse como sea'], // el fallo real
+  [L + 'boletos-deuda.ts', "const CERRADA = `x.status in ('won', 'lost', 'accepted')`", "const CERRADA = `x.status = 'won'`", 'solo lo que falta después'], // el fallo real
+  [L + 'boletos-ventana.ts', "w.status in ('needs_response', 'under_review') and (", "w.status in ('under_review') and (", 'se espera al banco'],
+  [L + 'boletos-ventana.ts', 'p.amount_cents - ${DEVUELTO_COBRO} - ${DEL_BANCO}))`', 'p.amount_cents - ${DEVUELTO_COBRO}))`', 'solo lo que falta después'],
+  [L + 'boletos-deuda.ts', "|| case when ${DEL_BANCO} > 0 then '-parte' else '' end", '', 'con su llave'],
+  [MG + '1366_boletos_resto_tras_el_banco.sql', ' and new.amount_cents <= f.amount_cents - refunds_banco_libre(new.payment_id)', '', 'nunca pasa de lo que el banco no dio'],
+  [MG + '1366_boletos_resto_tras_el_banco.sql', '  usado := greatest(usado, tope - refunds_banco_libre(pid));\n', '', 'no da por pagado también'],
+  [MG + '1366_boletos_resto_tras_el_banco.sql', "raise exception 'por_fuera: el banco ya devolvió una parte; lo que falta vuelve solo';", 'null;', 'no se paga entera por fuera'],
   // (6) S-69
   [A + 'panel/[id]/[[...r]]/page.tsx', 'const cobra = puedeParte(acc.partes, "pay");', 'const cobra = true;', 'se piden solo con la parte'],
   [A + 'panel/[id]/[[...r]]/page.tsx', 'cobra ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null', '(await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)', 'se piden solo con la parte'],

@@ -10,7 +10,7 @@ import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
-import { decirEquipo, DEVUELTO_COBRO, DEVUELTO_EN_DUDA, EN_CAMINO, INICIO_BOLETO, NOTA_EQUIPO, QUEDA_COBRO, QUEDA_EQUIPO, type NotaEquipo } from "./boletos-ventana";
+import { decirEquipo, DEVUELTO_COBRO, DEVUELTO_EN_DUDA, EN_CAMINO, EN_EL_BANCO, INICIO_BOLETO, NOTA_EQUIPO, QUEDA_COBRO, QUEDA_EQUIPO, type NotaEquipo } from "./boletos-ventana";
 
 /* 6d · Después de comprar (fase6-eventos.md §3 «Devoluciones» y §4 6d): transferir, recibir, cancelar con devolución, cambiar el nombre,
    cortesías del organizador y «Devolver» desde el panel. El servidor decide TODO: quién, hasta cuándo y cuánto.
@@ -521,7 +521,7 @@ export async function anotarDevolucionTotal(c: Q, x: { op: string; por: "event_c
   if (o.pid) await c.query(`select 1 from payments where id = $1::bigint for update`, [o.pid]);
   // Con el cobro ya bloqueado (en otra sentencia: lo que otra devolución acaba de anotar ya se ve), lo que ya volvió de él y si el banco lo tiene en disputa.
   const cobro = o.pid ? (await c.query<{ ya: number; duda: boolean; pst: string; disp: boolean }>(
-    `select ${x.por === "admin" ? `p.amount_cents - ${QUEDA_EQUIPO}` : DEVUELTO_COBRO} as ya, ${x.por === "admin" ? EN_CAMINO : DEVUELTO_EN_DUDA} as duda, p.status as pst, exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp from payments p where p.id = $1::bigint`, [o.pid])).rows[0] : null;
+    `select ${x.por === "admin" ? `p.amount_cents - ${QUEDA_EQUIPO}` : DEVUELTO_COBRO} as ya, ${x.por === "admin" ? EN_CAMINO : DEVUELTO_EN_DUDA} as duda, p.status as pst, ${EN_EL_BANCO} or exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp from payments p where p.id = $1::bigint`, [o.pid])).rows[0] : null;
   if (cobro) { o.ya = cobro.ya; o.pst = cobro.pst; o.disp = cobro.disp; }
   const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.kind = 'paid' and t.status in (${x.usados ? "'valid', 'used'" : "'valid'"})
                                        ${x.codes ? "and t.code = any($2::text[])" : ""} order by t.id for update of t`, x.codes ? [x.op, x.codes] : [x.op])).rows;

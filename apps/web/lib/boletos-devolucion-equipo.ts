@@ -12,19 +12,23 @@ import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { esSuPersona } from "./su-persona";
 import { usd } from "./dinero-comun";
-import { decirEquipo, EN_CAMINO, NOTA_EQUIPO, POR_FUERA, QUEDA_EQUIPO, type NotaEquipo } from "./boletos-ventana";
+import { decirEquipo, DEL_BANCO, EN_CAMINO, EN_EL_BANCO, NOTA_EQUIPO, POR_FUERA, QUEDA_EQUIPO, RESTO_COBRO, type NotaEquipo } from "./boletos-ventana";
 import { avisoDeDeuda } from "./boletos-deuda";
 import type { Bi } from "./evt-comun";
 
 type Q = { query: PoolClient["query"] };
 export type ModoDev = "repetido" | "normal" | "cortesia";
 export type OpcionDev = { k: ModoDev; huella: string; monto: number; l: Bi; dice: Bi };
-type Cobro = { id: string; op: string; num: string; st: string; cx: string | null; amt: number; fee: number; resto: number; cxf: boolean; cargos: number; duda: boolean; disp: boolean; min: number; firma: string; validos: number; usados: number };
+type Cobro = { id: string; op: string; num: string; st: string; cx: string | null; amt: number; fee: number; resto: number; cxf: boolean; cargos: number; duda: boolean; disp: boolean; abierta: boolean; banco: number; tras: number; min: number; firma: string; validos: number; usados: number };
 type Plan = OpcionDev & { pago: string; opId: string; num: string; buena: string | null; anula: number; vale: boolean; queda: boolean };
 /* Dos compras iguales en estos minutos pueden ser la misma pagada dos veces. Lo confirma la persona del equipo: la hoja le dice cuáles son. */
 const MIN_IGUALES = 30;
+/* Seguridad · S-123 · El banco dio una parte, el resto lo mandó el sistema y Stripe no lo hizo: lo que falta lo devuelve el equipo desde aquí. Mientras no, lo manda el sistema solo. */
+const RESTO_FALLIDO = `exists (select 1 from refunds r where r.payment_id = p.id and r.idem_key like 'evtdsp-%' and r.status = 'failed' and r.retry_of is null and r.manual_at is null and r.outside_at is null)`;
 const NADA_DISPUTA: Bi = { es: "Ese cobro está en disputa con el banco: el dinero va por ahí. Una devolución aquí lo pagaría dos veces.", en: "That charge is in dispute with the bank: the money goes through there. A refund here would pay it twice." };
-const DISPUTA_CANCELADO: Bi = { es: "Ese cobro está en disputa con el banco y el evento se canceló. Si el banco nos da la razón, lo que quede se le devuelve solo a la persona. No lo devuelvas aquí: se pagaría dos veces.", en: "That charge is in dispute with the bank and the event was cancelled. If the bank sides with us, what is left goes back to the person on its own. Do not refund it here: it would be paid twice." };
+const DISPUTA_CANCELADO: Bi = { es: "Ese cobro está en disputa con el banco y el evento se canceló. Esperamos lo que decida, sin plazo. Si el banco nos da la razón, o le devuelve solo una parte, lo que falte vuelve solo a la persona. No lo devuelvas aquí: se pagaría dos veces.", en: "That charge is in dispute with the bank and the event was cancelled. We wait for its decision, with no deadline. If the bank sides with us, or returns only part of it, what is left goes back to the person on its own. Do not refund it here: it would be paid twice." };
+const BANCO_YA = (p: { banco: number; amt: number }): Bi => p.banco >= p.amt ? { es: `El banco ya le devolvió ${usd(p.banco)} a la persona por la disputa. No queda nada por devolver.`, en: `The bank already returned ${usd(p.banco)} to the person for the dispute. There is nothing left to refund.` }
+  : { es: `El banco cerró la disputa y le devolvió ${usd(p.banco)} a la persona. Aquí no hay nada que devolver a mano.`, en: `The bank closed the dispute and returned ${usd(p.banco)} to the person. There is nothing to refund by hand here.` };
 const NADA: Bi = { es: "A esta orden no le queda nada cobrado por devolver.", en: "This order has nothing left to refund." };
 const boletos = (n: number): Bi => ({ es: n === 1 ? "1 boleto" : `${n} boletos`, en: n === 1 ? "1 ticket" : `${n} tickets` });
 
@@ -41,16 +45,17 @@ async function mirar(c: Q, opId: string, bloquear: boolean): Promise<{ planes: P
   }
   const L = (await c.query<Cobro>(
     `select p.id::text, o.id::text as op, o.number as num, o.status as st, o.cancelled_by as cx, p.amount_cents as amt, p.fee_cents as fee,
-            greatest(0, ${QUEDA_EQUIPO} - ${POR_FUERA})::int as resto, ${EN_CAMINO} as duda,
+            greatest(0, ${QUEDA_EQUIPO} - ${POR_FUERA})::int as resto, greatest(0, ${RESTO_COBRO} - ${POR_FUERA})::int as tras, ${DEL_BANCO}::int as banco, ${EN_EL_BANCO} as abierta, ${EN_CAMINO} as duda,
             exists (select 1 from event_dates d join events e on e.id = d.event_id where d.id = (o.details->>'event_date_id')::bigint and (d.status = 'cancelled' or e.status = 'cancelled')) as cxf,
             coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id and r.status in ('pending', 'done')), 0)::int as cargos,
-            exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp,
+            (${EN_EL_BANCO} or (${DEL_BANCO} > 0 and not ${RESTO_FALLIDO})) as disp,
             (extract(epoch from coalesce(p.captured_at, p.held_at, p.created_at)) / 60)::float8 as min,
             coalesce((select string_agg((l.options->0->>'k') || ':' || (l.options->0->>'id') || 'x' || l.qty || '@' || l.unit_price_cents, ',' order by l.options->0->>'k', l.options->0->>'id') from operation_lines l where l.operation_id = o.id), '') || '=' || o.total_cents as firma,
             (select count(*)::int from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status = 'valid') as validos,
             (select count(*)::int from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status = 'used') as usados
        from payments p join operations o on o.id = p.operation_id
       where p.operation_id = any($1::bigint[]) and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id`, [ops])).rows;
+  for (const p of L) if (p.banco > 0 && !p.disp) p.resto = Math.min(p.resto, p.tras); // S-123 · lo del banco ya le llegó
   const { previoDevolucionTotal, EN_DUDA } = await import("./boletos-despues");
   // No se sabe cuánto volvió ya de su cobro (una nuestra en camino que Stripe pudo hacer): ninguna salida hasta que se confirme.
   if (L.some((p) => p.op === opId && p.duda && !p.disp)) return { planes: [], aviso: EN_DUDA };
@@ -108,7 +113,8 @@ async function mirar(c: Q, opId: string, bloquear: boolean): Promise<{ planes: P
   }
   if (planes.length) return { planes, aviso: null };
   const enBanco = L.find((p) => p.op === opId && p.disp) ?? (rep?.p.disp ? rep.p : null);
-  return { planes, aviso: enBanco ? (enBanco.cxf ? DISPUTA_CANCELADO : NADA_DISPUTA) : (await avisoDeDeuda(c, opId)) ?? NADA };
+  if (enBanco?.abierta) return { planes, aviso: enBanco.cxf ? DISPUTA_CANCELADO : NADA_DISPUTA };
+  return { planes, aviso: (await avisoDeDeuda(c, opId)) ?? (enBanco ? BANCO_YA(enBanco) : NADA) };
 }
 
 /* Lo que la hoja enseña (sin bloquear). null: la operación no es de boletos. */

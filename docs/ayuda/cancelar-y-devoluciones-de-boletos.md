@@ -26,7 +26,7 @@ orden. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: e
 | Tocas dos veces «Cancelar» o se corta la conexión | Se devuelve **una sola vez**. Si el banco tarda en responder, lo reintentamos solos con la misma orden de devolución, sin cobrarte ni devolverte de más. |
 | Cancelas otra vez lo que ya cancelaste (desde otra pestaña u otro teléfono), o el organizador ya canceló el evento y te devolvió | «Ya está cancelado.» No se hace nada más: ni otra devolución ni otro aviso. |
 | El organizador te devuelve | Vuelve **el 100 %** de esos boletos; te llega «Te devolvieron tus boletos». |
-| El evento se cancela y tu cobro está en disputa con tu banco | No te devolvemos aparte: lo que vuelve lo decide esa disputa. El aviso te lo dice así. |
+| El evento se cancela y tu cobro está en disputa con tu banco | Mientras el banco decide, esperamos, sin plazo, y tu orden te lo dice. Si no te devuelve nada, te lo devolvemos todo nosotros; si te devuelve una parte, te devolvemos el resto. Nunca dos veces. |
 | La devolución no sale al momento | La pantalla y el aviso dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, «va en camino» (la seguimos mandando sola); si el banco o Stripe no la aceptan, el equipo de To'Latino ya tiene el aviso y lo resuelve contigo. |
 | Un problema con el pago (cobro doble, otro monto) | «Ayuda con esta orden › Un problema con el pago»: lo revisa To'Latino. |
 
@@ -65,7 +65,7 @@ El plazo para cancelar es `bol_cancelar_h` (Configuración › Eventos).
 | You tap "Cancel" twice or the connection drops | It is refunded **only once**. If the bank is slow to respond, we retry by ourselves with the same refund order, without charging you or refunding you too much. |
 | You cancel again what you already cancelled (from another tab or another phone), or the organizer already cancelled the event and refunded you | "Already cancelled." Nothing else happens: no second refund and no second notice. |
 | The organizer refunds you | **100 %** of those tickets goes back; you get "Your tickets were refunded." |
-| The event is cancelled and your charge is in a dispute with your bank | We do not refund separately: the dispute decides what comes back. The notice says so. |
+| The event is cancelled and your charge is in a dispute with your bank | While the bank decides, we wait, with no deadline, and your order says so. If it returns nothing, we refund all of it; if it returns part of it, we refund the rest. Never twice. |
 | The refund does not go out right away | The screen and the notice say what really happened: «we refunded» only when it went out; if the bank is slow, «it is on its way» (we keep sending it by ourselves); if the bank or Stripe do not accept it, To'Latino's team already has the notice and resolves it with you. |
 | A payment problem (double charge, a different amount) | "Help with this order › A payment problem": To'Latino reviews it. |
 

@@ -26,7 +26,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
 | Cancelas con 300 órdenes | Se devuelven unas en el acto y el resto en los siguientes minutos, solas. Nada se devuelve dos veces. La ficha dice cuántas van. |
 | Cancelas otra vez un evento (o una fecha) que ya cancelaste: doble toque, otra pestaña, otra persona del equipo a la vez | «Ya está cancelado.» No se hace nada más: una sola cancelación, una sola devolución por orden y un solo aviso a cada comprador. |
 | La tarjeta de un comprador no acepta la devolución en ese momento | Queda «en camino» y se reintenta sola hasta que pase. |
-| Un comprador abrió una disputa con su banco | Ese dinero ya lo lleva el banco: sus boletos se anulan y no se devuelve dos veces. Si el banco nos da la razón, ese dinero **vuelve a la persona** (el evento se canceló): no se te paga ni se te descuenta. |
+| Un comprador abrió una disputa con su banco | Ese dinero ya lo lleva el banco: sus boletos se anulan y no se devuelve dos veces. Si el banco nos da la razón, ese dinero **vuelve a la persona** (el evento se canceló): no se te paga ni se te descuenta. Si el banco le devuelve solo una parte, el resto también vuelve a ella. |
 | Cambias la hora dos veces | Cuenta el último cambio; quien compró antes elige otra vez. |
 | La fecha ya empezó | Ya no se mueve ni se cancela desde aquí. |
 | Tienes un cambio en revisión | Primero espera la respuesta de To'Latino. |
@@ -65,7 +65,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
 | You cancel with 300 orders | Some are refunded right away and the rest in the next few minutes, on their own. Nothing is refunded twice. The event page says how many have gone. |
 | You cancel an event (or a date) again that you already cancelled: a double tap, another tab, another team member at the same time | "Already cancelled." Nothing else happens: one cancellation, one refund per order and one notice to each buyer. |
 | A buyer's card does not accept the refund at that moment | It stays «on its way» and is retried on its own until it goes through. |
-| A buyer opened a dispute with their bank | The bank already has that money: their tickets are voided and it is not refunded twice. If the bank sides with us, that money **goes back to the person** (the event was cancelled): it is not paid to you or deducted from you. |
+| A buyer opened a dispute with their bank | The bank already has that money: their tickets are voided and it is not refunded twice. If the bank sides with us, that money **goes back to the person** (the event was cancelled): it is not paid to you or deducted from you. If the bank returns only part of it, the rest goes back to them too. |
 | You change the time twice | The last change counts; whoever bought earlier chooses again. |
 | The date already started | It can no longer be moved or canceled from here. |
 | You have a change in review | First wait for To'Latino's reply. |
