@@ -2,13 +2,14 @@
 --   Antes: un solo tope del cargo del dealer para todo el país y una tasa máxima escrita en el código.
 --   · dealer_rules (scope, topic): 'doc_fee' (tope del cargo por trámite: num si el dealer hace los papeles a mano, alt si los manda por vía electrónica) y 'max_rate' (tasa máxima de
 --     una venta a plazos: num para un carro de hasta `years` años, alt para uno más viejo). Manda la fila más reciente sin vencer. SIN FILA = NO SE SABE: el dealer no puede poner
---     cargo nuevo y no sale ningún pago de ejemplo; nunca se aplica la regla de otro estado.
+--     cargo nuevo ni subir el suyo (la base tampoco lo deja) y no sale ningún pago de ejemplo; nunca se aplica la regla de otro estado.
 --   · dealer_settings.doc_electronic: si el dealer manda los papeles por vía electrónica. Sin decirlo vale el tope de papel, que es el más bajo.
 --   · dealer_tope(): el tope de UN negocio, el mismo para la app y para el candado de la base. dealer_doc_fee_cap_cents queda como techo de la app por encima de cualquier estado.
 --   · Aviso al equipo: cuando empieza el año y la regla es del anterior, cuando está por vencer o cuando falta.
 --   Ningún dato entra por migración: lo pone el equipo con su fuente. La cuenta: apps/web/lib/autos.ts y apps/web/lib/dealer-estado.ts.
 --
--- compatible: una tabla y una columna nuevas que la app anterior no lee; sin filas en dealer_rules, el candado se comporta como antes.
+-- compatible: una tabla y una columna nuevas que la app anterior no lee. El candado es más estricto también con la app anterior: sin la regla del estado nadie sube un cargo; bajar, guardar
+--   carros con el cargo que ya había y todo lo demás sigue igual.
 -- Vuelta atrás: la app anterior sigue con su tope único; la tabla y la columna pueden quedarse. Repetible; nada se borra.
 begin;
 set local lock_timeout = '5s';
@@ -53,15 +54,19 @@ $$;
 
 -- El candado de la base: ni el techo de la app ni el tope de su estado. Solo cuando el cargo sube o cambia la forma del trámite: bajar un tope no rompe lo que el barrido todavía no rehízo.
 create or replace function autos_tope_cargo() returns trigger language plpgsql as $$
-declare techo int := coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0); suyo int; ciudad text; elec boolean;
+declare techo int := coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0); suyo int; ciudad text; elec boolean; puesto int;
 begin
   if tg_op = 'UPDATE' and new.doc_fee_cents <= old.doc_fee_cents and (to_jsonb(new)->'doc_electronic') is not distinct from (to_jsonb(old)->'doc_electronic') then return new; end if;
   if new.doc_fee_cents > techo then
     raise exception 'El cargo del dealer (%) pasa del techo de la app (%)', new.doc_fee_cents, techo using errcode = 'check_violation';
   end if;
   select b.city_id into ciudad from businesses b where b.id = new.business_id;
-  if tg_table_name = 'dealer_settings' then elec := (to_jsonb(new)->>'doc_electronic')::boolean;
-  else select s.doc_electronic into elec from dealer_settings s where s.business_id = new.business_id; end if;
+  -- Lo que el negocio ya tenía. Un «insert … on conflict do nothing» también pasa por aquí: se mira contra su fila de verdad.
+  select s.doc_electronic, s.doc_fee_cents into elec, puesto from dealer_settings s where s.business_id = new.business_id;
+  if tg_table_name = 'dealer_settings' then elec := case when tg_op = 'INSERT' then coalesce((to_jsonb(new)->>'doc_electronic')::boolean, elec) else (to_jsonb(new)->>'doc_electronic')::boolean end; end if;
+  if new.doc_fee_cents > coalesce(puesto, 0) and dealer_regla(ciudad, 'doc_fee') is null then
+    raise exception 'Falta el tope del cargo del dealer de su estado' using errcode = 'check_violation';
+  end if;
   suyo := dealer_tope(ciudad, elec);
   if new.doc_fee_cents > suyo then
     raise exception 'El cargo del dealer (%) pasa del tope de su estado (%)', new.doc_fee_cents, suyo using errcode = 'check_violation';
@@ -69,7 +74,7 @@ begin
   return new;
 end $$;
 
--- El techo de la app deja de ser el tope de un estado: sube a $2,000 donde nadie del equipo lo haya cambiado. Lo que manda es la regla de cada estado.
+-- El techo de la app deja de ser el tope de un estado: sube a $2,000 donde nadie del equipo lo haya cambiado. Lo que manda es la regla de cada estado, y sin ella el candado de arriba no deja subir ninguno.
 update platform_config p set value = '200000'::jsonb, updated_at = now() where p.key = 'dealer_doc_fee_cap_cents' and p.value = '47700'::jsonb
    and not exists (select 1 from audit_entries a where a.action = 'config.cambiar' and a.target_id = 'dealer_doc_fee_cap_cents');
 update config_keys set label = '{"es":"Techo del cargo del dealer","en":"Dealer fee ceiling"}'::jsonb, help = '{"es":"Por encima de la regla de cualquier estado: ningún cargo lo pasa. El tope de cada estado se pone en Catálogo › Cargo del dealer.","en":"Above any state’s rule: no fee goes over it. Each state’s cap is set in Catalog › Dealer fee."}'::jsonb where key = 'dealer_doc_fee_cap_cents';

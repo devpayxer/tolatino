@@ -63,8 +63,8 @@ export function inventarioBloques(c: Ctx): Sec {
   else out.push({ type: "rows", cols: c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : undefined, items: L.map((x): Fila => ({
     key: x.id, img: x.fotos[0] ? `url("${x.fotos[0]}")` : undefined, imgIni: x.fotos[0] ? undefined : x.make.slice(0, 1), imgW: "52px", t: bi(x.name, es),
     s: [millasL(x, es), TITULO(E2)[x.title], x.title === "salvage" ? bi(SALVAGE, es) : ""].filter(Boolean).join(" · "),
-    m: x.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : `${puertaK(x.puerta, es)} ${usd(x.puerta.otd)}`,
-    mFg: x.adm != null ? "var(--tl-danger)" : undefined, r: usd(x.puerta.price), tag: x.adm != null ? E2("NO SE VE", "NOT SHOWING") : estL(x.status, E2).toUpperCase(), tone: x.adm != null ? "ink" : tone(x.status), chev: true, onClick: () => c.det(`auto:${x.id}`) })) });
+    m: x.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : x.espera ? E2("FALTA EL IMPUESTO DE TU CIUDAD", "YOUR CITY’S TAX IS MISSING") : `${puertaK(x.puerta, es)} ${usd(x.puerta.otd)}`,
+    mFg: x.adm != null ? "var(--tl-danger)" : undefined, r: usd(x.puerta.price), tag: x.adm != null ? E2("NO SE VE", "NOT SHOWING") : x.espera ? E2("BORRADOR", "DRAFT") : estL(x.status, E2).toUpperCase(), tone: x.adm != null || x.espera ? "ink" : tone(x.status), chev: true, onClick: () => c.det(`auto:${x.id}`) })) });
   if (!h.pro) out.push({ type: "note", tone: "warn", t: E2(`Con Free se ven ${TOPE_CARROS_FREE} vehículos en tu página. Los vendidos u ocultos no cuentan.`, `On Free, ${TOPE_CARROS_FREE} vehicles show on your page. Sold or hidden ones do not count.`), ...ctaPro(c, "Pro") });
   out.push({ type: "note", tone: "info", icon: "info", t: bi(LINEA_AUTOS_SUB, es) });
   return { blocks: out, ed: null };
@@ -114,7 +114,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   const setC = (z: Partial<FC>) => { set(z); cotizar({ ...d, ...z }); };
   const gen = usaPlacasGenerales(d.body, d.street) ? h.tags : null;
   const cot0 = c.ui[`otd:${id}`] as Cot | { k: string; falla: true } | null | undefined, kAhora = llave(d), falla = !!cot0 && "falla" in cot0 && cot0.k === kAhora, cot = cot0 && !("falla" in cot0) ? cot0 : null;
-  const vivo: Cot | null = cot && cot.k === kAhora ? cot : x0 && kAhora === llave(base) ? { k: kAhora, puerta: x0.puerta, est: x0.est, bhph: x0.bhph } : null;
+  const vivo: Cot | null = cot && cot.k === kAhora ? cot : x0 && !x0.espera && kAhora === llave(base) ? { k: kAhora, puerta: x0.puerta, est: x0.est, bhph: x0.bhph } : null;
   const out: (Bloque | null)[] = [{ type: "head", eye: isNew ? E2("VEHÍCULO NUEVO", "NEW VEHICLE") : `${E2("VEHÍCULO", "VEHICLE")} · ${estL(x0!.status, E2).toUpperCase()}`,
     t: isNew ? E2("Nuevo vehículo", "New vehicle") : bi(x0!.name, es), s: isNew ? E2("Con el VIN, el millaje y el precio ya sale en tu página con su total en la puerta.", "With the VIN, mileage and price it shows on your page with its out-the-door total.") : [es ? B.es : B.en, millasL(x0!, es)].filter(Boolean).join(" · "), onBack: c.closeDet }];
   if (x0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este vehículo: no sale en tu página. Motivo: ${x0.adm}`, `To’Latino hid this vehicle: it is not on your page. Reason: ${x0.adm}`) });
@@ -165,9 +165,10 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     { type: "field", k: E2("PRECIO · ANTES DE IMPUESTO, PLACAS Y CARGOS", "PRICE · BEFORE TAX, TAGS AND FEES"), val: d.price, pre: "$", im: "numeric", ph: "0", onChange: (v) => setC({ price: num(v, 6) }) },
     { type: "field", k: E2("PLACAS Y TÍTULO DE ESTE CARRO · OPCIONAL", "TAGS AND TITLE FOR THIS CAR · OPTIONAL"), val: d.placas, pre: "$", im: "numeric", max: 4, ph: gen != null ? String(gen / 100) : "",
       help: gen != null ? E2(`Vacío: usa tus ${usd(gen)} generales.`, `Blank: uses your general ${usd(gen)}.`) : E2("Vacío: tu página dice que se cotizan aparte y no entran en el total.", "Blank: your page says they are quoted separately, outside the total."), onChange: (v) => setC({ placas: num(v, 4) }) });
-  out.push({ type: "kv", items: [{ k: E2("EN LA PUERTA · LO CALCULA TO’LATINO", "OUT THE DOOR · CALCULATED BY TO’LATINO"), v: vivo ? puertaTexto(vivo.puerta, es) : cents && falla ? E2("No se pudo calcular ahora. Al guardar sale con su total.", "Could not calculate it now. It gets its total when you save.") : cents ? E2("Calculando…", "Calculating…") : E2("Escribe el precio", "Type the price") }] });
+  out.push({ type: "kv", items: [{ k: E2("EN LA PUERTA · LO CALCULA TO’LATINO", "OUT THE DOOR · CALCULATED BY TO’LATINO"), v: vivo ? puertaTexto(vivo.puerta, es) : h.taxBp == null ? E2("Falta el impuesto de tu ciudad", "Your city’s tax is missing") : cents && falla ? E2("No se pudo calcular ahora. Al guardar sale con su total.", "Could not calculate it now. It gets its total when you save.") : cents ? E2("Calculando…", "Calculating…") : E2("Escribe el precio", "Type the price") }] });
   if (vivo?.est) out.push({ type: "note", tone: "info", icon: "dollar", t: `${pagoTexto(vivo.est, es)}. ${totalPagoTexto(vivo.est, es)}.` });
   if (vivo?.bhph) out.push({ type: "note", tone: "info", icon: "dollar", t: `${bhphTexto(vivo.bhph, es)}.` });
+  if (h.taxBp == null) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("To’Latino todavía no tiene el impuesto de tu ciudad y lo está revisando. Guarda el carro: queda en borrador y sale solo, con su total, en cuanto esté.", "To’Latino does not have your city’s tax yet and is checking it. Save the car: it stays as a draft and shows by itself, with its total, as soon as it is ready.") });
   if (vivo?.no) out.push({ type: "note", tone: "warn", icon: "law", t: vivo.no.max == null ? E2("Todavía no tenemos la tasa máxima de tu estado: este carro sale sin ejemplo de pago hasta que To’Latino la revise.", "We do not have your state’s maximum rate yet: this car shows no payment example until To’Latino checks it.")
     : E2(`Este plan sale a ${pctBp(vivo.no.apr)} y tu estado permite hasta ${pctBp(vivo.no.max)} en un carro de ese año: no sale en tu página.`, `This plan comes to ${pctBp(vivo.no.apr).replace(" %", "%")} and your state allows up to ${pctBp(vivo.no.max).replace(" %", "%")} on a car of that year: it does not show on your page.`) });
   // D7 · El plan de este carro. Solo si el negocio financia: el suyo, el general o ninguno.
@@ -201,7 +202,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     (esB || h.fin) && d.plan === "own" && (!d.pDown || !d.pMon || (esB ? !d.pWeek : tasaBp(d.pApr) == null)) ? E2("el plan completo", "the full plan") : null].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
-    toast: x0 && (x0.adm != null || !visibleCarro(x0.status)) ? E2("Guardado · no sale en tu página: no está en el lote", "Saved · not on your page: it is not on the lot") : E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
+    toast: h.taxBp == null ? E2("Guardado en borrador · sale solo cuando esté el impuesto de tu ciudad", "Saved as a draft · it shows by itself once your city’s tax is ready") : x0 && (x0.adm != null || !visibleCarro(x0.status)) ? E2("Guardado · no sale en tu página: no está en el lote", "Saved · not on your page: it is not on the lot") : E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
     apply: (z: FC) => autosGuardar(c.d.id, isNew ? "new" : id, {
       vin: z.vin, year: z.year ? Number(z.year) : null, make: z.make, model: z.model, trim: z.trim, body: z.body, miles: z.miles ? Number(z.miles) : null, hours: z.hours ? Number(z.hours) : null,
       trans: z.trans, fuel: z.fuel, drive: z.drive, title: z.title, history: z.history, historySrc: z.historySrc, inspeccion: z.inspeccion, warranty: z.warranty,

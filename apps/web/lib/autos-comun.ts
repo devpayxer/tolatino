@@ -176,7 +176,7 @@ export type CarroAuto = {
   id: string; name: Bi; desc: Bi; fotos: string[]; vin: string | null; year: number; make: string; model: string; trim: string | null; body: Body;
   miles: number | null; hours: number | null; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo; history: boolean; historySrc: string | null; inspeccion: boolean;
   warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean;
-  tagsOwn: number | null; plan: PlanCarro | null; puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; adm: string | null;
+  tagsOwn: number | null; plan: PlanCarro | null; puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; /** Borrador: espera el impuesto de su ciudad (1052). */ espera?: boolean; adm: string | null;
 };
 /* D7 · El plan de ESTE carro: enganche y meses con su tasa (financiamiento) o con su pago a la semana (compre aquí pague aquí), o sin plan. null = el general. */
 export type PlanCarro = { off: true } | { down: number; months: number; aprBp?: number | null; week?: number | null };

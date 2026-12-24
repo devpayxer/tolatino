@@ -3,6 +3,7 @@
 //   2. Sin regla, el dealer no pone ni sube su cargo (sí lo baja), y no sale ningún pago. Nunca se usa la de otro estado.
 //   3. La tasa máxima cambia con el año del carro: un pago que la pasa no sale ni se guarda, y se dice por qué.
 //   4. El Admin pone una regla con su fuente: los cargos que pasan bajan en la misma transacción, con auditoría; quien no es Admin, no.
+//   0. Sin el impuesto de su ciudad, el carro queda en borrador y sale solo cuando llega.
 //   5. El aviso al equipo: una vez por motivo, solo de estados con dealers.
 // Trabaja en un estado de prueba propio (una ciudad suya, sin negocios de la semilla) y lo deja sin reglas. Imprime ✓ / ✗. Uso: node pruebas/e2e/dealer-reglas-estado.cjs
 const { arnes } = require('../lib/sq2-comun.cjs');
@@ -23,7 +24,6 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
   let hoy = '', equipo = [];
   try {
     await db.query(`insert into cities (id, name, state, status, timezone, center, tax_rate) select $1, 'Dealer Sin Regla', $2, 'off', timezone, center, tax_rate from cities where id = 'hzl' on conflict (id) do nothing`, [CIU, ST]);
-    await db.query(`insert into tax_rules (city_id, category_id, parts_bp, labor_bp) select $1, 'NEG-DEALER', 400, 0 where not exists (select 1 from tax_rules where city_id = $1 and category_id = 'NEG-DEALER')`, [CIU]);
     await limpia();
     hoy = (await R.reglasDealerAdmin()).hoy;
     const dueno = await H.persona('Dueno'), jefe = await H.persona('Admin'), mod = await H.persona('Mod'); equipo = [jefe, mod];
@@ -33,6 +33,20 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
     const B = (await H.negocio('NEG-DEALER', dueno, null, 'pro')).id; await db.query(`update businesses set city_id = $2 where id = $1`, [B, CIU]);
     const ds = () => q1(`select doc_fee_cents as fee, doc_electronic as elec from dealer_settings where business_id = $1`, [B]);
     const car = (id) => q1(`select doc_fee_cents as fee, est_apr_bp as apr, est_payment_cents as pago, otd_cents as otd, price_cents + tax_cents + coalesce(tags_cents, 0) + doc_fee_cents as suma from vehicle_listings where item_id = $1::bigint`, [id]);
+
+    console.log('0 · Sin el impuesto de su ciudad, el carro queda en borrador (S12)');
+    await P.sesion(dueno);
+    const est = async (id) => { const z = await q1(`select status as s, waits_tax as e, tax_bp as t from vehicle_listings where item_id = $1::bigint`, [id]); return [z.s, z.e, z.t]; };
+    const d1 = await A.autosGuardar(B, 'new', carro(2014)), d2 = await A.autosGuardar(B, 'new', carro(2013));
+    igual([d1.ok, d1.puerta ?? null, d2.ok], [true, null, true], 'se guardan, y sin total'); igual(await est(d1.id), ['hidden', true, 0], 'en borrador');
+    noOk(await A.autosEstado(B, d1.id, 'lot'), 'no se puede poner en el lote'); let cb = ''; try { await db.query(`update vehicle_listings set status = 'lot' where item_id = $1::bigint`, [d1.id]); } catch (e) { cb = e.code; } igual(cb, '23514', 'la base tampoco deja');
+    ok((await A.autosGuardar(B, d1.id, carro(2014, { price: 1000000 }))).ok, 'se corrige y sigue en borrador'); igual(await est(d1.id), ['hidden', true, 0], 'igual que antes');
+    ok((await A.autosEstado(B, d2.id, 'sold')).ok, 'uno se vende antes');
+    await R.avisarReglasDealer(); const av0 = await q1(`select body as b, href as h from notifications where user_id = $1::uuid and ref_kind = 'dealer_regla_revisar' and ref_id = $2`, [jefe, `${ST}:tax:${CIU}`]); ok(/Dealer Sin Regla/.test(av0?.b ?? ''), 'el equipo se entera de que falta');
+    await db.query(`insert into tax_rules (city_id, category_id, parts_bp, labor_bp) select $1, 'NEG-DEALER', 400, 0 where not exists (select 1 from tax_rules where city_id = $1 and category_id = 'NEG-DEALER')`, [CIU]);
+    await L.recalcularTodosPorLotes(); igual([await est(d1.id), (await est(d2.id))[0]], [['lot', false, 400], 'sold'], 'al ponerlo, el borrador sale solo con su total; el vendido se queda vendido');
+    igual((await car(d1.id)).otd, 1040000, 'precio más 4 %'); await db.query(`update vehicle_listings set status = 'sold' where item_id = $1::bigint`, [d1.id]);
+    await db.query(`delete from notifications where ref_kind = 'dealer_regla_revisar' and ref_id like $1`, [`${ST}:%`]).catch(() => undefined);
 
     console.log('1 · Sin regla del estado, no se inventa ninguna (DG)');
     await P.sesion(dueno);
@@ -44,6 +58,7 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
     igual((await car(c1.id)).pago, null, 'pero ningún carro lo enseña: no se sabe la tasa máxima');
     const t0 = await A.autosTotal(B, 1500000, { placas: null, body: 'carro', calle: true, plan: null, anio: 2015 }); igual([t0.est, t0.no], [null, { apr: 900, max: null }], 'y el editor dice por qué');
 
+    let sr = ''; try { await db.query(`update dealer_settings set doc_fee_cents = doc_fee_cents + 100 where business_id = $1`, [B]); } catch (e) { sr = e.code; } igual(sr, '23514', 'la base tampoco deja subir un cargo sin la regla');
     console.log('2 · El Admin pone las reglas');
     await P.sinSesion(); await P.sesion(mod); const n1 = await AD.reglaDealerPoner(regla(), 'Prueba'); ok(!n1.ok && /Solo un Admin/.test(n1.mensaje), 'quien no es Admin no puede');
     await P.sinSesion(); await P.sesion(jefe);
@@ -54,6 +69,9 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
     ok((await AD.reglaDealerPoner(regla(), 'Regla de prueba')).ok, 'el tope: $200 en papel, $300 por vía electrónica');
     ok((await AD.reglaDealerPoner(regla({ topic: 'max_rate', num: '18', alt: '21.5', years: '2' }), 'Regla de prueba')).ok, 'la tasa: 18 % hasta 2 años, 21.5 % después');
     igual(Number((await q1(`select count(*)::int as n from audit_entries where action = 'catalogo.dealer_regla.poner' and actor_id = $1`, [jefe])).n), 2, 'cada una con su auditoría');
+
+    const vieja = await AD.reglaDealerPoner(regla({ num: '100', alt: '100', desde: (await q1(`select (as_of - 3)::text as d from dealer_rules where scope = $1 and topic = 'doc_fee'`, [ST])).d }), 'Prueba');
+    ok(!vieja.ok && /seguiría mandando/.test(vieja.mensaje), 'una regla con fecha anterior a la que manda no entra');
 
     console.log('3 · El tope según cómo hace los papeles');
     await P.sinSesion(); await P.sesion(dueno);

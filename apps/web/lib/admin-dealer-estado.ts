@@ -18,11 +18,11 @@ export async function reglasDealerAdmin(): Promise<ReglasDealerAdmin> {
   return { hoy: e.rows[0]?.hoy ?? "", reglas: r.rows, estados: e.rows.map(({ st, dealers }) => ({ st, dealers })) };
 }
 
-const REGLA = { doc_fee: { es: "Tope del cargo del dealer", en: "Dealer fee cap" }, max_rate: { es: "Tasa máxima de una venta a plazos", en: "Maximum rate on an installment sale" } } as const;
+const REGLA = { doc_fee: { es: "Tope del cargo del dealer", en: "Dealer fee cap" }, max_rate: { es: "Tasa máxima de una venta a plazos", en: "Maximum rate on an installment sale" }, tax: { es: "Impuesto de Venta de Autos", en: "Car sales tax" } } as const;
 const TEMAS: TemaDealer[] = ["doc_fee", "max_rate"];
 /* Al empezar el año (el tope del cargo se ajusta en enero), a 30 días de vencer, vencida o sin poner: un aviso a cada Admin, una vez por estado, regla y motivo. Solo estados con dealers. */
 export async function avisarReglasDealer(): Promise<number> {
-  const d = await reglasDealerAdmin(), L: { st: string; topic: TemaDealer; clave: string; motivo: { es: string; en: string } }[] = [];
+  const d = await reglasDealerAdmin(), L: { st: string; topic: TemaDealer | "tax"; clave: string; motivo: { es: string; en: string } }[] = [];
   const en30 = new Date(Date.parse(`${d.hoy}T12:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10), anio = d.hoy.slice(0, 4);
   for (const e of d.estados) if (e.dealers > 0) for (const topic of TEMAS) {
     const r = d.reglas.find((x) => x.st === e.st && x.topic === topic);
@@ -31,16 +31,19 @@ export async function avisarReglasDealer(): Promise<number> {
     else if (r.vieja) L.push({ st: e.st, topic, clave: `anio:${anio}`, motivo: { es: `empezó ${anio} y el número es del año pasado`, en: `${anio} started and the number is from last year` } });
     else if (r.hasta <= en30) L.push({ st: e.st, topic, clave: `vence:${r.hasta}`, motivo: { es: "vence en menos de 30 días", en: "it expires in less than 30 days" } });
   }
+  // S12 · Una ciudad con dealers y sin impuesto: sus carros están en borrador esperándolo.
+  for (const x of (await db().query<{ id: string; n: string; st: string }>(`select ci.id, ci.name as n, ci.state as st from cities ci where exists (select 1 from businesses b where b.city_id = ci.id and b.category_id = 'NEG-DEALER' and b.status = 'active')
+      and not exists (select 1 from tax_rules t where t.city_id = ci.id and t.category_id = 'NEG-DEALER' and t.effective_from <= now())`)).rows)
+    L.push({ st: x.st, topic: "tax", clave: x.id, motivo: { es: `falta en ${x.n}, y sus carros están en borrador`, en: `it is missing in ${x.n}, and cars there are drafts` } });
   if (!L.length) return 0;
   const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active'`)).rows;
   const { avisar } = await import("./avisos"), { estadoNombre } = await import("./estados");
   let n = 0;
   await (await import("./barrido-uno")).cadaUno("reglasDealer", L, (x) => `${x.st}:${x.topic}`, async (x) => {
     const ref = `${x.st}:${x.topic}:${x.clave}`;
-    if ((await db().query(`select 1 where exists (select 1 from notifications where ref_kind = 'dealer_regla_revisar' and ref_id = $1)`, [ref])).rowCount) return;
     for (const u of equipo) {
-      await avisar(u.id, "dealer_regla_revisar", { estado: estadoNombre(x.st), regla: REGLA[x.topic], motivo: x.motivo }, { href: "/admin/catalogo?tab=dealer", ref: ["dealer_regla_revisar", ref], sinSms: true }).catch(() => undefined);
-      n++;
+      if ((await db().query(`select 1 where exists (select 1 from notifications where user_id = $2::uuid and ref_kind = 'dealer_regla_revisar' and ref_id = $1)`, [ref, u.id])).rowCount) continue; // a cada Admin, una vez
+      await avisar(u.id, "dealer_regla_revisar", { estado: estadoNombre(x.st), regla: REGLA[x.topic], motivo: x.motivo }, { href: x.topic === "tax" ? "/admin/planes?tab=tax" : "/admin/catalogo?tab=dealer", ref: ["dealer_regla_revisar", ref], sinSms: true }).then(() => { n++; }, () => undefined);
     }
   });
   return n;

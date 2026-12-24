@@ -128,7 +128,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", (v.pa_inspection and v.title <> 'salvage') as inspeccion, v.warranty,
             v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC", v.tags_own_cents as "tagsOwn",
             case when v.plan_off then '{"off":true}'::jsonb when v.plan_down_cents is not null then jsonb_build_object('down', v.plan_down_cents, 'months', v.plan_months, 'aprBp', v.plan_apr_bp, 'week', v.plan_week_cents) end as plan,
-            v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
+            v.doc_fee_cents as "feeC", v.otd_cents as otd, v.waits_tax as espera, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
             v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status,
             case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm
        from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and i.removed_at is null order by i.sort, i.id`, [negocio]);
@@ -140,7 +140,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
     carros: C.rows.map((x) => ({
       id: x.id, name: x.name, desc: x.desc, fotos: x.fotos, vin: x.vin, year: x.year, make: x.make, model: x.model, trim: x.trim, body: x.body, miles: x.miles, hours: x.hours, trans: x.trans, fuel: x.fuel,
       drive: x.drive, title: x.title, history: x.history, historySrc: x.historySrc, inspeccion: x.inspeccion, warranty: x.warranty, wMonths: x.wMonths, wMiles: x.wMiles, street: x.street, cdl: x.cdl,
-      status: x.status, adm: x.adm, tagsOwn: x.tagsOwn, plan: x.plan, puerta: { price: x.price, taxBp: x.taxBp, tax: x.tax, tags: x.tagsC, fee: x.feeC, otd: x.otd },
+      status: x.status, espera: x.espera, adm: x.adm, tagsOwn: x.tagsOwn, plan: x.plan, puerta: { price: x.price, taxBp: x.taxBp, tax: x.tax, tags: x.tagsC, fee: x.feeC, otd: x.otd },
       est: x.ep != null ? { down: x.ed!, aprBp: x.ea!, months: x.em!, pago: x.ep, total: x.et! } : null,
       bhph: x.bt != null ? { down: x.bd!, week: x.bw!, weeks: x.bk!, months: Math.round((x.bk! * 12) / 52), total: x.bt, aprBp: x.ba! } : null,
     })),
@@ -148,7 +148,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
     fin: b.fin ?? (itin || onb.own?.fin === "si" || onb.own?.fin === "itin"), itin, noCredit: b.nc ?? fv.includes("sincredito"), itinDown: b.idown, aprBp: b.apr, termM: b.term,
     trade: b.trade ?? (fv.includes("tradein") || onb.tool?.trade === true), casa: b.casa ?? fv.includes("casa"), reporta: b.rep ?? fv.includes("reporta"),
     garantia: b.gar ?? (garOnb === 6 ? 6 : garOnb > 0 || fv.includes("garantia") ? 3 : 0),
-    fee: Math.min(b.fee ?? Math.max(0, Math.round(Number(onb.tool?.fee ?? 0)) * 100), tope), tags: b.tags,
+    fee: Math.min(b.fee ?? (b.regla ? Math.max(0, Math.round(Number(onb.tool?.fee ?? 0)) * 100) : 0), tope), tags: b.tags,
     bhphDown: b.bd, bhphWeek: b.bw, bhphMonths: b.bm,
     prueba: { pattern: Array.isArray(b.tp) ? b.tp : [], cupo: b.tc ?? 1, horas: b.th },
   };
@@ -178,6 +178,7 @@ export async function recalcularTotales(c: PoolClient, negocio: string): Promise
   await candadoCuentas(c, negocio);
   const h = await herramientaAutos(negocio, c);
   if (!h || h.taxBp == null) return 0;
+  await publicarLosQueEsperaban(c, negocio, h.pro);
   const s = (await c.query<{ fee: number; tags: number | null }>(`select doc_fee_cents as fee, tags_cents as tags from dealer_settings where business_id = $1`, [negocio])).rows[0];
   if (!s) return 0;
   const fee = Math.min(s.fee, h.tope);
@@ -202,6 +203,14 @@ export async function recalcularTotales(c: PoolClient, negocio: string): Promise
       col((u) => u[2]?.down ?? null), col((u) => u[2]?.aprBp ?? null), col((u) => u[2]?.months ?? null), col((u) => u[2]?.pago ?? null), col((u) => u[2]?.total ?? null),
       col((u) => u[3]?.down ?? null), col((u) => u[3]?.week ?? null), col((u) => u[3]?.weeks ?? null), col((u) => u[3]?.total ?? null), col((u) => u[3]?.aprBp ?? null), negocio]);
   return U.length;
+}
+
+/* S12 · Ya hay impuesto: los borradores que lo esperaban salen al lote, los más viejos primero y hasta donde llega su plan; el resto queda oculto y sin esperar. */
+async function publicarLosQueEsperaban(c: PoolClient, negocio: string, pro: boolean) {
+  await c.query(
+    `with cabe as (select greatest(0, $3::int - count(*))::int as n from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending')),
+          q as (select v.item_id, row_number() over (order by v.item_id) as r from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and v.waits_tax and i.removed_at is null)
+     update vehicle_listings v set waits_tax = false, status = case when $2::boolean or q.r <= cabe.n then 'lot' else 'hidden' end, status_at = now(), updated_at = now() from q, cabe where v.item_id = q.item_id`, [negocio, pro, TOPE_CARROS_FREE]);
 }
 
 /* ── Free: 5 vehículos a la vista (el servidor lo hace cumplir) ── */
@@ -284,14 +293,16 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   // El total en la puerta: impuesto de la ciudad, placas y cargo de la herramienta (nunca más que el tope).
   await asegurarFila(c, negocio, actor);
   const h = (await herramientaAutos(negocio, c))!;
-  if (h.taxBp == null) return err("Falta el impuesto de tu ciudad: To’Latino lo revisa.", "Your city’s tax is missing: To’Latino will check it.");
-  const puerta = enLaPuerta(price, h.taxBp, placasDe(own, h.tags, body, street), Math.min(h.fee, h.tope));
+  // S12 · Sin el impuesto de su ciudad el carro se guarda en borrador: no sale en ningún lado ni enseña un total, y se publica solo cuando el equipo lo pone.
+  const espera = h.taxBp == null, previo = h.carros.find((x) => x.id === itemId);
+  if (espera && previo && visibleCarro(previo.status)) return err("Falta el impuesto de tu ciudad: To’Latino lo revisa. Este carro sigue como estaba.", "Your city’s tax is missing: To’Latino will check it. This car stays as it was.");
+  const puerta = enLaPuerta(price, h.taxBp ?? 0, placasDe(own, h.tags, body, street), Math.min(h.fee, h.tope));
   const plan = planIn(p.plan, h.kind === "bhph");
   if (plan === undefined) return err(PLAN_MAL.es, PLAN_MAL.en);
-  const { est, bhph: bh, no: sinPago } = planDe(h, puerta.otd, plan, year), pl = plan && !("off" in plan) ? plan : null;
+  const { est, bhph: bh, no: sinPago } = espera ? planDe(h, puerta.otd, { off: true }, year) : planDe(h, puerta.otd, plan, year), pl = plan && !("off" in plan) ? plan : null;
   if (pl && sinPago) return sinPago.max == null ? err("Todavía no tenemos la tasa máxima de tu estado: guárdalo sin plan y To’Latino la revisa.", "We do not have your state’s maximum rate yet: save it with no plan and To’Latino will check it.")
     : err(`Ese plan sale a ${pctBp(sinPago.apr)} y tu estado permite hasta ${pctBp(sinPago.max)} en un carro de ese año.`, `That plan comes to ${pctBp(sinPago.apr).replace(" %", "%")} and your state allows up to ${pctBp(sinPago.max).replace(" %", "%")} on a car of that year.`);
-  if (pl && !est && !bh && (h.kind === "bhph" || h.fin)) return err("Con ese plan no se cubre el total en la puerta de este carro: revisa el enganche, el pago y los meses.", "That plan does not cover this car’s out-the-door total: check the down payment, the payment and the months.");
+  if (pl && !espera && !est && !bh && (h.kind === "bhph" || h.fin)) return err("Con ese plan no se cubre el total en la puerta de este carro: revisa el enganche, el pago y los meses.", "That plan does not cover this car’s out-the-door total: check the down payment, the payment and the months.");
   const nombre = nombreCarro(year, make, model, trim);
   let id = itemId;
   if (nuevo) {
@@ -320,8 +331,9 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
       price, puerta.taxBp, puerta.tax, puerta.tags, puerta.fee, puerta.otd, est?.down ?? null, est?.aprBp ?? null, est?.months ?? null, est?.pago ?? null, est?.total ?? null,
       bh?.down ?? null, bh?.week ?? null, bh?.weeks ?? null, bh?.total ?? null, bh?.aprBp ?? null, own,
       !!plan && "off" in plan, pl?.down ?? null, pl?.aprBp ?? null, pl?.week ?? null, pl?.months ?? null]);
+  if (espera) await c.query(`update vehicle_listings set status = 'hidden', waits_tax = true, status_at = now() where item_id = $1::bigint and business_id = $2 and (status = 'lot' or waits_tax)`, [id, negocio]);
   await recalcularTotales(c, negocio);
-  return { ok: true, id, puerta };
+  return espera ? { ok: true, id } : { ok: true, id, puerta };
 }
 
 /* ── Estado: En el lote · Apartado en persona · Vendido · Oculto (L441). «Carros en el lote» son los que se ven, contados. ── */
@@ -339,7 +351,8 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
   if (x.status === "sold" && x.vin && (await c.query(`select 1 from vehicle_listings where business_id = $1 and vin = $2 and status <> 'sold' and item_id <> $3::bigint`, [negocio, x.vin, itemId])).rowCount)
     return err("Ese VIN ya está en tu inventario.", "That VIN is already in your inventory.");
   await asegurarFila(c, negocio, null);
-  await c.query(`update vehicle_listings set status = $2, status_at = now(), updated_at = now() where item_id = $1::bigint`, [itemId, st]);
+  if (visibleCarro(st) && (await herramientaAutos(negocio, c))?.taxBp == null) return err("Falta el impuesto de tu ciudad: To’Latino lo revisa y este carro sale solo.", "Your city’s tax is missing: To’Latino will check it and this car will show by itself.");
+  await c.query(`update vehicle_listings set status = $2, waits_tax = false, status_at = now(), updated_at = now() where item_id = $1::bigint`, [itemId, st]);
   // 4ie · Vendido u oculto: las pruebas de manejo vivas de ese carro se cancelan sin culpa en esta misma transacción (el aviso sale después).
   if (st === "sold" || st === "hidden") await retirarAnuncio(c, negocio, itemId, st === "sold" ? "sold" : "hidden");
   await recalcularTotales(c, negocio);
@@ -506,7 +519,7 @@ export async function cambiarTopeCargo(c: PoolClient, cents: number): Promise<{ 
 /* Va-1f · El equipo puso el tope de un estado: los cargos que pasan bajan al suyo (según cómo haga los papeles), en la misma transacción. */
 export async function bajarAlTope(c: PoolClient, st: string): Promise<{ id: string; antes: number; ahora: number }[]> {
   return (await c.query<{ id: string; antes: number; ahora: number }>(
-    `with v as (select s.business_id, s.doc_fee_cents as antes, dealer_tope(s.city_id, s.doc_electronic) as tope from dealer_settings s join cities ci on ci.id = s.city_id where ci.state = $1 for update of s)
+    `with v as (select s.business_id, s.doc_fee_cents as antes, dealer_tope(s.city_id, s.doc_electronic) as tope from dealer_settings s join cities ci on ci.id = s.city_id where ci.state = $1 order by s.business_id for update of s)
      update dealer_settings s set doc_fee_cents = v.tope, updated_at = now() from v where s.business_id = v.business_id and v.antes > v.tope returning s.business_id as id, v.antes, s.doc_fee_cents as ahora`, [st])).rows;
 }
 

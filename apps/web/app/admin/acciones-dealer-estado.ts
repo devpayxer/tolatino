@@ -44,9 +44,13 @@ export async function reglaDealerPoner(x: ReglaDealerIn, motivo: string): Promis
     const f = (await c.query<{ futura: boolean; vieja: boolean }>(`select $1::date > ${HOY_ADMIN} as futura, $1::date < ${HOY_ADMIN} - 365 as vieja`, [desde])).rows[0]!;
     if (f.futura) return E2("Esa fecha todavía no llega.", "That date has not come yet.");
     if (f.vieja) return E2("Pasó más de un año: confirma que la regla sigue igual y pon la fecha en que lo miraste.", "It’s been over a year: confirm the rule still stands and use the date you checked it.");
+    await c.query(`select pg_advisory_xact_lock(hashtext('dealer_rules'))`); // dos Admins a la vez: uno detrás del otro
+    const ya = (await c.query<{ mode: string; num: number | null; alt: number | null; years: number | null; d: string; luego: boolean }>(
+      `select mode, num, alt, years, as_of::text as d, as_of > $3::date as luego from dealer_rules where scope = $1 and topic = $2 order by as_of desc, id desc limit 1`, [x.st, topic, desde])).rows[0];
+    if (ya?.luego) return E2(`Ya hay una regla con fecha ${ya.d}, y seguiría mandando esa. Usa esa fecha o una más nueva.`, `There is already a rule dated ${ya.d}, and it would still win. Use that date or a newer one.`);
     await c.query(`insert into dealer_rules (scope, topic, mode, num, alt, years, as_of, expires_on, source, source_url, created_by) values ($1, $2, $3, $4, $5, $6, $7::date, $7::date + 400, $8, $9, $10)`,
       [x.st, topic, mode, num, alt, years, desde, fuente, url || null, s.id]);
-    await auditar(c, { actor: s.id, action: "catalogo.dealer_regla.poner", targetKind: "dealer_rule", targetId: `${x.st}:${topic}`, before: { regla: "—" }, after: { regla: mode, ...(num != null ? { numero: num, otro: alt } : {}), ...(years != null ? { anios: years } : {}), desde, fuente }, reason: m });
+    await auditar(c, { actor: s.id, action: "catalogo.dealer_regla.poner", targetKind: "dealer_rule", targetId: `${x.st}:${topic}`, before: ya ? { regla: ya.mode, numero: ya.num, otro: ya.alt, anios: ya.years, desde: ya.d } : { regla: "—" }, after: { regla: mode, ...(num != null ? { numero: num, otro: alt } : {}), ...(years != null ? { anios: years } : {}), desde, fuente }, reason: m });
     if (topic === "doc_fee") for (const b of await (await import("@/lib/autos")).bajarAlTope(c, x.st)) { bajados++;
       await auditar(c, { actor: s.id, action: "autos.cargo.bajado_al_tope", targetKind: "business", targetId: b.id, before: { cargo: `$${b.antes / 100}` }, after: { cargo: `$${b.ahora / 100}` }, reason: m }); }
     return null;

@@ -34,6 +34,8 @@ semanas) y la tasa que resulta.
 ## Qué pasa en cada caso
 - **El total en la puerta** lo calcula To'Latino (y la base lo comprueba): nunca se escribe a mano. El impuesto sale de la ciudad; si
   To'Latino lo cambia, todos los carros se recalculan solos por lotes.
+- **Si falta el impuesto de tu ciudad**, el carro se guarda en **borrador**: no sale en tu página ni enseña un total. To'Latino recibe el aviso y, en cuanto lo pone,
+  tus borradores salen solos con su total (con Free, hasta donde llega tu plan). Un borrador se puede corregir o marcar como vendido.
 - **El cargo del dealer no pasa del tope de tu estado.** La pantalla dice cuál es. En algunos estados el tope es más alto si mandas las placas y el título por
   vía electrónica: si es tu caso, enciéndelo en Tu herramienta. Si lo pasas, no se guarda. Si el tope baja, o vuelves a papel, tu cargo baja al tope y tus totales
   se recalculan; queda en la auditoría. Si To'Latino todavía no tiene el tope de tu estado, puedes bajar tu cargo pero no subirlo.
@@ -113,6 +115,8 @@ and the resulting rate.
 ### What happens in each case
 - **The out-the-door total** is calculated by To'Latino (and the database checks it): it is never typed by hand. The tax comes from the city; if
   To'Latino changes it, all the cars are recalculated by themselves in batches.
+- **If your city's tax is missing**, the car is saved as a **draft**: it does not show on your page or display a total. To'Latino is notified and, as soon as it is set,
+  your drafts show by themselves with their total (on Free, up to your plan's limit). A draft can be edited or marked as sold.
 - **The dealer fee does not exceed your state's cap.** The screen says what it is. In some states the cap is higher if you file tags and title electronically:
   if you do, turn it on in Your tool. If you go over it, it is not saved. If the cap drops, or you go back to paper, your fee drops to the cap and your totals are
   recalculated; it is recorded in the audit log. If To'Latino does not have your state's cap yet, you can lower your fee but not raise it.
