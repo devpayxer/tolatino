@@ -1,6 +1,7 @@
 "use server";
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
+import { confianzaDelAlta } from "@/lib/confianza";
 import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
@@ -12,9 +13,12 @@ import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
 import { asegurarTarifa } from "@/lib/tarifa";
+import { herramientaAplicar } from "@/lib/oficios";
+import type { PoolClient } from "pg";
 import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat, sigueCatalogo, siguePermiso } from "@/lib/onb/alta-catalogo";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
+import { fechaEn } from "@/lib/zona";
 
 /* Publica tu negocio v2: el borrador vive en el servidor (onboarding_drafts) para seguir desde otro teléfono. La
    pantalla lo guarda solo, con pausas; el servidor valida tamaño y forma. Las fotos nunca van aquí (son media). */
@@ -44,6 +48,19 @@ export async function guardarBorrador(paso: string, d: Record<string, unknown>) 
      on conflict (user_id) do update set step = excluded.step, answers = excluded.answers
       where onboarding_drafts.completed_at is null`, [me.id, paso, json]);
   return { ok: true as const };
+}
+
+/* «Emergencias 24 horas» y la zona que se marcaron en el alta quedan guardadas (Auto las guarda altaAuto). Hogar: con la función del panel
+   (herramientaAplicar, lib/oficios.ts). La zona que el panel no ofrece (5 millas) y la de las demás categorías con «¿Hasta dónde vas?» (Fiestas) van
+   directo a service_radius_mi: el insert solo la pone a quien va a domicilio. El «24 horas» de Transporte ya queda con su etiqueta al crear el negocio. */
+async function altaZonaY24(c: PoolClient, x: { cat: string; negocio: string; actor: string; zona: number | null; tool: { h24?: boolean; zone?: number | null } | undefined }) {
+  if (x.cat === "NEG-AUTO") return;
+  const z = Number(x.tool?.zone) || 0, panel = x.cat === "NEG-HOGAR" && [10, 15, 20, 30].includes(z);
+  if (x.cat === "NEG-HOGAR") {
+    const r = await herramientaAplicar(c, x.negocio, x.cat, { h24: !!x.tool?.h24, ...(panel ? { zone: z } : {}) }, x.actor);
+    if (!r.ok) throw new AltaCatNo(r.es, r.en, "C1");
+  }
+  if (!panel && z > 0 && x.zona == null) await c.query(`update businesses set service_radius_mi = $2 where id = $1`, [x.negocio, Math.min(100, Math.round(z))]);
 }
 
 /* 9n-7 · «Publicar otro negocio» (ONB-NEG-A1 publicado; LAUNCH L49 (11)): el borrador publicado se guarda tal cual en onboarding_drafts_done
@@ -125,14 +142,14 @@ class FotoNoAdjunta extends Error {} // lanzada dentro de la transacción: desha
 class YaPublicado extends Error {}
 /* Lo que muestra «PUBLICADA» de un negocio ya publicado por esta persona (el mismo cálculo que page.tsx). */
 async function publicadoDe(userId: string): Promise<RespPublicar> {
-  const r = (await db().query<{ id: string; name: string; items: number; fotos: number; hasta: string | null; minutos: number | null }>(
-    `select b.id, b.name, ${SERVICIOS_CONTADOS("b")} as items, coalesce(s.photo_count, 0) as fotos, b.category_attrs->'onb'->'trial'->>'until' as hasta,
+  const r = (await db().query<{ id: string; name: string; items: number; fotos: number; hasta: string | null; tz: string; minutos: number | null }>(
+    `select b.id, b.name, ${SERVICIOS_CONTADOS("b")} as items, coalesce(s.photo_count, 0) as fotos, b.category_attrs->'onb'->'trial'->>'until' as hasta, zona_negocio(b.id) as tz,
             extract(epoch from (o.completed_at - o.started_at))::int / 60 as minutos
        from onboarding_drafts o join businesses b on b.id = o.business_id left join business_stats_cache s on s.business_id = b.id
       where o.user_id = $1 and o.completed_at is not null`, [userId])).rows[0];
   if (!r) return { ok: false, mensaje: { es: "No se pudo publicar.", en: "Couldn’t publish." } };
   // La fecha como la escribe publicar() (en español, sin to_char: saldría en inglés).
-  const hasta = r.hasta ? new Date(r.hasta).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(".", "") : "";
+  const hasta = r.hasta ? fechaEn(r.hasta, true, r.tz, { day: "numeric", month: "short" }).replace(".", "") : "";
   return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await sigueDe(r.id) } };
 }
 /* «Lo que sigue»: Auto por familia (loQueSigue); otra categoría con catalog_on, poner el precio a lo que creó el alta (CA-5). */
@@ -181,7 +198,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const subs = (await db().query<{ id: string; es: string }>(`select id, name->>'es' as es from subcategorias_vivas v where category_id = $1 and ${SIN_ABOGADO("v.id")}`, [d.cat])).rows;
   const subIds = d.subs.map((s) => subs.find((x) => NN(x.es) === NN(s))?.id).filter((x): x is string => !!x);
   // E-1 (cambio 3) · Un taller de Auto que no resuelve ninguna especialidad viva no se publica (quedaría sin servicios).
-  const auto = d.cat === "NEG-AUTO", autoCasa = auto && op === "casa";
+  const auto = d.cat === "NEG-AUTO", autoCasa = auto && op === "casa", hogarCasa = d.cat === "NEG-HOGAR" && op === "casa", conBase = autoCasa || hogarCasa;
   if (auto && !subIds.length) return no("Elige qué hace tu taller.", "Pick what your shop does.", "B1");
   // 9h · El código (si lo trae): sus días de prueba; el de un promotor no vale para su propia cuenta ni para alguien de su mismo dispositivo (antiabuso 5d).
   const dev = await dispositivo(false);
@@ -194,7 +211,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   if (escrito && !promoOk) return no("Ese código no existe o ya venció. Corrígelo o bórralo para publicar.", "That code does not exist or has expired. Fix it or clear it to publish.", "F1", "promo");
   const dias = promoOk ? promo!.dias : 30;
   const fin = new Date(Date.now() + dias * 864e5);
-  const hasta = fin.toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(".", "");
+  const hasta = fechaEn(fin, true, loc.c.tz, { day: "numeric", month: "short" }).replace(".", "");
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) · Auto ya no escribe category_attrs.items: sus servicios son filas reales de items (lib/onb/alta-auto.ts).
@@ -220,23 +237,29 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
                                address, address_ref, works_from_home, service_radius_mi, phone, filter_values, amenities, modules_on, category_attrs)
        values ($1, $2, $3, $4, $5, 'active', 'self', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)`,
       [slug, loc.ciudad, d.cat, subIds, d.name, me.id, operacion, op === "rento" && d.join ? d.join : null,
-        op === "casa" ? null : d.addr.trim() || null, op === "rento" && d.joinName && !d.join ? `Dentro de ${d.joinName}` : d.ref?.trim() || null,
-        // E-1 (cambio 1) · Un taller que va a domicilio no tiene local: su punto base es su casa. Se guarda como «desde casa» (works_from_home): sin
-        // dirección, su punto público sale redondeado a la celda de ~500 m (0491) en la ficha, el mapa y las millas, también si después lo cambia en el panel.
-        op === "home" || autoCasa, zona, tel,
+        op === "casa" ? null : d.addr.trim() || null, op === "rento" && d.joinName && !d.join ? `Dentro de ${d.joinName}` : conBase ? null : d.ref?.trim() || null,
+        // E-1 (cambio 1) · Un taller que va a domicilio no tiene local: su punto base es su casa. Se guarda como «desde casa» (works_from_home).
+        // H-3 · Lo mismo el oficio de Hogar que va a la casa del cliente: su calle no se guarda (la cita confirmada se la daría al cliente).
+        // Sin dirección, su punto público sale redondeado a la celda de ~500 m (0491) en la ficha, el mapa y las millas, también si después lo cambia en el panel.
+        op === "home" || conBase, zona, tel,
         (dv.tags ?? []) as string[], ((dv.amen ?? []) as string[]).filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad), Object.keys(dv.mods ?? {}), JSON.stringify(attrs)]);
+    // B-0 · Belleza: «A comisión» se elige en el alta y se guardaba solo en el borrador (el negocio nacía «Empleados»). «Rentan su silla» espera a que se pueda invitar a quien
+    // renta con su propia cuenta de cobro (B-1): sin eso su depósito iría a la cuenta del local.
+    if (d.cat === "NEG-BELL" && op !== "rento" && o?.team === "comm") await c.query(`update businesses set svc_model = 'comm' where id = $1`, [slug]);
     await asegurarTarifa(c, slug); // Auto y Hogar, con o sin catálogo encendido: su tarifa por hora nace guardada (la de fábrica); otra categoría, nada
     // 9dd-6 (BP) · Quien cocina en casa aceptó la línea «cumplo las leyes de comida de mi estado»: queda en la auditoría (solo inserción), con el negocio.
     if (cocinaCasa(d)) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'negocio.leyes_comida', 'business', $2, $3, $4::jsonb)`,
       [me.id, slug, loc.ciudad, JSON.stringify({ linea: "cumplo las leyes de comida de mi estado", via: "publica" })]);
     // 9m · El punto del negocio (L49 (1), decisión AC): la dirección elegida con su código postal (la casa, el tramo o la calle) y el pin que ajustó;
     // sin código postal, la primera sugerencia con número de su estado cerca del centro de su ciudad. Sin punto, no sale como pin (como antes).
-    if ((op !== "casa" || autoCasa) && op !== "truck" && d.addr.trim().length >= 4) {
+    if ((op !== "casa" || conBase) && op !== "truck" && d.addr.trim().length >= 4) {
       const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
       const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
       let pt: { lat: number; lng: number } | null = null;
       if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng }; }
       else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng }; }
+      // H-3 · Un oficio a domicilio sin punto no se publica callado: sin él no se sabe hasta dónde llega. Se dice y se corrige ahí mismo.
+      if (hogarCasa && !pt) throw new AltaCatNo("No encontramos tu punto base en el mapa. Revisa la calle, el número y el código postal, o toca «Usar mi ubicación».", "We could not find your home base on the map. Check the street, number and ZIP code, or tap “Use my location”.", "E1");
       if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography where id = $1`, [slug, pt.lng, pt.lat]);
     }
     await c.query(`insert into business_stats_cache (business_id, plan, photo_count) values ($1, 'pro', $2)`, [slug, fotos.length]);
@@ -294,6 +317,8 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: pesos(x.p) })) });
+    await altaZonaY24(c, { cat: d.cat!, negocio: slug, actor: me.id, zona, tool: dv.tool as { h24?: boolean; zone?: number | null } | undefined });
+    if (d.cat === "NEG-HOGAR") await confianzaDelAlta(c, slug, me.id, dv.cx); // H-3 · su seguro y su garantía, como declarados
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(

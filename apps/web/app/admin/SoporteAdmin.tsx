@@ -15,9 +15,10 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { CasoEquipo, FilaSop, Macro, MsjEquipo, TabSop } from "@/lib/soporte-equipo";
+import type { Guardia } from "@/lib/guardia";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import type { ResAdm } from "./acciones-colas";
-import { sopDevolver, sopEscalar, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
+import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
@@ -60,8 +61,8 @@ const SISTEMA = (E2: EF, en: boolean): Record<string, (v: Record<string, string>
 });
 
 type Cop = Extract<BorradorCopiloto, { ok: true }> & { num: string };
-export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [] }: {
-  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
+export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [], guardia }: {
+  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; guardia: Guardia; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
     plazo30?: { con: number; cumplido: number; vencido: number; casos: number; compa: number } };
   caso: CasoEquipo | null; plazo: string | null; macros: Macro[]; q: string; f: string | null; tema: Tema | null; horario: string; casoPedido: string | null;
   puede: { editar: boolean; aprobar: boolean; devolver: boolean; usr: boolean; neg: boolean; tx: boolean }; copiloto?: boolean;
@@ -125,6 +126,11 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       { k: E2("RESUELTOS · 7 D", "RESOLVED · 7 D"), v: String(kpis.resueltos), s: kpis.si + kpis.no ? E2(`¿Se resolvió? sí ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)} % · 30 d`, `Resolved? yes ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)}% · 30 d`) : E2("¿Se resolvió?: sin respuestas", "Resolved?: no answers") },
     ] },
     // 7i · El plazo en 30 días (de soporte_analitica_dia, sin personas): primera respuesta dentro de las horas hábiles del plazo.
+    // 24 dic (Hogar H-3) · La guardia de seguridad: a quién le suena primero «No me siento seguro».
+    { type: "note", tone: guardia.quienes.length ? "ok" : "warn", icon: "shield",
+      t: guardia.quienes.length ? E2(`De guardia para avisos de seguridad: ${guardia.quienes.join(", ")}. Si nadie toma el caso a tiempo, suena a la siguiente persona.`, `On duty for safety alerts: ${guardia.quienes.join(", ")}. If nobody takes the case in time, it goes to the next person.`)
+        : E2("Nadie está de guardia. Un aviso de seguridad le suena a todo el equipo de Soporte.", "Nobody is on duty. A safety alert goes to the whole Support team."),
+      ...(puede.editar ? { cta: guardia.yo ? E2("Salir de la guardia", "Go off duty") : E2("Ponerme de guardia", "Go on duty"), onCta: () => { if (!pend) run(() => sopGuardia(!guardia.yo)); } } : {}) },
     ...(kpis.plazo30 ? [{ type: "kv" as const, cols: desk ? 3 : 1, items: [
       { k: E2("PLAZO CUMPLIDO · 30 D", "DEADLINE MET · 30 D"), v: kpis.plazo30.con ? E2(`${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)} % · ${kpis.plazo30.cumplido} de ${kpis.plazo30.con} con respuesta`, `${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)}% · ${kpis.plazo30.cumplido} of ${kpis.plazo30.con} with a reply`) : "—" },
       { k: E2("FUERA DE PLAZO · 30 D", "OVERDUE · 30 D"), v: E2(`${kpis.plazo30.vencido} de ${kpis.plazo30.casos} casos`, `${kpis.plazo30.vencido} of ${kpis.plazo30.casos} cases`), fg: kpis.plazo30.vencido ? "var(--tl-danger)" : undefined },

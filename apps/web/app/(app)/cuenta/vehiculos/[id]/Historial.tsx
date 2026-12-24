@@ -20,12 +20,12 @@ import { cajaFecha } from "../../fechas";
 import { HojaVeh, vehName } from "../../../n/[id]/Oficios";
 import { metaVeh } from "../Vehiculos";
 import { histMas, recApagar, recAplazar, recCrear, recHecho, recRecordarmelo, recReservar, servAgregar, servMas, servQuitar, vehMillaje } from "../acciones";
+import { hoyEn } from "@/lib/fecha-local";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
 const caja = (ymd: string, es: boolean) => cajaFecha(`${ymd}T12:00:00Z`, "UTC", es);
 const fechaL = (ymd: string, es: boolean) => { const c = caja(ymd, es); return es ? `${c.dd} ${c.mo} ${ymd.slice(0, 4)}` : `${c.mo} ${c.dd}, ${ymd.slice(0, 4)}`; };
-const hoyYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const EN_TALLER = ["in", "est", "work", "xtra", "ready"];
 
 export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }: { es: boolean; yo: Yo; v: Vehiculo; hist: Pagina<CitaVeh>; serv: Pagina<ServicioPropio>; sols: SolVeh[]; retiros: Retiro[]; cruza: boolean; recs: Recordatorio[] }) {
@@ -33,7 +33,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [masH, setMasH] = useState<CitaVeh[]>([]), [sigH, setSigH] = useState<string | null | undefined>(undefined);
   const [masS, setMasS] = useState<ServicioPropio[]>([]), [sigS, setSigS] = useState<string | null | undefined>(undefined);
-  const [anotar, setAnotar] = useState(false), [f, setF] = useState({ fecha: hoyYmd(), mi: "", que: "", nota: "" }), [err, setErr] = useState<string | null>(null);
+  const [anotar, setAnotar] = useState(false), [f, setF] = useState({ fecha: hoyEn(yo.tz), mi: "", que: "", nota: "" }), [err, setErr] = useState<string | null>(null);
   const [hojaMi, setHojaMi] = useState(false), [mi, setMi] = useState("");
   const [nuevo, setNuevo] = useState(false), [fr, setFr] = useState({ que: "", fecha: "", mi: "", cada: "" }), [hecho, setHecho] = useState<Recordatorio | null>(null);
   const citas = [...hist.filas, ...masH.filter((z) => !hist.filas.some((q) => q.numero === z.numero))], sH = sigH === undefined ? hist.sigue : sigH;
@@ -45,7 +45,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     const malN = primerMal([f.mi, leerEntero]); if (malN) { setErr(E2(malN.es, malN.en)); return; }
     const r = await servAgregar(v.id, { fecha: f.fecha, millas: f.mi.trim() ? enteroDe(f.mi) : null, que: f.que, nota: f.nota || null }).catch(() => null);
     if (!r?.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); return; }
-    setAnotar(false); setF({ fecha: hoyYmd(), mi: "", que: "", nota: "" }); setMasS([]); setSigS(undefined); ui.toast(E2("Anotado en el historial.", "Added to the history.")); refrescar(router);
+    setAnotar(false); setF({ fecha: hoyEn(yo.tz), mi: "", que: "", nota: "" }); setMasS([]); setSigS(undefined); ui.toast(E2("Anotado en el historial.", "Added to the history.")); refrescar(router);
   });
   const quitarServ = (s: ServicioPropio) => ui.setHoja({ title: E2("¿Quitar lo que anotaste?", "Remove this entry?"), sub: s.que, yes: E2("Quitar", "Remove"), peligro: true,
     onYes: () => start(async () => { const r = await servQuitar(s.id).catch(() => null); if (r?.ok) { setMasS((x) => x.filter((z) => z.id !== s.id)); ui.toast(E2("Quitado del historial.", "Removed from the history.")); refrescar(router); } else ui.toast(r ? E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }) });

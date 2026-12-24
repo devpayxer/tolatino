@@ -3546,15 +3546,20 @@ const guardianes = {
     const G = "puntoBaseNuncaExacto", PA = "apps/web/app/(app)/publica/acciones.ts", PT = "apps/web/lib/punto.ts";
     if (!existsSync(PA) || !existsSync(PT)) return falla(G, PA, 0, "falta el alta o lib/punto.ts");
     const pb = cuerpoFn(sinComent(PA), "publicar");
-    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa";/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller que va a domicilio");
-    if (!/op === "home" \|\| autoCasa, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
+    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa", hogarCasa = d\.cat === "NEG-HOGAR" && op === "casa", conBase = autoCasa \|\| hogarCasa;/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller de Auto y el oficio de Hogar que van a domicilio");
+    // H-3 · Hogar: sin punto en el mapa no se publica callado (sin él no se sabe hasta dónde llega).
+    if (!/if \(hogarCasa && !pt\) throw new AltaCatNo\([^;]*"E1"\);\s*if \(pt\) await c\.query/.test(pb)) falla(G, PA, 0, "el oficio de Hogar a domicilio se publica sin punto y sin decirlo");
+    if (!/op === "home" \|\| conBase, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
     if (!/op === "casa" \? null : d\.addr\.trim\(\) \|\| null/.test(pb)) falla(G, PA, 0, "el taller a domicilio guarda su dirección (solo va el punto)");
     if (!/when \$\{x\}\.works_from_home then round\(st_y\(\$\{x\}\.geo::geometry\) \/ \$\{ZONA_GRADOS\}\) \* \$\{ZONA_GRADOS\}/.test(readFileSync(PT, "utf8"))) falla(G, PT, 0, "el punto público de quien trabaja desde casa no se redondea");
+    // H-3 · El equipo tampoco escribe la calle de quien trabaja desde su casa (Negocio 360 › editar dirección).
+    const AN = "apps/web/app/admin/acciones-negocios.ts", ec = existsSync(AN) ? cuerpoFn(sinComent(AN), "editarCampo") : "";
+    if (!/category_id in \('NEG-AUTO', 'NEG-HOGAR'\) and \(works_from_home or operation = 'casa'\) as casa[\s\S]*?if \(casa\) return E2\([\s\S]*?update businesses set address/.test(ec)) falla(G, AN, 0, "el Super Admin puede guardar la calle de quien trabaja desde su casa");
     // Revisión E · «Dirección y mapa» del panel: el taller de Auto a domicilio (works_from_home u operation = 'casa') guarda solo el punto y queda «desde casa».
     const AD = "apps/web/app/panel/acciones-direccion.ts";
     if (!existsSync(AD)) return falla(G, AD, 0, "falta la acción de «Dirección y mapa»");
     const dg = cuerpoFn(sinComent(AD), "direccionGuardar");
-    if (!/\(category_id = 'NEG-AUTO' and \(works_from_home or operation = 'casa'\)\) as casa/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no distingue el taller de Auto que va a domicilio");
+    if (!/\(category_id in \('NEG-AUTO', 'NEG-HOGAR'\) and \(works_from_home or operation = 'casa'\)\) as casa/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no distingue a quien va a domicilio en Auto y en Hogar");
     if (!/const address = b\.casa \? null : `\$\{calle\}, \$\{zip\}`;/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» guarda la dirección del taller a domicilio (su casa saldría en la cita confirmada y el recibo)");
     if (!/works_from_home = works_from_home or \$5::boolean,/.test(dg) || !/\[negocio, address, u\.lng, u\.lat, b\.casa\]/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no deja «desde casa» al taller a domicilio (su punto saldría exacto)");
   },
@@ -10956,6 +10961,11 @@ const guardianes = {
         "Licencias: la próxima revisión, a 3 meses de HOY (no de un fin anterior ni es dinero)"],
       ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then least\(\(now\(\) \+ interval '3 months'\)::date, coalesce\(\$6::date, expires_on\)\) else next_review end$/,
         "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy, o el día que vence si es antes"],
+      // 23 dic (Hogar H-7) · Mi casa: ninguna es dinero ni se encadena.
+      ["apps/web/lib/mi-casa.ts", /^\s*'(?:hasta|vigente)', \(\(o\.done_at at time zone ci\.timezone\)::date \+ make_interval\(months => w\.months\)\)::date(?:::text,| >= \(now\(\) at time zone ci\.timezone\)::date\) end as garantia)$/,
+        "Mi casa: hasta cuándo vale la garantía de un trabajo, contada UNA vez desde el día en que se terminó (no se renueva)"],
+      ["apps/web/lib/recordatorios-casa.ts", /^\s*due_on = case when every_months is null then due_on else \(hoy_de_persona\(\$2\) \+ make_interval\(months => every_months\)\)::date end$/,
+        "Mi casa: el próximo recordatorio cuenta desde HOY, el día en que la persona dijo «Ya lo hice» (no desde el anterior)"],
     ];
     const MES = /\binterval\s*'\s*\d+\s*(?:mons?|months?|years?|y)\b|make_interval\(\s*(?:years|months)\s*=>|'\s*\d+\s*(?:mons?|months?|years?)\s*'::interval/i;
     for (const f of codigo) {
@@ -20964,6 +20974,8 @@ const guardianes = {
       [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // 9dd-9 · La nota de una diferencia de la conciliación de DoorDash (explicar, cerrar, reabrir): el dinero de un negocio suyo lo decide otra persona.
       ["apps/web/lib/drive-conciliacion.ts", "notaDriveDif", N, String.raw`db\(\), s\.id, d\.negocio`, /insert into drive_reconciliation_notes/],
+      // H-3 · Retirar o devolver una declaración (seguro, garantía) de un negocio: nunca la del suyo.
+      [A + "acciones-confianza-hogar.ts", "declaracionQuitar", N, String.raw`c, s\.id, negocio`, /update business_declarations set/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
@@ -21148,6 +21160,7 @@ const guardianes = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
+      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] },
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
@@ -21185,7 +21198,7 @@ const guardianes = {
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
       [ATX, ["exportarTx", "verRutaTx", "verLlamadasTx", "disputaSimular", "disputaSimularResultado"], "lectura (con motivo, o las llamadas de un pedido sin números ni PIN), o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
-      [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado"], "las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
+      [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado", "sopGuardia"], "la guardia de quien la toca (solo la suya) y las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
       [AEV, ["evtBoleto", "liqCsv", "evtFormato", "evtFormatoCategoria", "evtGenero", "evtCasoSenal"], "el boleto es de quien lo compró (reenviar, reemitir o anular no mueve dinero), un CSV, el catálogo de formatos y géneros, o abrir un caso de una persona"],
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
@@ -25056,6 +25069,28 @@ const guardianes = {
     if (!(C > K + N)) falla(G, F, 0, `la mesa se ofrece desde ahora + ${C} min pero enviar() la rechaza hasta ahora + ${K + N}: el selector ofrece horas que no se pueden enviar`);
     if (!/if \(i > 0 \|\| m > x\.ahoraN \+ cerca\) slots\.push\(m\)/.test(s) || !/const cerca = s\.k === "lista" \? LISTA_CERCA_MIN : MESA_CERCA_MIN;/.test(s))
       falla(G, F, 0, "las horas de esta noche no se filtran con LISTA_CERCA_MIN / MESA_CERCA_MIN (el mismo margen que pide enviar())");
+  },
+  /* 23 dic · puertaASuHora: marcarNoche es el único que cierra una mesa desde la puerta, y lo hace con el reloj del servidor, nunca sobre
+     una mesa que ya entró, y con un aviso al cliente en cada cierre. El orden importa: las dos comprobaciones van antes del update. Prueba: noche-puerta.
+     Al revés: alrevesNochePuerta. */
+  puertaASuHora() {
+    const G = "puertaASuHora", F = "apps/web/lib/noche-reservas.ts", E = "pruebas/e2e/noche-puerta.cjs";
+    if (!existsSync(E)) falla(G, E, 0, "falta la prueba de la puerta");
+    const t = readFileSync(F, "utf8"), i = t.indexOf("export async function marcarNoche("), f = i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i));
+    if (!f) return falla(G, F, 0, "no se encuentra marcarNoche()");
+    const cierre = f.indexOf("set status = 'done', status_detail = $2"), hora = f.indexOf("\n    if (!(o.nowN >= desde)) return"), entro = f.lastIndexOf("\n    if (yaEntro(o)) return YA_ENTRO;");
+    if (cierre < 0) return falla(G, F, 0, "no se encuentra el cierre de la mesa en marcarNoche()");
+    if (hora < 0 || hora > cierre || !/const desde = desdeCuandoSeCierra\(que, Number\(o\.det\.arrive\), /.test(f)) falla(G, F, 0, "la mesa se cierra en la puerta sin comprobar antes su hora");
+    if (!/desdeCuandoSeCierra = \(que: "nollegaron" \| "noid", llega: number, guarda: number\) => \(que === "noid" \? llega : llega \+ guarda\);/.test(t)) falla(G, F, 0, "cambió desde cuándo se cierra una mesa: la hora de llegada, y más lo que se guarda la mesa si no llegaron");
+    if (entro < 0 || entro > cierre || !/yaEntro = \(o: Pick<Op, "det">\) => o\.det\.llego === true \|\| Number\(o\.det\.in_n \?\? 0\) > 0;/.test(t)) falla(G, F, 0, "se puede cerrar como «no llegó» una mesa que ya entró");
+    if (!/if \(!lista && k === 0 && yaEntro\(o\)\) return YA_ENTRO;/.test(f)) falla(G, F, 0, "la entrada de una mesa se puede borrar para cerrarla después");
+    if (!/avisarCliente\(numero, que === "noid" \? "noche_noid" : "noche_nollego", \{ dinero: await depositoAlCerrar\(o\) \}\)/.test(f) || !/^  if \(r\.ok && despues\) await /m.test(f)) falla(G, F, 0, "se cierra la mesa sin avisar al cliente con lo que pasó con su depósito");
+    // Nadie más cierra así una reserva de noche.
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
+      const c = readFileSync(x, "utf8").split("export async function marcarNoche(").map((z, n) => (n ? z.slice(z.indexOf("\n}\n")) : z)).join("");
+      if (/status_detail = '(noid|nollegaron)'[^`]*\bwhere (\w+\.)?id\b/.test(c)) falla(G, x, 0, "una reserva de noche se cierra desde la puerta solo con marcarNoche()");
+    }
   },
   /* 9t · gotoDevuelveRespuesta (20 nov, confirmación 44685003383, neg9n20 en el iPad): cuando WebKit no da «load» pero la página ya está, el
      goto envuelto de pruebas/lib/dispositivo-precarga.cjs devolvía null y la prueba que miraba su status caía (TypeError). Devuelve la respuesta

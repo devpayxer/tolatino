@@ -43,6 +43,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
         ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
+        ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
@@ -58,6 +59,12 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()],
         // S-2 · Profesionales: «Consulta hoy · 4 PM» de la tarjeta sale de su agenda; sin hora libre, no sale.
         ["proximaHora", async () => (await import("./proxima-hora")).barrerProximaHora()],
+        // Hogar H-3: el seguro o la licencia que venció no escribe nada; su filtro se quita aquí (la página ya no lo dice desde ese día).
+        ["filtrosHogar", async () => (await import("./confianza")).refrescarFiltrosHogar()],
+        // Hogar H-3: la visita confirmada de un servicio con permiso cuya licencia venció: se marca, se avisa una vez y el cliente puede cancelar sin costo.
+        ["citasLicencia", async () => (await import("./cita-licencia")).barrerCitasLicencia()],
+        // Hogar H-3: «No me siento seguro» sin nadie que tome el caso: suena a la siguiente persona de guardia.
+        ["guardia", async () => (await import("./guardia")).llamarGuardia()],
         // Deporte (4ec): la tarjeta y los filtros del día (la fecha límite de la liga, la temporada que empezó).
         ["deporte", () => dep.barrerDeporte()],
         // Iglesias (4ia): la tarjeta y los filtros del día («Se acabó por hoy» se apaga solo al cambiar el día en la ciudad).
@@ -123,6 +130,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["estimadoEspera", async () => (await import("./estimados")).avisarEsperaEstimado()],
         // 21 dic (mandato D de Auto, D-4) · Recordatorios del carro (una vez por ciclo, en la hora local) y retiros nuevos para el modelo y año (cambio 20).
         ["vehRecordatorios", async () => (await import("./recordatorios-veh")).barrerRecordatoriosVeh()],
+        // 23 dic (Hogar H-7) · Recordatorios de la casa: una vez por ciclo, en la hora de la ciudad de la persona.
+        ["casaRecordatorios", async () => (await import("./recordatorios-casa")).barrerRecordatoriosCasa()],
         ["vehRetiros", async () => (await import("./recordatorios-veh")).barrerRetirosVeh()],
         // 25 nov (revisión de 621f214) · La cancelación tarde cobrada que quedó sin su regla (el proceso se cortó) y el aviso de lo aplicado que no quedó.
         ["cobradasTarde", () => cobros.barrerCobradasTarde()],

@@ -53,7 +53,7 @@ export type ClaveConfig =
   // 7a · El Compa: la ayuda como base (0116; las lee El Compa desde 7c)
   | "ayuda_trozos_max" | "ayuda_umbral_rank"
   // 7b · Soporte (0117)
-  | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "soporte_reabrir_dias"
+  | "seguridad_guardia_min" | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "soporte_reabrir_dias"
   // 9t · el tope de «Ayuda con …» por persona en 24 h (0182)
   | "ayuda_tope_dia"
   // 7c · El Compa: el motor, el tope y los límites (0118)
@@ -126,7 +126,7 @@ export type ClaveConfig =
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
-  | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
+  | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
   | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)

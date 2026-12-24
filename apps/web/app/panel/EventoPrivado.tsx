@@ -16,6 +16,7 @@ import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
 import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, cajaDinero } from "@/lib/dinero-comun";
+import { fechaEn } from "@/lib/zona";
 
 export type EvpData = { hoy?: FilaEvp[]; det?: EvpPanelV | null; aj?: AjustesEvp & { min: number; tarjeta: boolean } };
 /* Vacío = 0; mal escrito = NaN (la caja dice por qué y no se manda). */
@@ -238,7 +239,7 @@ export function evpDetalle(c: Ctx): Sec {
   }
   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => (x.hilo ? c.det(`msg:${x.hilo}`) : c.nav(`/panel/${c.d.id}/mensajes`)) }] });
   out.push(...ayudaCita(c, x.numero, x.who));
-  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note, es) : verbo(e.kind, es), s: new Date(e.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
+  out.push({ type: "rows", k: E2("LÍNEA DE TIEMPO", "TIMELINE"), items: x.eventos.map((e, i): Fila => ({ key: `e${i}`, icon: "clock", t: e.note ? nm(e.note, es) : verbo(e.kind, es), s: fechaEn(e.at, es, c.d.hoy.tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), compact: true, chev: false })) });
   return { blocks: out, ed: null };
 }
 function verbo(k: string, es: boolean) {

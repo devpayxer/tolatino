@@ -5,6 +5,7 @@ import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
+import type { CierreTx } from "./admin-pedidos-cierre";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
@@ -72,7 +73,24 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   enc: string | null; // P-2 · la fecha de un encargo (AAAA-MM-DD); null = un pedido de siempre
   encH: string | null; // P-2b · la hora en que empieza su franja (HH:MM), solo con entrega
   subEs: string | null; subEn: string | null; // E-2 · la subcategoría de una cita de Auto (la de su servicio)
+  noLlego: boolean; // 23 dic · el negocio no llegó (lo marcó el cliente)
+  para: string | null; // 23 dic · el día y la hora de una cita, en la hora de su ciudad (AAAA-MM-DDTHH:MM)
+  cierre: CierreTx | null; // 23 dic · «Ver cierre» de una cita o visita cancelada (lo mismo que CierrePedido enseña de un pedido)
 };
+/* 23 dic (admin-avisos-5) · Por qué se canceló una cita o una visita. En Salud y Profesionales el motivo escrito del negocio no sale (su línea de
+   tiempo tampoco lo guarda). */
+const MOTIVO_CITA: Record<string, [string, string]> = {
+  no_llego: ["El negocio no llegó (lo marcó el cliente)", "The business did not come (marked by the customer)"], no_atendio: ["No atendieron a la persona", "The customer was not seen"],
+  retirado: ["El negocio retiró lo ofrecido", "The business withdrew the listing"], a_tiempo: ["El cliente canceló a tiempo", "The customer cancelled in time"],
+  tarde: ["El cliente canceló tarde", "The customer cancelled late"], cliente: ["El cliente la canceló", "The customer cancelled it"], solicitud: ["El cliente retiró la solicitud", "The customer withdrew the request"],
+  alt_no: ["El cliente no aceptó la otra hora", "The customer declined the new time"], alt_vencida: ["Venció la otra hora", "The new time expired"], seg_vencida: ["Venció sin respuesta sobre el seguro", "Expired with no answer about insurance"],
+};
+export function motivoCierreCita(razon: string | null, motivoNeg: string | null, rubro: string | null): { es: string; en: string } {
+  if (razon === "negocio" && (rubro === "salud" || rubro === "pro")) return { es: "Motivo reservado (Salud y Profesionales)", en: "Reason kept private (Health and Professionals)" };
+  if (razon === "negocio" && motivoNeg) return { es: motivoNeg, en: motivoNeg };
+  const [es, en] = MOTIVO_CITA[razon ?? ""] ?? ["Sin motivo anotado", "No reason recorded"];
+  return { es, en };
+}
 function donde(s: Staff, f: FiltrosTx) {
   const w = ["o.kind in ('order', 'table', 'appointment', 'plan', 'rental', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')", "o.sent_at > now() - interval '90 days'", "(cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))",
     // 6d · Una cortesía (orden de boletos sin cobro) no es dinero: no sale en Transacciones (sí en la ficha del evento y en Buscar boleto).
@@ -95,7 +113,7 @@ const DESDE = `from operations o join businesses b on b.id = o.business_id and o
 export async function listaTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
   const [L, n, k] = await Promise.all([
-    qAcceso<FilaTx>({ equipo: s.id },
+    qAcceso<Omit<FilaTx, "cierre"> & { cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
       `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.total_cents as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
@@ -142,6 +160,14 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and o.status = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar') and cita_en_persona(o.id) > 0 then jsonb_build_object('falta', cita_en_persona(o.id), 'como', o.local_paid) end as "enPersona",
               coalesce(o.kind in ('order', 'market_order') and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (o.kind <> 'market_order' or coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado', 'listo'))
                 and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null), false) as "cxPuede",
+              coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
+              case when o.kind = 'appointment' then (select to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD"T"HH24:MI') from cities ci where ci.id = o.city_id) end as para,
+              case when o.kind in ('appointment', 'visit') and o.status = 'cancelled' then jsonb_build_object('por', o.cancelled_by, 'razon', o.cancel_reason, 'motivo', o.details->>'motivoNeg',
+                'cuando', to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                'quien', (select nullif(trim(coalesce(x.first_name, '') || ' ' || coalesce(x.last_name, '')), '') from operation_events e join users x on x.id = uuid_o_nulo(e.actor_id)
+                           where e.operation_id = o.id and e.kind in ('cancelled', 'vis_cx', 'vis_biz_cx') order by e.at desc, e.id desc limit 1),
+                'cobros', (select coalesce(jsonb_agg(jsonb_build_object('st', p4.status, 'monto', case when p4.status in ('held', 'released') then coalesce(p4.held_cents, p4.amount_cents) else p4.amount_cents end,
+                             'devuelto', p4.refunded_cents) order by p4.id), '[]'::jsonb) from payments p4 where p4.operation_id = o.id)) end as cierre,
               coalesce(o.surplus_cents, 0) as "sobra",
               case when o.surplus_cents > 0 then coalesce((select sum(r.amount_cents) from refunds r join payments p2 on p2.id = r.payment_id where p2.operation_id = o.id and r.status = 'done' and r.idem_key like 'dsb-' || o.id::text || '-p%'), 0)::int else 0 end as "volvio",
               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
@@ -174,7 +200,9 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // «Devolver» y lo dice (devolverTx lo exige). Guardián equipoNoActuaSobreSuNegocio.
   const negs = [...new Set(L.rows.map((x) => x.biz).filter((x): x is string => !!x))];
   const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
-  return { filas: L.rows.map((x) => ({ ...x, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
+  const cierreCita = (x: (typeof L.rows)[number]): CierreTx | null => x.cierre && { num: x.num, k: x.k, bname: x.bname, por: x.cierre.por, quien: x.cierre.quien, cuando: x.cierre.cuando,
+    motivo: motivoCierreCita(x.cierre.razon, x.cierre.motivo, x.rub), relato: null, cobros: x.cierre.cobros, efectivo: false, pruebas: null };
+  return { filas: L.rows.map((x) => ({ ...x, cierre: cierreCita(x), cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
 

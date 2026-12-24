@@ -175,12 +175,13 @@ type Origen = "form" | "panel" | "compa" | "reporte_app" | "correo"; // 9l · «
 /* 8f · Lo que acompaña un «Reportar un problema» (lib/reportar.ts ya lo tapó y lo acotó): queda en support_case_logs, en la MISMA transacción. */
 export type RegistroCaso = { kind: "registro_app" | "captura"; body: Record<string, unknown> };
 const ALTA = /(entr[oó]|entraron|metieron)\s+(a|en)\s+mi\s+cuenta|hacke|me\s+robaron\s+(la|mi)\s+cuenta|no\s+fui\s+yo|me\s+amenaz|me\s+est[aá]\s+acosando|someone\s+(got|logged|broke)\s+into|hacked|not\s+me|threat/i;
-export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string } } = {}): Promise<ResS> {
+export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
   const origen: Origen = o.origen ?? (q.negocio ? "panel" : "form");
   const n = q.negocio ? (NEG.test(q.negocio) ? q.negocio : "") : null;
   if (n === "") return no("Ese negocio no existe.", "That business does not exist.");
   const tema = String(x?.tema ?? "") as Tema;
-  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
+  // Hogar H-3 · «No me siento seguro» durante una visita (lib/seguridad-cita.ts) también entra como seguridad: lo decide el servidor (o.enVisita), nunca el formulario.
+  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" || o.enVisita ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
   if (!permitidos.includes(tema)) return no("Elige sobre qué es.", "Pick what it is about.");
   const crudo = limpio(x?.texto, 800);
   if (crudo.replace(/\s+/g, "").length < 10) return no("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).");
@@ -212,6 +213,8 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
         op = (await c.query<{ id: string }>(`select id::text from operations where number = $1 and user_id = $2`, [String(x.operacion).slice(0, 20), q.userId])).rows[0]?.id ?? null;
         if (!op) return no("Elige una de la lista.", "Pick one from the list.");
       }
+      // La visita la pone el servidor (ya comprobó quién es), nunca el formulario; el caso es de la ciudad de la visita, no de la de quien avisa.
+      if (o.enVisita && !n) { op = o.enVisita.id; ciudad = o.enVisita.ciudad; }
       let enl: string | null = null;
       if (x?.enlazado) {
         enl = (await c.query<{ id: string }>(`select c.id::text from support_cases c where c.number = $1 and ${VISIBLE("$2", "$3")}`, [String(x.enlazado).slice(0, 20), q.userId, n])).rows[0]?.id ?? null;

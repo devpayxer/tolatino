@@ -16,6 +16,7 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { usd as dolares } from "@/lib/dinero-comun";
 import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
 import { NO_EXISTE } from "@/lib/fecha-real";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
@@ -685,6 +686,21 @@ const SANC_CONTENIDO = ["adv", "mute7", "nopub", "susp14"] as const;
    (3) con el caso bloqueado otra vez: el caso se cierra y help_requests.refunded_cents suma lo que de verdad salió (la devolución del caso, hecha),
        una sola vez (quien cierra el caso). Si el proceso muere entre (1) y (3), el caso sigue abierto en la cola y la devolución la termina el
        barrido; al decidirlo otra vez se usa ESA devolución (con su monto), nunca otra. */
+/* 23 dic (Hogar 2 · admin-avisos-1) · Lo que el equipo decide en Colas también le llega al NEGOCIO (todas las categorías): la decisión, el monto y el enlace
+   a su pedido o cita. Sin el nombre del cliente ni la respuesta escrita para él. Una vez por caso y por dueño (unaVez). Guardián decisionLlegaAlNegocio. */
+const SOBRE: Record<string, [string, string]> = { order: ["el pedido", "order"], market_order: ["el pedido", "order"], appointment: ["la cita", "booking"], visit: ["la visita", "visit"],
+  hold: ["el apartado", "hold"], party: ["la fiesta", "party"], trip: ["el viaje", "trip"], night: ["la reserva de la noche", "night booking"], enrollment: ["la inscripción", "enrollment"],
+  tickets: ["la compra de boletos", "ticket order"], private_event: ["el evento privado", "private event"] };
+const enPanel = (biz: string, k: string, num: string) => k === "tickets" ? `/panel/${biz}/eventos`
+  : `/panel/${biz}/hoy?det=${({ order: "ped", market_order: "merc", hold: "apt", party: "fiesta", trip: "viaje", night: "noche", enrollment: "insc", private_event: "evp" } as Record<string, string>)[k] ?? (num.startsWith("D-") ? "vis" : "cita")}:${num}`;
+async function avisarDecisionAlNegocio(caso: string, ayuda: string, { decision }: { decision: { es: string; en: string } }) {
+  const h = (await db().query<{ biz: string; hnum: string; num: string; k: string }>(
+    `select h.business_id as biz, h.number as hnum, o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [ayuda])).rows[0];
+  if (!h) return;
+  const [es, en] = SOBRE[h.k] ?? ["la compra", "purchase"], n = h.k === "order" ? `#${h.num}` : h.num;
+  await avisarNegocio(h.biz, "biz_ayuda_decidida", { num: h.hnum, sobre: { es: `${es} ${n}`, en: `${en} ${n}` }, decision },
+    { href: enPanel(h.biz, h.k, h.num), ref: ["help", h.hnum], unaVez: `sop_decidido:${caso}` });
+}
 export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
@@ -795,9 +811,13 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       await c.query(`update compa_drafts set used = case when btrim(regexp_replace(draft, '\\s+', ' ', 'g')) = btrim(regexp_replace($4, '\\s+', ' ', 'g')) then 'sent_as_is' else 'edited' end
                       where id = $1::uuid and help_request_id = $2::bigint and staff_id = $3 and used is null`, [borrador, q.subject_id, s.id, m]);
     await auditar(c, { actor: s.id, action: "soporte.resolver", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", ...(devuelto ? { devuelto: `$${(devuelto / 100).toFixed(2)}` } : {}) }, reason: m }); /* dinero fijo: super admin */
-    if (a.acordado) return { ok: true as const, mensaje: E2(`Resuelta. Quedó acordado: ${usd(a.acordado)} menos, que se aplican al cerrar la cita.`, `Resolved. Agreed: ${usd(a.acordado)} off, applied when the booking closes.`), caso: q.subject_id };
-    if (a.cancelada) return { ok: true as const, mensaje: E2("Resuelta. La cita quedó cancelada y se devuelve todo lo pagado.", "Resolved. The booking was cancelled and everything paid is refunded."), caso: q.subject_id };
-    return { ok: true as const, mensaje: E2(`Resuelta${devuelto ? ` y devueltos $${(devuelto / 100).toFixed(2)}` : ""}. El cliente la ve en su pedido o su cita.`, `Resolved${devuelto ? ` and refunded $${(devuelto / 100).toFixed(2)}` : ""}. The customer sees it in their order or booking.`), caso: q.subject_id }; /* dinero fijo: super admin */
+    const decision = a.acordado ? { es: `quedó acordado descontar ${dolares(a.acordado)}, que se aplica al cerrar la cita`, en: `${dolares(a.acordado)} off was agreed, applied when the booking closes` }
+      : a.cancelada ? null // el negocio ya recibió «no atendieron la cita» con su dinero (lib/citas-no-atendida.ts): no se le avisa dos veces
+      : devuelto ? { es: `devolvimos ${dolares(devuelto)} al cliente`, en: `we refunded ${dolares(devuelto)} to the customer` }
+      : { es: "resuelta sin devolver dinero", en: "resolved with no refund" };
+    if (a.acordado) return { ok: true as const, decision, mensaje: E2(`Resuelta. Quedó acordado: ${usd(a.acordado)} menos, que se aplican al cerrar la cita.`, `Resolved. Agreed: ${usd(a.acordado)} off, applied when the booking closes.`), caso: q.subject_id };
+    if (a.cancelada) return { ok: true as const, decision, mensaje: E2("Resuelta. La cita quedó cancelada y se devuelve todo lo pagado.", "Resolved. The booking was cancelled and everything paid is refunded."), caso: q.subject_id };
+    return { ok: true as const, decision, mensaje: E2(`Resuelta${devuelto ? ` y devueltos $${(devuelto / 100).toFixed(2)}` : ""}. El cliente la ve en su pedido o su cita.`, `Resolved${devuelto ? ` and refunded $${(devuelto / 100).toFixed(2)}` : ""}. The customer sees it in their order or booking.`), caso: q.subject_id }; /* dinero fijo: super admin */
   }).then(async (r) => {
     if (r.ok && r.caso) {
       const n = (await import("@/lib/db")).db; const o = (await n().query<{ num: string; k: string }>(`select o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [r.caso])).rows[0];
@@ -805,6 +825,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       // noche, inscripciones y visitas) usan avisarAyudaCita, que enlaza a su propia pantalla (guardián avisoAyudaPorTipo).
       if (o?.k === "order") await (await import("@/lib/ayuda")).avisarAyuda(o.num, "help_done");
       else if (o) await (await import("@/lib/ayuda-cita")).avisarAyudaCita(o.num, "help_done");
+      if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, { decision: r.decision }).catch(() => undefined);
     }
     return r.ok ? { ok: true as const, mensaje: r.mensaje } : r;
   });
@@ -845,8 +866,8 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     if (!h.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
     await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: `#${x.nuevo}` }, reason: m });
-    if (v) return { ok: true as const, mensaje: E2(`Resuelta: la visita ${x.nuevo} la repone sin costo. El cliente ya sabe la fecha.`, `Resolved: visit ${x.nuevo} makes it up at no cost. The customer has the date.`), num: q.num, nuevo: x.nuevo, visita: v };
-    return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo };
+    if (v) return { ok: true as const, mensaje: E2(`Resuelta: la visita ${x.nuevo} la repone sin costo. El cliente ya sabe la fecha.`, `Resolved: visit ${x.nuevo} makes it up at no cost. The customer has the date.`), num: q.num, nuevo: x.nuevo, ayuda: q.subject_id, visita: v };
+    return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo, ayuda: q.subject_id };
   }).catch((e: unknown) => {
     if (e instanceof NoReponer) return no(e.message);
     // 5 dic (9w-12d) · el «no» que reponerEn lanza después de escribir (NoReponerTarde): tx ya lo deshizo.
@@ -862,6 +883,7 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   const { avisarAyuda, avisarRepuesto } = await import("@/lib/ayuda");
   await avisarAyuda(r.num, "help_done").catch(() => undefined);
   await avisarRepuesto(r.nuevo).catch(() => undefined);
+  await avisarDecisionAlNegocio(id, r.ayuda, { decision: { es: `repusimos el pedido con el pedido #${r.nuevo} de $0, ya aceptado`, en: `we replaced it with order #${r.nuevo} for $0, already accepted` } }).catch(() => undefined);
   return { ok: true, mensaje: r.mensaje };
 }
 
