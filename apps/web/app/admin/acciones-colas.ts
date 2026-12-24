@@ -614,7 +614,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (!u || ["deleted_pending", "deleted", "merged"].includes(u.status)) return E2("Esta cuenta ya está borrada.", "This account is already deleted.");
       if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
       await c.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days', status_until = null where id = $1::uuid`, [uuidONulo(sc.target_id)]);
-      await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [uuidONulo(sc.target_id)]);
+      await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where user_id = $1::uuid and (signed_out_at is null or salio_solo)`, [uuidONulo(sc.target_id)]);
       await auditar(c, { actor: s.id, action: "usuario.borrar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: EST_CUENTA[u.status] ?? "activa" }, after: { estado: "borrándose · 30 días de gracia", pedido: sc.id }, reason: m });
     }
     await c.query(`update sensitive_changes set status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 where id = $1`, [sc.id, aprobar ? "applied" : "rejected", s.id, m]);

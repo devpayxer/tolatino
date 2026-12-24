@@ -170,6 +170,8 @@ export function descEs(it: Fila) {
 }
 /* 9dd-6 (BP) · ¿Cocina en casa? (Comida con «Cocino en mi casa»: lo que luego guarda businesses.works_from_home.) Esa persona acepta la línea de las leyes de comida. */
 export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
+/* H-3 · Quien va a domicilio en Auto o en Hogar pone su punto base (casi siempre, su casa): se guarda solo como punto, nunca como dirección. */
+export const puntoBase = (d: Borrador) => (d.cat === "NEG-AUTO" || d.cat === "NEG-HOGAR") && opOf(d) === "casa";
 export function locOk(d: Borrador) {
   const op = opOf(d); if (op === "casa") return d.cat !== "NEG-AUTO" || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
   if (cocinaCasa(d) && d.leyes !== true) return false;

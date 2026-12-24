@@ -21,7 +21,8 @@ export const CODIGO_MIN = 10;
 export const REENVIO_SEG = 30;
 export const MAX_VIVOS = 3;
 export const MAX_INTENTOS_CODIGO = 5;
-/* Fallos en una hora: por aparato, por red y, muy arriba, por teléfono entre todos. Con los topes de pedir, los aparatos nuevos no llegan solos al del teléfono:
+/* Fallos en una hora: por aparato, por red y, muy arriba, por teléfono entre los aparatos nuevos. A uno que ya entró a esa cuenta solo lo frenan los suyos: los de otros nunca lo
+   dejan fuera, y los suyos no les cuentan a los demás. Con los topes de pedir, los aparatos nuevos no llegan solos al del teléfono:
    8 códigos (5 y 3 de reclamo) por 5 intentos son 40. */
 export const MAX_INTENTOS_APARATO_HORA = 15;
 export const MAX_INTENTOS_RED_HORA = 30;
@@ -128,12 +129,12 @@ export async function gastarCodigo(c: PoolClient, tel: string, fin: FinCodigo, c
   const conocido = f.conocido && (await esConocido(c, tel, fin, q.aparato)); // si le cerraron la sesión después de pedirlo, ya no
   if (!conocido) for (const r of redes) await candado(c, "red", r);
   const n = (await c.query<{ tel: number; aparato: number; red: number; dia: number }>(
-    `select coalesce(sum(attempts) filter (where phone = $1 and hora), 0)::int as tel, coalesce(sum(attempts) filter (where aparato = $2 and hora), 0)::int as aparato,
+    `select coalesce(sum(attempts) filter (where phone = $1 and not conocido and hora), 0)::int as tel, coalesce(sum(attempts) filter (where aparato = $2 and hora), 0)::int as aparato,
             coalesce(sum(attempts) filter (where ip = any($3::inet[]) and not conocido and hora), 0)::int as red, coalesce(sum(attempts) filter (where phone = $1 and not conocido), 0)::int as dia
        from (select o.*, o.created_at > now() - interval '1 hour' as hora from otp_codes o where (o.phone = $1 or o.aparato = $2 or o.ip = any($3::inet[])) and o.created_at > now() - interval '1 day') x`, [tel, huellaAparato(q.aparato), redes])).rows[0]!;
-  if (f.attempts >= MAX_INTENTOS_CODIGO || n.tel >= MAX_INTENTOS_TELEFONO_HORA || n.aparato >= MAX_INTENTOS_APARATO_HORA || (!conocido && (n.red >= MAX_INTENTOS_RED_HORA || n.dia >= MAX_FALLOS_DIA))) { if (!conocido && n.dia >= MAX_FALLOS_DIA) q.porHoy?.(); return "demasiados"; }
+  if (f.attempts >= MAX_INTENTOS_CODIGO || n.aparato >= MAX_INTENTOS_APARATO_HORA || (!conocido && (n.tel >= MAX_INTENTOS_TELEFONO_HORA || n.red >= MAX_INTENTOS_RED_HORA || n.dia >= MAX_FALLOS_DIA))) { if (!conocido && n.dia >= MAX_FALLOS_DIA) q.porHoy?.(); return "demasiados"; }
   const a = Buffer.from(f.code_hash, "hex"), b = Buffer.from(huellaCodigo(tel, codigo), "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) { await c.query("update otp_codes set attempts = attempts + 1 where id = $1::bigint", [f.id]); if (!f.conocido && n.dia + 1 >= MAX_FALLOS_DIA) q.alLlegar?.(); return "codigo_incorrecto"; }
+  if (a.length !== b.length || !timingSafeEqual(a, b)) { await c.query("update otp_codes set attempts = attempts + 1, conocido = $2 where id = $1::bigint", [f.id, conocido]); if (!conocido && n.dia + 1 >= MAX_FALLOS_DIA) q.alLlegar?.(); return "codigo_incorrecto"; }
   await anularCodigos(c, tel, fin); // el usado y los de cualquier otro aparato
   return "ok";
 }

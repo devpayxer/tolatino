@@ -73,7 +73,7 @@ export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string |
     `insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ends_at, ref_kind, ref_id) values ('user', $1, $2, $3, $4, $5, ${fin}, $6, $7) returning id::text`,
     [s.userId, s.ciudad, s.kind, s.motivo, s.staffId, s.ref?.[0] ?? null, s.ref?.[1] ?? null])).rows[0]!.id;
   if (s.kind !== "adv") await c.query(`update users set status = $2, status_until = ${fin}, status_reason = $3 where id = $1 and status not in ('banned', 'deleted', 'merged')`, [s.userId, k.estado, s.motivo]);
-  if (s.kind === "susp14" || s.kind === "ban") await c.query(`update sessions set signed_out_at = now() where user_id = $1 and signed_out_at is null`, [s.userId]);
+  if (s.kind === "susp14" || s.kind === "ban") await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where user_id = $1 and (signed_out_at is null or salio_solo)`, [s.userId]);
   return id;
 }
 

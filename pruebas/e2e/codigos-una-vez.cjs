@@ -9,7 +9,7 @@
 const ENT = require('../lib/entorno.cjs');
 process.env.AUTH_SECRET = ENT.sec('AUTH_SECRET');
 const { randomUUID } = require('crypto');
-const { cargar } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
+const { cargar, cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const D = cargar('apps/web/lib/db.ts'), db = D.db(), K = cargar('apps/web/lib/codigos.ts', { './db': D }), perfil = cargar('apps/web/lib/perfil.ts', { './db': D, './cuenta': {} });
 const q = async (s, v = []) => (await db.query(s, v)).rows;
@@ -145,12 +145,37 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     ok((await entra(nuevo, pn.j.codigoPrueba === '000000' ? '000001' : '000000')).j.error === 'codigo_incorrecto' && await (async () => { const r = await entra(nuevo, pn.j.codigoPrueba); return r.j.error === 'demasiados' && /Por hoy/.test(r.j.mensaje.es); })(), 'con el fallo 100, ni el bueno entra en el aparato nuevo');
     await envejece(h); const pn2 = await pide(otroMas); ok(pn2.j.error === 'demasiados' && /Por hoy/.test(pn2.j.mensaje.es) && /For today/.test(pn2.j.mensaje.en), 'otro aparato nuevo lee que es por hoy, en los dos idiomas');
     const pg = await pide(GH); ok(pg.s === 200 && (await entra(GH, pg.j.codigoPrueba)).s === 200, 'y la persona entra donde ya había entrado');
+    // Otros gastan los 50 de la hora y los 100 del día: al que ya entró solo lo frenan los suyos (15 en una hora), y los suyos no les cuentan a los demás.
+    await q(`delete from otp_codes where phone = $1`, [h]);
+    const fallados = (cuantos, hace) => q(`insert into otp_codes (phone, purpose, code_hash, attempts, channel, aparato, created_at, expires_at) select $1, 'login', repeat('0', 64), 5, 'pruebas', 'y' || g || $3, now() - $3::interval, now() - $3::interval + interval '10 minutes' from generate_series(1, $2::int) g`, [h, cuantos, hace]);
+    const dN = randomUUID(); await envejece(h); await emite(h, 'login', '900030', dN); await fallados(10, '20 minutes');
+    ok(await usa(h, 'login', '900030', dN) === 'demasiados', 'con 50 fallos de otros en la hora, un aparato nuevo espera');
+    const p50 = await pide(GH); ok(p50.s === 200 && (await entra(GH, p50.j.codigoPrueba)).s === 200, 'y el que ya había entrado entra');
+    await fallados(10, '15 minutes'); await envejece(h); const p100 = await pide(GH), malo = p100.j.codigoPrueba === '000000' ? '000001' : '000000';
+    ok(p100.s === 200 && (await entra(GH, malo)).j.error === 'codigo_incorrecto' && (await entra(GH, p100.j.codigoPrueba)).s === 200, 'con 100 de otros en la hora y en el día, también, y aunque se equivoque una vez');
+    await q(`delete from otp_codes where phone = $1`, [h]);
+    let mal15 = 0; for (let i = 0; i < 3; i++) { await envejece(h); await emite(h, 'login', '900040', mios[1]); for (let k = 0; k < 5; k++) if (await usa(h, 'login', '000000', mios[1]) === 'codigo_incorrecto') mal15++; }
+    await envejece(h); await emite(h, 'login', '900040', mios[1]); ok(mal15 === 15 && await usa(h, 'login', '900040', mios[1]) === 'demasiados', 'sus propios 15 fallos en una hora sí lo frenan');
+    const pt = await pide(GH); ok(pt.s === 200 && (await entra(GH, pt.j.codigoPrueba)).s === 200, 'y no frenan a otro aparato de la misma persona');
     const avisos = async (t) => (await q(`select count(*)::int as n from notifications where tpl = $1 and created_at > now() - interval '5 minutes' and (($1 = 'cuenta_intentos' and user_id = $2) or ref_id = $3)`, [t, uh.id, h.slice(-4)]))[0].n;
     const admins = (await q(`select count(*)::int as n from staff_members where role = 'admin' and status = 'active'`))[0].n;
     for (let i = 0; i < 100 && await avisos('equipo_intentos') < admins; i++) await new Promise((r) => setTimeout(r, 100)); // salen de uno en uno, sin detener a quien entra
     ok(await avisos('cuenta_intentos') === 1 && await avisos('equipo_intentos') === admins && admins > 0, `aviso al dueño (1) y a los Admins (${admins}), una vez`);
     await q(`delete from otp_codes where phone = $1`, [h]);
     const [u] = await q(`select id::text from users where phone = $1`, [h]);
+    // Echar un aparato del que ya se había salido: el equipo lo olvida (uno, todos o al bloquearlo), y cambiar de número también.
+    const persona = (await q(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' limit 1`))[0].id, staff = { id: persona, role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: [], puede: () => true };
+    const AU = cargarApp('apps/web/app/admin/acciones-usuarios.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async () => staff, requerir: async () => staff, auditar: async () => undefined }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
+      'apps/web/lib/avisos.ts': new Proxy({}, { get: () => async () => undefined }), 'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } });
+    const salida = async () => { const d = randomUUID(), s = await ses(d); await q(`update sessions set signed_out_at = now(), salio_solo = true where id = $1`, [s.id]); if (!(await conoce(d))) throw new Error('ASSERT la salida propia conserva el trato'); return { d, id: s.id }; };
+    const una = await salida(), ro = await AU.dispositivoAccion(u.id, una.id, 'cerrar', 'Prueba S-94'); ok(ro.ok && !(await conoce(una.d)), 'el equipo olvida un aparato del que la persona ya había salido');
+    ok(!(await AU.dispositivoAccion(u.id, una.id, 'cerrar', 'Prueba S-94')).ok, 'y olvidado, no queda nada que cerrar');
+    const T9 = [await salida(), await salida()], rt = await AU.cerrarSesiones(u.id, 'Prueba S-94'); ok(rt.ok && !(await conoce(T9[0].d)) && !(await conoce(T9[1].d)) && !(await conoce(GH)), '«Cerrar todas» alcanza también a esos');
+    const bl = await salida(); bloqueados.push(bl.d); ok((await AU.dispositivoAccion(u.id, bl.id, 'bloquear', 'Prueba S-94')).ok && (await AU.dispositivoAccion(u.id, bl.id, 'desbloquear', 'Prueba S-94')).ok && !(await conoce(bl.d)), 'bloqueado y desbloqueado, vuelve como nuevo');
+    const nv = await salida(), aca = await salida(), h2 = tel(), PT = cargar('apps/web/lib/perfil.ts', { './db': D, './avisos': { avisarTelefono: async () => undefined }, './cuenta': { normalizarTelefono: (t) => t, consumirCodigo: async () => 'ok', dispositivo: async () => aca.d } });
+    const rc = await PT.cambiarTelefono({ id: u.id, phone: h, lang: 'es' }, h2, '000000'), con2 = async (d) => { await q(`delete from otp_codes where phone = $1`, [h2]); await emite(h2, 'login', '900050', d); return (await q(`select conocido from otp_codes where phone = $1`, [h2]))[0].conocido; };
+    ok(rc.ok && !(await con2(nv.d)) && await con2(aca.d), 'al cambiar de número se olvidan los demás; el aparato desde donde lo cambia, no');
+    await q(`update users set phone = $2 where id = $1`, [u.id, h]); await ses(GH);
     await q(`insert into blocked_devices (device, user_id, reason, by_staff) values ($1, $2, 'prueba S-94', $2)`, [GH, u.id]); bloqueados.push(GH);
     await envejece(h); ok((await pide(GH)).s === 200 && (await q(`select conocido from otp_codes where phone = $1 order by id desc limit 1`, [h]))[0].conocido === false, 'un aparato bloqueado deja de ser conocido: pierde su cupo propio');
     ok((await emite(h, 'claim_call', '111111', GH)) === null && (await q(`select conocido from otp_codes where phone = $1 order by id desc limit 1`, [h]))[0].conocido === false, 'para reclamar un negocio no hay aparato conocido');

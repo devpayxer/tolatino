@@ -18,6 +18,12 @@ const casos = [
   [G, L, "f.attempts >= MAX_INTENTOS_CODIGO || ", ""],
   [G, L, "n.tel >= MAX_INTENTOS_TELEFONO_HORA || ", ""],
   [G, L, "n.aparato >= MAX_INTENTOS_APARATO_HORA || ", ""],
+  [G, "apps/web/app/admin/acciones-usuarios.ts", "salio_solo = false where user_id = $1 and (signed_out_at is null or salio_solo)", "salio_solo = false where user_id = $1 and signed_out_at is null"],
+  [G, "apps/web/lib/apelaciones.ts", "salio_solo = false where", "last_seen_at = last_seen_at where"],
+  // Lo que fallan otros no puede dejar fuera al aparato que ya entró a la cuenta.
+  [G, L, "(!conocido && (n.tel >= MAX_INTENTOS_TELEFONO_HORA || ", "n.tel >= MAX_INTENTOS_TELEFONO_HORA || (!conocido && ("],
+  [G, L, "where phone = $1 and not conocido and hora)", "where phone = $1 and hora)"],
+  [G, L, "attempts = attempts + 1, conocido = $2 where", "attempts = attempts + 1, conocido = conocido or $2 where"],
   [G, L, "n.red >= MAX_INTENTOS_RED_HORA || ", ""],
   [G, L, "set attempts = attempts + 1", "set attempts = attempts"],
   [G, L, "  await anularCodigos(c, tel, fin); // el usado", "  // el usado"],

@@ -304,7 +304,7 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // cerrar la cuenta, abajo (users_fusionada_una_vez → persona_una_vez), para cada cuenta de la persona y con lo que deja de contar por ser de la misma
   // persona; antes se recalculaban aquí, solo las dos y antes de eso.
   await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);
-  await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
+  await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where user_id = $1::uuid and (signed_out_at is null or salio_solo)`, [o.desde]);
   // 30 nov (0264) · Este update cierra la cuenta y, en la misma sentencia, la base deja de contar lo que contaría a la persona dos veces (users_fusionada_una_vez
   // → persona_una_vez, con toda la persona en cadena): el seguimiento entre sus cuentas, el de un tercero a dos cuentas suyas y el de dos cuentas suyas a lo
   // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la

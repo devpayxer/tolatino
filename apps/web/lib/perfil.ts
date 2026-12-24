@@ -1,5 +1,5 @@
 import "server-only";
-import { consumirCodigo, guardarPerfil, normalizarTelefono, pedirCodigo, ErrorCuenta, type Yo } from "./cuenta";
+import { consumirCodigo, dispositivo, guardarPerfil, normalizarTelefono, pedirCodigo, ErrorCuenta, type Yo } from "./cuenta";
 import { TOPE_DENTRO } from "./codigos-textos";
 import { db, tx } from "./db";
 import type { PruebaLlave } from "./llaves/llaves";
@@ -77,6 +77,8 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
     const x = await c.query(`update users set phone = $2, phone_verified_at = now() where id = $1 and not exists (select 1 from users where phone = $2) returning 1`, [u.id, tel]);
     if (!x.rowCount) return "usado";
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'phone', $2, $3, 'user')`, [u.id, u.phone, tel]);
+    // S-94 · Con el número nuevo, un aparato del que ya se había salido no conserva el trato de conocido.
+    await c.query(`update sessions set salio_solo = false where user_id = $1 and salio_solo and device is distinct from $2::uuid`, [u.id, await dispositivo(false)]);
     return "ok";
   });
   if (r === "ok") {
