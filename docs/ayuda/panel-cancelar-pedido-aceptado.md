@@ -12,7 +12,7 @@ pedidos del mercado (`?det=merc:{M-…}`). Versión: 23 dic 2026. Audiencia: neg
   suelta), recibe el aviso con el motivo en su idioma, y la cancelación **cuenta en tu tasa de cancelaciones**, que ve To'Latino. Si lo lleva
   DoorDash, también se cancela el viaje (lo que DoorDash cobre lo paga el negocio). Si lo tenía asignado tu repartidor, deja de verlo y le llega
   el aviso.
-- **Sí, cancelar y devolver** queda apagado hasta elegir el motivo. **No, volver** cierra la hoja sin cambiar nada.
+- **Sí, cancelar y devolver** (o **Sí, cancelar**, si no hay dinero de tarjeta o es un pedido del mercado) queda apagado hasta elegir el motivo. **No, volver** cierra la hoja sin cambiar nada.
 - Después, el pedido dice **Cancelaste este pedido: …** y el botón ya no sale.
 
 ## Quién puede
@@ -75,7 +75,7 @@ vas a poder hacer.
   is released), gets the notice with the reason in their language, and the cancellation **counts in your cancellation rate**, which To'Latino
   sees. If DoorDash is delivering it, the trip is cancelled too (what DoorDash charges is paid by the business). If your driver had it, they stop
   seeing it and get the notice.
-- **Yes, cancel and refund** stays off until you pick a reason. **No, go back** closes the sheet without changing anything.
+- **Yes, cancel and refund** (or **Yes, cancel** when there is no card money or it is a market order) stays off until you pick a reason. **No, go back** closes the sheet without changing anything.
 - Afterwards the order says **You cancelled this order: …** and the button no longer shows.
 
 ### Who can

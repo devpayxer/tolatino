@@ -71,7 +71,7 @@ const RUN = crypto.randomBytes(3).toString('hex');
     await alPago(vec);
     t = await texto(vec);
     ok(/Envío \$4\.50/.test(t), 'el cargo de entrega es el que da el servidor con la regla ($4.50), no el del negocio ($3.00)');
-    ok(/Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo/.test(t), 'la línea de privacidad: «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo»');
+    ok(/Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo/.test(t), 'la línea de privacidad: «Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo»');
     ok(/Acepto recibir por mensaje de texto los avisos de DoorDash/.test(t), 'el consentimiento de avisos de DoorDash y de quien lleve el pedido (TCPA)');
     ok(/100 % para quien te lo lleva/.test(t) && /después de la entrega no se puede dar propina/.test(t), 'la propina: «100 % para quien te lo lleva» y que después no hay propina');
     ok(!/La propina es para quien te lo entrega; con el equipo del negocio/.test(t), 'ya no dice la frase vieja');
