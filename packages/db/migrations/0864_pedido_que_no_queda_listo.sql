@@ -30,7 +30,8 @@ create index if not exists operation_delays_negocio_idx on operation_delays (bus
 -- El panel en vivo (0568) se entera de que uno va tarde, de la otra hora y de lo que contestó el cliente.
 create or replace function operation_delays_panel() returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
-  perform panel_avisar(new.business_id, case when exists (select 1 from operation_encargos e where e.operation_id = new.operation_id) then 'encargos' else 'pedidos' end);
+  if exists (select 1 from operation_encargos e where e.operation_id = new.operation_id) then perform panel_avisar(new.business_id, 'encargos');
+  else perform panel_avisar(new.business_id, 'pedidos'); end if;
   return null;
 end $$;
 create or replace trigger operation_delays_panel_vivo after insert or update on operation_delays for each row execute function operation_delays_panel();
@@ -56,11 +57,11 @@ on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, sms_enlace, title, body) values
   ('biz_tarde', 'biz', null, true, 'sin_push', true, false, 'negocio', null, false, '{"es":"Un pedido ya debía estar listo","en":"An order should be ready by now"}',
-    '{"es":"El pedido #{num} era para {hora}. Márcalo «Listo» o propón otra hora: si sigue así, el cliente podrá cancelarlo y se le devuelve todo.","en":"Order #{num} was for {hora}. Mark it “Ready” or suggest another time: if it stays like this, the client can cancel it and is fully refunded."}'),
+    '{"es":"El pedido #{num} era para {hora}. Márcalo «Listo» o propón otra hora: si sigue así, el cliente podrá cancelarlo sin pagar nada.","en":"Order #{num} was for {hora}. Mark it “Ready” or suggest another time: if it stays like this, the client can cancel it and pay nothing."}'),
   ('ord_tardando', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido se está tardando","en":"Your order is running late"}',
-    '{"es":"Tu pedido #{num} en {negocio} todavía no está. Puedes seguir esperando; desde {desde} también puedes cancelarlo y te devolvemos todo.","en":"Your order #{num} at {negocio} is not here yet. You can keep waiting; from {desde} you can also cancel it and we refund everything."}'),
+    '{"es":"Tu pedido #{num} en {negocio} {que}. Puedes seguir esperando; desde {desde} también puedes cancelarlo{dinero}.","en":"Your order #{num} at {negocio} {que}. You can keep waiting; from {desde} you can also cancel it{dinero}."}'),
   ('ord_otra_hora', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, true, '{"es":"{negocio} te propone otra hora","en":"{negocio} suggests another time"}',
-    '{"es":"Tu pedido #{num} {que}. Entra y dinos si te sirve; si no, lo cancelas y te devolvemos todo.","en":"Your order #{num} {que}. Open it and tell us if that works; if not, cancel it and we refund everything."}'),
+    '{"es":"Tu pedido #{num} {que}. Entra y dinos si te sirve; si no, lo cancelas{dinero}.","en":"Your order #{num} {que}. Open it and tell us if that works; if not, cancel it{dinero}."}'),
   ('biz_otra_hora_ok', 'biz', null, false, 'nunca', true, false, 'negocio', null, false, '{"es":"Aceptaron la otra hora","en":"The new time was accepted"}',
     '{"es":"El cliente del pedido #{num} dijo que sí le sirve: es para {hora}.","en":"The client of order #{num} said it works: it is for {hora}."}'),
   ('ord_cx_tarde', 'tx', null, true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido se canceló","en":"Your order was cancelled"}',
@@ -68,7 +69,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_cx_tarde', 'biz', null, true, 'sin_push', true, false, 'negocio', null, false, '{"es":"Se canceló un pedido que iba tarde","en":"A late order was cancelled"}',
     '{"es":"{quien} el pedido #{num}: {motivo}.{dinero} Ya no lo prepares ni lo mandes.","en":"{quien} order #{num}: {motivo}.{dinero} Do not prepare or send it."}'),
   ('ord_sin_recoger', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido te espera","en":"Your order is waiting for you"}',
-    '{"es":"Tu pedido #{num} en {negocio} está listo y nadie lo ha recogido. Tienes hasta {hora}; después se cierra y no hay devolución, porque ya se preparó.","en":"Your order #{num} at {negocio} is ready and nobody has picked it up. You have until {hora}; after that it is closed with no refund, because it was already prepared."}'),
+    '{"es":"Tu pedido #{num} en {negocio} está listo y nadie lo ha recogido. {que}","en":"Your order #{num} at {negocio} is ready and nobody has picked it up. {que}"}'),
   ('ord_no_recogido', 'tx', null, true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido se cerró sin recoger","en":"Your order was closed without pickup"}',
     '{"es":"Nadie recogió el pedido #{num} en {negocio}.{dinero} Si no estaba listo, ábrelo y pide ayuda: tienes 7 días.","en":"Nobody picked up order #{num} at {negocio}.{dinero} If it was not ready, open it and ask for help: you have 7 days."}'),
   ('ord_sin_respuesta', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, false, '{"es":"{negocio} no contestó tu pedido","en":"{negocio} did not answer your order"}',
@@ -87,18 +88,29 @@ $$;
 
 do $$
 declare
-  x record;
+  tipo_nuevo constant text := 'listo_stuck';
   de_hoy text; ampliada text;
 begin
-  for x in select * from (values ('money_alerts', 'money_alerts_kind_check', 'kind', 'listo_stuck'), ('help_requests', 'help_requests_reason_check', 'reason', 'nolisto')) v (tabla, regla, col, valor) loop
-    select pg_get_constraintdef(oid) into de_hoy from pg_constraint where conrelid = x.tabla::regclass and conname = x.regla;
-    continue when position(quote_literal(x.valor) in coalesce(de_hoy, '')) > 0;
-    ampliada := regexp_replace(regexp_replace(de_hoy, '\s+NOT VALID$', ''), '^(CHECK \(\(' || x.col || ' = ANY \(ARRAY\[[^]]*)\]', '\1, ' || quote_literal(x.valor) || '::text]');
-    if ampliada is null or position(quote_literal(x.valor) in ampliada) = 0 then raise exception '% no tiene la forma esperada: %', x.regla, coalesce(de_hoy, '(no existe)'); end if;
-    execute format('alter table %I drop constraint %I', x.tabla, x.regla);
-    execute format('alter table %I add constraint %I %s not valid', x.tabla, x.regla, ampliada);
-    execute format('alter table %I validate constraint %I', x.tabla, x.regla);
-  end loop;
+  select pg_get_constraintdef(oid) into de_hoy from pg_constraint where conrelid = 'money_alerts'::regclass and conname = 'money_alerts_kind_check';
+  if position(quote_literal(tipo_nuevo) in coalesce(de_hoy, '')) > 0 then return; end if;
+  ampliada := regexp_replace(regexp_replace(de_hoy, '\s+NOT VALID$', ''), '^(CHECK \(\(kind = ANY \(ARRAY\[[^]]*)\]', '\1, ' || quote_literal(tipo_nuevo) || '::text]');
+  if ampliada is null or position(quote_literal(tipo_nuevo) in ampliada) = 0 then raise exception 'money_alerts_kind_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;
+  alter table money_alerts drop constraint money_alerts_kind_check;
+  execute format('alter table money_alerts add constraint %I %s not valid', 'money_alerts_kind_check', ampliada);
+  alter table money_alerts validate constraint money_alerts_kind_check;
+end $$;
+do $$
+declare
+  motivo_nuevo constant text := 'nolisto';
+  de_hoy text; ampliada text;
+begin
+  select pg_get_constraintdef(oid) into de_hoy from pg_constraint where conrelid = 'help_requests'::regclass and conname = 'help_requests_reason_check';
+  if position(quote_literal(motivo_nuevo) in coalesce(de_hoy, '')) > 0 then return; end if;
+  ampliada := regexp_replace(regexp_replace(de_hoy, '\s+NOT VALID$', ''), '^(CHECK \(\(reason = ANY \(ARRAY\[[^]]*)\]', '\1, ' || quote_literal(motivo_nuevo) || '::text]');
+  if ampliada is null or position(quote_literal(motivo_nuevo) in ampliada) = 0 then raise exception 'help_requests_reason_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;
+  alter table help_requests drop constraint help_requests_reason_check;
+  execute format('alter table help_requests add constraint %I %s not valid', 'help_requests_reason_check', ampliada);
+  alter table help_requests validate constraint help_requests_reason_check;
 end $$;
 
 select tolatino_privilegios();

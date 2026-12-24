@@ -13,7 +13,7 @@ todo. Se cuenta desde la hora que te prometieron.
 | Te avisamos a ti | A los 15 minutos | A los 30 minutos |
 | Puedes cancelarlo y recuperar todo | A los 30 minutos | Desde ese aviso |
 | Lo mira el equipo de To'Latino | A la hora | A las 3 horas |
-| Se cancela solo y se devuelve todo | A las 3 horas, o al cerrar el negocio si ya pasaron 30 minutos | A las 24 horas |
+| Se cancela solo y se devuelve todo | A las 3 horas, o cuando el negocio cierra por ese día si ya pasaron 30 minutos | A las 24 horas |
 
 To'Latino puede cambiar estos tiempos; tu pedido siempre te dice la hora exacta. Antes de cancelarse solo, el negocio tuvo su aviso con tiempo.
 
@@ -30,17 +30,18 @@ To'Latino puede cambiar estos tiempos; tu pedido siempre te dice la hora exacta.
 - Lo que se cancela por no estar listo **cuenta en tu tasa de cancelaciones** y no lo cobras.
 
 ## Está listo y nadie lo recoge
-- A los 30 minutos se lo recordamos al cliente. Desde ahí, en el panel sale **Nadie lo recogió**: el pedido se cierra y **no se devuelve nada, porque ya se preparó**. Hace falta el
-  permiso de Cobros. Llama antes al cliente: queda anotado que lo dices tú.
+- A los 30 minutos se lo recordamos al cliente y le decimos hasta cuándo se lo guardan. **Una hora después** de ese aviso, en el panel sale **Nadie lo recogió**: el pedido se cierra y
+  **no se devuelve nada, porque ya se preparó**. Hace falta el permiso de Cobros. Llama antes al cliente: queda anotado que lo dices tú.
 - Si nadie hace nada, se cierra solo a las 24 horas.
 - El cliente tiene **7 días** para decir **No estaba listo**; el negocio contesta y, si no, lo revisa To'Latino.
-- **No se cierra así** si lleva alcohol (cancélalo y se devuelve todo), si el cliente pidió ayuda o si reclamó el cobro a su banco: eso se resuelve primero.
+- **No se cierra así** si lleva alcohol (cancélalo y se devuelve todo), si el cliente pidió ayuda (contéstale; si en 24 horas no la
+  pasa a To'Latino, ya puedes) o si reclamó el cobro a su banco.
 
 ## Casos
 | Caso | Qué pasa |
 |---|---|
 | Ya va en camino | No se cancela por tarde. Si pasa mucho tiempo, sale **No me llegó** (ver `pedido-delivery.md`). |
-| Está listo y espera a DoorDash | Lo mira el equipo de To'Latino. Puedes cancelar; no se cancela solo. |
+| Lo lleva DoorDash | El negocio toca **La comida está lista** en cuanto lo esté. Si el Dasher tarda, lo mira el equipo de To'Latino: el cliente puede cancelar, no se cancela solo y no cuenta en la tasa del negocio. |
 | Cancelas en el mismo momento en que lo marcan listo | Vale lo primero que entró. La otra pantalla lo dice. |
 | Tocas dos veces | Se cancela una vez y se devuelve una vez. |
 | Pagabas en el local y el negocio nunca contestó | Te avisamos de que se cerró. No pagaste nada. |
@@ -62,7 +63,7 @@ refunds everything. It counts from the time you were promised.
 | We notify you | After 15 minutes | After 30 minutes |
 | You can cancel and get everything back | After 30 minutes | From that notice |
 | The To'Latino team looks at it | After 1 hour | After 3 hours |
-| It is cancelled automatically with a full refund | After 3 hours, or when the business closes if 30 minutes have already passed | After 24 hours |
+| It is cancelled automatically with a full refund | After 3 hours, or when the business closes for the day if 30 minutes have already passed | After 24 hours |
 
 To'Latino can change these times; your order always shows the exact time. Before it is cancelled automatically, the business had its notice in good time.
 
@@ -80,17 +81,18 @@ To'Latino can change these times; your order always shows the exact time. Before
 - An order cancelled for not being ready **counts in your cancellation rate** and you are not paid for it.
 
 ### It is ready and nobody picks it up
-- After 30 minutes we remind the client. From then on the dashboard shows **Nobody picked it up**: the order is closed and **nothing is refunded, because it was prepared**. It needs the Payouts
-  permission. Call the client first: it is recorded that you said so.
+- After 30 minutes we remind the client and tell them how long it will be held. **One hour after** that notice the dashboard shows **Nobody picked it up**: the order is closed and
+  **nothing is refunded, because it was prepared**. It needs the Payouts permission. Call the client first: it is recorded that you said so.
 - If nobody does anything, it closes automatically after 24 hours.
 - The client has **7 days** to say **It was not ready**; the business answers and, if it does not, To'Latino reviews it.
-- **It cannot be closed this way** if it has alcohol (cancel it and everything is refunded), if the client asked for help or if they disputed the charge with their bank: that is settled first.
+- **It cannot be closed this way** if it has alcohol (cancel it and everything is refunded), if the client asked for help (answer them; if they do not send it to
+  To'Latino within 24 hours, you can) or if they disputed the charge with their bank.
 
 ### Cases
 | Case | What happens |
 |---|---|
 | It is already on its way | It is not cancelled for being late. If it takes too long, **It never arrived** shows (see `pedido-delivery.md`). |
-| It is ready and waiting for DoorDash | The To'Latino team looks at it. You can cancel; it is not cancelled automatically. |
+| DoorDash is delivering it | The business taps **The food is ready** as soon as it is. If the Dasher is late, the To'Latino team looks at it: the client can cancel, it is not cancelled automatically and it does not count in the business's rate. |
 | You cancel at the same moment they mark it ready | Whichever came first counts. The other screen says so. |
 | You tap twice | It is cancelled once and refunded once. |
 | You were paying at the store and the business never answered | We tell you it was closed. You paid nothing. |

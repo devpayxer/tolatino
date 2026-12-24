@@ -20,12 +20,12 @@ const casos = [
   [PC, "      if (!q.puedeDrive) return no(", "      if (false) return no(", 'con DoorDash vivo, solo con puedeDrive'],
   // Dinero: dos devoluciones (BW), llave que cambia, otro camino.
   [PC, '  if (cierre) return devDelCierre(o, cierre.ent, q, motivo); // el cierre de DoorDash ya devolvió (BW): nunca dos devoluciones\n', '', 'si el cierre de DoorDash ya devolvió, no se devuelve otra vez'],
-  [PC, 'idem: `pcx-${o.id}`, por: POR[q.k] }', 'idem: `pcx-${o.id}-${Date.now()}`, por: POR[q.k] }', 'llave fija «pcx-<pedido>»'],
+  [PC, 'idem: `pcx-${o.id}`, por: esTarde(q) ? "policy" : POR[q.k] }', 'idem: `pcx-${o.id}-${Date.now()}`, por: esTarde(q) ? "policy" : POR[q.k] }', 'llave fija «pcx-<pedido>»'],
   [PC, 'async function avisar(o: Op', 'async function otra(o: Op) { const C = await import("./cobros"); await C.devolverOperacion(null as never); }\nasync function avisar(o: Op', 'una sola devolución'],
   // Revisión de Fable: la anotación dentro de la transacción (A1), y nunca «hecha» sin fila con el cierre (A3).
   [PC, '        const an = await anota({ paymentId: pg.pid, centavos: pg.falta, idem: `pcx-${o.id}` });\n', '        const an = { ok: true as const };\n', 'se anota DENTRO de la transacción que cancela'],
   [PC, '  if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });\n', '', 'se manda con su misma llave'],
-  [PC, '  if (!d && debe > 0) { await cerrarCierreNegocio({ entrega, userId: q.id, motivo }); d = await devDeLaLlave(p.id, llave); }\n', '', 'nunca «hecha» sin la fila de su llave'],
+  [PC, '  if (!d && debe > 0) { await cerrarCierreNegocio({ entrega, userId: idDe(q), motivo }); d = await devDeLaLlave(p.id, llave); }\n', '', 'nunca «hecha» sin la fila de su llave'],
   [PC, '    return d;\n  }\n  if (debe <= 0)', '    return d;\n  }\n  return { e: "hecha", monto: 0 };\n  if (debe <= 0)', 'nunca «hecha» sin la fila de su llave'],
   // Re-revisión de Fable: la devolución del cierre que Stripe rechazó alerta (R1); la anotación que no entró alerta (R2); el cierre no se crea (R4).
   [PC, '    if (d.e === "fallida") await atascada(llave,', '    if (d.e === "nunca") await atascada(llave,', 'si la devolución del cierre de DoorDash quedó «fallida», la alerta refund_stuck'],

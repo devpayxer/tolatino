@@ -1,0 +1,48 @@
+// Prueba al revés del guardián pedidoTarde (24 dic, S-89; docs/diseno/plan/s89-pedido-que-no-queda-listo.md). Se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
+const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'pedidoTarde';
+const L = 'apps/web/lib/', K = L + 'pedido-tarde-comun.ts', T = L + 'pedido-tarde.ts', C = L + 'pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AC = 'apps/web/app/(app)/pedido/[num]/acciones.ts', M = 'packages/db/migrations/0864_pedido_que_no_queda_listo.sql';
+const casos = [
+  [K, '\n  and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`', ')`', 'avisó antes al negocio'],
+  [K, 'and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now()', 'and (now()', 'no espera a DoorDash'],
+  [K, 'when td.accepted_at is not null then now() >= greatest(td.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_SQL}', 'when td.accepted_at is not null then true', 'si aceptó otra hora'],
+  [K, 'and not ${RECOGIDO} and (not', 'and (not', 'lo recogido o lo que ya salió'],
+  [K, 'PLAZO_SOLO_SQL = `greatest(${PLAZO_CANCELA_SQL}, ', 'PLAZO_SOLO_SQL = `greatest(interval \'0\', ', 'los plazos no se cruzan'],
+  [K, '(td.times >= ${OTRA_HORA_VECES} or td.new_at > now())', '(td.new_at > now())', 'dos veces como mucho'],
+  [K, "NEGOCIO_CIERRA_SQL = `(${RECORDADO_SQL} + interval '1 hour')`", 'NEGOCIO_CIERRA_SQL = `(${RECORDADO_SQL})`', 'una hora después de recordárselo'],
+  [C, 'q.k === "cliente" ? CLIENTE_CANCELA_SQL', 'q.k === "cliente" ? "true"', 'cada quien con su reloj'],
+  [C, 'disputa: z.disputa, tarde: z.tarde }', 'disputa: z.disputa, tarde: true }', 'se mira otra vez'],
+  [C, 'return o.tarde ? null : {', 'return true ? null : {', 'sin pasar su hora no se cancela'],
+  [C, 'and ($6::uuid is null or o.user_id = $6::uuid)', '', 'solo un pedido suyo'],
+  [AC, 'cancelarTardeCliente(u.id, num)', 'cancelarTardeCliente(String(visto), num)', 'la de la sesión'],
+  [AP, 'await (await import("@/lib/pedido-tarde")).cerrarNoRecogido(', 'void (await import("@/lib/pedido-cancelar")).cancelarTardeSolo("1"), await (await import("@/lib/pedido-tarde")).cerrarNoRecogido(', 'cancelarTardeSolo solo se usa en'],
+  [T, '.find((x) => x.min === min)', '[0]', 'una de la lista del servidor'],
+  [T, 'and x.at > ${PROMETIDA_SQL} and', 'and', 'después de la prometida'],
+  [T, 'o.user_id = $1::uuid and o.number = $2', '$1::text is not null and o.number = $2', 'contesta solo quien pidió'],
+  [T, 'd.new_at is not null and d.accepted_at is null and ${pared("d.new_at")} = $3', 'd.new_at is not null and $3::text is not null', 'la hora que se vio'],
+  [T, "    if (o.alcohol) return no(", "    if (false) return no(", 'con alcohol'],
+  [T, "    if (o.ayuda) return no(", "    if (false) return no(", 'con ayuda abierta'],
+  [T, "    if (o.disputa) return no(", "    if (false) return no(", 'con una disputa'],
+  [T, "    await c.query(`select 1 from payments where operation_id = $1::bigint order by payments.id for update`, [o0.id]);\n", '', 'los cobros tomados por id'],
+  [T, "'pedido.no_recogido'", "'otra.cosa'", 'en la auditoría'],
+  [T, 'await D.cerrarAlertaSola("listo_stuck"', 'void ("listo_stuck"', 'la alerta se cierra sola'],
+  [AP, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un pedido', 'if (false) return no("Cerrar un pedido', '«Cobros»'],
+  [L + 'encargos.ts', "\n        and coalesce(o.cancel_reason, '') <> 'no_recogido'", '\n        ', 'no devuelve lo que nadie recogió'],
+  [L + 'barrido.ts', 'barrerPedidosTarde()', 'nada()', 'tiene que correr'],
+  [M, "check (times between 0 and 2)", "", 'una tercera hora'],
+];
+let bien = 0;
+for (const [f, a, b, dice] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  let l;
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); }
+  catch (e) { l = String(e.stderr).split('\n').find((x) => x.includes(`[${G}]`) && x.includes(dice)); } finally { fs.writeFileSync(ruta, orig); }
+  console.log(`  ${l ? '✓' : '✗'} ${G} al revés (${f.split('/').pop()}: ${a.trim().slice(0, 50)}) → ${(l ?? 'no lo cazó').trim().slice(0, 170)}`);
+  if (l) bien++;
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== casos.length || !limpio) process.exit(1);

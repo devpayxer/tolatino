@@ -35,6 +35,7 @@ export const PROMETIDA_SQL = `coalesce((select o.scheduled_at + case when te.mod
 export const EFECTIVA_SQL = `greatest(${PROMETIDA_SQL}, (select td.new_at from operation_delays td where td.operation_id = o.id))`;
 const RECOGIDO = `exists (select 1 from delivery_codes tk where tk.operation_id = o.id and tk.recogido_at is not null)`;
 const DRIVE_VIVO = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected'))`;
+const DRIVE_SOPORTE = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') and dd.support_at is not null)`;
 /* Aceptado y todavía en manos del negocio: sin «Listo» (para recoger) o sin salir (con entrega). */
 export const SIN_LISTO_SQL = `(o.kind = 'order' and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
   and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}))`;
@@ -48,13 +49,14 @@ export const PLAZO_TARDE_EQUIPO_SQL = `greatest(${PLAZO_CANCELA_SQL}, ${min("enc
 export const PLAZO_SOLO_SQL = `greatest(${PLAZO_CANCELA_SQL}, case when ${ES_ENCARGO} then make_interval(hours => ${cfgSql("encargo_tarde_auto_h")}) else make_interval(mins => ${cfgSql("pedido_tarde_auto_min")}) end)`;
 /* El cliente lo cancela y se le devuelve todo: pasado el plazo desde la hora prometida; en cuanto el negocio propone otra hora (puede decir que no); y, si aceptó
    esa hora, otra vez cuando también pasa. «Seguir esperando» no se lo quita. */
-export const CLIENTE_CANCELA_SQL = `(${SIN_LISTO_SQL} and coalesce((select case when td.accepted_at is not null then now() >= td.new_at + ${AVISO_CLIENTE_SQL} else td.new_at is not null or now() >= ${PROMETIDA_SQL} + ${PLAZO_CANCELA_SQL} end
+export const CLIENTE_CANCELA_SQL = `(${SIN_LISTO_SQL} and coalesce((select case when td.accepted_at is not null then now() >= greatest(td.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_SQL} else td.new_at is not null or now() >= ${PROMETIDA_SQL} + ${PLAZO_CANCELA_SQL} end
     from operation_delays td where td.operation_id = o.id), now() >= ${PROMETIDA_SQL} + ${PLAZO_CANCELA_SQL}))`;
 /* Se cancela solo: nadie contestó en el plazo o, en un pedido del día, el negocio ya cerró. Nunca sin haberle avisado antes con tiempo (si el barrido estuvo
-   parado, primero avisa), ni lo que espera a DoorDash. */
+   parado, primero avisa), ni lo que espera a DoorDash, ni lo que ya está con el equipo porque DoorDash no dejó cancelar su viaje. Un descanso entre turnos no es cerrar: vale si no
+   vuelve a abrir en las próximas seis horas. */
 const CERRO_SQL = `(not ${ES_ENCARGO} and now() >= ${EFECTIVA_SQL} + ${PLAZO_CANCELA_SQL}
-  and (select negocio_abierto(o.business_id, (${EFECTIVA_SQL} at time zone tc.timezone)::timestamp) and not negocio_abierto(o.business_id, (now() at time zone tc.timezone)::timestamp) from cities tc where tc.id = o.city_id))`;
-export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL})
+  and (select negocio_abierto(o.business_id, (${EFECTIVA_SQL} at time zone tc.timezone)::timestamp) and not exists (select 1 from generate_series(0, 360, 20) tg(m) where negocio_abierto(o.business_id, ((now() + make_interval(mins => tg.m)) at time zone tc.timezone)::timestamp)) from cities tc where tc.id = o.city_id))`;
+export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL})
   and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`;
 /* Por qué se cierra: lo que faltó. Con el viaje de DoorDash ya cancelado por esto mismo (un reintento), sigue siendo por DoorDash. */
 export const MOTIVO_TARDE_SQL = `(case when ${ESPERA_DOORDASH_SQL} or exists (select 1 from drive_closures tk where tk.operation_id = o.id and tk.order_cancelled and tk.closing = 'tolatino_cancel') then 'dd_tarde'
@@ -69,6 +71,11 @@ export const SIN_RECOGER_SQL = `(o.kind = 'order' and o.status = 'confirmed' and
 /* Desde cuándo espera: desde que está listo o desde su hora, lo que sea después. */
 export const ESPERA_DESDE_SQL = `greatest(coalesce((select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), o.updated_at), ${PROMETIDA_SQL})`;
 export const NADIE_DESDE_SQL = `(${ESPERA_DESDE_SQL} + make_interval(mins => ${cfgSql("sinrecoger_aviso_min")}))`;
+/* El negocio lo cierra una hora después de habérselo recordado al cliente (el aviso se lo dice): nunca sin que lo sepa y pueda ir. */
+export const RECORDADO_SQL = `(select tn.at from notif_once tn where tn.key = 'ord_sin_recoger:' || o.id)`;
+export const NEGOCIO_CIERRA_SQL = `(${RECORDADO_SQL} + interval '1 hour')`;
+/* Una ayuda por este pedido que todavía decide: sin contestar, con el equipo, o contestada hace menos de un día (puede no estar de acuerdo y pasarla al equipo). */
+export const AYUDA_VIVA_SQL = `exists (select 1 from help_requests th where th.operation_id = o.id and (th.status in ('open', 'escalated') or th.status = 'answered' and coalesce(th.reply_at, th.updated_at) > now() - interval '24 hours'))`;
 export const SE_CIERRA_SQL = `(${ESPERA_DESDE_SQL} + greatest(make_interval(hours => ${cfgSql("sinrecoger_cierra_h")}), make_interval(mins => ${cfgSql("sinrecoger_aviso_min")}) + interval '2 hours'))`;
 /* Lo que su propia página y la del panel dicen de uno que se cerró por esto. */
 export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "system" | "business" | "admin"; dinero: Bi };

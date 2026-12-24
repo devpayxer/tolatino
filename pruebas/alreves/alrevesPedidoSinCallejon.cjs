@@ -82,7 +82,7 @@ const casos = [
   [L + 'llamada.ts', 'e.direccion === "outgoing" ? "colgada_salida" : "colgada"', '"colgada_salida"', 'se dice aparte'],
   [NC, 'if (antes !== null && k.ini - antes < separa)', 'if (antes === -1)', 'contarLlamadas:'],
   // (10) DoorDash.
-  [PC, 'llevado: z.llevado, disputa: z.disputa }, q)', 'disputa: z.disputa }, q)', 'lo que DoorDash recogió'],
+  [PC, 'llevado: z.llevado, disputa: z.disputa, tarde: z.tarde }, q)', 'disputa: z.disputa, tarde: z.tarde }, q)', 'lo que DoorDash recogió'],
   [PC, '  if (o.llevado) return {', '  if (o.llevado && o.merc) return {', 'lo que DoorDash recogió'],
   [PC, '    if (hecho) await avisarCierreSinCancelar(o.id);\n', '', 'el pedido vivo'],
   [BA, '["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],', '', 'el pedido vivo'],

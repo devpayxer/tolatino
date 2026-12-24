@@ -105,7 +105,7 @@ function sub(x: FilaDb, st: Est): Bi {
     case "ok": if (!x.listo) return { es: `En cocina · ${art.es}`, en: `Cooking · ${art.en}` };
       return x.mode === "delivery" ? { es: `En cocina · sale ${hora(hm2m(x.listo))}`, en: `Cooking · leaves ${hora(hm2m(x.listo))}` } : { es: `En cocina · listo ${hora(hm2m(x.listo))}`, en: `Cooking · ready ${hora(hm2m(x.listo))}` };
     case "out": return { es: `En camino · ${art.es}`, en: `On the way · ${art.en}` };
-    case "ready": return { es: `Listo para recoger · ${art.es}`, en: `Ready for pickup · ${art.en}` };
+    case "ready": return x.mode === "delivery" ? { es: `Listo para llevar · ${art.es}`, en: `Ready to deliver · ${art.en}` } : { es: `Listo para recoger · ${art.es}`, en: `Ready for pickup · ${art.en}` };
     case "done": { // QA2 · un pedido de otro día decía solo la hora («Entregado 8:19 PM»): parecía de hoy (y a veces del futuro). Con el día cuando no es de hoy.
       const h = x.hecho ? hora(hm2m(x.hecho)) : "", d = x.dias_hecho ?? 0;
       const es = d <= 0 ? h : d === 1 ? `ayer ${h}` : `hace ${d} días · ${h}`, en = d <= 0 ? h : d === 1 ? `yesterday ${h}` : `${d} days ago · ${h}`;
@@ -389,14 +389,15 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
   if (paso === "entregado" || paso === "encamino") await (await import("./encargos-ciclo")).cobrarAntesDeEntregar(negocio, numero);
+  // S-89 · Con DoorDash pedido, «Listo» también vale en un delivery del día: dice que la comida ya espera al Dasher (si él tarda, no es del negocio).
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; enc: { listo: boolean; dia: boolean } | null }>(
-      `select id::text, status, stage, (status <> 'pending' or respond_by > clock_timestamp()) as vivo, coalesce(mode, 'pickup') as mode, alcohol,
+    const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; drive: boolean; enc: { listo: boolean; dia: boolean } | null }>(
+      `select id::text, status, stage, (status <> 'pending' or respond_by > clock_timestamp()) as vivo, coalesce(mode, 'pickup') as mode, alcohol, exists (select 1 from drive_deliveries dd where dd.operation_id = operations.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')) as drive,
               (select jsonb_build_object('listo', clock_timestamp() >= e.prep_from, 'dia', (clock_timestamp() at time zone c.timezone)::date >= e.fecha)
                  from operation_encargos e join cities c on c.id = e.city_id where e.operation_id = operations.id) as enc from operations where business_id = $1 and number = $2 and kind = 'order' for update`, [negocio, numero])).rows[0];
     if (!o) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
     const d = DESDE[paso];
-    if (!d.status.includes(o.status) || (d.stage && !d.stage.includes(o.stage)) || (d.mode && d.mode !== o.mode && !(o.enc && paso === "listo")) || !o.vivo) {
+    if (!d.status.includes(o.status) || (d.stage && !d.stage.includes(o.stage)) || (d.mode && d.mode !== o.mode && !((o.enc || o.drive) && paso === "listo")) || !o.vivo) {
       const ya = o.status === "cancelled" ? { es: "El cliente ya lo canceló.", en: "The client already cancelled it." }
         : o.status === "expired" && o.enc ? { es: "No se contestó a tiempo: el encargo se liberó.", en: "It was not answered in time: the special order was released." }
         : o.status === "expired" ? { es: "Pasaron los 10 minutos: el pedido se liberó.", en: "The 10 minutes passed: the order was released." }

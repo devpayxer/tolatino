@@ -17,7 +17,7 @@ Costo estimado: 1 día, 8 % de los tokens de una semana.
 | Alerta al equipo | `pedido_tarde_equipo_min` (60) | `encargo_tarde_equipo_min` (180) |
 | Se cancela solo y vuelve todo | `pedido_tarde_auto_min` (180) o al cerrar el negocio | `encargo_tarde_auto_h` (24) |
 
-Listo y sin recoger: recordatorio a los `sinrecoger_aviso_min` (30); desde ahí el negocio puede marcar «Nadie lo recogió»; a las `sinrecoger_cierra_h` (24) se cierra solo.
+Listo y sin recoger: recordatorio a los `sinrecoger_aviso_min` (30); una hora después el negocio puede marcar «Nadie lo recogió»; a las `sinrecoger_cierra_h` (24) se cierra solo.
 
 ## Reglas
 | # | Regla | Dónde |
@@ -28,10 +28,16 @@ Listo y sin recoger: recordatorio a los `sinrecoger_aviso_min` (30); desde ahí 
 | 4 | El cierre solo nunca llega sin haber avisado antes al negocio con tiempo | `SE_CANCELA_SOLO_SQL` |
 | 5 | En camino o ya recogido, no es de este reloj (A-1) | `SIN_LISTO_SQL` |
 | 6 | Listo y esperando a DoorDash no se cancela solo: lo ve el equipo; si el cliente cancela, el viaje lo cancela To'Latino | `ESPERA_DOORDASH_SQL` |
-| 7 | «Nadie lo recogió»: lo cobrado se queda (EA-1). No con alcohol, ni con ayuda abierta, ni con una disputa, ni con el cobro a medias | `cerrarNoRecogido` |
+| 7 | «Nadie lo recogió»: lo cobrado se queda (EA-1). No con alcohol, ni con ayuda sin contestar, contestada hace menos de 24 horas o con el equipo, ni con una disputa, ni con el cobro a medias | `cerrarNoRecogido` |
 | 8 | El cliente puede decir «No estaba listo» desde su hora y hasta 7 días después de cerrarse | `NO_ESTABA_LISTO_SQL` |
 | 9 | Una alerta por pedido (`listo_stuck`), que se cierra sola | `barrerPedidosTarde` |
 | 10 | Un pedido que se paga en el local y nadie contestó también avisa al cliente | `avisarSinRespuesta` |
+
+| 11 | Con DoorDash pedido, un delivery del día también se marca listo: si el Dasher tarda, no le cuenta al negocio | `cambiarPaso` |
+| 12 | La otra hora es siempre después de la prometida | `horasQuePuede` |
+
+Vuelta atrás: el barrido de los encargos anterior a esto no conoce «nadie lo recogió» y devolvería el dinero de los ya cerrados así. Si se vuelve a la versión anterior, primero se apaga ese barrido.
+Queda fuera: lo cobrado de un pedido cerrado sin recoger (y sin entregar, A-1) todavía no suma en «Vendido hoy».
 
 ## Tomado por Claude, para confirmar con el fundador
 - Lo que nadie recogió no se devuelve (como «nadie lo recibió»), con 7 días para reclamar.

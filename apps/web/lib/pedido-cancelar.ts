@@ -46,9 +46,8 @@ import type { PoolClient } from "pg";
      ese viaje lo paga To'Latino). No escribe order_business_cancellations; los dos primeros cuentan en la tasa desde operations (0864).
    Candados, en el orden del proyecto: payments por id → operations → releer el estado → anotar la devolución → commit → pasarela. */
 type Bi = { es: string; en: string };
-const POR = { negocio: "business", equipo: "admin", cliente: "user", sistema: "system" } as const;
-/* Quién pide la devolución en refunds: la del cliente y la del reloj son de la regla. */
-const POR_DEV = { negocio: "business", equipo: "admin", cliente: "policy", sistema: "policy" } as const;
+const POR = { negocio: "business", equipo: "admin" } as const;
+const CIERRA = { ...POR, cliente: "user", sistema: "system" } as const;
 /* Dónde queda el motivo en operations.details. */
 const CX = { negocio: "cxNeg", equipo: "cxEq", cliente: "cxTarde", sistema: "cxTarde" } as const;
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
@@ -63,8 +62,6 @@ type Quien = { k: "negocio"; id: string; negocio: string; puedeDrive: boolean } 
 const acceso = (q: Quien): Acceso => (q.k === "negocio" ? { negocio: q.negocio } : q.k === "equipo" ? { equipo: q.id } : q.k === "cliente" ? { usuario: q.id } : { sistema: "pedido-tarde" });
 const idDe = (q: Quien): string | null => (q.k === "sistema" ? null : q.id);
 const esTarde = (q: Quien): q is Extract<Quien, { k: "cliente" | "sistema" }> => q.k === "cliente" || q.k === "sistema";
-/* Si ya pasó su hora, para quien pregunta. */
-const tardeSql = (q: Quien) => (q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false");
 const QUIEN_L: Record<Quien["k"], Bi> = { negocio: { es: "El negocio", en: "The business" }, equipo: { es: "El equipo", en: "The team" }, cliente: { es: "El cliente", en: "The client" }, sistema: { es: "El plazo", en: "The deadline" } };
 const NUMERO = /^(?:M-)?\d{1,12}$/;
 const RECOGIDO_SQL = `exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null)`;
@@ -78,7 +75,7 @@ async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
             (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
             ${RECOGIDO_SQL} as recogido, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, o.kind = 'market_order' as merc, o.status_detail as detalle, o.business_id as bid,
             o.pay_mode = 'app' as "pagoApp", exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
-            ${tardeSql(q)} as tarde, ${MOTIVO_TARDE_SQL} as "motivoTarde",
+            ${q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false"} as tarde, ${MOTIVO_TARDE_SQL} as "motivoTarde",
             case when $5::text is not null then o.status = 'cancelled' and o.details ? $5::text else exists (select 1 from order_business_cancellations x where x.operation_id = o.id) end as cx
        from operations o join businesses b on b.id = o.business_id
       where o.number = $2 and o.kind in ('order', 'market_order') and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))
@@ -183,7 +180,7 @@ async function devolverComida(o: Op, q: Quien, motivo: string): Promise<DevCance
   if (k) return k;
   // P-2 · Un encargo con el cobro pendiente: si al soltar resulta que ya se había cobrado, se devuelve todo ahí mismo (el motor, con la llave ccx-<op>).
   if (o.encargo && y.st === "held") return (await import("./encargos")).devolverEncargo(o.id, idDe(q));
-  return devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId: idDe(q), motivo, idem: `pcx-${o.id}`, por: POR_DEV[q.k] });
+  return devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId: idDe(q), motivo, idem: `pcx-${o.id}`, por: esTarde(q) ? "policy" : POR[q.k] });
 }
 async function avisar(o: Op, numero: string, q: Quien, m: Bi, L: DevCancelar[]) {
   const A = await import("./avisos");
@@ -290,13 +287,15 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
       }
       const anota = (d: { paymentId: string; centavos: number; idem: string }) => (q.k === "equipo"
         ? anotarDevolucionPago(c, { ...d, por: "admin", actorId: q.id, motivo: nota, nadieMira: true })
-        : anotarDevolucionPago(c, { ...d, por: POR_DEV[q.k], actorId: idDe(q), motivo: nota, nadieMira: true }));
+        : esTarde(q) // S-89 · la del cliente y la del reloj son de la regla
+        ? anotarDevolucionPago(c, { ...d, por: "policy", actorId: idDe(q), motivo: nota, nadieMira: true })
+        : anotarDevolucionPago(c, { ...d, por: "business", actorId: q.id, motivo: nota, nadieMira: true }));
       sinAnotar = null;
       // El orden de candados del proyecto: primero los cobros (por id), después el pedido; y el estado, en otra consulta, con los dos tomados.
       await c.query(`select 1 from payments where operation_id = $1::bigint order by payments.id for update`, [o.id]);
       await c.query(`select 1 from operations o where o.id = $1::bigint for update of o`, [o.id]);
       const z = (await c.query<{ status: string; stage: string | null; detalle: string | null; recogido: boolean; disputa: boolean; drive: boolean; llevado: boolean; tarde: boolean }>(
-        `select ${tardeSql(q)} as tarde, o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado from operations o where o.id = $1::bigint`, [o.id])).rows[0];
+        `select o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, ${q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false"} as tarde from operations o where o.id = $1::bigint`, [o.id])).rows[0];
       const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, llevado: z.llevado, disputa: z.disputa, tarde: z.tarde }, q) ?? (z.drive ? DRIVE_VIVO : null) : { es: "Ese pedido no existe.", en: "That order does not exist." };
       if (p2) return p2;
       // M4 · «Tenía DoorDash»: el viaje vivo, o el que ESTE negocio ya canceló con el pedido (un reintento después de cancelar el viaje: ya no está vivo).
@@ -308,7 +307,7 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
         if (!ins.rowCount) return CANCELANDO;
       }
       await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $4, cancel_reason = $2,
-                       details = details || jsonb_build_object($5::text, jsonb_build_object('m', $2::text, 't', $3::text)), updated_at = now() where id = $1::bigint`, [o.id, mo.m, mo.t, POR[q.k], CX[q.k]]);
+                       details = details || jsonb_build_object($5::text, jsonb_build_object('m', $2::text, 't', $3::text)), updated_at = now() where id = $1::bigint`, [o.id, mo.m, mo.t, CIERRA[q.k], CX[q.k]]);
       if (o.merc) {
         await devolverInventarioMercado(c, o.id);
         for (const d of await porDevolverCancelado(c, o.id)) await anota(d); // la que no entre (otra en camino): dineroDelCancelado y el barrido, con la misma llave
@@ -324,7 +323,7 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
       }
       await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $4, $2, $3::jsonb)`,
-        [o.id, idDe(q), JSON.stringify(esTarde(q) ? (q.k === "cliente" ? { es: `Lo canceló el cliente: ${m.es}`, en: `Cancelled by the client: ${m.en}` } : { es: `Se canceló solo: ${m.es}`, en: `Cancelled automatically: ${m.en}` }) : q.k === "negocio" ? { es: `Cancelado por el negocio: ${m.es}`, en: `Cancelled by the business: ${m.en}` } : { es: `Cancelado por el equipo de To'Latino: ${m.es}`, en: `Cancelled by the To'Latino team: ${m.en}` }), q.k === "negocio" ? "member" : POR[q.k]]);
+        [o.id, idDe(q), JSON.stringify(esTarde(q) ? (q.k === "cliente" ? { es: `Lo canceló el cliente: ${m.es}`, en: `Cancelled by the client: ${m.en}` } : { es: `Se canceló solo: ${m.es}`, en: `Cancelled automatically: ${m.en}` }) : q.k === "negocio" ? { es: `Cancelado por el negocio: ${m.es}`, en: `Cancelled by the business: ${m.en}` } : { es: `Cancelado por el equipo de To'Latino: ${m.es}`, en: `Cancelled by the To'Latino team: ${m.en}` }), q.k === "negocio" ? "member" : CIERRA[q.k]]);
       const ref = o.merc ? numero : `#${numero}`;
       if (q.k === "equipo") await auditar(c as PoolClient, { actor: q.id, action: "pedido.cancelar_equipo", targetKind: "operation", targetId: o.id, city: o.ciudad, before: { pedido: ref, estado: z!.stage ?? "preparing" },
         after: { pedido: ref, estado: "cancelado", motivo: mo.m, texto: mo.t, repartidor: !!o.drv }, reason: mo.interno ?? m.es });

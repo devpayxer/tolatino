@@ -1,0 +1,67 @@
+// 24 dic (S-89; plan docs/diseno/plan/s89-pedido-que-no-queda-listo.md) · Guardián pedidoTarde (dinero y permisos: CE, nace con su «al revés»). Un pedido aceptado que pasa su hora, y el listo
+// que nadie recoge. Afirma:
+//   (a) Cuándo se cancela lo dice UN reloj (lib/pedido-tarde-comun.ts) y se mira otra vez con los cobros y el pedido tomados. No se cancela solo sin haber avisado antes, ni lo que espera a DoorDash.
+//   (b) Lo cancela solo quien lo pidió (la acción de su página, con su sesión) o el barrido; vuelve todo, por la función que ya cancelaba.
+//   (c) La otra hora sale de una lista del servidor, dos veces como mucho; solo la acepta quien pidió y solo la que vio.
+//   (d) «Nadie lo recogió» no mueve dinero, pide «Cobros», y no vale con alcohol, ayuda abierta, disputa ni cobro a medias. Ningún barrido lo devuelve por su cuenta.
+//   (e) El barrido corre, y la alerta del equipo existe. Los plazos salen de Configuración.
+// Al revés: pruebas/alreves/alrevesPedidoTarde.cjs. Contra la base: pruebas/e2e/c6-tarde-base.cjs.
+import { readdirSync, readFileSync } from "node:fs";
+export const NOMBRE = "pedidoTarde";
+
+export function pedidoTarde({ existsSync, falla, sinComent }) {
+  const G = NOMBRE, W = "apps/web", R = `${W}/lib/pedido-tarde-comun.ts`, T = `${W}/lib/pedido-tarde.ts`, C = `${W}/lib/pedido-cancelar.ts`, B = `${W}/lib/barrido.ts`, E = `${W}/lib/encargos.ts`, AC = `${W}/app/(app)/pedido/[num]/acciones.ts`, AP = `${W}/app/panel/acciones-pedidos.ts`,
+    M = "packages/db/migrations/0864_pedido_que_no_queda_listo.sql";
+  for (const f of [R, T, C, B, E, AC, AP, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del pedido que pasa su hora");
+  const no = (f, t) => falla(G, f, 0, t), r = sinComent(R), t = sinComent(T), c = sinComent(C);
+  const de = (s, n) => { const i = s.search(new RegExp(`\\bfunction ${n}\\(`)); if (i < 0) return ""; const j = s.slice(i + 1).search(/\n(?:export )?(?:async )?(?:function|const|type) /); return j < 0 ? s.slice(i) : s.slice(i, i + 1 + j); };
+  const val = (n) => new RegExp(`const ${n} = ([\\s\\S]*?);\\n(?:\\/\\*|export|const|\\n|$)`).exec(r)?.[1] ?? "";
+
+  // (a) · Un reloj, releído con los candados.
+  const solo = val("SE_CANCELA_SOLO_SQL"), cli = val("CLIENTE_CANCELA_SQL");
+  if (!/^`\(\$\{SIN_LISTO_SQL\} and not \$\{ESPERA_DOORDASH_SQL\} and not \$\{DRIVE_SOPORTE\} and \(/.test(solo) || !/td\.warned_at <= now\(\) - \$\{PLAZO_CANCELA_SQL\}/.test(solo)) no(R, "se cancela solo únicamente lo que no está listo, no espera a DoorDash y avisó antes al negocio con tiempo");
+  if (!/^`\(\$\{SIN_LISTO_SQL\} and /.test(cli) || !/when td\.accepted_at is not null then now\(\) >= greatest\(td\.new_at, \$\{PROMETIDA_SQL\}\) \+/.test(cli)) no(R, "el cliente cancela solo lo que no está listo, y si aceptó otra hora, cuando también pasa");
+  if (!/o\.status = 'confirmed'/.test(val("SIN_LISTO_SQL")) || !/not \$\{RECOGIDO\}/.test(val("SIN_LISTO_SQL"))) no(R, "lo recogido o lo que ya salió no es de este reloj");
+  if (!/greatest\(\$\{AVISO_CLIENTE_SQL\}/.test(val("PLAZO_CANCELA_SQL")) || !/^`greatest\(\$\{PLAZO_CANCELA_SQL\}/.test(val("PLAZO_SOLO_SQL"))) no(R, "los plazos no se cruzan aunque Configuración los deje cruzados");
+  if ((c.match(/\$\{q\.k === "cliente" \? CLIENTE_CANCELA_SQL : q\.k === "sistema" \? SE_CANCELA_SOLO_SQL : "false"\} as tarde/g) ?? []).length !== 2 || !/porQueNo\(\{ \.\.\.o,[^}]*tarde: z\.tarde \}, q\)/.test(c)) no(C, "cada quien con su reloj, y se mira otra vez con los cobros y el pedido tomados");
+  if (!/return o\.tarde \? null : \{/.test(c)) no(C, "sin pasar su hora no se cancela por aquí");
+
+  // (b) · Quién.
+  if (!/\(\$6::uuid is null or o\.user_id = \$6::uuid\)/.test(c) || !/q\.k === "cliente" \? q\.id : null, esTarde\(q\)\]/.test(c)) no(C, "el cliente cancela solo un pedido suyo");
+  const ver = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? ver(`${d}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${d}/${e.name}`] : []));
+  const SOLO = { cancelarTardeCliente: [C, AC, T], cancelarTardeSolo: [C, T], cerrarNoRecogido: [T, AP], pedidoOtraHora: [AP, `${W}/app/panel/PedidoTarde.tsx`], operation_delays: [T, R, `${W}/lib/panel-vivo.ts`] };
+  for (const f of ver(W)) {
+    const crudo = readFileSync(f, "utf8");
+    for (const [n, donde] of Object.entries(SOLO)) if (crudo.includes(n) && !donde.includes(f) && new RegExp(`\\b${n}\\b`).test(sinComent(f)) && !(n === "operation_delays" && f === `${W}/lib/pedidos.ts`)) no(f, `${n} solo se usa en ${donde.map((x) => x.split("/").pop()).join(" y ")}`);
+  }
+  const a = de(sinComent(AC), "pedidoTarde");
+  if (!/if \(!\(await mismoOrigen\(\)\)\)/.test(a) || !/cancelarTardeCliente\(u\.id, num\)/.test(a) || !/aceptarHora\(u\.id, num, visto\) : await T\.seguirEsperando\(u\.id, num\)/.test(a)) no(AC, "la persona es la de la sesión, y la página comprueba de dónde viene");
+
+  // (c) · La otra hora.
+  const p = de(t, "proponerHora"), k = de(t, "contestar");
+  if (!/for update of o/.test(p) || !/\$\{PROPONE_SQL\} as puede/.test(p) || !/horasQuePuede\(c, id, o\.enc\)\)\.find\(\(x\) => x\.min === min\)/.test(p)) no(T, "la otra hora es una de la lista del servidor, con el pedido tomado");
+  if (!/td\.times >= \$\{OTRA_HORA_VECES\} or td\.new_at > now\(\)/.test(val("PROPONE_SQL")) || !/not \$\{DRIVE_VIVO\}/.test(val("PROPONE_SQL"))) no(R, "se propone dos veces como mucho, una a la vez, y no con DoorDash ya pedido");
+  if (!/o\.user_id = \$1::uuid and o\.number = \$2/.test(k) || !/o\.user_id = \$2::uuid and \$\{SIN_LISTO_SQL\} and \$\{acepta \?/.test(k)) no(T, "contesta solo quien pidió y con el pedido todavía sin estar listo");
+  if (!/d\.new_at is not null and d\.accepted_at is null and \$\{pared\("d\.new_at"\)\} = \$3/.test(k) || !/contestar\(userId, numero, true, String\(visto \?\? ""\)\)/.test(de(t, "aceptarHora"))) no(T, "se acepta la hora que se vio en la pantalla, no otra");
+  if (!/entrar\(id, "ord"\)/.test(de(sinComent(AP), "pedidoOtraHora"))) no(AP, "propone quien atiende pedidos en ese negocio");
+
+  // (d) · Nadie lo recogió.
+  const n = de(t, "cerrarNoRecogido"), pn = de(sinComent(AP), "pedidoNoRecogido");
+  if (/anotarDevolucion|devolver|liberar|insert into refunds|update payments/i.test(n)) no(T, "«Nadie lo recogió» no mueve dinero");
+  if (!/from payments where operation_id = \$1::bigint order by payments\.id for update[\s\S]*from operations o where o\.id = \$1::bigint for update of o/.test(n)) no(T, "los cobros tomados por id y después el pedido");
+  if (!/now\(\) >= \$\{negocio \? NEGOCIO_CIERRA_SQL : SE_CIERRA_SQL\}, false\) as toca/.test(n) || !/^`\(\$\{RECORDADO_SQL\} \+ interval '1 hour'\)`/.test(val("NEGOCIO_CIERRA_SQL"))) no(T, "el negocio lo cierra una hora después de recordárselo al cliente, nunca antes");
+  if (!/x\.at > \$\{PROMETIDA_SQL\}/.test(de(t, "horasQuePuede"))) no(T, "la otra hora es siempre después de la prometida");
+  for (const x of ["if (!o.vivo) return", "if (!o.toca) return", "if (o.alcohol) return", "if (o.disputa) return", "if (o.ayuda) return", 'if (o.app && !["captured", "partially_refunded", "refunded"].includes(o.pago ?? "")) return'])
+    if (!n.includes(x)) no(T, "«Nadie lo recogió» no vale antes de tiempo, con alcohol, con ayuda abierta, con una disputa ni con el cobro a medias");
+  if (!/'pedido\.no_recogido'/.test(n)) no(T, "queda en la auditoría quién lo dijo");
+  if (!/entrar\(id, "ord"\)/.test(pn) || !/a\.kind !== "owner" && !a\.partes\.includes\("all"\) && !a\.partes\.includes\("pay"\)/.test(pn)) no(AP, "cerrar sin devolver pide el dueño, «todo el panel» o «Cobros»");
+  if (!/coalesce\(o\.cancel_reason, ''\) <> 'no_recogido'/.test(sinComent(E))) no(E, "el barrido de los encargos no devuelve lo que nadie recogió");
+
+  // (e) · Corre, avisa y se configura.
+  if (!/barrerPedidosTarde\(\)/.test(sinComent(B))) no(B, "el barrido de los pedidos que pasan su hora tiene que correr");
+  if ((t.match(/alertar\("listo_stuck"/g) ?? []).length !== 2 || !/cerrarAlertaSola\("listo_stuck"/.test(t)) no(T, "el equipo se entera, y la alerta se cierra sola");
+  const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
+  for (const x of ["pedido_tarde_cancela_min", "pedido_tarde_equipo_min", "pedido_tarde_auto_min", "encargo_tarde_min", "encargo_tarde_equipo_min", "encargo_tarde_auto_h", "sinrecoger_aviso_min", "sinrecoger_cierra_h"])
+    if (!m.includes(`'${x}'`) || !r.includes(`"${x}"`)) no(M, `el plazo ${x} sale de Configuración`);
+  if (!/times[^\n]*check \(times between 0 and 2\)/.test(m)) no(M, "la base no guarda una tercera hora");
+}

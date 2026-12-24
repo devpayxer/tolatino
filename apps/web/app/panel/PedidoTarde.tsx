@@ -1,3 +1,4 @@
+"use client";
 /* S-89 · Un pedido aceptado que pasó su hora, en el panel del negocio: qué ve el cliente, «Proponer otra hora» (solo las horas que da el servidor) y, si está listo y nadie viene,
    «Nadie lo recogió». Como el tablero de DoorDash (ajustar el tiempo por pasos) y Uber Eats (avisar del retraso). Decide lib/pedido-tarde.ts. */
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
