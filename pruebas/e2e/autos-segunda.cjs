@@ -46,7 +46,7 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
     ok(/^used used,closed false true$/.test(est(viva)), 'con la cita en pie no se reabre · ' + est(viva));
     await p.getByText(/\$220/).first().waitFor({ timeout: 30000 }); ok(true, 'la pantalla enseña el precio que sigue valiendo');
     // (4) Cancelar pregunta antes.
-    await p.getByRole('button', { name: /Cancelar la solicitud|Cancelar solicitud/ }).first().click();
+    await p.getByRole('button', { name: /Ya no las? necesito/ }).first().click();
     const c = p.locator('[data-pieza="cancelar-solicitud"]'); await c.waitFor(); ok(est(fallo).startsWith('answered'), 'cancelar pregunta antes: todavía sigue abierta');
     await p.screenshot({ path: SAL + 'aut-cancelar-m.png' });
     await c.getByRole('button', { name: 'No, dejarla abierta' }).click(); await c.waitFor({ state: 'detached' }); ok(est(fallo).startsWith('answered'), '«No, dejarla abierta» no la cancela');
