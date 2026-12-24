@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { solicitudVista } from "@/lib/solicitudes";
 import { Solicitud } from "./Solicitud";
 import { SolicitudAuto } from "./SolicitudAuto";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu pre-estimado · To'Latino" };
+export const generateMetadata = titulo("Tu pre-estimado · To'Latino", "Your pre-estimate · To'Latino");
 
 /* Estado de un pre-estimado, un presupuesto o una emergencia (P-, Q-, E-). Solo lo ve quien lo pidió. */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

@@ -34,17 +34,16 @@ const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimie
 export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
-  const v = useSalud(sa, es)!;
   const s = sa.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), tele = s.k === "tele";
   const principal = sa.segs.find((x) => x.principal)?.id ?? sa.segs[0]?.id ?? null;
   const [segSel, setSegSel] = useState<string | null>(seg0 ?? principal);
+  // Lo elegido no se vuelve a calcular: solo lo cambia la persona (aquí o en la hoja «Tu seguro»; el nuevo queda elegido).
+  const v = useSalud(sa, es, setSegSel)!;
   const [para, setPara] = useState<string>(""), [why, setWhy] = useState<string | null>(null), [nota, setNota] = useState("");
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
   const [interp, setInterp] = useState(false), [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
-  // Al volver de «Tu seguro» con uno nuevo, queda elegido.
-  useEffect(() => { if (v.seg && v.seg.cuenta) setSegSel(v.seg.id); }, [v.seg]);
 
   const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan } : null; })();
   const cp = compat(sa.clinica, segRef, sa.cat, es), P = precioSalud(s, sa.clinica, segRef, es);
@@ -89,7 +88,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
           {sa.segs.map((x) => radio(segSel === x.id, nombreSeguro(x, sa.cat, es), [x.last4 ? `••• ${x.last4}` : "", PARA.find((z) => z[0] === x.para)?.[es ? 1 : 2] ?? ""].filter(Boolean).join(" · ").toUpperCase(), E2("EN TU CUENTA", "IN YOUR ACCOUNT"), () => setSegSel(x.id), x.id))}
           {radio(segSel === "none", E2("No tengo seguro", "No insurance"), sa.h.sin && s.gratis ? E2("GRATIS", "FREE") : sa.h.sin ? E2(`CONSULTA SIN SEGURO ${`${usd(sa.h.cash)}`}`, `UNINSURED VISIT ${usd(sa.h.cash)}`) : "", "", () => setSegSel("none"), "none")}
         </div>
-        <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => v.setSegHoja(true)}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
+        <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => { if (segSel && segSel !== "none") v.elegir(segSel); v.setSegHoja(true); }}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
           : <Button variant="secondary" size="md" icon="users" onClick={entrar}>{E2("Entra para usar tu seguro", "Sign in to use your insurance")}</Button>}</div>
         {cp && <div className="mt-2.5 flex items-start gap-[7px] text-[12px] font-bold leading-[1.45]" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><span className="grid flex-none pt-px"><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" /></span>{cp.t}{!cp.ok && E2(". Puedes pedir la cita igual y pagar el precio sin seguro.", ". You can still request and pay the uninsured price.")}</div>}
       </div>

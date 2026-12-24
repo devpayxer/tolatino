@@ -2404,6 +2404,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Seguridad · S-25** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). Sale de la revisión de «la zona se avisa al elegir» (20 dic); menor.
 - [ ] **→ 9b** · **Seguridad · S-26** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [ ] **→ 9b** · **Seguridad · S-29** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-40** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-41** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [ ] **→ 9b** · El flujo «Estado del sandbox» sale verde aunque el despliegue deje avisos: que salga rojo si hay avisos (cambio del CI, va solo, con `deploy.sh`: el aviso publica solo que lo hay y el código del error, nunca el texto; el registro es público). Lo vio la sesión organizadora el 22 dic: el contenido de muestra llevaba tres días sin cargar y nadie lo notó.
 - [ ] **→ 9b** · Auto y Hogar: «Diagnóstico gratis · si no, $X» (`svc_attrs.alt`) y «visita gratis con el arreglo»: comprobar que la app cobre ese precio si el cliente no aprueba nada; si no, quitar la promesa (mandato H-1a).
 - [ ] **→ 9b** · Citas de Auto y Hogar: si el cliente no aprueba nada (o aprueba menos que el depósito), el depósito se queda con el negocio, y desde el 22 dic el total lo dice. Decidir con el fundador si debe devolverse lo que sobra (mandato H-1a).
@@ -2492,3 +2494,9 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Plazo del negocio, segunda subida: pre-estimados, presupuestos, preguntas por una pieza y evento privado (`solicitudes.ts`, `evento-privado.ts`): 24 o 48 horas y al menos 4 con el local abierto; con varios negocios, el plazo más largo de los elegidos (regla 11). Con ellos, las cifras públicas del tiempo de respuesta (`panel-actividad.ts`, `svc_resp_ciudad_rehacer`).
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · Plazo del negocio en Comida programada y Mercado con el local cerrado (`pedir.ts`, `mercado.ts`): vencen a los 10 minutos de reloj. Lo lleva Productos con `plazo_negocio`; al arreglarlo, sus dos líneas salen de `POR_RELOJ`.
 - [ ] **→ 9b** · «Booking es una solicitud» en español (23 dic): sigue en las fichas de Belleza, Doctores y Profesionales (`Servicios.tsx`, `Salud.tsx`, `Pro.tsx`); en Hogar, Auto y la vista previa del panel ya dice «Es una solicitud».
+- [ ] **→ 9b** · **BLOQUEA ENCENDER Iglesias y Noche** (23 dic): el Super Admin ve el programa por noche, las fechas especiales y el enlace de transmisión, pero no puede ocultar uno suelto; falta esa acción (cierres Ig-8 y No-9).
+- [ ] **→ 9b** · **Mi casa (H-7)** (23 dic): no guarda fotos ni recibos.
+- [ ] **→ 9b** · **Mi casa y Mis vehículos** (23 dic): el texto de un recordatorio escrito por la persona se ve en el registro de Notificaciones del Super Admin.
+- [ ] **→ 9b** · **Fusionar cuentas** (23 dic): `lib/datos/fusionar.ts` no mueve las direcciones que chocan con el índice parcial (ya pasaba antes).
+- [ ] **→ 9b** · **Recordatorios del carro** (23 dic): el barrido marca como avisado aunque el aviso falle; en la casa ya está arreglado.
+- [ ] **→ 9b** · **Buscador** (23 dic): el de Recomendar aún encuentra por la calle, y «snap» suelto siempre filtra por EBT.

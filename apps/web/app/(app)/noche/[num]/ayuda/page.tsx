@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cabezaAyudaReserva } from "@/lib/ayuda-compra";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "../../../cita/[num]/ayuda/AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con la noche · To'Latino" };
+export const generateMetadata = titulo("Ayuda con la noche · To'Latino", "Night help · To'Latino");
 
 /* APP-NEG-NOCHE-AYUDA → -ESTADO (4nd): el mismo motor y la misma pantalla que la ayuda con la cita (help_requests, el local responde en
    24 h, To'Latino revisa en 48 h mirando lo que el local publicó esa noche), con los motivos de Noche. Solo quien reservó. */

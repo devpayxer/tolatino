@@ -1,13 +1,13 @@
 # Cancelar y devoluciones de boletos · Cancelling and ticket refunds
 
 _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden** › **Cancelar mis boletos**), **Mi cuenta › Boletos** y el recibo de la
-orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: eventos._
+orden. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Cancelar mis boletos**: eliges cuáles (uno, varios o todos) y la hoja dice **cuánto te devolvemos** por cada uno: **lo que pagaste menos el
   cargo de servicio** (el 5 % + $1 de ese boleto; en una mesa, el de la mesa). Si cancelas **todo** lo de la orden, también vuelven los extras
   (menos su 5 %). **Cancelar y devolver $X** lo hace al momento.
-- **Hasta 24 h antes** del evento (`bol_cancelar_h`, Configuración › Eventos). Después **ya solo se transfiere** (hasta 2 h antes).
+- **Hasta 24 h antes** del evento (es el plazo de hoy; To'Latino lo puede cambiar). Después **ya solo se transfiere** (hasta 2 h antes).
 - El dinero vuelve **a tu tarjeta en 3–5 días hábiles**. Los boletos cancelados **dejan de entrar** y su lugar vuelve a la venta (o a la
   lista de espera, en orden).
 - **El precio que ves es el que pagas: cargos incluidos.** Si **el organizador cancela** el evento, te devolvemos **todo**.
@@ -34,13 +34,17 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
 - **¿Cuándo veo el dinero?** En 3–5 días hábiles, según tu banco.
 - **¿Puedo cancelar solo uno de mis boletos?** Sí: desmarca los que te quedas.
 
+## Ajustes del equipo
+<!-- solo-equipo -->
+El plazo para cancelar es `bol_cancelar_h` (Configuración › Eventos).
+
 ## English
 
 ### What it does
 - **Cancel my tickets**: you pick which ones (one, several or all) and the sheet shows **how much we refund** for each: **what you paid minus the
   service fee** (the 5 % + $1 of that ticket; for a table, the table's). If you cancel **everything** in the order, the extras are refunded too
   (minus their 5 %). **Cancel and refund $X** does it right away.
-- **Up to 24 hours before** the event (`bol_cancelar_h`, Configuration › Events). After that **you can only transfer** (up to 2 hours before).
+- **Up to 24 hours before** the event (today's limit; To'Latino can change it). After that **you can only transfer** (up to 2 hours before).
 - The money goes back **to your card in 3–5 business days**. Cancelled tickets **stop working** and their spot goes back on sale (or to the
   waitlist, in order).
 - **The price you see is the price you pay: fees included.** If **the organizer cancels** the event, we refund you **everything**.
@@ -66,3 +70,7 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
   cancelled or changes date and you cannot go, everything is refunded.
 - **When do I see the money?** In 3–5 business days, depending on your bank.
 - **Can I cancel just one of my tickets?** Yes: uncheck the ones you are keeping.
+
+### Team settings
+<!-- solo-equipo -->
+The deadline to cancel is `bol_cancelar_h` (Configuration › Events).

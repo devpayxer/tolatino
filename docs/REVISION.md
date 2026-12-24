@@ -7,6 +7,24 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Herramienta de subir y dibujos de Noche
+- Herramienta de subir: mira lo servido en la dirección de salud del sandbox; antes esperaba sin reconocerlo nunca. Dirigida 51463727330 en verde, con una inestable: seg9w12j3.
+- Noche: sus seis familias ya tienen dibujo, de los que trae el paquete (la prueba cat-familias-icono lo cazó al juntar).
+
+## 23 dic · TIE-0, piezas 1 y 2 (carril Tiendas; apagada; sin servir todavía)
+Lo agotado no se aparta ni se encarga; lo que solo se compra en la tienda se ve con su precio; días de cambio y fotos a la vista. El equipo devuelve por monto un apartado; no un plan de pagos ni un cobro con disputa del banco sin ganar. Un encargo devuelto entero deja de decirse pagado. Pendiente: «otra talla» no mira «Agotado», Guardados muestra lo agotado como disponible y la pantalla de apartar no avisa hasta enviar.
+
+## 23 dic · Productos A-2: el panel en vivo y Comida encendida en el sandbox (decisión EF; SERVIDA)
+A-2 servida el 23 dic (73d51a160, dirigida 51439051753 en verde, 0 inestables, 494 migraciones): el panel se entera solo de lo que entra (interruptor panel.en_vivo) y Comida y Bebidas se enciende en el sandbox. Pendiente de mirar: 82 sugerencias por ciudad sin clase de impuesto no se venden hasta que el dueño la elija; ninguno de los 261 platos existentes cambia; el sonido solo se probó en Chromium.
+
+## 23 dic · BUS-1/2/3, AYU-1, ING-4 y POR-3 (carril Arreglos; sin servir todavía)
+«vacantes» enseña las 3 vacantes sin decir que no encontró nada; «ebt», «snap» y «cupones de alimentos» traen los 16 que lo aceptan; «church» trae iglesias (20) y no lo de Church St (antes 86). La calle se mira solo si nada más encaja.
+Una palabra larguísima ya no ensancha la página de Buscar en el teléfono; tampoco la barra de lo que entendimos.
+Quedan en español: el título de Borrar mi cuenta (va con CTA-2) y las descripciones de /ayuda, /eventos y el inicio.
+
+## 23 dic · CAT-1: elegir un servicio en computadora (carril Servicios; sin servir todavía)
+Ficha de una barbería, en computadora: toca cualquier servicio de la lista; queda elegido en la tarjeta de la derecha con su precio. Antes solo se podían reservar los de la tarjeta.
+
 ## 23 dic · Para todo el país, subida A: la hora de cada ciudad (carril PAÍS; sin servir todavía)
 En las cinco ciudades nada cambia: el texto nuevo y el de antes se compararon en 400 instantes de un año, en los dos idiomas. **Comparado:** Square (el día de un negocio es el de su local) y DoorDash (los archivos dicen la zona del local).
 **Elegido mientras tanto (se puede cambiar):** la hora de una cosa es la de su ciudad, y la de tu cuenta, la de la tuya. Un cliente de otra zona lee la hora del lugar, porque la cita es allá.
@@ -17,7 +35,7 @@ Plan: `docs/diseno/plan/belleza-completa.md`. No toca citas, dinero ni planes. Q
 1. **Buscar «me quiero tapar las canas»:** salen salones que hacen tinte (antes, un techador). También «rayitos», «crespo», «alaciado».
 2. **Super Admin › un negocio de Belleza › Equipo:** «Cómo trabaja» dice si rentan silla, a comisión o empleados, su regla de citas y la de cada silla.
 3. **Super Admin › Catálogo › Tatuajes:** la edad mínima (18) a la vista.
-4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados: falta invitar a cada persona con su cuenta (B-1).
+4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados y su panel (Servicios) le dice por qué: falta invitar a cada persona con su cuenta (B-1).
 5. **Panel:** los textos valen para cualquier oficio, y dicen que la renta y el porcentaje se pagan por fuera. En el sandbox, 28 negocios de ejemplo tendrán servicios.
 6. **Panel › Servicios, uno que dice «PON EL PRECIO»:** al escribir el precio y guardar, queda a la vista solo (antes seguía «Oculto» sin decirlo; vale también para Profesionales y las demás).
 

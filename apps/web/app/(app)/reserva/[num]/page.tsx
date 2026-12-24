@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
@@ -9,9 +8,10 @@ import { ubicacion } from "@/lib/ubicacion";
 import { Estado } from "./Estado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaReserva } from "@/lib/puede-cancelar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu reservación · To'Latino" };
+export const generateMetadata = titulo("Tu reservación · To'Latino", "Your reservation · To'Latino");
 
 /* APP-NEG-RESERVA-ESTADO (prototipo rsvStVals): la reservación de la persona. Solo la ve quien la hizo. Si no se pudo,
    las horas con mesa de ese día para elegir otra; 9t: «Otros restaurantes con mesa» de su ciudad a esa hora y «Avísame si se libera a esa hora»

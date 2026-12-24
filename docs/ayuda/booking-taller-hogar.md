@@ -1,7 +1,7 @@
 # Pedir cita en un taller o un servicio del hogar · Booking for auto shops and home services
 
 _Pantallas: la ficha › **Servicios** (hoja del servicio, **Tu vehículo**, **Tu casa**) y el Booking (`/n/{negocio}/visita`: APP-NEG-AUTO-BOOKING y
-APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
+APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Tu vehículo (Auto):** marca, modelo, año, millaje y tipo (carro, SUV o pickup, van, moto, camión o diésel). Se guarda
@@ -25,7 +25,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
   (**Uno menos** y **Uno más**). Parte de 4 en llantas y sensores y de 1 en ejes; el tope es 6 llantas, 6 sensores o 3 ejes. Debajo ves la cuenta, por
   ejemplo «4 × $25 = $100». El total es (precio + opciones) × cantidad; los extras se suman una sola vez. El depósito, si lo hay, se calcula sobre ese
   total. Si la visita es de garantía (sin cargo), es una sola unidad y no sale el selector. La cantidad queda en la cita: en **Revisa y envía**
-  («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en las Transacciones del Super Admin.
+  («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en los registros de To'Latino.
 - **¿Cuánto mide? (Hogar, por medida):** si el servicio se cobra por pie², por cuarto o por salida de aire, escribes la medida y ves la cuenta. Si el negocio tiene un mínimo y tu
   medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
 - **¿Cuántas horas? (Hogar, por hora):** eliges las horas con **Uno menos** y **Uno más**, desde el mínimo del negocio hasta 10. Ves la cuenta y tu visita aparta ese tiempo.
@@ -62,6 +62,10 @@ después de que termina.
 **¿Puedo tener varios carros o casas?** Sí, hasta 10; eliges cuál usar en la hoja.
 **¿Cuántas llantas puedo pedir?** Hasta 6 (sensores, hasta 6; ejes, hasta 3).
 
+## Ajustes del equipo
+<!-- solo-equipo -->
+La cantidad también sale en las Transacciones del Super Admin.
+
 ## English
 
 ### What it does
@@ -86,7 +90,7 @@ después de que termina.
   and **One more**). It starts at 4 for tires and sensors and at 1 for axles; the limit is 6 tires, 6 sensors or 3 axles. Below it you see the math, for
   example «4 × $25 = $100». The total is (price + options) × quantity; extras are added once. The deposit, if there is one, is worked out on that total.
   If the visit is a warranty visit (no charge), it is a single unit and the selector does not show. The quantity stays on the appointment: in **Review and
-  send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in the Super Admin Transactions.
+  send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in To'Latino's records.
 - **How big is it? (Home, by size):** if the service is charged per square foot, per room or per air vent, you type the size and see the math. If the business has a minimum and your size
   comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
 - **How many hours? (Home, by the hour):** you choose the hours with **One less** and **One more**, from the business's minimum up to 10. You see the math and your visit holds that time.
@@ -122,3 +126,7 @@ ends or is canceled, it no longer sees it.
 from the appointment about 30 days after it ends.
 **Can I have several cars or homes?** Yes, up to 10; you choose which one to use on the sheet.
 **How many tires can I ask for?** Up to 6 (sensors, up to 6; axles, up to 3).
+
+### Team settings
+<!-- solo-equipo -->
+The quantity also shows in the Super Admin Transactions.
