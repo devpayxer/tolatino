@@ -108,7 +108,7 @@ Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './cita-por-asignar': ca
   './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K }));
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas,
   './rentas': RE, './estimados': ES }));
-Object.assign(SU, cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos,
+Object.assign(SU, cargar('apps/web/lib/suscripcion.ts', { './video-archivo': { conciliarPronto: () => undefined }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos,
   './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas, './consulta-pasarela': K }));
 Object.assign(RV, cargar('apps/web/lib/revision-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './dinero-alertas': alertas, './admin': { auditar: auditarStaff },
   './consulta-pasarela': K, './suscripcion': SU, './evt-liquidacion': LQ, './renovar-retencion': RR }));
