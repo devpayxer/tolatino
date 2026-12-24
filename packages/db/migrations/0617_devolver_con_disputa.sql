@@ -2,8 +2,9 @@
 --   · cobro_en_disputa: hay una abierta (también la que llegó sin su cobro, por la operación o el intento). cobro_al_banco: lo que el banco ya le devolvió a quien pagó (perdida o aceptada).
 --   · cobro_queda y cobro_tope_equipo descuentan lo del banco. cita_sobra no: quien la manda ya lo descuenta (lib/deposito-sobra.ts), y así se cuenta una vez.
 --   · refunds_tope: con el cobro tomado, la base no deja anotar una devolución con la disputa abierta, ni más de lo que queda después del banco. La app lo dice antes, con palabras (lib/cobros.ts).
+--   · tramo_* y leg_charge_refunds_disputa: lo mismo para el cobro de un envío o un viaje (leg_charges).
 -- compatible: la app anterior sigue igual; lo que ya no se puede anotar recibe el error de la base, como hasta hoy con un importe de más.
--- Vuelta atrás: volver a crear cobro_queda, cobro_tope_equipo y cita_sobra como en la 0612 y refunds_tope como estaba; las dos nuevas pueden quedarse.
+-- Vuelta atrás: volver a crear cobro_queda, cobro_tope_equipo y cita_sobra como en la 0612 y refunds_tope como estaba; quitar el disparador leg_charge_refunds_disputa; las funciones nuevas pueden quedarse.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -51,7 +52,31 @@ begin
   return new;
 end $$;
 
-revoke execute on function cobro_en_disputa(bigint), cobro_al_banco(bigint) from public;
-grant execute on function cobro_en_disputa(bigint), cobro_al_banco(bigint) to tolatino_app;
+-- El cobro de un envío o un viaje (leg_charges), con las mismas tres reglas.
+create or replace function tramo_en_disputa(p_cobro bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from disputes d where d.leg_charge_id = c.id and d.status in ('needs_response', 'under_review'))
+      or exists (select 1 from disputes d where d.leg_charge_id is null and d.payment_id is null and d.payment_intent = c.pi and d.status in ('needs_response', 'under_review'))
+    from leg_charges c where c.id = p_cobro
+$$;
+create or replace function tramo_al_banco(p_cobro bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
+  select least(c.amount_cents, coalesce((select sum(d.amount_cents) from disputes d where d.leg_charge_id = c.id and d.status in ('lost', 'accepted')), 0))::integer from leg_charges c where c.id = p_cobro
+$$;
+create or replace function tramo_queda(p_cobro bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
+  select greatest(0, c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0) - tramo_al_banco(c.id))::integer
+    from leg_charges c where c.id = p_cobro
+$$;
+-- Después de leg_charge_refunds_antes (por el nombre), que ya tomó el cobro.
+create or replace function leg_charge_refunds_disputa() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tramo_en_disputa(new.charge_id) then raise exception 'devolucion_en_disputa: el banco tiene una disputa de este cobro'; end if;
+  if tramo_al_banco(new.charge_id) > 0 and new.amount_cents > tramo_queda(new.charge_id) then raise exception 'devolucion_del_banco: pasa de lo que queda después de lo que ya devolvió el banco'; end if;
+  return new;
+end $$;
+drop trigger if exists leg_charge_refunds_disputa on leg_charge_refunds;
+create trigger leg_charge_refunds_disputa before insert on leg_charge_refunds for each row execute function leg_charge_refunds_disputa();
+
+revoke execute on function cobro_en_disputa(bigint), cobro_al_banco(bigint), cobro_queda(bigint), cobro_tope_equipo(bigint), cita_sobra(bigint, integer), refunds_tope(),
+  tramo_en_disputa(bigint), tramo_al_banco(bigint), tramo_queda(bigint), leg_charge_refunds_disputa() from public;
+grant execute on function cobro_en_disputa(bigint), cobro_al_banco(bigint), cobro_queda(bigint), cobro_tope_equipo(bigint), tramo_en_disputa(bigint), tramo_al_banco(bigint), tramo_queda(bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

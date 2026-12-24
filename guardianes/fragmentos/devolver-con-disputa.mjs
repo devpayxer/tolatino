@@ -4,14 +4,15 @@
 //   (3) boletos, que anota las suyas, igual;
 //   (4) lo automático queda como deuda o llega al equipo, nunca en silencio;
 //   (5) quien ofrece devolver (Soporte, Colas, el panel, la Ayuda, la cita) lo sabe antes;
-//   (6) una vía nueva que anote devoluciones se agrega aquí a propósito.
+//   (6) los envíos y los viajes (leg_charges), con las mismas reglas en la base y en la app;
+//   (7) una vía nueva que anote devoluciones se agrega aquí a propósito.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesDevolverConDisputa.cjs. Lo que pasa de verdad: pruebas/e2e/devolver-con-disputa.cjs.
 const G = "devolverConDisputa";
 export const NOMBRE = G;
 const L = "apps/web/lib/", A = "apps/web/app/", M = "packages/db/migrations/0617_devolver_con_disputa.sql", C = L + "cobros.ts", B = L + "boletos-despues.ts";
 const ANOTAN = new Set([C, B]);
 export function devolverConDisputa({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  const usa = { cobros: C, bol: B, cita: L + "ayuda-cita.ts", sop: L + "soporte-equipo.ts", col: L + "admin-colas.ts", alc: L + "alcohol-entrega.ts", drv: L + "drive-dinero.ts", mer: L + "mercado.ts", sola: L + "devolucion-sola.ts", cit: L + "citas.ts",
+  const usa = { cobros: C, bol: B, cita: L + "ayuda-cita.ts", sop: L + "soporte-equipo.ts", col: L + "admin-colas.ts", alc: L + "alcohol-entrega.ts", drv: L + "drive-dinero.ts", mer: L + "mercado.ts", rep: L + "repartidor-dinero.ts", enc: L + "encargos.ts", noe: L + "encargo-no-entregado.ts", pla: L + "planes.ts", sola: L + "devolucion-sola.ts", cit: L + "citas.ts",
     acc: A + "admin/acciones-colas.ts", tx: A + "admin/acciones-tx.ts", uiS: A + "admin/SoporteAdmin.tsx", uiC: A + "admin/Colas.tsx", uiP: A + "panel/Citas.tsx", uiO: A + "panel/Pedidos.tsx", uiE: A + "(app)/cita/[num]/Estado.tsx", uiA: A + "(app)/cita/[num]/ayuda/AyudaCita.tsx" };
   for (const f of [M, ...Object.values(usa)]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la regla de las disputas");
   const t = Object.fromEntries(Object.entries(usa).map(([k, f]) => [k, sinComent(f)])), mal = (k, m) => falla(G, usa[k] ?? k, 0, m);
@@ -30,17 +31,21 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   // (2)
   if (!orden(fn("cobros", "anotarDevolucionPago"), "for update`", "await quedaDe(c, p0.id)", "if (q0.disputa) return { ok: false", "if (q0.banco > 0 && p.amount - p.refunded <= 0) return { ok: false", "insert into refunds")) mal("cobros", "la puerta común mira la disputa con el cobro tomado y antes de anotar");
   if (!/refunded: q0\.devuelto \+ q0\.banco \}/.test(fn("cobros", "anotarDevolucionPago"))) mal("cobros", "la puerta común descuenta lo que ya devolvió el banco");
-  if (!/DEL_BANCO_AHORA = `cobro_en_disputa\(refunds\.payment_id\) or \(cobro_al_banco\(refunds\.payment_id\) > 0/.test(t.cobros) || !/sent_at is not null or not \(\$\{DEL_BANCO_AHORA\}\)/.test(t.cobros)) mal("cobros", "la que nunca se mandó no sale si el banco abrió una disputa");
+  if (!orden(fn("cobros", "ejecutarDevolucionPago"), "sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0", '"charge_disputed"', "update refunds set gateway_ref", "pasarela.devolver(")) mal("cobros", "la que nunca se mandó no sale si el banco abrió una disputa");
   for (const n of ["devolverOperacion", "anotarDevolucionOperacion"]) if (!/not cobro_en_disputa\(p\.id\) then/.test(fn("cobros", n)) || !/disputa: true \}/.test(fn("cobros", n))) mal("cobros", `${n}: un cobro en disputa no ofrece nada, y lo dice`);
   // (3)
   if (!orden(fn("bol", "anotarDevolucion"), "for update`", "await quedaDe(", "if (q.disputa) throw", "if (q.banco > 0 && x.k.total > q.queda) throw", "insert into refunds")) mal("bol", "boletos: con el cobro tomado y antes de anotar");
-  if (!orden(fn("bol", "ejecutarDevolucion"), "r.sent_at is null and (cobro_en_disputa(r.payment_id)", "return false", "update refunds set gateway_ref")) mal("bol", "boletos: la que nunca se mandó no sale con una disputa");
+  if (!orden(fn("bol", "ejecutarDevolucion"), "r.sent_at is null and (cobro_en_disputa(r.payment_id)", '"charge_disputed")', "update refunds set gateway_ref")) mal("bol", "boletos: la que nunca se mandó no sale con una disputa");
   // (4)
   const cx = fn("cobros", "devolverAlCancelar");
   if (!/if \(q\.disputa\) \{[\s\S]{0,220}?await deber\(\);\s*return \{ e: "disputada"/.test(cx) || !/if \(!f && r\.disputa\) \{ await deber\(\);/.test(cx)) mal("cobros", "cancelar con una disputa deja la deuda, que espera al banco");
   if (!/\|\| p\.disp\b|p\.disp \|\|/.test(t.sola)) mal("sola", "la deuda espera mientras la disputa sigue abierta");
   if (!/"disputa" in d && d\.disputa\) \{[\s\S]{0,400}?seDebe\(/.test(t.alc)) mal("alc", "alcohol: con una disputa queda la deuda, no un error cada minuto");
   if (!/"disputa" in d1 && d1\.disputa\) await [^\n]*alertar\("refund_stuck"/.test(t.drv)) mal("drv", "el cierre de DoorDash avisa al equipo si la disputa lo frena");
+  if (!/const toca = b\.banco > 0 \? Math\.min\(r\.refund, b\.cabe\) : r\.refund;/.test(t.drv) || /centavos: r\.refund/.test(t.drv)) mal("drv", "el cierre de DoorDash devuelve solo lo que no devolvió el banco");
+  if (!/cobro_en_disputa\(\$1::bigint\) as disputa from refunds r/.test(t.mer) || !/cobro_queda\(p\.id\) > 0 and not cobro_en_disputa\(p\.id\)/.test(t.mer) || !/not cobro_en_disputa\(p\.id\) and cobro_queda\(p\.id\) > 0/.test(t.enc) || !/not cobro_en_disputa\(p\.id\) and cobro_queda\(p\.id\) > 0/.test(t.noe)) mal("mer", "un pedido cancelado con una disputa perdida en parte devuelve el resto");
+  if (!/revisar: r\.duda \|\| r\.disputa/.test(t.pla) || !/where cobro_queda\(p\.id\) > 0`/.test(t.pla)) mal("pla", "la visita sin dar de un plan con disputa le llega al equipo");
+  if (!/b\.disputa \|\| \(b\.banco > 0 && b\.queda <= 0\)/.test(t.alc)) mal("alc", "el aviso del alcohol no promete lo que el banco tiene en disputa");
   if (!/else if \(p\.disputa\) suma\("disputada"/.test(t.mer)) mal("mer", "Mercados dice que espera al banco, no que se cobró");
   // (5)
   if (!/case when cobro_en_disputa\(id\) then amount_cents else amount_cents - cobro_queda\(id\) end/.test(t.cita) || (t.cita.match(/bancoDice\(p\) === "disputa"/g) ?? []).length < 2) mal("cita", "la Ayuda no ofrece ni acepta devolver un cobro en disputa");
@@ -51,5 +56,13 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   if (!/a\.banco \? \(a\.banco === "disputa"/.test(t.uiP) || !/puedeDev = enCobro && !pg!\.disputa && pgMax > 0/.test(t.uiO)) mal("uiP", "el panel del negocio no ofrece devolver un cobro en disputa");
   if (!/abierta: r\.disputa, devolvio: r\.del_banco/.test(t.cit) || !/pendT, bancoT\]/.test(t.uiE) || !/v\.banco \? \["rev"/.test(t.uiA)) mal("uiE", "la persona lee que su banco lo está resolviendo o que ya se lo devolvió");
   // (6)
+  pide("tramo_en_disputa", "abierta es needs_response o under_review, también la que llegó sin su cobro", /d\.leg_charge_id = c\.id and d\.status in \('needs_response', 'under_review'\)/, /d\.leg_charge_id is null and d\.payment_id is null and d\.payment_intent = c\.pi and d\.status in \('needs_response', 'under_review'\)/);
+  pide("tramo_queda", "lo que queda de un envío no cuenta lo que ya devolvió el banco", /- tramo_al_banco\(c\.id\)\)/);
+  pide("tramo_al_banco", "lo que ya devolvió el banco es lo perdido y lo aceptado", /d\.leg_charge_id = c\.id and d\.status in \('lost', 'accepted'\)/);
+  pide("leg_charge_refunds_disputa", "la base no deja anotar la de un envío en disputa, ni lo que ya devolvió el banco", /if tramo_en_disputa\(new\.charge_id\) then raise exception/, /new\.amount_cents > tramo_queda\(new\.charge_id\) then raise exception/);
+  if (!mig.some((f) => /create trigger leg_charge_refunds_disputa before insert on leg_charge_refunds/.test(sqlDe(f)))) falla(G, M, 0, "falta el disparador de los envíos");
+  if (!orden(fn("rep", "intencionDevolucionTramo"), "from leg_charges where id = $1::bigint for update", "tramo_en_disputa(c.id) as disputa", "if (t?.disputa) return { ok: false", "t.resto = Math.max(0, t.resto - t.banco)", "insert into leg_charge_refunds")) mal("rep", "envíos: la disputa se mira con el cobro tomado y antes de anotar");
+  if (!orden(fn("rep", "ejecutarDevolucionTramo"), "r.sent_at is null and (tramo_en_disputa(c.id)", '"charge_disputed")', "pasarela.devolver(")) mal("rep", "envíos: la que nunca se mandó no sale con una disputa");
+  // (7)
   for (const f of archivos.filter((x) => /^(apps\/web|services)\/.*\.(tsx?|mjs|js)$/.test(x) && !ANOTAN.has(x) && existsSync(x))) if (/insert into refunds\b/.test(readFileSync(f, "utf8")) && /insert into refunds\b/.test(sinComent(f))) falla(G, f, 0, "anota una devolución por su cuenta: pasa por lib/cobros.ts (mira la disputa) o suma aquí su freno");
 }

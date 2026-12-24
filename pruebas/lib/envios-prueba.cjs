@@ -177,7 +177,7 @@ async function armar(C, o) {
   // mentira es Stripe (soltarSuelta): SUELTA.fallan[pi] = n hace que las n siguientes de ESA retención vuelvan «retenida» (Stripe no la soltó),
   // SUELTA.cobrada.add(pi) que vuelva «cobrada»; SUELTA.pis anota cada llamada. SUELTOS anota cada tramo que se intentó soltar.
   const SUELTA = { fallan: {}, cobrada: new Set(), pis: [] };
-  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/pasarela': { pasarela: {} },
+  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/pasarela': { pasarela: {} },
     './pagos/verificacion': {}, './cobros': { soltarSuelta: async (pi, o) => { SUELTA.pis.push({ pi, luego: o.luego, ultimo: o.ultimo });
       if (SUELTA.cobrada.has(pi)) return { e: 'cobrada', cobrado: o.monto };
       if ((SUELTA.fallan[pi] ?? 0) > 0) { SUELTA.fallan[pi]--; return { e: 'retenida', alertada: !!o.ultimo }; }

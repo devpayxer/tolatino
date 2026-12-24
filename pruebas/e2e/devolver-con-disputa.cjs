@@ -10,6 +10,7 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
   const CO = app('cobros'), DI = app('disputas'), DS = app('devolucion-sola'), AY = app('ayuda-cita'), SP = app('soporte-equipo'), CI = app('citas'), BO = app('boletos-despues'), SO = app('deposito-sobra'), { db, tx } = app('db'), { ponerAcceso } = app('acceso-db');
   const persona = (nom) => sql(`insert into users (phone, first_name, phone_verified_at) values ('+1${telLibre()}', '${nom}', now()) returning id`).split('\n')[0];
   const U = persona('Rosa'), BIZ = negocioSinDueno('barberia-el-primo', 'Disputa').id, EQ = persona('Equipo'); sql(`insert into staff_members (user_id, role, status) values ('${EQ}', 'admin', 'active')`);
+  sql(`insert into staff_mfa_pruebas (phone, note) select phone, 'devolver-con-disputa' from users where id = '${EQ}' on conflict do nothing`);
   const staff = { id: EQ, role: 'admin', cities: ['hzl'], ciudadesRol: ['hzl'], ver: () => true, puede: () => true };
   let seq = 0;
   const nace = ({ kind = 'appointment', st = 'done', det = {}, total = 3000 } = {}) => {
@@ -76,6 +77,24 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
     await cierra(d, fin); await barre(x); await barre(x); ok(real(x) === (fin === 'won' ? 3000 : 0) && sql(`select status from refund_dues where operation_id = ${x.op}`) === 'done', fin === 'won' ? '… ganada, vuelve sola y una vez' : '… perdida, se cierra: el banco ya lo devolvió'); }
   { const x = nace({ st: 'confirmed', det: { rubro: 'hogar' } }), d = await disputa(x); sql(`update operations set status = 'done', status_detail = 'done', done_at = now(), total_cents = 1000 where id = ${x.op}`);
     await SO.barrerSobras(); ok(real(x) === 0, 'la sobra del depósito espera'); await cierra(d, 'won'); await SO.barrerSobras(); ok(real(x) === 2000, '… y ganada vuelven los $20 que sobran'); }
+
+  console.log('Mercados: un pedido cancelado con una disputa perdida en parte');
+  { const MC = app('mercado'), x = nace({ kind: 'market_order', st: 'cancelled' }), d = await disputa(x, 2000); await MC.dineroDelCancelado(x.op, { es: 'Prueba', en: 'Test' }); ok(real(x) === 0, 'abierta: no sale nada');
+    await cierra(d, 'lost'); const L = await MC.dineroDelCancelado(x.op, { es: 'Prueba', en: 'Test' }); await MC.dineroDelCancelado(x.op, { es: 'Prueba', en: 'Test' }); ok(real(x) === 1000, `perdida en parte: vuelve el resto, una vez (${JSON.stringify(L)})`); }
+
+  console.log('Envíos y viajes');
+  { const RD = app('repartidor-dinero'), DR = persona('Repartidor');
+    const tramo = () => { const leg = 900000000 + crypto.randomInt(90000000), pi = `pi_sim_dst_${leg}`;
+      sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ('${pi}', 1500, 0, 'plataforma', 'succeeded', 1500, 'pm_sim_visa_4242')`);
+      const id = sql(`set session_replication_role = replica; insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, pi, held_at, captured_at, driver_user, simulated)
+        values (${leg}, 'tip', 'hzl', '${U}', 1500, 1500, 0, 'leg-${leg}', 'captured', 'dst-${leg}', '${pi}', now(), now(), '${DR}', true) returning id`).split('\n').find((l) => /^\d+$/.test(l)); return { op: `t${leg}`, id, pi }; };
+    const dev = (x, c) => RD.devolverTramo(staff, x.id, c, 'Prueba del equipo', crypto.randomUUID());
+    { const x = tramo(), d = await disputa(x, 1500), r = await dev(x, 500); ok(!r.ok && BANCO.test(r.msg.es) && real(x) === 0, `abierta: ${r.msg?.es}`);
+      let err = ''; try { sql(`insert into leg_charge_refunds (charge_id, amount_cents, reason, idem_key, created_by) values (${x.id}, 100, 'Prueba', 'dst-dir-${x.id}', '${EQ}')`); } catch (e) { err = String(e.stderr ?? e.message); } ok(/devolucion_en_disputa/.test(err), 'la base tampoco la deja anotar');
+      await cierra(d, 'won'); const r2 = await dev(x, 500); ok(r2.ok && real(x) === 500, 'ganada, sí'); }
+    { const x = tramo(), d = await disputa(x, 1000); await cierra(d, 'lost'); const r = await dev(x, 700); ok(!r.ok && YA.test(r.msg.es) && real(x) === 0, `perdida en parte, más del resto no: ${r.msg?.es}`); const r2 = await dev(x, 500), r3 = await dev(x, 100); ok(r2.ok && !r3.ok && real(x) === 500, 'el resto, sí, y nada más'); }
+    { const x = tramo(), id = sql(`insert into leg_charge_refunds (charge_id, amount_cents, reason, idem_key, created_by) values (${x.id}, 500, 'Prueba', 'dst-esp-${x.id}', '${EQ}') returning id`).split('\n')[0]; await disputa(x, 1500);
+      const r = await RD.ejecutarDevolucionTramo(id); ok(r === 'failed' && real(x) === 0, `anotada y sin mandar: no se manda (${r})`); } }
 
   console.log('Boletos');
   { const x = nace({ kind: 'tickets', st: 'confirmed' });

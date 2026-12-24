@@ -35,7 +35,7 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Auto y Hogar: la cita está en marcha (van en camino, están en tu casa o tu carro está en el taller) | Se puede pedir ayuda. Todavía no se devuelve dinero: si el negocio (o To'Latino) acepta una rebaja, queda **acordada** y se aplica sola al cerrar la cita. Se cobra menos y, si ya pagaste más que el total rebajado, la diferencia vuelve a tu tarjeta. |
 | Había una rebaja acordada y la cita se canceló o no se dio | Lo acordado ya no vale: se aplica la regla de la cancelación. |
 | Llegaste al local y no te atendieron | Desde 30 minutos después de tu hora (To'Latino puede ajustar ese número), si el negocio no empezó tu cita: **No me atendieron**. Si el negocio lo acepta, o no contesta en su plazo, la cita queda cancelada y vuelve a tu tarjeta todo lo que pagaste en la app. Mientras no te conteste, el negocio no puede empezar la cita, cerrarla ni cambiarle la hora. Si dice que sí te atendió, te avisamos y te decimos hasta cuándo pedir que To'Latino la revise. No aplica a citas a domicilio. |
-| Disputaste el cobro con tu banco | Mientras tu banco lo revisa, aquí no se devuelve nada: la página de tu cita lo dice y, si todavía te toca algo, vuelve solo cuando se cierre la disputa. Si tu banco ya te lo devolvió, la página lo dice y no hay que pedir nada más. Igual puedes usar la ayuda para contar qué pasó. |
+| Disputaste el cobro con tu banco | Mientras tu banco lo revisa, aquí no se devuelve nada: la página de tu cita lo dice. Cuando la cierre, se mira si todavía te toca algo. Si tu banco ya te lo devolvió, la página lo dice y no hay que pedir nada más. Igual puedes usar la ayuda para contar qué pasó. |
 | Ya hay una solicitud | La página muestra su estado; una por cita. Si la abriste antes de que la cita terminara, después la puedes **ampliar una vez** (motivo, texto, monto y fotos nuevas), hasta 7 días después. Se guardan las dos versiones y el plazo del negocio vuelve a contar. |
 | Más de 5 solicitudes en 24 horas (To’Latino puede ajustar ese número; un reporte de seguridad nunca se frena) | «Abriste muchas solicitudes hoy. Prueba mañana.» |
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
@@ -79,7 +79,7 @@ con la cita.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You disputed the charge with your bank | While your bank reviews it, nothing is refunded here: your booking page says so, and anything still due goes back automatically once the dispute closes. If your bank already returned it, the page says that and there is nothing else to request. You can still use help to tell us what happened. |
+| You disputed the charge with your bank | While your bank reviews it, nothing is refunded here: and your booking page says so. Once it closes, we check whether anything is still due. If your bank already returned it, the page says that and there is nothing else to request. You can still use help to tell us what happened. |
 | The appointment has not happened yet (and it is not one of the two cases below) | «Help can be asked once the booking is over.» |
 | More than 7 days have passed | «Booking help can be asked up to 7 days after.» |
 | Appointment canceled, expired or no-show, with a deposit | You can only ask about the deposit or something else. |

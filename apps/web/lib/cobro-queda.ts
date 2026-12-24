@@ -21,4 +21,4 @@ export const msgDuda = (d: Duda) => (d === "mano" ? EN_DUDA_MANO : EN_DUDA);
 /* S-98 · Con una disputa: lo dice igual toda vía (Soporte, Colas, Ayuda, Transacciones, el panel). */
 export const EN_DISPUTA = { es: "El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre.",
   en: "The bank has a dispute on this charge: nothing is refunded until it closes." };
-export const DEL_BANCO = { es: "El banco ya le devolvió este cobro a quien pagó: no queda nada por devolver.", en: "The bank already returned this charge to the payer: there is nothing left to refund." };
+export const DEL_BANCO = { es: "El banco ya le devolvió este cobro a quien pagó: no se devuelve otra vez.", en: "The bank already returned this charge to the payer: it is not refunded again." };

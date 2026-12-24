@@ -585,7 +585,7 @@ export async function porDevolverCancelado(c: PoolClient, opId: string): Promise
   for (const p of P.filter((x) => ["captured", "partially_refunded"].includes(x.st))) {
     const r = (await c.query<{ queda: number; duda: boolean; ya: boolean; disputa: boolean }>(
       `select cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) is not null as duda, coalesce(bool_or(split_part(r.idem_key, '~fallida-', 1) = $2), false) as ya,
-              exists (select 1 from disputes d where d.payment_id = $1::bigint and d.status in ${DISPUTA_VIVA}) as disputa from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
+              cobro_en_disputa($1::bigint) as disputa from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
     if (r.duda && queda > 0) break; // el viaje se queda una sola vez: primero se sabe qué hay en este cobro
     const hay = r.queda, deja = Math.min(queda, hay), falta = hay - deja;
     queda -= deja;
@@ -1132,10 +1132,9 @@ const COMISION_NADIE_SQL = `select p.id::text, p.stripe_payment_intent as pi, p.
 const CANCELADOS_COBRADOS_SQL = `select o.id::text as op, o.status as st, o.cancel_reason as motivo, o.business_id as b from operations o
       where ($1::text is null or o.business_id = $1) and o.kind = 'market_order' and not o.mayoreo and o.status = 'cancelled' and o.updated_at > now() - interval '60 days'
         and (o.cancel_reason is distinct from '${NADIE}' or coalesce(o.delivery_cents, 0) + coalesce(o.tip_cents, 0) < (select coalesce(sum(y.amount_cents - y.refunded_cents), 0) from payments y where y.operation_id = o.id and y.kind in ('full', 'extra') and y.status in ('captured', 'partially_refunded')))
-        and exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
+        and exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents and cobro_queda(p.id) > 0 and not cobro_en_disputa(p.id)
                       and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = 'mcx-' || o.id || '-p' || p.id))
-                      and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id)
-                      and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA}))
+                      and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id))
       order by o.updated_at, o.id limit $2::int`;
 export const negociosPorDevolver = async (): Promise<string[]> => [...(await qAcceso<{ b: string }>({ sistema: "barrido" }, CANCELADOS_COBRADOS_SQL, [null, 500])).rows, ...(await qAcceso<{ b: string }>({ sistema: "barrido" }, COMISION_NADIE_SQL, [null, null, 500])).rows].map((x) => x.b);
 /* Lo que quedó a medias (la pasarela falló): retenido de un pedido que no se dio → liberar (todo: soltarMercado); terminado sin cobrar, o cerrado porque

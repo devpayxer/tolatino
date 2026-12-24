@@ -25,7 +25,7 @@ const casos = [
   [G, E, 'const llave = `ccx-${opId}`;', 'const llave = `ccx-${opId}-${Date.now()}`;'],
   [G, E, 'y = (await leer())!;', 'return { e: "liberada", monto: s.monto };'],
   [G, E, "in ('ccx-' || o.id, 'pcx-' || o.id)", "in ('ccx-' || o.id)"],
-  [G, E, "\n        and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))", ''],
+  [G, E, "\n        and not cobro_en_disputa(p.id) and cobro_queda(p.id) > 0", ''],
   [G, B, '(await import("./encargos")).barrerEncargosSinDevolver()', '0'],
   // El cupo: contar sin candado (motor y base), un candado que se suelta antes, no mirar lleno ni la hora.
   [G, E, 'await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);', ''],

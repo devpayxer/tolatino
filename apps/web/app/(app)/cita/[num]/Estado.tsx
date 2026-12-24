@@ -74,8 +74,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   // devuelto, en camino o que no salió; nunca «Te devolvemos» sin mirar. Lo que se queda el negocio al cancelar tarde es lo que queda (menos lo devuelto).
   const camino = c.devolucion.camino, fallida = c.devolucion.fallida, queda = Math.max(0, c.cobro - c.devuelto - c.banco.devolvio);
   // S-98 · Con una disputa, el dinero lo decide el banco: nadie tiene que escribir a Soporte.
-  const bancoT = c.banco.abierta ? E2("Tu banco está revisando la disputa de este cobro. Cuando la cierre, si todavía te toca algo, vuelve solo.", "Your bank is reviewing the dispute on this charge. Once it closes, anything still due to you goes back automatically.")
+  const bancoT = c.banco.abierta ? E2("Tu banco está revisando la disputa de este cobro. Cuando la cierre, mira aquí si todavía te toca algo.", "Your bank is reviewing the dispute on this charge. Once it closes, check here whether anything is still due to you.")
     : c.banco.devolvio ? E2(`Tu banco ya te devolvió ${dinero(c.banco.devolvio)} de este cobro por la disputa.`, `Your bank already returned ${dinero(c.banco.devolvio)} of this charge to you through the dispute.`) : "";
+  const soloBanco = !!bancoT && (c.banco.abierta || queda <= 0); // si queda algo que no devolvió el banco, se puede pedir como siempre
   const pendT = [camino ? E2(`La devolución de ${dinero(camino)} va en camino a tu tarjeta.`, `The ${dinero(camino)} refund is on its way to your card.`) : "",
     fallida ? E2(`La devolución de ${dinero(fallida)} no salió: escríbenos en Soporte y lo resolvemos.`, `The ${dinero(fallida)} refund did not go through: write to us in Support and we will sort it out.`) : ""].filter(Boolean).join(" ");
   const dev = !c.dep || !c.pago ? E2("No se cobró nada.", "Nothing was charged.")
@@ -91,7 +92,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   // 23 dic (DS) · Auto y Hogar: lo que sobra del depósito vuelve al cerrar (lib/deposito-sobra.ts). Lo que ya salió lo dice c.devuelto; antes, «vuelven», nunca «te devolvimos».
   const vuelve = c.est?.dinero.vuelve ?? 0, volvio = Math.min(vuelve, c.est?.dinero.volvio ?? 0);
   const pideCx = !c.dep ? "" : c.pago === "held" ? E2(`Pedimos que se suelte la retención de ${dinero(c.cobro)} de tu tarjeta; aquí ves cuando se suelte.`, `We ask for the ${dinero(c.cobro)} hold to come off your card; you see here when it does.`)
-    : bancoT && cobrado ? bancoT : cobrado && queda > 0 ? E2(`Pedimos la devolución de ${dinero(queda)} a tu tarjeta; aquí ves cuando salga.`, `We request a refund of ${dinero(queda)} to your card; you see here when it goes through.`) : "";
+    : soloBanco && cobrado ? bancoT : cobrado && queda > 0 ? E2(`Pedimos la devolución de ${dinero(queda)} a tu tarjeta; aquí ves cuando salga.`, `We request a refund of ${dinero(queda)} to your card; you see here when it goes through.`) : "";
   // «No, gracias» y la otra hora que vence solo sueltan la retención (citas-flujo › soltarRetencion): con la otra hora no se promete ninguna devolución.
   const pideAlt = !c.dep ? "" : c.pago === "held" ? E2(`Si no te sirve, pedimos que se suelte la retención de ${dinero(c.cobro)} de tu tarjeta.`, `If it does not work for you, we ask for the ${dinero(c.cobro)} hold to come off your card.`) : "";
   // Reglas 6 y 7 · Hasta cuándo contesta (con su día) y, con el local abierto, lo que suele tardar. Nada de «en 2 horas».
@@ -246,7 +247,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
       if (fallida) plata.push(["warning", E2("La devolución no salió", "The refund did not go through"), dinero(fallida), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
       if (c.banco.abierta) plata.push(["clock", E2("En disputa con tu banco", "In dispute with your bank"), dinero(queda), "var(--tl-pro-ink)", E2("Tu banco lo está resolviendo", "Your bank is resolving it")]);
       else if (c.banco.devolvio) plata.push(["check", E2("Te lo devolvió tu banco", "Returned by your bank"), dinero(c.banco.devolvio), "var(--tl-open-text)", E2("Por la disputa", "Through the dispute")]);
-      if (!c.devuelto && !camino && !fallida && !bancoT) plata.push(["warning", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
+      if (!soloBanco) if (!c.devuelto && !camino && !fallida) plata.push(["warning", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]);
     }
   }
   // D6 · El dinero suma lo mismo que el total aceptado: lo de la oficina y, aparte, lo del gobierno. Antes de contratar, el precio de lo que pidió.
@@ -381,7 +382,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
           <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-action/10"><Icon name="help" size={16} color="var(--tl-action)" /></span>
           <span className="min-w-0 flex-1"><span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{`${E2("SOLICITUD ", "REQUEST ")}#${c.ayuda.n}`}</span><span className="mt-1 block text-[13px] font-bold">{{ open: E2("Ayuda con la cita · esperando respuesta", "Appointment help · waiting for a reply"), answered: E2("Ayuda con la cita · ya respondieron", "Appointment help · they replied"), escalated: E2("Ayuda con la cita · To’Latino revisa", "Appointment help · To’Latino is reviewing"), resolved: E2("Ayuda con la cita · terminada", "Appointment help · finished") }[c.ayuda.st]}</span></span>
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /></button>}
-        {dead && c.dep > 0 && !c.ayuda && !bancoT && (c.pago === "captured" || c.pago === "partially_refunded") && <div className="py-1 text-center"><button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ayuda con el depósito", "Help with the deposit")}</button></div>}
+        {dead && c.dep > 0 && !c.ayuda && !soloBanco && (c.pago === "captured" || c.pago === "partially_refunded") && <div className="py-1 text-center"><button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ayuda con el depósito", "Help with the deposit")}</button></div>}
         {dead && c.cxRazon !== "chg" && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
         {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
         <div className="grid"><OrderTracker steps={steps} /></div>

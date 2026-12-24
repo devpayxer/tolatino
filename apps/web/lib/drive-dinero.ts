@@ -235,17 +235,22 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
   }
   // Devolución estándar (cancelaciones): primero la devolución, que se lleva lo del negocio en proporción; después el recobro (todo deuda: ya no queda
   // transferencia). Pedido perdido: primero el reverso (el negocio paga la entrega con lo que le queda), después la devolución que paga To'Latino.
-  const devolver = async () => (r.refund <= 0 ? { ok: true as const }
-    : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva })
-    : devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
+  // S-98 · Lo que el banco ya le devolvió a quien pagó no vuelve a salir: del cierre sale solo el resto (con lo que ya salió con esta misma llave).
+  const b = (await qAcceso<{ banco: number; cabe: number }>({ sistema: "drive-cierre" }, `select coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco,
+      coalesce(sum(case when cobro_en_disputa(p.id) then p.amount_cents else cobro_queda(p.id) + coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status in ('pending', 'done') and x.idem_key = 'drive-dev-' || $2 || '-p' || p.id), 0) end), 0)::int as cabe
+      from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded')`, [r.op, x.entrega])).rows[0]!;
+  const toca = b.banco > 0 ? Math.min(r.refund, b.cabe) : r.refund;
+  const devolver = async () => (toca <= 0 ? { ok: true as const }
+    : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: toca, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva })
+    : devolverOperacion({ opId: r.op, centavos: toca, kinds: ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
   let d1: Awaited<ReturnType<typeof devolver>> = { ok: true };
   if (!r.conserva) d1 = await devolver();
   const e = await ejecutarRecobrosDrive(r.op);
   if (r.conserva) d1 = await devolver();
   // S-98 · El banco tiene una disputa: no salió nada. Nadie la repite solo, así que la ve el equipo de dinero, una vez.
-  if (!d1.ok && "disputa" in d1 && d1.disputa) await (await import("./dinero-alertas")).alertar("refund_stuck", `disputa:drive-dev-${x.entrega}`, { monto: r.refund, negocio: null, ciudad: null, detalle: {
-    es: `DoorDash cerró una entrega y al cliente le tocaban ${(r.refund / 100).toFixed(2)} USD, pero el banco tiene una disputa de ese cobro: no se le devolvió nada. Cuando el banco la cierre, mira si todavía falta algo.`,
-    en: `DoorDash closed a delivery and the customer was due ${(r.refund / 100).toFixed(2)} USD, but the bank has a dispute on that charge: nothing was refunded. Once the bank closes it, check whether anything is still owed.` } }).catch(() => undefined);
+  if (!d1.ok && "disputa" in d1 && d1.disputa) await (await import("./dinero-alertas")).alertar("refund_stuck", `disputa:drive-dev-${x.entrega}`, { monto: toca, negocio: null, ciudad: null, detalle: {
+    es: `DoorDash cerró una entrega y al cliente le tocaban ${(toca / 100).toFixed(2)} USD, pero el banco tiene una disputa de ese cobro: no se le devolvió nada. Cuando el banco la cierre, mira si todavía falta algo.`,
+    en: `DoorDash closed a delivery and the customer was due ${(toca / 100).toFixed(2)} USD, but the bank has a dispute on that charge: nothing was refunded. Once the bank closes it, check whether anything is still owed.` } }).catch(() => undefined);
   if (!d1.ok) return { ok: false, msg: d1.msg };
   return { ok: true, plan: r.plan, pendientes: e.pendientes };
 }
