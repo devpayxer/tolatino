@@ -183,13 +183,16 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
       ? E2(`Tu depósito de ${dinero(queda)} está detenido${c.falto.puede ? ": si sí fuiste, dilo aquí abajo" : " mientras se resuelve lo que dijiste"}.`, `Your ${dinero(queda)} deposit is on hold${c.falto.puede ? ": if you did come, say so below" : " while what you said is resolved"}.`) : c.falto?.puede ? E2("Si sí fuiste, dilo aquí abajo.", "If you did come, say so below.") : cobrado && queda > 0
       ? E2(`El depósito de ${dinero(queda)} se lo queda el negocio. Si no fue así, pide ayuda aquí abajo.`, `The business keeps the ${dinero(queda)} deposit. If that is not right, ask for help below.`) : E2("No se cobró nada. Si no fue así, pide ayuda aquí abajo.", "Nothing was charged. If that is not right, ask for help below.")}`,
     E2("NO LLEGASTE", "NO-SHOW"), "bg-danger/10", "var(--tl-danger)"];
+  // BEL-44 · Ya quedó que sí fue: ni «no llegaste» ni «no se cobró nada» cuando sí se cobró; `dev` dice lo que pasó con su dinero.
+  if (falto && c.falto?.aceptado) H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("Quedó que sí fuiste", "It stands that you came"),
+    `${E2(`Tu cita con ${c.negocio.nombre} del ${diaL} a las ${horaL(c.m)}. `, `Your booking with ${c.negocio.nombre} on ${diaL} at ${horaL(c.m)}. `)}${dev}`, E2("RESUELTA", "RESOLVED"), "bg-signal/[.18]", "var(--tl-open-text)"];
   const cu = cabezaCita(urg, c.numero, es); // una urgencia: lo suyo (quién va, ¿llegó?, se está buscando a otro)
   const [ic, icBg, icFg, t, line, pill, pillBg, pillFg] = cu ? [cu[0], cu[1], cu[2], cu[4], cu[5], cu[3], cu[1], cu[2]] : H[c.st];
   const pend = c.st === "pend", ok = c.st === "ok", alt = c.st === "alt", done = c.st === "done", dead = c.st === "no" || c.st === "exp" || c.st === "cx";
   const steps = [{ label: E2("Solicitud enviada", "Request sent"), time: horaL(c.enviada), state: "done" },
     { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? E2("Quedó sin marcar", "Left unmarked") : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
       time: c.contestada != null ? horaL(c.contestada) : pend && c.plazo?.abierto ? `~${mins.toUpperCase()}` : "", state: pend || alt ? "current" : "done" },
-    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, falto ? { label: aDom ? E2("No había nadie", "Nobody home") : E2("Marcaron que no llegaste", "Marked as a no-show"), time: "", state: "done" } : { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
+    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, falto ? { label: c.falto?.aceptado ? E2("Quedó que sí fuiste", "It stands that you came") : aDom ? E2("No había nadie", "Nobody home") : E2("Marcaron que no llegaste", "Marked as a no-show"), time: "", state: "done" } : { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
@@ -270,7 +273,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
     }
   }
   // D6 · El dinero suma lo mismo que el total aceptado: lo de la oficina y, aparte, lo del gobierno. Antes de contratar, el precio de lo que pidió.
-  if (falto) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", E2("La cita no se dio", "The booking did not happen")]); }
+  if (falto) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", c.falto?.aceptado ? E2("No habías pagado nada en la app", "You had not paid anything in the app") : E2("La cita no se dio", "The booking did not happen")]); }
   else if (!dead && prof) {
     const tv = prof.total?.status === "accepted" ? prof.total : null, donde = prof.modo === "oficina" ? E2("En la oficina", "At the office") : prof.modo === "video" ? E2("La consulta por video", "The video consultation") : E2("La consulta por teléfono", "The phone consultation");
     if (tv) { plata.push(["store", E2("Para la oficina", "For the office"), dinero(totalConExtras(tv) - tv.gov), "var(--tl-ink)", E2("Honorario − crédito + extras que aceptaste. Nada se cobra en la app.", "Fee − credit + extras you accepted. Nothing is charged in the app.")]);
