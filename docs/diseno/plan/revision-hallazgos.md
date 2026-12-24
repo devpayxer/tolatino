@@ -1104,12 +1104,12 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 |---|---|---|---|---|---|
 | COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí, en copia local de 0a377b55d, que va en la unión; falta servirse |
-| BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
-| BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
-| BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | — | — | No |
+| BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
+| BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
+| BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
-| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
-| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
+| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No: en 902ccd2ca sigue igual |
+| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; AUT-85 sin mirar; falta servirse |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en la unión e5dd659c1; falta servirse. Noche, por código |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
@@ -1280,3 +1280,17 @@ Es lo que se va a subir. **Arreglados aquí:**
 - **FIE-1:** si vence el plazo con la hoja abierta no cancela, dice a la vista «Cancelar ahora cuesta $500.00» y al reabrir la hoja sale el costo nuevo (F-5101 ES, F-5102 EN).
 
 **No vienen en la unión:** FIE-2, REN-1 a REN-10, CAT-7 y lo de Mercados, DOC-1 y 2, HOG-6 y 7, GUA-2 y AUT-48 a 50.
+
+## Repetido sobre Servicios `902ccd2ca` (24 dic, copia local limpia)
+
+**Arreglados** (teléfono ES y computadora EN):
+
+- **BEL-1:** el recordatorio dice «es hoy a las 3:00 PM» para una cita de hoy, y «mañana» para una de mañana.
+- **BEL-2:** si quitan a la persona elegida antes de enviar, no se pide la cita: «Esa persona ya no recibe citas. Elige otra».
+- **BEL-3:** al cambiar la hora se guardan la persona y la nota nuevas. La página lo dice mientras el negocio contesta, y al aceptar queda así (C-4831 y C-4832).
+- **BEL-6 y CIT-3:** al cerrar un feriado, y con «Cerrar por hoy», sale «Tienes 2 citas en ese horario», con cada una. Con «Guardar y resolver después», Hoy lo recuerda. «La atiendo igual» y «Proponer otra hora» avisan al cliente. «Cancelar y avisar» no se probó.
+- **CIT-5:** con la disputa abierta, la cita dice que el banco la está revisando; perdida, que el banco ya devolvió el dinero.
+- **CIT-6:** la cita y el aviso dicen «3 a 5 días hábiles».
+- **Seguridad · S-95 y Seguridad · S-98:** repetidos; el resultado va aparte.
+
+**Siguen igual en este commit:** BEL-5 (quitar a alguien no dice que tiene una cita, que queda confirmada a su nombre), BEL-9 y BEL-10. **Sin mirar aquí:** BEL-4, AUT-61 y AUT-85.
