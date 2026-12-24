@@ -311,6 +311,7 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(await espera(() => sql(`select enabled from feature_flags where key = 'push.webpush'`) === 'f'), 'Web Push apagado');
     ok(sql(`select count(*) from audit_entries where action = 'push.canal.apagar' and reason = 'El proveedor está fallando' and at >= '${T0}'`) === '1', 'en la auditoría con su motivo');
     await configLista(); // la Configuración llegó al servidor (config-lista.cjs mira que la escucha viva)
+    require('../lib/negocio-nuevo.cjs').yaListos('5705550122'); // van seis aceptados en esta prueba: sin esto llega al tope de pedidos por delante
     const n7 = await pedir(po); await aceptar(pd, n7);
     ok(await espera(() => /\|sin_app\|pruebas$/.test(aviso(MARI, 'ord_ok', n7))), 'con el canal apagado: el aviso no va por push y el SMS sale como hoy');
     await pa.reload(); await pa.locator('[role="switch"][aria-label="Web Push (navegadores y la web instalada)"]').click();

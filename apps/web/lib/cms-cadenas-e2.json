@@ -14375,6 +14375,7 @@
   {"id":"APP-PEDIDO.e2-3e6554fbd195","es":"GRACIAS POR TU PEDIDO","en":"THANKS FOR YOUR ORDER","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-41104cb207ea","es":"El encargo no quedó en pie: hazlo otra vez con otra tarjeta.","en":"The special order did not go through: place it again with another card.","max_len":110,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-4a37ca70c68e","es":"Puedes cancelar sin costo hasta que el negocio lo acepte.","en":"Cancel for free until the business accepts it.","max_len":90,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
+  {"id":"APP-PEDIDO.e2-4cfd156171ed","es":"LISTO DESDE LAS","en":"READY SINCE","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-4fc625d747dd","es":"¿Fuiste y no estaba listo, o no te lo dieron? Puedes pedir ayuda hasta 7 días después.","en":"Did you go and it was not ready, or they did not give it to you? You can ask for help for up to 7 days.","max_len":160,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-543d33a29ecd","es":"Escribir una reseña","en":"Write a review","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-62510488a42b","es":"Volver a ","en":"Back to ","max_len":40,"locked":false,"n":2,"donde":["app/(app)/pedido/[num]/Pedido.tsx","app/(app)/reserva/[num]/Estado.tsx"]},
