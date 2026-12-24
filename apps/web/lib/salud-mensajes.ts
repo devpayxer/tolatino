@@ -36,7 +36,8 @@ async function borrarUna(fallidas: string[], tomada: (id: string) => void): Prom
   return txAcceso(SISTEMA, async (c) => {
     const VENCIDA = `t.last_text is not null and t.last_at < now() - interval '12 months' and ${SE_BORRA} <= now() and ${SALUD} and ${NADA_ABIERTO}`;
     const t = (await c.query<{ id: string }>(
-      `select t.id::text from chat_threads t where t.purge_notice_at is not null and ${VENCIDA} and not (t.id = any($1::bigint[])) order by t.purge_notice_at limit 1 for update of t skip locked`, [fallidas])).rows[0];
+      `select t.id::text from chat_threads t where t.purge_notice_at is not null and ${VENCIDA} and not (t.id = any($1::bigint[]))
+          and not exists (select 1 from media x join chat_messages m on m.media_id = x.id where m.thread_id = t.id and x.purged_at is null and retencion_espera(x.id)) order by t.purge_notice_at limit 1 for update of t skip locked`, [fallidas])).rows[0];
     if (!t) return null;
     tomada(t.id);
     const F = (await c.query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(

@@ -29,6 +29,7 @@ import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
+import { hoyFila } from "./FilaSalud";
 import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
 import { hoyRentas, rentaDetalle } from "./Rentas";
@@ -164,6 +165,8 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
   const driveVivo = !!ped?.det?.drive?.vivo;
   useEffect(() => { if (!driveVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [driveVivo, router]);
+  const filaVivo = !!citas?.fila; // DO-4 · la fila de hoy se lee otra vez cada 15 s, con la pantalla a la vista
+  useEffect(() => { if (!filaVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaVivo, router]);
   // 9n-4 · «Volver a Pro» con 3-D Secure: la hoja del banco se abre aquí, en Tu plan (como en el checkout).
   const V = useVerificacion(es, plan?.modo === "apagado" ? null : plan?.modo, plan?.pk);
   // C-002 / C-003 · La misma hoja del banco al comprar un patrocinio (Cobros y plan › Patrocinio, o Eventos › el evento › Patrocinar).
@@ -660,6 +663,7 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...hoyAyudas(c));
   out.push(...hoyAyudasCitas(c));
   out.push(...hoyPlanes(c));
+  out.push(...hoyFila(c));
   out.push(...hoyEspera(c));
   out.push(...hoyFiestas(c));
   out.push(...hoyEvp(c));

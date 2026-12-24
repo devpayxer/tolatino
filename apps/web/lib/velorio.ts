@@ -200,7 +200,7 @@ export async function purgarFotosVelorio(): Promise<number> {
   const { borrarConVariantes, llaveDeUrl } = await import("./fotos-privadas"), U = await import("./barrido-uno"), B = new U.Fallos("velorios · fotos"), S = { sistema: "velorio" } as const;
   let n = 0;
   await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(S,
-    `select m.id::text, m.url, m.w, m.var_widths from media m where m.owner_kind = 'wake' and m.purged_at is null and not exists (select 1 from wake_notices w where w.photo_id = m.id) and not (m.id = any($1::uuid[])) order by m.id limit 50`, [vistos])).rows,
+    `select m.id::text, m.url, m.w, m.var_widths from media m where m.owner_kind = 'wake' and m.purged_at is null and not exists (select 1 from wake_notices w where w.photo_id = m.id) and not retencion_espera(m.id) and not (m.id = any($1::uuid[])) order by m.id limit 50`, [vistos])).rows,
     (m) => m.id, async (m) => {
       const llave = llaveDeUrl(m.url);
       if (llave) await borrarConVariantes(llave, m.w, m.var_widths);
