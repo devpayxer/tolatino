@@ -17,7 +17,7 @@ const DE_OPERACION = /^(?:ped|rsv|cita|noche|insc|vis|apt|merc|fiesta|viaje|evp)
 const consulta = (det: string): { sql: string; num: string } | null => {
   const o = DE_OPERACION.exec(det)?.[1], s = DE_SOLICITUD.exec(det)?.[1];
   if (o) return { num: o, sql: `select o.id::text, o.city_id as city, ${OPERACION_DELICADA("o")} or exists (select 1 from op_private p where p.operation_id = o.id and p.note_enc is not null and coalesce(p.reason, '') not in ('casa', 'destinatario')) as delicada,
-      nullif(trim(concat_ws(E'\\n', nullif(trim(o.customer_note), ''), (select string_agg(l.name || ': ' || trim(l.instructions), E'\\n' order by l.id) from operation_lines l where l.operation_id = o.id and trim(coalesce(l.instructions, '')) <> ''))), '') as nota,
+      nullif(trim(concat_ws(E'\\n', nullif(trim(o.customer_note), ''), (select string_agg(coalesce(l.name->>'es', '') || ': ' || trim(l.instructions), E'\\n' order by l.id) from operation_lines l where l.operation_id = o.id and trim(coalesce(l.instructions, '')) <> ''))), '') as nota,
       exists (select 1 from op_private p where p.operation_id = o.id and p.note_enc is not null and coalesce(p.reason, '') not in ('casa', 'destinatario')) as cifrada
       from operations o where o.business_id = $1 and o.number = $2` };
   if (s) return { num: s, sql: `select r.id::text, r.city_id as city, negocio_delicado(t.business_id) as delicada, nullif(trim(r.form->>'nota'), '') as nota, false as cifrada
