@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { OpcionesPlan } from "@/lib/planes";
+import { SE_COBRA, fechaCobro } from "@/lib/plan-cobro-texto";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { HojaCasa, casaMeta, compatCasa, useOficio } from "../Oficios";
 import { empezarElPlan } from "./acciones";
@@ -53,13 +54,17 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
   };
   const mesesL = o.meses ? o.meses.map((m) => MO(es)[m - 1]).join(E2(" y ", " and ")) : null;
   const como = [mesesL ? E2(`Visitas en ${mesesL}, el mismo día de la semana, en una franja de 2 horas.`, `Visits in ${mesesL}, same weekday, in a 2-hour window.`) : E2("El mismo día cada mes, en una franja de 2 horas.", "The same day every month, in a 2-hour window."),
-    E2(`Primer cobro de ${dinero(precio)} ${fecha ? `el ${fL(fecha)}` : "el día de la primera visita"}; después cada mes ese mismo día. Hoy no se cobra nada.`, `First ${dinero(precio)} charge ${fecha ? `on ${fL(fecha)}` : "on the first visit"}; then monthly on that same day. Nothing is charged today.`),
+    // KG + JP, pieza 6 (HGR-18) · Con visita cada mes, el cobro va con la visita: la fecha que se anuncia es la de la primera que se elige (con ella nace next_charge_on).
+    mesesL ? E2(`Primer cobro de ${dinero(precio)} ${fecha ? `el ${fL(fecha)}` : "el día de la primera visita"}; después cada mes ese mismo día. Hoy no se cobra nada.`, `First ${dinero(precio)} charge ${fecha ? `on ${fL(fecha)}` : "on the first visit"}; then monthly on that same day. Nothing is charged today.`)
+      : `${nm(SE_COBRA)}. ${fecha ? E2(`Próximo cobro: ${fechaCobro(fecha).es}, ${dinero(precio)}. Hoy no se cobra nada.`, `Next charge: ${fechaCobro(fecha).en}, ${dinero(precio)}. Nothing is charged today.`) : E2("Hoy no se cobra nada.", "Nothing is charged today.")}`,
     E2("Si llegan y no hay nadie, esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.", "If they arrive and nobody is home, that visit is made up once a month at no cost. The next one counts as done."),
-    E2("Pausas, saltas una visita o cancelas desde tu plan. Si cancelas, no se cobra el mes siguiente.", "Pause, skip a visit or cancel from your plan. If you cancel, next month is not charged.")];
+    mesesL ? E2("Cambias el día de una visita o cancelas desde tu plan. Si cancelas, no se cobra el mes siguiente.", "Change the day of a visit or cancel from your plan. If you cancel, next month is not charged.")
+      : E2("Pausas, saltas una visita o cancelas desde tu plan. Lo que quitas a tiempo y no has pagado no se cobra.", "Pause, skip a visit or cancel from your plan. What you remove in time and have not paid for is not charged.")];
   const barra = (
     <div className="flex flex-col gap-2">
       {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
       <span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA · CANCELAS CUANDO QUIERAS", "NOTHING TODAY · CANCEL ANY TIME")}</span>
+      {!mesesL && fecha && <span data-pieza="plan-cobro" className="text-[12px] font-bold leading-[1.45]">{`${nm(SE_COBRA)}. ${E2("Próximo cobro", "Next charge")}: ${nm(fechaCobro(fecha))}.`}</span>}
       <div className="grid"><Button block disabled={miss.length > 0 || ocupado} onClick={enviar}>{ocupado ? E2("Empezando…", "Starting…") : `${E2("Empezar el plan · ", "Start the plan · ")}${dinero(precio)}${E2("/mes", "/mo")}`}</Button></div>
     </div>
   );
@@ -113,7 +118,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
             <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-ink/5"><Icon name="card" size={16} /></span>
             <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{E2("TARJETA DEL PLAN", "PLAN CARD")}</span>
               <span className="mt-1 block text-[14px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Elige tu tarjeta", "Choose your card")}</span>
-              <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : E2(`SE COBRA ${dinero(precio)} CADA MES · HOY NADA`, `${dinero(precio)} EACH MONTH · NOTHING TODAY`)}</span></span>
+              <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{declinada && tarjeta?.pm === declinada ? E2("TU BANCO LA RECHAZÓ · CAMBIA DE TARJETA", "YOUR BANK DECLINED IT · CHANGE CARD") : mesesL ? E2(`SE COBRA ${dinero(precio)} CADA MES · HOY NADA`, `${dinero(precio)} EACH MONTH · NOTHING TODAY`) : E2(`${dinero(precio)} EL DÍA DE CADA VISITA · HOY NADA`, `${dinero(precio)} ON EACH VISIT DAY · NOTHING TODAY`)}</span></span>
             <span className="text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</span>
           </button>
         ) : <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[12.5px] font-semibold text-pro-ink">{E2("Este negocio todavía no cobra planes en la app. Llámalo para empezar.", "This business does not charge plans in the app yet. Call them to start.")}</div>}
@@ -128,7 +133,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
       <HojaCasa v={v} />
       {llave.hoja}
       {hoja && pago && (
-        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("Se cobra cada mes el día de tu visita. Cancelas cuando quieras.", "Charged each month on your visit day. Cancel any time.")}
+        <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={mesesL ? E2("Se cobra cada mes el mismo día. Cancelas cuando quieras.", "Charged each month on the same day. Cancel any time.") : E2("Se cobra el día de cada visita. Cancelas cuando quieras.", "Charged on the day of each visit. Cancel any time.")}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
