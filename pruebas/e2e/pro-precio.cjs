@@ -25,7 +25,7 @@ const P = { modo: () => 'simulador', ...modosDelSandbox(), cobros: [],
   cliente: async () => null, intento: async () => null, liberar: async () => ({ ok: true }), buscarCobro: async () => ({ ok: false }) };
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': {}, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
 const correos = [];
-const con = (usd) => cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D,
+const con = (usd) => cargar('apps/web/lib/suscripcion.ts', { './video-archivo': { conciliarPronto() {} }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D,
   './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: usd, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': D }),
   './correo/recibos': { reciboPro: async () => undefined, avisoSubePro: async (...x) => { correos.push(x); } }, './dinero-alertas': alertas, './consulta-pasarela': K });
 const S30 = con(30), S40 = con(40), S20 = con(20);
