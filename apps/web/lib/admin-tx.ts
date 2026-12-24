@@ -12,6 +12,22 @@ import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
 import { nombreOTel, telCompleto } from "./nombre-equipo";
 import type { CierreTx } from "./admin-pedidos-cierre";
+import { COBROS_TX, QUEDA_COBRO } from "./devolver-equipo";
+
+/* 24 dic · Lo que se puede devolver de cada operación de la página: lo cobrado, lo devuelto (con lo que va en camino), lo que devolvió el banco y lo
+   que queda (QUEDA_COBRO, la cuenta de la base con que devolverOperacion pone el tope). frena: una disputa abierta en cualquiera de sus cobros, la misma pregunta que hace devolverTx. */
+export type DevolverTx = { cobrado: number; devuelto: number; camino: number; banco: number; queda: number; comision: number; tarjeta: string | null; frena: boolean };
+export async function porDevolverTx(s: Pick<Staff, "id">, nums: string[]): Promise<Map<string, DevolverTx>> {
+  if (!nums.length) return new Map();
+  const r = await qAcceso<DevolverTx & { num: string }>({ equipo: s.id },
+    `select o.number as num, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(cobro_devuelto(p.id)), 0)::int as devuelto, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco, coalesce(sum(coalesce(p.fee_cents, 0) - coalesce(p.service_cents, 0)), 0)::int as comision,
+            (array_agg(upper(p.card_brand) || ' ·· ' || p.card_last4 order by p.id) filter (where p.card_last4 is not null))[1] as tarjeta,
+            coalesce(sum((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null)), 0)::int as camino, coalesce(sum(${QUEDA_COBRO}), 0)::int as queda,
+            exists (select 1 from payments p2 where p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena
+       from operations o left join payments p on p.operation_id = o.id and ($2::jsonb -> o.kind) ? p.kind and p.status in ('captured', 'partially_refunded', 'refunded')
+      where o.number = any($1::text[]) group by o.id`, [nums, JSON.stringify(COBROS_TX)]);
+  return new Map(r.rows.map(({ num, ...x }) => [num, x]));
+}
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
@@ -45,6 +61,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   volvio: number; // de la sobra, lo que ya salió
   sobra: number; // 23 dic (DS) · Auto y Hogar: lo que sobró del depósito al cerrar
   estV: number; estAp: number; estCob: number; estFallo: number;
+  dev?: DevolverTx | null; // 24 dic · lo que «Devolver» puede devolver de toda la operación (null en lo que no se devuelve desde aquí)
   recibo?: ReciboCita | null; // 23 dic (H-1b) · cita cerrada de Auto o de Hogar: lo que pagó en total, la misma cuenta que ve el cliente
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
@@ -219,7 +236,8 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // 23 dic (H-1b) · Lo que pagó en total quien ya cerró su cita de Auto o de Hogar: la misma cuenta que ve en su cita (lib/cita-recibo.ts). Una lectura por página.
   const citas = L.rows.filter((x) => x.k === "appointment").map((x) => x.num);
   const recibos = new Map(citas.length ? (await qAcceso<FilaRecibo>({ equipo: s.id }, RECIBOS_SQL, [citas])).rows.map((x) => [x.num, x.r]) : []);
-  return { filas: L.rows.map((x) => ({ ...x, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
+  const devs = await porDevolverTx(s, L.rows.filter((x) => COBROS_TX[x.k]).map((x) => x.num)); // 24 dic · una lectura por página
+  return { filas: L.rows.map((x) => ({ ...x, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, dev: devs.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
 

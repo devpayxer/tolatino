@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
-import { HORAS_LLAVE_STRIPE as HORAS_LLAVE } from "./cobros";
+import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, LLAVE_SIN_SABER } from "./cobros";
 
 /* 9t7 (21 nov, 0206) · Preguntarle a la pasarela por una DEVOLUCIÓN (refunds: las de lib/cobros › ejecutarDevolucionPago y las de boletos ›
    ejecutarDevolucion), como 9t5 con los cobros y 9t6 con las renovaciones. Antes, pasadas HORAS_LLAVE sin respuesta, la devolución se quedaba en camino para
@@ -17,16 +17,16 @@ import { HORAS_LLAVE_STRIPE as HORAS_LLAVE } from "./cobros";
      que salió, se cierra como hecha (no a mano); si no contesta, no cambia nada. */
 type Res = { ok: true; msg?: string } | { ok: false; msg: string };
 type Dv = { id: string; st: string; mano: boolean; amt: number; idem: string; pi: string; boletos: boolean; gref: string | null; enviada: boolean; vieja: boolean; n: number; err: string | null;
-  biz: string | null; city: string | null; igual: boolean };
+  biz: string | null; city: string | null; igual: boolean; sinsaber: boolean };
 import { usd as money } from "./dinero-comun";
 import { qAcceso } from "@/lib/acceso-db";
 /* «Lo debido sigue igual»: el cobro sigue cobrado, sin disputa abierta o perdida, y le alcanza el saldo (lo devuelto según el libro y según Stripe, más lo que
    va en camino de otras devoluciones, más esta). La base lo vuelve a imponer (refunds_tope cuenta lo pendiente y lo hecho). */
-const SEL_DEVC = `select r.id::text, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, p.stripe_payment_intent as pi,
+const SEL_DEVC = `select r.id::text, ${LLAVE_SIN_SABER} as sinsaber, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, p.stripe_payment_intent as pi,
                     exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) as boletos, r.gateway_ref as gref, r.sent_at is not null as enviada,
-                    coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja, r.attempts as n, r.last_error as err, p.business_id as biz, p.city_id as city,
+                    (coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) or ${LLAVE_SIN_SABER}) as vieja, r.attempts as n, r.last_error as err, p.business_id as biz, p.city_id as city,
                     (p.status in ('captured', 'partially_refunded') and not exists (select 1 from disputes d where d.payment_id = p.id and d.status <> 'won')
-                     and cobro_devuelto(p.id) + case when r.status = 'pending' then 0 else r.amount_cents end <= p.amount_cents) as igual
+                     and cobro_devuelto(p.id) + case when r.status = 'pending' then 0 else r.amount_cents end <= p.amount_cents and not ${LLAVE_SIN_SABER}) as igual
                from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`;
 const leerDevolucion = async (id: string) => (await qAcceso<Dv>({ sistema: "devolucion-consulta" }, SEL_DEVC, [id, HORAS_LLAVE])).rows[0];
 
@@ -40,7 +40,7 @@ export async function resolverDevolucion(id: string, o: import("./consulta-pasar
   // Ya decidida por el equipo (gateway_review: cuál de las halladas vale): no se vuelve a preguntar; se cierra con la decisión.
   const resultado = (await K.revisada("refunds", id)) ? (await K.veredicto("refunds", id))!.resultado
     : await K.consultar({ tabla: "refunds", id, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "refund", objeto: r.pi }, o);
-  const quedo = await cerrarConVeredicto(r);
+  const quedo = await cerrarConVeredicto(r, o.origen === "equipo");
   // Lo que no cerró: la alerta (una vez). Una que se volvió a mandar con otra llave sigue en camino: su alerta, si la había, queda abierta.
   if (quedo === "sigue") await (await import("./cobros")).alertaVieja(r, true);
   else if (quedo !== "reabierta") await K.cerrarAlertaSola("refund_stuck", id, { es: `Cerrada sola: la consulta a Stripe dijo que ${K.RESULTADO[resultado].es} (${QUEDO[quedo].es}).`, en: `Closed by itself: the Stripe query said ${K.RESULTADO[resultado].en} (${QUEDO[quedo].en}).` });
@@ -48,11 +48,11 @@ export async function resolverDevolucion(id: string, o: import("./consulta-pasar
 }
 const QUEDO: Record<Quedo, { es: string; en: string }> = {
   hecha: { es: "quedó hecha", en: "it is done" }, fallida: { es: "quedó fallida: alerta aparte", en: "it failed: separate alert" },
-  reabierta: { es: "nunca llegó: se mandó otra vez con otra llave", en: "it never arrived: sent again with another key" }, no_llego: { es: "nunca llegó y el cobro cambió: quedó fallida, alerta aparte", en: "it never arrived and the charge changed: it failed, separate alert" },
+  reabierta: { es: "nunca llegó: se mandó otra vez con otra llave", en: "it never arrived: sent again with another key" }, no_llego: { es: "nunca llegó y no se manda otra vez: quedó fallida, alerta aparte", en: "it never arrived and it is not sent again: it failed, separate alert" },
   sigue: { es: "sigue en camino", en: "still on its way" }, ya_no_estaba: { es: "ya no estaba en camino", en: "no longer on its way" },
 };
 /* El cierre con lo último que dijo la pasarela (veredicto), por el cierre de su flujo. «Nunca llegó» solo con veredicto().noLlego. */
-async function cerrarConVeredicto(r: Dv): Promise<Quedo> {
+async function cerrarConVeredicto(r: Dv, persona: boolean): Promise<Quedo> {
   const K = await import("./consulta-pasarela");
   // Los boletos, solo si es de boletos (el módulo se carga cuando hace falta).
   const C = await import("./cobros"), B = () => import("./boletos-despues");
@@ -62,6 +62,8 @@ async function cerrarConVeredicto(r: Dv): Promise<Quedo> {
     return (await C.cerrarDevolucionPago(r.id, v.stripe, undefined, true)).ok ? "hecha" : "sigue";
   }
   if (v?.resultado === "fallido") return (r.boletos ? await (await B()).fallarDevolucionBoletos(r.id, "consulta_fallido") : await C.fallarDevolucionPago(r, "consulta_fallido", "fallida")) ? "fallida" : "sigue";
+  // Seguridad · S-124 · La que está en revisión nunca vuelve a valer (igual, arriba): el barrido la deja como está y solo una persona del equipo, al preguntar, la da por no llegada.
+  if (v?.noLlego && r.sinsaber && !persona) return "sigue";
   if (v?.noLlego) {
     if (!r.igual) return (r.boletos ? await (await B()).fallarDevolucionBoletos(r.id, "nunca_llego") : await C.fallarDevolucionPago(r, "nunca_llego", "fallida", true)) ? "no_llego" : "sigue";
     // La MISMA devolución vuelve a valer desde ahora con OTRA llave (key_n), una vez (la base pide que la anterior ya haya pasado HORAS_LLAVE), con su auditoría.

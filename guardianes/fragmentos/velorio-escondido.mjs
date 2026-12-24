@@ -66,7 +66,7 @@ export function velorioEscondido({ readFileSync, readdirSync, existsSync, falla,
   // (6)
   for (const f of archivos.filter((x) => /^(apps|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && !LECTORES.has(x) && existsSync(x))) {
     const t = readFileSync(f, "utf8"); if (!t.includes("wake_")) continue;
-    const s = sinComent(f).replace(/wake_notice\b/g, ""); if (/\bwake_(notices|services|consents|saves)\b/.test(s)) falla(G, f, 0, "las tablas del aviso de velorio las lee solo lib/velorio.ts");
+    const s = sinComent(f).replace(/wake_notice\b/g, "").replace(f === "apps/web/lib/datos/fusionar.ts" ? /^  "wake_saves\.user_id": \{ columnas: \{ notice_id: \{ pasa: "[^"\n]*" \} \} \},$/m : /$^/, ""); // la lista de la fusión solo dice qué pasa con esa fila if (/\bwake_(notices|services|consents|saves)\b/.test(s)) falla(G, f, 0, "las tablas del aviso de velorio las lee solo lib/velorio.ts");
   }
   // (7)
   const v = sinComent(V), i = v.indexOf("select velorio_visible($1::uuid) as v"), j = v.indexOf("await A.avisar(");

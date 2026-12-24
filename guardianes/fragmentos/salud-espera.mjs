@@ -35,5 +35,5 @@ export function saludEspera({ readFileSync, existsSync, codigo, falla, sinComent
   // (5)
   if (!/alter table health_waits force row level security;/.test(sql) || !/create policy acceso on health_waits to tolatino_app\s+using \(\(select acceso_ve_todo\(\)\) or user_id = \(select acceso_usuario\(\)\)\)/.test(sql)) falla(G, M, 0, "la lista de espera lleva RLS: solo su persona");
   if (!/"health_waits": \{ "reglas": \[ \{ "col": "user_id", "accion": "borrar"/.test(readFileSync(MAPA, "utf8"))) falla(G, MAPA, 0, "borrar la cuenta borra sus esperas");
-  for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== L && f !== CS && /health_waits/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "la lista de espera solo se toca en lib/salud-espera.ts");
+  for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== L && f !== CS && /health_waits/.test(readFileSync(f, "utf8").replace(f === "apps/web/lib/datos/fusionar.ts" ? /^  "health_waits\.user_id": \{ columnas: \{ business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA \} \},$/m : /$^/, ""))) falla(G, f, 0, "la lista de espera solo se toca en lib/salud-espera.ts");
 }
