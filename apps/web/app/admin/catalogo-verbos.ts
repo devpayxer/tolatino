@@ -9,6 +9,8 @@ export const VERBO_SUB = (E2: EF): Record<string, string> => ({
   "catalogo.sub.plantilla_agregar": E2("agregó un servicio sugerido", "added a suggested service"), "catalogo.sub.plantilla_editar": E2("editó un servicio sugerido", "edited a suggested service"),
   "catalogo.sub.plantilla_control": E2("cambió el control de un servicio sugerido", "changed a suggested service’s control"),
   "catalogo.sub.control": E2("cambió el permiso que pide la subcategoría", "changed the permit the subcategory needs"),
+  "catalogo.vivienda_regla.poner": E2("puso una regla de vivienda de un estado", "set a state’s housing rule"),
+  "catalogo.cuota.tasa": E2("puso la tasa de la cuota de una casa", "set the home payment rate"), "catalogo.cuota.costos": E2("puso el impuesto y el seguro de un estado", "set a state’s tax and insurance"),
   "catalogo.permiso.regla_agregar": E2("agregó una regla de permiso", "added a permit rule"), "catalogo.permiso.regla_encender": E2("encendió una regla de permiso", "turned on a permit rule"), "catalogo.permiso.regla_apagar": E2("apagó una regla de permiso", "turned off a permit rule"),
   "catalogo.sub.plantilla_apagar": E2("apagó un servicio sugerido", "turned off a suggested service"), "catalogo.sub.plantilla_encender": E2("encendió un servicio sugerido", "turned on a suggested service"),
   "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),

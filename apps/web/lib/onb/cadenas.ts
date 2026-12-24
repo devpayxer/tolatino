@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 4b91139fce51cda1aa00fbaeda0a121a842f525780f21a1ae2f90f35e28f99be
+// fuente: sha256 de datos.ts = db5be268ab561ddf6af59ba20e4806e684fb111e5f00c993423e29c4531e4fe5
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */

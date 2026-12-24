@@ -50,7 +50,7 @@ const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
   dep: { cobro: E2("La cuota no fue la que vio", "The fee was not what they saw") },
   fe: { cobro: E2("Le pidieron dinero por la ayuda", "Asked for money for the help"), horario: E2("Cambiaron la hora sin avisar", "Changed the time without notice"), trato: E2("Lo trataron mal", "Treated badly") },
   inm: { nollego: E2("No llegaron a la visita", "Did not show up for the visit") },
-  dealer: { nollego: E2("El carro no estaba el día de la prueba", "The car was not there for the test drive"), fotos: E2("El carro no era como en las fotos", "The car was not like the photos") },
+  dealer: { nollego: E2("El carro no estaba cuando fue", "The car was not there when they went"), fotos: E2("El carro no era como en las fotos", "The car was not like the photos") },
   evp: { nocomo: E2("No fue como lo acordado", "Not as agreed"), falto: E2("Faltó algo de lo acordado", "Something agreed was missing"), cobro: E2("Cobraron más de lo acordado", "Charged more than agreed"), dep: E2("No le descontaron el depósito", "Deposit not taken off the bill") },
   trans: { cobro: E2("Cobró más del precio cerrado", "Charged more than the fixed price"), tarde: E2("Salió o llegó muy tarde", "Left or arrived very late"), nollego: E2("No pasó a recogerlo", "Did not pick them up") }
 });

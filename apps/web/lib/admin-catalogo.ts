@@ -257,7 +257,7 @@ export async function cargoDealer() {
             (select count(*)::int from dealer_settings) as dealers,
             (select count(*)::int from dealer_settings where doc_fee_cents >= ${cfgSql("dealer_doc_fee_cap_cents")}) as "enTope",
             (select count(*)::int from vehicle_listings where status in ('lot', 'pending')) as carros`)).rows[0]!;
-  return { ...x, historial: await historial(["platform_config"], "dealer_doc_fee_cap_cents") };
+  return { ...x, estados: await (await import("./admin-dealer-estado")).reglasDealerAdmin(), historialReglas: await historial(["dealer_rule"], null), historial: await historial(["platform_config"], "dealer_doc_fee_cap_cents") };
 }
 
 
