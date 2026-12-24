@@ -303,8 +303,10 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
   // PR-2a D · De una vez: se marca hecha y ya. Ni total por escrito, ni cerrar sin total.
   if (p.una) {
     if (conf) {
-      if (p.pasoHora) out.push({ type: "acts", items: [{ l: E2("Ya se hizo", "It is done"), v: "primary", icon: "check", off: c.pending, onClick: () => paso("hecha", E2(`Anotado. ${n} ya lo sabe.`, `Noted. ${n} knows.`)) },
-        { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending || !!p.paso, onClick: () => c.run(() => citaResponder(id, x.numero, "nollego", null), E2(`Anotado. ${n} ya lo sabe y puede decir si sí estuvo.`, `Noted. ${n} knows and can say if they were there.`)) }] });
+      const noVino = p.pasoHora && !p.paso ? confirmaNoLlego(c, x, () => c.run(() => citaResponder(id, x.numero, "nollego", null), E2(`Anotado. ${n} ya lo sabe y puede decir si sí estuvo.`, `Noted. ${n} knows and can say if they were there.`))) : null;
+      if (noVino) out.push(...noVino);
+      else if (p.pasoHora) out.push({ type: "acts", items: [{ l: E2("Ya se hizo", "It is done"), v: "primary", icon: "check", off: c.pending, onClick: () => paso("hecha", E2(`Anotado. ${n} ya lo sabe.`, `Noted. ${n} knows.`)) },
+        { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending || !!p.paso, onClick: () => abreNoLlego(c, x.numero) }] });
       out.push({ type: "note", tone: "info", t: p.pasoHora ? E2("Es una cita de una vez: te pagan en la oficina el precio que vio al reservar; lo del gobierno, si hay, lo paga aparte a la agencia. No lleva total por escrito.", "This is a one-time appointment: they pay you at the office the price they saw when booking; any government fee they pay separately to the agency. It has no written total.") : E2("Cuando llegue la hora marcas aquí si ya se hizo o si no llegó. Te pagan en la oficina el precio que vio al reservar.", "When the time comes, mark here whether it is done or they did not come. They pay you at the office the price they saw when booking.") });
     }
     if (p.siPaso) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Nadie marcó esta cita y se cerró sola. Si sí se dio, dilo.", "Nobody marked this appointment and it closed on its own. If it did take place, say so.") },
