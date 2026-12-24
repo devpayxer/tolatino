@@ -418,8 +418,9 @@ export async function licenciaRenovada(id: string, licId: string): Promise<Res> 
     if (!l.numero) return "numero";
     if (l.est === "review") return null; // ya está en revisión
     if (l.vigente && !l.pronto) return "lejos";
-    if (!l.vigente) {
-      await c.query(`update licenses set status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId]);
+    if (l.vigente) await c.query(`update licenses set renovada_at = now(), updated_at = now() where id = $1::bigint`, [licId]); // S-58 · enviada a tiempo: la base calcula hasta cuándo sigue publicado (1301)
+    else {
+      await c.query(`update licenses set status = 'review', renovada_at = now(), biz_reason = null, updated_at = now() where id = $1::bigint`, [licId]);
       await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id);
       await recalcularFiltrosSP(c, a.negocio.id);
     }

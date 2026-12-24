@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { CONTROL_OK, MAYORES_OK } from "./visible-publico";
+import { ANUNCIO_OK_CIUDAD, CONTROL_OK, MAYORES_OK } from "./visible-publico";
 
 /* 9m · Buscar por propiedad o por carro (L559, §6 #10): las casas y apartamentos (renta o venta) y los carros del lote de la ciudad que se ve, con sus
    filtros (recámaras, precio, año, millas, marca), desde los índices que ya tenían (property_listings renta/venta por ciudad; vehicle_listings por
@@ -36,7 +36,7 @@ export async function buscarCarros(ciudad: string, f: FiltroCarro, cursor: strin
     `select i.id::text, v.business_id as biz, b.name as negocio, coalesce(i.name->>'es', '') as titulo, v.otd_cents as precio, i.photos[1] as foto,
             v.year, v.make, v.model, v.miles, null::text as zona, count(*) over ()::int as total
        from vehicle_listings v join items i on i.id = v.item_id join businesses b on b.id = v.business_id
-      where v.city_id = $1 and v.status = 'lot' and v.otd_cents is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
+      where v.city_id = $1 and v.status = 'lot' and v.otd_cents is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")} and ${ANUNCIO_OK_CIUDAD("v", "auto", "$1")}
         and ($2::int is null or v.year >= $2) and ($3::int is null or v.miles <= $3) and ($4::int is null or v.otd_cents <= $4)
         and ($5::text is null or lower(v.make || ' ' || v.model) like '%' || $5 || '%')
         and ($6::int is null or (v.otd_cents, i.id) > ($6::int, $7::bigint))

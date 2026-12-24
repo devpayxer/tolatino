@@ -12,7 +12,7 @@ import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
 import { NUM_P, QUE, TEL, cuandoVis, horaVis, slotDe, taparNumeros, type Bi, type HoraVis, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
-import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
+import { ANUNCIO_OK, CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
 
 /* Pedir visita, prueba de manejo, cita, precalificación u oferta (Fase 4 · 4ie · fase4-iglesias-inmuebles-autos.md §2 «0094», §3 y §4ie).
    (lib/visitas.ts ya es el Booking de Auto y Hogar: esto es otra cosa.)
@@ -84,7 +84,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
       `select i.id::text, i.name, i.photos[1] as foto, v.year, v.make, v.model, v.miles, v.title, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as tags, v.doc_fee_cents as fee, v.otd_cents as otd,
               v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et, v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba
          from vehicle_listings v join items i on i.id = v.item_id
-        where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
+        where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and (${ANUNCIO_OK("v", "auto")} or $3::bigint is not null) and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
     if (v) {
       const mi = v.miles != null ? v.miles.toLocaleString("en-US") : null;
       return { id: v.id, que: "prueba", name: v.name, foto: v.foto, kind: null,
@@ -103,6 +103,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
   if (!s) return null;
   const que = queServicio(x, s.cents);
   if (!que) return null;
+  if (que === "oferta" && x.rubro === "dealer" && !op && !(await c.query<{ ok: boolean }>(`select anuncio_permitido($1, 'auto') as ok`, [x.id])).rows[0]!.ok) return null; // S-58 · comprar carros también pide la licencia
   return { id: s.id, que, name: s.name, foto: s.foto, kind: null, sub: { es: s.cents ? `Precio total ${usdI(s.cents)}` : "Gratis", en: s.cents ? `Total price ${usdI(s.cents)}` : "Free" },
     copia: { ...COPIA0, svcCents: s.cents }, papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
 }
@@ -257,6 +258,12 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
    (que empieza por el negocio): así dos a la vez se esperan y ninguno se corta. ── */
 export const EN_PAUSA = `((o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at > now()))
   and exists (select 1 from items ip where ip.id = entero_o_nulo(o.details->>'item_id') and ip.business_id = o.business_id and ip.status = 'hidden'))`;
+/* S-58 · La prueba de manejo o la oferta por un carro a un dealer que hoy no tiene su licencia al día: la que espera respuesta no se confirma ni cambia de hora (vence sola, o el negocio dice
+   que no); la ya confirmada sigue y se avisa a las dos partes (avisarSinLicencia). Una cita o una precalificación no anuncian un carro. */
+const SIN_LICENCIA = `(o.details->>'rubro' = 'dealer' and o.details->>'what' in ('prueba', 'oferta') and not anuncio_permitido(o.business_id, 'auto'))`;
+const MARCA_AHORA = `to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const sinLicMsg = (yo: boolean) => yo ? no("Tu licencia de dealer no está al día: por ahora no puedes confirmar solicitudes. Renuévala en Tu página › Tus licencias.", "Your dealer license is not current: you can’t confirm requests right now. Renew it in Your page › Your licenses.")
+  : no("La licencia de este negocio no está al día: por ahora no puede confirmar la hora. No se cobró nada.", "This business’s license is not current: it can’t confirm the time right now. You were not charged.");
 const candadoNegocio = (c: PoolClient, negocio: string) => c.query(`select 1 from businesses where id = $1 for key share`, [negocio]);
 async function candadoAnuncio(c: PoolClient, negocio: string, itemId: unknown) {
   await candadoNegocio(c, negocio);
@@ -270,9 +277,9 @@ export async function cerrarAnuncio(c: PoolClient, negocio: string, itemId: stri
 const enPausaMsg = () => no("Este anuncio está en pausa mientras To'Latino lo revisa. Te avisamos cuando termine.", "This listing is paused while To'Latino reviews it. We will let you know when it is done.");
 
 /* ── Datos y avisos ── */
-type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, any>; at: string; sent: string; pausa: boolean };
+type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, any>; at: string; sent: string; pausa: boolean; sinLic: boolean };
 const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
-                    c.timezone as tz, o.city_id as city, o.details as det, o.scheduled_at::text as at, o.sent_at::text as sent, ${EN_PAUSA} as pausa
+                    c.timezone as tz, o.city_id as city, o.details as det, o.scheduled_at::text as at, o.sent_at::text as sent, ${SIN_LICENCIA} as "sinLic", ${EN_PAUSA} as pausa
                from operations o join businesses b on b.id = o.business_id and o.kind = 'visit' join cities c on c.id = o.city_id join users u on u.id = o.user_id`;
 async function leer(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
   // nosemgrep: tolatino-sql-con-texto-interpolado — leer() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
@@ -350,6 +357,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg();
+    if (o.sinLic) return sinLicMsg(true);
     if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
     if (paso === "otra") {
       const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id), o.id);
@@ -403,6 +411,7 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg(); // S-40 · aceptar vuelve a mirar el anuncio
+    if (o.sinLic) return sinLicMsg(false);
     await c.query(`update operations set status = 'confirmed', confirmed_at = now(), respond_by = null, scheduled_at = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, p.v.at, JSON.stringify({ group_id: p.v.group_id, alt_group_id: null, alt: null, dia: p.v.dia, min: p.v.min })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
@@ -580,6 +589,29 @@ export async function horasPrueba(c: Q, negocio: string) {
         where not exists (select 1 from class_groups where business_id = $1 and item_id is null and purpose = 'prueba' and status <> 'cancelled' and starts_on = $3::date and start_min = $4)`,
       [negocio, s.city, x.dia, x.min, s.cupo]);
   await c.query(`update class_groups set seats_total = $2, updated_at = now() where business_id = $1 and item_id is null and purpose = 'prueba' and status = 'open' and seats_total <> $2 and seats_booked + seats_outside <= $2`, [negocio, s.cupo]);
+}
+
+/* S-58 · La licencia que dejó de valer con pruebas de manejo ya confirmadas: siguen, y se avisa una vez al cliente y al negocio; al volver, otra vez al cliente. Marcar y avisar van aparte,
+   como en lib/cita-licencia.ts: si el proceso se corta, el aviso sale en la siguiente vuelta (la marca de entregado dice lo que ya salió). */
+export async function avisarSinLicencia(): Promise<number> {
+  await db().query(`update operations x set details = (x.details - 'dealer_con_lic') || jsonb_build_object('dealer_sin_lic', ${MARCA_AHORA}), updated_at = now()
+     from (select o.id from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and not o.details ? 'dealer_sin_lic' and ${SIN_LICENCIA} order by o.id limit 500 for update of o skip locked) s where x.id = s.id and x.kind = 'visit'`);
+  await db().query(`update operations x set details = (x.details - 'dealer_sin_lic') || jsonb_build_object('dealer_con_lic', ${MARCA_AHORA}), updated_at = now()
+     from (select o.id from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and o.details ? 'dealer_sin_lic' and not ${SIN_LICENCIA} order by o.id limit 500 for update of o skip locked) s where x.id = s.id and x.kind = 'visit'`);
+  const L = (await db().query<{ num: string; tpl: "vis_lic_vencida" | "vis_lic_renovada"; marca: string }>(
+    `with c as (select o.id, o.number, o.user_id, case when o.details ? 'dealer_sin_lic' then 'vis_lic_vencida' else 'vis_lic_renovada' end as tpl, coalesce(o.details->>'dealer_sin_lic', o.details->>'dealer_con_lic') as marca
+                  from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and (o.details ? 'dealer_sin_lic' or o.details ? 'dealer_con_lic'))
+     select c.number as num, c.tpl, c.marca from c where not exists (select 1 from notif_once n where n.key = c.tpl || ':' || c.id || ':' || c.marca || ':' || c.user_id) order by c.id limit 300`)).rows;
+  const { avisar, avisarNegocio } = await import("./avisos"), B = new (await import("./barrido-uno")).Fallos("visitasLicencia");
+  await B.cada(L, (x) => `solicitud ${x.num}`, async (x) => {
+    const o = await leer(db(), "o.number = $1", [x.num]);
+    if (!o) return;
+    if (x.tpl === "vis_lic_vencida") await avisarNegocio(o.biz, "biz_vis_lic", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o) },
+      { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num], unaVez: `biz_vis_lic:${o.id}:${x.marca}` });
+    if (await avisar(o.uid, x.tpl, { negocio: o.negocio, num: o.num, cuando: cuandoL(o) }, { href: `/vis/${o.num}`, ref: ["visit", o.num], unaVez: `${x.tpl}:${o.id}:${x.marca}` }) === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
+  });
+  B.fin();
+  return L.length;
 }
 
 /* ── El barrido (cada minuto) ── */

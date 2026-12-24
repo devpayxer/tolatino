@@ -21,7 +21,7 @@ const flag = (k, on) => dueno(`update feature_flags set enabled = ${on} where ke
 let RETIRA = () => undefined;
 process.on('exit', () => { try { RETIRA(); dueno(`update businesses set status = 'hidden' where id like 'afc-${RUN}-%'`); dueno(`update feature_flags set enabled = true where key like 'compa.channel.%'`); if (FL.length) dueno(`update feature_flags set enabled = false where key in (${FL.map((k) => `'${k}'`).join(',')})`); } catch { /* la base ya no está */ } });
 const espia = { n: 0 }, nada = async () => undefined, M = cargarApp('apps/web/lib/compa/modelo.ts', {});
-const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }),
+const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/avisos.ts': new Proxy({}, { get: (_o, k) => (k === 'then' ? undefined : nada) }),
   'apps/web/lib/compa/modelo.ts': { ...M, modelo: async () => { espia.n++; return null; } }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
 
 (async () => {

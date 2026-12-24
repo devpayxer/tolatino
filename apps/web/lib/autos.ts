@@ -7,7 +7,7 @@ import { cfgSql } from "./config";
 import { cerrarAnuncio, horasPrueba, retirarAnuncio } from "./visitas-inm";
 import type { Bi } from "./inscripciones-comun";
 import {
-  BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
+  BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, enPausaLic, kindAutosDe, limpiarVin, nombreCarro,
   pideMillas, sinVin, usd, vinValido, visibleCarro,
   type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type KindAutos, type Pago, type Puerta, type Titulo, type Trans,
 } from "./autos-comun";
@@ -63,7 +63,7 @@ export function totalBhph(otd: number, enganche: number, semana: number, meses: 
 /* ── Lo de cada negocio: la herramienta (o lo de base), el tope y el impuesto de su ciudad ── */
 type FilaB = { subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; city: string; hay: boolean; ov: string | null; fee: number | null; tags: number | null; fin: boolean | null; itin: boolean | null;
   nc: boolean | null; idown: number | null; apr: number | null; term: number | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null;
-  bd: number | null; bw: number | null; bm: number | null; lot: number | null; pro: boolean; tope: number; tax: number | null; lic: string | null; v30: number;
+  bd: number | null; bw: number | null; bm: number | null; lot: number | null; pro: boolean; tope: number; tax: number | null; lic: string | null; an: HerrAutos["anuncio"]["est"]; gh: string | null; v30: number;
   tp: { dow: number; min: number; on: boolean }[] | null; tc: number | null; th: number };
 type FilaC = Omit<CarroAuto, "puerta" | "est" | "bhph"> & { price: number; taxBp: number; tax: number; tagsC: number; feeC: number; otd: number;
   ed: number | null; ea: number | null; em: number | null; ep: number | null; et: number | null; bd: number | null; bw: number | null; bk: number | null; bt: number | null; ba: number | null };
@@ -78,6 +78,11 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             ${cfgSql(TOPE_KEY)} as tope,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
             (select l.number from licenses l where l.business_id = b.id and l.kind = 'pa_dealer' and l.status = 'valid' and licencia_vale(l.id) order by l.verified_at desc nulls last limit 1) as lic,
+            case when permiso_vigente(b.id, 'dealer_autos') then 'ok' when anuncio_permitido(b.id, 'auto') then 'gracia'
+                 when exists (select 1 from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null and l.status = 'review') then 'revision'
+                 when exists (select 1 from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null and l.status <> 'withdrawn' and (l.status = 'expired' or l.expires_on < fecha_en_ciudad(l.city_id, now()))) then 'vencida'
+                 else 'falta' end as an,
+            (select max(l.gracia_hasta)::text from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null) as gh,
             (select count(*)::int from vehicle_listings v where v.business_id = b.id and v.status = 'sold' and v.status_at > now() - interval '30 days') as v30,
             s.test_pattern as tp, s.test_cupo as tc,
             (select count(*)::int from class_groups g where g.business_id = b.id and g.purpose = 'prueba' and g.status = 'open' and g.seats_total > g.seats_booked + g.seats_outside) as th
@@ -94,7 +99,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: Record<string, unknown> };
   const itin = b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), garOnb = Number(onb.tool?.gar ?? 0);
   return {
-    kind: kindAutosDe(b.tipo, b.ov), forzado: !!b.ov, subs: b.subs, pro: b.pro, tope: b.tope, taxBp: b.tax, lic: b.lic, vendidos30: b.v30,
+    kind: kindAutosDe(b.tipo, b.ov), forzado: !!b.ov, subs: b.subs, pro: b.pro, tope: b.tope, taxBp: b.tax, lic: b.lic, vendidos30: b.v30, anuncio: { est: b.an, hasta: b.an === "gracia" ? b.gh : null },
     carros: C.rows.map((x) => ({
       id: x.id, name: x.name, desc: x.desc, fotos: x.fotos, vin: x.vin, year: x.year, make: x.make, model: x.model, trim: x.trim, body: x.body, miles: x.miles, hours: x.hours, trans: x.trans, fuel: x.fuel,
       drive: x.drive, title: x.title, history: x.history, historySrc: x.historySrc, inspeccion: x.inspeccion, warranty: x.warranty, wMonths: x.wMonths, wMiles: x.wMiles, street: x.street, cdl: x.cdl,
@@ -395,7 +400,8 @@ export async function recalcularFiltrosAutos(c: Q, negocio: string) {
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b || !b.hay) return;
   const h = (await herramientaAutos(negocio, c))!, F = new Set<string>(), ca = b.ca ?? {}, tj0 = (ca.tarjeta && typeof ca.tarjeta === "object" ? ca.tarjeta : {}) as Record<string, unknown>, tj: Tj = {};
-  const V = h.carros.filter((x) => visibleCarro(x.status) && x.adm == null), bhph = h.kind === "bhph";
+  const pausa = enPausaLic(h); // S-58 · sin su licencia al día la tarjeta no anuncia carros
+  const V = pausa ? [] : h.carros.filter((x) => visibleCarro(x.status) && x.adm == null), bhph = h.kind === "bhph";
   if (h.itin) F.add("itin");
   if (bhph || h.noCredit || h.subs.includes("Sin crédito")) F.add("sincredito");
   if ((h.itin && h.itinDown <= 150000) || (bhph && h.bhphDown <= 150000)) F.add("enganche");
@@ -405,7 +411,7 @@ export async function recalcularFiltrosAutos(c: Q, negocio: string) {
   if (h.casa) F.add("casa");
   if (bhph && h.reporta) F.add("reporta");
   if (h.prueba.horas > 0) F.add("prueba"); // 4ie: alguna hora de prueba de manejo abierta
-  if (conInventario(h.kind)) {
+  if (conInventario(h.kind) && !pausa) {
     const n = Math.max(h.lot, V.length), uno = n === 1;
     tj.eta = h.kind === "moto" ? { es: `${n} ${uno ? "vehículo" : "vehículos"} en la tienda`, en: `${n} ${uno ? "vehicle" : "vehicles"} in store` }
       : h.kind === "rv" ? { es: `${n} ${uno ? "vehículo" : "vehículos"} en el lote`, en: `${n} ${uno ? "vehicle" : "vehicles"} on the lot` }

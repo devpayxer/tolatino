@@ -174,10 +174,13 @@ export type HerrAutos = {
   kind: KindAutos; forzado: boolean; subs: string[]; pro: boolean; carros: CarroAuto[];
   fin: boolean; itin: boolean; noCredit: boolean; itinDown: number; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
   fee: number; tags: number; tope: number; taxBp: number | null; lot: number; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
+  // S-58 · Si sus carros salen: ok · gracia (venció, con la renovación enviada a tiempo y en revisión, hasta ese día) · revision · vencida · falta. En los tres últimos están en pausa.
+  anuncio: { est: "ok" | "gracia" | "revision" | "vencida" | "falta"; hasta: string | null };
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };
 
+export const enPausaLic = (h: Pick<HerrAutos, "anuncio">) => h.anuncio.est !== "ok" && h.anuncio.est !== "gracia";
 export function tituloAutos(h: Pick<HerrAutos, "kind">, es: boolean) { return conInventario(h.kind) ? (es ? "Inventario del lote" : "Lot inventory") : es ? "Tu herramienta" : "Your tool"; }
 const vivos = (h: HerrAutos) => h.carros.filter((x) => visibleCarro(x.status) && x.adm == null);
 /* summary L321: «36 en el lote · 2 vendidos · ITIN desde $1,500 · garantía 3 meses · cargo del dealer $399». */

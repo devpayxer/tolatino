@@ -28,7 +28,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   const cargaApp = (f) => cargarApp(`apps/web/${f}`, STUBS);
   const LD = cargaApp('lib/derechos.ts'), AC = cargaApp('app/admin/acciones-colas.ts'), CO = cargaApp('lib/admin-colas.ts'), AN = cargaApp('app/admin/acciones-negocios.ts'), CM = cargaApp('app/admin/acciones-comunidad.ts'),
     AD = cargaApp('app/admin/acciones-derechos.ts'), AP = cargaApp('lib/apelaciones.ts'), CI = cargaApp('lib/cifrado.ts');
-  const T = telefonosLibres('570556', 20), U = [];
+  const [TN, ...T] = telefonosLibres('570556', 21), U = [], FIN = TN.slice(-4); // TN: el teléfono de quien avisa, solo de esta corrida (el fijo de antes salía en los avisos de otras pruebas)
   const persona = async (n) => { const id = (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test, created_at) values ($1, now(), $2, $3, 'hzl', 'es', true, now() - interval '30 days') returning id::text`, [`+1${String(T[U.length]).replace(/^\+?1(?=\d{10}$)/, '')}`, n, `Zurita${RUN}`])).id; U.push(id); return id; };
   const S1 = await persona('Staff'), S2 = await persona('Otro'), DU = await persona('Duena'), AU = await persona('Autora'), AJ = await persona('Ajena'), BIZ = [];
   const E1 = equipo(S1), como = (s, f) => QUIEN.run(s, f), msg = (r) => r?.msg?.es ?? r?.mensaje ?? '';
@@ -40,7 +40,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   const uno = async (t, id) => q1(`select * from ${t} where id = $1`, [id]);
   const URL = 'https://pruebas.tolatino.com';
   let nc = 0;
-  const base = (enlaces, o = {}) => ({ nombre: 'Rosa Marte Peña', direccion: `77 Calle Secreta ${RUN}, Hazleton PA`, telefono: '570 555 0199', correo: `rosa${nc++}.${RUN}@ejemplo.com`, obra: `La foto del mural que tomé en 2024 ${RUN}`, enlaces: enlaces.map((x) => (typeof x === 'string' ? { url: x, detalle: '' } : x)), buenaFe: true, exacto: true, perjurio: true, firma: 'rosa marte pena', ...o });
+  const base = (enlaces, o = {}) => ({ nombre: 'Rosa Marte Peña', direccion: `77 Calle Secreta ${RUN}, Hazleton PA`, telefono: `570 556 ${FIN}`, correo: `rosa${nc++}.${RUN}@ejemplo.com`, obra: `La foto del mural que tomé en 2024 ${RUN}`, enlaces: enlaces.map((x) => (typeof x === 'string' ? { url: x, detalle: '' } : x)), buenaFe: true, exacto: true, perjurio: true, firma: 'rosa marte pena', ...o });
   const mandar = (p, cx = null) => LD.mandarAviso(p, { host: 'pruebas.tolatino.com', conexion: cx, en: false });
   const caso = async (n, k = 'dmca_notice', st = 'open') => (await q1(`select q.id::text from queue_items q where q.queue = 'dmca' and q.subject_kind = $2 and q.status = $3 and q.subject_id in (select case $2 when 'dmca_notice' then n.id::text else (select k.id::text from dmca_counters k where k.notice_id = n.id order by k.id desc limit 1) end from dmca_notices n where n.number = $1) order by q.id desc limit 1`, [n, k, st]))?.id;
   const correos = async (n) => { const L = (await q(`select o.* from email_outbox o join dmca_notices n on o.ref_kind = 'dmca_notice' and o.ref_id = n.id::text where n.number = $1 order by o.id`, [n])).rows; return L.map((x) => ({ ...x, abierto: x.private_enc ? JSON.parse(CI.descifrar(x.private_enc)) : null })); };
@@ -77,7 +77,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   console.log('2 · Los datos');
   const priv = await q1(`select count(*) n from dmca_private`), co1 = await correos(a1.numero);
   ok(+priv.n === 0, 'sin declararse, la app no lee los datos (RLS)');
-  const secreto = new RegExp(`Calle Secreta|555.?0199|rosa\\d*\\.${RUN}|Rosa Marte`, 'i');
+  const secreto = new RegExp(`Calle Secreta|556.?${FIN}|rosa\\d*\\.${RUN}|Rosa Marte`, 'i');
   const todo = async () => { const L = []; for (const t of ['dmca_notices', 'dmca_items', 'dmca_counters', 'queue_items', 'audit_entries', 'notifications', 'email_outbox']) L.push(JSON.stringify((await q(`select to_jsonb(x) j from ${t} x order by 1 desc limit 4000`)).rows)); return L.join('\n'); };
   ok(!secreto.test(await todo()), 'ni el nombre, ni la dirección, ni el teléfono ni el correo están en claro en la base');
   ok(co1.length === 1 && co1[0].to_email === 'privado@tolatino.invalid' && co1[0].abierto.to.startsWith('rosa') && co1[0].abierto.html.includes(a1.numero) && co1[0].abierto.html.includes('/dmca/confirmar?t='), 'el acuse sale con el número y el enlace, cifrado en la bandeja');
@@ -110,7 +110,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   ok(rs.ok, `completo: se acepta (${msg(rs)})`);
   ok((await uno('com_posts', P1)).status === 'hidden' && (await uno('media', F1)).status === 'removed' && (await uno('media', F2)).status === 'visible' && (await uno('com_posts', P2)).status === 'visible' && (await uno('businesses', N)).status === 'active', 'se oculta SOLO lo señalado: la otra foto, la otra publicación y la página siguen');
   const av = await avisos(AU, 'dmca_oculto'), avn = await avisos(DU, 'biz_dmca_oculto');
-  ok(av.length === 1 && avn.length === 1 && av[0].body.includes(a1.numero) && !/Rosa|mural|Secreta|0199|@/.test(JSON.stringify([av, avn])), 'a quien publicó le llega el aviso con su número, sin datos de nadie (el nombre y la obra los ve en su cuenta)');
+  ok(av.length === 1 && avn.length === 1 && av[0].body.includes(a1.numero) && !new RegExp(`Rosa|mural|Secreta|556.?${FIN}|@`).test(JSON.stringify([av, avn])), 'a quien publicó le llega el aviso con su número, sin datos de nadie (el nombre y la obra los ve en su cuenta)');
   ok((await avisos(AU, 'com_hide')).length === 0, 'y no le llega el aviso de siempre, que manda a apelar');
   ok(/lo ocultamos/.test((await correos(a1.numero)).at(-1).abierto.subject), 'a quien avisó se le escribe el resultado');
   ok(!(await como(E1, () => AC.decidirDmca(q01, 'no', 'x'))).ok, 'decidido una vez, no se decide otra');
@@ -143,7 +143,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   ok(await LD.miAviso(AJ, a1.numero) === null && /No encontramos/.test(msg(await LD.contestar(AJ, a1.numero, contra()))), 'quien no es el dueño ni lo ve ni contesta');
   for (const k of ['error', 'corte', 'notificar']) ok(/tres frases/.test(msg(await LD.contestar(AU, a1.numero, contra({ [k]: false })))), `sin la frase «${k}»: no entra`);
   const mio = await LD.miAviso(AU, a1.numero);
-  ok(mio.puede && mio.quien === 'Rosa Marte Peña' && /mural/.test(mio.obra) && mio.items.length === 1 && !/Secreta|0199|@/.test(JSON.stringify(mio)), 'quien lo publicó ve solo lo suyo, con el nombre y la obra');
+  ok(mio.puede && mio.quien === 'Rosa Marte Peña' && /mural/.test(mio.obra) && mio.items.length === 1 && !new RegExp(`Secreta|556.?${FIN}|@`).test(JSON.stringify(mio)), 'quien lo publicó ve solo lo suyo, con el nombre y la obra');
   const [c1, c1b] = await Promise.all([LD.contestar(AU, a1.numero, contra()), LD.contestar(AU, a1.numero, contra())]);
   ok([c1, c1b].filter((r) => r.ok).length === 1, 'dos veces a la vez: entra una');
   const qc = await caso(a1.numero, 'dmca_counter');
@@ -262,7 +262,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   ok((await uno('users', DU)).status === 'active', 'y la cuenta del dueño sigue');
   console.log('8d · La revisión de permisos y datos');
   // (1) y (8) Quien es parte, o solo puede ver, no recibe los datos de nadie.
-  const PX = await pub('Es del equipo'), ax = await mandar(base([`${URL}/comunidad/p/${PX}`], { correo: `v.ictima+1.${RUN}@gmail.com` })), qx = await caso(ax.numero), limpioDe = (k) => !/Calle Secreta|555 0199|ejemplo\.com|gmail\.com|Rosa Marte/i.test(JSON.stringify(k));
+  const PX = await pub('Es del equipo'), ax = await mandar(base([`${URL}/comunidad/p/${PX}`], { correo: `v.ictima+1.${RUN}@gmail.com` })), qx = await caso(ax.numero), limpioDe = (k) => !new RegExp(`Calle Secreta|556.?${FIN}|ejemplo\\.com|gmail\\.com|Rosa Marte`, 'i').test(JSON.stringify(k));
   const kp = await CO.caso(equipo(AU), qx);
   ok(!!kp && kp.suyoP && !kp.dmca && limpioDe(kp), '(1) quien lo publicó, siendo del equipo: ni la dirección, ni el teléfono, ni el correo, ni la firma');
   await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Otro', 'active', '{ord}')`, [M2, S2]);

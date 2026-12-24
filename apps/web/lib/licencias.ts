@@ -106,14 +106,16 @@ export async function barrerLicencias() {
 /* CA-7a (P5) · La licencia con fecha (licenses.expires_on) avisa a cada dueña como la de licor: a 30, 7 y 1 día y al vencer, contando en su ciudad. Sin tabla de eventos: la
    marca de entregado de avisar() (notif_once «lic:<licencia>:<vence>:<umbral>:<cuenta>») es la que hace que cada aviso salga una vez y que lo que no quedó se reintente. Que sus
    servicios dejen de salir NO depende de aquí (permiso_vigente compara la fecha en cada consulta). El licor no entra: tiene el suyo (barrerLicenciasAlcohol). */
+// S-58 · `hasta`: la de dealer que venció con su renovación enviada a tiempo; sus carros siguen hasta ese día y el aviso lo dice.
 export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
-  const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; vence: string; otra: boolean; marca: string }>(
+  const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; vence: string; otra: boolean; marca: string; hasta: string | null }>(
     `with c as (
-       select l.id, l.business_id, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.expires_on, l.recomprobar, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
+       select l.id, l.business_id, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.expires_on, l.recomprobar,
+              case when exists (select 1 from license_rules r where r.kind = l.kind and r.license_class = 'dealer_autos') and l.member_id is null then l.gracia_hasta end as hasta, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol join businesses b on b.id = l.business_id and b.status = 'active'
         where l.status = 'valid' and l.expires_on between (now() at time zone 'America/New_York')::date - 8 and (now() at time zone 'America/New_York')::date + 31
      ), e as (select c.*, case when quedan < 0 then 'vencida' when quedan <= 1 then '1' when quedan <= 7 then '7' else '30' end as marca from c where quedan between -7 and 30)
-     select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.expires_on::text as vence, e.recomprobar as otra, e.marca
+     select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.expires_on::text as vence, e.recomprobar as otra, e.marca, e.hasta::text
        from e join business_members m on m.business_id = e.business_id and m.status = 'active' and m.kind = 'owner' and m.user_id is not null
       where not exists (select 1 from notif_once n where n.key = 'lic:' || e.id || ':' || e.expires_on || ':' || e.marca || ':' || m.user_id)
       order by e.id, m.user_id limit 300`)).rows;
@@ -121,7 +123,7 @@ export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
   const B = new (await import("./barrido-uno")).Fallos("licenciasFecha");
   let avisados = 0;
   await B.cada(L, (a) => `licencia ${a.lic} a ${a.dueno}`, async (a) => {
-    const quedo = await avisar(a.dueno, `biz_licencia_${a.otra ? "comprobar_" : ""}${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.vence) }, { unaVez: `lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic], href: `/panel/${a.negocio}/pagina/lic` });
+    const quedo = await avisar(a.dueno, a.marca === "vencida" && a.hasta ? "biz_licencia_gracia" : `biz_licencia_${a.otra ? "comprobar_" : ""}${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.vence), hasta: a.hasta ? fechaLarga(a.hasta) : "" }, { unaVez: `lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic], href: `/panel/${a.negocio}/pagina/lic` });
     if (quedo === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
     avisados++;
   });

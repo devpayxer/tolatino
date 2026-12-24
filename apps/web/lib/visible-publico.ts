@@ -15,6 +15,12 @@ export const CONTROL_OK = (i: string) =>
 /* S-41 · La vivienda que se declara «para mayores de 62» sale cuando To'Latino confirma la declaración; la que no la declara, siempre. `pl` es el alias de
    property_listings. Lo leen la ficha, Buscar, la reserva de visitas y los filtros (guardián anuncioDeViviendaRevisado). */
 export const MAYORES_OK = (pl: string) => `${pl}.senior_status in ('none', 'ok')`;
+/* 24 dic (S-58) · El anuncio que pide licencia para publicarse (un carro, siempre; una propiedad, si su subcategoría la pide): sale y recibe solicitudes solo con la licencia al día, o con la
+   renovación enviada a tiempo y en revisión (hasta 10 días). Lo decide la base en cada consulta (anuncio_permitido, 1301): al vencer se oculta solo y al renovar vuelve solo. `a` es el alias
+   de vehicle_listings o property_listings. ANUNCIO_OK, para un negocio; ANUNCIO_OK_CIUDAD, para una lista: la base lo cuenta una vez por consulta (`ciudad` es el parámetro).
+   Guardián anuncioConSuLicencia. */
+export const ANUNCIO_OK = (a: string, tipo: "auto" | "inm") => `anuncio_permitido(${a}.business_id, '${tipo}')`;
+export const ANUNCIO_OK_CIUDAD = (a: string, tipo: "auto" | "inm", ciudad: string) => `${a}.business_id <> all ((select negocios_sin_anuncios('${tipo}', ${ciudad}))::text[])`;
 /* La novedad u oferta ligada a un artículo que su control no deja salir tampoco sale (la que no lleva artículo, sí). `p` es el alias de business_posts. */
 export const NOVEDAD_CONTROL_OK = (p: string) => `(${p}.item_id is null or novedad_permitida(${p}.item_id))`;
 
