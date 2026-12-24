@@ -408,7 +408,9 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
       await ev(c, o.id, "noshow", "member", actorId, o.dep ? { es: `No había nadie · el depósito de ${money(o.dep)} se queda`, en: `Nobody home · ${money(o.dep)} deposit kept` } : { es: "No había nadie", en: "Nobody home" });
-      despues = async () => { await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie"); };
+      // 24 dic (S-88, decisión KA) · La visita de un plan ya está pagada: la primera del mes se repone y la siguiente cuenta como hecha (lib/planes.ts › reponerVisita).
+      const P = typeof o.det?.plan === "string" ? await import("./planes") : null, rep = P ? await P.reponerVisita(c, o.id, "nadie") : null;
+      despues = async () => { if (P && rep) await P.avisarReposicion(numero, rep, "nadie"); else await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie"); };
       return { ok: true };
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
@@ -530,7 +532,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
-      if (nadie && typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
+      if (nadie && typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.id, "nollego");
       await ev(c, o.id, "cancelled", por, userId, nadie ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : pierde && S.razon === "camino" ? { es: "Canceló con el negocio en camino: el depósito se queda", en: "Cancelled with the business on the way: deposit kept" } : pierde ? { es: `Canceló con menos de ${o.cxh} h: el depósito se queda`, en: `Cancelled less than ${o.cxh} h before: deposit kept` } : undefined);
       // 9v (sexta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida,
       // que alerta hold_stuck · nada), nunca tirar lo que contestó la pasarela. Al negocio, {dinero} de biz_cita_cx (0223) con lo que pasó, y lo que se queda

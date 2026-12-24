@@ -45,6 +45,10 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Confirmas el cobro con tu banco pero el aviso de tu banco no nos llega | Lo vemos en Stripe en menos de 15 minutos y el mes queda cobrado (una vez). |
 | Stripe no contesta al cobrar (una falla de la red) | No cuenta como rechazo: el plan sigue igual y no te llega «tu banco rechazó el cobro». El cobro queda en camino y se termina solo en unos minutos; nunca se cobra dos veces el mismo mes. |
 | Pasa un día y Stripe sigue sin contestar | To'Latino le pregunta a Stripe qué pasó: si se cobró, el mes queda pagado (una vez); si el cobro nunca llegó, no se cobró nada y el plan se vuelve a cobrar solo, sin contarlo como rechazo. |
+| Llegan y no hay nadie en tu casa | La primera vez en el mes, tu plan **repone esa visita sin costo**: queda puesta una semana después, te llega la fecha y puedes cambiar la hora desde la cita. La siguiente del mismo mes **cuenta como hecha**. No se cobra nada aparte. Desde el 24 dic. |
+| Dicen que no había nadie y sí estabas | Abre la visita y toca **«Sí estaba»**: es una solicitud de ayuda. El negocio tiene 24 h para responder; si no responde o no estás de acuerdo, lo revisa To'Latino. Tienes 7 días para decirlo. Si el negocio acepta volver, la visita nueva queda puesta sola. |
+| El negocio cancela la visita o no llega | Se repone sin costo y no gasta la reposición del mes. Si la canceló, el aviso te dice la fecha nueva. Tu plan enseña la nueva en «Próximas visitas». |
+| La visita no se puede reponer sola (el plan está en pausa o el negocio no recibe nada nuevo) | Te lo decimos y lo revisa el equipo de To'Latino. |
 | Saltas la próxima | Esa visita se quita y ese mes no se cobra. |
 | Pausas un mes | Igual que saltar, y el plan dice «En pausa» hasta la fecha en que vuelve (o hasta que toques «Reanudar»). |
 | Tu plan es de meses fijos (abril y octubre) y quieres pausarlo | «Pausar un mes» no sale en esos planes. Salta la próxima visita o cancela el plan. Desde el 23 dic. |
@@ -67,6 +71,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 **Mi plan dice «En espera»: ¿qué hago?** Nada: el negocio todavía no puede cobrar en la app. No se te cobra ni hay visitas mientras tanto, y te avisamos cuando siga. Si quieres, escríbele al negocio o cancela el plan.
 **¿Cuándo me cobran?** El día de tu primera visita y después cada mes ese mismo día del mes. **¿Cobran si no hay visita?**
 Si saltas o pausas, no. **¿Me cobran de golpe los meses que estuvo parado?** No: nunca. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
+**No había nadie cuando llegaron: ¿pierdo la visita?** La primera vez en el mes, no: se repone sin costo. La siguiente cuenta como hecha. **¿Puedo cambiar la hora de la que repone?** Sí, desde la cita.
 **El negocio ya no da servicio: ¿pierdo lo que pagué?** Si pagaste una visita que no recibiste, cancela el plan y ese cobro vuelve a tu tarjeta. Si la hora de la visita ya pasó, lo revisa el equipo.
 
 ## El recordatorio de cada visita
@@ -119,6 +124,10 @@ conditioning in April), charged every month to your card.
 | You confirm the charge with your bank but your bank's notice does not reach us | We see it in Stripe in under 15 minutes and the month is charged (once). |
 | Stripe does not answer when charging (a network failure) | It does not count as a decline: the plan stays the same and you do not get «your bank declined the charge». The charge is on its way and finishes by itself in a few minutes; the same month is never charged twice. |
 | A day passes and Stripe still has not answered | To'Latino asks Stripe what happened: if it was charged, the month is paid (once); if the charge never arrived, nothing was charged and the plan is charged again by itself, without counting it as a decline. |
+| They arrive and nobody is home | The first time in the month, your plan **makes up that visit at no cost**: it is set for one week later, you get the date and can change the time from the visit. The next one that month **counts as done**. There is no separate charge. Since Dec 24. |
+| They say nobody was home and you were | Open the visit and tap **"I was home"**: it is a help request. The business has 24 h to reply; if they do not reply or you disagree, To'Latino reviews it. You have 7 days to say so. If the business agrees to come back, the new visit is set automatically. |
+| The business cancels the visit or does not come | It is made up at no cost and does not use the month's make-up visit. If they cancelled it, the notice tells you the new date. Your plan shows the new one under "Upcoming visits". |
+| The visit cannot be made up automatically (the plan is paused or the business is not taking anything new) | We tell you and the To'Latino team reviews it. |
 | You skip the next one | That visit is removed and that month is not charged. |
 | You pause a month | Same as skipping, and the plan says "Paused" until the date it returns (or until you tap "Resume"). |
 | Your plan has fixed months (April and October) and you want to pause it | "Pause one month" is not shown on those plans. Skip the next visit or cancel the plan. Since Dec 23. |
@@ -141,6 +150,7 @@ conditioning in April), charged every month to your card.
 **My plan says «On hold»: what do I do?** Nothing: the business cannot charge in the app yet. You are not charged and there are no visits meanwhile, and we will let you know when it continues. If you want, write to the business or cancel the plan.
 **When am I charged?** On the day of your first visit and then every month on that same day of the month. **Do they charge if there is no visit?**
 If you skip or pause, no. **Am I charged at once for the months it was stopped?** No, never. **Can I change the day?** Cancel and start again with the new day (or write to the business).
+**Nobody was home when they came: do I lose the visit?** The first time in the month, no: it is made up at no cost. The next one counts as done. **Can I change the time of the make-up visit?** Yes, from the visit.
 **The business no longer gives service: do I lose what I paid?** If you paid for a visit you did not get, cancel the plan and that charge goes back to your card. If the visit's time already passed, the team reviews it.
 
 ### The reminder for each visit

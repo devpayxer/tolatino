@@ -85,9 +85,9 @@ export function PlanEstado({ p, es, pago, franja, bajo = false }: { p: PlanVista
           <div className="rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("PRÓXIMAS VISITAS", "UPCOMING VISITS")}</div>
             <div className="mt-2.5 flex flex-col gap-2">{p.proximas.map((v, i) => (
-              <button key={v.fecha} type="button" disabled={!v.cita} onClick={() => v.cita && router.push(`/cita/${v.cita}`)} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5 text-left">
+              <button key={v.cita ?? v.fecha} type="button" disabled={!v.cita} onClick={() => v.cita && router.push(`/cita/${v.cita}`)} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5 text-left">
                 <span className="h-10 w-10 flex-none rounded-xl bg-photo-bg" style={fondo(p.negocio.foto, 40)} />
-                <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{`${cap(fL(v.fecha))} · ${win}`}</span>
+                <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{`${cap(fL(v.fecha))} · ${v.m === undefined ? win : `${hL(v.m)}–${hL(v.m + 120)}`}`}</span>
                   <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{`${i === 0 && p.st === "active" ? E2("PRÓXIMA · ", "NEXT · ") : ""}${dinero(p.precio)}${E2(" AL MES", " A MONTH")}`}</span></span>
                 {v.cita && <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />}</button>))}</div>
           </div>
@@ -101,6 +101,7 @@ export function PlanEstado({ p, es, pago, franja, bajo = false }: { p: PlanVista
           <div className="mt-3.5"><div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("CÓMO SE COBRA", "HOW YOU ARE CHARGED")}</div>
             <div className="mt-2 flex flex-col gap-1.5 text-[12.5px] font-medium leading-[1.45] text-ink/70">
               <div>{p.sinTarjeta ? E2(`${dinero(p.precio)} cada mes. Sin tarjeta: elige una.`, `${dinero(p.precio)} monthly. No card: choose one.`) : E2(`${dinero(p.precio)} cada mes en tu ${p.tarjeta ?? "tarjeta"}${p.proxCobro && p.st !== "cancelled" && !p.espera && !p.razon ? `; el próximo, el ${fL(p.proxCobro)}` : ""}.`, `${dinero(p.precio)} monthly on your ${p.tarjeta ?? "card"}${p.proxCobro && p.st !== "cancelled" && !p.espera && !p.razon ? `; next on ${fL(p.proxCobro)}` : ""}.`)}</div>
+              <div>{E2("Si llegan y no hay nadie, esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.", "If they arrive and nobody is home, that visit is made up once a month at no cost. The next one counts as done.")}</div>
               <div>{E2("Lo que pase de lo incluido se cotiza aparte y solo se hace con tu OK.", "Anything beyond what is included is quoted separately and only done with your OK.")}</div>
               {p.cobros.map((c) => <div key={c.seq} className="flex justify-between gap-3 font-mono text-[10.5px] font-semibold text-ink/60"><span>{E2(`COBRO ${c.seq}`, `CHARGE ${c.seq}`)}</span><span>{dinero(c.monto)}</span></div>)}
             </div></div>

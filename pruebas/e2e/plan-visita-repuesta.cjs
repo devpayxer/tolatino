@@ -1,0 +1,158 @@
+// 24 dic (S-88, decisión KA) · La visita de un plan mensual que no se dio, por las funciones REALES (lib/planes.ts, citas-flujo.ts, citas-negocio.ts, ayuda-cita.ts) y con la pasarela simulada.
+//   1 «No había nadie», primera del mes: se repone una semana después, el aviso y la cita dicen la fecha, la próxima visita es la nueva y no hay otro cobro
+//   2 dos veces lo mismo: una sola reposición · 3 la siguiente del mes (y la que ya reponía a otra) cuenta como hecha; al mes siguiente vuelve a reponerse
+//   4 la persona le cambia la hora a la que repone, y a la de siempre no · 5 cancela el negocio: el aviso dice la fecha nueva y «Próxima visita» no enseña la cancelada
+//   6 no se puede reponer: lo sabe la persona y el equipo de dinero, una vez · 7 «Sí estaba»: la ayuda se abre 7 días, sin devolución que no existe; al aceptar «que vuelva», nace otra
+//   8 una visita sin plan sigue igual · 9 ningún aviso sale con un hueco vacío (el de «plan empezado» decía «con :»)
+// Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Todo en UNA transacción que se deshace: corre dos veces seguidas.
+// Uso: node pruebas/e2e/plan-visita-repuesta.cjs
+const ENT = require('../lib/entorno.cjs');
+const path = require('path'), { randomUUID, randomBytes } = require('crypto');
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { Client } = require(path.join(ENT.RAIZ, 'apps/web/node_modules/pg'));
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+process.env.TOLATINO_ENTORNO = process.env.TOLATINO_ENTORNO || 'pruebas';
+let fallas = 0, checks = 0;
+const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d).slice(0, 500)}`); } };
+const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID(), REF = process.env.PLANES_REF ? { ref: process.env.PLANES_REF } : {};
+
+(async () => {
+  const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
+  let n = 0, cola = Promise.resolve();
+  // Una conexión y una consulta a la vez, cada una con su punto de guardado; begin, commit y rollback del servidor son puntos de guardado (como vivo-motores).
+  const q = (t, p) => { const r = cola.then(async () => { const s = `v_${++n}`; await C.query(`savepoint ${s}`); try { const x = await C.query(t, p); await C.query(`release savepoint ${s}`); return x; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } }); cola = r.catch(() => {}); return r; };
+  const v1 = async (t, p) => (await q(t, p)).rows[0];
+  const conexion = () => { let s = null; return { release() {}, query: async (t, p) => { const w = typeof t === 'string' ? t.trim().toLowerCase() : '';
+    if (w === 'begin') { s = `tx_${++n}`; await cola; return C.query(`savepoint ${s}`); }
+    if (w === 'commit') { await cola; const r = await C.query(`release savepoint ${s}`); s = null; return r; }
+    if (w === 'rollback') { await cola; if (!s) return { rows: [] }; return C.query(`rollback to savepoint ${s}`); }
+    if (/^(savepoint|release savepoint|rollback to savepoint) /.test(w)) { await cola; return C.query(t); }
+    return q(t, p); } }; };
+  const tx = async (f) => { const c = conexion(); await c.query('begin'); try { const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } };
+  const D = { db: () => ({ query: q, connect: async () => conexion() }), tx, txAuditada: async (al, f) => tx(async (c) => { const r = await f(c); if (r?.ok && al) await al(c, r); return r; }) };
+  const avisados = [];
+  const avisos = new Proxy({ avisar: async (u, tpl, v) => { avisados.push({ u, tpl, v }); return true; }, avisarNegocio: async (b, tpl, v) => { avisados.push({ b, tpl, v }); return true; } }, { get: (o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : o[k] ?? (async () => true)) });
+  const nextHeaders = { cookies: async () => ({ get: () => undefined, set() {}, delete() {} }), headers: async () => new Map([['host', 'pruebas.local']]) };
+  const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D, 'next/headers': nextHeaders }, REF), P = PAS.pasarela, llaves = [];
+  let sinRespuesta = 0; // las próximas llamadas en que Stripe no contesta
+  for (const m of ['cobrarFuera', 'cobrarDirecto']) { const real = P[m].bind(P); P[m] = async (x) => { llaves.push(x.idem); if (sinRespuesta > 0) { sinRespuesta--; return { ok: false, codigo: 'red', mensaje: { es: 'sin respuesta', en: 'no answer' } }; } return real(x); }; }
+  const recibos = new Proxy({}, { get: (_o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : async () => true) });
+  const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/correo/recibos.ts': recibos, 'next/headers': nextHeaders };
+  const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, STUBS, REF);
+  try {
+    await C.query('begin');
+    const tel = require('../lib/telefono-libre.cjs').telNuevo;
+    const persona = async (nom) => (await v1(`insert into users (phone, first_name, last_name, home_city_id, phone_verified_at) values ($1, $2, 'Pausa', 'hzl', now()) returning id::text`, [await tel(v1), nom])).id;
+    const yo = await persona('Clara'), DU = await persona('Dora');
+    const tarjeta = async (u) => { const pm = `pm_sim_visa_4242_${randomBytes(4).toString('hex')}`; await q(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, status) values ($1, $2, 'visa', '4242', '12/30', false, true, 'active')`, [u, pm]); return pm; };
+    const b = `pp-${RUN}`;
+    await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, geo) values ($1, 'hzl', 'NEG-HOGAR', 'Hogar que repone', 'active', '{svc}', st_setsrid(st_makepoint(-75.97, 40.96), 4326)::geography)`, [b]);
+    await q(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dora')`, [b, DU]);
+    await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, 'acct_sim_' || $1, 'enabled', true, true, true)`, [b]);
+    await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
+    for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["08:00","18:00"]]') on conflict (business_id, module, weekday) do update set open = true, ranges = excluded.ranges`, [b, d]);
+    const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id`, [yo])).id;
+    await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [yo, dir]);
+    const PL = L('planes'), PM = await tarjeta(yo), hoy = (await v1(`select (now() at time zone 'America/New_York')::date::text as d`)).d;
+    const mas = (n, f = hoy) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const enMes = (n, dia) => { const d = new Date(`${hoy}T12:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, dia, 12)).toISOString().slice(0, 10); };
+    // Un día de cobro que hoy no es, para que «ninguno» quiera decir ninguno. El próximo que toca: este mes si no ha pasado; si no, el siguiente.
+    const DIA = Number(hoy.slice(8)) > 14 ? 5 : 20, prox = enMes(0, DIA) >= hoy ? enMes(0, DIA) : enMes(1, DIA);
+    // Un plan de verdad (empezarPlan) puesto en la fecha que toca; sus citas se quitan para que cada caso ponga las suyas.
+    const plan = async (x, meses = null) => {
+      const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
+      const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
+      const num = r.numero;
+      await q(`update operations set status = 'cancelled' where kind = 'appointment' and details->>'plan' = $1`, [num]);
+      const c = { status: 'active', visit_months: meses, charge_day: DIA, next_visit_on: mas(9), paused_until: null, charges_ok: 0, fail_count: 0, ...x }, K = Object.keys(c);
+      await q(`update plan_subscriptions s set ${K.map((k, i) => `${k} = $${i + 2}`).join(', ')} from operations o where o.id = s.operation_id and o.number = $1`, [num, ...K.map((k) => c[k])]);
+      const sub = () => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.fail_count::int as fallos, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.paused_until::text as hasta from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
+      return { num, sub, fecha, pagos: async () => (await v1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'captured'`, [num])).n,
+        vueltas: async (n) => { for (let i = 0; i < n; i++) await PL.barrerPlanes({ numero: num }); }, avisos: (tpl) => avisados.filter((a) => a.tpl === tpl),
+        visita: (fecha, st = 'done', por = null) => q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, cancel_reason) values ($1, 'appointment', 'hzl', $2, $3, $4, ($5::date + time '10:00') at time zone 'America/New_York', $6::jsonb, 0, 0, 'app', gen_random_uuid(), true, $7)`,
+          [`C-9${String(Date.now()).slice(-6)}${++n}`, b, yo, st, fecha, JSON.stringify({ k: 'plan', plan: num, rubro: 'hogar', svc: { es: 'Plan', en: 'Plan' } }), por]) };
+    };
+    const F = L('citas-flujo'), N = L('citas-negocio'), AY = L('ayuda-cita'), CC = L('cambio-cita');
+    // La primera visita del plan, corrida a ahora (la franja ya empezó y nadie marcó «Llegué»): lo que el negocio ve cuando toca «No había nadie».
+    const det = async (num) => (await v1(`select id::text, status as st, status_detail as sd, details as d, scheduled_at as at, (scheduled_at at time zone 'America/New_York')::date::text as ymd, cancel_reason as razon from operations where number = $1`, [num]));
+    let cual = 0;
+    const visita = async (x, cuando = `now() - interval '5 minutes'`, extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
+      await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ($1, 'appointment', 'hzl', $2, $3, 'confirmed', ${cuando}, 120, $4::jsonb, 0, 0, 'app', gen_random_uuid(), true)`,
+        [num, b, yo, JSON.stringify({ k: 'plan', ...(x ? { plan: x.num } : {}), rubro: 'hogar', svc: { es: 'Plan', en: 'Plan' }, ...extra })]); return num; };
+    const nadie = (num) => F.citaPaso(b, num, 'nadie', DU), abre = async (p) => { avisados.length = 0; return p(); };
+    const pinta = async (a) => { const t = await v1(`select title, body from notif_templates where key = $1`, [a.tpl]); if (!t) return { es: '¡sin plantilla!', en: '¡sin plantilla!' };
+      const f = (l) => `${t.title[l]} · ${t.body[l]}`.replace(/\{(\w+)\}/g, (_, k) => { const y = a.v[k]; return y == null ? `{${k}}` : typeof y === 'object' ? y[l] : String(y); }); return { es: f('es'), en: f('en') }; };
+    const limpio = (t) => [t.es, t.en].every((l) => !/[{}]| con :|with :| {2,}| [,.]|¡sin/.test(l));
+    const alertas = async (op) => (await v1(`select count(*)::int as n from money_alerts where kind = 'plan_visit_lost' and subject_id = $1`, [`visita:${op}`])).n;
+    const largo = (ymd) => ({ es: new Date(`${ymd}T12:00:00Z`).toLocaleDateString('es-US', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', ''), en: new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) });
+    const lejos = { next_visit_on: mas(38), next_charge_on: mas(38) };
+
+    console.log('0 · El aviso de «plan empezado»');
+    { avisados.length = 0; const x = await plan(lejos), a = avisados.find((z) => z.tpl === 'plan_activo'), t = a && await pinta(a);
+      ok(!!a && a.v.negocio === 'Hogar que repone' && limpio(t) && t.es.includes('con Hogar que repone'), 'dice con qué negocio', t ?? avisados); await x.sub(); }
+
+    console.log('1 · «No había nadie», la primera del mes');
+    const x = await plan({ ...lejos, charges_ok: 1 }), v1a = await visita(x), hoyV = (await det(v1a)).ymd; let rep;
+    { const antes = await x.sub(), r = await abre(() => nadie(v1a)), o = await det(v1a); rep = o.d.repuesta; const w = rep && await det(rep), s = await x.sub();
+      ok(r.ok && o.st === 'done' && o.sd === 'noshow', 'la visita se cierra como «no había nadie»', { r, o });
+      ok(!!w && w.st === 'confirmed' && w.ymd === mas(7, hoyV) && w.d.repone === v1a && w.d.reponePor === 'nadie', 'nace la que la repone, una semana después, y dice a cuál', w);
+      ok(s.cobro === antes.cobro && s.visita === antes.visita && (await x.pagos()) === 0, 'sin otro cobro y con el plan en la misma fecha', { antes, s });
+      const a = avisados.filter((z) => z.u === yo), t = a[0] && await pinta(a[0]), f = largo(mas(7, hoyV));
+      ok(a.length === 1 && a[0].tpl === 'plan_nadie_repone' && t.es.includes(f.es) && t.en.includes(f.en) && limpio(t), 'un aviso a la persona, con la fecha, en los dos idiomas', t ?? a);
+      const p = await PL.planVista(yo, x.num); ok(p.proximas[0]?.cita === rep && p.proximas[0]?.fecha === w.ymd, '«Próxima visita» es la nueva', p.proximas);
+    }
+    console.log('2 · Lo mismo dos veces');
+    { const o = await det(v1a), r = await D.tx((c) => PL.reponerVisita(c, o.id, 'nadie')), k = await v1(`select count(*)::int as n from operations where details->>'plan' = $1 and details->>'repone' = $2`, [x.num, v1a]);
+      ok(r.repone === rep && r.dia === mas(7, hoyV) && k.n === 1, 'devuelve la que ya estaba y no nace otra', { r, k });
+      const otra = await nadie(v1a); ok(!otra.ok, 'y el negocio no la marca otra vez', otra); }
+    console.log('3 · La siguiente del mes');
+    { const y = await visita(x), r = await abre(() => nadie(y)), o = await det(y), t = avisados[0] && await pinta(avisados[0]);
+      ok(r.ok && o.d.cuenta === true && !o.d.repuesta, 'cuenta como hecha: no se repone', o.d);
+      ok(avisados.length === 1 && avisados[0].tpl === 'plan_nadie_cuenta' && limpio(t), 'y el aviso lo dice', t ?? avisados);
+      await q(`update operations set scheduled_at = now() - interval '5 minutes' where number = $1`, [rep]); await nadie(rep); const z = await det(rep);
+      ok(z.d.cuenta === true && !z.d.repuesta, 'la que ya reponía a otra tampoco se repone, caiga en el mes que caiga', z.d);
+      // Las de este mes pasan al anterior: el mes nuevo tiene la suya.
+      const p2 = await plan(lejos), vieja = await visita(p2); await nadie(vieja); const vr = (await det(vieja)).d.repuesta;
+      await q(`update operations set scheduled_at = scheduled_at - interval '40 days' where number = any($1)`, [[vieja, vr]]);
+      const w = await visita(p2); await nadie(w); ok(!!(await det(w)).d.repuesta, 'al mes siguiente, la primera se repone otra vez', (await det(w)).d);
+    }
+    console.log('4 · La persona escoge la hora');
+    { const p = await plan(lejos), a = await visita(p); await nadie(a); const o = await det((await det(a)).d.repuesta), dos = { dos: false, flota: false };
+      ok(CC.noCambia(o.d, dos) === null, 'a la que repone le puede cambiar la hora');
+      ok(CC.noCambia((await det(a)).d, dos) === 'plan', 'a la de siempre no: se salta desde el plan');
+      // Si la mueve al día de la visita que toca, la que toca nace igual.
+      await q(`update plan_subscriptions s set next_visit_on = $2::date from operations o where o.id = s.operation_id and o.number = $1`, [p.num, o.ymd]);
+      await p.vueltas(1); const L4 = (await q(`select number, details ? 'repone' as rep from operations where details->>'plan' = $1 and status = 'confirmed' and (scheduled_at at time zone 'America/New_York')::date = $2::date`, [p.num, o.ymd])).rows;
+      ok(L4.length === 2 && L4.filter((z) => !z.rep).length === 1, 'si cae el mismo día que la visita que toca, la que toca nace igual', L4);
+    }
+    console.log('5 · Cancela el negocio');
+    { const p = await plan({ ...lejos, charges_ok: 1 }), f0 = p.fecha, a = await visita(p, `('${f0}'::date + time '10:00') at time zone 'America/New_York'`), dia = (await det(a)).ymd, r = await abre(() => N.cancelarCitaNegocio(b, a, 'Se nos dañó la camioneta', DU, true)), o = await det(a), w = o.d.repuesta && await det(o.d.repuesta);
+      ok(r.ok && o.st === 'cancelled' && !!w && w.ymd === mas(7, dia), 'se cancela y nace la que la repone', { r, o: o.d });
+      const u = avisados.filter((z) => z.u === yo), t = u[0] && await pinta(u[0]);
+      ok(u.length === 1 && u[0].tpl === 'plan_cx_repone' && t.es.includes(largo(w.ymd).es) && t.en.includes(largo(w.ymd).en) && limpio(t), 'un aviso, con la fecha de la nueva', t ?? u);
+      await q(`update plan_subscriptions s set next_visit_on = $2::date from operations o where o.id = s.operation_id and o.number = $1`, [p.num, dia]);
+      const V = await PL.planVista(yo, p.num); ok(V.proximas[0]?.cita === o.d.repuesta && !V.proximas.some((z) => z.fecha === dia), '«Próxima visita» es la nueva y la cancelada no sale', V.proximas);
+      // La gratis del mes no se gasta cuando falla el negocio.
+      const z = await visita(p); await nadie(z); ok(!!(await det(z)).d.repuesta, 'y no gasta la reposición del mes', (await det(z)).d);
+    }
+    console.log('6 · No se puede reponer');
+    { const p = await plan({ ...lejos, status: 'paused', paused_until: mas(30) }), a = await visita(p, `now() + interval '3 days'`), r = await abre(() => N.cancelarCitaNegocio(b, a, 'No hay personal', DU, true)), o = await det(a), t = avisados.find((z) => z.u === yo), tx1 = t && await pinta(t);
+      ok(r.ok && !o.d.repuesta && t?.tpl === 'plan_cx_sin' && limpio(tx1), 'con el plan en pausa no nace otra y la persona lo sabe', tx1 ?? avisados);
+      ok((await alertas(o.id)) === 1, 'el equipo de dinero tiene su alerta'); await D.tx((c) => PL.reponerVisita(c, o.id, 'negocio')); ok((await alertas(o.id)) === 1, 'una sola, aunque se intente otra vez');
+      const c = await visita(p); await abre(() => nadie(c)); ok(avisados.some((z) => z.tpl === 'plan_nadie_sin') && (await alertas((await det(c)).id)) === 1, '«no había nadie» sin poder reponer: igual', avisados.map((z) => z.tpl)); }
+    console.log('7 · «Sí estaba»');
+    { const p = await plan(lejos), a = await visita(p); await nadie(a); const c = await visita(p); await nadie(c);
+      const V = await AY.ayudaDeCita(yo, c), VR = await AY.ayudaDeCita(yo, a);
+      ok(V.puede && V.plan?.nadie === true && V.plan.repuesta === false && VR.puede && VR.plan.repuesta === true, 'la ayuda está abierta en las dos', { V: V.plan, VR: VR.plan, m: V.motivo });
+      const base = { reason: 'otro', body: 'Sí estaba en casa y nadie tocó ni llamó.' }, dv = await AY.pedirAyudaCita(yo, c, { ...base, wants: 'rev' });
+      ok(!dv.ok && /tu plan/.test(dv.msg.es), 'no ofrece devolver un cobro que esta visita no tiene', dv);
+      const pide = await AY.pedirAyudaCita(yo, c, { ...base, wants: 'corr' }); ok(pide.ok, 'pide que vuelvan', pide);
+      const r = await AY.responderAyudaCita(b, c, { decision: 'ok', texto: 'Volvemos sin cargo.', clave: id() }, DU, true), o = await det(c);
+      ok(r.ok && !!o.d.repuesta && /repone/.test(r.mensaje?.es ?? '') && /makes it up/.test(r.mensaje?.en ?? ''), 'el negocio acepta y nace la visita', { r, d: o.d });
+      const vieja = await visita(p); await nadie(vieja); await q(`update operations set done_at = now() - interval '8 days', updated_at = now() - interval '8 days' where number = $1`, [vieja]);
+      const t = await AY.ayudaDeCita(yo, vieja); ok(!t.puede && t.motivo === 'tarde', 'a los 8 días ya no', { p: t.puede, m: t.motivo }); }
+    console.log('8 · Sin plan');
+    { const a = await visita(null); await abre(() => nadie(a)); const o = await det(a); ok(o.sd === 'noshow' && !o.d.repuesta && !o.d.cuenta && avisados.some((z) => z.tpl === 'cita_nadie'), 'una visita suelta sigue igual', avisados.map((z) => z.tpl)); }
+  } catch (e) { fallas++; console.log(`  ✗ se cayó: ${e.stack}`); } finally { await C.query('rollback').catch(() => {}); await C.end(); }
+  console.log(`\n${fallas ? '✗' : '✓'} ${checks - fallas}/${checks}`); process.exit(fallas ? 1 : 0);
+})();

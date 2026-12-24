@@ -5,15 +5,15 @@ type Bi = { es: string; en: string };
    cancelarla después devolvería un depósito que la regla le deja al negocio. La usan los dos motores (visitas-cambio y citas) y sus pantallas. */
 export const cambioTarde = (o: { status: string; mins: number }, cxh: number): boolean => o.status === "confirmed" && o.mins < cxh * 60;
 export type NoCambia = "plan" | "urgencia" | "traslado" | "flota";
-/* · plan: la visita la paga y la pone el plan mensual (tiene su propio «saltar la próxima»).
+/* · plan: la visita la paga y la pone el plan mensual (tiene su propio «saltar la próxima»). La que repone a una que no se dio sí cambia de hora.
    · urgencia: ya van para allá; no hay hora que mover.
    · traslado: recoge en un lugar y entrega en otro, con el precio de esa solicitud.
    · flota: el presupuesto es por varios vehículos y cada cuánto.
    La visita de garantía sin cargo y la que nació de un pre-estimado o un presupuesto de un solo vehículo SÍ cambian (solo se mueve la hora: el precio y lo aprobado no se
    tocan). Con el trabajo empezado (en camino, recibido, con un estimado mandado o aprobado) ninguna cambia: lo dice status_detail. */
-export function noCambia(det: { k?: unknown; plan?: unknown; emer?: unknown } | null | undefined, o: { dos: boolean; flota: boolean }): NoCambia | null {
+export function noCambia(det: { k?: unknown; plan?: unknown; repone?: unknown; emer?: unknown } | null | undefined, o: { dos: boolean; flota: boolean }): NoCambia | null {
   if (det?.emer) return "urgencia";
-  if (det?.plan || det?.k === "plan") return "plan";
+  if ((det?.plan || det?.k === "plan") && !det?.repone) return "plan"; // 24 dic (S-88) · la que repone a otra sí: la persona escoge la hora
   if (o.dos) return "traslado";
   return o.flota ? "flota" : null;
 }

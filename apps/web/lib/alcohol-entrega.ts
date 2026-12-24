@@ -268,7 +268,7 @@ export async function devueltoSinId(opId: string, checkId: string, actorId: stri
     if (x) {
       // El aviso al cliente sale por la forma de pago y lo que TOCA devolver (alcoholDevuelto), no por lo que salió de la pasarela en este momento.
       await avisarVuelta(opId, null);
-      await avisarNegocio(x.biz, "biz_alc_devuelto", { cliente: x.cliente ?? "", num: r.num }, { href: `/panel/${x.biz}/hoy?det=${detPanel(r.num)}`, ref: ["order", r.num] }).catch(() => undefined);
+      await avisarNegocio(x.biz, "biz_alc_devuelto", { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, num: r.num }, { href: `/panel/${x.biz}/hoy?det=${detPanel(r.num)}`, ref: ["order", r.num] }).catch(() => undefined);
     }
   }
   return { ok: true, devuelto, cerro: r.cerro };

@@ -23,7 +23,7 @@ export async function enviarPedido(p: PedidoIn): Promise<PedidoOut> {
   if (r.ok) after(() => evento("pedir", { ref: r.numero, userId: u.id, props: { negocio: p.negocio } }, ctx));
   // P-2 · Un encargo avisa con su fecha y su plazo para contestar (hasta 24 h), no con los 10 minutos de un pedido.
   if (r.ok && p.encargo) after(async () => (await import("@/lib/encargos-ciclo")).avisarEncargoNuevo(r.numero));
-  else if (r.ok) after(() => avisarNegocio(String(p.negocio), "biz_req", { tipo: { es: "pedido", en: "order" }, cliente: u.first_name ?? "", min: 10 }, { href: `/panel/${p.negocio}/hoy?det=ped:${r.numero}`, ref: ["order", r.numero] }));
+  else if (r.ok) after(() => avisarNegocio(String(p.negocio), "biz_req", { tipo: { es: "pedido", en: "order" }, cliente: u.first_name ?? { es: "un cliente", en: "a customer" }, min: 10 }, { href: `/panel/${p.negocio}/hoy?det=ped:${r.numero}`, ref: ["order", r.numero] }));
   return r;
 }
 

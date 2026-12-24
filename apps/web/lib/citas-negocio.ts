@@ -205,7 +205,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   const limpio = notaLinea(mot, 200);
   if (!limpio.ok) return limpio;
   await vencerCitas({ negocio, numero });
-  let cita = null as Op | null;
+  let cita = null as Op | null, rep = null as import("./planes").Reposicion | null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResN> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
@@ -216,7 +216,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     // La visita de su plan se repone una semana después.
-    if (typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
+    rep = typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, "negocio") : null;
     await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
     await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : o.det?.rubro === "pro" ? bi("Canceló la oficina", "Cancelled by the office") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
     cita = o;
@@ -225,7 +225,9 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   if (!r.ok) return r;
   // Lo que de verdad pasó con el dinero, en el aviso y en lo que ve el panel; nunca «te devolvimos» sin mirar.
   const o = cita!, d = await devolverTodo(o, { actorId, motivo: "El negocio canceló la cita", idem: llaveNegocio(numero), por: "business" }), t = dineroAlCancelar(d);
-  await AVISOS.cliente(numero, "cita_biz_cx", { dinero: d.e === "nada" ? "" : { es: ` ${t.es}`, en: ` ${t.en}` } });
+  const dinero = d.e === "nada" ? "" as const : { es: ` ${t.es}`, en: ` ${t.en}` };
+  if (rep) await (await import("./planes")).avisarReposicion(numero, rep, "negocio", dinero);
+  else await AVISOS.cliente(numero, "cita_biz_cx", { dinero });
   if (o.mins_to > 0) await horaLibre(numero);
   return { ok: true, devolucion: contar(sinDevoluciones(), d) };
 }
