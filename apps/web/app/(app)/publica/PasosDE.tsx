@@ -5,29 +5,30 @@
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { anfitriones } from "./acciones";
-import { hayRetenidas, ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, panelDe, puntoBase, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia, type Fila } from "./logica";
+import { pesos, precioFrase, hayRetenidas, ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, panelDe, puntoBase, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia, type Fila } from "./logica";
 import { K } from "./PasosBC";
 
 import { tec } from "@/lib/tec";
 import { DireccionCampo } from "@/app/_dir/DireccionCampo";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { CampoDinero, CampoDineroFila } from "@tolatino/ui";
+import { cajaDinero } from "@/lib/dinero-comun";
 type N = "Icon" | "Button" | "Chip" | "OptionCard" | "SelectBox" | "Tag";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, OptionCard, SelectBox, Tag } = UI as unknown as Record<N, ComponentType<any>>;
 const MONO = "'JetBrains Mono',monospace";
 type Up = (p: Partial<Borrador> | ((d: Borrador) => Partial<Borrador>)) => void;
-const precio = (v: string) => { const t = String(v).replace(/[^\d.]/g, "").slice(0, 9); return t === "" ? 0 : t.endsWith(".") ? t : +t; };
+const Mal = ({ p, es }: { p: unknown; es: boolean }) => { const m = precioFrase(p); return m ? <div role="alert" style={{ paddingBottom: 8, font: "600 12px/1.4 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? m.es : m.en}</div> : null; };
 
 export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [add, setAdd] = useState<{ open: boolean; n: string; p: string }>({ open: false, n: "", p: "" });
   const R = rows(d), on = R.filter((r) => r.on).length + (d.cust || []).length;
   const setRow = (key: string, patch: Record<string, unknown>) => up((z) => ({ sel: { ...z.sel, [key]: { ...(z.sel || {})[key], ...patch } } }));
-  const ancho = (p: number | string) => Math.max(22, (String(money(p)).length - 1) * 9.5) + "px";
   const caja = (op: number, bd: string): CSSProperties => ({ flex: "none", display: "flex", alignItems: "center", height: 34, padding: "0 2px", borderRadius: 11, border: `1px solid ${bd}`, background: "var(--tl-white)", opacity: op });
   const boton: CSSProperties = { width: 26, height: 30, display: "grid", placeItems: "center", cursor: "pointer", color: "rgba(11,14,18,.6)" };
-  const addOk = add.n.trim().length >= 2, enPanel = panelDe(d);
+  const addOk = add.n.trim().length >= 2 && !precioFrase(add.p), enPanel = panelDe(d);
   // El primer «+» de algo sin precio pone el más bajo de lo típico (o un paso); el «−» en ese piso lo deja otra vez sin precio.
   const sube = (r: Fila, stp: number) => (r.p > 0 ? Math.round((r.p + stp) * 100) / 100 : r.lo > 0 ? r.lo : stp);
   if (enPanel) return (
@@ -44,7 +45,7 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
       </div>
       <div>
         {R.map((r) => { const free = r.u === "gratis", stp = stepOf(r.p, r), op = r.on ? 1 : 0.45; return (
-          <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid rgba(11,14,18,.08)" }}>
+          <div key={r.key} style={{ borderBottom: "1px solid rgba(11,14,18,.08)" }}><div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
             <div role="checkbox" aria-checked={r.on} onClick={() => setRow(r.key, { on: !r.on })} {...tec(() => setRow(r.key, { on: !r.on }))} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
               <span style={{ display: "grid", flex: "none" }}><SelectBox on={r.on} /></span>
               <div style={{ flex: 1, minWidth: 0, opacity: op }}>
@@ -55,27 +56,25 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
             {!free ? (
               <div style={caja(op, "rgba(11,14,18,.12)")}>
                 <span role="button" aria-label="−" onClick={() => setRow(r.key, { p: Math.max(0, Math.round((r.p - stp) * 100) / 100), on: true, flag: false })} {...tec(() => setRow(r.key, { p: Math.max(0, Math.round((r.p - stp) * 100) / 100), on: true, flag: false }))} style={boton}><Icon name="minus" size={13} /></span>
-                <span style={{ font: "800 14px Sora,sans-serif" }}>$</span>
-                <input value={r.praw != null ? r.praw : r.p > 0 ? String(r.p) : ""} placeholder="0" onChange={(e) => setRow(r.key, { p: precio(e.target.value), on: true, flag: false })} inputMode="decimal" aria-label={E2("Precio", "Price")} style={{ width: ancho(r.p), border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }} />
+                <CampoDineroFila {...cajaDinero(E2, { k: E2("Precio", "Price"), val: r.praw != null ? r.praw : r.p > 0 ? String(r.p) : "", cero: true, onChange: (p) => setRow(r.key, { p, on: true, flag: false }) })} />
                 <span role="button" aria-label="+" onClick={() => setRow(r.key, { p: sube(r, stp), on: true, flag: false })} {...tec(() => setRow(r.key, { p: sube(r, stp), on: true, flag: false }))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
               </div>
             ) : <span style={{ flex: "none", font: "800 13px Sora,sans-serif", color: "var(--tl-open-text)", opacity: op }}>{E2("Gratis", "Free")}</span>}
-          </div>); })}
+          </div>{r.on && !free ? <Mal p={r.praw} es={es} /> : null}</div>); })}
         {hayRetenidas(d) ? <div data-retenidas="1" style={{ padding: "12px 0", borderBottom: "1px solid rgba(11,14,18,.08)", font: "500 13px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Lo que pide licencia, permiso o revisión legal no sale en esta lista. Lo agregas después, desde tu panel.", "Anything that needs a license, a permit or a legal review is not on this list. You add it later, from your dashboard.")}</div> : null}
         {(d.cust || []).map((x, i) => (
-          <div key={"c" + i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid rgba(11,14,18,.08)" }}>
+          <div key={"c" + i} style={{ borderBottom: "1px solid rgba(11,14,18,.08)" }}><div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
             <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
               <span style={{ display: "grid", flex: "none" }}><SelectBox on /></span>
               <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{x.n}</div><div style={{ marginTop: 3, font: `700 9px/1.45 ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{E2("AGREGADO POR TI", "ADDED BY YOU")}</div></div>
             </div>
             <div style={caja(1, "rgba(11,14,18,.12)")}>
-              <span role="button" aria-label="−" onClick={() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: Math.max(0, (Number(y.p) || 0) - stepOf(y.p)) } : y) }))} {...tec(() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: Math.max(0, (Number(y.p) || 0) - stepOf(y.p)) } : y) })))} style={boton}><Icon name="minus" size={13} /></span>
-              <span style={{ font: "800 14px Sora,sans-serif" }}>$</span>
-              <input value={String(x.p)} onChange={(e) => { const v = precio(e.target.value); up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: v } : y) })); }} inputMode="decimal" aria-label={E2("Precio", "Price")} style={{ width: ancho(x.p), border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", color: "var(--tl-ink)" }} />
-              <span role="button" aria-label="+" onClick={() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: (Number(y.p) || 0) + stepOf(y.p) } : y) }))} {...tec(() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: (Number(y.p) || 0) + stepOf(y.p) } : y) })))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
+              <span role="button" aria-label="−" onClick={() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: Math.max(0, pesos(y.p) - stepOf(y.p)) } : y) }))} {...tec(() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: Math.max(0, pesos(y.p) - stepOf(y.p)) } : y) })))} style={boton}><Icon name="minus" size={13} /></span>
+              <CampoDineroFila {...cajaDinero(E2, { k: E2("Precio", "Price"), val: String(x.p), cero: true, onChange: (v) => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: v } : y) })) })} />
+              <span role="button" aria-label="+" onClick={() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: pesos(y.p) + stepOf(y.p) } : y) }))} {...tec(() => up((z) => ({ cust: z.cust.map((y, j) => j === i ? { ...y, p: pesos(y.p) + stepOf(y.p) } : y) })))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
             </div>
             <span role="button" aria-label={E2("Quitar", "Remove")} onClick={() => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) }))} {...tec(() => up((z) => ({ cust: z.cust.filter((_, j) => j !== i) })))} style={{ width: 28, height: 28, borderRadius: 9, display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="trash" size={15} color="rgba(11,14,18,.6)" /></span>
-          </div>
+          </div><Mal p={x.p} es={es} /></div>
         ))}
       </div>
       {add.open ? (
@@ -83,11 +82,8 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
           <span style={K}>{E2("LO QUE NO ESTÁ EN LA LISTA", "NOT ON THE LIST")}</span>
           <input value={add.n} onChange={(e) => setAdd({ ...add, n: e.target.value.slice(0, 60) })} placeholder={phDe(d.cat, "ph_item", es, ["Nombre", "Name"])} aria-label={E2("Nombre", "Name")} style={{ height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", padding: "0 13px", outline: "none", font: "600 15px Manrope,sans-serif", color: "var(--tl-ink)", width: "100%" }} />
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <div style={{ flex: 1, minWidth: 0, height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", display: "flex", alignItems: "center", gap: 4, padding: "0 13px" }}>
-              <span style={{ font: "800 15px Sora,sans-serif" }}>$</span>
-              <input value={add.p} onChange={(e) => setAdd({ ...add, p: String(e.target.value).replace(/[^\d.]/g, "").slice(0, 9) })} inputMode="decimal" placeholder="0" aria-label={E2("Precio", "Price")} style={{ flex: 1, minWidth: 0, border: 0, outline: "none", background: "none", font: "800 15px Sora,sans-serif", color: "var(--tl-ink)" }} />
-            </div>
-            <Button variant="primary" size="md" disabled={!addOk} onClick={() => { if (!addOk) return; up((z) => ({ cust: (z.cust || []).concat([{ n: add.n.trim(), p: Number(add.p) || 0, u: "fijo", dur: 0 }]) })); setAdd({ open: false, n: "", p: "" }); }}>{E2("Agregar", "Add")}</Button>
+            <div style={{ flex: 1, minWidth: 0 }}><CampoDinero {...cajaDinero(E2, { k: E2("Precio", "Price"), val: add.p, cero: true, max: 1_000_000, ph: "0", onChange: (p) => setAdd({ ...add, p }) })} /></div>
+            <Button variant="primary" size="md" disabled={!addOk} onClick={() => { if (!addOk) return; up((z) => ({ cust: (z.cust || []).concat([{ n: add.n.trim(), p: add.p.trim() || 0, u: "fijo", dur: 0 }]) })); setAdd({ open: false, n: "", p: "" }); }}>{E2("Agregar", "Add")}</Button>
           </div>
         </div>
       ) : (

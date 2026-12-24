@@ -20,8 +20,9 @@ const HOY_SQL = `(now() at time zone ci.timezone)::date`;
    todavía no tiene su fecha no haya pasado la de su próxima revisión. La que toca volver a comprobar (1236) no se dice vencida: está en revisión. */
 async function licenciaCuidado(c: Q, negocio: string): Promise<LicNinos> {
   const L = (await c.query<{ status: string; number: string | null; vence: string | null; vigente: boolean; comprobar: boolean }>(
-    `select l.status, l.number, l.expires_on::text as vence, l.recomprobar as comprobar, l.status = 'valid' and licencia_vale(l.id) and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente
+    `select e.estado as status, l.number, l.expires_on::text as vence, l.recomprobar as comprobar, l.status = 'valid' and licencia_vale(l.id) and coalesce(coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id), true) as vigente
        from licenses l join businesses b on b.id = l.business_id
+       cross join lateral (select case when status = 'valid' and expires_on < fecha_en_ciudad(city_id, now()) then 'expired' else status end as estado from licenses x where x.id = l.id) e
       where l.business_id = $1 and l.kind = 'pa_dhs_childcare' and l.status not in ('withdrawn', 'not_found', 'revoked') order by vigente desc, (l.status = 'review') desc, (l.status = 'valid') desc, l.id desc limit 1`, [negocio])).rows[0];
   if (!L) return { estado: "none", numero: null, vence: null };
   return { estado: L.vigente ? "valid" : (L.status === "valid" && !L.comprobar) || L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };

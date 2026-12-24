@@ -17,6 +17,7 @@ import { Escanear, mandar } from "../(puerta)/puerta/Escanear";
 import { evtIncidenciaCerrar, evtPorteroAsignar, evtPorteroDesasignar, evtPorteroInvitar, evtPorteroQuitar, evtPorteroReenviar, evtPuertaAbrir, evtPuertaCerrarSesion, evtPuertaReglas, evtPuertaRevocar } from "./acciones-puerta";
 import type { Ctx, Sec } from "./Panel";
 import { uuid } from "@/lib/uuid";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 type Bi = { es: string; en: string };
 const CIERRE: [number | null, string, string][] = [[null, "Sin hora", "No time"], [60, "1 h después de empezar", "1 h after start"], [120, "2 h después", "2 h after"], [180, "3 h después", "3 h after"]];
@@ -85,8 +86,8 @@ export function puertaReglasBloques(c: Ctx, e: EvtPanel): Bloque[] {
     : [{ key: "n", icon: "key", t: E2("Sin aforo por puerta", "No capacity by door"), s: E2("Cada puerta deja entrar sin tope propio.", "Each door lets people in with no cap of its own."), compact: true, chev: false }] });
   if (caps.length < 6) {
     out.push({ type: "field", k: E2("NOMBRE DE LA PUERTA", "DOOR NAME"), val: capN.n, ph: E2("Principal", "Main"), max: 30, onChange: (x: string) => c.setUi({ pCap: { ...capN, n: x.slice(0, 30) } }) });
-    out.push({ type: "field", k: E2("AFORO DE ESA PUERTA", "THAT DOOR’S CAPACITY"), val: capN.v, im: "numeric", onChange: (x: string) => c.setUi({ pCap: { ...capN, v: x.replace(/\D/g, "").slice(0, 5) } }) });
-    out.push({ type: "acts", items: [{ l: E2("Poner aforo", "Set capacity"), v: "secondary", icon: "plus", off: c.pending || !capN.n.trim() || !Number(capN.v), onClick: () => { guardar({ cap: { puerta: puertaClave(capN.n), n: Number(capN.v) } }); c.setUi({ pCap: { n: "", v: "" } }); } }] });
+    out.push(cajaCantidad(E2, { k: E2("AFORO DE ESA PUERTA", "THAT DOOR’S CAPACITY"), val: capN.v, decimales: 0, onChange: (x: string) => c.setUi({ pCap: { ...capN, v: x } }) }));
+    out.push({ type: "acts", items: [{ l: E2("Poner aforo", "Set capacity"), v: "secondary", icon: "plus", off: c.pending || !capN.n.trim() || !(enteroDe(capN.v) >= 1), onClick: () => { guardar({ cap: { puerta: puertaClave(capN.n), n: enteroDe(capN.v) } }); c.setUi({ pCap: { n: "", v: "" } }); } }] });
   }
   out.push(...entregasBloques(c, e, P));
   return out;

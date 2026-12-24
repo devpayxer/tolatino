@@ -196,19 +196,19 @@ function feeDe(bt: BalanceTx | string | null | undefined): number | null | undef
    otros datos no dicen qué pasó, y Stripe repetiría lo mismo a esa llave: el siguiente toque pregunta primero y estrena otra (otraLlave). */
 const noDefinitivo = (e: ErrorStripe | null): { definitivo?: true; otraLlave?: true } => (e && (e.tipo === "idempotency_error" || e.estado >= 500) ? { otraLlave: true }
   : e && (e.tipo === "card_error" || e.tipo === "invalid_request_error") && ![401, 403, 409, 429].includes(e.estado) ? { definitivo: true } : {});
-/* Soltar lo de un intento anterior, por la regla de siempre (cobros › soltarSuelta: alerta si no se suelta): nunca lo que ya respalda una compra guardada. */
+/* Soltar lo de un intento anterior, por la regla de siempre (cobros › soltarVerificacion: cancela también la verificación del banco; alerta si no se suelta): nunca lo que ya respalda una compra guardada. */
 const QUE_SUELTA = { es: "Un intento anterior de pagar (la persona volvió a intentarlo)", en: "An earlier attempt to pay (the person tried again)" };
-async function soltarIntento(pi: string, x: { monto: number; persona: string }, verif = false): Promise<boolean> {
+async function soltarIntento(pi: string, x: { monto: number; persona: string }): Promise<boolean> {
   const { qAcceso } = await import("../acceso-db");
   if ((await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1::text union all select 1 from sponsorship_payments where pi = $1::text limit 1`, [pi])).rowCount) return false;
   const C = await import("../cobros"), k = { que: QUE_SUELTA, monto: x.monto, persona: x.persona };
-  return (verif ? await C.soltarVerificacion(pi, k) : await C.soltarSuelta(pi, k)).e === "liberada";
+  return (await C.soltarVerificacion(pi, k)).e === "liberada";
 }
 /* La verificación del banco por otro monto (cambió lo que reserva con la misma clave) no paga este: se suelta y es otro intento. Falso: no se pudo soltar todavía. */
 async function soltarPrevioDeOtroMonto(base: string, centavos: number, persona: string): Promise<boolean> {
   const a = await accionPrevia(base);
   if (!a || a.monto === centavos || (a.status !== "pendiente" && a.status !== "verificada")) return true;
-  return soltarIntento(a.pi, { monto: a.monto, persona }, true);
+  return soltarIntento(a.pi, { monto: a.monto, persona });
 }
 const mirarIntento = {
   intento: (pi: string) => pasarela.intento(pi), soltar: (pi: string, x: { monto: number; persona: string }) => soltarIntento(pi, x), simulada: (pm: string) => modoPm(pm) === "simulador",
@@ -260,7 +260,7 @@ export const pasarela = {
       if (x.fuera && m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
       // 9al-3 · Con el vendedor como Stripe (on_behalf_of; null sin alcohol).
-      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb)`,
+      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta), obo]);
       if (x.fuera && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (r) return { ok: false, codigo: r, mensaje: traducir(r), definitivo: true };
@@ -479,7 +479,7 @@ export const pasarela = {
       if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       // 9k · Fuera de sesión con 3-D Secure: el banco pide al dueño confirmar (la renovación lo avisa con un enlace a la hoja).
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
-      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5, 'automatic', $6::jsonb)`,
+      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5, 'automatic', $6::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta)]);
       if (m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       return r ? { ok: false, codigo: r, mensaje: traducir(r) } : pide ? pideBanco(id, secretoSim(id)) : { ok: true, id };
@@ -532,7 +532,7 @@ export const pasarela = {
       if (ya) return ya.status === "succeeded" ? { ok: true, id, marca: m[1]!, ultimos4: m[2]! } : ya.status === "requires_action" ? pideBanco(id, secretoSim(id)) : { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") };
       if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = !r && m[2] === SIM_3DS;
-      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb)`,
+      await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta), obo]);
       if (m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (pide) return pideBanco(id, secretoSim(id));

@@ -40,6 +40,8 @@ const OTROS = new Set([
   "apps/web/lib/llamada.ts",
   "apps/web/lib/evento-privado.ts",
   "apps/web/lib/datos/purgar.ts",
+  "apps/web/lib/datos/fusionar.ts", // el de la propia cuenta que queda, para saber si un boleto enviado iba a ella
+  "apps/web/lib/cuenta-suspendida.ts", // la propia persona, al entrar con su cuenta suspendida
   "apps/web/lib/negocio-cambios.ts",
   "apps/web/app/admin/acciones.ts",
   "apps/web/app/admin/acciones-colas.ts",

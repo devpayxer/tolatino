@@ -1,13 +1,14 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { dineroAtras } from "./fusion-dinero";
 import { ident, mapa } from "./mapa";
 import { ponerAcceso } from "../acceso-db";
 
 /* 9d · Fusionar cuentas (L186; fase9-apertura.md §2 0134 account_merges, §4 9d). Una persona con dos cuentas (cambió de número y creó otra):
    lo pide una persona del equipo en Usuarios 360° › Privacidad (Cambios sensibles, tipo mergeUser) y lo aplica OTRA (decidirCambio; la base lo
    exige también: account_merges.approved_by <> requested_by). Lo que se mueve lo dice el mapa (fusion = 'mover'): pedidos, cobros, direcciones,
-   guardados, reseñas, publicaciones… Lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la cuenta fusionada con su
-   porqué. Una fila que chocaría con una que la otra cuenta ya tiene (el mismo guardado dos veces) se queda donde estaba. Una fila que, movida,
+   guardados, reseñas, publicaciones… Y lo VIVO de lo demás (LO_VIVO: el boleto que todavía entra, el RSVP, el cupón sin usar…; 23 dic, ADM-17). Lo que no se
+   mueve (puntos, monedas, boletos usados, mensajes, sesiones, la tarjeta) queda en la cuenta fusionada con su porqué (SE_QUEDA, en el guardián fusionLlevaLoPagado). Una fila que chocaría con una que la otra cuenta ya tiene (el mismo guardado dos veces) se queda donde estaba. Una fila que, movida,
    relacionaría a la cuenta que queda consigo misma de una forma que la app no permite (CON_LA_OTRA, abajo) también se queda donde estaba. La
    cuenta de origen queda «fusionada» (no entra; su teléfono queda vacío) y apunta a la otra (merged_into). account_merges lo anota (solo
    inserción): lo movido por tabla (tables) y lo que se quedó en la fusionada, por apuntar a la otra cuenta o por chocar (stayed). Los bloqueos y
@@ -182,6 +183,135 @@ async function unicos(c: PoolClient, tabla: string, col: string): Promise<string
   return r.map((x) => x.cols).filter((cols) => cols.includes(col)).map((cols) => cols.filter((x) => x !== col));
 }
 
+/* 23 dic (ADM-17, 1167) · Lo VIVO de la persona que el mapa dice «no» (fusion): el mapa mueve la tabla entera; de estas pasa solo la fila que todavía le sirve (el
+   boleto que entra, el lugar guardado, el código sin usar) y lo ya usado, cancelado o devuelto se queda con su historia. Cada columna de una persona que el mapa no
+   mueve está en UNA de las dos listas: LO_VIVO (pasa, y cuándo) o SE_QUEDA, en el guardián (no pasa, y por qué). El guardián fusionLlevaLoPagado falla si una tabla nueva no está en
+   ninguna. La ficha de Cambios sensibles (resumenFusion) cuenta con estas MISMAS condiciones: lo que se aprueba es lo que se hace.
+     vivo   la fila que pasa (alias x; $1 = la cuenta que se va).   choque   la que se queda porque la cuenta que queda ya tiene lo mismo ($2).
+     sobra  qué estado toma la que choca, para no guardar dos lugares a la misma persona (rsvps_antes y las listas de espera dejan ese paso).
+   El orden importa: el pase de Wallet antes que su boleto (pase_tocar anula el pase que no es de quien tiene el boleto) y el apartado de una oferta antes que su lugar
+   en la lista. La base deja cambiar la persona de estas filas solo dentro de esta fusión y si no cambia nada más (1167). */
+export type Bi = { es: string; en: string };
+export type Vivo = { tabla: string; columna: string; vivo: string; choque?: string; sobra?: string; fn?: "cup_fusionar"; t: Bi };
+const FECHA_VIVA = (a: string) => `exists (select 1 from event_dates d where d.id = ${a}.event_date_id and d.ends_at > now())`;
+const BOLETO_VIVO = (a: string) => `${a}.status in ('valid', 'used') and ${FECHA_VIVA(a)}`;
+const YA_ESPERA = (a: string) => `exists (select 1 from waitlist y where y.event_date_id = ${a}.event_date_id and y.user_id = $2::uuid and y.status in ('waiting', 'offered'))`;
+const YA_ESPERA_MESA = (a: string) => `exists (select 1 from reservation_waitlist y where y.user_id = $2::uuid and y.business_id = ${a}.business_id and y.starts_at = ${a}.starts_at and y.party_size = ${a}.party_size and y.status in ('waiting', 'offered'))`;
+export const LO_VIVO: readonly Vivo[] = [
+  { tabla: "ticket_passes", columna: "issued_to", t: { es: "Pases de Wallet", en: "Wallet passes" },
+    vivo: `x.voided_at is null and exists (select 1 from tickets t where t.id = x.ticket_id and t.holder_user_id = $1::uuid and ${BOLETO_VIVO("t")})` },
+  { tabla: "ticket_transfers", columna: "from_user_id", t: { es: "Boletos enviados que nadie ha recibido", en: "Tickets sent and not yet received" }, vivo: `x.status = 'pending'` },
+  { tabla: "ticket_holds", columna: "user_id", t: { es: "Compras de boletos a medias", en: "Ticket purchases in progress" }, vivo: `x.status = 'held'`,
+    choque: `exists (select 1 from waitlist w where w.id = x.waitlist_id and w.user_id = $1::uuid and ${YA_ESPERA("w")})` },
+  { tabla: "tickets", columna: "holder_user_id", t: { es: "Boletos de eventos que no han pasado", en: "Tickets for upcoming events" }, vivo: BOLETO_VIVO("x") },
+  { tabla: "rsvps", columna: "user_id", t: { es: "Lugares apartados (RSVP)", en: "RSVPs" }, vivo: `x.status = 'going' and ${FECHA_VIVA("x")}`, sobra: "status = 'cancelled'",
+    choque: `exists (select 1 from rsvps y where y.event_date_id = x.event_date_id and y.user_id = $2::uuid and y.status in ('going', 'attended'))` },
+  { tabla: "waitlist", columna: "user_id", t: { es: "Listas de espera de eventos", en: "Event waitlists" }, vivo: `x.status in ('waiting', 'offered') and ${FECHA_VIVA("x")}`, choque: YA_ESPERA("x"), sobra: "status = 'left'" },
+  { tabla: "reservation_holds", columna: "user_id", t: { es: "Mesas ofrecidas", en: "Tables on offer" },
+    vivo: `x.expires_at > now() and exists (select 1 from reservation_waitlist w where w.hold_id = x.id and w.user_id = $1::uuid and w.status = 'offered')`,
+    choque: `exists (select 1 from reservation_waitlist w where w.hold_id = x.id and w.user_id = $1::uuid and ${YA_ESPERA_MESA("w")})` },
+  { tabla: "reservation_waitlist", columna: "user_id", t: { es: "Listas de espera de una mesa", en: "Table waitlists" }, vivo: `x.status in ('waiting', 'offered') and x.starts_at > now()`,
+    choque: YA_ESPERA_MESA("x"), sobra: "status = 'left', ended_at = now()" },
+  { tabla: "coupon_redemptions", columna: "user_id", t: { es: "Cupones canjeados sin usar", en: "Redeemed coupons not used yet" }, vivo: `x.status = 'issued' and x.expires_at > now()`, fn: "cup_fusionar",
+    choque: `(exists (select 1 from coupon_redemptions y where y.coupon_id = x.coupon_id and y.user_id = $2::uuid and y.status in ('issued', 'used')) or exists (select 1 from business_members m where m.business_id = x.business_id and m.user_id = $2::uuid and m.status = 'active'))` },
+];
+// Un Mandao que todavía va en camino o está programado: su cobro, sus tramos y su propina son de quien lo pidió; se espera a que termine (o se cancela).
+const MANDAO_VIVO = `exists (select 1 from shipments s join operations o on o.id = s.operation_id where s.requested_by = $1::uuid and s.business_id is null and o.status in ('pending', 'change_proposed', 'confirmed'))`;
+
+/* Los candados de lo vivo, ANTES que los de las cuentas: quien paga, manda, recibe o cancela un boleto bloquea primero su fila y después lee la cuenta (llave foránea);
+   en el mismo orden no se traban, y lo que estaba a medias termina antes y se ve aquí. La fila de una fecha, con el candado de quien reparte lo liberado (lib/espera.ts). */
+async function candadosDeLoVivo(c: PoolClient, desde: string): Promise<void> {
+  await c.query(`select pg_advisory_xact_lock(hashtext('espera:' || f.id)) from (select distinct event_date_id::text as id from waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by 1) f`, [desde]);
+  await c.query(`select id from tickets where holder_user_id = $1::uuid and status in ('valid', 'used') order by id for update`, [desde]);
+  await c.query(`select id from ticket_transfers where from_user_id = $1::uuid and status = 'pending' order by id for update`, [desde]);
+  await c.query(`select id from ticket_holds where user_id = $1::uuid and status = 'held' order by id for update`, [desde]);
+  await c.query(`select id from rsvps where user_id = $1::uuid and status = 'going' order by id for update`, [desde]);
+  await c.query(`select id from waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by id for update`, [desde]);
+  await c.query(`select id from reservation_waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by id for update`, [desde]);
+  await c.query(`select id from reservation_holds where user_id = $1::uuid and expires_at > now() order by id for update`, [desde]);
+  await c.query(`select id from coupon_redemptions where user_id = $1::uuid and status = 'issued' order by id for update`, [desde]);
+}
+
+/* Pasa LO_VIVO, dentro de la fusión (con su marca puesta) y en su transacción. */
+async function moverLoVivo(c: PoolClient, o: { desde: string; hacia: string; aprobo: string }, tablas: Record<string, number>, quedan: Record<string, number>): Promise<void> {
+  // Un boleto que se mandó al teléfono de su otra cuenta: ya es de quien lo iba a recibir. Se deshace como «Deshacer» (vuelve con QR nuevo).
+  const env = (await c.query<{ id: string; ph: string }>(`select id::text, to_phone_hash as ph from ticket_transfers where from_user_id = $1::uuid and status = 'pending' and kind = 'transfer'`, [o.desde])).rows;
+  const tel = env.length ? (await c.query<{ phone: string | null }>(`select phone from users where id = $1::uuid`, [o.hacia])).rows[0]?.phone : null;
+  if (tel) {
+    const suyo = (await import("../cifrado")).huella(tel), ids = env.filter((x) => x.ph === suyo).map((x) => x.id);
+    if (ids.length) {
+      const T = (await c.query<{ id: string }>(`update ticket_transfers set status = 'cancelled', ended_at = now() where id = any ($1::bigint[]) and status = 'pending' returning ticket_id::text as id`, [ids])).rows.map((x) => x.id);
+      await c.query(`update tickets set qr_ver = qr_ver + 1 where id = any ($1::bigint[]) and status = 'valid'`, [T]);
+      await c.query(`insert into ticket_log (ticket_id, operation_id, city_id, kind, by_user, by_kind) select id, operation_id, city_id, 'transfer_cancelado', $2::uuid, 'staff' from tickets where id = any ($1::bigint[])`, [T, o.aprobo]);
+    }
+  }
+  for (const v of LO_VIVO) {
+    const T = ident(v.tabla), K = ident(v.columna), k = `${v.tabla}.${v.columna}`;
+    if (v.fn) {
+      const n = (await c.query<{ n: number }>(`select cup_fusionar($1::uuid, $2::uuid) as n`, [o.desde, o.hacia])).rows[0]?.n ?? 0;
+      if (n) tablas[k] = n;
+    } else {
+      // nosemgrep: tolatino-sql-con-texto-interpolado — tabla y columna de LO_VIVO (constante de este archivo) pasan por ident(); las condiciones son constantes; los valores van como $1/$2
+      const r = await c.query<{ id: string }>(`update ${T} x set ${K} = $2::uuid where x.${K} = $1::uuid and ${v.vivo}${v.choque ? ` and not ${v.choque}` : ""} returning x.id::text as id`, [o.desde, o.hacia]);
+      if (r.rowCount) tablas[k] = r.rowCount;
+      if (r.rowCount && v.tabla === "tickets") {
+        // QR nuevo: el que mostraba la cuenta que se va deja de valer (como «Reemitir»: la lista de la puerta sin señal y el pase de Wallet llevan la versión). El enviado que
+        // nadie ha recibido no entra por la puerta mientras espera (bol_vigente) y recibe el suyo al volver o al recibirse: no se toca.
+        await c.query(`update tickets t set qr_ver = t.qr_ver + 1 where t.id = any ($1::bigint[]) and not exists (select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending' and x.kind = 'transfer')`, [r.rows.map((x) => x.id)]);
+        await c.query(`insert into ticket_log (ticket_id, operation_id, city_id, kind, by_user, by_kind) select id, operation_id, city_id, 'fusion', $2::uuid, 'staff' from tickets where id = any ($1::bigint[])`, [r.rows.map((x) => x.id), o.aprobo]);
+      }
+    }
+    // Lo que la que queda ya tenía: se queda en la fusionada y, si guardaba un lugar, lo suelta (una persona, un lugar). Una oferta con su apartado vence sola; un RSVP que ya entró, no se toca.
+    if (!v.choque) continue;
+    // nosemgrep: tolatino-sql-con-texto-interpolado — tabla y columna de LO_VIVO (constante de este archivo) pasan por ident(); las condiciones son constantes; los valores van como $1/$2
+    const q = (await c.query<{ n: number }>(`select count(*)::int as n from ${T} x where x.${K} = $1::uuid and ${v.vivo} and ${v.choque}`, [o.desde, o.hacia])).rows[0]?.n ?? 0;
+    if (q) quedan[k] = q;
+    // nosemgrep: tolatino-sql-con-texto-interpolado — «sobra» es una constante de LO_VIVO; tabla y columna de LO_VIVO (constante de este archivo) pasan por ident(); las condiciones son constantes; los valores van como $1/$2
+    if (q && v.sobra) await c.query(`update ${T} x set ${v.sobra} where x.${K} = $1::uuid and ${v.vivo} and ${v.choque} and x.${v.tabla === "rsvps" ? "arrived_n = 0" : "status = 'waiting'"}`, [o.desde, o.hacia]);
+  }
+}
+
+/* ADM-18 · Lo que verá quien aprueba: qué se mueve y qué se queda, contado AHORA con las mismas listas que usa fusionar (el mapa, CON_LA_OTRA y LO_VIVO). Solo
+   lee; la llama la ficha del cambio (lib/admin-colas.ts) en una transacción que declara a la persona del equipo. */
+const MUEVE_L: Record<string, Bi> = {
+  "operations.user_id": { es: "Pedidos, citas, reservas y órdenes", en: "Orders, bookings, reservations and purchases" }, "payments.user_id": { es: "Cobros", en: "Charges" }, "rentals.user_id": { es: "Rentas", en: "Rentals" },
+  "plan_subscriptions.user_id": { es: "Planes", en: "Plans" }, "service_requests.user_id": { es: "Solicitudes de servicio", en: "Service requests" }, "help_requests.user_id": { es: "Pedidos de ayuda", en: "Help requests" },
+  "user_addresses.user_id": { es: "Direcciones", en: "Addresses" }, "favorites.user_id": { es: "Guardados", en: "Saved items" }, "reviews.user_id": { es: "Reseñas", en: "Reviews" },
+  "com_posts.author_user_id": { es: "Publicaciones", en: "Posts" }, "com_comments.author_user_id": { es: "Comentarios", en: "Comments" },
+};
+export type ResumenFusion = { mueve: { t: Bi; n: number }[]; queda: { t: Bi; n: number }[]; frena: Bi[] };
+export async function resumenFusion(c: PoolClient, desde: string, hacia: string): Promise<ResumenFusion> {
+  const M = (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona");
+  const partes: string[] = [];
+  for (const f of M) {
+    const T = ident(f.tabla), K = ident(f.columna), queda = condicionesQueda(f.tabla, f.columna);
+    const choque = (await unicos(c, f.tabla, f.columna)).map((resto) => `exists (select 1 from ${T} y where y.${K} = $2::uuid${resto.map((x) => ` and y.${ident(x)} is not distinct from x.${ident(x)}`).join("")})`);
+    const fuera = [...queda, ...choque].map((q) => `coalesce((${q}), false)`).join(" or ") || "false";
+    partes.push(`select '${f.tabla}.${f.columna}' as k, count(*) filter (where not (${fuera}))::int as si, count(*) filter (where ${fuera})::int as no from ${T} x where x.${K} = $1::uuid`);
+  }
+  for (const v of LO_VIVO) partes.push(`select '${v.tabla}.${v.columna}' as k, count(*) filter (where not (${v.choque ?? "false"}))::int as si, count(*) filter (where ${v.choque ?? "false"})::int as no from ${ident(v.tabla)} x where x.${ident(v.columna)} = $1::uuid and ${v.vivo}`);
+  // Lo que se queda y conviene saber antes de aprobar.
+  partes.push(`select 'tarjetas' as k, 0 as si, count(*)::int as no from payment_methods x where x.user_id = $1::uuid and x.status = 'active'`,
+    `select 'monedas' as k, 0 as si, coalesce((select p.coins from community_profiles p where p.user_id = $1::uuid), 0)::int as no`,
+    `select 'pasados' as k, 0 as si, count(*)::int as no from tickets x where x.holder_user_id = $1::uuid and not (${BOLETO_VIVO("x")})`,
+    `select 'mensajes' as k, 0 as si, count(*)::int as no from chat_threads x where x.user_id = $1::uuid`,
+    `select 'mandao' as k, 0 as si, (${MANDAO_VIVO})::int as no`);
+  // nosemgrep: tolatino-sql-con-texto-interpolado — nombres de data_map y de LO_VIVO por ident(); las condiciones son constantes de este archivo; los valores van como $1/$2
+  const R = new Map((await c.query<{ k: string; si: number; no: number }>(partes.join("\nunion all\n"), [desde, hacia])).rows.map((x) => [x.k, x]));
+  const si = (k: string) => R.get(k)?.si ?? 0, no = (k: string) => R.get(k)?.no ?? 0;
+  const otras = M.map((f) => `${f.tabla}.${f.columna}`).filter((k) => !MUEVE_L[k]);
+  const repetido = [...M, ...LO_VIVO].reduce((a, f) => a + no(`${f.tabla}.${f.columna}`), 0);
+  return {
+    mueve: [...LO_VIVO.map((v) => ({ t: v.t, n: si(`${v.tabla}.${v.columna}`) })), ...Object.entries(MUEVE_L).map(([k, t]) => ({ t, n: si(k) })),
+      { t: { es: "Lo demás suyo: su casa, sus carros, a quién sigue, sus alertas", en: "The rest of theirs: home, vehicles, who they follow, alerts" }, n: otras.reduce((a, k) => a + si(k), 0) }].filter((x) => x.n > 0),
+    queda: [{ t: { es: "Tarjetas guardadas: las vuelve a guardar", en: "Saved cards: they save them again" }, n: no("tarjetas") }, { t: { es: "Monedas", en: "Coins" }, n: no("monedas") },
+      { t: { es: "Boletos usados, devueltos o de eventos que ya pasaron", en: "Tickets used, refunded or for past events" }, n: no("pasados") }, { t: { es: "Conversaciones con negocios", en: "Conversations with businesses" }, n: no("mensajes") },
+      { t: { es: "Repetido o de las dos cuentas entre sí: la que queda ya lo tiene", en: "Duplicates or between the two accounts: the one that stays already has it" }, n: repetido }].filter((x) => x.n > 0),
+    // 24 dic · Todo lo que falta por resolver, lo mismo que mira fusionar: el Mandao vivo y el dinero que se quedaría atrás.
+    frena: [...(no("mandao") ? [{ es: "Tiene un Mandao en camino o programado: no se puede fusionar hasta que termine o lo cancele.", en: "They have a Mandao on its way or scheduled: it can’t be merged until it finishes or they cancel it." }] : []), ...(await dineroAtras(c, desde))],
+  };
+}
+
 export async function fusionar(c: PoolClient, o: { desde: string; hacia: string; pidio: string; aprobo: string; motivo: string; cambio: string | null }): Promise<ResFusion> {
   // 29 nov · Solo dentro de una transacción (la de quien llama: decidirCambio abre tx()). Fuera de una, cada sentencia se confirma sola: lo movido
   // quedaría aunque algo falle después (la cuenta sin cerrar, sin su anotación) y tl.fusion, local, se perdería entre sentencias. Se mira ANTES de
@@ -192,6 +322,7 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   await ponerAcceso(c, { sistema: "fusion" });
   if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
   if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
+  await candadosDeLoVivo(c, o.desde);
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
   // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
@@ -226,6 +357,13 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
                      (select b.name from business_members m join businesses b on b.id = m.business_id where m.user_id = $1::uuid and m.status = 'active' and b.status <> 'merged' order by b.id limit 1)) as n`,
     [o.desde])).rows[0]?.n;
   if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };
+  // 23 dic (ADM-17) · Un Mandao vivo es de quien lo pidió hasta que termina: su cobro y su propina se cierran con esa cuenta. Se espera, no se deja atrás.
+  // nosemgrep: tolatino-sql-con-texto-interpolado — MANDAO_VIVO es una constante de este archivo; el valor va como $1
+  if ((await c.query<{ si: boolean }>(`select ${MANDAO_VIVO} as si`, [o.desde])).rows[0]?.si) return { ok: false, msg: "La cuenta que se va tiene un Mandao en camino o programado: espera a que termine, o que la persona lo cancele, antes de fusionar." };
+  // 24 dic · El dinero no se queda atrás: con saldo, retención, devolución o reclamo sin resolver, no sigue. Con las cuentas ya bloqueadas (for update): lo que se escribe a su nombre
+  // espera por la llave foránea y no se cuela entre mirar y fusionar. Lo que nazca DESPUÉS (una propina, algo que cuelga de un cobro viejo) sale en la lista de Colas.
+  const falta = await dineroAtras(c, o.desde);
+  if (falta.length) return { ok: false, msg: `Antes de fusionar falta resolver esto en la cuenta que se va: ${falta.map((x) => x.es).join(" ")}` };
   const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};
   // 29 nov · Seguridad: los bloqueos y silencios vivos de la cuenta que se va —los que hizo y los que otras personas le hicieron— pasan también a la que
   // queda (es la misma persona), salvo el que haya entre las dos. Antes de mover: el disparador del bloqueo (user_blocks_despues, 0099) quita los
@@ -261,6 +399,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${T} x where x.${K} = $1::uuid`, [o.desde])).rows[0]?.n ?? 0;
     if (n) quedan[`${f.tabla}.${f.columna}`] = n;
   }
+  // 23 dic (ADM-17) · Lo vivo que el mapa no mueve: sus boletos, su RSVP, sus listas de espera, sus cupones sin usar.
+  await moverLoVivo(c, o, tablas, quedan);
   // 29 nov (0244) · Quienes seguían a la cuenta que se va pasan a seguir a la que queda (es la misma persona): la fila cambia a quién sigue, salvo la
   // que queda misma (nadie se sigue a sí mismo), quien ya sigue a la que queda (sería el mismo seguimiento dos veces) y quien tiene un bloqueo con
   // ella (follows_antes lo rechaza; los bloqueos de la que se va ya se copiaron arriba) y una cuenta fusionada (ya no entra: una fusionada en la que

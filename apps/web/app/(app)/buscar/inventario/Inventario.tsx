@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ComponentType, type CSSProperties } from "react";
 import type { FilaInv, FiltroCarro, FiltroCasa } from "@/lib/inventario-buscar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { leerDolares, malEscrito, numeroDe, tecleo } from "@/lib/dinero-comun";
 
 type N = "Chip" | "Button" | "BusinessRow" | "Icon";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,6 +39,8 @@ export function Inventario({ lang, ciudad, t, casa, carro, r }: {
       <span style={{ margin: "4px 0 0 4px", font: `600 9.5px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{x.negocio.toUpperCase()}</span>
     </div>
   );
+  const leeMax = (t: unknown) => leerDolares(t, { min: 1, max: 10_000_000 }), malMax = malEscrito(E2, max, leeMax);
+  const aplicaMax = () => { const c = numeroDe(max, leeMax, 0); if (Number.isFinite(c)) ir({ max: c ? String(c / 100) : null }); };
   return (
     <div data-pantalla="APP-BUSCAR-INVENTARIO" className="mx-auto flex w-full max-w-[920px] flex-col gap-4 px-4 pb-10 pt-5 lg:px-6 lg:pt-8">
       <div className="flex flex-col gap-1.5">
@@ -70,14 +73,15 @@ export function Inventario({ lang, ciudad, t, casa, carro, r }: {
           </form>
         </div>
       ) : null}
-      <form onSubmit={(e) => { e.preventDefault(); ir({ max: max.replace(/\D/g, "") || null }); }} className="flex items-center gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); aplicaMax(); }} className="flex items-center gap-2">
         <span className="flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-[13px] border-[1.5px] border-ink/[.14] bg-white px-3.5">
           <Icon name="dollar" size={16} color="rgba(11,14,18,.6)" />
-          <input value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" placeholder={t === "casa" && casa?.modo === "renta" ? E2("Precio máximo al mes", "Max price per month") : E2("Precio máximo", "Max price")}
+          <input value={max} onChange={(e) => setMax(tecleo(e.target.value).slice(0, 12))} inputMode="numeric" placeholder={t === "casa" && casa?.modo === "renta" ? E2("Precio máximo al mes", "Max price per month") : E2("Precio máximo", "Max price")}
             aria-label={E2("Precio máximo", "Max price")} className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-semibold outline-none" />
         </span>
-        <Button variant="secondary" size="md" onClick={() => ir({ max: max.replace(/\D/g, "") || null })}>{E2("Aplicar", "Apply")}</Button>
+        <Button variant="secondary" size="md" onClick={() => aplicaMax()}>{E2("Aplicar", "Apply")}</Button>
       </form>
+      {malMax ? <div role="alert" className="text-[12px] font-semibold text-danger">{malMax}</div> : null}
       <span style={K}>{`${r.total} ${t === "casa" ? (r.total === 1 ? E2("PROPIEDAD", "PROPERTY") : E2("PROPIEDADES", "PROPERTIES")) : r.total === 1 ? E2("CARRO", "CAR") : E2("CARROS", "CARS")} · ${E2("DEL MÁS BARATO", "CHEAPEST FIRST")}`}</span>
       {r.filas.length ? <div className="grid gap-2.5 lg:grid-cols-2">{r.filas.map(fila)}</div> : (
         <div className="rounded-[18px] border border-dashed border-ink/[.16] bg-white px-4 py-6 text-center">

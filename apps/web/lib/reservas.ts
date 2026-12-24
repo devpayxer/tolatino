@@ -307,9 +307,19 @@ async function aplicarCambio(c: Q, opId: string, p: Cambio, tz: string) {
             details = (details - 'late') || jsonb_build_object('area', $6::text), late_notice_at = null, updated_at = now() where id = $1::bigint`,
     [opId, p.ymd, hm2m(p.at), tz, p.party, p.area]);
 }
-export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> {
+/* Seguridad · S-65 */
+const DEL_INTENTO = `select number as n from operations where user_id = $1::uuid and kind = 'table' and (client_key = $2::uuid or details->>'intento' = $2::text) order by operations.id desc limit 1`;
+export async function rsvDelIntento(userId: string, holdId: string): Promise<string | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(holdId))) return null;
+  return (await db().query<{ n: string }>(DEL_INTENTO, [userId, holdId])).rows[0]?.n ?? null;
+}
+export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<ResR<{ numero: string; cambio?: "pend" | "ok"; ya?: true }>> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
-  const r: Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> = tx(async (c) => {
+  const r: Promise<ResR<{ numero: string; cambio?: "pend" | "ok"; ya?: true }>> = tx(async (c) => {
+    // Seguridad · S-65
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, holdId]);
+    const ya = (await c.query<{ n: string }>(DEL_INTENTO, [userId, holdId])).rows[0];
+    if (ya) return { ok: true, numero: ya.n, ya: true };
     const h = (await c.query<{ business_id: string; ymd: string; hm: string; party: number; area: string; vivo: boolean; edit_of: string | null }>(
       `select h.business_id, (h.starts_at at time zone ci.timezone)::date::text as ymd, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.party_size as party, h.area,
               h.expires_at > now() as vivo, h.edit_of::text
@@ -339,7 +349,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       const abierto = await c.query(`select 1 from change_proposals where operation_id = $1::bigint and side = 'customer' and status = 'open'`, [h.edit_of]);
       if (abierto.rowCount) return no("Ya pediste un cambio: espera la respuesta del restaurante.", "You already asked for a change: wait for the restaurant's reply.");
       await c.query(`update operations set details = details || $2::jsonb, customer_note = nullif($3, ''), updated_at = now() where id = $1::bigint`,
-        [h.edit_of, JSON.stringify({ occ: det.occ, needs: det.needs, otherName: det.otherName, sms: det.sms }), nota]);
+        [h.edit_of, JSON.stringify({ occ: det.occ, needs: det.needs, otherName: det.otherName, sms: det.sms, intento: holdId }), nota]);
       const prop = { ymd: h.ymd, at: h.hm, party: h.party, area: h.area };
       if (x.s.auto) {
         await aplicarCambio(c, h.edit_of, prop, x.tz);
@@ -362,7 +372,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
         `update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::jsonb, customer_note = nullif($7, ''),
                 respond_by = least(now() + interval '30 minutes', ($2::date + make_interval(mins => $3::int)) at time zone $4), updated_at = now()
           where id = $1::bigint and user_id = $8 and status = 'pending' returning number`,
-        [h.edit_of, h.ymd, hm2m(h.hm), x.tz, h.party, JSON.stringify(det), nota, userId]);
+        [h.edit_of, h.ymd, hm2m(h.hm), x.tz, h.party, JSON.stringify({ ...det, intento: holdId }), nota, userId]);
       if (!r.rows[0]) return no("El restaurante ya contestó: esa reservación no se puede cambiar desde aquí.", "The restaurant already replied: that reservation can't be changed here.");
       numero = r.rows[0].number;
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'changed', 'user', $2)`, [h.edit_of, userId]);
@@ -378,8 +388,8 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
         `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, confirmed_at, answered_at, client_key, is_test)
          values ($1, 'table', (select city_id from businesses where id = $2), $2, $3, $4, ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'none',
                  least(now() + interval '30 minutes', ($5::date + make_interval(mins => $6::int)) at time zone $7), case when $4 = 'confirmed' then now() end, case when $4 = 'confirmed' then now() end,
-                 gen_random_uuid(), $12) returning id::text`,
-        [numero, x.id, userId, auto ? "confirmed" : "pending", h.ymd, hm2m(h.hm), x.tz, x.s.dur, h.party, nota, JSON.stringify(det), entorno !== "produccion"]);
+                 $13::uuid, $12) returning id::text`,
+        [numero, x.id, userId, auto ? "confirmed" : "pending", h.ymd, hm2m(h.hm), x.tz, x.s.dur, h.party, nota, JSON.stringify(det), entorno !== "produccion", holdId]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op.rows[0]!.id, userId]);
       if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op.rows[0]!.id, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     }
@@ -682,9 +692,9 @@ export async function mesaDetalle(negocio: string, numero: string) {
   const v = await rsvDe(null, numero, negocio);
   if (!v) return null;
   const ev = await db().query<{ kind: string; at: string; quien: string | null; note: Bi | null }>(
-    `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
+    `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, case when not $2::boolean or e.kind not in ('cancelled', 'declined') then e.note end as note,
             case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id = uuid_o_nulo(e.actor_id)) end as quien
-       from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id where o.number = $1 order by e.at, e.id`, [numero]);
+       from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id where o.number = $1 order by e.at, e.id`, [numero, soloLectura()]);
   const T: Record<string, (q: string | null, n: Bi | null) => Bi> = {
     sent: () => ({ es: "Llegó por To’Latino", en: "Came in through To’Latino" }),
     accepted: (q) => (q ? { es: `Confirmada por ${q}`, en: `Confirmed by ${q}` } : { es: "Confirmada al instante", en: "Confirmed instantly" }),
@@ -702,7 +712,7 @@ export async function mesaDetalle(negocio: string, numero: string) {
     noshow: () => ({ es: "No llegaron · queda en su historial", en: "No-show · noted on their history" }),
     left: () => ({ es: "Se fueron · mesa libre", en: "Left · table free" }),
     expired: () => ({ es: "Nadie contestó a tiempo", en: "No reply in time" }),
-    cancelled: (_q, n) => n ?? { es: "La canceló el cliente", en: "Cancelled by the client" },
+    cancelled: (_q, n) => n ?? (soloLectura() ? { es: "Cancelada", en: "Cancelled" } : null) ?? { es: "La canceló el cliente", en: "Cancelled by the client" },
   };
   // 9n-2 · El historial de este cliente CON ESTE NEGOCIO (L271): cuántas veces no llegó y cuántas sí en el último año. Solo lo del propio negocio: lo de otros
   // negocios es de ellos (privacidad); el Super Admin ve el panorama completo en Usuarios 360°.

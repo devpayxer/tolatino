@@ -8,7 +8,8 @@ import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
-import { FRANJA_MIN, horaTexto, esFecha, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { diaReal } from "./fecha-real";
 import { uuidONulo } from "./llave-sql";
 import { esSuPersona } from "./su-persona";
 import { CONTROL_OK } from "./visible-publico";
@@ -150,7 +151,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const r = await reglasCarrito(c, x.negocio, x.lineas, ent);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
-  if (typeof x.fecha !== "string" || !esFecha(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
+  if (typeof x.fecha !== "string" || !diaReal(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
   const campos: CampoLimpio[][] = [];
   for (const l of x.lineas) {
     const a = r.articulos.get(String(l.item))!, v = leerCampos(a.campos, l.campos);

@@ -70,6 +70,8 @@ export type AutoPanel = {
 };
 export async function ajustesAuto(negocio: string, partes: string[]): Promise<AutoPanel> {
   const puede = partes.includes("all") || partes.includes("msg");
+  // 23 dic (S-73) · La vista del equipo ve las cifras; lo que se preguntó y se contestó (texto de conversaciones) no se lee.
+  const conTexto = puede && !(await import("../vista-equipo")).soloLectura();
   const [S, P, pausa, R, RC, NC] = await Promise.all([
     db().query<{ enabled: boolean; cuando: string; temas: Tema[]; canales: string[]; nota: Bi; fija: boolean; ciudad: string }>(
       `select coalesce(s.enabled, false) as enabled, coalesce(s."when", 'closed') as cuando, coalesce(s.topics, '{hours,menu,how_to_order,faq}') as temas,
@@ -78,7 +80,7 @@ export async function ajustesAuto(negocio: string, partes: string[]): Promise<Au
     db().query<{ pro: boolean }>(`select compa_negocio_pro($1) as pro`, [negocio]),
     pausaAuto(negocio),
     // Lo que contestó El Compa en ESTE negocio (solo quien lleva Mensajes lo ve; son sus conversaciones): la pregunta del cliente y la respuesta.
-    puede ? qAcceso<AutoPanel["registro"][number]>({ negocio }, 
+    conTexto ? qAcceso<AutoPanel["registro"][number]>({ negocio }, 
       `select m.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1) || '.'), '.'), 'Cliente') as quien,
               coalesce((select left(q.body, 140) from chat_messages q where q.thread_id = m.thread_id and q.sender = 'user' and q.id < m.id and q.hidden_at is null order by q.id desc limit 1), '') as q,
               left(m.body, 220) as a, exists (select 1 from compa_handoffs h where h.chat_message_id = m.id) as paso,
@@ -86,7 +88,7 @@ export async function ajustesAuto(negocio: string, partes: string[]): Promise<Au
          from chat_messages m join chat_threads t on t.id = m.thread_id join users u on u.id = t.user_id
         where t.business_id = $1 and m.compa and m.hidden_at is null and m.created_at > now() - interval '30 days' order by m.id desc limit 8`, [negocio]) : null,
     // 7h · Lo que contestó por WhatsApp o SMS (al número del negocio): lo lee el motor (conversacion.ts), sin el teléfono del cliente.
-    puede ? import("./conversacion").then((m) => m.registroCanalNegocio(negocio)) : null,
+    conTexto ? import("./conversacion").then((m) => m.registroCanalNegocio(negocio)) : null,
     db().query<{ channel: string }>(`select distinct channel from compa_channel_numbers where business_id = $1 and status = 'active'`, [negocio]),
   ]);
   const s = S.rows[0], k = puede ? await qAcceso<{ n: number; p: number; nc: number }>({ negocio }, 

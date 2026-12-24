@@ -157,7 +157,7 @@ async function enLaBase() {
     const al = (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, subcategory_id, template_id) select $1, 'svc', name, 9000, 60, true, 'live', svc_kind, subcategory_id, id from service_templates where subcategory_id = 'NEG-BELL-17' and notice is not null order by id limit 1 returning id::text`, [TAT])).id; const pa = await CS.askServicio(TAT, al); ok(pa?.aviso?.es.includes('alergias') && !pa.preguntas.some((x) => SAL.test(x.es)), 'la reserva recibe el aviso y ninguna pregunta de salud');
 
     // El negocio ve lo que contestó (función real del panel).
-    const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
+    const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
     const dp = await CP.citaPanel(TAT, r.numero, dueno); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
     // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
     await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);

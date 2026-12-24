@@ -19,7 +19,7 @@ import type { ResAdm } from "./acciones-colas";
 import { cotizacionCerrar } from "./acciones-cotizaciones";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { fechaConSigla } from "@/lib/zona";
+import { horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const estadoDe = (E2: EF): Record<string, { t: string; tone?: string }> => ({
@@ -45,7 +45,7 @@ function resumen(d: CotAdminFila["destinos"][number], E2: EF): string {
   if (typeof r.nota === "string" && r.nota) partes.push(`«${r.nota}»`);
   return partes.join(" · ");
 }
-const cuando = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const cuando = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
 /* E-2 (cambio 13) · Filtro por familia y subcategoría, la vista «Sin respuesta» (lo que más lleva esperando primero) y «nadie respondió» resaltado.
    Comparado con Thumbtack Pro y Yelp for Business (tiempo de respuesta a la vista) y Openbay (el operador ve primero lo que nadie respondió). */

@@ -81,7 +81,7 @@ const copiar = (src, es, en, precio) => {
   return id;
 };
 const pa = (pi) => q1(`select a.status, a.amount_cents::int as amt, (select s.status from sim_intents s where s.id = a.pi) as sim from payment_actions a where a.pi = $1`, [pi]);
-const ultimaPA = (u) => q1(`select pi, status, amount_cents::int as amt, base_idem from payment_actions where user_id = $1::uuid and kind = 'en_sesion' order by created_at desc, pi desc limit 1`, [u]);
+const ultimaPA = (u) => q1(`select pi, status, amount_cents::int as amt, base_idem, idem from payment_actions where user_id = $1::uuid and kind = 'en_sesion' order by created_at desc, pi desc limit 1`, [u]);
 const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from operations where user_id = $1::uuid`, [u])).n);
 
 (async () => {
@@ -135,7 +135,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     const PA2 = await ultimaPA(U);
     const v1b = await pa(PA1.pi);
     ok(PA2.pi !== PA1.pi && PA2.amt === PA1.amt + 125 + (PA2.amt - PA1.amt - 125) && PA2.amt > PA1.amt, `el segundo toque es OTRO intento (otra clave) por el monto nuevo (${money(PA1.amt)} → ${money(PA2.amt)})`);
-    ok(PA2.base_idem !== PA1.base_idem, 'con otra clave (la llave del banco es otra)');
+    ok(PA1.idem && PA2.idem && PA2.idem !== PA1.idem, 'con otra clave en el banco (la de la pantalla puede ser la misma: la da el servidor, S-65)');
     ok(v1b.status === 'soltada' && v1b.sim === 'canceled', `la verificación del intento anterior se soltó ANTES de retener la nueva (${v1b.status}, intención ${v1b.sim})`);
     await clic(hoja.getByRole('button', { name: 'Confirmar con mi banco' }));
     await m.waitForURL(/\/pedido\/\d+$/, { timeout: 20000 });
@@ -295,7 +295,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
       const esperado = ex ? Math.min(await cobros.comisionDeRegla(db, 'merc', ex.held, om.regla), ex.held) : -1;
       const vieja = ex ? await cobros.comision(db, 'merc', ex.held) : -1;
       ok(ra.ok && ex && ex.held > 0 && px?.centavos === ex.held, `el peso real (3 lb) pasa lo retenido (${money(hold)}): con su OK se retienen ${ex ? money(ex.held) : '?'} más en la misma tarjeta (${ra.ok ? 'ok' : ra.msg?.es})`);
-      ok(px && px.comision === esperado && px.idem === `merc-mas-${om.id}-${ex.held}-${PM4.slice(-24)}`, `lo de más lleva la comisión de la regla que el pedido congeló (${om.regla ?? 'la de fábrica'}): ${px?.comision}¢ = comisionDeRegla ${esperado}¢ (la de fee_rules: ${vieja}¢)`);
+      ok(px && px.comision === esperado && px.idem === `merc-mas-${om.id}-${PM4.slice(-24)}`, `lo de más lleva la comisión de la regla que el pedido congeló (${om.regla ?? 'la de fábrica'}): ${px?.comision}¢ = comisionDeRegla ${esperado}¢ (la de fee_rules: ${vieja}¢)`);
       ok(await pista(() => db.query(`update operations set total_cents = total_cents + 1 where id = $1::bigint`, [om.id])) === 'pedido_total', 'UPDATE total_cents de un pedido del mercado → la base lo rechaza (pedido_total)');
     }
 

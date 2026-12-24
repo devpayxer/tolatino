@@ -3,7 +3,7 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { TUTOR } from "@/lib/inscripciones-comun";
@@ -22,9 +22,10 @@ import { PlazoAntes } from "../../../pago/PlazoAntes";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { EjemploNota } from "@/lib/nota-ejemplo";
 import { aprC, aprL, diaS, dinero as dineroB, durL, horaL, precio } from "../Servicios";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { useAvisoFallo } from "../../../AvisoFallo";
 
 type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" | "StaffPicker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,13 +78,13 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const [hoja, setHoja] = useState(false);
   const [declinada, setDeclinada] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fallo, decir] = useAvisoFallo();
   const [ocupado, setOcupado] = useState(false);
   const [alerta, setAlerta] = useState(false);
-  const clave = useRef<string>("");
+  const llave = useLlave("cita", cambiar ? `${cp.negocio.id}:${cambiar.numero}` : cp.negocio.id, es, !!yo), clave = llave.clave; // Seguridad · S-65
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const abierto = useRef(false), llego = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { clave.current = uuid(); }, []);
   useEffect(() => { let vivo = true; void proximasHoras(cp.negocio.id, s.dur).then((x) => { if (vivo) setProx(x); }); return () => { vivo = false; }; }, [cp.negocio.id, s.dur]);
   const q = useMemo(() => ({ svc: s.id, opts: inicial.opts, adds: inicial.adds, con, i }), [s.id, inicial.opts, inicial.adds, con, i]);
   useEffect(() => {
@@ -213,10 +214,12 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await pedirCita(cp.negocio.id, {
       svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}` : null))) { setOcupado(false); return; }
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
@@ -437,12 +440,14 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
       </div>
 
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${dinero(dep)}${E2(". ", " deposit. ")}${auto ? E2("Se cobra al confirmar.", "Charged on confirmation.") : E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}
           onClose={() => setHoja(false)}
           onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
+      {fallo}
     </div>
   );
 }

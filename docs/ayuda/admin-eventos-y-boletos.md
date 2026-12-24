@@ -133,7 +133,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 - **Cifras:** BRUTO BOLETOS dice la comisión vigente (la regla «bol» de Planes, hoy 5 % + $1).
 - **La ficha del evento › CUPOS** (de UNA fecha: la próxima, o elige otra en «FECHA QUE ESTÁS VIENDO»): cada tipo de boleto, mesa y el aforo del día
   con vendidos / cupo, apartados y lo que queda. **Ajustar cupo** (Eventos · editar): escribe el cupo nuevo y el motivo. **Nunca baja de lo vendido
-  + apartado** (lo dice antes de guardar y la base lo vuelve a imponer). Manda sobre lo que guarde el organizador para esa fecha (si vuelve a guardar
+  + apartado** (lo dice antes de guardar y la base lo vuelve a imponer). En el aforo del día, 0 es «Sin límite». Manda sobre lo que guarde el organizador para esa fecha (si vuelve a guardar
   su editor, el ajuste de To'Latino se queda). El organizador recibe «To'Latino ajustó tu evento» con el motivo y su panel lo dice.
 - **VENTA EN LÍNEA HASTA** y **Extender ventas** (Eventos · editar): si el organizador cierra la venta un día antes o al abrir las puertas, puedes
   dejarla abierta hasta las puertas o hasta que empieza. **Nunca después del inicio: en la puerta no se venden boletos (D1).** Con motivo, aviso al
@@ -298,7 +298,7 @@ one that applies at that moment.
 - **Figures:** TICKET GROSS says the current commission (the «bol» rule in Plans, today 5 % + $1).
 - **Event page › CAPACITY** (for ONE date: the next one, or pick another in «DATE YOU'RE VIEWING»): each ticket type, table and the day's capacity with
   sold / capacity, held and what is left. **Adjust capacity** (Events · edit): type the new capacity and the reason. **It never goes below sold + held** (it
-  says so before saving and the database enforces it again). It overrides what the organizer saves for that date (if their editor saves again, To'Latino's
+  says so before saving and the database enforces it again). For the day's capacity, 0 means «No limit». It overrides what the organizer saves for that date (if their editor saves again, To'Latino's
   adjustment stays). The organizer gets «To'Latino adjusted your event» with the reason and their panel says so.
 - **ONLINE SALES UNTIL** and **Extend sales** (Events · edit): if the organizer closes sales a day before or when doors open, you can leave them open until
   doors or until it starts. **Never after the start: tickets are not sold at the door (D1).** With a reason, notice to the organizer, EVENT CHANGES and audit.

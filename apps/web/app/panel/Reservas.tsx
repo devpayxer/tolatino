@@ -2,6 +2,7 @@
 /* Reservaciones en el panel (Panel v2 · reqRow k='rsv', detBlocks de una reservación, Clientes y Lo que vendes ›
    Reservaciones: rvsum, evbuy, rvar, mesas por área, grupos, turnos, duración, días sin reservaciones, reglas y «Así lo ve
    el cliente»). La disponibilidad y los estados los decide el servidor (lib/reservas.ts). */
+import { direccionDe } from "@/app/_buscar/ir";
 import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FiltroMesa, FilaMesa, mesaDetalle, mesasPanel, rsvAjustes } from "@/lib/reservas";
@@ -128,12 +129,12 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
   const { E2 } = c, L = c.rsv?.lista, f = c.rsv?.f ?? "all", q = c.ui.cliQ ?? c.rsv?.q ?? "";
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Clientes", "Clients"), s: E2("Todo lo que tus clientes te piden, en un solo lugar. Cada uno abre su detalle.", "Everything clients ask of you, in one place. Each opens its detail.") }, clientesTabs(c, "rsv")];
-  const ir = (p: Record<string, string | null>) => {
+  const ir = async (p: Record<string, string | null>) => {
     const s = new URLSearchParams({ t: "rsv" }), v = { f, q: q.trim(), ...p };
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
-    c.nav(`/panel/${c.d.id}/clientes?${s}`);
+    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   if (!L || !L.cuentas || (!L.cuentas.all && !q)) {
     out.push({ type: "empty", icon: "restaurant", t: E2("Aún no hay reservaciones", "No reservations yet"), s: E2("Cuando alguien reserve una mesa desde tu página, aparece aquí.", "When someone books a table from your page, it shows up here.") });

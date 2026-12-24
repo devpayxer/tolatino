@@ -55,8 +55,10 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   const cancelada = o.estado === "cancelled", ev = o.evento;
   // QA3 · Un evento cancelado por el organizador: la orden no dice «¡Listo, vas!» ni lleva a la puerta (el dinero vuelve solo; lo dice el aviso de abajo).
   const cx = !!cambio?.cancelada;
+  // 23 dic (ADM-17) · Ningún boleto de esta orden es de esta cuenta (están en otra, o los transfirió todos): «¡Listo, vas!» sería falso.
+  const sinBoletos = !o.boletos.length, noVas = o.boletos.every((b) => b.estado === "replaced");
   // 8e · En la app: con los boletos a la vista, el brillo al máximo (se devuelve al salir).
-  useBrilloQr(!cancelada && !ev.pasado);
+  useBrilloQr(!cancelada && !ev.pasado && !noVas);
   const cuando = ev.rango ? ev.rango.toUpperCase() : `${diaCorto(ev.dia, es).toUpperCase()} · ${hora(ev.h0)}`;
   const llegar = ev.lat != null && ev.lng != null ? { lat: ev.lat, lng: ev.lng } : ev.addr ? { dir: ev.addr } : null;
   const calendario = () => {
@@ -90,7 +92,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   const cab = (d: boolean) => (
     <div data-screen-label="Orden · estado" className={d ? "" : "px-4 pt-4"}>
       <div className="font-mono text-[10.5px] font-bold tracking-[0.16em] text-ink/60">{`${E2("ORDEN", "ORDER")} ${o.numero}`}</div>
-      <h1 className="m-0 mt-1.5 font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: d ? 32 : 26 }}>{cancelada ? E2("No se completó", "Not completed") : cx ? E2("Evento cancelado", "Event cancelled") : E2("¡Listo, vas!", "You are going!")}</h1>
+      <h1 className="m-0 mt-1.5 font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: d ? 32 : 26 }}>{cancelada ? E2("No se completó", "Not completed") : cx ? E2("Evento cancelado", "Event cancelled") : sinBoletos ? E2("Orden pagada", "Order paid") : noVas ? E2("Transferiste tus boletos", "You transferred your tickets") : E2("¡Listo, vas!", "You are going!")}</h1>
       <div className="mt-2 text-[13.5px] font-semibold text-ink/70">{`${ev.title} · ${cuando} · ${ev.venue}`}</div>
       {(devuelto > 0 || fallidas > 0) && <div role="status" data-screen-label="Orden · devolución" className="mt-3 rounded-[14px] bg-signal/[.14] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-open-text">
         {(() => { const de = (k: string) => vivas.filter((d) => d.por === k).reduce((x, d) => x + d.monto, 0), cx = de("buyer"), bz = de("business"), ec = de("event_cancelled"), em = de("event_moved"), eq = vivas.filter((d) => d.que), ot = devuelto - cx - bz - ec - em - eq.reduce((s, d) => s + d.monto, 0);
@@ -119,7 +121,11 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
       {cancelada && <div role="alert" className="mt-3 rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{E2("Tu banco no completó el cobro. No se cobró nada y estos boletos no valen. Puedes comprar otra vez.", "Your bank did not complete the charge. Nothing was charged and these tickets are not valid. You can buy again.")}</div>}
     </div>
   );
-  const boletos = (d: boolean) => (cancelada ? null : (
+  const boletos = (d: boolean) => (cancelada ? null : sinBoletos ? (
+    <div role="status" data-screen-label="Orden · sin boletos en esta cuenta" className={`px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-ink/70 ${caja} ${d ? "" : "mx-4"}`}>
+      {E2("Los boletos de esta orden no están en esta cuenta: con ella no entras al evento. Si deberían estar, escríbenos en «Ayuda con esta orden».", "This order’s tickets are not in this account: it won’t get you into the event. If they should be here, write to us in “Help with this order”.")}
+    </div>
+  ) : (
     <div data-screen-label="Orden · boletos">
       <div className={`flex items-baseline justify-between gap-2 ${d ? "" : "px-4"}`}>
         <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{ev.pasado || cx ? E2("TUS BOLETOS", "YOUR TICKETS") : E2("MUÉSTRALO EN LA PUERTA · SUBE EL BRILLO", "SHOW IT AT THE DOOR · TURN UP THE BRIGHTNESS")}</span>
@@ -183,20 +189,20 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
     <div data-pantalla="APP-EVT-ORDEN" className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-EVT-ORDEN · móvil" className="flex flex-col gap-4 pb-10 lg:hidden">
         {cab(false)}{franja && <div className="px-4">{franja}</div>}{boletos(false)}
-        <div className="flex flex-col gap-3 px-4">{!cancelada && !cx && <OrderTracker steps={pasos} />}{acciones}{plazos}{recibo && reciboB}
+        <div className="flex flex-col gap-3 px-4">{!cancelada && !cx && !noVas && <OrderTracker steps={pasos} />}{acciones}{!sinBoletos && plazos}{recibo && reciboB}
           <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center self-start text-[13px] font-bold text-action">{E2("Mis boletos", "My tickets")}</button></div>
       </div>
       <div data-screen-label="APP-EVT-ORDEN · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">
         <button type="button" onClick={() => router.push("/cuenta/boletos")} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{E2("Mis boletos", "My tickets")}</button>
         <div className="mt-3.5 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
           <div className="flex min-w-0 flex-col gap-5">{cab(true)}{franja}{boletos(true)}</div>
-          <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && <OrderTracker steps={pasos} />}{acciones}{plazos}{reciboB}</aside>
+          <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && !noVas && <OrderTracker steps={pasos} />}{acciones}{!sinBoletos && plazos}{reciboB}</aside>
         </div>
       </div>
       {hoja === "tr" && <HojaTransferir es={es} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, hasta: b.v.transferirHasta }))} horas={V?.horasTransferir ?? 0} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "cx" && <HojaCancelar es={es} numero={o.numero} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "nombre" && <HojaNombre es={es} horas={V?.horasTransferir ?? 0} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar)} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
+      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar) && !sinBoletos} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
         onNombre={pasables.length ? () => setHoja("nombre") : null} toast={toast} />}
       {el}
     </div>

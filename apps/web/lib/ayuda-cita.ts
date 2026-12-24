@@ -95,7 +95,7 @@ export const W2Q: Record<string, QuiereCita> = { reponer: "corr", devolver: "rev
 export type ResC = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi; cerrar?: "enc_no_llevado" /* A-1 · la salida es cerrar el pedido con este motivo */ };
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-import { usd as money, centavosDeTexto } from "./dinero-comun";
+import { usd as money, centavosDeTexto, leerDinero, LIM_NUM } from "./dinero-comun";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* 4if · Una visita o prueba de manejo «pasó» para la ayuda cuando el negocio marcó Pasó (o No vino: la persona puede decir que no llegaron) o
    cuando, confirmada, ya llegó su hora: lo de «me cobraron por ver» pasa en la puerta, antes de que nadie marque nada. */
@@ -210,8 +210,9 @@ export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amoun
 export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCitaIn): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   // 11 dic (QA6) · El monto que pide la persona, estricto (lib/dinero-comun): «-5», «0», «5.001» o texto no (antes «-5» se leía 5). Guardián dineroEntradaEstricta.
-  const cents = p?.amount == null || String(p.amount).trim() === "" ? null : centavosDeTexto(p.amount);
-  if (p?.amount != null && String(p.amount).trim() !== "" && !(cents !== null && cents <= 1000000)) return no("Escribe el monto en dólares.", "Write the amount in dollars.");
+  const monto = p?.amount == null || String(p.amount).trim() === "" ? null : leerDinero(p.amount, LIM_NUM.ayuda);
+  if (monto && !monto.ok) return no(monto.msg.es, monto.msg.en);
+  const cents = monto?.ok ? centavosDeTexto(p.amount) : null;
   const reason = String(p?.reason ?? "") as MotivoCita;
   // «Que me lo repongan / Cambiarlo» solo cabe si algo faltó, no estaba fresco, la talla o el cambio.
   const cat = (await db().query<{ cat: string }>(`select b.category_id as cat from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0]?.cat ?? "";
@@ -415,6 +416,8 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
     `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${ETAPA_SQL} as etapa from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
+  // S-73 · En la vista del equipo (solo lectura) ni lo escrito, ni lo de antes, ni las fotos: qué pasó, qué pide, cuánto y en qué va. El texto se lee en Colas, con el caso.
+  if (soloLectura()) Object.assign(r, { body: null, reply: null, resolution: null, antes: null, fotos: [] });
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };

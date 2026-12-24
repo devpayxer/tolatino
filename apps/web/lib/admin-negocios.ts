@@ -18,6 +18,7 @@ import { licenciasTodas } from "./licencias";
 import { telefonoBonito } from "./panel";
 import { esSuNegocio } from "./su-persona";
 import { opcionesEspecialidades } from "./admin-especialidades";
+import { telTapado } from "./nombre-equipo";
 
 /* ADM-NEG · Negocios: lista con filtros y el 360° de un negocio. Todo acotado a las ciudades de la persona
    (staff_members.cities; vacío = todas). 9n-3: paginado POR CURSOR (de a 14; el cursor es la llave de orden de la última fila, sin OFFSET ni tope de
@@ -98,10 +99,11 @@ export async function listaNegocios(s: Staff, f: FiltrosNeg) {
   if (cur !== null) { pc.push(cur); wl.push(`${llave} > $${pc.length}`); }
   const whereLista = wl.join(" and ");
   const [filas, total, cats, cab] = await Promise.all([
-    db().query<{ sk: string; id: string; name: string; cat: string; cat_id: string; subs: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null }>(
+    db().query<{ sk: string; id: string; name: string; cat: string; cat_en: string; cat_id: string; subs: string | null; subs_en: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null }>(
       // nosemgrep: tolatino-sql-con-texto-interpolado — armarFiltros() solo pone condiciones fijas con $n; la llave sale de LLAVE_SQL (mapa fijo)
       `select ${llave} as sk, b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id,
               (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
+            (select string_agg(coalesce(sc.name->>'en', sc.name->>'es'), ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs_en, coalesce(c.name->>'en', c.name->>'es') as cat_en,
               coalesce(s.plan,'free') as plan, coalesce((b.category_attrs->'onb'->'trial'->>'until')::timestamptz > now(), false) as trial,
               coalesce(s.verified, false) as verified, s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.profile_strength, 0) as perfil,
               ${ESTADO_SQL} as estado,
@@ -145,7 +147,7 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
 export async function negocio360(s: Staff, id: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) return null;
   const b = (await db().query<{
-    id: string; name: string; cat: string; cat_id: string; city: string; ciudad: string; subs: string | null; status: string; estado: string;
+    id: string; name: string; cat: string; cat_en: string; cat_id: string; city: string; ciudad: string; subs: string | null; subs_en: string | null; status: string; estado: string;
     status_reason: string | null; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
     phone: string | null; address: string | null; email: string | null; about: { es: string; en: string } | null; amen: string[]; logo: string | null;
     created: string; updated: string; plan: string; verified: boolean; rating: number | null; reviews: number; perfil: number; origin: string;
@@ -156,6 +158,7 @@ export async function negocio360(s: Staff, id: string) {
   }>(
     `select b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id, b.city_id as city, ci.name as ciudad,
             (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
+            (select string_agg(coalesce(sc.name->>'en', sc.name->>'es'), ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs_en, coalesce(c.name->>'en', c.name->>'es') as cat_en,
             b.status, ${ESTADO_SQL} as estado, b.status_reason, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
             coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as closed_today,
             b.phone, b.address, b.email, b.about, b.amenities as amen, b.logo_url as logo, b.created_at as created, b.updated_at as updated,
@@ -182,9 +185,9 @@ export async function negocio360(s: Staff, id: string) {
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null;
       panel: boolean; panel_off: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
-      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason,
+      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, ${telTapado("m")} as phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason,
               (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off
-         from business_members where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
+         from business_members m where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
     db().query<{ text: string; quien: string | null; at: string }>(
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null; actor_kind: string }>(
@@ -224,7 +227,7 @@ export async function negocio360(s: Staff, id: string) {
   return {
     fuerza: fz,
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
-    fotos: fotos.rows, horas: dias, equipo: equipo.rows.map((m) => ({ ...m, phone: telefonoBonito(m.phone) })), notas: notas.rows, historial: historial.rows,
+    fotos: fotos.rows, horas: dias, equipo: equipo.rows, notas: notas.rows, historial: historial.rows,
     casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.

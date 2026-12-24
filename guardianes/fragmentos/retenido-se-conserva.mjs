@@ -72,7 +72,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   if (!/export const motivoVisible = [^;]*\(m === "menores" \? "reglas" : m\)/.test(sinComent(`${L}/fotos-decision.ts`)) || !/MOTIVO_TEXTO\[motivoVisible\(/.test(fn(`${L}/fotos-decision.ts`, "mensajeSubida"))) no(`${L}/fotos-decision.ts`, "la respuesta de la subida lleva el texto de cualquier foto rechazada");
   if (/MOTIVO_TEXTO\[(?!motivoVisible\()/.test(sinComent(FR))) no(FR, "un texto para quien la subió pasa por motivoVisible");
   const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO"));
-  if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || (fi.match(/retencion_\w+/g) ?? []).length !== 2 || (fi.match(/case when (?:m\.rev_llave is not null and )?not retencion_de_foto\(m\.id\) then/g) ?? []).length !== 2) no(AP, "su aviso y su plazo son los de cualquier foto rechazada: ahí solo falta su foto");
+  if (!/puedeApelar: !ap && (?:!x\.fin && )?Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || (fi.match(/retencion_\w+/g) ?? []).length !== 2 || (fi.match(/case when (?:m\.rev_llave is not null and )?not retencion_de_foto\(m\.id\) then/g) ?? []).length !== 2) no(AP, "su aviso y su plazo son los de cualquier foto rechazada: ahí solo falta su foto");
   if (!/fotoRetenida\(a\.tid, c\)/.test(fn(AP, "decidirApelacion"))) no(AP, "la apelación de lo retenido la decide el Admin en su caso");
   if (!/create trigger retencion_su_cola before insert on queue_items/.test(sql) || !/retencion_de_foto\([^\n]*then return null/.test(ultimaFn("retencion_su_cola")) || !/create trigger retencion_al_apelar after insert on appeals/.test(sql) || !/insert into queue_items/.test(ultimaFn("retencion_al_apelar"))) no(M, "la apelación de lo retenido no sale en la cola general: abre el caso del Admin");
   if (!antes(fn(ACC, "decidirRetencion"), "await cerrar(", "await L.seguirApelaciones(")) no(ACC, "al decidir el caso, las apelaciones que quedan siguen su curso");
@@ -82,6 +82,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   const SIN = {
     [RUTA]: "la suya: sus reglas, abajo",
     [`${W}/app/api/datos/archivo/[id]/route.ts`]: "la exportación de datos: no es una foto",
+    [`${W}/app/entrar/suspendida/archivo/[id]/route.ts`]: "la misma exportación, con la cuenta suspendida: no es una foto",
     [`${W}/app/api/repartidor/documento/[id]/route.ts`]: "un papel del repartidor: sin fila en media; su subida pasa por la huella (8)",
     [`${W}/app/api/alcohol/ramp/[id]/route.ts`]: "una constancia: sin fila en media; su subida pasa por la huella (8)",
   };

@@ -3,7 +3,6 @@
    fotos, encuesta con sus votos, el negocio recomendado, votos) y sus comentarios (CommentCard), las raíces por votos y cada respuesta
    debajo; el comentario de origen va marcado y con scroll (data-adm-focus). Lo oculto sale marcado con su motivo. Ocultar o restaurar
    con motivo (avisa al autor y abre apelación), y el enlace a sus reportes en Colas. El Super Admin ve siempre el original. */
-import { fechaConSigla } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques } from "@tolatino/ui";
@@ -17,6 +16,7 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, plantE, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { fotoFondo } from "@tolatino/ui";
+import { horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -26,7 +26,7 @@ const TIPO = (E2: EF): Record<string, string> => ({
   pregunta: E2("PREGUNTA", "QUESTION"), recomendacion: E2("RECOMENDACIÓN", "RECOMMENDATION"), encuesta: E2("ENCUESTA", "POLL"),
   publicacion: E2("PUBLICACIÓN", "POST")
 });
-const fecha = (iso: string, tz: string, en = false) => fechaConSigla(iso, !en, tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "").toUpperCase();
+const fecha = (iso: string, tz: string, en = false) => horaLugar(iso, en, tz).toUpperCase();
 const rk = (n: number, en = false) => (n >= 4 ? { label: (en ? rango(n).en : rango(n).es).toUpperCase(), tone: n >= 9 ? "ink" : "neutral" } : null);
 
 export function HiloAdmin({ h, marcado, puede }: { h: H; marcado: string | null; puede: boolean }) {

@@ -2,6 +2,7 @@
 /* Acciones del 360° de un negocio (ADM-NEG). Cada una: permiso de la matriz (neg:editar / neg:retirar; cerrar = rol
    Admin) y ciudad de la persona → cambio → auditoría con motivo (y antes → después), en una transacción. El dueño ve
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
+import { BUSQUEDA_VENCIDA, filtrosConBusqueda } from "@/lib/busqueda";
 import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { calla, noVuelve, otraCausa, soloPorAviso } from "@/lib/derechos-retencion";
 import { revalidatePath } from "next/cache";
@@ -735,7 +736,9 @@ export async function exportarNegocios(filtros: Record<string, string | undefine
   const m = motivoOk(motivo);
   if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
   const { leerFiltros, negociosCsv } = await import("@/lib/admin-negocios");
-  const f = leerFiltros(filtros ?? {});
+  const con = filtrosConBusqueda(filtros ?? {}, s.id);
+  if (!con) return no(E2(BUSQUEDA_VENCIDA.es, BUSQUEDA_VENCIDA.en));
+  const f = leerFiltros(con);
   const hecho = await tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`neg-csv:${s.id}`]);
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from audit_entries where actor_id = $1 and action = 'negocios.exportar' and at > now() - interval '1 hour'`, [s.id])).rows[0]!.n;

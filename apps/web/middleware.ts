@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { destinoEnApp, leerRotulo } from "./lib/app-nativa-comun";
+import { rutaSinBuscado } from "./lib/numero-de-algo";
 import { RUTA_ADMIN } from "./lib/sesion-termino";
 import { cspProduccion, esSandbox } from "./lib/csp";
 
@@ -35,7 +36,7 @@ function cascara(req: NextRequest): NextResponse | null {
 /* ADM-11 · Al abrir una página de /admin, su ruta viaja al servidor (lib/sesion-termino.ts): sin sesión se va a entrar y se vuelve a ella. */
 function conRuta(req: NextRequest, h: Headers) {
   h.delete(RUTA_ADMIN);
-  if (/^\/admin(\/|$)/.test(req.nextUrl.pathname)) h.set(RUTA_ADMIN, (req.nextUrl.pathname + req.nextUrl.search).slice(0, 500));
+  if (/^\/admin(\/|$)/.test(req.nextUrl.pathname)) h.set(RUTA_ADMIN, rutaSinBuscado(req.nextUrl.pathname, req.nextUrl.searchParams).slice(0, 1000));
   return h;
 }
 function principal(req: NextRequest) {

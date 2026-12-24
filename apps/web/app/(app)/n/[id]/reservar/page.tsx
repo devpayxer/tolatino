@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
-import { rsvHold } from "@/lib/reservas";
+import { rsvDelIntento, rsvHold } from "@/lib/reservas";
 import { Detalles } from "./Detalles";
 import { titulo } from "@/lib/titulo";
 
@@ -14,6 +14,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, lang, u, sp] = await Promise.all([params, idioma(), yo(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}?tab=rsv`)}`);
   const h = sp.hold ? await rsvHold(u.id, sp.hold) : null;
+  const ya = !h && sp.hold ? await rsvDelIntento(u.id, sp.hold) : null;
+  if (ya) redirect(`/reserva/${ya}`); // Seguridad · S-65
   if (!h || h.negocio.id !== id) redirect(`/n/${id}?tab=rsv`);
   return <Detalles h={h} es={lang === "es"} />;
 }

@@ -10,6 +10,7 @@
    o «Foto quitada por To’Latino». «Ver traducción» ES↔EN bajo los mensajes del cliente que no están en tu idioma (lo mismo de la Comunidad,
    con el estado en `ui.tr`: traductor propio, caché y tope; el original se queda). */
 import { LINEA988 } from "@/lib/moderacion-comun";
+import { fechaEn } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ConvNeg, HiloNeg } from "@/lib/mensajes";
 import { LineaTr, traducirCon, type EstTr } from "../(app)/Traducir";
@@ -35,7 +36,7 @@ function fila(c: Ctx, x: HiloNeg) {
   const { E2 } = c;
   return {
     key: x.id, icon: "chat", t: `${x.quien} · ${ctxL(c, x)}`,
-    s: `${x.lastFrom === "business" ? E2("Tú: ", "You: ") : x.lastFrom === "auto" ? (x.lastCompa ? "El Compa: " : E2("Automática: ", "Auto: ")) : ""}${x.lastFrom === "system" || x.last === "Foto · Photo" ? sistema(x.last ?? "", c.es) : x.last ?? ""}`,
+    s: c.d.soloVer ? E2("El texto no se muestra en la vista del equipo.", "The text is not shown in the team view.") : `${x.lastFrom === "business" ? E2("Tú: ", "You: ") : x.lastFrom === "auto" ? (x.lastCompa ? "El Compa: " : E2("Automática: ", "Auto: ")) : ""}${x.lastFrom === "system" || x.last === "Foto · Photo" ? sistema(x.last ?? "", c.es) : x.last ?? ""}`,
     m: `${hace(c, x.at, c.ahora)}${x.lleva ? E2(` · LO LLEVA ${x.lleva.toUpperCase()}`, ` · HANDLED BY ${x.lleva.toUpperCase()}`) : ""}${x.bloqueado ? E2(" · BLOQUEADO", " · BLOCKED") : ""}`,
     tag: x.unread ? String(x.unread) : null, tone: "action", onClick: () => c.det(`msg:${x.id}`),
   };
@@ -75,6 +76,15 @@ export function hoyMensajes(c: Ctx): Bloque[] {
 export function mensajeDetalle(c: Ctx): Sec {
   const { E2, es, d } = c, x = c.msj?.det;
   if (!x) return { blocks: [{ type: "head", t: E2("Conversación no encontrada", "Conversation not found"), onBack: c.closeDet }, { type: "empty", icon: "chat", t: E2("Esa conversación no está", "That conversation is not here"), s: E2("Vuelve a Mensajes.", "Go back to Messages.") }], ed: null };
+  // 23 dic (S-73) · La vista del equipo: con quién, cuántos y la fecha. El texto no llega aquí (lib/mensajes.ts › conversacionNegocio).
+  if (x.tapada) {
+    const dia = (iso: string | null) => (iso ? fechaEn(iso, es, d.hoy.tz, { day: "numeric", month: "short", year: "numeric" }) : "—");
+    return { blocks: [
+      { type: "head", eye: `${E2("CONVERSACIÓN · ", "CONVERSATION · ")}${ctxL(c, x)}`.toUpperCase(), t: x.quien, onBack: c.closeDet },
+      { type: "kv", cols: 3, items: [{ k: E2("MENSAJES", "MESSAGES"), v: String(x.tapada.n) }, { k: E2("PRIMERO", "FIRST"), v: dia(x.tapada.desde) }, { k: E2("ÚLTIMO", "LAST"), v: dia(x.tapada.hasta) }] },
+      { type: "note", tone: "info", icon: "lock", t: E2("El equipo no lee las conversaciones desde aquí. Se leen solo con un caso abierto de esa conversación, en Colas › Mensajes reportados, y cada lectura queda en la auditoría.", "The team does not read conversations from here. They are only read with an open case on that conversation, in Queues › Reported messages, and every read is logged.") },
+    ], ed: null };
+  }
   const key = `det:msg:${x.id}`, F = c.form(key, { txt: "", foto: "", fotoUrl: "", rev: "" }), t = F.d.txt;
   // 9t · «Ver traducción» con el estado en ui.tr (las secciones del panel no son componentes: sin hooks).
   const tr = traducirCon(es, (c.ui.tr ?? {}) as Record<string, EstTr>, (k, e) => c.setUi((z) => ({ tr: { ...(z.tr ?? {}), [k]: e } })));

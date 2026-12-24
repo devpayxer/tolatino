@@ -3,7 +3,7 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -23,6 +23,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { T } from "@/lib/textos";
 import { fotoFondo } from "@tolatino/ui";
 import { usarTeclado } from "./teclado";
+import { useAvisoFallo } from "../AvisoFallo";
 
 type N = "Icon" | "Button" | "Chip" | "Tag" | "Tabs" | "SearchResultRow" | "UnderstoodBar" | "NotYetCard" | "EventCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -115,10 +116,12 @@ export function Buscar({ v }: { v: VistaBuscar }) {
     for (const [k, val] of Object.entries(p)) val == null || val === "" ? u.searchParams.delete(k) : u.searchParams.set(k, String(val));
     router.push(`${u.pathname}?${u.searchParams}`);
   };
+  const [fallo, decir] = useAvisoFallo();
   const pedirAlerta = async () => {
     const r = await conRed(() => avisameBusqueda(v.q, v.cat?.slug ?? null));
     if (r.ok) setAlerta(true);
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
+    else decir(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
   // 9m · Buscar con la voz (L95): el aviso la primera vez, la respuesta en Mi cuenta (o en este teléfono sin cuenta); 9t-2 · la misma lógica
   // que el desplegable de escritorio (./voz.ts). Lo que se oye se busca como si se hubiera escrito.
@@ -208,8 +211,9 @@ export function Buscar({ v }: { v: VistaBuscar }) {
   const [alertaVac, setAlertaVac] = useState(!!VA?.alerta);
   const avisame = async () => {
     if (!v.conSesion) { router.push(`/entrar?volver=${encodeURIComponent(`/buscar?q=${encodeURIComponent(v.q)}`)}`); return; }
-    const r = await vacantesAvisame().catch(() => ({ ok: false }));
+    const r = await conRed(() => vacantesAvisame());
     if (r.ok) setAlertaVac(true);
+    else decir(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
   const seccionVacantes = VA && VA.items.length > 0 && (
     <div data-screen-label="APP-BUSCAR · empleos" className="flex flex-col gap-2.5">
@@ -545,6 +549,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
           </div>
         </div>
       )}
+      {fallo}
     </div>
   );
 }

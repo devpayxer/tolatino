@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { cookies, headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { db, tx } from "./db";
+import { motivoBi, sinPunto } from "./motivos-plantilla";
 import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
 import { cookieSegura } from "@/lib/cookie-segura";
 import { fechaEn } from "@/lib/zona";
@@ -171,8 +172,10 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
       [tel],
     )).rows[0]!);
   });
+  // S-92 · Con el código ya probado, la cuenta suspendida puede ver lo suyo (lib/cuenta-suspendida.ts): una ficha aparte, nunca una sesión.
+  if ("sancion" in res && res.sancion) await (await import("./cuenta-suspendida")).abrirSuspendida(res.sancion.uid, dev as string);
   if ("error" in res) throw new ErrorCuenta(res.error!, undefined, "detalle" in res ? res.detalle : undefined,
-    "sancion" in res && res.sancion ? { apelar: await apelarDesdeEntrar(res.sancion.uid, res.sancion.id) } : undefined);
+    "sancion" in res && res.sancion ? { apelar: await apelarDesdeEntrar(res.sancion.uid, res.sancion.id), suspendida: true } : undefined);
   await ponerSesion(res.token);
   return { nuevo: res.nuevo, nombre: res.nombre, id: res.id };
 }
@@ -228,7 +231,8 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
       `select id::text, reason from sanctions where target_kind = 'user' and target_id = $1::text and lifted_at is null and kind in ('susp14', 'ban') order by starts_at desc limit 1`, [user.id])).rows[0];
     const tz = (await c.query<{ z: string }>(`select zona_persona($1::uuid) as z`, [user.id])).rows[0]!.z;
     const m = sx?.reason;
-    const por = m ? { es: ` Motivo: ${m}.`, en: ` Reason: ${m}.` } : { es: "", en: "" };
+    const mb = m ? motivoBi(m) : null; // TAR-4 · la plantilla del equipo, en cada idioma
+    const por = mb ? { es: ` Motivo: ${sinPunto(mb.es)}.`, en: ` Reason: ${sinPunto(mb.en)}.` } : { es: "", en: "" };
     const det = user.status === "suspended" && user.until
       ? { es: `Tu cuenta está suspendida hasta el ${fechaCorta(user.until, tz)}.${por.es}`, en: `Your account is suspended until ${fechaCorta(user.until, tz, true)}.${por.en}` }
       : user.status === "deleted_pending" && user.delete_at
@@ -237,11 +241,14 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
     // 9n-7 · Con la suspensión o el baneo vivo, quien probó su teléfono (código por SMS) puede apelarlo desde «Entrar» (verificarCodigo).
     return { error: "cuenta_bloqueada" as const, detalle: det, ...(sx && ["suspended", "banned"].includes(user.status) && ctx.via === "codigo" ? { sancion: { uid: user.id, id: sx.id } } : {}) };
   }
-  // Entrar antes de los 30 días cancela el borrado que pidió la persona (no el de To'Latino).
+  // Un silencio o una suspensión que ya venció se levanta sola.
+  // Si le queda otra sanción viva, la cuenta queda con esa.
+  if ((await c.query(`update users set status = 'active', status_until = null where id = $1 and status in ('muted', 'suspended') and status_until <= now()`, [user.id])).rowCount)
+    await (await import("./apelaciones")).ponerCuentaAlDia(c, user.id);
+  // Entrar antes de los 30 días cancela el borrado que pidió la persona (no el de To'Latino). S-92 · Va después de levantar lo vencido: quien
+  // lo pidió estando suspendida también lo cancela al volver.
   if ((await c.query(`update users set delete_at = null, delete_reason = null where id = $1 and status = 'active' and delete_at > now() and coalesce(delete_reason, '') <> 'admin' returning 1`, [user.id])).rowCount)
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'undelete', null, 'entró', 'user')`, [user.id]);
-  // Un silencio o una suspensión que ya venció se levanta sola.
-  await c.query(`update users set status = 'active', status_until = null where id = $1 and status in ('muted', 'suspended') and status_until <= now()`, [user.id]);
 
   const token = randomBytes(32).toString("base64url");
   // 8a · La sesión de una cáscara dice qué app, qué plataforma y qué versión (rótulo TLApp; solo informativo: Usuarios 360° › Sesiones,
@@ -265,6 +272,7 @@ export async function ponerSesion(token: string): Promise<void> {
     path: "/",
     maxAge: SESION_DIAS * 86400,
   });
+  await (await import("./cuenta-suspendida")).cerrarSuspendida(); // S-92 · quien entra no encuentra abierta la cuenta suspendida de otra persona
   // 6h · La llave de los boletos sin señal de ESTA sesión (nueva en cada entrada: lo guardado por otra cuenta en el teléfono no se lee).
   (await cookies()).set(COOKIE_BOLETOS, randomBytes(32).toString("base64url"), { httpOnly: false, sameSite: "strict", secure: seguro, path: "/cuenta/boletos", maxAge: SESION_DIAS * 86400 });
 }

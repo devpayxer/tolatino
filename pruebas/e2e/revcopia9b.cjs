@@ -87,6 +87,7 @@ const proceso = () => {
   const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': D, './medios': W, './fotos-variantes': V });
   const FC = hayCopia ? cargar(COPIA, { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', {}), './db': D, './medios': W, './fotos-privadas': FP, './fotos-variantes': V }) : null;
   const FR = cargar('apps/web/lib/fotos-revision.ts', {
+    './motivos-plantilla': { MOTIVO_VOLVIO: { es: 'Ya se ve otra vez.', en: 'Visible again.' } }, './apelaciones': { cerrarApelacionesDe: async () => [] },
     './avisos': { avisar: async () => true }, './db': D, './fotos-privadas': FP, './fotos-variantes': V, './fotos-decision': FD, './medios': W,
     './fotos-segunda-opinion': { segundaOpinion: async () => SEGUNDA }, './moderacion': { reglasMod: async () => REGLAS },
     './moderacion-img': { revisarImagen: async () => ({ desnudez: DESNUDEZ }) }, ...(FC ? { './fotos-revision-copia': FC } : {}),

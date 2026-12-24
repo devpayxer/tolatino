@@ -11,7 +11,7 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import { TarjetaConfianza } from "./Confianza";
 import * as UI from "@tolatino/ui";
 import { PestanasFicha } from "@tolatino/ui";
@@ -268,7 +268,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   }, [fijado]);
 
   // ── Acciones del encabezado ──
-  const avisar = (m: string) => { setAviso(m); setTimeout(() => setAviso(null), 2200); };
+  const avisar = (m: string, ms = 2200) => { setAviso(m); setTimeout(() => setAviso(null), ms); };
   const llamar = f.telefono ? () => { contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; } : null;
   const escribir = f.mensajes ? () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); } : null;
   const llegar = !porContrato && f.direccion && f.lat != null && f.lng != null ? () => { contarToque(f.id, "directions", "ficha"); abrirComoLlegar({ lat: f.lat!, lng: f.lng! }); } : null;
@@ -279,6 +279,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
     if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    else avisar(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."), 5000);
   };
   useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) { setGuardado(!!r.on); if (r.on) avisar(E2("Guardado en tus negocios", "Saved to your places")); } });
   const verFotos = () => router.push(`/n/${f.id}/fotos`);
@@ -716,7 +717,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
       {sv && <SvcHoja v={sv} />}
       {!sv && vende ? vende.capas : null}
       {rs && <ResCapas v={rs as CtlResenas} />}
-      {aviso ? <div role="status" className="fixed bottom-[112px] left-1/2 z-[90] -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-[11px] text-[12.5px] font-bold text-white shadow-[var(--shadow-float)] lg:bottom-7">{aviso}</div> : null}
+      {aviso ? <div role="status" className="fixed bottom-[112px] left-1/2 z-[90] -translate-x-1/2 w-max max-w-[min(340px,calc(100vw-32px))] rounded-[18px] bg-ink px-4 py-[11px] text-center text-[12.5px] font-bold text-white shadow-[var(--shadow-float)] lg:bottom-7">{aviso}</div> : null}
     </div>
   );
 

@@ -23,14 +23,13 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
 import { textoPrueba } from "./IntegracionesProveedores";
-import { fechaCasa, fechaConSigla } from "@/lib/zona";
+import { horaAdmin, SOLO_HORA, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 export const dineroDrive = usd;
-const DIA_HORA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, SOLO_HORA: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
-const cuando = (iso: string | null, en: boolean) => (iso ? fechaCasa(iso, !en, DIA_HORA).replace(/\./g, "") : "—");
-const cuandoLugar = (iso: string | null, en: boolean, tz: string) => (iso ? fechaConSigla(iso, !en, tz, DIA_HORA).replace(/\./g, "") : "—");
-const hora = (iso: string | null, en: boolean, tz: string) => (iso ? fechaConSigla(iso, !en, tz, SOLO_HORA) : "—");
+const cuando = (iso: string | null, en: boolean) => (iso ? horaAdmin(iso, en) : "—");
+const cuandoLugar = (iso: string | null, en: boolean, tz: string) => (iso ? horaLugar(iso, en, tz) : "—");
+const hora = (iso: string | null, en: boolean, tz: string) => (iso ? horaLugar(iso, en, tz, SOLO_HORA) : "—");
 
 /* Lo que dice cada estado de la entrega de DoorDash y de qué color va. */
 const ESTADO = (E2: EF): Record<string, [string, "action" | "signal" | "neutral" | "danger" | "warn"]> => ({
