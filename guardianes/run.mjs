@@ -28032,6 +28032,17 @@ const guardianes = {
       falla(G, S, 0, "cada subida revisa los tipos aquí antes de empujar (vía rápida y camino normal: locales con «tipos»)");
   },
 
+  imagenConTopeDeMemoria() {
+    // 24 dic · La imagen se construía en el CI y no en el servidor (8 GB): Node se queda sin memoria con el tope que se pone solo. El tope va escrito en la receta, uno solo.
+    const G = "imagenConTopeDeMemoria", DF = "infra/pruebas/Dockerfile", Y = ".github/workflows/ci.yml";
+    for (const f of [DF, Y]) if (!existsSync(f)) return falla(G, f, 0, "falta (donde se construye la imagen de la app)");
+    const d = readFileSync(DF, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const topes = [...d.matchAll(/max-old-space-size[=\s]*(\d+)?/g)], paso = /\n {4}NODE_OPTIONS=--max-old-space-size=(\d+) [^\n]*pnpm --filter @tolatino\/web build\n/.exec(d);
+    if (!paso || topes.length !== 1 || (d.match(/NODE_OPTIONS/g) ?? []).length !== 1) falla(G, DF, 0, "el build de la imagen lleva su tope de memoria escrito, una sola vez y en el mismo paso (NODE_OPTIONS=--max-old-space-size=…): sin él, Node se pone el suyo (unos 2 GB en el servidor) y la app no cabe");
+    else if (Number(paso[1]) < 2560 || Number(paso[1]) > 3072) falla(G, DF, 0, `el tope de memoria del build va de 2560 a 3072 MB (dice ${paso[1]}): con menos la app no se construye y con más no se ha medido que quepa en los 8 GB del servidor`);
+    if (!readFileSync(Y, "utf8").includes("\n        run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .\n")) falla(G, Y, 0, "el CI construye la imagen con la MISMA receta y sin otro tope (docker build -f infra/pruebas/Dockerfile): así un build que no cabe se ve antes de subir");
+  },
+
   subidaConHerramienta() {
     const G = "subidaConHerramienta", S = "scripts/ci/subir.mjs", A = "scripts/ci/alcance.mjs", Y = ".github/workflows/ci.yml", D = "infra/pruebas/deploy.sh", C = "infra/pruebas/docker-compose.yml";
     for (const f of [S, A, Y, D, C]) if (!existsSync(f)) return falla(G, f, 0, "falta (la herramienta de subida o lo que lee)");
