@@ -8,7 +8,7 @@
 // Capturas (teléfono y computadora, español e inglés) en CAP_DIR.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { execSync } = require('child_process'), { randomUUID } = require('crypto');
-const { telLibre, medios, sql, sinTopeDeCitas } = require('../lib/negocio-nuevo.cjs');
+const { telLibre, medios, sql } = require('../lib/negocio-nuevo.cjs');
 const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
 const B = ENT.B, S = 'centro-medico-quisqueya', FP = ENT.rec('fotos') + '/', OUT = (process.env.CAP_DIR || ENT.S + '/cap') + '/'; fs.mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -92,10 +92,9 @@ const nuevos = [];
 
     console.log('7 · Sin tope de citas en Free');
     sql(`update business_stats_cache set plan = 'free' where business_id = '${S}'`);
-    const cap = Number(sql(`select cfg_int('free_ops_cap')`));
+    const cap = Number(sql(`select cfg_int('free_ops_cap')`)); // de otra persona: el tope por persona (0720) lo prueba tope-persona
     metidas = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, deposit_cents, pay_mode, sent_at, cancelled_at, cancelled_by, client_key, is_test, free_quota_month)
-      select 'C-' || nextval('operations_appt_seq'), 'appointment', b.city_id, b.id, '${CLI}', 'cancelled', '{}'::jsonb, 0, 0, 0, 'local', now(), now(), 'system', gen_random_uuid(), true, to_char(now() at time zone ci.timezone, 'YYYY-MM') from businesses b join cities ci on ci.id = b.city_id, generate_series(1, ${cap}) where b.id = '${S}' returning id`).split('\n').filter((x) => /^\d+$/.test(x));
-    sinTopeDeCitas(telC); // las que metió esta prueba son de la misma persona: su tope del día (0720) no es lo que se mira aquí
+      select 'C-' || nextval('operations_appt_seq'), 'appointment', b.city_id, b.id, (select id from users where is_test and id <> '${CLI}' order by created_at limit 1), 'cancelled', '{}'::jsonb, 0, 0, 0, 'local', now(), now(), 'system', gen_random_uuid(), true, to_char(now() at time zone ci.timezone, 'YYYY-MM') from businesses b join cities ci on ci.id = b.city_id, generate_series(1, ${cap}) where b.id = '${S}' returning id`).split('\n').filter((x) => /^\d+$/.test(x));
     r = await pedir({ seg: 'none' }); ok(r?.ok === true, `con ${cap} del mes ya usadas, la siguiente cita entra`); limpiar();
 
     console.log('11 · Cambiar de seguro en la reserva');
