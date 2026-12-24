@@ -1153,3 +1153,5 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 **Teléfono del cliente en una cita, arreglado:** se ve al confirmar y a las 2 h de terminar; a las 49 h el panel dice «Ya no se ve: escríbele por Mensajes». Con una cancelada, igual: se ve a las 47 h y no a las 49 h (C-4831 y C-4832). Las horas se adelantaron en la base local.
 
 **Publicar dice qué falta, arreglado:** con un borrador viejo de Auto y otro de Belleza, en inglés y computadora, el aviso nombra las preguntas y lleva a ese paso.
+
+**AUT-63 y HGR-47, arreglados:** la vista previa del alta dice «En To'Latino desde dic 2026» y «On To'Latino since Dec 2026». AUT-69 sigue: en inglés sale «EN TO'LATINO».
