@@ -9,7 +9,7 @@ const casos = [
   [L, "status = 'active' for share`", "status = 'active'`", 'se guarda sin tomarla'],
   [L, 'GARANTIA_TOPE = 2500;', 'GARANTIA_TOPE = 10000;', 'el tope es de $25'],
   [L, 'if (!a || a.visto !== p.monto || a.cxH !== p.cxH) return falta(', 'if (!a || a.visto !== p.monto) return falta(', 'el monto y el plazo que se leyeron'],
-  [L, "where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", "where $1::uuid is not null and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", 'una tarjeta activa de esa persona'],
+  [L, "where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active' for share`, [userId, a.pm]", "where $1::uuid is not null and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", 'una tarjeta activa de esa persona'],
   [RS, '      if (tarjeta && !tarjeta.ok) return tarjeta;\n', '', 'antes de guardar la mesa'],
   [Q, "interval '48 hours' then", "interval '30 days' then", 'solo debe quien no llegó'],
   [Q, 'if new.amount_cents > old.amount_cents then raise exception', 'if false then raise exception', 'el monto nunca sube'],
