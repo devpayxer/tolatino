@@ -18,6 +18,8 @@ El control de los pedidos al por mayor (`mercados.mayoreo`, por ciudad).
 | Caso | Qué pasa |
 |---|---|
 | Cancelas uno aceptado | Vuelve todo lo cobrado y las cajas regresan al inventario. El cliente y el negocio reciben el aviso con el motivo. Si se paga en el local, no hay dinero que devolver. |
+| Un pedido aceptado pasa su hora sin armarse | Lleva el mismo reloj que un encargo con fecha (Configuración › Negocios): avisa, a las 3 horas sale en la lista del equipo y a las 24 se cancela solo con todo de vuelta. |
+| Está armado y nadie lo recoge | Se cierra a la hora que se le dijo al cliente y **vuelve todo**, con las cajas al inventario. Con una ayuda abierta o una disputa no se cierra solo. |
 | El mayorista está suspendido o ya no está | Se cancela igual, desde Transacciones. |
 | Una entrega salió y no se pudo hacer | También se cancela desde Transacciones, mientras no esté marcada entregada. No hay un botón aparte de «no se pudo entregar». |
 | Ya se entregó | Ya no se cancela: se devuelve desde Transacciones. |
@@ -43,7 +45,8 @@ Controls for wholesale orders (`mercados.mayoreo`, per city).
 ### How to use it
 Transactions has a **Wholesale** tab with live numbers. To cancel an accepted order, open it there and tap **Cancel order** with a reason (it needs the money permission, in your
 cities, never your own or your business's): everything charged goes back, the cases return to stock and both sides are told. It also works when the wholesaler is suspended or gone, and
-for a delivery that left and could not be made; there is no separate “could not deliver” button. Once delivered, refund instead. A card hold that could not be released is retried on its own. Settings › Businesses holds the card limit, reply hours, days ahead and free-cancel hours. Plans › Fees holds the
+for a delivery that left and could not be made; there is no separate “could not deliver” button. Once delivered, refund instead. A card hold that could not be released is retried on its own. An accepted order whose time passes follows the same clock as a dated
+order: notice, team list at 3 hours, automatic cancellation at 24 hours with a full refund. One that is packed and never picked up is also refunded in full and the cases go back to stock. Settings › Businesses holds the card limit, reply hours, days ahead and free-cancel hours. Plans › Fees holds the
 «Wholesale orders» fee (starts at 5%), frozen on each order. Only confirmed wholesalers pay it; the rest pay their Market fee on those orders. Plans › **Wholesalers to
 confirm** lists those waiting; each row opens the business 360° › **Money**, where you confirm or remove the confirmation with a reason (it needs the permission to change
 fees, and never on your own business). Past orders never change. If the business leaves the Wholesaler category, the confirmation stops applying.

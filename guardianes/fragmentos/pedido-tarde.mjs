@@ -5,6 +5,8 @@
 //   (c) La otra hora sale de una lista del servidor, dos veces como mucho; solo la acepta quien pidió y solo la que vio.
 //   (d) «Nadie lo recogió»: solo cuando se cumple la hora que se le dijo al cliente y después de recordárselo; lo cobrado se queda, salvo el alcohol, que vuelve al estante y se devuelve con la
 //       llave de siempre. Pide «Cobros» y no vale con ayuda abierta, disputa ni cobro a medias. Ningún barrido lo devuelve por su cuenta. Más tiempo, tres veces como mucho y nunca con alcohol.
+//   (f) Mayoreo (docs/diseno/plan/s89-mayoreo.md): el mismo reloj, por lib/mayoreo-tarde.ts. Vuelve TODO, también si nadie lo recogió: una vez (llave ccx-<pedido>, la de los encargos), con las
+//       cajas de vuelta al inventario, y no con una disputa abierta.
 //   (e) El barrido corre, y la alerta del equipo existe. Los plazos salen de Configuración.
 // Al revés: pruebas/alreves/alrevesPedidoTarde.cjs. Contra la base: pruebas/e2e/c6-tarde-base.cjs.
 import { readdirSync, readFileSync } from "node:fs";
@@ -12,8 +14,8 @@ export const NOMBRE = "pedidoTarde";
 
 export function pedidoTarde({ existsSync, falla, sinComent }) {
   const G = NOMBRE, W = "apps/web", R = `${W}/lib/pedido-tarde-comun.ts`, T = `${W}/lib/pedido-tarde.ts`, C = `${W}/lib/pedido-cancelar.ts`, B = `${W}/lib/barrido.ts`, E = `${W}/lib/encargos.ts`, AC = `${W}/app/(app)/pedido/[num]/acciones.ts`, AP = `${W}/app/panel/acciones-pedidos.ts`,
-    M = "packages/db/migrations/0864_pedido_que_no_queda_listo.sql";
-  for (const f of [R, T, C, B, E, AC, AP, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del pedido que pasa su hora");
+    MT = `${W}/lib/mayoreo-tarde.ts`, CB = `${W}/lib/cobros.ts`, M = "packages/db/migrations/0864_pedido_que_no_queda_listo.sql";
+  for (const f of [R, T, C, B, E, AC, AP, M, MT, CB]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del pedido que pasa su hora");
   const no = (f, t) => falla(G, f, 0, t), r = sinComent(R), t = sinComent(T), c = sinComent(C);
   const de = (s, n) => { const i = s.search(new RegExp(`\\bfunction ${n}\\(`)); if (i < 0) return ""; const j = s.slice(i + 1).search(/\n(?:export )?(?:async )?(?:function|const|type) /); return j < 0 ? s.slice(i) : s.slice(i, i + 1 + j); };
   const val = (n) => new RegExp(`const ${n} = ([\\s\\S]*?);\\n(?:\\/\\*|export|const|\\n|$)`).exec(r)?.[1] ?? "";
@@ -32,7 +34,7 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   // (b) · Quién.
   if (!/\(\$6::uuid is null or o\.user_id = \$6::uuid\)/.test(c) || !/q\.k === "cliente" \? q\.id : null, esTarde\(q\)\]/.test(c)) no(C, "el cliente cancela solo un pedido suyo");
   const ver = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? ver(`${d}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${d}/${e.name}`] : []));
-  const SOLO = { cancelarTardeCliente: [C, AC, T], cancelarTardeSolo: [C, T], cerrarNoRecogido: [T, AP], guardarMas: [T, AP], pedidoGuardarMas: [AP, `${W}/app/panel/PedidoTarde.tsx`], pedidoOtraHora: [AP, `${W}/app/panel/PedidoTarde.tsx`], operation_delays: [T, R, `${W}/lib/panel-vivo.ts`] };
+  const SOLO = { cancelarTardeCliente: [C, AC, T], cancelarTardeSolo: [C, T], cerrarNoRecogido: [T, AP], guardarMas: [T, AP], pedidoGuardarMas: [AP, `${W}/app/panel/PedidoTarde.tsx`], pedidoOtraHora: [AP, `${W}/app/panel/PedidoTarde.tsx`], cancelarMayoreoTardeCliente: [MT, C], cancelarMayoreoTardeSolo: [MT, C], cerrarMayoreoNoRecogido: [MT, T], operation_delays: [T, R, `${W}/lib/panel-vivo.ts`] };
   for (const f of ver(W)) {
     const crudo = readFileSync(f, "utf8");
     for (const [n, donde] of Object.entries(SOLO)) if (crudo.includes(n) && !donde.includes(f) && new RegExp(`\\b${n}\\b`).test(sinComent(f)) && !(n === "operation_delays" && f === `${W}/lib/pedidos.ts`)) no(f, `${n} solo se usa en ${donde.map((x) => x.split("/").pop()).join(" y ")}`);
@@ -65,7 +67,18 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   if (!/'pedido\.no_recogido'/.test(n)) no(T, "queda en la auditoría quién lo dijo");
   if (!/entrar\(id, "ord"\)/.test(de(sinComent(AP), "pedidoGuardarMas"))) no(AP, "le da más tiempo quien atiende pedidos en ese negocio");
   if (!/entrar\(id, "ord"\)/.test(pn) || !/a\.kind !== "owner" && !a\.partes\.includes\("all"\) && !a\.partes\.includes\("pay"\)/.test(pn)) no(AP, "cerrar sin devolver pide el dueño, «todo el panel» o «Cobros»");
-  if (!/coalesce\(o\.cancel_reason, ''\) <> 'no_recogido'/.test(sinComent(E))) no(E, "el barrido de los encargos no devuelve lo que nadie recogió");
+  if (!/and \(o\.mayoreo or coalesce\(o\.cancel_reason, ''\) <> 'no_recogido'\)/.test(sinComent(E))) no(E, "el barrido de los encargos no devuelve lo que nadie recogió");
+
+  // (f) · Mayoreo.
+  const my = sinComent(MT), mc = de(my, "cerrar"), pos = (x) => mc.indexOf(x);
+  if (!r.includes("DEL_RELOJ_SQL = `(o.kind = 'order' or o.kind = 'market_order' and o.mayoreo)`;")) no(R, "el reloj es de los pedidos y del mayoreo, de nada más");
+  if (!/\(\$2::uuid is null or o\.user_id = \$2::uuid\) and \(\$3::text is null or o\.business_id = \$3\)`,\s*\[numero, q\.k === "cliente" \? q\.id : null, q\.k === "negocio" \? q\.negocio : null\]/.test(mc)) no(MT, "el mayoreo lo cierra solo quien lo pidió, su mayorista o el reloj");
+  if (!/q\.k === "cliente" \? CLIENTE_CANCELA_SQL : SE_CANCELA_SOLO_SQL/.test(mc) || !/\(\$\{SIN_RECOGER_SQL\} and coalesce\(now\(\) >= \$\{SE_CIERRA_SQL\}, false\)\)/.test(mc) || !/if \(!z\.toca\) return/.test(mc)) no(MT, "el mayoreo usa el mismo reloj, cada quien el suyo");
+  if (!(pos("tomarCobro(c, numero)") > 0 && pos("tomarCobro(c, numero)") < pos("for update of o") && pos("for update of o") < pos("if (!z.toca) return") && pos("if (!z.toca) return") < pos("update operations set status"))) no(MT, "el cobro tomado, después el pedido, y el reloj releído antes de escribir");
+  if (!/if \(z\.disputa\) return/.test(mc) || !/que === "no_recogido" && z\.ayuda\) return/.test(mc)) no(MT, "el mayoreo no se cierra con una disputa, ni «no lo recogieron» con ayuda abierta");
+  if (!/await cajasVuelven\(c, o\.id\);/.test(mc)) no(MT, "las cajas vuelven al inventario en la misma escritura");
+  if (!/centavos: pg\.falta,[^}]*idem: `ccx-\$\{o\.id\}`/.test(mc) || !/await devolverEncargo\(o\.id, actor\)/.test(mc)) no(MT, "vuelve todo lo cobrado, una vez, con la llave de los encargos");
+  if (!/'no_recogido' and not o\.mayoreo and/.test(sinComent(CB))) no(CB, "lo de mayoreo que nadie recogió se devolvió: no cuenta como vendido");
 
   // (e) · Corre, avisa y se configura.
   if (!/barrerPedidosTarde\(\)/.test(sinComent(B))) no(B, "el barrido de los pedidos que pasan su hora tiene que correr");

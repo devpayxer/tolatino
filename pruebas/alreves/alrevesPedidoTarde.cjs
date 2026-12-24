@@ -2,7 +2,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'pedidoTarde';
-const L = 'apps/web/lib/', K = L + 'pedido-tarde-comun.ts', T = L + 'pedido-tarde.ts', C = L + 'pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AC = 'apps/web/app/(app)/pedido/[num]/acciones.ts', M = 'packages/db/migrations/0864_pedido_que_no_queda_listo.sql';
+const L = 'apps/web/lib/', K = L + 'pedido-tarde-comun.ts', Y = L + 'mayoreo-tarde.ts', T = L + 'pedido-tarde.ts', C = L + 'pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AC = 'apps/web/app/(app)/pedido/[num]/acciones.ts', M = 'packages/db/migrations/0864_pedido_que_no_queda_listo.sql';
 const casos = [
   [K, '\n  and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`', ')`', 'avisó antes al negocio'],
   [K, 'and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now()', 'and (now()', 'no espera a DoorDash'],
@@ -36,7 +36,18 @@ const casos = [
   [T, "'pedido.no_recogido'", "'otra.cosa'", 'en la auditoría'],
   [T, 'await D.cerrarAlertaSola("listo_stuck"', 'void ("listo_stuck"', 'la alerta se cierra sola'],
   [AP, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un pedido', 'if (false) return no("Cerrar un pedido', '«Cobros»'],
-  [L + 'encargos.ts', "\n        and coalesce(o.cancel_reason, '') <> 'no_recogido'", '\n        ', 'no devuelve lo que nadie recogió'],
+  [L + 'encargos.ts', "and (o.mayoreo or coalesce(o.cancel_reason, '') <> 'no_recogido')", '', 'no devuelve lo que nadie recogió'],
+  [K, "o.kind = 'market_order' and o.mayoreo", "o.kind = 'market_order'", 'de los pedidos y del mayoreo'],
+  [Y, '($2::uuid is null or o.user_id = $2::uuid)', '($2::uuid is null or true)', 'solo quien lo pidió'],
+  [Y, 'q.k === "cliente" ? CLIENTE_CANCELA_SQL : SE_CANCELA_SOLO_SQL', '"true"', 'el mismo reloj'],
+  [Y, '    if (!z.toca) return', '    if (false) return', 'el mismo reloj'],
+  [Y, '    await tomarCobro(c, numero);\n', '', 'el cobro tomado'],
+  [Y, '    if (z.disputa) return', '    if (false) return', 'con una disputa'],
+  [Y, '"no_recogido" && z.ayuda) return', '"no_recogido" && false) return', 'con ayuda abierta'],
+  [Y, '    await cajasVuelven(c, o.id);\n', '', 'las cajas vuelven'],
+  [Y, 'idem: `ccx-${o.id}`', 'idem: `may-${Date.now()}`', 'con la llave de los encargos'],
+  [L + 'cobros.ts', "'no_recogido' and not o.mayoreo and", "'no_recogido' and", 'no cuenta como vendido'],
+  [AC, 'cancelarTardeCliente(u.id, num)', 'cancelarTardeCliente(u.id, num), void (await import("@/lib/mayoreo-tarde")).cancelarMayoreoTardeSolo(num)', 'cancelarMayoreoTardeSolo solo se usa en'],
   [L + 'barrido.ts', 'barrerPedidosTarde()', 'nada()', 'tiene que correr'],
   [M, "check (times between 0 and 2)", "", 'una tercera hora'],
   [M, " check (hold_times between 0 and 3)", "", 'más de tres esperas'],

@@ -48,6 +48,8 @@ To'Latino puede cambiar estos tiempos; tu pedido siempre te dice la hora exacta.
 | Tocas dos veces | Se cancela una vez y se devuelve una vez. |
 | Pagabas en el local y el negocio nunca contestó | Te avisamos de que se cerró. No pagaste nada. |
 
+| Es un pedido **al por mayor** | Lleva los mismos tiempos que un encargo con fecha. Si nadie lo recoge, ahí sí se devuelve todo: las cajas vuelven a venderse. |
+
 ## Preguntas
 **¿Pierdo algo por tocar «Seguir esperando»?** No. Solo le dice al negocio que todavía lo quieres.
 
@@ -100,6 +102,7 @@ To'Latino can change these times; your order always shows the exact time. Before
 | You cancel at the same moment they mark it ready | Whichever came first counts. The other screen says so. |
 | You tap twice | It is cancelled once and refunded once. |
 | You were paying at the store and the business never answered | We tell you it was closed. You paid nothing. |
+| It is a **wholesale** order | It follows the same times as a special order. If nobody picks it up, everything is refunded: the cases can be sold again. |
 
 ### Questions
 **Do I lose anything by tapping "Keep waiting"?** No. It only tells the business you still want it.
