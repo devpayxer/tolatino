@@ -10,7 +10,7 @@ let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ` · ${JSON.stringify(d).slice(0, 500)}`}`); } };
 const U = ENT.B, CAP = path.join(ENT.S, 'cap', 'culpas-');
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
-const usd = (c) => `$${(c / 100).toFixed(2)}`;
+const usd = (c) => `$${(c / 100).toFixed(2).replace('.00', '')}`;
 
 (async () => {
   let br; const err = [], f0 = await F.q1(`select enabled, scope, cities from feature_flags where key = 'reparto.drive'`);

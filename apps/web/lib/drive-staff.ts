@@ -7,6 +7,7 @@ import { cancelarEntregaDrive, driveVivo, mandarDrive, recobrosDe } from "./driv
 import { cerrarDrive, creditoDoorDash, devolverCulpaDoorDash, previaCierre } from "./drive-dinero";
 import { CULPA_DE, DETALLE_CULPA, type Culpa } from "./drive-dinero-calculo";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { usd } from "./dinero-comun";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9dd-3 · El DINERO de Drive desde las acciones del equipo (Super Admin, Ayuda): la ÚNICA puerta. Cada una exige el permiso de dinero (tx:aprobar) y que la
@@ -43,6 +44,7 @@ const anotar = (s: Staff, accion: string, entrega: string, despues: Record<strin
 
 /* 23 dic (docs/diseno/plan/doordash-culpas.md) · Las tres acciones de dinero sobre UNA entrega (decidir, anotar un crédito, devolver por culpa de DoorDash): nadie las hace sobre un pedido
    suyo o de un negocio suyo, ni con una disputa viva en el banco (la resuelve la disputa: si no, se devolvería dos veces). */
+const EN_DISPUTA = { ok: false as const, msg: { es: "El cliente abrió una disputa con su banco por este pedido: el dinero lo resuelve la disputa.", en: "The customer opened a dispute with their bank for this order: the dispute settles the money." } };
 async function puedeCulpa(s: Staff, entrega: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   // Con el acceso declarado: los cobros tienen RLS, y sin él la disputa no se vería.
   const d = (await qAcceso<{ uid: string | null; biz: string; disputa: boolean }>({ sistema: "drive" },
@@ -51,7 +53,7 @@ async function puedeCulpa(s: Staff, entrega: string): Promise<{ ok: true } | { o
   if (!d) return no("Esa entrega no existe.", "That delivery does not exist.");
   if (await esSuPersona(db(), s.id, d.uid)) return no("Ese pedido es tuyo: lo resuelve otra persona del equipo.", "That order is yours: someone else on the team handles it.");
   if (await esSuNegocio(db(), s.id, d.biz)) return no("Ese pedido es de un negocio tuyo: lo resuelve otra persona del equipo.", "That order belongs to a business of yours: someone else on the team handles it.");
-  if (d.disputa) return no("El cliente abrió una disputa con su banco por este pedido: el dinero lo resuelve la disputa.", "The customer opened a dispute with their bank for this order: the dispute settles the money.");
+  if (d.disputa) return no(EN_DISPUTA.msg.es, EN_DISPUTA.msg.en);
   return { ok: true };
 }
 const TARDE: Bi = { es: "Este pedido ya no se puede resolver así. Actualiza la pantalla para ver cómo quedó.", en: "This order can no longer be resolved this way. Refresh the screen to see how it ended." };
@@ -104,6 +106,7 @@ export async function cerrarDriveStaff(s: Staff, x: { entrega: string; cierre: C
       : antes === "perdido" ? no("Otra persona ya lo resolvió: DoorDash lo perdió y al cliente se le devuelve todo.", "Someone else already resolved it: DoorDash lost it and the customer gets everything back.")
       : no("Otra persona ya lo resolvió: fue por el cliente y no se devuelve nada.", "Someone else already resolved it: it was on the customer and nothing is refunded.");
     if (o.st !== "confirmed" || !e.recogida || !e.ultima || e.viva || e.cerrada || !["cancelled", "returned"].includes(e.st)) return { ok: false, msg: TARDE };
+    if ((await c.query(`select 1 from payments p join disputes x on x.payment_id = p.id where p.operation_id = $1::bigint and x.status in ('needs_response', 'under_review', 'lost', 'accepted') limit 1`, [op])).rowCount) return EN_DISPUTA; // otra vez, con los cobros ya bloqueados
     const v = await montosCulpa(c, x.entrega, x.cierre, real);
     if (!v) return no("El pedido no tiene un cobro hecho con tarjeta.", "The order has no completed card charge.");
     if (!x.visto || x.visto.cliente !== v.cliente || x.visto.negocio !== v.negocio || x.visto.tolatino !== v.tolatino)
@@ -134,8 +137,15 @@ export async function devolverCulpaDoorDashStaff(s: Staff, x: { entrega: string;
   if (!p.ok) return p;
   const k = await puedeCulpa(s, x.entrega);
   if (!k.ok) return k;
+  // Una hoja, un monto: si con esta misma hoja (la llave antes del «-<monto>») ya salió otro monto y se perdió la respuesta, corregirlo no devuelve dos veces.
+  const hoja = String(x.idem).replace(/-\d+$/, ""), lleva = async (otra: boolean) => (await qAcceso<{ n: number }>({ sistema: "drive" },
+    `select coalesce(sum(r.amount_cents), 0)::int as n from drive_deliveries d join payments p on p.operation_id = d.operation_id join refunds r on r.payment_id = p.id
+      where d.id = $4::bigint and starts_with(r.idem_key, $1) and starts_with(r.idem_key, $2) <> $3::boolean`, [`drive-ayuda-${hoja}-`, `drive-ayuda-${x.idem}-p`, otra, x.entrega])).rows[0]!.n;
+  const antes = await lleva(true);
+  if (antes > 0) return no(`Con esta hoja ya se devolvieron ${usd(antes)}. Ciérrala y mira la entrega antes de devolver más.`, `${usd(antes)} was already refunded from this sheet. Close it and check the delivery before refunding more.`);
   const r = await devolverCulpaDoorDash({ ...x, actorId: s.id });
-  if (r.ok) await anotar(s, "drive.culpa_doordash", x.entrega, { centavos: x.centavos }, x.motivo, p.ciudad);
+  const salio = r.ok ? x.centavos : await lleva(false);
+  if (salio > 0) await anotar(s, "drive.culpa_doordash", x.entrega, { centavos: x.centavos, ...(r.ok ? {} : { salio }) }, x.motivo, p.ciudad);
   return r;
 }
 

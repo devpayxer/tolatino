@@ -600,7 +600,22 @@ async function terminarDecidida(entrega: string, negocio: string, kind: string, 
   if (kind === "market_order") await (await import("./mercado")).repararMercado(negocio).catch(() => undefined);
   const a = (await db().query<{ quien: string | null; motivo: string | null }>(
     `select actor_id as quien, reason as motivo from audit_entries where action = 'drive.decidir' and target_kind = 'drive_delivery' and target_id = $1 order by at desc limit 1`, [entrega])).rows[0];
-  await cerrarDrive({ entrega, cierre, cobroDoorDash: 0, actorId: a?.quien ?? null, motivo: a?.motivo ?? `DoorDash: ${cierre}` }).catch(() => undefined);
+  const r = await cerrarDrive({ entrega, cierre, cobroDoorDash: 0, actorId: a?.quien ?? null, motivo: a?.motivo ?? `DoorDash: ${cierre}` }).catch(() => null);
+  if (!r?.ok) await avisarAtascada(entrega, r && !r.ok ? r.msg : null).catch(() => undefined);
+}
+/* Revisión del 24 dic · Lo decidido que lleva más de una hora sin poder cerrarse (el cobro venció, el banco no contesta, hay una disputa): el equipo de dinero lo sabe, una vez. */
+async function avisarAtascada(entrega: string, por: Bi | null): Promise<void> {
+  const d = (await db().query<{ num: string; total: number; biz: string; city: string }>(
+    `select o.number as num, coalesce(o.total_cents, 0)::int as total, d.business_id as biz, d.city_id as city from drive_deliveries d join operations o on o.id = d.operation_id
+      where d.id = $1::bigint and o.done_at < now() - interval '1 hour'`, [entrega])).rows[0];
+  if (d) await (await import("./dinero-alertas")).alertar("refund_stuck", `drive-decidido:${entrega}`, { monto: d.total, negocio: d.biz, ciudad: d.city, detalle: {
+    es: `El equipo ya decidió qué pasó con el pedido ${d.num} de DoorDash, pero su dinero no se ha podido cerrar. ${por?.es ?? "Revisa el cobro en Stripe."}`, en: `The team already decided what happened to DoorDash order ${d.num}, but its money could not be closed. ${por?.en ?? "Check the charge in Stripe."}` } });
+}
+/* DoorDash devolvió la comida al negocio porque no pudo entregarla: el pedido termina junto con su cierre (antes se quedaba en curso para siempre). El mercado tiene su camino. */
+async function terminarDevuelta(op: string): Promise<void> {
+  const n = (await db().query(`update operations set status = 'done', status_detail = 'dd_cliente', done_at = now(), updated_at = now() where id = $1::bigint and kind = 'order' and status = 'confirmed'`, [op])).rowCount;
+  if (n) await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'dd_cliente', 'system', $2::jsonb)`,
+    [op, JSON.stringify({ es: "DoorDash no pudo entregar el pedido y lo devolvió al negocio", en: "DoorDash could not deliver the order and returned it to the business" })]);
 }
 async function cerrarSiFalta(entrega: string): Promise<void> {
   const d = (await db().query<{ status: string; cancelled_by: string | null; aceptada: boolean; recogida: boolean; soporte: boolean; cerrada: boolean; op: string; kind: string; detalle: string | null; negocio: string }>(
@@ -619,6 +634,7 @@ async function cerrarSiFalta(entrega: string): Promise<void> {
   if (d.status === "cancelled" && d.recogida) { await aSoporteTrasRecoger(entrega); return; }
   const cierre: Cierre | null = d.status === "delivered" ? "entregado" : d.status === "returned" ? "culpa_cliente" : d.status === "cancelled" && d.cancelled_by === "doordash" ? "cancela_doordash" : null;
   if (!cierre) return;
+  if (d.status === "returned" && d.kind === "order") await terminarDevuelta(d.op);
   await cerrarDrive({ entrega, cierre, cobroDoorDash: 0, actorId: null, motivo: `DoorDash: ${cierre}` }).catch(() => undefined);
 }
 
@@ -734,10 +750,13 @@ export async function barridoDrive(): Promise<number> {
   //      dinero). Y lo que Ayuda devolvió por culpa de DoorDash sin su nota en el libro.
   const M = (await qAcceso<{ id: string }>({ sistema: "drive" },
     `select d.id::text from drive_deliveries d join operations o on o.id = d.operation_id left join drive_closures k on k.delivery_id = d.id
-      where d.status in ('returned', 'cancelled') and d.picked_up_at is not null and o.done_at > now() - interval '30 days' and o.status = 'done' and o.status_detail in ('dd_perdido', 'dd_cliente')
+      where d.status in ('returned', 'cancelled') and d.picked_up_at is not null and o.status = 'done' and o.status_detail in ('dd_perdido', 'dd_cliente')
         and o.updated_at < now() - interval '1 minute' and d.id = (select max(x.id) from drive_deliveries x where x.operation_id = d.operation_id)
         and (k.delivery_id is null or k.customer_refund_cents > coalesce((select sum(r.amount_cents) from payments p join refunds r on r.payment_id = p.id
-                where p.operation_id = d.operation_id and split_part(r.idem_key, '~fallida-', 1) = 'drive-dev-' || d.id || '-p' || p.id), 0)) order by d.id limit 50`)).rows;
+                where p.operation_id = d.operation_id and split_part(r.idem_key, '~fallida-', 1) = 'drive-dev-' || d.id || '-p' || p.id), 0)
+               and exists (select 1 from payments p where p.operation_id = d.operation_id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded')
+                             and p.amount_cents - p.refunded_cents > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)))
+      order by o.done_at < now() - interval '1 day', d.id limit 50`)).rows;
   for (const x of [...C, ...M]) { await cerrarSiFalta(x.id).catch(() => undefined); n++; }
   n += await anotarAbsorbidoAyuda().catch(() => 0);
   // 4 · Los que tocan DoorDash: «always» listos y «fallback» sin oferta sola pasada la espera de la ciudad; sin repartidor, sin Drive vivo, sin «nadie».

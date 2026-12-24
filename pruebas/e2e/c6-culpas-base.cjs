@@ -45,7 +45,7 @@ const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const liquidados = [], MERC = { entregadoPorDoorDash: async () => false, devueltoPorDoorDash: async () => false, repararMercado: async (b) => { liquidados.push(b); }, vistaMercado: async () => null };
 const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
-  './cobros': cobros, './drive-firmas': { firmasDelBarrido: async () => 0 }, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
+  './cobros': cobros, './dinero-alertas': alertas, './drive-firmas': { barridoFirmasDrive: async () => 0 }, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
 const ST = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db': D, './drive-despacho': DD, './drive-dinero': DR, './mercado': MERC });
 
@@ -191,8 +191,35 @@ async function main() {
     // El proceso cae entre la devolución y su nota.
     const dv = await cobros.devolverOperacion({ opId: H.op, centavos: 300, kinds: ['full', 'extra'], por: 'admin', actorId: adm, motivo: 'Faltó el postre', idem: `drive-ayuda-k-${RUN}`, conservar: true });
     ok(dv.ok && await absorbido(H.e) === 500, 'la devolución salió y la nota no');
+    await DD.barridoDrive();
+    ok(await absorbido(H.e) === 500, 'recién hecha no la anota: puede faltarle otra parte');
+    await q(`update refunds set created_at = now() - interval '11 minutes' where idem_key like $1`, [`drive-ayuda-k-${RUN}%`]);
     await DD.barridoDrive(); await DD.barridoDrive();
     ok(await absorbido(H.e) === 800, `el barrido escribe la nota que faltaba, una vez (${await absorbido(H.e)})`);
+
+    const hoja = crypto.randomUUID(), m1 = await ST.devolverCulpaDoorDashStaff(S, { entrega: H.e, centavos: 100, motivo: 'Llegó tarde', idem: `${hoja}-100` });
+    const m2 = await ST.devolverCulpaDoorDashStaff(S, { entrega: H.e, centavos: 150, motivo: 'Llegó tarde', idem: `${hoja}-150` }), m3 = await ST.devolverCulpaDoorDashStaff(S, { entrega: H.e, centavos: 100, motivo: 'Llegó tarde', idem: `${hoja}-100` });
+    ok(m1.ok && !m2.ok && /\$1\. /.test(m2.msg.es) && m3.ok && await devuelto(H.op) === 900, `con la misma hoja, corregir el monto no devuelve dos veces (${JSON.stringify([m1, m2, m3, await devuelto(H.op)])})`);
+
+    console.log('8b · Lo que encontró la revisión');
+    const decidir = async (x, det) => q(`update operations set status = 'done', status_detail = $2, done_at = now() - interval '2 hours', updated_at = now() - interval '2 hours' where id = $1::bigint`, [x.op, det]);
+    const alerta = async (x) => (await q(`select 1 from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`drive-decidido:${x.e}`])).length;
+    const Q = await recogido(); await decidir(Q, 'dd_perdido');
+    const pq = await q1(`select id::text, stripe_payment_intent as pi from payments where operation_id = $1::bigint and kind = 'full'`, [Q.op]);
+    await q(`insert into disputes (payment_id, stripe_dispute_id, amount_cents, reason, status, evidence_due_by) values ($1::bigint, $2, $3, 'fraudulent', 'needs_response', now() + interval '7 days')`, [pq.id, `dp_culpa_${RUN}`, Q.total]);
+    await DD.barridoDrive(); await DD.barridoDrive();
+    ok(await devuelto(Q.op) === 0 && (await cierre(Q.e)).length === 0 && await alerta(Q) === 1, 'una disputa después de decidir: el barrido no devuelve y avisa al equipo de dinero, una vez');
+    await q(`update disputes set status = 'won' where stripe_dispute_id = $1`, [`dp_culpa_${RUN}`]);
+    await DD.barridoDrive();
+    ok(await devuelto(Q.op) === Q.total && (await cierre(Q.e)).length === 1, 'la ganó el negocio: el barrido termina');
+    const W = await recogido(); await decidir(W, 'dd_perdido');
+    const wp = await cobros.devolverOperacion({ opId: W.op, centavos: 500, kinds: ['full'], por: 'admin', actorId: adm, motivo: 'Por otro lado', idem: `otra-${RUN}` });
+    await DD.barridoDrive();
+    ok(wp.ok && await devuelto(W.op) === W.total, 'alguien devolvió una parte por otro lado: sale el resto, ni más ni menos');
+    const V = await recogido({ hasta: 'recogido' }), ev = (await entrega(V.op))[0].ext;
+    SIM.avanzarDd(ev, 'returned'); await DD.sincronizarDrive(V.e, 'api');
+    const ov = await estado(V.op);
+    ok(ov.status === 'done' && ov.det === 'dd_cliente' && (await cierre(V.e))[0]?.closing === 'customer_fault' && await devuelto(V.op) === 0, `DoorDash la devolvió al negocio: el pedido termina con su cierre (${JSON.stringify(ov)})`);
 
     console.log('9 · El crédito de DoorDash: una referencia, una vez');
     const cr = (e, n, ref) => ST.creditoDoorDashStaff(S, { entrega: e, centavos: n, ref, motivo: 'Llegó el crédito' });
