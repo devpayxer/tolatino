@@ -32,20 +32,21 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const J = app('apps/web/lib/jobs.ts'), V = app('apps/web/lib/visitas-inm.ts');
     const persona = () => q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Nora', 'Quintana', 'hzl', true) returning id`, [`+1${telLibre()}`]);
     const B = 'sabor-dominicano', NOTA = 'Puedo empezar el lunes';
-    const vacante = (st = 'live', dias = 0, plazas = 1) => q1(`insert into job_postings (business_id, city_id, title, pay_from_cents, days, start_min, end_min, openings, status, published_at, created_at, updated_at)
-      values ($1, 'hzl', '{"es": "Cajera de prueba", "en": "Test cashier"}', 1200, '{1,2}', 540, 1020, $4, $2, now() - interval '200 days', now() - interval '200 days', now() - make_interval(days => $3)) returning id::text`, [B, st, dias, plazas]);
+    const vacante = (st = 'live', dias = 0, plazas = 1) => q1(`insert into job_postings (business_id, city_id, title, pay_from_cents, days, start_min, end_min, openings, status, published_at, created_at, updated_at, filled_at)
+      values ($1, 'hzl', '{"es": "Cajera de prueba", "en": "Test cashier"}', 1200, '{1,2}', 540, 1020, $4, $2, now() - interval '200 days', now() - interval '200 days', now() - make_interval(days => $3), case when $2 = 'filled' then now() - make_interval(days => $3) end) returning id::text`, [B, st, dias, plazas]);
     const sol = async (job, st, { resp = null, ret = null, hace = 120 } = {}) => { const u = await persona(); return { u, job, id: await q1(`insert into job_applications (number, job_id, business_id, city_id, user_id, name, phone, experience, days, languages, note, status, answered_at, withdrawn_at, created_at)
       values ('J-' || nextval('job_app_number_seq'), $1::bigint, $2, 'hzl', $3, 'Nora Isabel Quintana', '+15705550199', 1, '{1}', '{es}', $4, $5, now() - make_interval(days => $6), now() - make_interval(days => $7), now() - make_interval(days => $8)) returning id::text`, [job, B, u, NOTA, st, resp, ret, hace]) }; };
     const ve = async (s) => (await J.vacantePanel(B, s.job)).solicitudes.find((x) => x.id === s.id);
     const entera = (x) => x.name === 'Nora Isabel Quintana' && x.phone === '(570) 555-0199' && x.note === NOTA;
     const corta = (x) => x.name === 'Nora Q.' && x.phone === null && x.note === null && !/5550199|0199|Quintana|lunes/.test(JSON.stringify(x));
+    const sinTel = (x) => x.name === 'Nora Isabel Quintana' && x.phone === null && x.note === NOTA; // S-74 · el teléfono, solo mientras dura el trato (0608)
     const soloNombre = (x) => x.name === 'Nora Isabel Quintana' && x.phone === null && x.note === null && !/0199|lunes/.test(JSON.stringify(x));
 
     console.log('1 · La solicitud');
     const vj = await vacante(), T = {};
     for (const st of ['sent', 'seen', 'contact', 'interview']) { T[st] = await sol(vj, st); ok(entera(await ve(T[st])), `viva (${st}), aplicó hace 120 días: entera`); }
     ok(corta(await ve(await sol(vj, 'withdrawn', { ret: 0 }))), 'retirada hoy: nombre e inicial');
-    ok(entera(await ve(await sol(vj, 'not_selected', { resp: 29 }))), 'no seleccionada hace 29 días: entera');
+    ok(sinTel(await ve(await sol(vj, 'not_selected', { resp: 29 }))), 'no seleccionada hace 29 días: nombre y nota, ya sin teléfono');
     const no31 = await sol(vj, 'not_selected', { resp: 31 }); ok(corta(await ve(no31)), 'no seleccionada hace 31 días: nombre e inicial');
     ok(corta(await ve(await sol(vj, 'not_selected'))), 'no seleccionada sin fecha: lo más reservado');
     const pau = await sol(await vacante('paused', 90), 'seen'); ok(entera(await ve(pau)), 'vacante en pausa: sigue viva');
