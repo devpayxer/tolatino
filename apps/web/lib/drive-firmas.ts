@@ -110,13 +110,13 @@ export async function barridoFirmasDrive(horas: number): Promise<number> {
 
 /* El caso en el detalle de Colas: la entrega, la firma que hay y quién puede completarla. Solo lectura. */
 export type FirmaDeCola = {
-  entrega: string; numero: string; estado: string; soporte: string | null; soporteDesde: string | null; ciudad: string;
+  entrega: string; numero: string; estado: string; soporte: string | null; soporteDesde: string | null; ciudad: string; tz: string;
   quien: string; quienId: string; para: string; paraId: string | null; desde: string; vence: string; motivo: string | null; mia: boolean; suya: boolean;
 };
 export async function firmaDeCola(staffId: string, entrega: string, horas: number): Promise<FirmaDeCola | null> {
   if (!/^\d{1,18}$/.test(String(entrega))) return null;
   const r = (await db().query<FirmaDeCola>(
-    `select d.id::text as entrega, o.number as numero, d.status as estado, d.support_reason as soporte, to_char(d.support_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "soporteDesde", d.city_id as ciudad,
+    `select d.id::text as entrega, o.number as numero, d.status as estado, d.support_reason as soporte, to_char(d.support_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "soporteDesde", d.city_id as ciudad, zona_ciudad(d.city_id) as tz,
             coalesce(f.quien_n, 'Equipo') as quien, f.quien as "quienId", coalesce(f.para_n, '—') as para, f.para as "paraId",
             to_char(f.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char((f.at + make_interval(hours => $3::int)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence,
             f.motivo, f.para = $2::text as mia, cuenta_que_queda($2::uuid) = cuenta_que_queda(uuid_o_nulo(f.quien)) as suya

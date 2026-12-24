@@ -1,9 +1,11 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
 import { sinParte } from "./partes-vivas";
@@ -56,12 +58,13 @@ const ahoraDe = async (city: string) => (await db().query<{ h: string; m: number
 export type ArticuloRenta = { id: string; n: Bi; d: Bi; precio: number; dep: number; foto: string | null; quedan: number;
   veh: { mpd: number | null; mi: number | null } | null }; // 4y-4: vehículo (licencia y 21+, millas incluidas por día y la milla de más)
 export async function tiendaPublica(negocio: string): Promise<ArticuloRenta[]> {
+  const activa = await cuentaActiva(negocio); // IV (POR-6) · sin cuenta de cobro no se aparta en la app: su depósito no se anuncia
   return (await db().query<ArticuloRenta>(
     `select i.id::text, i.name as n, i.descr as d, i.price_cents as precio, i.deposit_cents as dep, i.photos[1] as foto, greatest(i.stock_left, 0) as quedan,
             case when b.category_id = 'NEG-TRANS' then jsonb_build_object('mpd', (i.svc_attrs->>'mpd')::int, 'mi', (i.svc_attrs->>'mi')::int) end as veh
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and b.status = 'active' and 'renta' = any(b.modules_on) and not (b.modules_off ? 'renta')
-      order by i.sort, i.id limit 60`, [negocio])).rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } }));
+      order by i.sort, i.id limit 60`, [negocio])).rows.map((x) => ({ ...x, dep: depositoVisible(x.dep, activa), d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } }));
 }
 
 /* ── 9n-16 · Lo que se renta, para el editor del panel: las unidades = las libres (stock_left) + las que la gente tiene apartadas o
@@ -116,6 +119,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    const tv = await tarjetaParaCobrar(userId, f.pm);
+    if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
     if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
     const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
@@ -703,7 +708,9 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
       } else if (V) return noVerifico(x, a, V.pi, d.dep!, desdeBarrido);
       else {
         const destino = a.destino!, cliente = await pasarela.cliente(x.uid, a.pm).catch(() => null);
-        dep = await pasarela.retener({ centavos: d.dep!, comision: 0, destino, pm: a.pm, cliente, idem: `${a.idem}-dep`, meta: { rental: x.numero, business_id: x.biz, kind: "security" }, fuera: true,
+        // La primera vez que sale, la tarjeta sigue guardada; si no, es el «no» de siempre (falloRecoger pide otra).
+        const viva = !a.enviada && !a.hold && a.n === 0 ? await tarjetaParaCobrar(x.uid, a.pm) : { ok: true as const };
+        dep = !viva.ok ? viva : await pasarela.retener({ centavos: d.dep!, comision: 0, destino, pm: a.pm, cliente, idem: `${a.idem}-dep`, meta: { rental: x.numero, business_id: x.biz, kind: "security" }, fuera: true,
           usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, verif: { kind: "renta", op: x.op } })
           .catch(() => ({ ok: false as const, codigo: "error", mensaje: CF.EN_CAMINO }));
         const pv = dep.ok ? (await import("./pagos/verificacion")).pideVerificar(dep) : null;
@@ -957,6 +964,8 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   }
   if (que === "tarjeta") {
     if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+    const tv = await tarjetaParaCobrar(userId, String(pm));
+    if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     const own = (await qAcceso<{ v: boolean }>({ usuario: userId }, `select tarjeta_viva($1::uuid, $2) as v`, [userId, pm])).rows[0]?.v; // Seguridad · S-02 (0466): la persona, lo suyo
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la

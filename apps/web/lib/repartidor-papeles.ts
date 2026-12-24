@@ -238,13 +238,13 @@ export async function revisarDocumento(s: Staff, docId: string, x: { aprobar: bo
 }
 
 /* La cola de documentos por revisar (Super Admin, 9w-9): los pendientes de las ciudades de su rol, los más viejos primero, por cursor (fecha, id). */
-export type DocPorRevisar = { id: string; persona: string; nombre: string; tipo: TipoDoc; vence: string; subido: string; ciudad: string; cursor: string };
+export type DocPorRevisar = { id: string; persona: string; nombre: string; tipo: TipoDoc; vence: string; subido: string; ciudad: string; tz: string; cursor: string };
 export async function documentosPorRevisar(s: Staff, despues: string | null = null, n = 30): Promise<{ filas: DocPorRevisar[]; mas: string | null }> {
   if (!s.puede("dlv", "ver")) return { filas: [], mas: null };
   const [ca, ci] = despues && /^\d{4}-\d\d-\d\dT[\d:.]+Z\|\d{1,18}$/.test(despues) ? despues.split("|") : [null, null];
   const L = Math.max(1, Math.min(100, n));
   const r = await qAcceso<DocPorRevisar>({ equipo: s.id },
-    `select d.id::text, d.user_id::text as persona, p.display_name as nombre, d.kind as tipo, d.expires_on::text as vence, ${ISO("d.created_at")} as subido, d.city_id as ciudad,
+    `select d.id::text, d.user_id::text as persona, p.display_name as nombre, d.kind as tipo, d.expires_on::text as vence, ${ISO("d.created_at")} as subido, d.city_id as ciudad, zona_ciudad(d.city_id) as tz,
             to_char(d.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || d.id as cursor
        from driver_documents d join driver_profiles p on p.user_id = d.user_id
       where d.status = 'pending' and ($1::text[] is null or d.city_id = any($1::text[]))
@@ -509,12 +509,12 @@ export async function retirarAntecedentes(s: Staff, checkId: string, motivo: unk
 
 /* El estado de la verificación para el equipo (Repartidor 360°, 9w-9): solo el estado y sus fechas, y solo para Confianza (conf:ver). */
 export async function antecedentesDe(s: Staff, userId: string): Promise<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
-  disputa: string | null; disputaCerrada: string | null; revisado: string | null } | null> {
+  disputa: string | null; disputaCerrada: string | null; revisado: string | null; tz: string } | null> {
   if (!s.puede("conf", "ver") || !UUID.test(userId)) return null;
   const r = (await qAcceso<{ id: string; estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
-    disputa: string | null; disputaCerrada: string | null; revisado: string | null; city_id: string }>({ equipo: s.id },
+    disputa: string | null; disputaCerrada: string | null; revisado: string | null; tz: string; city_id: string }>({ equipo: s.id },
     `select id::text, status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar,
-            ${ISO("disputed_at")} as disputa, ${ISO("dispute_closed_at")} as "disputaCerrada", revised_result as revisado, city_id
+            ${ISO("disputed_at")} as disputa, ${ISO("dispute_closed_at")} as "disputaCerrada", revised_result as revisado, city_id, zona_ciudad(city_id) as tz
        from driver_background_checks where user_id = $1::uuid order by driver_background_checks.id desc limit 1`, [userId])).rows[0];
   if (!r || (s.cities.length && !s.cities.includes(r.city_id))) return null;
   const { city_id: _c, ...x } = r;

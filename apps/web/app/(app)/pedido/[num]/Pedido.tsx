@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-PEDIDO · móvil y desktop (prototipo ordVals): el estado del pedido (OrderTracker 2k), cuándo está listo, cómo
    se paga, dónde se recoge y lo que pediste. Mientras espera respuesta, la pantalla se actualiza sola. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { cancelaPedido } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -254,12 +255,15 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
     </div>
   ) : null;
   // Volver a pedir: las mismas líneas al carrito de ese negocio (las que ya no existen se caen al abrir el menú).
+  const [sinCopiar, setSinCopiar] = useState<string | null>(null);
   const otraVez = async () => {
-    const ls = await lineasDelPedido(p.numero);
+    const ls = await conRed(() => lineasDelPedido(p.numero));
+    if (esFallo(ls)) { setSinCopiar(E2(ls.msg.es, ls.msg.en)); return; }
+    setSinCopiar(null);
     if (ls.length) guardarCarrito(p.negocio.id, ls.map(({ id, ch, k, q, nt }) => ({ id, ch, k, q, nt })));
     // P-2 · Lo que era por encargo no se copia: se abre su hoja para personalizarlo otra vez.
-    const enc = E ? await encargoOtraVez(p.numero) : null;
-    if (enc?.items[0]) pedirAbrir({ negocio: enc.negocio, id: enc.items[0], otra: true });
+    const enc = E ? await conRed(() => encargoOtraVez(p.numero)) : null;
+    if (enc && !esFallo(enc) && enc.items[0]) pedirAbrir({ negocio: enc.negocio, id: enc.items[0], otra: true });
     router.push(`/n/${p.negocio.id}?tab=menu`);
   };
   const puedeCancelar = cancelaPedido(p);
@@ -273,6 +277,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
       {p.status === "done" && <div className="flex"><Button variant="primary" icon="star" block onClick={() => router.push(`/n/${p.negocio.id}/resena?pedido=${encodeURIComponent(p.numero)}`)}>{E2("Escribir una reseña", "Write a review")}</Button></div>}
       {ayuda && <AyudaEstado numero={p.numero} negocio={p.negocio.nombre} a={ayuda.a} puede={ayuda.puede} es={es} />}
       {(fin || cerrado) && <div className="flex"><Button variant="secondary" icon="bag" block onClick={otraVez}>{E2("Volver a pedir", "Order again")}</Button></div>}
+      {sinCopiar && <div role="alert" className="text-[13px] font-semibold leading-[1.45] text-danger">{sinCopiar}</div>}
       {puedeCancelar && (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => router.push(`/pedido/${p.numero}/cancelar`)} className="text-[13px] font-bold text-danger">{E ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order")}</button>

@@ -9,7 +9,8 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
 **Doctores · Seguros e idiomas**
 - **Públicos y privados:** enciende cada seguro que aceptas (catálogo de Pensilvania: Medicaid, Medicare, CHIP, Highmark,
   Geisinger, UPMC…). Tu página y Buscar dicen «Acepta Medicaid, Medicare, CHIP y 4 más».
-- **Sin seguro:** si atiendes sin seguro y el precio de la consulta ($20 a $400, de 5 en 5). La tarjeta de Buscar dice, por
+- **Sin seguro:** si atiendes sin seguro y el precio de la consulta ($20 a $400, de 5 en 5). Si no lo pones, tu página dice
+  «Pregunta el precio»: la app no pone uno por ti. La tarjeta de Buscar dice, por
   ejemplo, «Medicaid y Medicare · sin seguro $85».
 - **Idiomas en la consulta:** Español, English, Português, Kreyòl (al menos uno).
 - **Consulta por video**, **intérprete**, **pacientes nuevos**.
@@ -27,13 +28,16 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
 | Caso | Qué pasa |
 |---|---|
 | Quitas el último seguro y no atiendes sin seguro | No se guarda: «Deja al menos un seguro o marca «Sin seguro».» |
+| Alguien pide cita con un seguro de tu lista | La cita te espera para que lo revises, aunque tengas «Aprobar citas al instante». Quien va sin seguro sí se confirma al momento. |
+| Citas al mes con el plan Free | Sin límite. Los pedidos de productos sí tienen el del plan Free. |
+| Publicaste hace poco | Los seguros, el precio y el video que dijiste al publicar ya están aquí. |
 | Quitas el último idioma | No se guarda: «Deja al menos un idioma.» |
 | Cambias la tarifa del gobierno | El total de tu página cambia. Un total que ya mandaste por escrito a un cliente no cambia. |
 | Una licencia nueva | Sale en tu página solo cuando To'Latino la verifica. |
 | To'Latino | Ve tu herramienta en solo lectura y verifica tus licencias. |
 
 ## FAQ
-- **¿To'Latino ve el historial de mis pacientes?** No. El seguro del paciente solo se usa para decirle si lo aceptas y cuánto paga.
+- **¿To'Latino ve el historial de mis pacientes?** No. El seguro del paciente solo se usa para decirle si lo aceptas.
 - **¿Por qué no puedo poner los filtros a mano?** Salen de lo que marcas aquí y de tus servicios, para que Buscar diga siempre la verdad.
 
 ## La licencia de cada profesional · Each professional's license
@@ -58,7 +62,8 @@ Every tap is saved right away, and your page and Search say so immediately.
 **Doctors · Insurance and languages**
 - **Public and private:** turn on each insurance you accept (Pennsylvania catalog: Medicaid, Medicare, CHIP, Highmark, Geisinger, UPMC…). Your page
   and Search say "Takes Medicaid, Medicare, CHIP and 4 more."
-- **Uninsured:** whether you see patients without insurance and the visit price ($20 to $400, in steps of 5). The Search card says, for example,
+- **Uninsured:** whether you see patients without insurance and the visit price ($20 to $400, in steps of 5). If you leave it blank, your page says
+  "Ask the price": the app does not set one for you. The Search card says, for example,
   "Medicaid and Medicare · uninsured $85."
 - **Languages at the visit:** Spanish, English, Português, Kreyòl (at least one).
 - **Video visit**, **interpreter**, **new patients**.
@@ -76,13 +81,16 @@ Every tap is saved right away, and your page and Search say so immediately.
 | Case | What happens |
 |---|---|
 | You remove the last insurance and you do not see uninsured patients | It is not saved: "Leave at least one insurance or mark 'Uninsured'." |
+| Someone books with insurance on your list | The visit waits for you to check it, even with "Approve bookings instantly". Uninsured patients are confirmed right away. |
+| Visits per month on the Free plan | No limit. Product orders keep the Free plan limit. |
+| You just published | The insurance, price and video you gave when publishing are already here. |
 | You remove the last language | It is not saved: "Leave at least one language." |
 | You change the government fee | The total on your page changes. A total you already sent in writing to a customer does not change. |
 | A new license | It shows on your page only when To'Latino verifies it. |
 | To'Latino | Sees your tool read-only and verifies your licenses. |
 
 ### FAQ
-- **Does To'Latino see my patients' history?** No. The patient's insurance is only used to tell them whether you accept it and how much they pay.
+- **Does To'Latino see my patients' history?** No. The patient's insurance is only used to tell them whether you accept it.
 - **Why can't I set the filters by hand?** They come from what you mark here and from your services, so that Search always tells the truth.
 
 ### Each professional's license

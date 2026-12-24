@@ -1,6 +1,8 @@
 "use client";
 /* APP-NEG-LISTING (prototipo «APP-NEG-LISTING · móvil» y «· desktop»): ficha base de la Fase 1, compuesta con el
    sistema de diseño. Pro: pestañas cuando hay más de una (Resumen, Relacionados…); Free: una sola página. */
+import { conRed } from "@/lib/con-red";
+import { TarjetaConfianza } from "./Confianza";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import type { ArticuloRenta } from "@/lib/rentas";
 import type { ArticuloVenta } from "@/lib/apartados";
@@ -13,6 +15,7 @@ import type { MenuPublico } from "@/lib/pedir";
 import type { RsvPublica } from "@/lib/reservas";
 import type { CitasPublica } from "@/lib/citas";
 import { guardarNegocio } from "../../acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { MenuCapas, MenuDesk, MenuMovil, MenuResumen, PedidoTarjeta, useMenu } from "./MenuCliente";
 import { RsvBarra, RsvRapida, RsvRiel, RsvTab, useRsv } from "./Reservar";
@@ -178,11 +181,12 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   const guardar = async () => {
     const antes = guardado;
     setGuardado(!antes);
-    const r = await guardarNegocio(f.id);
+    const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
   };
+  useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setGuardado(!!r.on); });
 
   const stColor = porContrato ? "var(--tl-action)" : f.abierto ? "var(--tl-open-text)" : "var(--tl-danger)", stDot = porContrato ? "var(--tl-action)" : f.abierto ? "var(--tl-open)" : "var(--tl-danger)";
   const verificado = (s: number) => (
@@ -284,10 +288,11 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
     </div>
   );
   /* ¿PUEDE HACERLO POR LEY? (Prototipo L781 / L1577, bundle-3 V.ax.veh): lleva a la ficha Licencia. */
+  const conf = f.conf ? <TarjetaConfianza conf={f.conf.l} garantia={f.conf.garantia} es={es} /> : null;
   const ley = f.ley && (
     <div data-screen-label="Resumen · puede hacerlo por ley" role={f.ley.enlace ? "link" : undefined} onClick={f.ley.enlace ? () => router.push(`/n/${f.id}/licencia`) : undefined} {...tec(f.ley.enlace ? () => router.push(`/n/${f.id}/licencia`) : undefined)}
       className="flex items-center gap-3 rounded-[17px] border border-line bg-white px-3.5 py-[13px]" style={{ cursor: f.ley.enlace ? "pointer" : "default" }}>
-      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
+      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.rev ? "law" : f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{f.ley.enlace ? t.leyK : t.leyNoK}</span>
         <span className="mt-1 block text-[14px] font-bold leading-[1.3]">{f.ley.titulo}</span>
@@ -576,6 +581,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
               {f.quien && <div className="hidden lg:block">{quien(true)}</div>}
               <div className="px-5 pt-3.5 lg:hidden">{hoy(false)}</div>
               {ley && <div className="mx-5 mt-3.5 lg:mx-0 lg:mt-0">{ley}</div>}
+              {f.conf && (f.conf.garantia || f.conf.l.some((x) => x.estado !== "sin")) && <div className="mx-5 mt-3.5 lg:mx-0 lg:mt-0">{conf}</div>}
               <div className="hidden lg:block">{hoy(true)}</div>
               {fila && <div className="mx-5 mt-3.5 lg:hidden"><FilaTarjeta fila={fila} negocio={f.id} es={es} /></div>}
               {rv && <div className="mx-5 mt-3.5 lg:hidden"><RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /></div>}

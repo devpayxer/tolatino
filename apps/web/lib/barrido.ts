@@ -45,10 +45,13 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
         ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
+        ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.
+        // Fiestas, el día (FI-1a): el «no llegó» y el «no estaba» que nadie cerró, y la devolución que se cortó a medias.
+        ["fiestasElDia", async () => (await import("./fiestas-dia")).barrerDia()],
         ["fiestasDia", async () => (await import("./fiestas")).barrerDiaFiestas()],
         // Noche (4na): la tarjeta y los filtros cambian cuando cambia la noche (6 AM) o la fila deja de ser «ahora».
         ["noche", () => noche.barrerNoche()],
@@ -57,9 +60,17 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Educación (4ea): la tarjeta y los filtros cambian cuando cambia el día (un grupo que empezó ya no es «el próximo»).
         ["edu", () => edu.barrerEdu()],
         // Niños (4eb): la tarjeta y los filtros del día, y borrar los datos de los niños 30 días después de terminar.
-        ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()],
+        ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()], ["ninosCitas", () => ninosP.cifrarCitasDeNinos()],
+        // Ni-1 · «¿Sigue viniendo?»: la inscripción de un niño sin fecha de fin; sin respuesta, termina sola.
+        ["ninosSigue", async () => (await import("./ninos-sigue")).barrerSigue()],
         // S-2 · Profesionales: «Consulta hoy · 4 PM» de la tarjeta sale de su agenda; sin hora libre, no sale.
         ["proximaHora", async () => (await import("./proxima-hora")).barrerProximaHora()],
+        // Hogar H-3: el seguro o la licencia que venció no escribe nada; su filtro se quita aquí (la página ya no lo dice desde ese día).
+        ["filtrosHogar", async () => (await import("./confianza")).refrescarFiltrosHogar()],
+        // Hogar H-3: la visita confirmada de un servicio con permiso cuya licencia venció: se marca, se avisa una vez y el cliente puede cancelar sin costo.
+        ["citasLicencia", async () => (await import("./cita-licencia")).barrerCitasLicencia()],
+        // Hogar H-3: «No me siento seguro» sin nadie que tome el caso: suena a la siguiente persona de guardia.
+        ["guardia", async () => (await import("./guardia")).llamarGuardia()],
         // Deporte (4ec): la tarjeta y los filtros del día (la fecha límite de la liga, la temporada que empezó).
         ["deporte", () => dep.barrerDeporte()],
         // Iglesias (4ia): la tarjeta y los filtros del día («Se acabó por hoy» se apaga solo al cambiar el día en la ciudad).
@@ -302,7 +313,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // de gasto de la capa 2), y se sueltan las reservas de la capa 2 que nunca volvieron (foto2_soltar_reservas). lib/fotos-revision.ts.
         ["fotosRevision", async () => (await import("./fotos-revision")).barrerRevision()],
         // Seguridad · S-47 · Lo retenido por protección de menores: su copia aparte y sus datos si faltaban, lo público fuera, y la copia de lo levantado.
-        ["retenciones", async () => (await import("./retencion-legal")).barrerRetenciones()],
+        ["retencion_legal", async () => (await import("./retencion-legal")).barrerRetenciones()],
         // Fotos a la medida · F3: las fotos de destino privado que quedaron bajo n/ antes de F3 pasan a su llave privada (privado/o/) con su dirección
         // con permiso, y las privadas sin variantes las reciben (lib/fotos-privadas.ts barrerPrivadas). Las fotos privadas de una ayuda (Salud, Pro…)
         // se borran a los sp_fotos_ayuda_dias de cerrarse, con su renglón en la auditoría (lib/ayuda-cita.ts purgarFotosAyuda). Guardián fotosPrivadasConPermiso.

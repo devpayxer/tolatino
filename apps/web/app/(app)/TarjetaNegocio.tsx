@@ -4,12 +4,14 @@
    teléfono); corazón → Guardados (sin sesión: entrar y volver); «+N FOTOS» → la galería de la ficha; el video aprobado (C-001) se mueve en
    la celda grande de la galería; la caja HOY (con algo publicado en las últimas 24 h) abre «Hoy en el barrio» de ese negocio.
    Las palabras de los botones y del estado salen del servidor (botonPrincipal, estado()); aquí solo se arman los nombres accesibles. */
+import { conRed } from "@/lib/con-red";
 import { FilaFree, TarjetaVitrina } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Accion, Tarjeta } from "@/lib/tarjeta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { guardarNegocio } from "./acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { VideoTarjeta, VisorHoy } from "./VideoNegocio";
@@ -34,11 +36,12 @@ export function TarjetaNegocio({ b, origen, textos, es = true, urgente = false }
   const guardar = async () => {
     const antes = guardado;
     setGuardado(!antes);
-    const r = await guardarNegocio(b.id);
+    const r = await conRed(() => guardarNegocio(b.id));
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", b.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   };
+  useGuardarAlVolver("negocio", b.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setGuardado(!!r.on); });
   const llamar = b.phone ? hacer("llamar") : undefined;
   const llamarNombre = `${E2("Llamar a", "Call")} ${b.name}`;
   if (b.plan === "free")

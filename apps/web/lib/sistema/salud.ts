@@ -214,7 +214,7 @@ export async function cancelarMantenimiento(s: Staff, id: string, motivo: string
 
 /* ── Llaves que vencen (barrido): una llave viva del llavero que vence en 30 días o venció → un aviso a cada Admin, una vez por llave, versión y
    etapa (30 días, 7 días, vencida). El certificado del pase ya tenía el suyo (lib/pases/certificado.ts); este cubre todas las demás. ── */
-const NOMBRES: Record<string, string> = { asc_api_key: "Llave de la API de App Store Connect", apns_key: "Llave de APNs", fcm_service_account: "Cuenta de servicio de Firebase",
+const NOMBRES: Record<string, string> = { asc_api_key: "Llave de la API de App Store Connect", apns_key: "Llave de APNs", fcm_service_account: "Cuenta de servicio de Firebase", firebase_android: "Configuración de Android de Firebase",
   play_service_account: "Cuenta de servicio de Play", android_upload_keystore: "Llave de subida de Android", ios_dist_cert: "Certificado de distribución de iOS",
   google_wallet_sa: "Cuenta de Google Wallet", github_token: "Token de GitHub" };
 const SERVIDOR: Record<string, string> = { respaldo_llave: "Llave de los respaldos", cloudflare_origen: "Certificado de origen de Cloudflare", proveedor_token: "Token del proveedor de servidores",

@@ -5,6 +5,7 @@ const ENT = require('../lib/entorno.cjs');
 const path = require('path');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { hidratado } = require('../lib/hidratado.cjs');
+const { abiertoTodoElDia } = require('../lib/negocio-nuevo.cjs'); // desde 15 min antes de cerrar, un plato no se abre
 const { chromium, devices } = require('playwright');
 const { Client } = require(path.join(ENT.RAIZ, 'apps/web/node_modules/pg'));
 let fallas = 0, checks = 0;
@@ -25,7 +26,7 @@ ok(h('jugo', ['sin-mani']) === '' && h('', ['no-existe']) === '', 'un filtro y u
 
 (async () => {
   const A = new Client({ connectionString: ENT.DBURL }); await A.connect();
-  const err = []; let br, antes, P;
+  const err = []; let br, vuelve = () => {}, antes, P;
   try {
     antes = (await A.query(`select id::text, photos, dietary, tags from items where business_id = $1 and module = 'menu' and removed_at is null order by items.id`, [BIZ])).rows;
     // Tostones: sin horario de categoría (La bandera deja de pedirse a las 4 PM) y con foto.
@@ -33,7 +34,7 @@ ok(h('jugo', ['sin-mani']) === '' && h('', ['no-existe']) === '', 'un filtro y u
     const conFoto = [antes.find((x) => x.id === P), ...antes.filter((x) => x.photos.length && x.id !== P)];
     const nom = (await A.query(`select name->>'es' as es, coalesce(nullif(name->>'en',''), name->>'es') as en from items where id = $1::bigint`, [P])).rows[0];
     await A.query(`update items set photos = $2, dietary = '{"mani":"no"}' where id = $1::bigint`, [P, [conFoto[0].photos[0], conFoto[1].photos[0], conFoto[2].photos[0]]]);
-    br = await chromium.launch();
+    vuelve = abiertoTodoElDia(BIZ); br = await chromium.launch();
     for (const [tel, lang] of [[true, 'es'], [false, 'es'], [true, 'en'], [false, 'en']]) {
       const n = `${tel ? 'tel' : 'esc'}-${lang}`, E = (a, b) => (lang === 'es' ? a : b);
       const c = await br.newContext(tel ? { ...devices['iPhone 13'] } : { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
@@ -71,7 +72,7 @@ ok(h('jugo', ['sin-mani']) === '' && h('', ['no-existe']) === '', 'un filtro y u
       await c.close();
     }
     ok(!err.length, 'sin errores en las páginas', err.slice(0, 3));
-  } catch (e) { fallas++; console.log(`  ✗ se cortó: ${String(e.stack ?? e).split('\n').slice(0, 5).join(' | ')}`); } finally {
+  } catch (e) { fallas++; console.log(`  ✗ se cortó: ${String(e.stack ?? e).split('\n').slice(0, 5).join(' | ')}`); } finally { vuelve();
     await br?.close().catch(() => {});
     const era = antes?.find((x) => x.id === P); if (era) await A.query(`update items set photos = $2, dietary = $3::jsonb where id = $1::bigint`, [P, era.photos, JSON.stringify(era.dietary)]);
     await A.end();

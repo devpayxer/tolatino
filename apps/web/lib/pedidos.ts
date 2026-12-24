@@ -1,3 +1,4 @@
+import { VE_TELEFONO } from "./ve-telefono";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE } from "./lugar-pedido";
 import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
@@ -303,10 +304,11 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
   const VE = soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts
+  const VT = soloVer ? "false" : VE_TELEFONO("o"); // lib/ve-telefono.ts
   const r = await db().query<FilaDb & { id: string; ve: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string | null; rid: string | null; rnombre: string | null; equipo: boolean }>(
     `select ${COLS}, o.id::text, o.customer_note, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
-            ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VE} then u.phone end as phone, ${VE} as ve,
+            ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VT} then u.phone end as phone, ${VE} as ve,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
@@ -322,7 +324,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
          from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
         where e.operation_id = $1 order by e.at, e.id`, [o.id]),
   ]);
-  const recorta = o.mode === "delivery" && !o.ve; // la base ya la mandó sin calle ni teléfono
+  const recorta = o.mode === "delivery" && !o.ve; // la base ya la mandó sin calle
   const pago = await pagoDe(o.id, { negocio });
   const rep9n = o.mode === "delivery" ? await (async () => {
     const k = (await qAcceso<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>({ negocio }, 
@@ -353,7 +355,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
   return {
     ...fila(o), nota: soloVer ? null : o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.service_fee_cents + o.small_order_fee_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
     // El teléfono del cliente solo en delivery (para avisar al llegar).
-    telCliente: o.mode === "delivery" && !recorta ? o.phone : null,
+    telCliente: o.mode === "delivery" ? o.phone : null,
     entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,

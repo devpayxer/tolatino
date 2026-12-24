@@ -100,7 +100,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // la cifra de arriba es TODO lo que espera al negocio, y «Nada pendiente» solo sale si de verdad no hay nada.
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
     + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length // 4ie: visitas y pruebas de manejo
-    + (c.ped?.ayudas ?? []).length; // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
+    + (c.ped?.ayudas ?? []).length // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
+    + (c.ins?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length + (c.ins?.panel?.bajas ?? []).length; // CAT-15: inscripciones, fechas de iglesia y bajas pedidas
   const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
     nPend = nDia + (c.enc?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
@@ -112,7 +113,9 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // Con los pedidos en pausa, Hoy lo dice y deja reanudar (antes solo se veía dentro de Menú).
   if (c.ped?.pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, c.ped.pausa)}.`, `Online orders paused until ${horaLocal(c, c.ped.pausa)}.`),
     ...(c.ped.puedePausa ? { cta: E2("Reanudar", "Resume"), onCta: () => { c.run(() => menuAjustes(d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")); } } : {}) });
-  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
+  // DO-1 (GL-1) · Un consultorio no tiene tope de citas: solo se cuenta lo que vende (si recibe pedidos).
+  if (!d.pro && d.citasSinTope) { if (!d.sinTope) out.push({ type: "note", tone: d.usadosMes >= d.tope ? "warn" : "info", icon: "star", t: E2(`Free: ${Math.min(d.usadosMes, d.tope)} de ${d.tope} pedidos en línea este mes. Tus citas no tienen límite.`, `Free: ${Math.min(d.usadosMes, d.tope)} of ${d.tope} online orders this month. Your visits have no limit.`) }); }
+  else if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
     ? E2(`Free: llegaste a ${d.tope} de ${d.tope} pedidos o citas en línea este mes. Hasta el día 1, los vecinos te llaman o te escriben. Con Pro no hay límite.`, `Free: you reached ${d.tope} of ${d.tope} online orders or bookings this month. Until the 1st, neighbors call or message you. Pro has no limit.`)
     : E2(`Free: ${d.usadosMes} de ${d.tope} pedidos o citas en línea este mes. Al llegar a ${d.tope}, te contactan por teléfono.`, `Free: ${d.usadosMes} of ${d.tope} online orders or bookings this month. After ${d.tope}, clients call you.`) });
   // BZ · Aviso (no pausa nada): cancelaste varios pedidos ya aceptados y la tasa de 30 días pasó del umbral. Lo decide el servidor (cancelaciones-aviso).
@@ -290,6 +293,8 @@ export function pedidoDetalle(c: Ctx): Sec {
         s: [ENT.drop.at.map((k) => (c.es ? AT[k]?.[0] : AT[k]?.[1])).filter(Boolean).join(" · "), ENT.drop.note ? `“${ENT.drop.note}”` : ""].filter(Boolean).join(" · ") || undefined, chev: false, compact: true } as Fila] : []),
     ] });
   }
+  // S-74 · La calle deja de verse a las 24 horas y el teléfono a las 48 (lib/ve-telefono.ts): entre una y otra se puede llamar.
+  else if (x.telCliente) out.push({ type: "acts", items: [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", onClick: () => { location.href = `tel:${x.telCliente}`; } }] });
   // 8e · Entrega › Despacho: el repartidor en el mapa mientras dura la entrega (lo trae el SSE; RutaPanel.tsx).
   if (x.drive) out.push(...driveDetalle(c, x, x.drive));
   if (ENT && !ENT.ext && !x.drive?.vivo) out.push(rutaBloque(c.ui.ruta as RutaUi | undefined, x.numero, es, x.repartidor?.nombre ?? null));

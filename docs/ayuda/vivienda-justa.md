@@ -23,7 +23,7 @@ mascotas: se aceptan siempre.»**
 - **Una frase nueva** frena los anuncios desde el próximo guardado; los ya publicados se revisan cuando el dueño los vuelva a guardar o el
   equipo los oculte con motivo (Negocios 360° › Ocultar).
 - **Mayúsculas y acentos no importan**: «NO NIÑOS», «no ninos» y «No niños» son la misma frase.
-- **Vivienda para mayores de 62**: solo con la declaración de la excepción de la ley; al guardarla abre un caso de revisión. El equipo la confirma o no (con motivo, desde la cola o desde Negocios 360°); si no se confirma, la propiedad queda oculta con el
+- **Vivienda para mayores de 62**: solo con la declaración de la excepción de la ley; al guardarla abre un caso de revisión y no sale en la página ni en Buscar hasta que se confirma. El equipo la confirma o no (con motivo, desde la cola o desde Negocios 360°); si no se confirma, la propiedad queda oculta con el
   motivo. En los dos casos te llega el aviso («Vivienda para mayores confirmada» o «… no confirmada»).
 - **Un texto frenado** no se publica y abre (o se suma a) un caso en **Colas › Vivienda justa** con la frase, la propiedad y quién lo
   escribió. El equipo lo cierra como revisado (error de buena fe) o deja una **advertencia** en el negocio; con advertencia te llega el
@@ -65,7 +65,7 @@ property carries at the bottom **"Equal Housing Opportunity"** and the note **"S
   hides them with a reason (Businesses 360° › Hide).
 - **Capitals and accents do not matter**: "NO KIDS," "no kids" and "No Kids" are the same phrase.
 - **Housing for people 62 and older**: only with the declaration of the exception in the law; when you save it, it opens a case in **Queues ›
-  Fair housing**. The team confirms it or not (with a reason, from the queue or from Businesses 360°); if it is not confirmed, the property is
+  Fair housing** and does not show on the page or in Search until confirmed. The team confirms it or not (with a reason, from the queue or from Businesses 360°); if it is not confirmed, the property is
   hidden with the reason. In both cases you get the notice ("Senior housing confirmed" or "… not confirmed").
 - **A blocked text** is not published and opens (or adds to) a case in **Queues › Fair housing** with the phrase, the property and who wrote it.
   The team closes it as reviewed (a good-faith mistake) or leaves a **warning** on the business; with a warning you get the notice "Fair housing

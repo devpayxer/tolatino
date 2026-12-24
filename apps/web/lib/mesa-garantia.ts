@@ -129,11 +129,11 @@ async function tomar(c: PoolClient, de: keyof typeof DE_QUIEN, v: unknown[]) {
 }
 
 /* ── El equipo decide (Super Admin › Transacciones) ── En las ciudades de su rol, con su motivo en la auditoría. */
-export type GarantiaPorDecidir = { num: string; negocio: string; cliente: string; monto: number; causa: "noshow" | "late"; cuando: string; mesa: string; nota: string | null; suya: boolean; suNeg: boolean };
+export type GarantiaPorDecidir = { num: string; negocio: string; cliente: string; monto: number; causa: "noshow" | "late"; cuando: string; mesa: string; tz: string; nota: string | null; suya: boolean; suNeg: boolean };
 export async function garantiasPorDecidir(s: Staff): Promise<GarantiaPorDecidir[]> {
   return (await db().query<GarantiaPorDecidir>(
     `select o.number as num, b.name as negocio, coalesce(nullif(u.first_name, ''), 'Cliente') /* pantalla */ as cliente, g.amount_cents as monto, g.cause as causa, to_char(g.status_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando,
-            to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as mesa, o.details->>'garantiaNota' as nota, (cuenta_que_queda($2::uuid) = cuenta_que_queda(g.user_id)) as suya, es_su_negocio($2::uuid, array[g.business_id]) as "suNeg"
+            to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as mesa, zona_ciudad(o.city_id) as tz, o.details->>'garantiaNota' as nota, (cuenta_que_queda($2::uuid) = cuenta_que_queda(g.user_id)) as suya, es_su_negocio($2::uuid, array[g.business_id]) as "suNeg"
        from reservation_guarantees g join operations o on o.id = g.operation_id join businesses b on b.id = g.business_id join users u on u.id = g.user_id
       where g.status = 'disputed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) order by g.status_at, g.operation_id limit 30`, [s.cities, s.id])).rows;
 }

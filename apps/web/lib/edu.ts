@@ -1,7 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { db } from "./db";
-import { etiquetaGrupo, fechaCorta, KINDS_INSC, PLANES, precioInsc, usdI, type Bi, type CursoH, type GrupoH, type HerrEdu, type KindInsc } from "./inscripciones-comun";
+import { etiquetaGrupo, fechaCorta, KINDS_INSC, PLANES, precioInsc, sumarDiasI, usdI, type Bi, type CursoH, type GrupoH, type HerrEdu, type KindInsc } from "./inscripciones-comun";
 
 /* Educación (Fase 4 · bloque 4ea). Plan: docs/diseno/plan/fase4-edu-ninos-deporte.md §2, §4ea y §5. Diseño: dash2-cat.js blocksE
    L449–464 (Tu herramienta «Grupos y cupos»), apply L225–231 (lo que sale en la tarjeta y en Buscar), summary L306.
@@ -25,7 +25,7 @@ export async function herramientaEdu(negocio: string, c: Q = db()): Promise<Herr
       order by i.sort, i.id`, [negocio, KINDS_INSC])).rows;
   const G = (await c.query<GrupoH & { item: string }>(
     `select g.id::text, g.item_id::text as item, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.dows, g.start_min as min, g.seats_total as total,
-            g.seats_outside as fuera, g.seats_booked as ocupados, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.status as estado, g.join_url is not null as "enLinea"
+            g.seats_outside as fuera, g.seats_booked as ocupados, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.status as estado, g.ongoing as sigue, g.join_url is not null as "enLinea"
        from class_groups g join businesses b on b.id = g.business_id join cities ci on ci.id = b.city_id
       where g.business_id = $1 and g.status in ('open', 'started') and (g.ends_on is null or g.ends_on >= ${HOY_SQL}) order by g.starts_on, g.start_min nulls first, g.id`, [negocio])).rows;
   const cursos: CursoH[] = I.map((x) => ({
@@ -109,7 +109,7 @@ export async function guardarEdu(c: PoolClient, negocio: string, p: EduIn, actor
 }
 
 /* Abrir un grupo: etiqueta, fecha de inicio, días y hora, cupos libres y, si es en línea, el enlace (solo lo ven los inscritos). */
-export type GrupoIn = { item: string; label?: string; labelEn?: string; inicio: string; dows?: number[]; min?: number | null; dur?: number | null; libres: number; url?: string | null };
+export type GrupoIn = { item: string; label?: string; labelEn?: string; inicio: string; dows?: number[]; min?: number | null; dur?: number | null; libres: number; url?: string | null; una?: boolean };
 export async function abrirGrupo(c: PoolClient, negocio: string, p: GrupoIn): Promise<R & { id?: string }> {
   if (!ID.test(String(p?.item ?? ""))) return err("Ese curso no existe.", "That course does not exist.");
   const it = (await c.query<{ city: string; k: KindInsc; sem: number | null; hoy: string }>(
@@ -133,7 +133,8 @@ export async function abrirGrupo(c: PoolClient, negocio: string, p: GrupoIn): Pr
   if (es.length < 2) return err("Ponle nombre al grupo (ej. Lun y Mié 7 PM).", "Name the group (e.g. Mon & Wed 7 PM).");
   if ((await c.query(`select 1 from class_groups where item_id = $1 and status in ('open', 'started') and starts_on = $2::date and coalesce(start_min, -1) = coalesce($3::int, -1) and label->>'es' = $4`, [p.item, ini, min, es])).rowCount)
     return err("Ese grupo ya existe.", "That group already exists.");
-  const fin = it.k === "curso" && it.sem ? (await c.query<{ d: string }>(`select ($1::date + $2::int * 7 - 1)::text as d`, [ini, it.sem])).rows[0]!.d : it.k === "clase" || it.k === "hora" ? ini : null;
+  const fin = it.k === "curso" && it.sem ? (await c.query<{ d: string }>(`select ($1::date + $2::int * 7 - 1)::text as d`, [ini, it.sem])).rows[0]!.d : it.k === "clase" || it.k === "hora" ? ini
+    : it.k === "semana" && p.una === true ? sumarDiasI(ini, 6) : null; // sin fin sigue abierto hasta que la escuela lo cierra (0961)
   const g = (await c.query<{ id: string }>(
     `insert into class_groups (business_id, city_id, item_id, label, starts_on, ends_on, dows, start_min, dur_min, seats_total, join_url) values ($1, $2, $3, $4::jsonb, $5::date, $6::date, $7::smallint[], $8, $9, $10, $11) returning id::text`,
     [negocio, it.city, p.item, JSON.stringify({ es, en }), ini, fin, dows, min, dur, libres, url])).rows[0]!;

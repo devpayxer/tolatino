@@ -56,7 +56,7 @@ export function sigla(t: string | number | Date, tz: string | null | undefined, 
 }
 /* fechaEn con su sigla detrás cuando hace falta: «3:00 PM PST». Para el Super Admin, que ve sitios de varias zonas. */
 export function fechaConSigla(t: string | number | Date, es: boolean, tz: string | null | undefined, o: Intl.DateTimeFormatOptions, respectoA: string = ZONA_CASA): string {
-  const s = sigla(t, tz, respectoA);
+  const s = o.hour || o.timeStyle ? sigla(t, tz, respectoA) : ""; // un día sin hora no lleva sigla
   return fechaEn(t, es, tz, o) + (s ? ` ${s}` : "");
 }
 
@@ -72,3 +72,6 @@ export function minutoEn(t: string | number | Date, tz: string): number {
   const p = formato("en-US", { timeZone: zonaExacta(tz), hourCycle: "h23", hour: "numeric", minute: "numeric" }).formatToParts(new Date(t)), n = (k: string) => Number(p.find((x) => x.type === k)?.value ?? 0);
   return (n("hour") % 24) * 60 + n("minute");
 }
+
+/* Un acto de To'Latino (quién del equipo lo hizo y cuándo, una tarea global, una conciliación): la hora de la casa. Solo en el Super Admin, y solo si la fila no es de un lugar. */
+export const fechaCasa = (t: string | number | Date, es: boolean, o: Intl.DateTimeFormatOptions): string => fechaEn(t, es, ZONA_CASA, o);

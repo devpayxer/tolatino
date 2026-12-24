@@ -5,6 +5,7 @@ import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 import { CONTROL_OK, PLATO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 import { platosGuardadosDe } from "./platos-guardados";
 import { PUNTO_PUBLICO } from "./punto";
+import { noEstaGuardada } from "./tarjeta-viva";
 import "server-only";
 import { esNoEntrega, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cfgSql } from "./config";
@@ -631,7 +632,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (conTarjeta && T?.cuenta && pm) {
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
-      if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
+      if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Pedido #${num} (se retuvo y no se guardó)`, en: `Order #${num} (held and not saved)` }, monto: total, persona: userId, negocio: b.id };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: el pedido no se guarda todavía; la hoja completa la verificación y la pantalla lo vuelve a enviar con la misma clave (la

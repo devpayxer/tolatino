@@ -113,13 +113,12 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
     vehicle_id: SUYO } },
   // C-6 (0855) · La petición de alergia es de su pedido, que también se mueve; la contestó alguien del negocio (o quien pidió, si aprobó un ajuste: su cuenta de entonces queda en el registro).
   "operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },
-  // Mercado de agricultores (0558) · Lo que apartó en un puesto se mueve con la persona, también si el mercado o el puesto es de la cuenta que queda (como un pedido).
-  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: NEGOCIO_PASA } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
   "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
+  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {

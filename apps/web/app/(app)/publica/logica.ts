@@ -5,6 +5,7 @@ import { TLOnbFlow as Fl, TLOnbNeg as X } from "@/lib/onb/datos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
 import { marcadas, sugeridosDe, type AutoAlta } from "@/lib/onb/alta-auto-comun";
+import { retenida, type ControlAlta } from "@/lib/onb/sugerencias-comun";
 
 export const SEQ = ["B1", "C1", "D1", "E1", "F1"] as const;
 export type Paso = "A1" | (typeof SEQ)[number] | "H1";
@@ -22,13 +23,14 @@ export type Borrador = {
   leyes?: boolean;
   // E-1 · Auto: los servicios sugeridos marcados (ids de service_templates; sin tocar = los de fábrica), las preguntas del perfil (esp: listas e
   // interruptores; tool: 24 horas, zona y garantía). El servidor las vuelve a pasar por las reglas del panel; nunca toma lo que dice aquí.
+  control?: ControlAlta; // solo el servidor lo pone (publicar): qué sugerencias están retenidas; la pantalla usa el de page.tsx
   altaCat?: boolean; // CA-5 · solo el servidor lo pone (categoría con catalog_on): D1 va por el alta del catálogo
   tpls?: string[]; esp?: Record<string, boolean | string[]>; tool?: { h24?: boolean; zone?: number; warr?: [number, number] };
 };
 export const D0 = (): Borrador => ({ v: 2, last: "B1", reach: 0, started: false, t0: 0, name: "", cat: null, subs: [], own: {}, sel: {}, cust: [], via: "list", op: null, addr: "", ref: "", zone: 10, join: null, joinName: "", days: null, tpl: null, cita: false, cover: null, gallery: [], promo: "", promoOk: false });
 export const DAYS = [["Lun", "Mon", "Lunes", "Monday"], ["Mar", "Tue", "Martes", "Tuesday"], ["Mié", "Wed", "Miércoles", "Wednesday"], ["Jue", "Thu", "Jueves", "Thursday"], ["Vie", "Fri", "Viernes", "Friday"], ["Sáb", "Sat", "Sábado", "Saturday"], ["Dom", "Sun", "Domingo", "Sunday"]] as const;
 export const TILES = [["NEG-FOOD", "Comida", "Food", "restaurant"], ["NEG-BELL", "Belleza", "Beauty", "scissors"], ["NEG-AUTO", "Auto", "Auto", "car"], ["NEG-HOGAR", "Hogar", "Home", "wrench"], ["NEG-MERC", "Mercados", "Markets", "cart"], ["NEG-TIENDA", "Tiendas", "Shops", "bag"], ["NEG-FIESTA", "Fiestas", "Parties", "party"]] as const;
-export const ZERO: Record<string, [string, string]> = { cover: ["Gratis", "Free"], fee: ["Gratis", "Free"], min: ["Sin mínimo", "None"], dep: ["Sin depósito", "None"], day: ["No vendes", "None"], mesas: ["No", "No"] };
+export const ZERO: Record<string, [string, string]> = { cover: ["Gratis", "Free"], fee: ["Gratis", "Free"], efee: ["Gratis", "Free"], min: ["Sin mínimo", "None"], cash: ["Sin precio", "Not set"], salir: ["Nada", "Nothing"], mes: ["No vendes", "None"], dep: ["Sin depósito", "None"], day: ["No vendes", "None"] };
 export const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export const dig = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 export const fmtPh = (v: string) => { const d = dig(v).slice(0, 10); return d.length < 4 ? d : d.length < 7 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; };
@@ -43,6 +45,23 @@ export function ahora(tz: string) {
 
 export const F = (d: Borrador) => (d.cat ? Fl.of(d.cat) : null);
 export const own = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.answers(d.cat, d.own, d) : d.own || {});
+/* 23 dic · Lo que se guarda y se publica: solo las respuestas de las preguntas que esta persona ve hoy (Fl.dichas). */
+export const dichas = (d: Borrador): Record<string, unknown> => (d.cat ? Fl.dichas(d.cat, d.own, d) : {});
+/* Lo mismo, revisado por el servidor: cada valor tiene que ser uno de los que la pregunta ofrece (opción, dentro de su mínimo y su máximo, sí o no). Lo que no, queda sin
+   contestar y el paso lo vuelve a pedir. */
+type Preg = { k: string; type: string; min?: number; max?: number; step?: number; opts?: { v: string | number }[] };
+export function limpiasC1(d: Borrador): Record<string, unknown> {
+  const o = dichas(d), out: Record<string, unknown> = {};
+  for (const q of (F(d)?.own.qs ?? []) as Preg[]) {
+    if (!(q.k in o)) continue;
+    const v = o[q.k], de = (x: unknown) => q.opts?.find((y) => String(y.v) === String(x))?.v;
+    if (q.type === "yn") out[q.k] = v === true;
+    else if (q.type === "chips") out[q.k] = Array.isArray(v) ? [...new Set(v.map(de).filter((x) => x !== undefined))] : [];
+    else if (q.type === "opt" || q.type === "one") out[q.k] = v == null ? null : de(v) ?? null;
+    else { const n = typeof v === "number" ? v : NaN; out[q.k] = Number.isInteger(n) && n >= (q.min ?? 0) && n <= (q.max ?? 99) && (n - (q.min ?? 0)) % (q.step ?? 1) === 0 ? n : null; }
+  }
+  return out;
+}
 /* 9n · El Catálogo del Super Admin manda sobre la lista del diseño (es lo que el servidor guarda: subcategorias_vivas por nombre): una
    subcategoría nueva sale en el paso de subcategorías y en la búsqueda de Publica, una apagada o renombrada deja de salir con su nombre viejo.
    Se rehace cada vez desde la copia del diseño (su orden primero); sin lista viva de una categoría, queda la del diseño. */
@@ -64,8 +83,8 @@ export function catalogoVivo(c: SubsVivas) {
    plantilla de horario y los ejemplos (placeholders) de cada categoría, y los límites del plan (Configuración). Son iguales en todas las
    ciudades; las categorías apagadas en la ciudad viajan aparte (prop catsOff), porque cambian con la ciudad de quien publica. */
 export type PlantillaCat = { horario?: { on: boolean; a: number; b: number }[] | null; ph_nombre?: { es: string; en: string }; ph_item?: { es: string; en: string } };
-export type CatalogoPublica = { plantillas: Record<string, PlantillaCat>; limites: { items: number; fotos: number; ops: number } };
-let VIVO: CatalogoPublica = { plantillas: {}, limites: { items: 0, fotos: 0, ops: 0 } };
+export type CatalogoPublica = { plantillas: Record<string, PlantillaCat>; limites: { items: number; fotos: number; ops: number }; control: Record<string, ControlAlta> /* lo que el alta no sugiere (lib/onb/sugerencias.ts) */ };
+let VIVO: CatalogoPublica = { plantillas: {}, limites: { items: 0, fotos: 0, ops: 0 }, control: {} };
 export function plantillasVivas(c: CatalogoPublica) { VIVO = c; }
 export const limites = () => VIVO.limites;
 export const phDe = (cat: string | null, k: "ph_nombre" | "ph_item", es: boolean, def: [string, string]) => { const v = cat ? VIVO.plantillas[cat]?.[k] : null; return v ? (es ? v.es : v.en || v.es) : es ? def[0] : def[1]; };
@@ -100,7 +119,7 @@ export function status(d: Borrador, es: boolean, days: Dia[], t: ReturnType<type
   return { k: "closed", l: E2("Cerrado", "Closed"), n: (E2("ABRE ", "OPENS ") + nx).toUpperCase(), s: E2("Cerrado · abre ", "Closed · opens ") + nx, c: "var(--tl-danger)", dot: "var(--tl-danger)" };
 }
 
-export type Fila = { key: string; n: [string, string]; u: string; dur: number; lo: number; hi: number; p: number; on: boolean; m?: [string, string]; praw?: string | null; flag?: boolean; alt?: number | null; cust?: 1 };
+export type Fila = { key: string; n: [string, string]; u: string; dur: number; lo: number; hi: number; p: number; on: boolean; m?: [string, string]; praw?: string | null; flag?: boolean; alt?: number | null; cust?: 1; bind?: string; oc?: 1 };
 /* E-1 · Lo que el Catálogo tiene para el alta de Auto (subcategorías con perfil y sus sugeridos): Publica lo pide al elegir Auto (sugeridosAuto). En el
    servidor no hay copia: publicar() vuelve a leer las plantillas. */
 let AUTO: AutoAlta | null = null;
@@ -108,20 +127,29 @@ export function autoVivo(a: AutoAlta | null) { AUTO = a; }
 export const autoDatos = () => AUTO;
 /* CA-5 · ¿Esta categoría va por el alta del catálogo (Auto, o una con catalog_on cuyos datos ya llegaron)? Sin los datos, la lista de siempre. */
 export const altaCat = (d: Pick<Borrador, "cat" | "altaCat">) => !!d.cat && (d.cat === "NEG-AUTO" || d.altaCat === true || (!!AUTO && AUTO.cat === d.cat));
+const controlDe = (d: Borrador) => d.control ?? (d.cat ? VIVO.control[d.cat] : null);
+/* ¿La lista de esta persona dejó algo fuera por su control? La pantalla lo dice, y el paso no la obliga a marcar otra cosa. */
+export const hayRetenidas = (d: Borrador) => !!d.cat && !altaCat(d) && Fl.list(d.cat, d.subs, d.own).some((it: Fila) => retenida(controlDe(d), d.subs || [], it.n[0]));
 export function rows(d: Borrador): Fila[] {
   if (!d.cat) return [];
   if (AUTO && (AUTO.cat ?? "NEG-AUTO") === d.cat) {
     const on = new Set(marcadas(AUTO, d.subs, d.tpls));
     return sugeridosDe(AUTO, d.subs).map((t) => ({ key: "t:" + t.id, n: t.n, u: "pon", dur: t.dur ?? 0, lo: 0, hi: 0, p: 0, on: on.has(t.id) }));
   }
-  const S = d.sel || {};
-  return Fl.list(d.cat, d.subs, d.own).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? Number(s.p) || 0 : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
+  const S = d.sel || {}, C = controlDe(d);
+  return Fl.list(d.cat, d.subs, d.own).filter((it: Fila) => !retenida(C, d.subs || [], it.n[0])).map((it: Fila) => { const s = S[it.key]; return { ...it, on: s && s.on != null ? !!s.on : it.on, p: s && s.p != null ? Number(s.p) || 0 : it.p, praw: s && typeof s.p === "string" ? s.p : null, flag: !!(s && s.flag), alt: s && s.alt }; });
 }
 export const items = (d: Borrador): Fila[] => rows(d).filter((r) => r.on).concat((d.cust || []).map((c, i) => ({ key: "c:" + i, n: [c.n, c.n] as [string, string], u: c.u || "fijo", dur: Number(c.dur) || 0, p: Number(c.p) || 0, lo: 0, hi: 0, on: true, cust: 1 as const })));
+/* Un precio que ya contestó en el paso 2 (cuota al mes, consulta sin seguro, pase, entrada) y cuyo artículo está retenido no se pierde: publicar() lo guarda en su
+   panel, oculto y con ese precio. No es una sugerencia: no sale en el paso 3 ni en su página. */
+export const guardadas = (d: Borrador): Fila[] => (!d.cat || altaCat(d) ? [] : Fl.list(d.cat, d.subs, d.own).filter((it: Fila) => !!it.bind && it.on && it.p > 0 && retenida(controlDe(d), d.subs || [], it.n[0])));
 // 26 nov · p está en DÓLARES (lo que se teclea en Publica); usd recibe centavos: × 100 explícito.
 export const money = (p: number | string) => usd(Math.round((Number(p) || 0) * 100));
+/* Bienes Raíces y Venta de Autos: aquí no se marca nada; cada propiedad o carro se agrega en su panel, con sus fotos y su precio (el texto va en la config). */
+export const panelDe = (d: Pick<Borrador, "cat">): { t: [string, string]; s: [string, string] } | null => (d.cat ? Fl.FLOW[d.cat]?.panel ?? null : null);
 export function priceL(it: Fila, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), p = money(it.p);
+  if (!(Number(it.p) > 0) && it.u !== "gratis") return E2("Sin precio", "No price"); // marcado y todavía sin precio: se lo pone en su panel, nunca «$0»
   return ({ pon: E2("Sin precio", "No price"), gratis: E2("Gratis", "Free"), desde: E2("Desde ", "From ") + p, lb: p + "/lb", hora: p + E2("/hora", "/hr"), visita: E2("Visita ", "Visit ") + p, mes: p + E2("/mes", "/mo"), semana: p + E2("/semana", "/wk"), dia: p + E2("/día", "/day"), clase: p + E2("/clase", "/class"), asiento: p + E2("/asiento", "/seat"), don: E2("Donativo ", "Donation ") + p } as Record<string, string>)[it.u] || p;
 }
 export const durL = (m: number) => { if (!m) return ""; if (m < 60) return m + " MIN"; const h = Math.floor(m / 60), r = m % 60; return h + " H" + (r ? " " + r : ""); };
@@ -142,8 +170,10 @@ export function descEs(it: Fila) {
 }
 /* 9dd-6 (BP) · ¿Cocina en casa? (Comida con «Cocino en mi casa»: lo que luego guarda businesses.works_from_home.) Esa persona acepta la línea de las leyes de comida. */
 export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
+/* H-3 · Quien va a domicilio en Auto o en Hogar pone su punto base (casi siempre, su casa): se guarda solo como punto, nunca como dirección. */
+export const puntoBase = (d: Borrador) => (d.cat === "NEG-AUTO" || d.cat === "NEG-HOGAR") && opOf(d) === "casa";
 export function locOk(d: Borrador) {
-  const op = opOf(d); if (op === "casa") return d.cat !== "NEG-AUTO" || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
+  const op = opOf(d); if (op === "casa") return !puntoBase(d) || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
   if (cocinaCasa(d) && d.leyes !== true) return false;
   if (op === "rento") return !!(d.join || (d.joinName || "").trim().length >= 2) && (d.addr || "").trim().length >= 4;
   return (d.addr || "").trim().length >= 4;
@@ -152,7 +182,7 @@ export function locOk(d: Borrador) {
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return Fl.valid(d.cat, d.own, d);
-  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0;
+  if (st === "D1") return altaCat(d) ? okAuto(d) : !!panelDe(d) || items(d).length > 0 || hayRetenidas(d);
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;

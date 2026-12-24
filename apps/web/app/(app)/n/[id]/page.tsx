@@ -196,7 +196,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       { q: E2("¿Quién puede recoger al niño?", "Who can pick up my child?"), a: E2("Solo las personas autorizadas, siempre con identificación. La lista se entrega en persona.", "Only authorized people, always with ID. The list is handed in person.") },
       { q: E2("¿Qué datos de mi niño guarda To’Latino?", "What data about my child does To’Latino keep?"), a: E2(`Solo su nombre de pila, la edad o el grado y una nota, cifrados; se borran a los ${purga} días. Nunca la fecha de nacimiento, fotos ni datos médicos.`, `Only first name, age or grade and a note, encrypted; deleted after ${purga} days. Never birth date, photos or medical data.`) },
     ] : dp ? [
-      ...(dp.memb ? [{ q: E2("¿Hay contrato?", "Is there a contract?"), a: contratoTexto({ contrato: dp.contrato, salir: dp.salir }, es) + "." }, { q: E2("¿Hay cuota de inscripción?", "Is there a signup fee?"), a: dp.inscripcion ? E2(`Sí: ${usdC(dp.inscripcion)}, una sola vez.`, `Yes: ${usdC(dp.inscripcion)}, once.`) : E2("No.", "No.") }] : []),
+      ...(dp.memb ? [{ q: E2("¿Hay contrato?", "Is there a contract?"), a: contratoTexto({ contrato: dp.contrato, salir: dp.salir }, es) + "." }, ...(dp.inscripcion == null ? [] : [{ q: E2("¿Hay cuota de inscripción?", "Is there a signup fee?"), a: dp.inscripcion ? E2(`Sí: ${usdC(dp.inscripcion)}, una sola vez.`, `Yes: ${usdC(dp.inscripcion)}, once.`) : E2("No.", "No.") }])] : []),
       ...(dp.liga ? [{ q: E2("¿La cuota es por partido?", "Is the fee per game?"), a: E2("No: es de toda la temporada. Si la liga no abre, el depósito se devuelve completo.", "No: it covers the whole season. If the league does not open, the deposit is refunded in full.") },
         { q: E2("¿Aceptan jugadores sin equipo?", "Do you take players without a team?"), a: dp.sueltos ? E2("Sí: te inscribes solo y te ponen en un equipo.", "Yes: sign up alone and they place you on a team.") : E2("Solo equipos completos.", "Full teams only.") }] : []),
       { q: E2("¿Me pueden cobrar algo después?", "Can they charge me later?"), a: E2("No. Solo se cobra lo que ves aquí; nada que aparezca después en la tarjeta.", "No. Only what you see here; nothing showing up later on your card.") },
@@ -213,7 +213,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       { q: E2("¿Está libre mi fecha?", "Is my date free?"), a: `${E2("Agrega tu fecha arriba y te lo decimos.", "Add your date above and we tell you.")}${libres ? E2(` Próximas libres: ${libres}.`, ` Next free: ${libres}.`) : ""}` },
       { q: E2("¿Qué pasa con el depósito?", "What about the deposit?"), a: fiesta.dep ? E2(`Se retienen ${usd(fiesta.dep)} al enviar la solicitud y se cobran cuando confirman; se descuentan del total. Si no confirman o proponen otra hora que no aceptas, se libera completo.`, `${usd(fiesta.dep)} is held when you send the request and charged once they confirm; credited to the total. If they do not confirm or propose another time you decline, it is fully released.`) : E2("No pide depósito.", "No deposit.") },
       { q: E2("¿Qué incluye el paquete?", "What does the package include?"), a: E2("Cada paquete dice lo que incluye. Lo que no está escrito, no está incluido.", "Each package lists what it includes. If it is not written, it is not included.") },
-      { q: E2("¿Y si cancelo?", "What if I cancel?"), a: E2(`Gratis hasta ${fiesta.cancel} días antes de la fiesta. Después, el depósito se queda con el negocio.`, `Free up to ${fiesta.cancel} days before the party. After that, the business keeps the deposit.`) },
+      { q: E2("¿Y si cancelo?", "What if I cancel?"), a: !fiesta.dep ? E2("Es gratis: no pagas depósito en la app.", "It is free: you pay no deposit in the app.") : E2(`Gratis hasta ${fiesta.cancel} días antes de la fiesta. Después, el depósito se queda con el negocio.`, `Free up to ${fiesta.cancel} days before the party. After that, the business keeps the deposit.`) },
     ];
     const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
     f.faqs = [...auto.filter((x) => !f.faqs.some((y) => norm(y.q) === norm(x.q))), ...f.faqs];
@@ -243,6 +243,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       { q: E2("¿Y si en la puerta me cobran más?", "What if the door charges more?"), a: E2("Si te cobran más de lo publicado aquí, pide ayuda en To’Latino: miramos el cover que el local publicó esa noche y el local te devuelve la diferencia.", "If they charge more than posted here, ask for help on To’Latino: we check the cover the venue posted that night and the venue refunds the difference.") },
       ...(noche.mesas ? [{ q: E2("¿El mínimo de mesa es un cargo extra?", "Is the table minimum an extra fee?"), a: E2("No. El mínimo es lo que se consume en la noche; si dejaste depósito, se descuenta de tu cuenta.", "No. The minimum is what you spend during the night; any deposit comes off your bill.") }] : []),
     ];
+    const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+    f.faqs = [...auto.filter((x) => !f.faqs.some((y) => norm(y.q) === norm(x.q))), ...f.faqs];
+  }
+  // FAQ de Tiendas (23 dic): lo que el dueño dijo al darse de alta o en Tu herramienta (cambios, envío, apartado). Lo que no dijo no sale; gana la de Tu página.
+  if (f.cat === "NEG-TIENDA" && f.pro) {
+    const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), h = await (await import("@/lib/retail")).herramientaRetail(f.id);
+    const auto = h?.rubro === "tienda" ? [
+      ...(h.dev ? [{ q: E2("¿Aceptan cambios y devoluciones?", "Do you take exchanges and returns?"), a: E2(`Sí, dentro de ${h.dev} días de tu compra.`, `Yes, within ${h.dev} days of your purchase.`) }] : []),
+      ...(h.ship ? [{ q: E2("¿Cuánto cuesta el envío?", "How much is shipping?"), a: h.shipFee ? E2(`${usdC(h.shipFee)} por pedido.`, `${usdC(h.shipFee)} per order.`) : E2("Es gratis.", "It is free.") }] : []),
+    ] : [];
     const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
     f.faqs = [...auto.filter((x) => !f.faqs.some((y) => norm(y.q) === norm(x.q))), ...f.faqs];
   }

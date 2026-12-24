@@ -115,7 +115,7 @@ const limpiar = () => {
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); watch(a, 'admin'); globalThis.__p.push(a);
   await entrar(a, '5705550199'); await a.goto(B + `/admin/negocios/${BIZ}?tab=cont`); await a.getByText(/^VACANTES · /).first().waitFor();
   const fa = a.locator('div', { has: a.getByText('Chofer de delivery', { exact: true }) }).filter({ has: a.getByText('Ocultar la vacante', { exact: true }) }).last();
-  await fa.getByText('Ocultar la vacante', { exact: true }).click(); await clic(a.getByText('Vacante falsa o engañosa')); await clic(a.getByText('Confirmar', { exact: true }));
+  await fa.getByText('Ocultar la vacante', { exact: true }).click(); await clic(a.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await clic(a.getByText('Vacante falsa o engañosa')); await clic(a.getByText('Confirmar', { exact: true }));
   ok(await espera(() => sql(`select hidden_at is not null from job_postings where business_id='${BIZ}' and title->>'es' = 'Chofer de delivery'`), 't') === 't', 'admin: vacante oculta');
   await m.goto(B + `/n/${BIZ}?tab=jobs`); await m.getByText('Ayudante de cocina').first().waitFor(); ok(!(await vis(m.getByText('Chofer de delivery'))), 'la oculta ya no sale');
   await d.goto(B + `/panel/${BIZ}/vendes/jobs`); await d.getByText(/1 vacante la ocultó To’Latino/).first().waitFor(); ok(true, 'el dueño ve la vacante oculta');

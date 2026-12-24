@@ -22,7 +22,7 @@ Un negocio de la categoría Mayoristas vende por caja, saco, bulto, cubeta o pal
 | **Pasa la hora y no lo marcaste armado** (o no salió) | Te avisamos a la hora y en Hoy dice **VA TARDE**. **Proponer otra hora** te da horas ya calculadas, dos veces como mucho. El cliente puede cancelar a los 30 minutos; a las 24 horas se cancela solo. Vuelve todo su dinero y las cajas regresan a tu inventario. |
 | **Está armado y nadie lo recoge** | Se lo recordamos al cliente y te avisamos a ti: si ya se lo llevó, tócale **Lo recogió**. Puedes tocar **Guardarlo hasta…**, tres veces como mucho. Cumplida la hora se cierra solo o con **Nadie lo recogió** (dueño o pagos): **se le devuelve todo** y las cajas vuelven a tu inventario. |
 | **Un cliente que deja pedidos sin recoger** | Si dejó varios sin recoger en los últimos meses, te lo decimos en su próximo pedido, con cualquier mayorista que haya sido. Para aceptarlo tocas **Lo sé, aceptar**. También puedes decir **No puedo**. |
-| No contestas a tiempo | El pedido vence. |
+| No contestas a tiempo | El pedido vence. Tu plazo cuenta las horas con el local abierto: lo que llega de noche empieza a contar cuando abres. |
 | El teléfono del comprador | Lo ves con el pedido aceptado y hasta un día después de entregarlo. No sale en la factura. |
 | Ya se le devolvió dinero aparte (por la ayuda) | Al marcar lo que faltó te lo decimos, para no devolver dos veces las mismas cajas. Nunca vuelve más de lo que se cobró. |
 | Equipo mirando tu panel | Solo lectura, sin los datos del comprador. |
@@ -51,6 +51,7 @@ Wholesaler businesses sell by the case with quantity prices and a minimum order.
 3. Orders show under **Today › Wholesale**: **Accept**, **I have fewer** or **I can't**, then the packing and delivery steps.
 
 ### What happens in each case
+Your time to answer counts the hours your store is open: what arrives at night starts counting when you open. With no answer, the order expires.
 Accepting charges the card. «I have fewer» works once, before accepting: the service fee the customer pays To'Latino goes down with the cases (6 cases at $17 carry $4.99; with 2, $2.72) and your
 commission is calculated on what is left. If the time passes and it is not packed (or has not left), you get a notice and Today says **LATE**: offer another time (twice at most); the client
 can cancel from 30 minutes and it cancels by itself at 24 hours, with a full refund and the cases back in your stock. If it is packed and nobody picks it up, we remind the client and tell you (if they already took it, tap **Picked up**); you can hold

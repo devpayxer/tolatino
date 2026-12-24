@@ -50,7 +50,7 @@ const casos = [
   [G, S, 'not mayoreo_puede_salir(new.id)', 'false'],
   [G, S, 'before insert on drive_deliveries for each row execute function mayoreo_sin_reparto()', 'before insert on drive_deliveries for each row when (false) execute function mayoreo_sin_reparto()'],
   [G, M, 'where operation_id = $1::bigint and not $2::boolean', 'where operation_id = $1::bigint and $2::boolean is not null'],
-  [G, AP, 'if (!conDinero(a)) return SIN_DINERO;', ''],
+  [G, AP, 'if (!conDinero(a, "pay")) return SIN_DINERO;', ''],
   // Lo que se debe ahora, lo que ve el equipo, los topes y las cuentas congeladas.
   [G, M, 'cliente: equipo ? null : o.cliente', 'cliente: o.cliente'],
   [G, M, 'dir: !equipo && to?.street', 'dir: to?.street'],
@@ -63,7 +63,9 @@ const casos = [
   [G, L + 'encargos-admin.ts', 'case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end', 'o.total_cents'],
   [G, M, 'if (todo && o.status !== "done") return no(', 'if (false) return no('],
   [G, M, 'if (todo) monto = (await', 'if (false) monto = (await'],
-  [G, M, "and kind = 'market_order' and mayoreo and status = 'pending'", "and kind = 'market_order' and status = 'pending'"],
+  [G, M, 'const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta });', 'const tope = null;'],
+  [G, M, 'if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }', ''],
+  [G, M, "    const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);\n", "    const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);\n    await leerCajas(c, p.negocio, r.tz, userId, []);\n"],
   [G, L + 'mercado.ts', "where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'", "where user_id = $1 and kind = 'market_order' and status = 'pending'"],
   [G, L + 'comision-aviso.ts', 'least($7::int, mayoreo_comision_de(b.id, false)) end as despues', '$7::int end as despues'],
   // Mayorista confirmado.

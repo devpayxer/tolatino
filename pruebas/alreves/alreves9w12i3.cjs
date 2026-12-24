@@ -40,7 +40,7 @@ const casos = [
   ['direccionCompletaConAuditoria', MC, 'import { cambiarRepeticion,', 'export const sembrado = () => `${LUGAR("l.pickup_kind", "l.pickup_party_id", "true")}`;\nimport { cambiarRepeticion,', 'otro archivo arma un lugar con la dirección completa', true],
   ['direccionCompletaConAuditoria', RE, '            ${TRAMOS("false", "false", "true")} as tramos,', '            ${TRAMOS("false", "true", "true")} as tramos,', 'control: el código no es la dirección', false],
   // B3 · Del negocio llama quien lleva su panel.
-  ['llamadaNegocioConPanel', LL, "\n                             and (m.kind = 'owner' or m.panel_access && array['all', 'ord', 'dlv']::text[])) as neg", ') as neg', 'papelDe deja llamar a cualquier miembro activo', true],
+  ['llamadaNegocioConPanel', LL, "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg", "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv', 'msg', 'cat', 'page', 'evt', 'pay']) as neg", 'papelDe deja llamar a cualquier miembro activo', true],
   ['llamadaNegocioConPanel', MIG, "\n                                                   and (m.kind = 'owner' or m.panel_access && array['all', 'ord', 'dlv']::text[]))", ')', 'la base deja llamar a cualquier miembro activo', true],
   ['llamadaNegocioConPanel', MIG, "array['all', 'ord', 'dlv']::text[]))\n      when 'counterpart'", "array['all', 'ord', 'dlv', 'msg']::text[]))\n      when 'counterpart'", 'la base deja llamar con solo «Mensajes»', true],
   ['llamadaNegocioConPanel', RT, '  const a = (await accesoPanel(negocio, "ord")) ?? (await accesoPanel(negocio, "dlv"));', '  const a = await accesoPanel(negocio);', 'la ruta acepta a cualquier miembro', true],

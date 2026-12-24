@@ -161,7 +161,7 @@ const TERRAZA = '5705550366', SABOR = '5705550133', PADRE = '5705550422', ADM = 
 
     // ── 6 · Ocultar: el panel dice «OCULTO POR TO'LATINO», aviso con la apelación; el dueño apela y OTRA persona la levanta ──
     await ad.goto(B + `/admin/eventos/${EV}`);
-    await decidir(ad, 'Ocultar del módulo', null, 'Evento falso o engañoso', 'Ocultar');
+    await decidir(ad, 'Ocultar del módulo', 'Otra cosa: fotos, datos, repetido', 'Evento falso o engañoso', 'Ocultar');
     ok(await espera(() => sql(`select hidden_at is not null from events where id = ${EV}`) === 't'), 'oculto del módulo');
     ok(sql(`select listable from event_dates where event_id = ${EV}`) === 'f' && sql(`select status from events where id = ${EV}`) === 'live', 'deja de ser listable y conserva su estado');
     ok(sql(`select href from notifications where user_id = '${OWNER}' and tpl = 'evt_oculto' order by id desc limit 1`) === `/cuenta/moderacion?k=event&id=${EV}`, 'aviso al organizador con la ruta para apelar');
