@@ -24,7 +24,8 @@ const entra = async (u, via = 'codigo') => { const c = await db.connect(); try {
 
 (async () => {
   try {
-    const biz = (await q1(`select id from businesses where city_id = 'hzl' and status = 'active' and owner_user_id is not null order by id limit 1`)).id;
+    // Uno sin promotor: un negocio tiene un solo referido, y otra prueba pudo dejarle el suyo.
+    const biz = (await q1(`select b.id from businesses b where b.city_id = 'hzl' and b.status = 'active' and b.owner_user_id is not null and not exists (select 1 from business_referrals r where r.business_id = b.id) order by b.id limit 1`)).id;
     console.log('1 · Una devolución fallida');
     const A = await persona('Ada'), k = await cobro(A.id, biz); await devolucion(k.p, 'failed');
     await db.query(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $2)`, [A.id, biz]);
