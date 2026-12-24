@@ -11,8 +11,8 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const NF = 'packages/db/migrations/0611_consulta_no_es_perdida.sql', MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', MC = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql' /* la última evt_liq_calc */, LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
-// S-72: el libro, las fallidas y su trigger, por dueño que vendió (hoy la 1372, la 1247 y la 1333)
-const UF = require('../lib/ultima-fn.cjs').archivoUltimaFn, MT = UF('evt_tramo_calc'), MTF = UF('evt_tramo_fallidas'), MTT = UF('event_settlements_antes');
+// S-72: el libro, las fallidas y su trigger, por dueño que vendió (hoy la 1372 y la 1247)
+const UF = require('../lib/ultima-fn.cjs').archivoUltimaFn, MT = UF('evt_tramo_calc'), MTF = UF('evt_tramo_fallidas'), MTT = UF('event_settlements_fallidas');
 const CB = 'apps/web/lib/cobros.ts', BD = 'apps/web/lib/boletos-despues.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx', PL = 'apps/web/app/admin/Planes.tsx', IN = 'apps/web/app/admin/page.tsx';
 const M = 'martesMiraFallidas', O = 'devolverOtraVezUnaVez';
 const casos = [

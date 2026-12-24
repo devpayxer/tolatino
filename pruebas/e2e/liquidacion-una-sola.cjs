@@ -21,7 +21,7 @@ const persona = (nom) => ({ id: primero(sql(`insert into users (phone, first_nam
     let n = Number(String(Date.now()).slice(-7));
     const fecha = (dias, st = 'done') => crudo(async (k) => {
       const e = (await k(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at) values ($1, 'hzl', $2, 'noche', '{"es":"Dos dueños","en":"Two owners"}'::jsonb, current_date + $3::int, 1200, 1320, 'tickets', 'live', now()) returning id::text`, [`liq-${hex()}`, id, dias])).id;
-      return { e, f: (await k(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, status) values ($1::bigint, 'hzl', now() + make_interval(days => $2), now() + make_interval(days => $2, hours => 2), now() + make_interval(days => $2), current_date + $2::int, $3) returning id::text`, [e, dias, st])).id };
+      return { e, f: (await k(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, status) values ($1::bigint, 'hzl', ((now() at time zone 'America/New_York')::date + $2::int + time '20:00') at time zone 'America/New_York', ((now() at time zone 'America/New_York')::date + $2::int + time '22:00') at time zone 'America/New_York', ((now() at time zone 'America/New_York')::date + $2::int + time '19:00') at time zone 'America/New_York', (now() at time zone 'America/New_York')::date + $2::int, $3) returning id::text`, [e, dias, st])).id };
     });
     // Una orden de un boleto de $33 con $3 de comisión adentro: al organizador le tocan $30. `vivo`: el boleto sigue valiendo.
     const vende = (x, antes, vivo = 'void') => crudo(async (k) => {
