@@ -127,7 +127,9 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     const f = await PEDIR.fechasEncargo(B, [{ item: PASTEL, q: 1 }], { userId: U }), dia = { fecha: f.dias[2].fecha, hora: '12:00' };
     n = await pide({ enc: dia }); await era(n, 31); await barre(); t = await T.tardeDelCliente(U, n);
     ok((await avisos(n, 'biz_tarde')).length === 1 && (await avisos(n, 'ord_tardando')).length === 1 && t.puede, 'a los 30 min el cliente lo sabe y puede cancelar', t);
-    p = await T.tardeDelPanel(B, n); ok(p.propone.some((o) => o.min === 1440 && /^el /.test(o.hora.es)), 'puede proponer mañana a la misma hora', p.propone);
+    p = await T.tardeDelPanel(B, n); // De madrugada, «mañana a la misma hora» que ayer a las 11:31 PM es hoy: se compara el instante, no la palabra.
+    const mm = await q1(`select extract(epoch from (o.scheduled_at + interval '1 day') - now())::int as s from operations o where o.number = $1`, [n]), hoyLocal = (await q1(`select ((now() + make_interval(secs => $1::int)) at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date as v`, [mm.s])).v;
+    ok(p.propone.some((o) => o.min === 1440 && /^el /.test(o.hora.es) === !hoyLocal), 'puede proponer mañana a la misma hora', p.propone);
     const antes = await pide({ enc: dia }); await era(antes, -120); p = await T.tardeDelPanel(B, antes); ok(p.propone.length && p.propone.every((o) => o.min >= 120) && !(await T.proponerHora(B, antes, DU, 60)).ok, 'antes de su hora solo se ofrecen horas después de la prometida', p.propone);
     await era(n, 61); await barre(); ok(!(await alerta(n)), 'al equipo no a la hora'); await era(n, 181); await barre(); ok(!!(await alerta(n)) && (await est(n)).status === 'confirmed', 'sí a las 3 horas, y sigue vivo');
     await era(n, 24 * 60 + 1); await avisado(n, 24 * 60); await barre(); x = await est(n); ok(x.status === 'cancelled' && x.por === 'system' && x.ref === x.cobro && x.devs === 1, 'a las 24 h se cancela solo y vuelve todo', x);
@@ -170,7 +172,7 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     ok(car.filter((r) => r.ok).length === 1 && ['done', 'cancelled'].includes(x.status), 'entregado y «nadie lo recogió» a la vez: gana uno', [car, x.status]);
 
     // Un encargo: el mismo día y al siguiente; se guarda hasta el cierre del día siguiente.
-    n = await pide({ enc: dia }); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 61); await barre(); await recordado(n, 50); await barre(); ok((await rec()) === 1, 'un encargo: el mismo día, un recordatorio');
+    n = await pide({ enc: dia }); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 61); await barre(); const minHoy = (await q1(`select floor(extract(epoch from (now() at time zone '${TZ}') - date_trunc('day', now() at time zone '${TZ}')) / 60)::int as m`)).m; await recordado(n, Math.min(50, Math.max(0, minHoy - 1))) /* recordado hoy, también de madrugada */; await barre(); ok((await rec()) === 1, 'un encargo: el mismo día, un recordatorio');
     ok((await q1(`select hold_until > now() + interval '40 hours' as v from operation_delays where operation_id = $1::bigint`, [(await est(n)).id])).v, 'y se guarda hasta el día siguiente'); await recordado(n, 24 * 60); await barre(); await barre(); ok((await rec()) === 2 && (await est(n)).status === 'confirmed', 'al día siguiente, otro');
     // El cierre del local: de 11 a 9 con descanso de 3 a 5, domingo cerrado (2 ene 2027 es sábado).
     await q(`update business_hours set ranges = '[["11:00","15:00"],["17:00","21:00"]]', open = weekday <> 0 where business_id = $1`, [B2]);
