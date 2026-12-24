@@ -73,6 +73,8 @@ const NEG = 'sabor-dominicano';
     await caso('«No llegó» con depósito: solo el depósito, nunca el total', 1000, 1, async () => { await pago(await op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', status_detail: 'noshow' }), 1000, { kind: 'deposit' }); });
     await caso('«No llegó» con el depósito devuelto a medias: lo que queda', 600, 1, async () => { await pago(await op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', status_detail: 'noshow' }), 1000, { kind: 'deposit', status: 'partially_refunded', refunded_cents: 400 }); });
     await caso('«No llegó» sin depósito: no es una venta', 0, 0, () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', status_detail: 'noshow' }));
+    await caso('Profesionales: la consulta se dio y no contrató: la consulta sí cuenta', 7500, 1, () => op({ kind: 'appointment', total_cents: 7500, pay_mode: 'local', status_detail: 'nohire', details: JSON.stringify({ rubro: 'pro' }) }));
+    await caso('un total que nadie aceptó (mudanza, fiesta): no', 0, 0, () => op({ kind: 'appointment', total_cents: 7500, pay_mode: 'local', status_detail: 'nohire' }));
     const gente = async (kind) => (await q(`insert into business_members (business_id, kind, display_name, status) values ($1, $2, 'Prueba', 'active') returning id`, [NEG, kind]))[0].id;
     await caso('la cita con alguien del equipo es del local', 4500, 1, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('staff') }));
     await caso('la de una silla rentada, no', 0, 0, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('renter') }));

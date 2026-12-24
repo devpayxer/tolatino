@@ -70,10 +70,11 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
        from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 and ${SIN_ABOGADO("s.id")} order by s.sort, s.id`, [cat]);
   const T = await plantillasCat(cat, null, c);
-  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
+  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.mod === "svc" ? {} : { v: ventaTpl(t) }), ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }
 
-const claveTpl = (t: TplCat) => claveSug(t.name.es, t.mod, t.k, !!t.permiso);
+const ventaTpl = (t: TplCat) => (t.mod === "svc" ? "" : `${t.unit ?? ""},${t.sk ?? ""},${t.reglas.tienda ? 1 : 0}`);
+const claveTpl = (t: TplCat) => claveSug(t.name.es, t.mod, t.k, !!t.permiso, ventaTpl(t));
 /* Los ids que se crean, sin repetir el mismo servicio de dos subcategorías (BEL-22): SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
    (TOPE_ALTA) lo pone quien crea las filas, contando solo las que su motor admite. */
 export function pedidasDe(T: readonly TplCat[], subs: readonly string[], tpls: unknown): string[] {

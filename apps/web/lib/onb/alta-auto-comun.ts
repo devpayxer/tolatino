@@ -6,7 +6,7 @@
    (garantía del taller visible): el dueño marca lo que hace y pone su precio después, en su panel; nada sale a la venta sin precio. */
 export type SubAlta = { id: string; es: string; en: string; familia: string; biz: string[]; ubic: "req" | "opt" | "no" | null };
 /* CA-5 · mod: servicio, plato o producto (u: su unidad); cat: la categoría de estos datos (el alta común sirve a toda categoría con catalog_on). */
-export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null; permiso?: [string, string] /* CA-7a · el permiso que pide */ };
+export type SugAlta = { id: string; sub: string; n: [string, string]; k: string; dur: number | null; mod?: "svc" | "menu" | "shop"; u?: string | null; v?: string /* cómo se vende (ventaTpl) */; permiso?: [string, string] /* CA-7a · el permiso que pide */ };
 export type AutoAlta = { cat?: string; subs: SubAlta[]; tpl: SugAlta[] };
 
 /* Tope de servicios que crea el alta (cambio 22: hay hasta 14 plantillas por subcategoría y 5 subcategorías) y cuántos salen marcados por especialidad. */
@@ -31,13 +31,13 @@ export function subsElegidas(a: AutoAlta | null, nombres: readonly string[]): Su
   return out;
 }
 /* 24 dic (BEL-22) · El mismo servicio en dos especialidades («Tinte completo» en Salón y en Colorista) es UNO: sale en la primera que eligió y se crea una vez.
-   Es el mismo si coinciden el nombre, el módulo, si es extra y si pide permiso (el que lo pide nunca se cambia por el que no). La pantalla y el servidor usan esta clave. */
-export const claveSug = (nombre: string, mod: string | null | undefined, k: string | null | undefined, permiso: boolean) => `${nn(nombre)}|${mod ?? "svc"}|${k === "extra" ? 1 : 0}|${permiso ? 1 : 0}`;
+   Es el mismo si coinciden el nombre, el módulo, cómo se vende (unidad, tipo de producto, solo en tienda), si es extra y si pide permiso (el que lo pide nunca se cambia por el que no). La pantalla y el servidor usan esta clave. */
+export const claveSug = (nombre: string, mod: string | null | undefined, k: string | null | undefined, permiso: boolean, venta = "") => `${nn(nombre)}|${mod ?? "svc"}|${venta}|${k === "extra" ? 1 : 0}|${permiso ? 1 : 0}`;
 export function sinRepetir<T>(l: readonly T[], clave: (t: T) => string): T[] {
   const v = new Set<string>();
   return l.filter((t) => { const k = clave(t); return v.has(k) ? false : (v.add(k), true); });
 }
-const claveAlta = (t: SugAlta) => claveSug(t.n[0], t.mod, t.k, !!t.permiso);
+const claveAlta = (t: SugAlta) => claveSug(t.n[0], t.mod, t.k, !!t.permiso, t.v);
 /* Los sugeridos de esas subcategorías (en su orden, sin repetir) y los marcados: los que eligió o, si no tocó la lista, los primeros POR_SUB de cada una. */
 export function sugeridosDe(a: AutoAlta | null, nombres: readonly string[]): SugAlta[] {
   const s = subsElegidas(a, nombres);

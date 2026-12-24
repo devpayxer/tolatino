@@ -110,6 +110,10 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     const cm = await cita(); await pago(cm, 'partially_refunded');
     await q(`update payments set amount_cents = 1000, refunded_cents = 600, fee_cents = 80, service_cents = 0 where operation_id = $1::bigint`, [cm.id]);
     ok((await fila1(cm.num)).comision === 32, `devueltos $6 de $10: la comisión de $0.80 baja a $0.32 (${(await fila1(cm.num)).comision})`);
+    await q(`set session_replication_role = replica`); // aquí se mira la cuenta, no la regla de cuándo se puede
+    await q(`insert into refunds (payment_id, amount_cents, initiated_by, status, idem_key, keep_transfer) select id, 600, 'admin', 'done', 'cm-' || id, true from payments where operation_id = $1::bigint`, [cm.id]);
+    await q(`set session_replication_role = origin`);
+    ok((await fila1(cm.num)).comision === 80, 'si lo devolvió To’Latino de su bolsillo, la comisión no baja');
     console.log('ADMIN CITAS Y CIERRE OK');
   } finally { await C.query('rollback').catch(() => undefined); await C.end(); }
 })().catch((e) => { console.error(e.message); process.exit(1); });

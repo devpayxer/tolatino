@@ -7,6 +7,9 @@ import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import type { ArticuloRenta } from "@/lib/rentas";
 import type { ArticuloVenta } from "@/lib/apartados";
 import { TiendaTab } from "./Tienda";
+import { FREE_CORTA } from "@/lib/panel-reglas";
+import { TOPE_CARROS_FREE } from "@/lib/autos-comun";
+import { TOPE_PROP_FREE } from "@/lib/inmuebles-comun";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -84,9 +87,9 @@ export function Ficha({ puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, f
   // Reseñas: en el Resumen siempre; en Pro, además su pestaña (siempre visible, como el Resumen).
   const rs = useResenas(resenas, f.id, sesion, es);
   // BEL-8 · Lo que vende, en el Resumen: Pro enseña 4 y «Ver todos» abre su pestaña. Free no tiene pestañas: enseña los primeros que dice el control
-  // (Super Admin › Catálogo · free_items, lo mismo que promete el alta) y «Ver todos» abre el resto ahí mismo. Nada publicado queda sin poder verse.
-  const [todos, setTodos] = useState(false), tope = f.pro ? 4 : todos ? Infinity : f.itemsFree;
-  const verTodos = (v: { total: number }) => (f.pro ? () => setTab("svc") : v.total > tope ? () => setTodos(true) : undefined);
+  // (Super Admin › Catálogo · free_items, lo mismo que promete el alta) y «Ver todos» abre el resto ahí mismo. Carros y propiedades: 5 y sin «Ver todos», como dice su panel.
+  const [todos, setTodos] = useState(false), tope = f.pro ? 4 : f.cat === "NEG-DEALER" ? TOPE_CARROS_FREE : f.cat === "NEG-INMUEBLE" ? TOPE_PROP_FREE : todos ? Infinity : f.itemsFree;
+  const verTodos = (v: { total: number }) => (f.pro ? () => setTab("svc") : v.total > tope && !FREE_CORTA(f.cat) ? () => setTodos(true) : undefined);
   // Servicios y citas (Belleza): pestaña en Pro, lista en el Resumen, columna en escritorio, la hoja y la barra.
   const sv = useSvc(svc, es, silla?.miembro ?? null, tope);
   // Servicios de Auto y Hogar (Fase 4 · 4b): la misma pestaña, la hoja con Tu vehículo o Tu casa.

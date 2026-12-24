@@ -21,6 +21,8 @@ let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; c
     const def = S.pedidasDe(T, subs.map((s) => s.id), undefined), nombres = def.map((i) => T.find((t) => t.id === i).name.es);
     ok(new Set(nombres).size === nombres.length && JSON.stringify([...def].sort()) === JSON.stringify([...C.marcadas(auto, nom, undefined)].sort()), `sin tocar la lista, pantalla y servidor marcan lo mismo, sin repetir (${def.length})`);
     ok(C.claveSug('Láser', 'svc', 'fijo', true) !== C.claveSug('Láser', 'svc', 'fijo', false), 'el que pide permiso no se confunde con el que no');
+    const M = await S.plantillasCat('NEG-TIENDA', ['NEG-TIENDA-12', 'NEG-TIENDA-13', 'NEG-TIENDA-17'], db), dos = M.filter((t) => t.name.es === 'Cobija');
+    ok(dos.length === 2 && S.pedidasDe(M, [], dos.map((t) => t.id)).length === 2, 'dos productos con el mismo nombre que se venden distinto («Cobija») siguen siendo dos');
     console.log(`\n${n} comprobaciones en verde`);
   } finally { await db.end(); }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

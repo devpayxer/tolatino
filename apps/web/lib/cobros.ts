@@ -1512,7 +1512,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
               coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
          from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
     qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
-      `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
+      `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, (p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int as comision, (p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
@@ -1571,15 +1571,17 @@ export async function misTarjetas(userId: string, modo: ModoPago = pasarela.modo
    que no se devolvió. La comisión no se resta: es un gasto del negocio y Cobros la enseña aparte. Nunca baja de $0.
    24 dic (Belleza) · Lo que se cerró sin darse (no llegó, no lo contrató: SIN_VENTA) no es una venta: cuenta solo lo que se cobró en la app y el negocio se queda. Y la cita
    de una silla rentada no es venta del local: la cobra quien la renta (lib/citas-negocio.ts, la misma regla). */
-const SIN_VENTA = "('noshow', 'nollegaron', 'noid', 'nohire')";
+const SIN_VENTA = "(o.status_detail in ('noshow', 'nollegaron', 'noid') or o.status_detail = 'nohire' and o.details->>'rubro' is distinct from 'pro')"; // Profesionales: «no contrató» llega después de la consulta, y la consulta sí se dio
+/* Lo devuelto de un pago que sí bajó la comisión: lo que To'Latino devolvió de su bolsillo (keep_transfer) no la toca. Una regla para Cobros y Transacciones. */
+export const DEV_NEGOCIO = (p: string) => `(${p}.refunded_cents - least(${p}.refunded_cents, coalesce((select sum(kt.amount_cents) from refunds kt where kt.payment_id = ${p}.id and kt.keep_transfer and kt.status = 'done'), 0)))`;
 export const VENDIDO_SQL = `
   select coalesce(sum(greatest(0, x.total - x.dev - case when x.pagado > 0 then round(x.cargos::numeric * greatest(0, x.pagado - x.dev) / x.pagado) else x.cargos end)), 0)::int as cents, count(*)::int as n
-    from (select case when o.status_detail in ${SIN_VENTA} then p.pagado else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
+    from (select case when ${SIN_VENTA} then p.pagado else greatest(o.total_cents, p.pagado) end as total, o.service_fee_cents + o.small_order_fee_cents as cargos, p.pagado, p.dev
             from operations o join cities c on c.id = o.city_id
             cross join lateral (select coalesce(sum(y.amount_cents), 0)::int as pagado,
                                        coalesce(sum(y.refunded_cents - least(y.refunded_cents, coalesce((select sum(k.amount_cents) from refunds k where k.payment_id = y.id and k.keep_transfer and k.status = 'done'), 0))), 0)::int as dev
                                   from payments y where y.operation_id = o.id and y.status in ('captured', 'partially_refunded', 'refunded')) p
-           where o.business_id = $1 and o.status = 'done' and o.kind not in ('plan', 'quote', 'tickets') and (o.status_detail is null or o.status_detail not in ${SIN_VENTA} or p.pagado > 0)
+           where o.business_id = $1 and o.status = 'done' and o.kind not in ('plan', 'quote', 'tickets') and (${SIN_VENTA} is not true or p.pagado > 0)
              and not (o.kind = 'appointment' and coalesce(o.details->>'cuenta', (select 'silla' from business_members m where m.id = o.member_id and m.kind = 'renter'), '') = 'silla')
              and o.done_at > now() - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date) x`;
 export async function vendidoHoy(negocio: string): Promise<{ cents: number; n: number }> {

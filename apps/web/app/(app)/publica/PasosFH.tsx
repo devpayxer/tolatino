@@ -2,6 +2,7 @@
 /* Publica tu negocio v2 · paso 5 (ONB-NEG-F1 · tu foto y tu página) y «publicada» (ONB-NEG-H1). Tal cual el diseño.
    Las fotos son reales: se toman o se eligen del teléfono, se reducen aquí y el servidor las limpia y las guarda
    (/api/medios). «Elegir de tus fotos» abre las fotos del teléfono (el prototipo mostraba un carrete de ejemplo). */
+import { FREE_CORTA } from "@/lib/panel-reglas";
 import { SigueAuto } from "./PasosAuto";
 import type { Sigue } from "@/lib/onb/alta-auto-comun";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
@@ -37,7 +38,7 @@ function proRows(d: Borrador, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), c = d.cat ? X.CFG[d.cat] : null;
   const iw = d.cat === "NEG-NOCHE" ? E2("opciones", "options") : d.cat === "NEG-FIESTA" ? E2("paquetes y artículos", "packages and items") : c && c.items ? E2(c.items[0], c.items[1]) : E2("servicios", "services"), n = items(d).length, ph = [d.cover].concat(d.gallery || []).filter(Boolean).length;
   const LIM = limites(), FI = LIM.items, FP = LIM.fotos, dv = derive(d), o = own(d), k = d.cat ? X.cat(d.cat) : null, out: { icon: string; t: string; f: string }[] = [];
-  out.push(n > FI ? { icon: "grid", t: E2(`Tus ${n} ${iw} en tu página`, `Your ${n} ${iw} on your page`), f: E2(`FREE MUESTRA ${FI}`, `FREE SHOWS ${FI}`) } : { icon: "grid", t: E2(`Tus ${iw}, con su propia pestaña`, `Your ${iw}, with their own tab`), f: E2("FREE: UNA SOLA PÁGINA", "FREE: ONE PAGE") });
+  out.push(n > FI ? { icon: "grid", t: E2(`Tus ${n} ${iw} en tu página`, `Your ${n} ${iw} on your page`), f: FREE_CORTA(d.cat) ? E2(`FREE MUESTRA ${FI}`, `FREE SHOWS ${FI}`) : E2(`FREE MUESTRA ${FI} · EL RESTO EN «VER TODOS»`, `FREE SHOWS ${FI} · THE REST IN “SEE ALL”`) } : { icon: "grid", t: E2(`Tus ${iw}, con su propia pestaña`, `Your ${iw}, with their own tab`), f: E2("FREE: UNA SOLA PÁGINA", "FREE: ONE PAGE") });
   out.push({ icon: "image", t: ph > FP ? E2(`Tus ${ph} fotos`, `Your ${ph} photos`) : E2("Todas las fotos que subas", "Every photo you upload"), f: E2(`FREE MUESTRA ${FP}`, `FREE SHOWS ${FP}`) });
   if (d.cat === "NEG-BELL" && o.team && o.team !== "solo" && opOf(d) !== "rento") out.push({ icon: "users", t: E2("Tu equipo, cada persona con su horario", "Your team, each person with their hours"), f: E2("FREE: SIN TU EQUIPO", "FREE: NO TEAM") });
   out.push({ icon: "users", t: E2("Tú en tu página: tu foto y tus palabras", "You on your page: your photo and your words"), f: E2("FREE: NO SALE", "FREE: HIDDEN") });
