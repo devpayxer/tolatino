@@ -2,6 +2,7 @@
 /* Citas en el panel (Panel v2 · reqRow/detBlocks k='cita'): fila con Confirmar / Otra hora / No puedo; el detalle con lo
    que pidió (servicio, opciones, extras, para quién, nota y fotos), el depósito, el historial y lo que sigue (Llegó · en
    atención / No llegó / Terminada · cobrar; aceptar el cambio que pide el cliente); Clientes › Citas con filtros. */
+import { direccionDe } from "@/app/_buscar/ir";
 import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -458,12 +459,12 @@ export function clientesCitas(c: Ctx): (Bloque | null)[] {
   const { E2 } = c, L = c.citas?.lista, f = c.citas?.f ?? "all", q = c.ui.cliQ ?? c.citas?.q ?? "";
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Clientes", "Clients"), s: E2("Todas las citas que te piden, en un solo lugar. Cada una abre su detalle.", "Every booking request, in one place. Each opens its detail.") }];
-  const ir = (p: Record<string, string | null>) => {
+  const ir = async (p: Record<string, string | null>) => {
     const s = new URLSearchParams(), v = { f, q: q.trim(), ...p };
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
-    c.nav(`/panel/${c.d.id}/clientes${s.toString() ? `?${s}` : ""}`);
+    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", () => c.toast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) c.nav(h);
   };
   if (!L || (!L.filas.length && !q && f === "all")) {
     out.push({ type: "empty", icon: "calendar", t: E2("Aún no hay citas", "No bookings yet"), s: E2("Cuando alguien pida una cita desde tu página, aparece aquí.", "When someone books from your page, it shows up here.") });

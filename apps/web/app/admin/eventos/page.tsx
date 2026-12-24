@@ -1,3 +1,4 @@
+import { conBusqueda } from "@/lib/busqueda";
 import { requerir } from "@/lib/admin";
 import { leerFiltrosEvt, listaEventosAdmin, organizadoresAdmin } from "@/lib/evt-revision";
 import { buscarBoletosAdmin, kpiBoletosAdmin } from "@/lib/boletos-admin";
@@ -8,7 +9,7 @@ import { EventosAdmin } from "../EventosAdmin";
    (código, orden, teléfono, nombre o el texto del QR) y BOLETOS EMITIDOS · BRUTO BOLETOS. */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("evt", "ver");
-  const f = leerFiltrosEvt(await searchParams);
+  const f = leerFiltrosEvt(conBusqueda("/admin/eventos", await searchParams, s.id));
   // 6j · La alerta viva «evento con sobreventa» y la comisión vigente de boletos (fee_rules «bol», la edita Planes).
   const { sobreventa } = await import("@/lib/evt-admin");
   const [r, orgs, bol, kb, sv, fee] = await Promise.all([listaEventosAdmin(s, f.tab === "bol" ? { ...f, q: "" } : f), organizadoresAdmin(s, f.tab === "org" ? f.q : ""), f.tab === "bol" ? buscarBoletosAdmin(s, f.q) : Promise.resolve(null), kpiBoletosAdmin(s), sobreventa(s),

@@ -8,6 +8,7 @@
    Reseñas · Auto-moderación · Cuenta oficial), filtros (ciudad, tipo, estado, reporte, votos, autor, rango, invitados), cursor, el hilo
    con el comentario marcado, «Ocultar los N reportados» con progreso y fallos parciales (la cuenta oficial nunca en lote) y mover de
    ciudad. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -55,7 +56,7 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
   const EN = E2("", "x") === "x", TIPO = TIPO_T(E2), PB = PUB(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [lote, setLote] = useState<Lote>(null);
   useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("c" in p)) u.delete("c"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("c" in p)) u.delete("c"); const h = await direccionDe(path, u, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const accion = (x: FilaCont, ocultar: boolean): Promise<ResAdm> => {
     const m = (motivo: string) => conRedAdm(() => x.k === "ccm" ? cmComOcultar(x.id, ocultar, motivo) : x.k === "pub" ? pubOcultar(x.id, ocultar, motivo) : x.k === "rev" ? resenaOcultar(x.biz, x.id, ocultar, motivo) : x.k === "nov" ? novedadOcultar(x.biz, x.id, ocultar, motivo) : x.k === "cm" ? comentarioOcultar(x.biz, x.id, ocultar, motivo) : vacanteOcultar(x.biz, x.id, ocultar, motivo), EN);

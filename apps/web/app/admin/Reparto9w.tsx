@@ -3,6 +3,7 @@
    recoger, las llamadas y los cobros con «Devolver»), Pagos y Costos de los repartidores, Papeles por revisar (Colas) y Antecedentes (Confianza). Todo
    compuesto con los bloques del sistema (PanelBloques, ConfirmarMotivo), como Repartidores y Tarifas: ninguna pieza nueva (lo que faltó, en el informe).
    El servidor decide: la pantalla solo enseña lo que él devuelve y cada acción pide su motivo; ningún teléfono, dirección ni archivo se muestra. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -106,7 +107,7 @@ export function EnviosLista({ filas, mas, q, antes, ciu = {}, f: fl = { estado: 
   const [txt, setTxt] = useState(q), [neg, setNeg] = useState(fl.negocio);
   useEffect(() => setTxt(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   // 9w-12q2 · Los filtros viajan por la URL (estado, servicio, ciudad, negocio) junto con la búsqueda por número; cambiar uno vuelve al principio (sin cursor).
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, estado: fl.estado || null, servicio: fl.servicio || null, ciudad: fl.ciudad || null, negocio: fl.negocio || null, repartidor: fl.repartidor || null, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/envios?${u}` : "/admin/transacciones/envios"); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, estado: fl.estado || null, servicio: fl.servicio || null, ciudad: fl.ciudad || null, negocio: fl.negocio || null, repartidor: fl.repartidor || null, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); const h = await direccionDe("/admin/transacciones/envios", u); if (h) router.push(h); };
   const en = E2("", "x") === "x";
   const B: Bloque[] = [
     { type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Envíos y Mandao", "Deliveries and Errands"), s: E2("Cada envío con sus tramos: la búsqueda del repartidor, las llamadas, los cobros y lo que se puede corregir.", "Every delivery with its legs: the driver search, the calls, the charges and what can be fixed."), onBack: () => router.push("/admin/transacciones"), h1: desk ? 26 : 22 },

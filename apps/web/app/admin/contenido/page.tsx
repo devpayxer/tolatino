@@ -1,3 +1,4 @@
+import { conBusqueda } from "@/lib/busqueda";
 import { requerir } from "@/lib/admin";
 import { hoyAdmin, leerFiltrosCont, listaContenido, POR_PAGINA_CONT } from "@/lib/admin-contenido";
 import { cuentaOficial, puedeOficial } from "@/lib/oficial";
@@ -9,7 +10,7 @@ import { fuentesAdmin } from "@/lib/anfitriones-fuentes";
 /* ADM-CONT · Contenido: lo que escriben vecinos y negocios en tus ciudades, 7 pestañas, filtros en la URL y cursor (5i). */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("cont", "ver");
-  const sp = await searchParams;
+  const sp = conBusqueda("/admin/contenido", await searchParams, s.id);
   const f = leerFiltrosCont(sp);
   // 5d · Contenido › Auto-moderación: reglas, listas, límites y el modelo de fotos (lib/admin-confianza.ts).
   const auto = sp.tab === "auto" ? await autoModeracion() : null;

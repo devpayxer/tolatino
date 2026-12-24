@@ -1,3 +1,4 @@
+import { conBusqueda } from "@/lib/busqueda";
 import { requerir } from "@/lib/admin";
 import { leerFiltros, listaNegocios, POR_PAGINA } from "@/lib/admin-negocios";
 import { Negocios } from "../Negocios";
@@ -13,7 +14,7 @@ const CATS_EN: Record<string, string> = { "NEG-FOOD": "Food", "NEG-BELL": "Beaut
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("neg", "ver");
-  const sp = await searchParams;
+  const sp = conBusqueda("/admin/negocios", await searchParams, s.id);
   const f = leerFiltros(sp);
   // 9n-8 · Vistas del prototipo (secNeg): Lista · Posibles duplicados · Reclamos. Cada vista lee solo lo suyo.
   const vista = sp.vista === "dup" || sp.vista === "rec" || sp.vista === "cx" || sp.vista === "px" ? sp.vista : "lista";
