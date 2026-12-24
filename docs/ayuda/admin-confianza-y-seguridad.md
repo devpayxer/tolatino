@@ -31,6 +31,8 @@ un Admin. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   vota, reporta), bloquear publicación 30 días (no publica; sí comenta), suspender 14 días y banear (no entra; banear, solo Admin).
 - **Fraude y bloqueos:** redes de votos y de seguidores desde un mismo dispositivo, reseñas en ráfaga (30 días), dispositivos con 3 cuentas o
   más (90 días) y cuántos dispositivos están bloqueados (se bloquean en Usuarios › 360°).
+- **Aviso «Seguridad: muchos códigos equivocados»** (a los Admins, una vez al día por teléfono): alguien falló 100 códigos en un día con un mismo
+  número. Los aparatos nuevos ya quedaron frenados y la persona sigue entrando en los suyos. El aviso trae solo los últimos 4 números y abre su 360°.
 - **Privacidad:** solo lectura.
 - **Contenido › Auto-moderación:** las reglas con su interruptor y su texto: Teléfonos (siempre activa: la impone la base), Direcciones de
   personas, Enlaces y ventas repetidas (3 en 24 h), Lenguaje discriminatorio (listas), Reseñas en ráfaga (5 en 10 min), Fotos (modelo
@@ -122,6 +124,8 @@ ahora tampoco decides lo tuyo.
   Admin can ban).
 - **Fraud and blocks:** vote and follower rings from one device, review bursts (30 days), devices with 3 or more accounts (90 days) and how
   many devices are blocked (they are blocked in Users › 360°).
+- **Notice «Security: many wrong codes»** (to Admins, once a day per phone): someone got 100 codes wrong in a day with the same number. New
+  devices are already blocked and the person still signs in on their own. The notice shows only the last 4 digits and opens their 360°.
 - **Privacy:** read-only.
 - **Content › Auto-moderation:** the rules with their switch and their text: Phones (always on: the database enforces it), Addresses of
   people, Repeated links and sales (3 in 24 hours), Discriminatory language (lists), Review bursts (5 in 10 minutes), Photos (our own model;

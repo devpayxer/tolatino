@@ -12,7 +12,7 @@ import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
 import { AUTO_MAX_FABRICA } from "./aceptar-solo";
-import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
+import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
@@ -123,7 +123,7 @@ function sub(x: FilaDb, st: Est): Bi {
 }
 const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, o.total_cents, o.status, o.stage,
   to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, greatest(0, floor(extract(epoch from now() - o.sent_at) / 60))::int as mins,
-  to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
+  to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
   to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, to_char(o.done_at at time zone c.timezone, 'HH24:MI') as hecho,
   ((now() at time zone c.timezone)::date - (o.done_at at time zone c.timezone)::date)::int as dias_hecho,
   to_char(o.cancelled_at at time zone c.timezone, 'HH24:MI') as cancelado, o.cancelled_by, (o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}) as no_entrega, case when o.status = 'cancelled' then o.cancel_reason end as cxr,

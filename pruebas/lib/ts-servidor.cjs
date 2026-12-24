@@ -84,6 +84,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.
     if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
+    // 24 dic · Los plazos y las horas de un pedido que va tarde (lib/pedido-tarde-comun.ts): solo textos y SQL, la real. Lo que la prueba pasó en stubs manda.
+    if (/(^|\/)pedido-tarde-comun$/.test(m)) return cargar('apps/web/lib/pedido-tarde-comun.ts', { './encargos-comun': cargar('apps/web/lib/encargos-comun.ts', stubs), './entrega-tarde-comun': cargar('apps/web/lib/entrega-tarde-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts', stubs), ...stubs }), ...stubs });
     // 24 dic (ADM-50) · La llave de cada intento con tarjeta (lib/pagos/intento-tarjeta.ts): se carga la real, con la base que la prueba ya pasó.
     if (/(^|\/)intento-tarjeta$/.test(m)) return cargar('apps/web/lib/pagos/intento-tarjeta.ts', { '../db': stubs['../db'] });
     // 23 dic (IV) · «¿Este negocio cobra con tarjeta ahora?» (lib/cuenta-activa.ts): se carga la real, con la base y la pasarela que la prueba ya pasó en stubs.
@@ -100,6 +102,10 @@ function cargar(rel, stubs = {}) {
     // 10 dic (E5) · Quién pide en la base (lib/acceso-db.ts): su doble (pruebas/lib/acceso-doble.cjs), con la base de mentira que la prueba pasó como './db' o
     // '../db'. Exige la forma de quién pide como el servidor; lo que RLS deja ver lo prueba pruebas/alreves/alrevesRls.cjs contra la base.
     if (/(^|\/)acceso-db$/.test(m)) return require('./acceso-doble.cjs')(stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? null);
+    // 24 dic (1144) · La cuenta de cobro por dueño (lib/cuenta-cobro-dueno.ts): la real, con la base que la prueba pasó.
+    if (/(^|\/)cuenta-cobro-dueno$/.test(m)) return cargar('apps/web/lib/cuenta-cobro-dueno.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('cuenta-cobro-dueno sin ./db'); } } });
+    // 24 dic (IX) · Lo escrito a mano (lib/escrito-a-mano.ts y sus textos): los reales, sin stub; usan la conexión que les pasan. Y los textos de los códigos (S-94), que no importan nada.
+    { const x = /(?:^|\/)(escrito-a-mano|escrito-comun|codigos-textos)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
     // 22 dic (CA-3) · Cómo se elige el tipo de un negocio (lib/tipo-negocio-comun.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)tipo-negocio-comun$/.test(m)) return cargar('apps/web/lib/tipo-negocio-comun.ts');
     // 22 dic (contrato de formas de cobro) · lib/cobro/<categoría>.ts son datos puros (solo un tipo): se cargan los reales, sin stub. Un doble dejaría a la prueba
@@ -108,14 +114,26 @@ function cargar(rel, stubs = {}) {
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
     // almacén real). Un doble diría que nada está retenido.
-    if (/(^|\/)cifrado$/.test(m) && rel === 'apps/web/lib/retencion-legal.ts') return cargar('apps/web/lib/cifrado.ts');
+    if (/(^|\/)cifrado$/.test(m) && (rel === 'apps/web/lib/retencion-legal.ts' || rel === 'apps/web/lib/datos/purgar.ts')) return cargar('apps/web/lib/cifrado.ts');
     if (/(^|\/)retencion-legal$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
       return cargar('apps/web/lib/retencion-legal.ts', { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'), ...(de('fotos-privadas') ? { './fotos-privadas': de('fotos-privadas') } : {}), ...(de('acceso-db') ? { './acceso-db': de('acceso-db') } : {}) }); }
+    // Seguridad · S-84 · Si una foto se ve (lib/foto-se-ve.ts): trozos de SQL puros, los reales.
+    if (/(^|\/)foto-se-ve$/.test(m)) return cargar('apps/web/lib/foto-se-ve.ts');
+    // Seguridad · S-84 · Mover una foto que nada visible usa (lib/archivo-publico.ts): la real, con la base y el almacén que la prueba pasó en stubs.
+    if (/(^|\/)archivo-publico$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      const b = { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts') };
+      b['./fotos-variantes'] = de('fotos-variantes') ?? cargar('apps/web/lib/fotos-variantes.ts', b);
+      b['./fotos-privadas'] = de('fotos-privadas') ?? cargar('apps/web/lib/fotos-privadas.ts', { ...b });
+      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { ...b });
+      if (de('borde')) b['./borde'] = de('borde'); if (de('acceso-db')) b['./acceso-db'] = de('acceso-db');
+      return cargar('apps/web/lib/archivo-publico.ts', b); }
+    // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
+    if (/(^|\/)negocio-cambios$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
     // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
     // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
     if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
       const falta = (f) => async () => { throw new Error(`retencion-subida usó fotos-revision › ${f}: pásalo en stubs`); };
-      return cargar('apps/web/lib/retencion-subida.ts', { ...stubs, './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'),
+      return cargar('apps/web/lib/retencion-subida.ts', { './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': de('db') }), ...stubs, './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'),
         './fotos-revision': de('fotos-revision') ?? { anotarVeredicto: falta('anotarVeredicto'), guardarNoPublicada: falta('guardarNoPublicada') }, './fotos-decision': de('fotos-decision') ?? cargar('apps/web/lib/fotos-decision.ts', stubs) }); }
     // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.

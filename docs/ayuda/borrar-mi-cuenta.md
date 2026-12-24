@@ -4,8 +4,13 @@ _Pantallas: **Mi cuenta › Ajustes › Borrar mi cuenta** (`/cuenta/ajustes/bor
 Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
-- **Si borras tu cuenta tienes 30 días para arrepentirte; después se borra todo. Los cobros quedan en Stripe como pide la ley.**
-- Durante esos 30 días tu cuenta sigue como está: si entras (con el código o con tu llave de acceso) o tocas **«Cancelar el borrado»**, se cancela.
+- **Si borras tu cuenta tienes 30 días para arrepentirte; después se borra lo tuyo. Tus pedidos, citas, boletos y cobros se guardan como pide la ley, sin tu
+  nombre ni tu teléfono, y lo de tus tarjetas queda en Stripe.**
+- Durante esos 30 días tus datos siguen ahí y puedes seguir usando la app, pero algunas cosas se frenan: no puedes empezar algo nuevo como un «Voy» o un
+  patrocinio, tus Mandaos programados no salen, tu plan del hogar queda en pausa y, si eres dueño de un negocio, deja de recibir clientes (ver «Qué pasa en
+  cada caso»). Antes de borrarla puedes **pasar el negocio a otra persona**: la pantalla te lo ofrece.
+- Si vuelves a entrar (con el código o con tu llave de acceso) o tocas **«Cancelar el borrado»**, se cancela. Si el borrado lo programó To'Latino, solo
+  Soporte lo cancela.
 - Pasados los 30 días **ya no se puede recuperar**:
   - **Se borra**: tu perfil (nombre, foto, correo), tus direcciones, lo que guardaste, a quién seguías, tus alertas, tus avisos, tus búsquedas, tus
     llaves de acceso, tus sesiones y tus fotos.
@@ -71,9 +76,13 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 
 ## English
 ### What it does
-- **If you delete your account you have 30 days to change your mind; after that everything is deleted. Payment records stay with Stripe as the law
-  requires.**
-- During those 30 days your account stays as it is: if you sign in (with the code or your passkey) or tap **"Cancel deletion"**, it is cancelled.
+- **If you delete your account you have 30 days to change your mind; after that your data is deleted. Your orders, appointments, tickets and payments are kept
+  as the law requires, without your name or phone, and your card data stays with Stripe.**
+- During those 30 days your data is still there and you can keep using the app, but some things stop: you can't start something new like a "Going" or a
+  sponsorship, your scheduled Mandaos don't go out, your home plan is paused and, if you own a business, it stops taking customers (see "What happens in each
+  case"). Before deleting you can **hand the business to someone else**: the screen offers it.
+- If you sign in again (with the code or your passkey) or tap **"Cancel deletion"**, it is cancelled. If To'Latino scheduled the deletion, only Support can
+  cancel it.
 - After 30 days **it cannot be recovered**:
   - **Deleted**: your profile (name, photo, email), your addresses, what you saved, who you followed, your alerts, notifications, searches, passkeys,
     sessions and photos.

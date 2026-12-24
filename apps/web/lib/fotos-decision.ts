@@ -27,9 +27,11 @@ export const MOTIVO_TEXTO: Record<MotivoRechazo, Bi> = {
   captura: { es: "es una captura de pantalla de otra aplicación o página web", en: "it is a screenshot of another app or website" },
   menores: { es: "muestra a un menor en una situación indebida", en: "it shows a minor in an improper situation" },
 };
-/* Seguridad · S-47 · El motivo que lee quien la subió (la fila, el aviso, la respuesta de la subida): «menores» sale como el de las reglas, igual que
-   cualquier otra foto rechazada. El motivo de verdad queda en el libro (photo_reviews). Guardián retenidoSeConserva. */
-export const motivoVisible = <T extends string | null>(m: T): T | "reglas" => (m === "menores" ? "reglas" : m);
+/* Seguridad · S-47 · El motivo que lee quien la subió (la fila, el aviso, la respuesta de la subida): los graves (GRAVES)
+   salen todos como el de las reglas; los demás, con el suyo. UNA sola función para la pantalla, los avisos, la respuesta de la subida y Mis datos (la ayuda dice
+   lo mismo). El motivo de verdad queda en el libro (photo_reviews), para el equipo. Guardián retenidoSeConserva. */
+export const GRAVES: readonly string[] = ["desnudez", "violencia", "menores"];
+export const motivoVisible = <T extends string | null>(m: T): T | "reglas" => (m !== null && GRAVES.includes(m) ? "reglas" : m);
 /* Por qué una foto queda retenida (nunca se publica «por si acaso»). «privada»: la foto va solo a un negocio o al equipo (destino «privado» al
    subirla): su dudosa nunca va a la segunda opinión; queda retenida hasta que una persona la revise («Pedir revisión»). */
 export type MotivoRetencion = "no_segura" | "sin_servicio" | "sin_presupuesto" | "apagada" | "privada";

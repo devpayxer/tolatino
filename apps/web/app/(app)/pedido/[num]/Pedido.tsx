@@ -39,7 +39,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null }: { tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null }: { guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
@@ -67,7 +67,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   // La hora real de cada etapa (línea de tiempo); la última muestra a qué hora está listo mientras no llega.
   const T = p.tiempos, horaDe = dl ? [T.sent ?? p.enviado ?? "", T.accepted ?? "", T.on_the_way ?? "", T.delivered ?? ""] : [T.sent ?? p.enviado ?? "", T.accepted ?? "", T.accepted ?? "", T.ready ?? "", T.picked_up ?? ""];
   // P-2 · En un encargo las etapas pasan en días distintos: no se ponen horas sueltas; «Listo» dice para cuándo es.
-  const steps = nombres.map((label, i) => ({ label, time: p.encargo ? (i === 3 ? (E_LLEVA ? p.encargo.franja ?? "" : p.encargo.para) : "") : i <= st || fin ? horaDe[i]! : i === last ? (dl ? ENT?.llega ?? "" : p.programado ?? p.listo ?? "") : "", state: i < st || fin ? "done" : i === st ? "current" : "next" }));
+  const steps = nombres.map((label, i) => ({ label, time: p.encargo ? (i === 3 && !(tarde?.acepto && tarde.hora) ? (E_LLEVA ? p.encargo.franja ?? "" : p.encargo.para) : "") : i <= st || fin ? horaDe[i]! : i === last ? (dl ? ENT?.llega ?? "" : p.stage === "ready" ? "" : p.programado ?? p.listo ?? "") : "", state: i < st || fin ? "done" : i === st ? "current" : "next" }));
   const HD = [
     [E2("Pedido enviado", "Order sent"), (p.plazo ? plazoPedidoFrase(p.plazo, p.negocio.nombre, es) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Preparando tu pedido", "Preparing your order"), (p.listo ? E2(`${p.negocio.nombre} lo aceptó. Sale hacia tu casa a las ${p.listo}.`, `${p.negocio.nombre} accepted it. Leaves for your place at ${p.listo}.`) : E2(`${p.negocio.nombre} lo aceptó y lo está preparando.`, `${p.negocio.nombre} accepted it and is preparing it.`))],
@@ -137,9 +137,10 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
       "Your order did not reach you. To’Latino is reviewing it: if the problem was not yours, we refund what applies. If you need something now, message the business."),
     hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" }
     : noEntregado && alc && !cerrado ? { ...V1, eyebrow: alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), title: resumenAlcohol(alc, es)!.t, sub: resumenAlcohol(alc, es)!.s, cxAt: "", hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" } : V1;
-  const nuevaHora = tarde?.acepto && tarde.hora ? C(tarde.hora).replace(/^(?:las?|el) /, "") : null; // S-89 · quedaron en otra hora
-  const etaK = nuevaHora ? E2("AHORA PARA", "NOW FOR") : tarde ? E2("ERA PARA", "WAS FOR") : E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
-  const eta = nuevaHora ?? (E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "");
+  const nuevaHora = tarde?.acepto && tarde.hora && (E || !dl) ? C(tarde.hora).replace(/^(?:las?|el) /, "") : null; // S-89 · quedaron en otra hora (con entrega esa es la de salir: arriba va la de llegada, que se movió con ella)
+  const yaListo = !dl && !E && p.stage === "ready" ? T.ready : undefined; // ya está listo: se dice desde cuándo, no la hora que se había calculado
+  const etaK = nuevaHora ? E2("AHORA PARA", "NOW FOR") : tarde && !tarde.acepto ? E2("ERA PARA", "WAS FOR") : E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : yaListo ? E2("LISTO DESDE LAS", "READY SINCE") : E2("LISTO A LAS", "READY AT");
+  const eta = nuevaHora ?? (E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : yaListo ?? p.programado ?? p.listo) ?? "");
   const g = p.pago, tj = g?.tarjeta ? ` · ${g.tarjeta.toUpperCase()}` : "";
   // P-2 · Aceptado con la tarjeta todavía retenida = cobro pendiente.
   const money = g?.estado === "held" && E && p.status === "confirmed" ? E2(`COBRO PENDIENTE · ${g.monto}${tj}`, `CHARGE PENDING · ${g.monto}${tj}`) : g ? ({
@@ -161,6 +162,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
           <div className={K}>{V.eyebrow}</div>
           <div className="mt-[7px] font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[28px]">{V.title}</div>
           <div className="mt-[7px] text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{V.sub}</div>
+          {guarda && !cerrado && !fin && <div data-guarda className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{es ? guarda.es : guarda.en}</div>}
           {p.masMin > 0 && !cerrado && !fin && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
         </div>
       </div>

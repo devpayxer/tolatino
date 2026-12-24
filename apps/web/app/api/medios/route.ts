@@ -13,6 +13,7 @@ import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
 import { esFotoRetenida } from "@/lib/retencion-legal";
 import { rechazoPorHuella } from "@/lib/retencion-subida";
+import { CAMPOS_DE, COL_DE, deDonde, valoresDe } from "@/lib/foto-propia";
 
 /* Subir una foto (Publica tu negocio · portada y galería; luego el panel). Con cuenta y del mismo sitio. El servidor
    decide: abre la imagen (si no es una foto, no entra), la endereza, la reduce a 1600 px y la vuelve a codificar en
@@ -54,12 +55,13 @@ export async function POST(req: NextRequest) {
   if (topeQueFrena(t, true)) return frenada(false)!;
   // 22 nov · La foto llega al disco y se abre con turno (lib/subida.ts conFotoSubida: lugar antes de leer, turno para sharp; 503 si está lleno).
   return conFotoSubida(req, {
-    tope: MAX, textos: ["destino"],
+    tope: MAX, textos: ["destino", ...CAMPOS_DE],
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
     sinArchivo: (x) => frenada(x.destino === "privado") ?? err(400, "No llegó la foto.", "The photo did not arrive."),
     antes: (f) => frenada(f.textos.destino === "privado"),
   }, async (f) => {
     const sinC2 = f.textos.destino === "privado";
+    const de = deDonde(f.textos);
     let img: { data: Buffer; info: OutputInfo };
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
@@ -74,7 +76,7 @@ export async function POST(req: NextRequest) {
     const sha = huella(img.data);
     const v = await revisarSubida({ id: randomUUID(), datos: img.data, sha, userId: me.id, sinC2 }, R);
     if (v.d.estado !== "visible") {
-      await guardarNoPublicada({ r: v, datos: img.data, ancho: img.info.width, alto: img.info.height, sha, userId: me.id, sinC2 });
+      await guardarNoPublicada({ r: v, datos: img.data, ancho: img.info.width, alto: img.info.height, sha, de, userId: me.id, sinC2 });
       return NextResponse.json({ ok: false, estado: v.d.estado === "rechazada" ? "rechazada" : "revision", id: v.id, mensaje: mensajeSubida(v.d) },
         { status: v.d.estado === "rechazada" ? HTTP_RECHAZADA : HTTP_RETENIDA });
     }
@@ -82,13 +84,13 @@ export async function POST(req: NextRequest) {
     await guardarObjeto(clave, img.data, "image/jpeg");
     const retenida = await tx(async (c) => {
       await c.query(
-        `insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, sha256, rev_at, rev_capa, private, rev_sin_c2, bytes) values ($1, 'user', $2, $3, $4, $5, $6, 'visible', $7, now(), $8, $10, $10, $9)`,
-        [id, me.id, url, img.info.width, img.info.height, me.id, sha, v.d.capa, img.data.length, sinC2]);
+        `insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, sha256, ${COL_DE}, rev_at, rev_capa, private, rev_sin_c2, bytes) values ($1, 'user', $2, $3, $4, $5, $6, 'visible', $7, $11, $12::uuid, $13, $14, now(), $8, $10, $10, $9)`,
+        [id, me.id, url, img.info.width, img.info.height, me.id, sha, v.d.capa, img.data.length, sinC2, ...valoresDe(de)]);
       for (const x of veredictosDe(v, { mediaId: id, sha, uploader: me.id })) await anotarVeredicto(c, x);
       return null;
     }).catch(async (e) => {
       // S-47 · Ese contenido se retuvo entre medias: el archivo recién escrito sale y contesta como cualquier rechazada.
-      const r = esFotoRetenida(e) ? await rechazoPorHuella({ datos: img.data, userId: me.id, ancho: img.info.width, alto: img.info.height }) : null;
+      const r = esFotoRetenida(e) ? await rechazoPorHuella({ datos: img.data, userId: me.id, ancho: img.info.width, alto: img.info.height, de, sinC2, aLaVista: true }) : null;
       if (!r) throw e;
       const borde = await encolarBorde([clave], "ocultar");
       await borrarObjeto(clave);

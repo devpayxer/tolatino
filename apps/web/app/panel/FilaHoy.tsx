@@ -15,13 +15,15 @@ function dar(c: Ctx, x: EnFila, p: PasoFila) {
 }
 function fila(c: Ctx, x: EnFila, i: number): Fila {
   const { E2 } = c, tarde = x.st !== "waiting" && x.quedan != null && x.quedan <= 0;
-  const quitar = { l: E2("Quitar", "Remove"), v: "ghost", icon: null, off: c.pending, onClick: () => dar(c, x, "quitar") };
+  const seguro = c.ui.filaQ === x.id; // sale de la fila y no vuelve a su lugar: se pregunta
+  const quitar = { l: E2("Quitar", "Remove"), v: "ghost", icon: null, off: c.pending, onClick: () => c.setUi({ filaQ: x.id }) };
   return {
     icon: "users", t: `${i + 1}. ${x.quien} · ${P(E2, x.p)}`, chev: false, bd: x.st === "coming" ? "1.5px solid var(--tl-ink)" : undefined,
-    s: x.st === "waiting" ? E2(`Espera hace ${x.mins} min`, `Waiting for ${x.mins} min`) : x.st === "coming" ? E2("Dijo que va: espéralo en la entrada", "They are coming: expect them at the door")
+    s: seguro ? (x.st === "coming" ? E2("Dijo que va para allá. ¿Lo quitas de la fila? Pierde su lugar.", "They said they are coming. Remove them? They lose their place.") : E2("¿Lo quitas de la fila? Pierde su lugar.", "Remove them from the list? They lose their place.")) : x.st === "waiting" ? E2(`Espera hace ${x.mins} min`, `Waiting for ${x.mins} min`) : x.st === "coming" ? E2("Dijo que va: espéralo en la entrada", "They are coming: expect them at the door")
       : tarde ? E2("Pasaron los 10 minutos y no ha contestado", "The 10 minutes passed with no reply") : x.app ? E2(`Le guardas la mesa ${x.quedan} min más`, `You hold the table for ${x.quedan} more min`) : E2("Lo llamaste a su mesa", "You called them to their table"),
     tag: x.st === "waiting" ? null : x.st === "coming" ? E2("VA PARA ALLÁ", "ON THE WAY") : tarde ? E2("NO CONTESTA", "NO REPLY") : E2("AVISADO", "TOLD"), tone: x.st === "coming" ? "signal" : tarde ? "danger" : "action",
-    acts: x.st === "waiting" ? [{ l: E2("Mesa lista", "Table ready"), v: "primary", icon: "check", off: c.pending, onClick: () => dar(c, x, "lista") }, { l: E2("Se sentaron", "Seated"), v: "secondary", icon: null, off: c.pending, onClick: () => dar(c, x, "sentar") }, quitar]
+    acts: seguro ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: null, off: c.pending, onClick: () => { c.setUi({ filaQ: null }); dar(c, x, "quitar"); } }, { l: E2("Dejarlo", "Keep them"), v: "secondary", icon: null, onClick: () => c.setUi({ filaQ: null }) }]
+      : x.st === "waiting" ? [{ l: E2("Mesa lista", "Table ready"), v: "primary", icon: "check", off: c.pending, onClick: () => dar(c, x, "lista") }, { l: E2("Se sentaron", "Seated"), v: "secondary", icon: null, off: c.pending, onClick: () => dar(c, x, "sentar") }, quitar]
       : [{ l: E2("Se sentaron", "Seated"), v: "primary", icon: "check", off: c.pending, onClick: () => dar(c, x, "sentar") }, quitar],
   };
 }

@@ -1,5 +1,6 @@
 import { decideAceptarSolo, type TopeAuto } from "./aceptar-solo";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_ITEM } from "./foto-se-ve";
 import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { textoParteFuera } from "./partes-vivas";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
@@ -29,6 +30,7 @@ import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./
 import { alcoholOkSql, datoPublico, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
+import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaTexto, FRANJA_MIN, franjaTexto, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
@@ -778,7 +780,7 @@ async function quedanPocos(negocio: string, nombre: string, L: { id: string; ant
   if (!low) return;
   const { avisarNegocio } = await import("./avisos");
   for (const x of L) if (x.antes > low && x.despues <= low && x.despues > 0)
-    await avisarNegocio(negocio, "biz_quedan_pocos", { n: x.despues, item: x.nombre, negocio: nombre }, { href: `/panel/${negocio}/menu`, ref: ["item", x.id] });
+    await avisarNegocio(negocio, "biz_quedan_pocos", { n: x.despues, item: x.nombre, negocio: nombre }, { href: `/panel/${negocio}/vendes/menu?det=item:${x.id}`, ref: ["item", x.id] });
 }
 
 /* ── El pedido (APP-NEG-PEDIDO): solo lo ve quien lo hizo. ── */
@@ -822,7 +824,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   }>(
     `select o.id::text, o.number, o.business_id, b.name, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
-            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo,
+            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
             o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
             case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
             o.customer_note, o.subtotal_cents, o.tax_cents, o.total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
@@ -839,7 +841,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   // Un pedido viejo o de la semilla puede no tener hora de listo o de respuesta (null en la base): la pantalla no se cae, muestra sin hora.
   const horaO = (x: string | null) => (x ? hora(hm2m(x)) : null);
   const ls = await db().query<{ q: number; name: Bi; options: { g: Bi; o: Bi }[]; instructions: string | null; total: number; img: string | null; tax: number }>(
-    `select l.qty as q, l.name, l.options, l.instructions, l.line_total_cents as total, (select i.photos[1] from items i where i.id = l.item_id) as img, tasa_de_linea(l)::float as tax
+    `select l.qty as q, l.name, l.options, l.instructions, l.line_total_cents as total, (select ${FOTO_ITEM("i")} from items i where i.id = l.item_id) as img, tasa_de_linea(l)::float as tax
        from operation_lines l where l.operation_id = $1 order by l.id`, [o.id]);
   const taxes = [...new Set(ls.rows.filter((l) => l.tax > 0).map((l) => l.tax))];
   // A qué hora pasó cada etapa (línea de tiempo del pedido).

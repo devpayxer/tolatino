@@ -1,5 +1,6 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
+import { FOTO_NEG } from "./foto-se-ve";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
@@ -15,7 +16,7 @@ import { ESTADO_SOL } from "./solicitante";
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
 type Bi = { es: string; en: string };
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)`;
+const FOTO = FOTO_NEG("b");
 
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";

@@ -145,7 +145,7 @@ export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, 
   if (r.sueltos?.length) await (await import("./pago-en-revision")).contestarSueltos(r.sueltos);
   if (r.banco) await (await import("./pagos-banco")).aplicarPausaEnStripe(negocio).catch((e) => console.error(`[frenar] los pagos de ${negocio}: los retoma el barrido`, e));
   if (r.otra) return { err: null }; // para el negocio siguen en pausa
-  if (r.soloGente) { await avisarNegocio(negocio, "biz_seg_persona_sueltos", { negocio: r.nombre! }, { href: `/panel/${negocio}/equipo`, ref: ["business", negocio] }).catch(() => undefined); return { err: null }; }
+  if (r.soloGente) { await avisarNegocio(negocio, "biz_seg_persona_sueltos", { negocio: r.nombre! }, { href: `/panel/${negocio}/pagina/equipo`, ref: ["business", negocio] }).catch(() => undefined); return { err: null }; }
   await avisarNegocio(negocio, r.banco ? "biz_seg_sueltos" : "evt_pagos_sueltos", { negocio: r.nombre! }, { href: `/panel/${negocio}/cobros`, ref: ["business", negocio] }).catch(() => undefined);
   return { err: null };
 }
