@@ -123,3 +123,11 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
 - **Los avisos de aforo y de ajuste de un evento** van a Eventos de ese negocio, y «Quitar acceso», a Equipo. Antes llevaban a otro negocio o a una pantalla que no existe.
 - **Comparación (ayuda pública, 24 dic).** [Square](https://squareup.com/help/us/en/article/8713-switch-between-square-accounts-in-square-dashboard) y [Fresha](https://www.fresha.com/help-center/knowledge-base/workspace-settings/101696-switch-between-workspaces) cambian de negocio desde arriba con una sola cuenta: se toma igual.
   Ninguna dice que recuerde el último negocio usado, ni se encontró cómo enseña la última entrada: esas dos partes son nuestras.
+
+## Relevo (24 dic)
+Hecho: E-1 a E-6 (1240-1250), el último negocio y las cuentas con acceso en el 360° (1251), la cuenta de cobro y los boletos por dueño (1247), los porteros al cambiar de dueño (1248), Profesional al cambiar de categoría (1249) y el permiso `pac`, apagado y sin ofrecer.
+Falta, y va a LAUNCH:
+- **Con CTA-2 (Arreglos) en `main`:** quien vende ve, antes de aceptar, los eventos con boletos vendidos y «si el nuevo los cancela, se devuelve de ese dinero»; los dos ven y aceptan «Lo que A ya cobró y B va a cumplir», que se recalcula al cambiar; en ese mismo commit se quita el freno (`cobraPorLaApp`, guardián T15b). También S-71, segunda capa.
+- **Con Doctores:** `PACIENTE_LISTO` pasa a `true` en el mismo commit que la lectura en `citas-panel.ts`, su registro en la auditoría y la línea de ayuda (el guardián pide las dos cosas juntas).
+- **Porteros en un negocio que pasa a Free:** Eventos sale con candado y el dueño nuevo no puede quitar desde ahí a los que siguen hasta que termine el evento.
+- Los cambios de dueño de antes de la 1248 no cerraron porteros: revisar a mano los que haya.
