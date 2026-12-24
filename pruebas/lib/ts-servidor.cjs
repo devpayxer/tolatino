@@ -129,6 +129,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
+    // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales.
+    { const x = /(?:^|\/)(dinero-silla|operacion-delicada)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

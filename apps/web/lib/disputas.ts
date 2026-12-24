@@ -10,6 +10,8 @@ import { pasarela } from "./pagos/pasarela";
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
 import { descuentoVisita } from "./cuenta-cita";
+import { EN_SILLA } from "./dinero-silla";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 import { usd as money } from "./dinero-comun";
 import type { ComoPago } from "./pago-local";
 export const MOTIVO: Record<string, Bi> = {
@@ -83,8 +85,27 @@ export async function candadoDeDisputa(c: Pick<PoolClient, "query">, stripeId: s
 // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
   // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
 // disputa, y dice si quedó: el webhook falla si no y el reintento lo manda. undefined si no hay a quién avisar.
+/* S-105 · El cobro de una cita: el aviso habla de la cita, la abre, y le llega a quien tiene ese dinero: quien renta la silla (solo a esa persona) o, si es del negocio, a sus dueños. En lo
+   delicado, el neutro. Dice si quedó, como avisarNegocio; undefined si nadie lo puede recibir. null: no es una cita, sigue el aviso de siempre. Quien renta y no tiene «Hoy y pedidos» no
+   abre el panel: su enlace es el de su cuenta de cobro. */
+type TplCita = readonly [siempre: string, neutro: string];
+async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: TplCita, v: Record<string, string | Bi>, unaVez: string): Promise<boolean | undefined | null> {
+  const x = (await db().query<{ num: string; neutro: boolean; silla: boolean; mid: string | null; uid: string | null; activa: boolean; panel: boolean }>(
+    `select o.number as num, ${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla, m.id::text as mid, m.user_id::text as uid, coalesce(m.status = 'active', false) as activa,
+            coalesce(equipo_hoy_puede(o.business_id, m.user_id, '{ord}'), false) as panel
+       from operations o left join business_members m on m.id = o.member_id where o.id = $1::bigint and o.kind = 'appointment'`, [d.op])).rows[0];
+  if (!x) return null;
+  const tpl = x.neutro ? neutro : siempre, vars = { num: x.num, ...v }, cita = `/panel/${d.biz}/hoy?det=cita:${x.num}`, ref: [string, string] = ["appointment", x.num], A = await import("./avisos");
+  if (!x.silla) return A.avisarNegocio(d.biz, tpl, vars, { href: cita, ref, unaVez });
+  if (!x.uid) return undefined;
+  const href = x.panel ? cita : x.activa ? `/cuenta/silla/${x.mid}` : undefined;
+  return (await A.avisar(x.uid, tpl, vars, { ...(href ? { href } : {}), ref, unaVez })) !== false;
+}
+const CITA_ABRE: TplCita = ["biz_cita_disputa", "biz_sal_disputa"], CITA_FIN: TplCita = ["biz_cita_disputa_fin", "biz_sal_disputa_fin"];
 export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
   if (!r.biz || !r.op) return undefined;
+  const cita = await avisarDeCita({ biz: r.biz, op: r.op }, CITA_ABRE, { monto: money(monto) }, `disputa-${r.id}`).catch(() => false);
+  if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
   return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(monto) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
 }
@@ -148,14 +169,17 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
       [x.id, x.city, JSON.stringify({ disputa: x.antes, caso: "abierto" }), JSON.stringify({ disputa: st, caso: "cerrado", quien: "sistema", cola: q.id })]);
   }
 }
-/* El aviso del resultado (ganada o perdida) al dueño. 3 dic (n2) · Con su llave (unaVez: uno por disputa y dueño) y diciendo si quedó, como el de la
+/* El aviso del resultado (ganada o perdida) a quien tiene ese dinero. 3 dic (n2) · Con su llave (unaVez: uno por disputa y dueño) y diciendo si quedó, como el de la
    disputa nueva: el webhook falla si no quedó y el reintento lo vuelve a pedir (antes: .catch(() => undefined) sin llave; si el proceso moría entre el
    commit y el aviso, el dueño no se enteraba nunca). undefined si no hay aviso que dar (no está ganada ni perdida, o no hay a quién). */
 export async function avisarCierreDisputa(d: { id: string; biz: string | null; op: string | null; st: string }): Promise<boolean | undefined> {
   const st = d.st;
   if (!["won", "lost"].includes(st) || !d.biz || !d.op) return undefined;
+  const resultado = st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" };
+  const cita = await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-fin-${d.id}`).catch(() => false);
+  if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
-  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
 }
 
 /* 24 dic · Hasta hoy, una consulta que el banco cerraba sin contracargo quedaba como «perdida» y se le dijo al negocio que ganó el cliente. A cada perdida se le pregunta su estado real una
@@ -200,8 +224,10 @@ type Alerta = { monto: number; negocio: string | null; ciudad: string | null; de
 const DE_CONSULTA = (cents: number): Bi => ({ es: `El banco solo hizo una consulta y no le devolvió nada a la persona: su devolución de ${money(cents)} sigue sin llegar. Devuélvela otra vez.`, en: `The bank only made an inquiry and returned nothing to the person: their ${money(cents)} refund still has not arrived. Refund it again.` });
 async function avisarCorreccion(d: { id: string; biz: string | null; op: string | null }) {
   if (!d.biz || !d.op) return;
+  const resultado = { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" };
+  if ((await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-consulta-${d.id}`).catch(() => false)) !== null) return;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
-  await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-consulta-${d.id}` }).catch(() => false);
+  await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-consulta-${d.id}` }).catch(() => false);
 }
 
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */

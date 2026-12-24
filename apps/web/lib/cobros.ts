@@ -149,6 +149,7 @@ async function evento(c: Q, opId: string, kind: string, note: { es: string; en: 
 import { usd as money } from "./dinero-comun";
 import { parteDelNegocio } from "./drive-dinero-calculo";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { PAGO_DE_SILLA, SILLA_VISTA, type SillaVista } from "./dinero-silla";
 import { DEL_BANCO, EN_DISPUTA, msgDuda, quedaDe, type Duda } from "./cobro-queda";
 /* Cómo se nombra y a dónde lleva una operación en los avisos de dinero: pedido #1051 o cita C-4801. */
 /* S-82 · Con su deuda sin decir (lib/devolucion-sola.ts), lo del dinero lo dice el aviso de la operación: uno solo, nunca «liberamos» o «te devolvimos» aparte. */
@@ -1680,7 +1681,7 @@ export type CobrosPanel = {
        (el cliente recibió todo de To'Latino; a ti se te descuenta solo lo que una devolución normal te habría quitado). Esas devoluciones no salen en
        «devuelto» (no tocaron tu transferencia): salen aquí, una sola vez. */
     driveDev: number };
-  cobros: { num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
+  cobros: { num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null; silla: SillaVista | null /* S-105 · el depósito es de quien renta la silla */ }[];
   tasa: number;
   /* IV (POR-7) · La comisión de cada cosa que ESTE negocio cobra (lib/cobro-panel.ts); la pone la página del panel. */
   tasas?: Array<import("./cobro-panel").TasaCobro>;
@@ -1703,7 +1704,7 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
           sem as (select g as ini from p0, w, generate_series(p0.ini, w.ini - interval '1 week', interval '1 week') g where p0.ini is not null),
           pg as (select date_trunc('week', p.captured_at at time zone c.tz) as ini, sum(p.amount_cents)::bigint as cob, sum(kt.dev)::bigint as dev,
                         sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents)::bigint as com
-                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
+                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null and not ${PAGO_DE_SILLA("p.operation_id")}
                     and p.captured_at at time zone c.tz >= p0.ini and p.captured_at at time zone c.tz < w.ini group by 1),
           lv as (select date_trunc('week', l.created_at at time zone c.tz) as ini, sum(case when l.kind = 'cover' then l.amount_cents else -l.amount_cents end)::bigint as via
                    from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz < w.ini group by 1),
@@ -1716,7 +1717,9 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
   for (const x of r) arrastre = Math.max(0, arrastre - x.neto);
   return arrastre;
 }
-export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
+/* S-105 · El depósito que está en la cuenta de quien renta la silla no es dinero del negocio: no entra en la semana ni en el arrastre. En la lista queda su fila, con de quién es; su comisión,
+   su tarjeta y su disputa solo las recibe esa persona (`mira`: quien abre la pantalla). Guardián dineroDeLaSilla. */
+export async function cobrosPanel(negocio: string, mira: string | null = null): Promise<CobrosPanel> {
   await repararPagos(negocio).catch(() => undefined);
   const [a, s, L, f, viajes, arrastre, dd] = await Promise.all([
     qAcceso<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>({ negocio },
@@ -1727,13 +1730,13 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
        select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision,
               coalesce(sum(p.service_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as servicio,
               coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
-         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
-    qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
+         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null and not ${PAGO_DE_SILLA("p.operation_id")}`, [negocio]),
+    qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null; silla: SillaVista | null }>({ negocio }, 
       `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
-              (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
-         from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
-        where p.business_id = $1 and p.transfer_group is null order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
+              (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa, ${SILLA_VISTA("o", "m", "$2")} as silla
+         from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id left join business_members m on m.id = o.member_id
+        where p.business_id = $1 and p.transfer_group is null order by p.id desc limit 30`, [negocio, mira]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
     // BO · La comisión de pedidos que rige en SU ciudad (Márgenes; sin regla de la ciudad, la de fee_rules).
     db().query<{ r: number }>(`select margen_comision_hoy((select city_id from businesses where id = $1)) as r`, [negocio]),
     (await import("./reparto-paga")).viajesDeLaSemana(negocio),
@@ -1757,7 +1760,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
-    cobros: L.rows.map((r) => ({ num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
+    cobros: L.rows.map((r) => { const ajena = !!r.silla && !r.silla.mia; return { num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: ajena ? 0 : r.comision, servicio: ajena ? 0 : r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: !ajena && r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: ajena ? null : r.disputa, silla: r.silla }; }),
     tasa: f.rows[0]?.r ?? 1000,
     viajes,
   };

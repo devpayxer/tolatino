@@ -27,6 +27,7 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Tu cuenta deja de estar activa | El depósito vuelve a esperar y se reserva sin él. Lo ya cobrado no cambia. |
 | Confirmas tarde y otro intento ya cobró | El enlace viejo ya no sirve: nunca se cobra dos veces. |
 | Tu banco rechaza la confirmación | No se cobra; el siguiente intento sale solo y te avisamos. |
+| Rentas sillas y una cita trae depósito | Ese dinero es de quien renta la silla: no suma en tu semana. En la lista ves su fila, con de quién es, y al tocarla se abre la cita. |
 | Otra persona abre tu enlace | No existe para ella: solo quien paga lo confirma. |
 | Un pago al banco falla (cuenta cerrada) | To'Latino recibe la alerta y te escribe; el dinero no se pierde. |
 | To'Latino pausa tus pagos al banco | Sigues vendiendo todo con tarjeta (pedidos, citas, boletos, inscripciones, noches, planes, rentas); tus clientes no notan nada. Lo cobrado se queda en tu cuenta de Stripe y te llega el primer martes después de reanudar. |
@@ -68,6 +69,7 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Your account stops being active | The deposit waits again and people book without it. What was already charged does not change. |
 | You confirm late and another attempt already charged | The old link no longer works: you are never charged twice. |
 | Your bank rejects the confirmation | Nothing is charged; the next attempt goes out on its own and we notify you. |
+| You rent out chairs and a booking has a deposit | That money belongs to whoever rents the chair: it does not count in your week. The list shows its row and whose it is, and tapping it opens the booking. |
 | Someone else opens your link | It does not exist for them: only whoever pays confirms it. |
 | A bank payout fails (closed account) | To'Latino gets the alert and writes to you; the money is not lost. |
 | To'Latino pauses your bank payouts | You keep selling everything by card (orders, appointments, tickets, enrollments, nights, plans, rentals); your customers notice nothing. What you charge stays in your Stripe account and reaches you the first Tuesday after they resume. |

@@ -241,7 +241,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Cobros (solo el dueño): al volver de Stripe se lee el estado real de la cuenta.
   if (ruta.sec === "pay" && sp.vuelta && !acc.soloVer) await actualizarCuenta(d.id).catch(() => undefined);
   // 6e · Cobros también muestra los pagos de eventos por fecha (la liquidación del martes).
-  const cob0 = ruta.sec === "pay" && !ruta.sub ? await cobrosPanel(d.id) : null;
+  const cob0 = ruta.sec === "pay" && !ruta.sub ? await cobrosPanel(d.id, acc.yo.id) : null;
   const cob = cob0 ? { ...cob0, tasas: await (await import("@/lib/cobro-panel")).tasasDelPanel(d.cat, d.mods, cob0.tasa), eventos: await (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, null), drive: await (await import("@/lib/drive-panel")).driveDeLaSemana(d.id) } : undefined; // 9dd-6 · la línea de DoorDash de la semana
   // Tu plan (Cobros y plan): el estado del plan, los recibos y las tarjetas guardadas del dueño.
   // C-002 · Patrocinio (Cobros y plan › Patrocinio): lo vivo, lo reservado, los recibos, los puestos de hoy y la vista previa; y su fila en Tu página.
@@ -355,7 +355,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const compra = d.cat === "NEG-MERC" || d.cat === "NEG-TIENDA";
   // 6i · Restaurantes: la ayuda con un evento privado (EP-…) usa el mismo motor y bloque que la ayuda con la cita.
   const citas = (conCitas || compra || food) && ord ? {
-    vivas: conCitas && ruta.sec === "hoy" ? await citasVivas(d.id) : undefined,
+    vivas: conCitas && ruta.sec === "hoy" ? await citasVivas(d.id, acc.yo.id) : undefined,
     // 4e: pre-estimados y presupuestos que esperan su rango (Hoy) y su detalle.
     sol: oficio && ruta.sec === "hoy" ? await solicitudesPanel(d.id) : undefined,
     resp: oficio && ruta.sec === "hoy" ? await solicitudesRespondidas(d.id) : undefined,
@@ -371,7 +371,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     aptDet: aptOk && ruta.det?.startsWith("apt:") ? await apartadoPanel(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
     rentaDet: (oficio || d.cat === "NEG-TRANS") && ruta.det?.startsWith("renta:") ? await rentaPanel(d.id, ruta.det.slice(6)) : undefined,
     emDet: oficio && /^sol:E-/.test(ruta.det ?? "") ? (await emergenciasPanel(d.id, ruta.det!.slice(4)))[0] ?? null : undefined,
-    lista: conCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f: fC, q,
+    lista: conCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null, acc.yo.id) : undefined, f: fC, q,
     det: conCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
     seg: conCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
     salidas: conCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,

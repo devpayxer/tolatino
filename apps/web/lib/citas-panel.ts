@@ -7,6 +7,7 @@ import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { vencerCitas } from "./citas-flujo";
 import { descifrar } from "./cifrado";
+import { SILLA_VISTA, type SillaVista } from "./dinero-silla";
 import { VE_TELEFONO } from "./ve-telefono";
 import { soloLectura } from "./vista-equipo";
 import { valor } from "./config";
@@ -23,6 +24,7 @@ export type FilaCita = {
   numero: string; who: string; svc: Bi; ymd: string; dia: number; m: number; dur: number; st: StCita; con: string | null; dep: number; chg: boolean; late: number | null; hace: number;
   rubro: "auto" | "hogar" | null; // obligatorio: un campo opcional se pierde en silencio al copiar fila por fila
   salud: boolean; // Doctores (4j): el seguro, la nota cifrada y «No aceptamos su seguro»
+  silla: SillaVista | null; // S-105 · con depósito y silla rentada: quién lo tiene, y si es quien mira
   falta: boolean; // Profesionales: pasó la consulta y el cliente espera el total por escrito
   dom: boolean; // Auto C1 y BEL-4: la cita va a donde está el carro o la clienta (details.dom); la fila no dice «en el taller» ni «en el local»
 };
@@ -32,10 +34,11 @@ const ST = `case when o.status = 'pending' and o.status_detail = 'seg' then 'seg
                  when o.status = 'done' and o.status_detail = 'noshow' then 'nos' when o.status = 'done' then 'done'
                  when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
 const FALTA_TOTAL = `(o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail = 'consulted')`; // con el mismo predicado que su índice (1181)
-const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')) as who, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc,
+/* $n: la persona que mira (quien renta lee su depósito como suyo). */
+const COLS = (n: number) => `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')) as who, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc,
               (o.scheduled_at at time zone c.timezone)::date::text as ymd, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia,
               (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m, coalesce(o.duration_min, 30) as dur,
-              ${ST} as st, m.display_name as con, o.deposit_cents as dep,
+              ${ST} as st, m.display_name as con, o.deposit_cents as dep, case when o.deposit_cents > 0 then ${SILLA_VISTA("o", "m", `$${n}`)} end as silla,
               exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg,
               (o.details->>'late')::int as late, floor(extract(epoch from now() - o.sent_at) / 60)::int as hace,
               case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud,
@@ -46,29 +49,29 @@ const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 
 const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st } : x);
 
 /* Lo vivo: pendientes, otra hora propuesta y confirmadas de hoy en adelante (Hoy y la agenda). */
-export async function citasVivas(negocio: string): Promise<FilaCita[]> {
+export async function citasVivas(negocio: string, quien: string | null = null): Promise<FilaCita[]> {
   await vencerCitas({ negocio });
   return (await db().query<FilaCita>(
-    `select ${COLS} ${DESDE}
+    `select ${COLS(2)} ${DESDE}
       where o.business_id = $1 and o.kind = 'appointment' and (o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at > now() - interval '12 hours') or ${FALTA_TOTAL})
-      order by (o.status = 'pending') desc, o.scheduled_at limit 200`, [negocio])).rows.map(paraEquipo);
+      order by (o.status = 'pending') desc, o.scheduled_at limit 200`, [negocio, quien])).rows.map(paraEquipo);
 }
 export async function citasPendientes(negocio: string) {
   return (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind = 'appointment' and status = 'pending'`, [negocio])).rows[0]?.n ?? 0;
 }
 
 /* Clientes › Citas: por estado, buscar por nombre o número, paginado por cursor (id). */
-export async function citasLista(negocio: string, f: FiltroCita, q: string, antes: string | null) {
+export async function citasLista(negocio: string, f: FiltroCita, q: string, antes: string | null, quien: string | null = null) {
   await vencerCitas({ negocio });
   const W: Record<FiltroCita, string> = {
     all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: "o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'",
     no: "(o.status in ('declined', 'expired', 'cancelled') or o.status_detail = 'noshow')",
   };
   const r = await db().query<FilaCita & { id: string }>(
-    `select o.id::text, ${COLS} ${DESDE}
+    `select o.id::text, ${COLS(4)} ${DESDE}
       where o.business_id = $1 and o.kind = 'appointment' and ${W[f] ?? "true"} and ($3::bigint is null or o.id < $3::bigint)
         and ($2 = '' or o.number ilike '%' || $2 || '%' or u.first_name ilike $2 || '%' or u.last_name ilike $2 || '%')
-      order by o.id desc limit 31`, [negocio, q.trim().slice(0, 40), antes && /^\d{1,18}$/.test(antes) ? antes : null]);
+      order by o.id desc limit 31`, [negocio, q.trim().slice(0, 40), antes && /^\d{1,18}$/.test(antes) ? antes : null, quien]);
   const filas = r.rows.slice(0, 30);
   return { filas: filas.map(({ id: _id, ...x }) => paraEquipo(x)), mas: r.rows.length > 30 ? filas[filas.length - 1]!.id : null, pend: await citasPendientes(negocio) };
 }
@@ -113,7 +116,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null } & FilaPregunta>({ negocio },
-    `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
+    `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -128,7 +131,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
             (select q.id::text from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_id,
             (select z.display_name from change_proposals q join business_members z on z.id = uuid_o_nulo(q.proposed->>'member') and z.business_id = o.business_id and z.id is distinct from o.member_id where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_con
        ${DESDE} join businesses b on b.id = o.business_id left join booking_policies bp on bp.business_id = o.business_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero, soloLectura()])).rows[0];
+      where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [...[negocio, numero, soloLectura()], actorId ?? null])).rows[0];
   if (!r) return null;
   Object.assign(r, paraEquipo(r));
   // De lo guardado en la cita, el equipo recibe solo de qué rubro es: ni su seguro, ni para quién, ni lo que le dijeron del precio, ni su nota o sus fotos.
@@ -160,7 +163,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   return {
     pregunta: preguntaVista(r),
     telYa: !tel && !!telF?.fue && !soloLectura(),
-    numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
+    numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
     casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar
     tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, desde: (r.det as { desde?: unknown }).desde === true && !(est && (est.estimado || est.extras.length)), // con estimado, manda el estimado
     pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,

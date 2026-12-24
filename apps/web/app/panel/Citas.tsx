@@ -93,13 +93,26 @@ const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
   accionNoPuedo(c, x),
 ];
 
+/* S-105 · Con sillas rentadas, el depósito es de quien renta la silla: el dueño lee de quién es; quien la renta, que es suyo. Quién mira lo dice el servidor (x.silla). */
+const deOtra = (x: FilaCita): string | null => (x.silla && !x.silla.mia ? x.silla.nombre : null);
+const COBRADO = new Set(["captured", "partially_refunded"]);
+function notaSilla(c: Ctx, x: CitaPanel): Bloque[] {
+  const { E2 } = c, de = deOtra(x);
+  if (!x.silla) return [];
+  if (COBRADO.has(x.pago ?? "")) return [{ type: "note", tone: "info", icon: "card", t: de ? E2(`Este depósito lo tiene ${de}, que renta la silla. No entra en la cuenta del negocio.`, `${de}, who rents the chair, has this deposit. It does not go into the business account.`) : E2("Este depósito es tuyo: está en tu cuenta de cobro.", "This deposit is yours: it is in your payout account.") }];
+  if (x.pago === "held") return [{ type: "note", tone: "info", icon: "card", t: de ? E2(`Al confirmar, el depósito va a la cuenta de ${de}, que renta la silla.`, `Once confirmed, the deposit goes to the account of ${de}, who rents the chair.`) : E2("Al confirmar, el depósito va a tu cuenta de cobro.", "Once confirmed, the deposit goes to your payout account.") }];
+  return [];
+}
+/* «(el depósito de $10 ya está pagado)» detrás de lo que se paga en el local. */
+const depPagado = (c: Ctx, x: CitaPanel, cents: number) => { const de = deOtra(x), m = money(cents); return !cents ? "" : de ? c.E2(` (el depósito de ${m} ya está pagado y es de ${de})`, ` (the ${m} deposit is already paid and belongs to ${de})`) : c.E2(` (el depósito de ${m} ya está pagado)`, ` (the ${m} deposit is already paid)`); };
+
 /* Fila de una cita (reqRow k='cita'). */
 export function citaRow(c: Ctx, x: FilaCita, conActs = true): Fila {
   const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : x.falta ? [E2("FALTA SU TOTAL", "TOTAL PENDING"), "action"] as const : x.late && x.st === "ok" ? [E2(`LLEGA ${x.late} MIN TARDE`, `${x.late} MIN LATE`), "action"] as const
     : x.st === "in" && x.rubro ? [x.rubro === "auto" && !x.dom ? E2("EN EL TALLER", "AT THE SHOP") : x.rubro === "auto" ? E2("DONDE ESTÁ EL CARRO", "AT THE CAR") : E2("EN LA CASA", "AT THE HOME"), "action"] as const : x.st === "nos" && (x.rubro === "hogar" || x.dom) ? [E2("NO HABÍA NADIE", "NOBODY HOME"), "danger"] as const : TG(E2)[x.st];
   const svc = es ? x.svc.es : x.svc.en || x.svc.es;
   return {
-    icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc}${x.dom && !x.rubro ? ` · ${E2("a domicilio", "at the client’s place")}` : ""} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}`,
+    icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc}${x.dom && !x.rubro ? ` · ${E2("a domicilio", "at the client’s place")}` : ""} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}${x.silla && ["pend", "ok", "alt", "in", "done", "nos"].includes(x.st) ? ` · ${x.silla.mia ? E2("el depósito es tuyo", "the deposit is yours") : E2(`el depósito es de ${x.silla.nombre.split(" ")[0]}`, `the deposit belongs to ${x.silla.nombre.split(" ")[0]}`)}` : ""}`,
     r: x.dep ? `${E2("Dep. ", "Dep. ")}${money(x.dep)}` : undefined, tag: tg ? tg[0] : null, tone: tg ? tg[1] : "neutral", chev: !conActs || x.chg || x.falta, onClick: () => c.det(`cita:${x.numero}`),
     acts: conActs && x.st === "pend" ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg || x.falta ? "1.5px solid var(--tl-ink)" : undefined,
   };
@@ -285,6 +298,7 @@ export function citaDetalle(c: Ctx): Sec {
       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
     ] },
+    ...notaSilla(c, x),
   ];
   const det: Fila[] = [
     ...x.opts.map((o) => ({ icon: "check", t: `${nm(o.g)}: ${nm(o.o)}`, r: o.p ? `${o.p > 0 ? "+" : "−"}${money(Math.abs(o.p))}` : undefined, compact: true, chev: false } as Fila)),
@@ -439,7 +453,7 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.st === "ok" && x.dia <= 0 && !abre) out.push({ type: "acts", items: [
     { l: x.dom ? E2("Llegué · en atención", "I arrived · in progress") : E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
     { l: x.dom ? E2("No había nadie", "Nobody home") : E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollego") }] });
-  if (x.st === "ok" && x.dia <= 0 && x.dep && !(abre && Q?.si)) out.push({ type: "note", tone: "info", t: E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
+  if (x.st === "ok" && x.dia <= 0 && x.dep && !(abre && Q?.si)) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta
   if (x.st === "in") {
     // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.
@@ -452,8 +466,9 @@ export function citaDetalle(c: Ctx): Sec {
   }
   if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
   if (puesto) out.push({ type: "note", tone: "info", t: puesto.falta <= 0 ? E2("El depósito cubre el precio final: no hay nada más que cobrar.", "The deposit covers the final price: there is nothing else to collect.")
-    : E2(`Cobras en el local ${money(puesto.falta)}${puesto.dep ? ` (el depósito de ${money(puesto.dep)} ya está pagado)` : ""}.`, `Collect ${money(puesto.falta)} at the shop${puesto.dep ? ` (the ${money(puesto.dep)} deposit is already paid)` : ""}.`) });
-  else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`Cobras en el local ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `Collect ${x.desde ? "from " : ""}${money(x.total - x.dep)} at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
+    : deOtra(x) ? E2(`En el local se pagan ${money(puesto.falta)}${depPagado(c, x, puesto.dep)}.`, `${money(puesto.falta)} is paid at the shop${depPagado(c, x, puesto.dep)}.`)
+    : E2(`Cobras en el local ${money(puesto.falta)}${depPagado(c, x, puesto.dep)}.`, `Collect ${money(puesto.falta)} at the shop${depPagado(c, x, puesto.dep)}.`) });
+  else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`${deOtra(x) ? "En el local se pagan" : "Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${depPagado(c, x, x.dep)}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `${deOtra(x) ? "To be paid at the shop:" : "Collect"} ${x.desde ? "from " : ""}${money(x.total - x.dep)}${deOtra(x) ? "" : " at the shop"}${depPagado(c, x, x.dep)}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
   out.push(...salidasCita(c, x), ...ayudaCita(c, x.numero, n ?? x.who));
   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });
   return { blocks: out, ed: null };
@@ -502,6 +517,8 @@ export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] 
       // A-1 · El servidor dijo que esto se arregla cerrando el pedido: el botón queda debajo.
       if (c.ui[`cerrar:${numero}`]) out.push({ type: "note", tone: "warn", icon: "info", t: E2("Ciérralo con «No se pudo entregar», aquí abajo, y después vuelve a responder.", "Close it with “Could not deliver”, just below, and then reply here.") });
       if (tarjeta) out.push({ type: "note", tone: "info", icon: "card", t: tarjeta });
+      const dx = c.citas?.det, de = dx?.numero === numero ? deOtra(dx) : null;
+      if (de && a.devolvible > 0) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Una devolución sale del depósito de ${de}, que renta la silla.`, `A refund comes out of the deposit of ${de}, who rents the chair.`) });
       if (pideMonto) out.push({ type: "field", k: media ? (dec === "alt" ? E2("CUÁNTO LE PROPONES REBAJAR · DÓLARES", "HOW MUCH OFF YOU PROPOSE · DOLLARS") : E2("CUÁNTO LE REBAJAS · DÓLARES", "HOW MUCH YOU TAKE OFF · DOLLARS")) : dec === "alt" ? E2("CUÁNTO LE PROPONES DEVOLVER · DÓLARES", "HOW MUCH YOU PROPOSE TO REFUND · DOLLARS") : E2("CUÁNTO LE DEVUELVES A SU TARJETA · DÓLARES", "HOW MUCH YOU REFUND TO THEIR CARD · DOLLARS"), val: monto, ph: sugerido ?? (!media && a.devolvible ? (a.devolvible / 100).toFixed(2) : "10"), ...(media ? { help: E2("Se aplica al cerrar la cita; hoy no vuelve dinero.", "Applied when the booking closes; no money goes back today.") } : {}), onChange: (v) => c.setUi({ acM: v.replace(/[^\d.]/g, "").slice(0, 7) }) });
       out.push({ type: "field", area: true, rows: 3, max: 500, k: (numero.startsWith("D-") ? E2("TU RESPUESTA · LA VE EN SU VISITA", "YOUR REPLY · SHOWN ON THEIR VISIT") : numero.startsWith("M-") ? E2("TU RESPUESTA · LA VE EN SU PEDIDO", "YOUR REPLY · SHOWN ON THEIR ORDER") : numero.startsWith("A-") ? E2("TU RESPUESTA · LA VE EN SU APARTADO", "YOUR REPLY · SHOWN ON THEIR HOLD") : E2("TU RESPUESTA · LA VE EN SU CITA", "YOUR REPLY · SHOWN ON THEIR BOOKING")), val: txt, count: `${txt.length}/500`, ph: es ? ph[dec]![0] : ph[dec]![1], onChange: (v) => c.setUi({ acT: v.slice(0, 500) }) },
         { type: "acts", items: [{ l: noAt && dec === "ok" ? (a.devolvible > 0 ? E2(`Cancelar la cita y devolver ${money(a.devolvible)}`, `Cancel booking and refund ${money(a.devolvible)}`) : E2("Cancelar la cita", "Cancel booking")) : media && pideMonto ? (dec === "alt" ? E2("Proponer rebaja al cerrar", "Propose a reduction at closing") : E2("Rebajar al cerrar", "Take off at closing")) : E2("Enviar respuesta", "Send reply"), v: "primary", icon: "check", off: txt.trim().length < 5 || c.pending || (pideMonto && !monto && (dec === "alt" || (media && !sugerido))), onClick: () => c.run(async () => { const r = await citaAyudaResponder(d.id, numero, dec as "ok" | "alt" | "no", txt, pideMonto ? monto || sugerido : null, uuid()); if (!r.ok && r.cerrar) c.setUi({ [`cerrar:${numero}`]: true }); return r; }, E2(`Respuesta enviada. ${n} la ve en To'Latino.`, `Reply sent. ${n} sees it on To'Latino.`), () => c.setUi({ acT: "", acD: "", acM: "" })) }] });
