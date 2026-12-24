@@ -34,7 +34,7 @@ import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
 import { RESULTADO_ID_CORTO } from "@/lib/admin-alcohol-comun";
-import { horaLugar } from "@/lib/hora-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -48,7 +48,7 @@ const money = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFrac
 const cuandoL = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
 /* 23 dic (admin-avisos-7) · «24 dic, 10:00 AM»: la hora ya viene en la de la ciudad de la cita (no se vuelve a convertir). */
-const paraCita = (t: string, en: boolean) => { const d = new Date(`${t}:00Z`); return `${new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(d).replace(/\./g, "")}, ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(d)}`; };
+const paraCita = (t: string, en: boolean) => horaAdmin(`${t}:00Z`, en, { timeZone: "UTC" });
 const DISP = (E2: EF): Record<string, string> => ({
   needs_response: E2("DISPUTA · FALTA RESPONDER", "DISPUTE · NEEDS RESPONSE"),
   under_review: E2("DISPUTA · EL BANCO REVISA", "DISPUTE · BANK REVIEWING"), won: E2("DISPUTA GANADA", "DISPUTE WON"),
