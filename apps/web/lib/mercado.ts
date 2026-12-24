@@ -1,6 +1,7 @@
 import { VE_LA_CASA } from "./lugar-pedido";
 import { pesarUna } from "./pesar";
 import { montoVisto, type Montos } from "./monto-visto";
+import { noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -281,7 +282,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (conTarjeta && T?.cuenta && pm) {
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total: retener, subtotal: subt, pm, userId, numero: num, tipo: "merc", alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
-      if (!ret.ok) { await c.query("rollback"); return { ...no(ret.mensaje.es, ret.mensaje.en), tarjeta: true }; }
+      if (!ret.ok) { await c.query("rollback"); return { ...no(ret.mensaje.es, ret.mensaje.en), ...(noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }) }; }
       retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${num} (se retuvo y no se guardó)`, en: `Market order ${num} (held and not saved)` }, monto: retener, persona: userId, negocio: b.id, ciudad: b.city };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: la hoja verifica y la pantalla vuelve a enviar con la misma clave (la retención verificada se reusa).
@@ -1004,6 +1005,8 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
     if (!T.on || !T.cuenta) { await c.query("rollback"); return no("El mercado no está cobrando con tarjeta ahora. Pídeles que corten menos.", "The market is not taking cards right now. Ask them to cut less."); }
     // BO · M3 · La comisión de lo de más, con la regla de Márgenes que el pedido congeló (la misma con que se cobra al final), no la de fee_rules.
     const fee = Math.min(await comisionDeRegla(c, "merc", mas, p.regla), mas);
+    // La tarjeta es la del pedido (aquí no se elige): si ya no está guardada, no se retiene más.
+    if (!(await tarjetaParaCobrar(userId, p.pm)).ok) { await c.query("rollback"); return no("La tarjeta de este pedido ya no está guardada. No se cobró nada: pídele al mercado que corte menos.", "This order's card is no longer saved. Nothing was charged: ask the market to cut less."); }
     const idem = `merc-mas-${opId}-${seq}-${mas}-${p.pm.slice(-24)}`;
     // Lo que el banco confirmó (o tiene pendiente) por otro monto de este pedido ya no se usa: se suelta antes de retener el de ahora.
     await soltarVerifs((await c.query<Verif>(VERIF_SQL, [userId, `merc-mas-${opId}-`, idem])).rows, userId, numero);

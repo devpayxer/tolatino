@@ -1528,7 +1528,7 @@ function ReasonConfirm({
     value: amount.value,
     onChange: amount.onChange,
     placeholder: amount.placeholder,
-    inputMode: "decimal",
+    inputMode: amount.im || "decimal",
     style: {
       flex: 1,
       minWidth: 0,

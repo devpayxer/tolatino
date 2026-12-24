@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 6daa4498efc5691601ea7ba299437d1c322003e64e2c3e11b31914ddca234075
+// fuente: sha256 de datos.ts = 041dc78228821cb93d49416b46c85d941efbf123e70bdc780422ded1f1788429
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -397,7 +397,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Cigna", "Cigna"),
     E2("UnitedHealthcare", "UnitedHealthcare"),
     E2("Consulta sin seguro", "Self-pay visit"),
-    E2("El precio completo, sin sorpresas.", "The full price, no surprises."),
+    E2("El precio completo de una consulta. Si no lo pones, tu página dice «Pregunta el precio».", "The full price of a visit. If you leave it blank, your page says “Ask the price”."),
     E2("Telemedicina", "Telehealth"),
     E2("Consultas por video.", "Video visits."),
     E2("Atiendes niños", "You see children"),

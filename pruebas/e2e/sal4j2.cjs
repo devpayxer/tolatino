@@ -37,7 +37,7 @@ async function pedir(m, nota) {
     values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', '${S}', '${MU}', 'cancelled', '{}'::jsonb, 0, 0, 0, 'local', now() - interval '32 days', now() - interval '31 days', 'admin', gen_random_uuid(), true, now() - interval '31 days') returning id`).split('\n')[0];
   sql(`insert into op_private (operation_id, reason, note_enc) values (${vieja}, 'chequeo', decode(repeat('ab', 40), 'hex')) /* 40 bytes como un cifrado (la base pide 29–1400) */`);
   sql(`update operations set status = 'cancelled', cancelled_by = 'admin' where user_id = '${MU}' and kind = 'appointment' and status in ('pending','confirmed','change_proposed')`);
-  await entrar(m, '5705550122'); await entrar(d, '5705550244');
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122'); await entrar(d, '5705550244');
   const N1 = await pedir(m, 'Me duele la garganta');
   // ESPERA-FIJA: el barrido de citas borra notas a lo sumo una vez por minuto por proceso (citas-flujo.ts): se le da hasta 75 s, llamándolo cada 5 s.
   { let borrada = false; for (let i = 0; i < 15 && !borrada; i++) { execSync(`curl -s -o /dev/null -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`); borrada = sql(`select (note_enc is null)::text from op_private where operation_id = ${vieja}`) === 'true'; if (!borrada) await new Promise((r) => setTimeout(r, 5000)); }
@@ -51,14 +51,16 @@ async function pedir(m, nota) {
   await clic(detalle(d).getByRole('button', { name: 'No aceptamos su seguro' }));
   ok(await espera(() => sql(`select status || '|' || status_detail || '|' || (respond_by between now() + interval '115 minutes' and now() + interval '121 minutes')::text from operations where number = '${N1}'`), 'pending|seg|true') === 'pending|seg|true', '«No aceptamos su seguro» → la hora guardada 2 h');
   const avSeg = sql(`select body from notifications where ref_id = '${N1}' and tpl = 'sal_cita_seg' order by id desc limit 1`);
-  ok(avSeg && !/Quisqueya|Consulta|garganta/i.test(avSeg), `aviso al paciente neutro: «${avSeg}»`);
+  ok(avSeg && !/Quisqueya|Consulta|garganta|seguro/i.test(avSeg), `aviso al paciente neutro: «${avSeg}»`);
   // ── El paciente elige: seguir sin seguro ──
   await m.goto(B + `/cita/${N1}`); await verV(m.getByText('¿QUÉ QUIERES HACER?'));
   ok(!!(await vis(m.getByText('No aceptan tu seguro').first())), 'cita: «No aceptan tu seguro»');
   await m.screenshot({ path: OUT + 'j6-cita-seg-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: /Seguir sin seguro · \$85/ }));
   ok(await espera(() => sql(`select status || '|' || total_cents || '|' || (details->'precio'->>'es') from operations where number = '${N1}'`), 'confirmed|8500|$85 · SIN SEGURO') === 'confirmed|8500|$85 · SIN SEGURO', 'seguir sin seguro → confirmada, en la consulta $85 · SIN SEGURO');
-  ok(sql(`select count(*) from notifications where ref_id = '${N1}' and tpl = 'biz_sal_seg_ok'`) === '1', 'el consultorio recibe «sigue sin seguro» (neutro)');
+  ok(sql(`select count(*) from notifications where ref_id = '${N1}' and tpl = 'biz_sal_seg_ok'`) === '1', 'el consultorio recibe que quedó confirmada (neutro)');
+  ok(!/seguro|insurance/i.test(sql(`select string_agg(title || ' ' || body, ' ') from notifications where ref_id = '${N1}'`)), 'ningún aviso de la cita nombra el seguro');
+  ok(!/seguro/i.test(sql(`select coalesce(string_agg(action || ' ' || after::text, ' '), '') from audit_entries where after->>'cita' = '${N1}'`)), 'la auditoría de la cita no nombra el seguro');
   ok(sql(`select count(*) from payments where operation_id = (select id from operations where number = '${N1}')`) === '0', 'nada se cobró en la app');
   // ── Sin elegir a las 2 h: se libera ──
   const N2 = await pedir(m, 'Control de presión');

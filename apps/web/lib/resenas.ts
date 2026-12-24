@@ -3,7 +3,7 @@ import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { ponerAcceso, txAcceso } from "./acceso-db";
-import { valor } from "./config";
+import { horasAyudaAhora } from "./plazo-negocio";
 import { detectarIdioma, idiomaTexto } from "./traductor";
 import { hora } from "./pedir";
 
@@ -370,7 +370,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
     negocio: { id: b.id, name: b.name, pro: b.pro, food: b.food, logo: b.logo, ciudad: b.ciudad, meta: [b.subs, b.ciudad].filter(Boolean).join(" · "), rubro },
     op, hechos, cita, mia: mia ? { ...tarjeta(mia), puede: mia.puede, hasta: mia.hasta, numero: mia.numero, fotoIds: fotos } : null,
     pool: pool.map((x) => ({ id: x.id, name: x.name })),
-    ayudaH: await valor("ayuda_negocio_h"), // 9n-5 · las horas del negocio para responder una ayuda (Configuración), para el aviso de calificación baja
+    ayudaH: await horasAyudaAhora(b.id), // 9n-5 · las horas que tendría el negocio para responder una ayuda pedida ahora (plazo_ayuda), para el aviso de calificación baja
   };
 }
 export type ParaEscribir = NonNullable<Awaited<ReturnType<typeof paraEscribir>>>;
@@ -451,7 +451,8 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     if (!o) return {};
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
     const tiene = !!z.seguro && !!z.seguro.kind && z.seguro.kind !== "none";
-    if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio ? { pago: z.precio } : {}) };
+    // DO-1 · Con un seguro aceptado la app no sabe cuánto pagó: «PAGASTE» sale solo con el precio sin seguro (o la marca de gratis) del consultorio.
+    if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /^(\$|Gratis)/.test(z.precio.es) ? { pago: z.precio } : {}) };
     return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
   }
   const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(

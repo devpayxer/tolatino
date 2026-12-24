@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-LISTING (prototipo «APP-NEG-LISTING · móvil» y «· desktop»): ficha base de la Fase 1, compuesta con el
    sistema de diseño. Pro: pestañas cuando hay más de una (Resumen, Relacionados…); Free: una sola página. */
+import { conRed } from "@/lib/con-red";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import type { ArticuloRenta } from "@/lib/rentas";
 import type { ArticuloVenta } from "@/lib/apartados";
@@ -176,7 +177,7 @@ export function Ficha({ puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, f
   const guardar = async () => {
     const antes = guardado;
     setGuardado(!antes);
-    const r = await guardarNegocio(f.id);
+    const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
     if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);

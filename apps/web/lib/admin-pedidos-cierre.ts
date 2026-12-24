@@ -17,13 +17,13 @@ export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
       order by a.at, a.id limit 20`, [s.cities])).rows;
 }
 
-export type CierreTx = { num: string; k: string; bname: string; por: string; quien: string | null; cuando: string; motivo: Bi; relato: Bi | null;
+export type CierreTx = { num: string; k: string; bname: string; por: string; quien: string | null; cuando: string; tz: string; motivo: Bi; relato: Bi | null;
   cobros: { st: string; monto: number; devuelto: number }[]; efectivo: boolean;
   pruebas: { llego: string | null; llamadas: number; foto: string | null; rep: string | null } | null };
 export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | null> {
   if (!/^(?:[AM]-)?\d{1,12}$/.test(numero)) return null;
-  const o = (await db().query<{ id: string; num: string; k: string; bname: string; por: string; m: string; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; cuando: string; pago: boolean }>(
-    `select o.id::text, o.number as num, o.kind as k, b.name as bname, o.cancelled_by as por, o.cancel_reason as m, o.details as det, to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando, o.pay_mode = 'app' as pago
+  const o = (await db().query<{ id: string; num: string; k: string; bname: string; por: string; m: string; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; cuando: string; tz: string; pago: boolean }>(
+    `select o.id::text, o.number as num, o.kind as k, b.name as bname, o.cancelled_by as por, o.cancel_reason as m, o.details as det, zona_ciudad(o.city_id) as tz, to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando, o.pay_mode = 'app' as pago
        from operations o join businesses b on b.id = o.business_id
       where o.number = $1 and o.status = 'cancelled' and o.kind in ('order', 'market_order', 'hold') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0];
   if (!o) return null;
@@ -36,6 +36,6 @@ export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | n
     `select case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [o.id])).rows;
   const cx = o.por === "admin" ? o.det?.cxEq : o.det?.cxNeg;
-  return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,
+  return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, tz: o.tz, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,
     pruebas: a?.pruebas ? { ...a.pruebas, rep: a.repartidor?.rep ?? null } : null };
 }

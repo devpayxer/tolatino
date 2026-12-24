@@ -7,6 +7,47 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Mi cuenta › Pagos
+Cada movimiento abre lo suyo, la devolución sin hacer lo dice, y Mandao sale en la lista.
+
+## 23 dic · C-1 · Comida dice lo que hay
+- C-1 · Comida dice lo que hay. La ficha de un negocio que no recibe pedidos en la app dice «pide llamando» y no ofrece ordenar; el mapa conserva los filtros de la lista; «Recoger» en vez de «Pickup» en español; en Mi cuenta la etiqueta larga del pago va en dos líneas; la propina dice a quién llega. Queda «Pickup» en el menú del cliente y del panel (Comida 2) y en datos sembrados de muestra.
+
+## 23 dic · Doctores: lo que ve el equipo (Seguridad · S-77, 1076; letra IF del carril)
+- Doctores: en la vista del equipo, Transacciones, el buscador, la ficha del caso y la auditoría, una cita de Doctores sale como «Cita», sin servicio, seguro ni importe; los avisos y el calendario tampoco los nombran. Guardián saludSinDatosAlEquipo. Las filas de auditoría y los avisos ya enviados antes no se reescriben.
+
+## 23 dic · E-1 · Quién es del equipo (Seguridad · S-68)
+- E-1 (Seguridad · S-68): quién es del equipo hoy y con qué partes se dice en un solo sitio (1240), con su guardián. No cambia ninguna pantalla.
+
+## 23 dic · Seguridad · S-47 · primera pieza
+- Seguridad · S-47 · primera pieza, hecha.
+
+## 23 dic · Super Admin y sin señal, parte 1 (1166 y 1178; sin servir todavía)
+- ADM-6, POR-1 (en parte), ADM-7, ADM-11: una acción que falla (sin señal, corte a medias, servidor caído, versión nueva, sesión vencida) ya no tumba la pantalla: lo dice, conserva lo escrito y el botón se vuelve a encender. Toda acción se llama por `lib/con-red.ts` (guardián accionProtegida, 12 casos al revés). Pantallas propias para lo que se cae y lo que no existe. Comparación: DoorDash y Uber (intentar otra vez sin perder el pedido), Yelp (404 con buscador).
+- Seguridad · S-64 · hecho (guardián tarjetaVivaAlCobrar, 15 casos al revés).
+- ADM-10, pieza común: un solo lector de dinero y cantidades (`lib/dinero-comun.ts`), sus dos campos en `packages/ui` y la confirmación cuando un precio cambia diez veces o más. Los campos de siempre pasan a ella en la entrega siguiente.
+- Menores: ADM-1, 3, 8, 9, 12, 13, 14, TAR-5 y TAR-6.
+
+## 23 dic · Seguridad · S-45 (carril Arreglos; sin servir todavía)
+Seguridad · S-45 · hecho.
+
+## 23 dic · C-6, el menú completo (carril Comida 2; decisión GF; interruptores menu_completo y carta_foto apagados; sin servir todavía)
+Alérgenos en tres estados, combos, opciones en dos pasos, libra y media, y leer el menú de una foto como borrador oculto. Migraciones 0850 a 0854 y 0856 (la 0855 va después, sola). La pieza de libra y media no cobra nada todavía. Los textos de Apertura hacen falta para encender carta_foto.
+
+## 23 dic · CAT-2 y CAT-5: tu cita se pone al día sola (carril Servicios; sin servir todavía)
+«Tu cita», abierta en Cancelar mientras el negocio la cancela: al tocar «Sí, cancelar», la pantalla cambia sola a cancelada.
+
+## 23 dic · DO-1 · Doctores: precio y seguro (decisión IF; sin servir todavía)
+La página dice solo lo que dijo el consultorio: sin precio puesto, «Pregunta el precio» (antes salía $85 de fábrica); la app no calcula el copago; «Sin costo» sale solo en lo que el consultorio marcó gratis con tu seguro, y lo confirma él. Si no aceptan tu seguro se dice antes de pedir la cita, y «Seguir sin seguro» no vale donde no atienden sin seguro. Una cita con seguro por revisar espera al consultorio aunque confirme solo. El alta guarda sus seguros y su precio, sin nada premarcado. Sin tope de citas en Gratis. El seguro elegido para una cita no cambia el principal de la cuenta.
+
+## 23 dic · Transporte TR-0 y TR-1 (0870-0875; sin servir todavía)
+Seguridad · S-37 y S-38, y el dinero y las salidas de un viaje: lo que se cierra al cancelar, «Tu viaje», el panel y el Super Admin. Guardianes permisoDelViaje, datosDelViaje y salidasDelViaje, con sus al revés.
+
+## 23 dic · Super Admin y citas (0842; carril Hogar 2; sin servir todavía)
+Decidir un caso de Soporte avisa también al negocio, en sus dos idiomas, una sola vez y sin el nombre del cliente ni lo que se le escribió. «Ver cierre» funciona en citas y visitas; las fichas 360 cuentan solo lo cobrado. Guardián decisionLlegaAlNegocio, con su al revés.
+
+## 23 dic · Niños y Deporte, pieza 1 (sin servir todavía)
+Una sola regla (puerta-insc) para la ficha, la página de inscribirse y el servidor; lo pedido a tiempo se contesta aunque la fecha límite haya pasado; la edad o el grado se comparan con el cupo; el cuidado en casa sale siempre por zona. Migración 1200; guardianes puertaInsc y cuidadoEnCasa; ayuda cupos-y-licencia y membresias-y-liga.
 ## 23 dic · Herramienta de subir y dibujos de Noche
 - Herramienta de subir: mira lo servido en la dirección de salud del sandbox; antes esperaba sin reconocerlo nunca. Dirigida 51463727330 en verde, con una inestable: seg9w12j3.
 - Noche: sus seis familias ya tienen dibujo, de los que trae el paquete (la prueba cat-familias-icono lo cazó al juntar).
@@ -38,6 +79,10 @@ Plan: `docs/diseno/plan/belleza-completa.md`. No toca citas, dinero ni planes. Q
 4. **Alta de un negocio de Belleza «A comisión»:** se guarda como lo dijo. «Rentan su silla» nace como empleados y su panel (Servicios) le dice por qué: falta invitar a cada persona con su cuenta (B-1).
 5. **Panel:** los textos valen para cualquier oficio, y dicen que la renta y el porcentaje se pagan por fuera. En el sandbox, 28 negocios de ejemplo tendrán servicios.
 6. **Panel › Servicios, uno que dice «PON EL PRECIO»:** al escribir el precio y guardar, queda a la vista solo (antes seguía «Oculto» sin decirlo; vale también para Profesionales y las demás).
+
+## 23 dic · El plazo del negocio, lo que se lee y el aviso al abrir (H-1b; sin servir todavía)
+
+- **23 dic · El plazo del negocio cuenta solo con el local abierto (Hogar H-1b, plan `docs/diseno/plan/plazo-del-negocio.md`).** Migraciones 0596 a 0599. **Qué mirar:** (1) pedir una cita fuera del horario del negocio: antes de enviar dice desde cuándo cuenta y hasta cuándo contesta; (2) la cita pendiente; (3) una hora muy cercana a la apertura: avisa que quizá no alcancen; (4) panel › Citas: «Plazo para contestar una cita»; (5) una cita cerrada: «Pagaste en total». **Elecciones que se pueden cambiar:** plazos de 24 y 48 h con al menos 4 h abiertas; de 22:00 a 7:00 no cuenta en citas; hasta 2 solicitudes pendientes por persona en el mismo negocio (3 en total); cancelar sin costo si el negocio confirmó tarde (hoy es gratis hasta la hora de la cita, aunque el negocio haya confirmado a los pocos minutos; otra opción es un margen contado desde la confirmación, por ejemplo unas horas, y después el costo normal); tope de 7 días en la Ayuda; el plazo de una cita termina 60 minutos antes de su hora; aviso de poco margen con menos de 30 minutos abiertos; el aviso al abrir cuenta solo solicitudes nuevas (no los cambios de hora pedidos); el cambio de hora pedido en una cita ya confirmada no se alarga si el negocio cambia su horario después (la cita sigue igual); y aceptar un cambio de hora tardío no da una cancelación gratis nueva.
 
 ## 23 dic · El tiempo del cliente para contestar otra hora (H-1b, P5; sin servir todavía)
 Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el plazo del negocio en una confirmada. **Comparado:** Airbnb (si no contestan un cambio, la reserva sigue igual) y Fresha (el negocio mueve y avisa).

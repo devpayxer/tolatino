@@ -13,7 +13,7 @@ const casos = [
   [L, '  if (!s?.puede("neg", "ver")) return null;', '  if (!s) return null;'],
   [L, "and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [negocioId, s.ciudadesRol]", "and $2::text[] is not null`, [negocioId, s.ciudadesRol]"],
   [L, 'return { yo: s, negocio, kind: "owner", partes: ["all"], soloVer: true };', 'return { yo: s, negocio, kind: "owner", partes: ["all"] } as Acceso & { soloVer: true };'],
-  [L, '  if (!r) return null;\n  const partes = r.kind === "owner"', '  if (!r) return accesoPanelSoloLectura(negocioId);\n  const partes = r.kind === "owner"'],
+  [L, '  if (!r) return null;\n  const partes = r.partes;', '  if (!r) return accesoPanelSoloLectura(negocioId);\n  const partes = r.partes;'],
   [L, '  if (!acc.soloVer) await (await import("./suscripcion")).procesar(id)', '  await (await import("./suscripcion")).procesar(id)'],
   // (3) la página: sin ?equipo=1, sin auditar, sin marcar la petición, marcando una solicitud vista, con las tarjetas de quien mira
   [P, 'const equipo = !dueno && sp.equipo === "1" ? await accesoPanelSoloLectura(id) : null;', 'const equipo = !dueno ? await accesoPanelSoloLectura(id) : null;'],

@@ -30,7 +30,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **¿Por qué no veo el teléfono del repartidor?** Porque el contacto es por el enlace de DoorDash; así no se comparte tu número ni el suyo.
 - **¿Puedo dejar propina al terminar?** No en un pedido que lleva DoorDash: DoorDash no deja cambiarla después de recoger. Se elige antes de pagar.
 - **¿Por qué me dice «solo para recoger»?** Porque algo de tu pedido no lo lleva DoorDash y ese negocio no tiene repartidores propios. Cambia a **recoger** o quita el producto.
-- **¿Quién recibe mis datos?** DoorDash recibe tu nombre de pila, teléfono y dirección solo para esa entrega y no los usa para publicidad. Lo explica la Privacidad.
+- **¿Quién recibe mis datos?** DoorDash recibe tu nombre de pila, tu teléfono, tu dirección y las indicaciones de entrega que escribas (y si es para dejar en la puerta), además del número del pedido, el monto de los productos, la propina y cuántos artículos son (sin sus nombres), solo para esa entrega y no los usa para publicidad. Lo explica la Privacidad.
 
 ## English
 
@@ -62,4 +62,4 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **Why can't I see the driver's phone?** Contact goes through DoorDash's link, so neither your number nor theirs is shared.
 - **Can I tip after delivery?** Not on an order DoorDash carries: DoorDash does not allow changing it after pickup. Choose it before paying.
 - **Why does it say "pickup only"?** Because something in your order is not carried by DoorDash and that business has no drivers of its own. Switch to **pickup** or remove the item.
-- **Who gets my data?** DoorDash receives your first name, phone and address only for that delivery and does not use them for advertising. Privacy explains it.
+- **Who gets my data?** DoorDash receives your first name, phone, address and any delivery instructions you write (and whether to leave it at the door), plus the order number, the amount of the items, the tip and how many items there are (without their names), only for that delivery and does not use them for advertising. Privacy explains it.

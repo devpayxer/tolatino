@@ -84,7 +84,13 @@ delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
 **¿Y si cambian el precio después de pedir?** Tu pedido guarda el precio con el que lo hiciste.
 
-**¿Qué es «Lleva o es» en un plato?** Las etiquetas que marcó el negocio en su panel (picante, vegetariano, sin gluten, pescado o mariscos, lácteos, huevo, maní o nueces). Las pone el negocio, no To'Latino: no son una garantía médica. Si tienes una alergia, pregúntale al negocio antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+**¿Cómo sé si un plato lleva algo que no puedo comer?** Abre el plato. Verás hasta tres listas: lo que **lleva**, lo que el negocio dice que **no lleva**, y lo que **el negocio no ha dicho**. Que algo no esté dicho no significa que no lo lleve. Si eliges una opción que sí lo lleva, la hoja del plato te avisa.
+
+**¿Quién dice lo que lleva un plato?** El negocio, no To'Latino: no es una garantía médica. Si tienes una alergia, pregúntale antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+
+**¿Puedo buscar dentro del menú?** Sí, si el menú tiene seis platos o más. Escribe el plato, un ingrediente o la categoría. Debajo salen los filtros de dieta que algún plato de ese menú cumple; solo muestran lo que el negocio declaró.
+
+**¿Por qué falta un plato en mi pedido guardado?** Porque el menú cambió: el negocio quitó el plato o una de las opciones que elegiste. Te lo decimos arriba del menú. Si lo quieres, agrégalo otra vez.
 
 ## Cupón
 Si sigues a un negocio y publicó un **cupón para seguidores**, al pagar escribe el código en **Código de cupón** y toca **Aplicar**. Si vale, dice «−$3.00 ·
@@ -170,9 +176,13 @@ Pickup is still available.
 
 **What if they change the price after I order?** Your order keeps the price you made it with.
 
-**What is «CONTAINS OR IS» on a dish?** The labels the business marked in its panel (spicy, vegetarian, gluten-free, fish or shellfish, dairy, egg, peanuts or tree
-nuts). The business sets them, not To'Latino: they are not a medical guarantee. If you have an allergy, ask the business before ordering (Message or Call) and
-write it in the dish instructions.
+**How do I know if a dish has something I can't eat?** Open the dish. You will see up to three lists: what it **contains**, what the business says it is **free of**, and what **the business hasn't said**. Not said does not mean it is free of it. If you pick an option that does contain it, the dish sheet warns you.
+
+**Who says what a dish contains?** The business, not To'Latino: it is not a medical guarantee. If you have an allergy, ask before ordering (Message or Call) and write it in the dish instructions.
+
+**Can I search inside the menu?** Yes, if the menu has six dishes or more. Type the dish, an ingredient or the category. Below it are the diet filters that some dish on that menu meets; they only show what the business declared.
+
+**Why is a dish missing from my saved order?** Because the menu changed: the business removed the dish or one of the options you picked. We tell you above the menu. If you still want it, add it again.
 
 ### Coupon
 If you follow a business and it posted a **follower coupon**, type the code in **Coupon code** at checkout and tap **Apply**. If it works, it says «−$3.00 ·

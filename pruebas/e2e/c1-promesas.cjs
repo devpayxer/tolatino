@@ -172,7 +172,7 @@ async function hastaDonde(p, casa) {
   finally {
     if (b) await b.close();
     try {
-      await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[DOM, MEX, MERC]]);
+      await db.query(`update businesses set status = 'suspended', geo = null where id = any($1::text[])`, [[DOM, MEX, MERC]]);
       await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'C1p' and is_test and phone like '+1570555%'`);
     } catch (e) { console.log(e.message); }
     await db.end().catch(() => undefined);

@@ -42,6 +42,8 @@ Audiencia: vecino. Tema: pedidos._
 | Tu banco no confirma (o cierras sin confirmar) | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta. |
+| Quitaste la tarjeta en otra pantalla y la de pago seguía abierta | «Esa tarjeta ya no está guardada: elige otra.» No se cobra ni se retiene nada, y lo que tenías apartado sigue igual. |
+| Un plan, una renta o algo que se repite tiene una tarjeta que ya quitaste | No se cobra: sigue el mismo camino que una tarjeta rechazada y te pedimos poner otra. |
 | El negocio no tiene cuenta de cobro o la apagó | No sale «Tarjeta»: solo pago en el local. |
 | Stripe pide un dato más al negocio | Cobros dice «Stripe necesita un dato más» con «Completar en Stripe». |
 | To'Latino retiene los pagos al negocio | Cobros lo dice con el motivo; no se pierde nada. |
@@ -106,6 +108,8 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | The bank asks to confirm when renewing something you don't see in the app (Pro, tool rental at pickup) | Pro: you get the notice with the link to the sheet. The rental: the deposit and the rent are charged at pickup, without you in the app; if your bank asks to confirm either one, you get the notice with the link to the sheet (the deposit stays held while you confirm the rent). If you do not confirm it, nothing is charged and we ask you to change the card. |
 | Your bank doesn't confirm (or you close without confirming) | There is no order and no charge: try another card. |
 | The same order is sent twice (double tap) | Only one hold: each attempt has its own key. |
+| You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
+| A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
 | You change cards after a decline | It is a new attempt with the other card. |
 | The business has no payout account or turned it off | «Card» doesn't show: only in-store payment. |
 | Stripe asks the business for one more piece of information | Payouts says «Stripe needs one more piece of information» with «Complete in Stripe». |

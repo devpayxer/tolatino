@@ -33,6 +33,7 @@ const SIN_PASAR = 14;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
   "layaway.ts:cancelarPlan",
+  "evento-privado.ts:cancelarEvp",
 ]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {
@@ -67,6 +68,7 @@ export function montoQueVio({ falla, sinComent, archivos }) {
   if (!/and status in \('paid', 'waived'\)`, \[x\.plan, cual\]\)\)\.rowCount\) \{ await soltarVerificada\(c, x, userId, cual\); return YA_PAGADA; \}/.test(lay) || !lay.includes("montoVisto({ total: cual === s.seq ? visto!.monto : undefined }")) falla(G, L + "layaway.ts", 0, "pagarCuota: dejó de mirar que la cuota sea la que la persona vio y que no esté pagada");
   // S-70 · Las millas de un vehículo que se renta, como su precio.
   { const re = sinComent(L + "rentas.ts"), i = re.search(/const km = millasVistas\(f\.visto, it\.veh\);\s+if \(!km\.vale\) return /); if (i < 0 || i > re.indexOf("insert into rentals")) falla(G, L + "rentas.ts", 0, "apartarRenta: dejó de comparar las millas que la persona vio"); }
+  if (!/if \(d\.e === "cobrada"\) \{\s+const otra = await moverDinero\(numero, \{ usuario: userId \}\)/.test(sinComent(L + "evento-privado.ts"))) falla(G, L + "evento-privado.ts", 0, "cancelarEvp: a tiempo y ya cobrado, la devolución se pide en ese momento");
   const c = sinComent(M);
   if (!/if \(!Number\.isSafeInteger\(antes\) \|\| \(antes as number\) < hoy\) para = true;/.test(c)) falla(G, M, 0, "sin el monto visto, o con uno menor que el vigente, no se cobra");
   if (/^\s*import\b/m.test(c)) falla(G, M, 0, "la cuenta común no importa nada: también la usan las pantallas");

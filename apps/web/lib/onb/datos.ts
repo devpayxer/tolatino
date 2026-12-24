@@ -234,7 +234,7 @@ const window = {};
       top: ['Medicina general', 'Dentista', 'Pediatría', 'Clínica sin cita y urgencias', 'Terapia física', 'Quiropráctico', 'Psicología y consejería', 'Farmacia'],
       own: { k: ['TUS SEGUROS', 'YOUR INSURANCE'], t: ['¿Qué seguros aceptas?', 'Which insurance do you take?'], s: ['Es lo primero que preguntan los pacientes. Sale como filtro.', 'It’s the first thing patients ask. It shows as a filter.'], qs: [
         { k: 'ins', type: 'chips', t: ['MARCA LOS QUE ACEPTAS', 'PICK THE ONES YOU TAKE'], def: [], opts: [C('medicaid', 'Medicaid'), C('medicare', 'Medicare'), C('chip', 'CHIP (niños)', 'CHIP (kids)'), C('highmark', 'Highmark'), C('geisinger', 'Geisinger'), C('upmc', 'UPMC'), C('aetna', 'Aetna'), C('cigna', 'Cigna'), C('uhc', 'UnitedHealthcare')] },
-        { k: 'cash', type: 'money', t: ['Consulta sin seguro', 'Self-pay visit'], s: ['El precio completo, sin sorpresas.', 'The full price, no surprises.'], min: 0, max: 400, step: 5, def: 85 },
+        { k: 'cash', type: 'money', t: ['Consulta sin seguro', 'Self-pay visit'], s: ['El precio completo de una consulta. Si no lo pones, tu página dice «Pregunta el precio».', 'The full price of a visit. If you leave it blank, your page says “Ask the price”.'], min: 0, max: 400, step: 5, desde: 20, def: 0 },
         { k: 'tele', type: 'yn', t: ['Telemedicina', 'Telehealth'], s: ['Consultas por video.', 'Video visits.'], def: false },
         { k: 'kids', type: 'yn', t: ['Atiendes niños', 'You see children'], def: true }] },
       sell: { t: ['Tus servicios', 'Your services'], who: ['los consultorios', 'practices'] },
@@ -245,8 +245,8 @@ const window = {};
         ter: [S('Evaluación inicial', 'Initial evaluation', 60, 80, 150, 100, 1), S('Sesión', 'Session', 45, 60, 120, 80, 1), S('Paquete de 5 sesiones', '5-session package', 45, 280, 550, 350, 0), S('Sesión por video', 'Video session', 45, 50, 100, 70, 0, { bind: 'tele' })] },
       ops: [O('local', 'store', 'Tengo consultorio', 'I have an office', 'Los pacientes vienen a mí.', 'Patients come to me.'), O('casa', 'car', 'Voy a domicilio', 'Home visits', 'Visitas en la casa del paciente.', 'Visits at the patient’s home.'), O('rento', 'key', 'Rento un consultorio', 'I rent an office', 'Atiendo dentro de otra clínica.', 'I see patients inside another clinic.')],
       hours: W7(i => i < 5 ? H(1, 8, 17) : i === 5 ? H(1, 9, 13) : H(0)),
-      map: o => ({ amen: [(o.ins || []).length && 'Acepta seguro', 'Precio sin seguro', o.tele && 'Telemedicina', o.kids && 'Atiende niños'], tags: ['sinseguro', o.tele && 'tele'], cx: { ins: (o.ins || []).slice(), cash: +o.cash || 0 }, tool: { ins: (o.ins || []).slice(), cash: +o.cash || 0, sin: true, tele: !!o.tele } }),
-      sum: (o, es) => (o.ins || []).length + (es ? ' SEGUROS · $' : ' INSURERS · $') + (o.cash || 0) + (es ? ' SIN SEGURO' : ' SELF-PAY')
+      map: o => ({ amen: [(o.ins || []).length && 'Acepta seguro', +o.cash > 0 && 'Precio sin seguro', o.tele && 'Telemedicina', o.kids && 'Atiende niños'], tags: ['sinseguro', o.tele && 'tele'], cx: { ins: (o.ins || []).slice(), cash: +o.cash || 0 }, tool: { ins: (o.ins || []).slice(), cash: +o.cash || 0, sin: true, tele: !!o.tele } }),
+      sum: (o, es) => (o.ins || []).length + (es ? ' SEGUROS' : ' INSURERS') + (+o.cash ? ' · $' + o.cash + (es ? ' SIN SEGURO' : ' SELF-PAY') : '')
     },
     'NEG-PRO': {
       top: ['Preparación de impuestos', 'Contador', 'Abogado de inmigración', 'Notario público', 'Seguros de auto', 'Traducción e interpretación', 'Envío de dinero y remesas', 'Reparación de celulares'],
