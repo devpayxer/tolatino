@@ -88,40 +88,17 @@ llevar llaves, porque hoy es un `for` de una sola línea:
 El caso de `P4` mete la línea justo después de la línea de metadatos, a propósito: prueba que la excepción de `_Pantallas: …_` acaba
 donde acaba esa línea. Si `pruebas/reparto-alreves.json` reparte `alreves7a` por tiempo, sube su peso (12) en proporción a los 10 casos nuevos.
 
-## Cómo entra
+## Cómo entra: no entra (24 dic)
 
-Va en un solo commit, `ayuda-sin-notas-internas.mbox`, junto a esta página. Está hecho sobre `claude/integracion` 267c39b3d (Paquete 4)
-y lleva los 62 archivos: 59 artículos de `docs/ayuda`, más `scripts/ayuda/forma.mjs`, `guardianes/run.mjs` y
-`pruebas/alreves/alreves7a.cjs`. Entra en un solo commit, como pide la regla de las subidas juntas (CC): la regla que endurece va con el
-arreglo que la deja en verde.
+Esta propuesta **se retira**. El mismo encargo ya entró en `claude/integracion` (Paquete 4), hecho por Arreglos (765ba1b2f). Ese commit trae
+su propio guardián, `ayudaSinNotasInternas` (`guardianes/fragmentos/ayuda-sin-notas-internas.mjs`), con su «al revés», y deja limpios los
+artículos.
 
-```sh
-git am -3 docs/diseno/plan/ayuda-sin-notas-internas.mbox
-git rm docs/diseno/plan/ayuda-sin-notas-internas.mbox   # no hace falta después
-node scripts/ayuda/indexar.mjs                           # después de juntar
-```
+Medida contra esa punta: lo único que la regla de esta página caza y la suya no son los `otro-articulo.md`. Su diseño los permite a propósito,
+porque la pantalla los vuelve un enlace con el título. Aparte quedaban dos líneas con una ruta en crudo, que van como texto en el parche de
+cuentas y privacidad (`ayuda-cuentas-y-privacidad.mbox`).
 
-**Qué lleva:**
-- **Los nombres de archivo:** se cambiaron por «Título» con un script, en el idioma de la línea y con el título del `# Español · English`.
-- **Lo demás:** lo reescribió Sonnet y Opus revisó cada línea contra el código.
-- **Donde Apertura ya había cambiado la misma línea** (73431e8c5, Paquete 4), se queda la suya, que pasa la regla nueva. Solo 9 de esas
-  líneas seguían nombrando un archivo; quedan con su «Título».
-- **Cuatro frases del cotejo de cuentas y privacidad** caen en las mismas líneas y van incluidas. En notificaciones: «hasta 3 intentos en
-  total». En repartidor-cuenta: la calificación, ES y EN.
-- **Lo que no toca:**
-  - `vivienda-justa.md` ni `accesibilidad.md`.
-  - La línea `_Pantallas: …_`.
-  - Las menciones a «Configuración» que no son una clave.
-
-**Comprobado sobre `claude/integracion` 267c39b3d con el commit puesto:**
-- `git am -3` aplica limpio.
-- `node guardianes/run.mjs` pasa entero, sin fallos.
-- `node pruebas/alreves/alreves7a.cjs` da 47/47: los 37 de antes y los 10 nuevos.
-- `node scripts/ayuda/indexar.mjs --revisar` da 309 artículos con la forma única, y la regla nueva no encuentra ninguna nota.
-- El indexador, corrido contra la base local en una transacción que se deshace, no da errores.
-
-**Lo recoge** Integración al final del Paquete 5, o en el 6. Lo que la regla saque de los artículos que traen los demás carriles se corrige
-en la línea; el guardián no se afloja.
+Dos guardianes para la misma clase serían ruido, así que no se suma `notaInterna`. Lo que falte en su lista se le pide a quien lo tiene.
 
 ## Cómo se hizo
 
