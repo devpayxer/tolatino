@@ -208,6 +208,7 @@ type Cierre = { kind: string; m: NoEntrega; pago: boolean };
 const cierreDe = async (op: string): Promise<Cierre | undefined> => (await db().query<Cierre>(`select o.kind, o.cancel_reason as m, o.pay_mode = 'app' as pago from operations o where o.id = $1::bigint and o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} and not ${ES_ENCARGO}`, [op])).rows[0];
 /* L: lo que pasó con lo que vuelve; cliente y negocio: la frase del dinero, con espacio delante. */
 type Queda = { L: DevCancelar[]; cliente: Bi; negocio: Bi };
+const YA_EQUIPO: Bi = { es: " El equipo de To'Latino ya resolvió la devolución de este pago.", en: " The To'Latino team already settled the refund for this payment." }, EQUIPO: Queda = { L: [], cliente: YA_EQUIPO, negocio: YA_EQUIPO };
 const NADA: Queda = { L: [], cliente: { es: "", en: "" }, negocio: { es: "", en: "" } };
 /* Con el commit hecho: manda lo anotado, suelta lo retenido y devuelve lo que la pasarela cobró entre medias. Repetirlo no mueve nada dos veces. */
 async function trasCerrar(op: string): Promise<Queda> {
@@ -240,7 +241,7 @@ async function comoVa(op: string): Promise<Queda> {
       else if (q.queda <= 0 && q.banco > 0) L.push({ e: "banco", monto: q.banco });
       // S-98 · Con una disputa abierta nada va en camino: espera a que el banco la cierre.
       else if (q.disputa) L.push({ e: "disputada", monto: q.queda });
-      else if (q.resuelta) continue; // lo cerró el equipo con la persona: aquí no se promete nada
+      else if (q.resuelta) return EQUIPO; // quizá por fuera de Stripe: ni «va en camino» ni «no se cobró nada»
       else if (d) L.push(d);
       else if (z.m === "enc_no_llevado") L.push(q.queda > 0 ? { e: p.mano ? "fallida" : "en_camino", monto: q.queda } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
     }

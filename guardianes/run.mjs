@@ -32431,7 +32431,7 @@ const guardianes = {
     // 23 dic (fallos de Hogar y Auto, D-1) · Los BUCLES: en uno que escribe, todo «return no(…)» confirma lo de las vueltas anteriores aunque en el texto vaya antes de escribir
     // (ajustarFinal guardaba la primera línea y decía «no» por la segunda). Mira también txAuditada y las transacciones con el tipo de lo que devuelven, que el recorrido de arriba
     // no ve. BUCLE_PENDIENTE solo puede encoger. Al revés: alrevesEstimadoBaja.
-    const BUCLE_PENDIENTE = new Map([["apps/web/lib/apartados.ts|apartadoCliente", [1, "otraTalla, con varias líneas ofrecidas a la vez: el arreglo es de la sesión de Tiendas (leer y bloquear todo, revisar y después escribir)"]]]);
+    const BUCLE_PENDIENTE = new Map();
     const bucles = (b) => [...b.matchAll(/\b(?:for|while)\s*(?:await\s*)?\(|\bdo\s*\{/g)].flatMap((m) => {
       let i = m.index + m[0].length;
       if (m[0].endsWith("{")) return [[i, cuerpo(b, i - 1)]];

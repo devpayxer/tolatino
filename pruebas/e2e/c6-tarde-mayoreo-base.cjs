@@ -99,7 +99,7 @@ const propon = async (b, n, u, min) => T.proponerHora(b, n, u, min, (await T.tar
     console.log('3 · El cliente lo cancela: vuelve todo, una vez');
     ok(!(await CX.cancelarTardeCliente(AJENA, n)).ok && (await est(n)).status === 'confirmed', 'otra persona no');
     const dos = await Promise.all([CX.cancelarTardeCliente(U, n), CX.cancelarTardeCliente(U, n)]); x = await est(n);
-    ok(dos.every((r) => r.ok) && x.status === 'cancelled' && x.por === 'user' && x.motivo === 'sin_listo' && x.ref === x.cobro && x.devs === 1 && x.llave === `ccx-${x.id}` && x.aud === 1, 'dos toques a la vez: una devolución completa con la llave de los encargos y una línea en la auditoría', [dos, x]);
+    ok(dos.every((r) => r.ok) && x.status === 'cancelled' && x.por === 'user' && x.motivo === 'sin_listo' && x.ref === x.cobro && x.devs === 1 && x.llave.startsWith(`ccx-${x.id}-p`) && x.aud === 1, 'dos toques a la vez: una devolución completa con la llave de los encargos y una línea en la auditoría', [dos, x]);
     ok(P.devueltas.filter((z) => z.llave.includes(`ccx-${x.id}`) || z.n === x.cobro).length === 1 && (await quedan()) === q0, 'las 10 cajas vuelven una vez', await quedan());
     ok(de(n, 'ord_cx_tarde').length === 1 && de(n, 'biz_cx_tarde').length === 1 && de(n, 'biz_cx_tarde')[0].href.includes('det=merc:'), 'un aviso a cada quien, a su página');
     const ct = await T.cierreTarde({ usuario: U }, n), cn = await T.cierreTarde({ negocio: B }, n); ok(ct?.cliente.por === 'user' && /\$/.test(ct.cliente.dinero.es) && !!cn && (await T.cierreTarde({ usuario: AJENA }, n)) === null, 'la página dice qué pasó y cuánto vuelve', ct);
