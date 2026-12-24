@@ -81,6 +81,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             case when permiso_vigente(b.id, 'dealer_autos') then 'ok' when anuncio_permitido(b.id, 'auto') then 'gracia'
                  when exists (select 1 from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null and l.status = 'review') then 'revision'
                  when exists (select 1 from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null and l.status <> 'withdrawn' and (l.status = 'expired' or l.expires_on < fecha_en_ciudad(l.city_id, now()))) then 'vencida'
+                 when exists (select 1 from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null and l.verified_at is not null and l.expires_on is null and l.sin_fecha_hasta is not null) then 'fecha'
                  else 'falta' end as an,
             (select max(l.gracia_hasta)::text from licenses l join license_rules r on r.kind = l.kind and r.license_class = 'dealer_autos' where l.business_id = b.id and l.member_id is null) as gh,
             (select count(*)::int from vehicle_listings v where v.business_id = b.id and v.status = 'sold' and v.status_at > now() - interval '30 days') as v30,
@@ -410,7 +411,7 @@ export async function recalcularFiltrosAutos(c: Q, negocio: string) {
   if (V.length && V.every((x) => x.title === "limpio" && x.history)) F.add("limpio");
   if (h.casa) F.add("casa");
   if (bhph && h.reporta) F.add("reporta");
-  if (h.prueba.horas > 0) F.add("prueba"); // 4ie: alguna hora de prueba de manejo abierta
+  if (h.prueba.horas > 0 && !pausa) F.add("prueba"); // 4ie: alguna hora de prueba de manejo abierta
   if (conInventario(h.kind) && !pausa) {
     const n = Math.max(h.lot, V.length), uno = n === 1;
     tj.eta = h.kind === "moto" ? { es: `${n} ${uno ? "vehículo" : "vehículos"} en la tienda`, en: `${n} ${uno ? "vehicle" : "vehicles"} in store` }

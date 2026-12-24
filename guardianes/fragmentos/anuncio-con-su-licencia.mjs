@@ -1,8 +1,8 @@
 // 24 dic · Seguridad · S-58 (segunda parte) · Guardián anuncioConSuLicencia (permisos): el anuncio que pide licencia sale y recibe solicitudes solo con ella al día.
-//   (1) toda consulta de apps/web que lee vehicle_listings pregunta anuncio_permitido (ANUNCIO_OK, ANUNCIO_OK_CIUDAD) o está CONTADA en SIN_LICENCIA con su porqué (el panel del dueño, el
+//   (1) toda consulta de apps/web que lee vehicle_listings pregunta anuncio_permitido (ANUNCIO_OK, ANUNCIO_OK_NEGOCIO, ANUNCIO_OK_CIUDAD) o está CONTADA en SIN_LICENCIA con su porqué (el panel del dueño, el
 //       equipo, lo ya vendido). Una nueva sube la cuenta y cae; una que se quita la baja y también cae;
 //   (2) la petición que espera respuesta no se confirma ni cambia de hora sin la licencia, y lo ya confirmado se avisa y no se cancela;
-//   (3) los días de más de la renovación los pone solo la base: solo si la licencia valía justo antes, 10 como mucho desde que vence, nunca al licor ni a la de una persona, y se borran cuando el equipo decide;
+//   (3) los días de más de la renovación los pone solo la base: solo si la licencia valía justo antes, 10 como mucho desde que vence, nunca al licor ni a la de una persona, y se borran cuando el equipo dice que no o pone la fecha nueva;
 //   (4) esos días sirven solo para seguir publicado: nadie más lee gracia_hasta (ni el sello, ni quién atiende, ni Niños) y ninguna otra función de la base los mira.
 // Al revés: pruebas/alreves/alrevesAnuncioLicencia.cjs. Prueba: pruebas/e2e/anuncio-licencia.cjs.
 const G = "anuncioConSuLicencia", L = "apps/web/lib/", DM = "packages/db/migrations", M = `${DM}/1301_anuncio_con_su_licencia.sql`;
@@ -16,7 +16,7 @@ export const SIN_LICENCIA = {
   [`${L}admin-analitica.ts`]: [2, "vendidos y cargados (Super Admin)"],
   [`${L}resenas.ts`]: [1, "si el carro de una visita ya hecha se vendió"],
 };
-const LEE = /\b(?:from|join)\s+vehicle_listings\b/gi, PIDE = /\$\{ANUNCIO_OK(?:_CIUDAD)?\("v", "auto"/g;
+const LEE = /(?:\b(?:from|join)|,)\s+(?:lateral\s+)?(?:only\s+)?(?:public\.)?"?vehicle_listings\b/gi, PIDE = /\$\{ANUNCIO_OK(?:(?:_CIUDAD)?\("v", "auto"|_NEGOCIO\("\$1", "auto"\))/g;
 
 export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, falla, sinComent, codigo }) {
   if (!existsSync(M)) return falla(G, M, 0, "falta la migración de anuncio_permitido");
@@ -26,8 +26,9 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
     if (n > c) falla(G, f, 0, `lee carros sin mirar si el dealer tiene su licencia al día (${n}, contadas ${c}): lleva ANUNCIO_OK o se cuenta con su porqué en SIN_LICENCIA`);
     else if (n < c) falla(G, f, 0, `la cuenta de SIN_LICENCIA bajó (${n}, contadas ${c}): actualízala`);
   }
+  for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x))) if (/\$\{ANUNCIO_OK\w*\([^)]*\)\}\s+or\s+(?!\$3::bigint is not null\))/.test(sinComent(f))) falla(G, f, 0, "un «or» al lado de ANUNCIO_OK deja salir el carro sin su licencia");
   const P = una(sinComent(`${L}visible-publico.ts`));
-  if (!P.includes("`anuncio_permitido(${a}.business_id, '${tipo}')`") || !P.includes("`${a}.business_id <> all ((select negocios_sin_anuncios('${tipo}', ${ciudad}))::text[])`")) falla(G, `${L}visible-publico.ts`, 0, "ANUNCIO_OK ya no pregunta a la base si el anuncio puede salir");
+  if (!P.includes("`(select anuncio_permitido(${negocio}, '${tipo}'))`") || !P.includes("`anuncio_permitido(${a}.business_id, '${tipo}')`") || !P.includes("`${a}.business_id <> all ((select negocios_sin_anuncios('${tipo}', ${ciudad}))::text[])`")) falla(G, `${L}visible-publico.ts`, 0, "ANUNCIO_OK ya no pregunta a la base si el anuncio puede salir");
   // (2)
   const V = una(sinComent(`${L}visitas-inm.ts`)), trozo = (de, a) => { const i = V.indexOf(de), j = V.indexOf(a, i + 1); return i < 0 ? "" : V.slice(i, j < 0 ? undefined : j); };
   if (!V.includes("o.details->>'what' in ('prueba', 'oferta') and not anuncio_permitido(o.business_id, 'auto'))`")) falla(G, `${L}visitas-inm.ts`, 0, "la solicitud por un carro ya no mira la licencia del dealer");
@@ -42,7 +43,7 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
   for (const [pide, dice] of [
     ["if tg_op = 'INSERT' then new.gracia_hasta := null; return new; end if;", "una licencia recién agregada nace con días de más"],
     ["if current_user = 'tolatino_app' then new.gracia_hasta := old.gracia_hasta; end if;", "la app puede escribir los días de más"],
-    ["if new.checked_at is distinct from old.checked_at or new.status not in ('review', 'valid')", "los días de más siguen después de que el equipo decidió"],
+    ["if (new.checked_at is distinct from old.checked_at and new.status <> 'valid') or (new.expires_on is not null and new.expires_on is distinct from old.expires_on) or new.status not in ('review', 'valid')", "los días de más siguen después de que el equipo decidió"],
     ["if old.member_id is null and licencia_vale(old.id) and not exists (select 1 from license_kinds k where k.key = old.kind and k.alcohol) then", "los días de más se dan a una licencia que ya no valía, a la de licor o a la de una persona"],
     ["new.gracia_hasta := least(fecha_en_ciudad(old.city_id, now()), old.expires_on) + 10;", "con un número nuevo ya no son 10 días como mucho"],
     ["new.gracia_hasta := old.expires_on + 10;", "la renovación ya no son 10 días desde que vence"],
@@ -54,6 +55,7 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
   for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x) && ![`${L}autos.ts`, `${L}licencias.ts`].includes(x))) if (/gracia_hasta/.test(sinComent(f))) falla(G, f, 0, "gracia_hasta solo la leen la herramienta del dealer y el aviso de la que venció: no decide un sello ni quién atiende");
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x) && !M.endsWith(x))) {
     const t = una(readFileSync(`${DM}/${f}`, "utf8"));
-    if (/gracia_hasta|function (?:public\.)?(?:anuncio_permitido|permiso_para_anunciar|negocios_sin_anuncios|licenses_gracia)\b/i.test(t)) falla(G, `${DM}/${f}`, 0, "otra migración cambia quién puede publicar sin su licencia al día: revisa este guardián con ella");
+    if (/gracia_hasta|function (?:public\.)?(?:anuncio_permitido|permiso_para_anunciar|negocios_sin_anuncios|licenses_gracia|licenses_tarjeta_dealer)\b|trigger (?:if exists )?licenses_gracia\b|alter table (?:only )?(?:public\.)?licenses disable trigger|(?:update|delete from) license_rules\b[^;]*dealer_autos/i.test(t)) falla(G, `${DM}/${f}`, 0, "otra migración cambia quién puede publicar sin su licencia al día: revisa este guardián con ella");
+    else if (f !== "0533_control_por_subcategoria.sql" && /function (?:public\.)?novedad_permitida\b/i.test(t)) falla(G, `${DM}/${f}`, 0, "otra migración cambia quién puede publicar sin su licencia al día: revisa este guardián con ella");
   }
 }

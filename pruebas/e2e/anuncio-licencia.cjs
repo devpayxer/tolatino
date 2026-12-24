@@ -69,8 +69,11 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   r = await V.decidirOtraHora(c3, r3.numero, true); ok(!r.ok && /licencia/.test(r.msg.es) && await st(r3.numero) === 'change_proposed', 'ni se acepta la propuesta', r);
   await V.avisarSinLicencia(); await V.avisarSinLicencia();
   ok(await st(r1.numero) === 'confirmed' && await avisos(c1, 'vis_lic_vencida') === 1 && await avisos(due, 'biz_vis_lic') === 1, 'la confirmada sigue en pie y se avisa una vez a cada parte', [await st(r1.numero), await avisos(c1, 'vis_lic_vencida'), await avisos(due, 'biz_vis_lic')]);
+  { const rx = await V.pedirVisita(c4, N, { item: it, hora: h2, licencia: true, clave: crypto.randomUUID() }, 'local').catch((e) => ({ ok: false, e: String(e) })); ok(!rx.ok, 'tampoco por otra hora'); }
   ok(await avisos(c2, 'vis_lic_vencida') === 0, 'a quien no tiene nada confirmado no se le escribe');
   r = await V.responderVisita(N, r2.numero, 'nopuede', due); ok(r.ok, 'decir que no, siempre se puede', r);
+  { await vence(200); const r5 = await pide(c2, h2); await vence(-1); await q(`update operations set respond_by = now() - interval '1 minute' where number = $1`, [r5.numero]); await V.barrerVisitas({ numero: r5.numero });
+    ok(r5.ok && await st(r5.numero) === 'expired' && await avisos(c2, 'vis_lic_fin') === 1 && await avisos(c2, 'vis_exp') === 0, 'la que vence dice por qué: no podía confirmar', [r5, await st(r5.numero), await avisos(c2, 'vis_lic_fin')]); }
   await vence(200); await V.avisarSinLicencia(); await V.avisarSinLicencia(); ok(await avisos(c1, 'vis_lic_renovada') === 1, 'al renovar, un aviso al cliente');
   r = await V.decidirOtraHora(c3, r3.numero, true); ok(r.ok && await st(r3.numero) === 'confirmed', 'y la que esperaba se puede aceptar', r);
   { const E = await negocio('efectivo', 'NEG-DEALER', ['NEG-DEALER-01']); await q(`insert into dealer_settings (business_id, city_id, kind_override) values ($1, 'hzl', 'cash')`, [E]);
@@ -83,6 +86,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   await vence(5); await renueva(); ok((await fila()).g === dia(15), 'sale hasta 10 días después de vencer', await fila());
   ok(await en(5) && await en(15) && !(await en(16)), 'el día 10 todavía sale; el 11, no');
   await renueva(); await renueva(); ok((await fila()).g === dia(15), 'mandarla otra vez no alarga nada');
+  await decide('valid'); ok((await fila()).g === dia(15), 'el equipo la comprueba sin poner fecha nueva: no los quita');
   await q(`update licenses set gracia_hasta = $2::date where id = $1::bigint`, [lic, dia(300)]); ok((await fila()).g === dia(15), 'la app no los puede escribir');
   // El tiempo pasa: la licencia venció ayer y la renovación ya estaba enviada.
   dueno(`alter table licenses disable trigger user; update licenses set expires_on = '${dia(-1)}', gracia_hasta = '${dia(9)}' where id = ${lic}; alter table licenses enable trigger user;`);
@@ -90,6 +94,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   ok(!(await q1(`select permiso_vigente($1, 'dealer_autos') v`, [N])).v, 'y para todo lo demás, no vale');
   await L.barrerLicenciasFecha(); ok(await avisos(due, 'biz_licencia_gracia') === 1 && await avisos(due, 'biz_licencia_vencida') === 0, 'el aviso dice hasta cuándo sale, no que ya se quitó', [await avisos(due, 'biz_licencia_gracia'), await avisos(due, 'biz_licencia_vencida')]);
   await q(`update licenses set status = 'review' where id = $1::bigint`, [lic]); ok(await est() === 'gracia', 'tocarla otra vez ya vencida no la quita ni la alarga'); ok((await fila()).g === dia(9), 'el mismo día');
+  { const m = await q1(`select count(*) filter (where permiso_para_anunciar(id, 'dealer_autos') is distinct from (permiso_vigente(id, 'dealer_autos') or id = $1))::int mal, count(*) filter (where permiso_vigente(id, 'dealer_autos'))::int si from businesses`, [N]); ok(m.mal === 0 && m.si > 5, 'en todos los negocios dice lo mismo que permiso_vigente (este, por los 10 días)', m); }
   await decide('not_found'); ok(await sale() === NO && (await fila()).g === null, 'el equipo dice que no: en pausa ese día', await fila());
   await vence(-1); await q(`update licenses set status = 'review', renovada_at = clock_timestamp() where id = $1::bigint`, [lic]); ok((await fila()).g === null && await sale() === NO, 'enviada después de vencer: en pausa hasta verificarla', await fila());
   await vence(100); await q(`update licenses set number = 'VD-9', expires_on = null, status = 'review' where id = $1::bigint`, [lic]); ok((await fila()).g === dia(10) && await sale() === SI && await sello() === 0, 'con un número nuevo: 10 días desde hoy, sin sello', await fila());

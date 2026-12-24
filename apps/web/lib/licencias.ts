@@ -111,7 +111,7 @@ export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
   const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; vence: string; otra: boolean; marca: string; hasta: string | null }>(
     `with c as (
        select l.id, l.business_id, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.expires_on, l.recomprobar,
-              case when exists (select 1 from license_rules r where r.kind = l.kind and r.license_class = 'dealer_autos') and l.member_id is null then l.gracia_hasta end as hasta, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
+              case when exists (select 1 from license_rules r where r.kind = l.kind and r.license_class = 'dealer_autos') and l.member_id is null and permiso_para_anunciar(l.business_id, 'dealer_autos') then l.gracia_hasta end as hasta, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol join businesses b on b.id = l.business_id and b.status = 'active'
         where l.status = 'valid' and l.expires_on between (now() at time zone 'America/New_York')::date - 8 and (now() at time zone 'America/New_York')::date + 31
      ), e as (select c.*, case when quedan < 0 then 'vencida' when quedan <= 1 then '1' when quedan <= 7 then '7' else '30' end as marca from c where quedan between -7 and 30)

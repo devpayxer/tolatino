@@ -175,7 +175,7 @@ export type HerrAutos = {
   fin: boolean; itin: boolean; noCredit: boolean; itinDown: number; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
   fee: number; tags: number; tope: number; taxBp: number | null; lot: number; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
   // S-58 · Si sus carros salen: ok · gracia (venció, con la renovación enviada a tiempo y en revisión, hasta ese día) · revision · vencida · falta. En los tres últimos están en pausa.
-  anuncio: { est: "ok" | "gracia" | "revision" | "vencida" | "falta"; hasta: string | null };
+  anuncio: { est: "ok" | "gracia" | "revision" | "vencida" | "fecha" | "falta"; hasta: string | null };
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };

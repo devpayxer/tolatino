@@ -6,7 +6,7 @@ import type { Lang } from "./modelo";
 import { tapar } from "./tapar";
 import { usd } from "../dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { ANUNCIO_OK, CON_PRECIO_CATALOGO, CONTROL_OK, MAYORES_OK, PLAN_OFRECIDO } from "../visible-publico";
+import { ANUNCIO_OK_NEGOCIO, CON_PRECIO_CATALOGO, CONTROL_OK, MAYORES_OK, PLAN_OFRECIDO } from "../visible-publico";
 
 /* 7f · Lo que El Compa sabe de un NEGOCIO para contestar a sus clientes (fase7-compa.md §3 «Qué datos ve · Respuesta automática»; prototipo
    datos/compa.js data()). Recibe SOLO el id del negocio y lee lo que su PÁGINA PÚBLICA ya muestra, de los temas que el dueño encendió:
@@ -75,7 +75,7 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
         where i.business_id = $1 and i.removed_at is null and i.status <> 'hidden' and i.module in ('menu', 'shop', 'svc') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ${PLAN_OFRECIDO("i")}
           and (s.id is null or (s.visible and s.removed_at is null)) and (i.module <> 'svc' or i.sell) and not coalesce(i.is_extra, false)
           and not exists (select 1 from property_listings pl where pl.item_id = i.id and not (${MAYORES_OK("pl")} and pl.status in ('available', 'pending')))
-          and not exists (select 1 from vehicle_listings v where v.item_id = i.id and not (${ANUNCIO_OK("v", "auto")} and v.status in ('lot', 'pending')))
+          and not exists (select 1 from vehicle_listings v where v.item_id = i.id and not (${ANUNCIO_OK_NEGOCIO("$1", "auto")} and v.status in ('lot', 'pending')))
         order by i.module, i.sort, i.id limit 30`, [negocio]) : null,
     T.has("faq") ? db().query<{ q: string; a: string }>(`select coalesce(question->>$2, question->>'es') as q, coalesce(answer->>$2, answer->>'es') as a from faqs where business_id = $1 order by sort, id limit 12`, [negocio, lang]) : null,
   ]);

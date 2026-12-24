@@ -9,7 +9,7 @@ import {
 import type { SelloPub } from "./fe-publico";
 import { retirosDe, type Retiro } from "./retiros";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { ANUNCIO_OK, CONTROL_OK } from "./visible-publico";
+import { ANUNCIO_OK_NEGOCIO, CONTROL_OK } from "./visible-publico";
 
 /* La ficha de Venta de Autos (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3 «Precio en la puerta», §4id; neg-dealer-kind.js
    faq L39–63, metaOf L101–104, btnOf L106, tabL L107, post L110–160).
@@ -56,7 +56,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
               v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
               v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status
          from vehicle_listings v join items i on i.id = v.item_id
-        where v.business_id = $1 and v.status in ('lot', 'pending') and v.otd_cents is not null and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")} and ${ANUNCIO_OK("v", "auto")}
+        where v.business_id = $1 and v.status in ('lot', 'pending') and v.otd_cents is not null and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")} and ${ANUNCIO_OK_NEGOCIO("$1", "auto")}
         order by (v.status = 'lot') desc, i.sort, i.id limit ${TOPE_CARROS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcAutoPub[] }) : db().query<SvcAutoPub>(

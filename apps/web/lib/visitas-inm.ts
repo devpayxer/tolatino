@@ -595,19 +595,20 @@ export async function horasPrueba(c: Q, negocio: string) {
    como en lib/cita-licencia.ts: si el proceso se corta, el aviso sale en la siguiente vuelta (la marca de entregado dice lo que ya salió). */
 export async function avisarSinLicencia(): Promise<number> {
   await db().query(`update operations x set details = (x.details - 'dealer_con_lic') || jsonb_build_object('dealer_sin_lic', ${MARCA_AHORA}), updated_at = now()
-     from (select o.id from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and not o.details ? 'dealer_sin_lic' and ${SIN_LICENCIA} order by o.id limit 500 for update of o skip locked) s where x.id = s.id and x.kind = 'visit'`);
+     from (select o.id from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and not o.details ? 'dealer_sin_lic' and ${SIN_LICENCIA} and not ${EN_PAUSA} order by o.id limit 500 for update of o skip locked) s where x.id = s.id and x.kind = 'visit'`);
   await db().query(`update operations x set details = (x.details - 'dealer_sin_lic') || jsonb_build_object('dealer_con_lic', ${MARCA_AHORA}), updated_at = now()
      from (select o.id from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and o.details ? 'dealer_sin_lic' and not ${SIN_LICENCIA} order by o.id limit 500 for update of o skip locked) s where x.id = s.id and x.kind = 'visit'`);
   const L = (await db().query<{ num: string; tpl: "vis_lic_vencida" | "vis_lic_renovada"; marca: string }>(
     `with c as (select o.id, o.number, o.user_id, case when o.details ? 'dealer_sin_lic' then 'vis_lic_vencida' else 'vis_lic_renovada' end as tpl, coalesce(o.details->>'dealer_sin_lic', o.details->>'dealer_con_lic') as marca
-                  from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and (o.details ? 'dealer_sin_lic' or o.details ? 'dealer_con_lic'))
+                  from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at > now() and (o.details ? 'dealer_sin_lic' or o.details ? 'dealer_con_lic') and not ${EN_PAUSA})
      select c.number as num, c.tpl, c.marca from c where not exists (select 1 from notif_once n where n.key = c.tpl || ':' || c.id || ':' || c.marca || ':' || c.user_id) order by c.id limit 300`)).rows;
   const { avisar, avisarNegocio } = await import("./avisos"), B = new (await import("./barrido-uno")).Fallos("visitasLicencia");
   await B.cada(L, (x) => `solicitud ${x.num}`, async (x) => {
     const o = await leer(db(), "o.number = $1", [x.num]);
     if (!o) return;
-    if (x.tpl === "vis_lic_vencida") await avisarNegocio(o.biz, "biz_vis_lic", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o) },
-      { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num], unaVez: `biz_vis_lic:${o.id}:${x.marca}` });
+    // Primero el negocio: si el suyo no queda, se repite todo en la siguiente vuelta (la marca de cada uno evita el doble).
+    if (x.tpl === "vis_lic_vencida" && await avisarNegocio(o.biz, "biz_vis_lic", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o) },
+      { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num], unaVez: `biz_vis_lic:${o.id}:${x.marca}` }) === false) throw new Error("el aviso al negocio no quedó (se reintenta en la siguiente corrida)");
     if (await avisar(o.uid, x.tpl, { negocio: o.negocio, num: o.num, cuando: cuandoL(o) }, { href: `/vis/${o.num}`, ref: ["visit", o.num], unaVez: `${x.tpl}:${o.id}:${x.marca}` }) === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
   });
   B.fin();
@@ -652,12 +653,13 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
         : `update operations set status = 'expired', status_detail = 'sin_respuesta', respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
       if (alt) await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await soltar(c, grupoVivo(o));
-      await ev(c, o.id, "vis_exp", "system", null, alt ? { es: "No respondió a la otra hora", en: "No answer to the other time" } : { es: "El negocio no contestó a tiempo", en: "The business did not reply in time" });
+      await ev(c, o.id, "vis_exp", "system", null, o.sinLic ? { es: "El negocio no podía confirmar: su licencia no está al día", en: "The business could not confirm: its license is not current" } : alt ? { es: "No respondió a la otra hora", en: "No answer to the other time" } : { es: "El negocio no contestó a tiempo", en: "The business did not reply in time" });
       return o;
     });
     if (!o) continue;
     n++;
-    if (o.status === "pending") await avisarCliente(o, "vis_exp");
+    if (o.sinLic) { await avisarCliente(o, "vis_lic_fin"); if (o.status !== "pending") await avisarNeg(o, "biz_vis_lic_fin"); } // S-58 · no fue que nadie contestara: no se podía
+    else if (o.status === "pending") await avisarCliente(o, "vis_exp");
     // «Otra hora» que no contestó: se cancela y se avisa a los dos, una vez (solo quien la cancela avisa; otra pasada ya no la ve).
     else { await avisarCliente(o, "vis_alt_fin"); await avisarNeg(o, "biz_vis_alt_fin"); }
   }

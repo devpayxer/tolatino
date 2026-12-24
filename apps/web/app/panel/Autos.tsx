@@ -51,6 +51,7 @@ function notaLicencia(c: Ctx): Bloque | null {
   const t = est === "gracia" ? E2(`Revisamos la renovación de tu licencia de dealer. Tus carros siguen en tu página, sin el sello, hasta el ${d}.`, `We are reviewing your dealer license renewal. Your cars stay on your page, without the seal, until ${d}.`)
     : est === "revision" ? E2("Tus carros están en pausa: salen en tu página en cuanto verifiquemos tu licencia de dealer.", "Your cars are paused: they show on your page as soon as we verify your dealer license.")
     : est === "vencida" ? E2("Tus carros están en pausa: tu licencia de dealer venció. No se borró nada y vuelven solos cuando verifiquemos la renovada.", "Your cars are paused: your dealer license expired. Nothing was deleted and they come back on their own once we verify the renewed one.")
+    : est === "fecha" ? E2("Tus carros están en pausa: a tu licencia de dealer le falta la fecha de vencimiento. Escríbela en Tus licencias.", "Your cars are paused: your dealer license is missing its expiration date. Add it in Your licenses.")
     : E2("Tus carros están en pausa: para que salgan en tu página hace falta tu licencia de dealer verificada.", "Your cars are paused: they need your verified dealer license to show on your page.");
   return { type: "note", tone: est === "gracia" || est === "revision" ? "warn" : "danger", icon: "law", t, cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") };
 }
