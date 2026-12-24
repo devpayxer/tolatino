@@ -1406,3 +1406,24 @@ Panel › la cita, después de «Llegué» y los 15 minutos de espera. Un toque 
 **Sobre una base que viene de la versión anterior.** Se sembró con `7a0d1b811` (530 migraciones) y se subió a 670, como hizo el servidor. Ninguna operación ni pago anterior cambió de estado o de monto. COM-19 y COM-20 pasan igual, y un pedido con tarjeta llega de punta a punta (1096). Se abren bien un pedido, dos mesas y cuatro eventos privados que ya existían, y también Hoy y Transacciones. Los datos son de la semilla, no de la app anterior en uso.
 
 **Lo que solo se puede ver en el sandbox:** el mapa de un pedido en camino (en la copia no hay mapas), las fotos servidas por nginx, los avisos al teléfono y la velocidad con Cloudflare delante.
+
+## Repetido sobre `8896f236d` (24 dic, copia local limpia): SOP-1
+
+**SOP-1 arreglado.** Va para la subida 7; en el sandbox todavía no está. En Soporte se escribe $2,000, dice el tope, se corrige y sale solo el monto corregido:
+
+- Cita de un cobro, teléfono, en la misma hoja: $30 (C-4829).
+- Pedido, computadora, en la misma hoja: $5 (1001).
+- Cita de dos cobros, computadora: $130 en la misma hoja, completo entre los dos cobros (C-4823), y $50 tras recargar (C-4828).
+
+En Transacciones, si la pasarela rechaza y se corrige el monto en la misma hoja, también sale: $130 de dos cobros en computadora (C-4820) y $40 en teléfono (C-4801). `tx-devolver-queda` y `sop7b` pasan enteras. Las citas son de la semilla, con sus cobros ajustados en la base para tener uno o dos.
+
+## Mercados y rentas, sobre `9b057a77e` (24 dic, copia local limpia)
+
+Va para la subida 7; en el sandbox todavía no está.
+
+- **CAT-7 arreglado.** «Cancelar pedido» pregunta antes de cancelar. Al cancelar antes de que acepten, ya no salen pasos en verde: dice que se canceló y que se soltaron los $29.13. Visto en teléfono ES (M-6114) y computadora EN (M-6115).
+- **Pedido del que no queda nada (M-6116):** se quitaron los dos productos y se mandó. Se cierra, suelta los $15.59 y lo dicen el panel, el aviso y la pantalla del cliente.
+- **Envío encendido sin punto en el mapa:** la pantalla del pedido dice «Este mercado todavía no hace envíos por la app», ES y EN.
+- **Con sus pruebas, enteras:** `mer0-dinero`, `mer0b-servidor`, `renta-devuelve` y `devolver-con-disputa`.
+
+**No mirado en pantalla:** la cola de Ayuda con dos cobros (se mira en el commit unido a citas y Belleza, donde ese trozo cambia), los días tarde de una renta, la cuota ya pagada de un apartado, los minutos de más y la foto de «no había nadie».
