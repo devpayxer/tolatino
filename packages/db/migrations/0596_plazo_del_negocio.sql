@@ -9,13 +9,16 @@
 --       p_despierto: además no cuenta de 22:00 a 7:00, las horas en que los avisos al negocio callan (lib/avisos.ts y lib/push/cola.ts): un local de 24 horas no se entera a
 --       las 3 AM de una cita. Es para las citas; lo que se pide y se sirve de noche (comida, mesas, noche) no lo usa.
 --   · plazo_cita: lo mismo para una cita (reglas 3b y 4). p_hora: la de la cita; en un cambio de hora, la primera de las dos; nula si todavía no la eligió. p_envio: cuándo se envió la
---     solicitud (mover la hora no lo cambia). p_desde: desde cuándo corre. p_pide: cuándo eligió esa hora. Las horas salen de booking_policies.expires_h (2 de fábrica).
+--     solicitud (mover la hora no lo cambia). p_desde: desde cuándo corre. p_pide: cuándo eligió esa hora. Las horas salen de p_h (las de una solicitud
+--     ya enviada) o, sin él, de booking_policies.expires_h (2 de fábrica); las devuelve en `horas`, para guardarlas.
+--       Menos de 24: esas horas con el local abierto. 24 o más: lo que llegue más tarde entre esas horas de reloj desde p_pide y plazo_min_abierto_h con el local abierto (regla 5).
 --       tope: 60 minutos antes de la cita (si la piden con menos de 90 minutos, media hora, sin pasar de su hora) y nunca después de cita_tope_envio.
 --   · cita_tope_envio: 144 horas desde que se envió. El banco guarda lo retenido 7 días: queda uno para cobrar. Lo usan también mover la solicitud y la otra hora del negocio.
 --   · operations.answer_from: desde cuándo corre el tiempo de respuesta (la apertura, si pidieron con el local cerrado).
+--   · operations.answer_h: con cuántas horas se envió. Si el negocio cambia su plazo después, lo ya enviado sigue con las suyas (0597).
 --   · plazo_min_abierto_h: en los plazos de 24 y 48 horas, las horas abiertas que el negocio tiene como mínimo.
 --
--- compatible: tres funciones, una columna que admite nulo y una clave; la app anterior no las lee. Repetible.
+-- compatible: tres funciones, dos columnas que admiten nulo y una clave; la app anterior no las lee. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -54,11 +57,12 @@ $$;
 
 create or replace function cita_tope_envio(p_envio timestamptz) returns timestamptz language sql stable as $$ select p_envio + interval '144 hours' $$;
 
-create or replace function plazo_cita(p_biz text, p_hora timestamptz, p_envio timestamptz default now(), p_desde timestamptz default now(), p_pide timestamptz default now())
-returns table (vence timestamptz, abre timestamptz, abiertos_min int, con_horario boolean, tope timestamptz) language sql stable as $$
-  select z.vence, z.abre, z.abiertos_min, z.con_horario, t.tope
+create or replace function plazo_cita(p_biz text, p_hora timestamptz, p_envio timestamptz default now(), p_desde timestamptz default now(), p_pide timestamptz default now(), p_h int default null)
+returns table (vence timestamptz, abre timestamptz, abiertos_min int, con_horario boolean, tope timestamptz, horas int) language sql stable as $$
+  select z.vence, z.abre, z.abiertos_min, z.con_horario, t.tope, h.h
     from (select least(case when p_hora is not null then greatest(p_hora - interval '60 minutes', least(p_pide + interval '30 minutes', p_hora)) end, cita_tope_envio(p_envio)) as tope) t
-   cross join lateral plazo_negocio(p_biz, p_desde, coalesce((select bp.expires_h from booking_policies bp where bp.business_id = p_biz), 2) * 60, t.tope, null, true) z
+   cross join (select coalesce(p_h, (select bp.expires_h from booking_policies bp where bp.business_id = p_biz), 2)::int as h) h
+   cross join lateral plazo_negocio(p_biz, p_desde, (case when h.h >= 24 then cfg_int('plazo_min_abierto_h') else h.h end) * 60, t.tope, case when h.h >= 24 then p_pide + make_interval(hours => h.h) end, true) z
 $$;
 
 insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
@@ -66,7 +70,7 @@ insert into config_keys (key, min, max, def, unit, section, label, help, sort) v
     '{"es":"En los plazos de 24 y 48 horas, el negocio tiene siempre al menos estas horas con el local abierto para contestar. Lo ya enviado conserva su plazo.","en":"In 24 and 48 hour deadlines, the business always has at least these many open hours to reply. Requests already sent keep their deadline."}', 72)
 on conflict (key) do nothing;
 
-alter table operations add column if not exists answer_from timestamptz;
+alter table operations add column if not exists answer_from timestamptz, add column if not exists answer_h smallint;
 
 select tolatino_privilegios();
 commit;

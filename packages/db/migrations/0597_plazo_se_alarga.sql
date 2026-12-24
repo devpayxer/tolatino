@@ -3,6 +3,7 @@
 --   poner las filas.
 --   · plazos_alargar: solo citas `pending` y sin vencer, solo hacia adelante y con el mismo tope de plazo_cita. Nunca revive una vencida ni acorta nada. No toca la que espera al
 --     paciente («No aceptamos su seguro»). Si el tiempo de respuesta todavía no empezaba a correr, empieza en la apertura nueva.
+--   · Cada solicitud, con las horas con que se envió (answer_h), no con las que el negocio tenga ahora; y desde donde corre su plazo: si el cliente la movió, desde que la movió.
 --   · No se traba con quien confirma o vence: la solicitud que otro tiene tomada en ese instante se salta (se queda con el plazo que tenía); aquí no se espera ningún candado.
 --   · Sin solicitudes pendientes cuesta una lectura de índice por fila cambiada. Con ellas, se calcula una vez por horario (la marca guarda el último que ya se miró en la transacción).
 --
@@ -22,11 +23,12 @@ begin
   if v_marca is null or current_setting('tolatino.plazos_horario', true) = v_marca then return 0; end if;
   perform set_config('tolatino.plazos_horario', v_marca, true);
   with q as (
-    select o.id, o.scheduled_at, o.sent_at, o.answer_from from operations o
+    select o.id, o.scheduled_at, o.sent_at, o.answer_from, o.answer_h,
+           greatest(o.sent_at, (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'changed')) as pide from operations o
      where o.business_id = p_biz and o.status = 'pending' and o.respond_by > clock_timestamp() and o.kind = 'appointment' and coalesce(o.status_detail, '') <> 'seg'
-     order by o.id for no key update skip locked
+     order by o.id for no key update of o skip locked
   ), x as (
-    select q.id, z.vence, z.abre from q cross join lateral plazo_cita(p_biz, q.scheduled_at, q.sent_at, coalesce(q.answer_from, q.sent_at), q.sent_at) z
+    select q.id, z.vence, z.abre from q cross join lateral plazo_cita(p_biz, q.scheduled_at, q.sent_at, greatest(q.answer_from, q.pide), q.pide, q.answer_h) z
   ), u as (
   update operations o set respond_by = greatest(o.respond_by, x.vence), updated_at = now(),
          answer_from = case when o.answer_from > clock_timestamp() then greatest(o.answer_from, x.abre) else o.answer_from end
@@ -59,6 +61,7 @@ end $$;
 
 -- Analítica mide lo que tarda en contestar desde answer_from (0596): su rol lee esa columna.
 comment on column operations.answer_from is 'Desde cuándo corre el tiempo de respuesta del negocio: la hora en que abre, si pidieron con el local cerrado. Nulo: desde sent_at.';
+comment on column operations.answer_h is 'Con cuántas horas para contestar se envió la solicitud de cita (plazo_cita.horas). Nulo: las de la política del negocio.';
 grant select (answer_from) on operations to tolatino_lectura;
 
 select tolatino_privilegios();

@@ -27,13 +27,13 @@ Mira varios tramos, cruce de medianoche, `23:59` como medianoche, días especial
 ## Las citas (pieza 1, 23 dic)
 | Qué | Dónde |
 |---|---|
-| Los topes de una cita (una hora antes; media hora si se pide con menos de 90 min; 144 h desde que se envió) | `plazo_cita` y `cita_tope_envio` (0596). Las horas salen de `booking_policies.expires_h` |
+| Los topes de una cita (una hora antes; media hora si se pide con menos de 90 min; 144 h desde que se envió) | `plazo_cita` y `cita_tope_envio` (0596). Las horas salen de `booking_policies.expires_h` y se guardan en `operations.answer_h`. Menos de 24: con el local abierto. 24 o más: de reloj desde que se pidió, y al menos `plazo_min_abierto_h` abierto |
 | La puerta desde la app: enviar, cambiar, mover y leer | `apps/web/lib/plazo-negocio.ts` (`PLAZO_CITA`, `PLAZO_CAMBIO`, `CABE_MOVER`, `noCabeMover`, `plazoAntesDeEnviar`, `plazoDeSolicitud`, `plazoVisita`, `RESPUESTA_MIN`) |
-| Mover la hora de una solicitud | `citas-salidas.ts › moverHora`: plazo nuevo con el tope del envío original; la vencida no vuelve |
+| Mover la hora de una solicitud | `citas-salidas.ts › moverHora`: plazo nuevo con el tope del envío original; la vencida no vuelve. Con el local abierto, `answer_from` sigue donde estaba (ni tiempo de respuesta nuevo ni aviso «al abrir») |
 | El plazo del cliente cuando el negocio propone otra hora | `citas-salidas.ts › abrirPropuesta`: 24 h de Configuración y, con el depósito retenido en una solicitud, nunca más de las 144 h del envío |
 | Cancelar sin costo si se confirmó tarde | `citas-salidas.ts › CONFIRMO_TARDE` y `alCancelar` (`confirmo_tarde`): solo antes de la hora y si eligió esa hora antes de que empezara el plazo con costo |
 | Cuántas solicitudes puede tener una persona | `tope_persona` (0720), por `tope-persona.ts › topePersona` y, en las citas, `citas-tope.ts › topeSolicitudes`: candado del negocio, candado de la persona y después las filas. Los números, en Configuración (`tope_persona_*`) |
-| Si cambia el horario, se alarga | 0597: disparadores diferidos en `business_hours`, `special_hours` y `businesses` → `plazos_alargar`. Solo solicitudes de cita vivas que esperan al negocio; solo hacia adelante |
+| Si cambia el horario, se alarga | 0597: disparadores diferidos en `business_hours`, `special_hours` y `businesses` → `plazos_alargar`. Solo solicitudes de cita vivas que esperan al negocio; solo hacia adelante, y con las horas con que se envió cada una (`answer_h`) |
 
 **Para la pantalla:** la acción `plazoDeCita(negocio, i, m, cambiar?)` (`n/[id]/acciones-cita.ts`) dice, antes de enviar, `{ hasta, abierto, abre, margen, poco, conHorario }`; sin `i` ni `m`, lo mismo para la ficha.
 `citaVista(...).plazo` trae lo mismo de una solicitud ya enviada, y `chg.hasta` hasta cuándo contesta el cambio que pidió. Pruebas: `plazo-negocio.cjs` (la cuenta) y `plazo-citas.cjs` (por el servidor).
