@@ -8815,6 +8815,7 @@
   {"id":"ADM-U360.e2-b61aba2b031d","es":"ROL","en":"ROLE","max_len":40,"locked":false,"n":2,"donde":["app/admin/U360.tsx","app/admin/sistema/AgregarMiembro.tsx"]},
   {"id":"ADM-U360.e2-b66dcd4a8977","es":"Monedas por una cuenta duplicada","en":"Coins from a duplicate account","max_len":50,"locked":false,"n":1,"donde":["app/admin/U360.tsx"]},
   {"id":"ADM-U360.e2-b6ed74a9cc82","es":" (oculto por las reglas)","en":" (hidden by the rules)","max_len":40,"locked":false,"n":1,"donde":["app/admin/U360.tsx"]},
+  {"id":"ADM-U360.e2-b71d10e8770d","es":"Falta devolverle un dinero: su teléfono se guarda hasta entonces","en":"A refund is still owed: their phone is kept until then","max_len":100,"locked":false,"n":1,"donde":["app/admin/U360.tsx"]},
   {"id":"ADM-U360.e2-b72304fbf145","es":"monedas","en":"coins","max_len":40,"locked":false,"n":2,"donde":["app/admin/U360.tsx"]},
   {"id":"ADM-U360.e2-b886e8573c36","es":"Dueño","en":"Owner","max_len":40,"locked":false,"n":4,"donde":["app/(app)/n/[id]/FichaNueva.tsx","app/admin/U360.tsx","app/panel/Equipo.tsx"]},
   {"id":"ADM-U360.e2-ba0ac3f98e94","es":"PARTICIPA","en":"TAKING PART","max_len":40,"locked":false,"n":1,"donde":["app/admin/U360.tsx"]},
