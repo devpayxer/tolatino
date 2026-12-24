@@ -10,4 +10,6 @@ update items i set name = '{"es":"Inspección estatal de seguridad","en":"State 
 update businesses set about = '{"es":"Cambio de aceite sin cita en unos 20 minutos y baterías instaladas en el momento.","en":"Walk-in oil changes in about 20 minutes and batteries installed on the spot."}'::jsonb,
        category_attrs = case when category_attrs #> '{tarjeta,offer}' is null then category_attrs else category_attrs #- '{tarjeta,offer}' end
  where id = 'lube-express-hazleton' and is_demo;
+-- Los de ejemplo sin punto en el mapa no salen como «A domicilio» (0794).
+update businesses set filter_values = array_remove(filter_values, 'domicilio') where is_demo and category_id = 'NEG-AUTO' and geo is null and 'domicilio' = any (filter_values);
 commit;

@@ -103,6 +103,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.nota": E2("agregó una nota a", "added a note to"), "negocio.revisado": E2("revisó", "reviewed"),
   "licencia.verificar": E2("verificó la licencia de", "verified the license of"),
   "licencia.vencida": E2("marcó vencida la licencia de", "marked as expired the license of"),
+  "inspeccion.avisado": E2("le escribió por su inspección a", "wrote about its inspection to"),
   "licencia.no_aparece": E2("no encontró la licencia de", "couldn’t find the license of")
 });
 const DIAS = (E2: EF) => [E2("Lunes", "Monday"), E2("Martes", "Tuesday"), E2("Miércoles", "Wednesday"), E2("Jueves", "Thursday"), E2("Viernes", "Friday"), E2("Sábado", "Saturday"), E2("Domingo", "Sunday")];

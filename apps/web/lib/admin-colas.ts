@@ -149,6 +149,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: tk.slice(2).join("|") || "Caso de Soporte" }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Pidió el sello de verificación" }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
+      : x.queue === "lic" && x.subject_kind === "business" ? { title: `Inspección sin etiqueta · ${b}`, sub: "Ofrece la inspección del estado y no la ha declarado · no sale" }
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
       : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji ?? "Propiedad"}»` }
       : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · nada se publicó` }
@@ -304,6 +305,11 @@ export async function caso(s: Staff, id: string) {
         where cl.id = $1`, [q.subject_id])).rows[0];
     // 30 nov (0258 · revisión de Fable, I1) · «suya»: su propio reclamo o el de un negocio suyo. Sin botones y con el candado; decidirReclamo lo vuelve a exigir.
     return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
+  }
+  // 0792 · El taller que ofrece la inspección del estado (o la de emisiones) y no ha declarado que está autorizado: qué servicios no salen. No hay licencia que verificar.
+  if (q.queue === "lic" && q.subject_kind === "business") {
+    const L = (await db().query<{ n: { es: string; en: string } }>(`select i.name as n from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and i.removed_at is null and t.license_need = 'inspeccion_estado' order by i.sort, i.id limit 12`, [q.subject_id])).rows;
+    return { ...base, negocio, inspSin: { servicios: L.map((x) => x.n) } };
   }
   if (q.queue === "lic") {
     const l = (await db().query<{ id: string; visto: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null; vence: string | null; estado: string; permiso: string[]; kind: string; local: boolean; dio: string | null; pideFecha: boolean; chef: boolean; guia: { clase: string; ciudad: string | null; quien: { es: string; en: string }; url: string; confirmada: boolean }[] }>(

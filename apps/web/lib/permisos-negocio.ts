@@ -17,6 +17,7 @@ export type PermisoNeg = {
   clase: string; t: Bi; estado: EstadoPermiso;
   etiqueta?: true;                         // 0792 · no se cumple con un número: es la etiqueta de inspector que el negocio declara y el equipo verifica
   sinPrograma?: true;                      // 0792 · su estado no tiene programa de inspección: no se pide nada
+  sinComprobar?: true;                     // 0792 · su estado no tiene fila propia: todavía no se comprobó si la pide, y mientras se pide igual
   para: Bi[]; ocultos: number;            // sus servicios que lo piden (nombres, hasta 6) y cuántos no salen hoy por esto
   podria: Bi[];                            // los sugeridos de sus subcategorías que lo piden y todavía no ofrece
   lic: { id: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi } | null;
@@ -93,7 +94,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
     const op = (r: (typeof R)[number], estado: string | null): LicOpcion => ({ kind: r.kind, t: r.t, label: r.label, estado, local: r.local });
     const otros = [...new Set(R.filter((r) => r.clase === clase && r.scope !== "US" && r.scope !== b.st).map((r) => r.scope))];
     return {
-      clase, t: permisoNombre(clase), ...(clase === CLASE_INSPECCION ? { etiqueta: true as const, ...(mias.some((r) => r.kind === KIND_SIN_PROGRAMA) ? { sinPrograma: true as const } : {}) } : {}), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
+      clase, t: permisoNombre(clase), ...(clase === CLASE_INSPECCION ? { etiqueta: true as const, ...(mias.some((r) => r.kind === KIND_SIN_PROGRAMA) ? { sinPrograma: true as const } : {}), ...(suyo.has(clase) ? {} : { sinComprobar: true as const }) } : {}), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
       para: nombres(deEsta.map((x) => x.name)), ocultos: new Set(deEsta.filter((x) => !x.sale).map((x) => x.id)).size, podria: nombres(S.filter((x) => x.clase === clase && (x.tpl === null || !S.some((y) => y.tpl === null && y.clase === clase))).map((x) => x.name)),
       lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t } : null, opciones: clase === CLASE_INSPECCION ? [] : mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
       fuera: clase === CLASE_INSPECCION ? [] : otros.map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),

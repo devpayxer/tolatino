@@ -26,8 +26,9 @@ const FILAS = `select ${COLS} ${DESDE}`;
 const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
 const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
 
+/* Lo que ve el público (ficha y /licencia). «El estado no tiene programa» no es una licencia: es la fila interna con la que la base sabe que ahí no se pide (0792). */
 export async function licenciasDe(businessId: string): Promise<LicFila[]> {
-  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows;
+  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' and l.kind <> 'inspeccion_sin_programa' order by l.sort, l.created_at`, [businessId])).rows;
 }
 /* Las licencias de cada persona del equipo (solo las que siguen en el equipo). */
 export async function licenciasEquipo(businessId: string): Promise<LicFila[]> {

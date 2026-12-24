@@ -494,6 +494,8 @@ export type ContextoSuelta = {
   luego?: "nadie" | "sigue" | "deja"; ultimo?: boolean;
   // 24 dic · La llave con la que se retuvo (la que se le dio a pasarela.retener): queda gastada ANTES de soltar, así un envío repetido retiene de nuevo y nunca toma la que se soltó.
   llave?: string;
+  // 24 dic · Quien la retuvo no llegó a pedir que se guardara la operación: no existe, y se suelta aunque la base no conteste.
+  sinGuardar?: boolean;
 };
 export type Suelta = { e: "liberada" } | { e: "retenida"; alertada: boolean } | { e: "cobrada"; cobrado: number };
 /* La retención recién creada en una petición, con lo que dirá su alerta si al deshacer la petición Stripe no la suelta: soltarSuelta(r.pi, r). */
@@ -502,16 +504,34 @@ export type Retenida = ContextoSuelta & { pi: string };
 export const SUELTA_INTENTOS = 3;
 export const SUELTA_ESPERA_MIN = 30;
 /* 24 dic · Con `llave`: primero se mira el libro (una retención que ya es de una operación guardada no se suelta por aquí: el «commit» pudo quedar aunque su respuesta se perdiera) y
-   se anota la llave gastada, salga o no la suelta. Si la base no contesta no se suelta nada: no se sabe de quién es. */
-async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): Promise<boolean> {
-  try {
-    if (!x.pago && (await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount) return false;
-    if (x.persona && x.monto > 0) await pasarela.gastarLlave({ pi, base: x.llave, quien: { id: x.persona, negocio: x.negocio ?? undefined, ciudad: x.ciudad ?? undefined }, monto: x.monto });
-    return true;
-  } catch (e) { console.error(`[suelta] ${pi}: no se pudo mirar el libro ni gastar su llave; no se soltó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return false; }
+   se anota la llave gastada, salga o no la suelta. Si la base no contesta: con `sinGuardar` (no se llegó a pedir el commit: la operación no existe) se suelta igual, que la pasarela no
+   vuelve a dar por retenido un intento cancelado; sin él no se sabe de quién es: se pregunta tres veces y, si sigue sin contestar, no se suelta y queda la alerta. */
+async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): Promise<"suelta" | "guardada" | "no_se_sabe"> {
+  for (let i = 0; ; i++) {
+    try {
+      if (!x.pago && (await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount) return "guardada";
+      if (x.persona && x.monto > 0) await pasarela.gastarLlave({ pi, base: x.llave, quien: { id: x.persona, negocio: x.negocio ?? undefined, ciudad: x.ciudad ?? undefined }, monto: x.monto });
+      return "suelta";
+    } catch (e) {
+      console.error(`[suelta] ${pi}: no se pudo mirar el libro ni gastar su llave: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+      if (x.sinGuardar) return "suelta";
+      if (i >= 2) return "no_se_sabe";
+      await new Promise((r) => setTimeout(r, 300 * 4 ** i));
+    }
+  }
+}
+/* No se sabe si la operación quedó guardada: no se suelta a ciegas (podría ser el depósito de una cita que sí está). Lo mira una persona. */
+async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
+  const monto = x.monto > 0 ? money(x.monto) : null;
+  const detalle: Msg = { es: `${x.que.es}: la base no contestó y no se sabe si se guardó. Su retención es ${pi}${monto ? ` de ${monto}` : ""}. Busca si esa operación existe: si existe, déjala como está; si no, suéltala en Stripe (cancela el intento).`,
+    en: `${x.que.en}: the database did not answer and it isn’t known whether it was saved. Its hold is ${pi}${monto ? ` for ${monto}` : ""}. Check whether that operation exists: if it does, leave it as is; if not, release it in Stripe (cancel the intent).` };
+  try { await (await import("./dinero-alertas")).alertar("hold_stuck", `suelta:${pi}`, { monto: x.monto, negocio: x.negocio ?? null, ciudad: x.ciudad ?? null, detalle }); return { e: "retenida", alertada: true }; }
+  catch (e) { console.error(`[suelta] ${pi}: no se sabe si se guardó y la alerta no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { e: "retenida", alertada: false }; }
 }
 export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelta> {
-  if (x.llave && !(await gastarLlave(pi, { ...x, llave: x.llave }))) return { e: "retenida", alertada: false };
+  const libro = x.llave ? await gastarLlave(pi, { ...x, llave: x.llave }) : "suelta";
+  if (libro === "guardada") return { e: "retenida", alertada: false };
+  if (libro === "no_se_sabe") return noSeSabe(pi, x);
   const r = await pasarela.liberar(pi).catch((e): Liberacion => { console.error(`[suelta] ${pi}: la pasarela tiró al soltar: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ok: false, codigo: "error" }; });
   const sujeto = `suelta:${pi}`, luego = x.luego ?? "nadie";
   if (r.ok) {

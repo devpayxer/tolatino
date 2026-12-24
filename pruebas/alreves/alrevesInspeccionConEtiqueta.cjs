@@ -5,11 +5,20 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'inspeccionConEtiqueta', M = 'packages/db/migrations/0792_inspeccion_con_etiqueta.sql', PN = 'apps/web/lib/permisos-negocio.ts', AO = 'apps/web/app/panel/acciones-oficios.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [M, "('inspeccion_estado', 'US', 'inspector_estatal')", "('inspeccion_estado', 'PA', 'inspector_estatal')", 'en todo estado sin comprobar'],
+  [M, "('inspeccion_estado', 'US', 'inspector_estatal')", "('inspeccion_estado', 'NY', 'inspector_estatal')", 'en todo estado sin comprobar'],
   [M, " and not (kind = 'inspeccion_sin_programa' and scope = 'US')", '', 'estado por estado y solo de este permiso'],
   [M, '    new.template_id := v_tpl;\n', '', 'se liga a su sugerido'],
   [M, "raise exception 'La inspección del estado va como un servicio aparte, no como extra.' using errcode = 'check_violation', hint = 'inspeccion_aparte';", 'null;', 'ni un extra ni otro servicio'],
   [AO, 'if (z.es && tpl && !z.suya) return no(', 'if (false) return no(', 'se dice por qué no se vuelve'],
+  [M, "  select coalesce(p_kind, '') = 'insp'\n", '  select false\n', 'cuenta el tipo «inspección»'],
+  [M, 'if not inspeccion_en_servicio(new.svc_kind, new.name, new.svc_opts) then return new;', "if not es_inspeccion_estado(new.svc_kind, new.name->>'es', new.name->>'en') then return new;", 'cuenta el tipo «inspección»'],
+  [M, "and i.template_id is null and i.removed_at is null and inspeccion_en_servicio(", "and false and inspeccion_en_servicio(", 'lo que ya estaba guardado'],
+  [M, "and coalesce(b.pide <= coalesce(l.checked_at, '-infinity'), true) then return;", 'then return;', 'la devuelve a la cola'],
+  [AO, "then jsonb_build_object('inspector_pide', now())", "then '{}'::jsonb", 'la devuelve a la cola'],
+  [M, '  if sin_decir then', '  if false then', 'le llega al equipo'],
+  ['apps/web/app/admin/acciones-colas.ts', 'if (q.queue !== "lic" || q.subject_kind !== "license") return', 'if (q.queue !== "lic") return', 'no se decide como una licencia'],
+  ['apps/web/lib/licencias.ts', " and l.kind <> 'inspeccion_sin_programa'", '', 'la página pública de licencias'],
+  [PN, 'suyo.has(clase) ? {} : { sinComprobar: true as const }', '{}', 'en todo estado sin comprobar'],
   [M, 'elsif b.etiqueta and coalesce(b.declara, true) then', 'elsif b.etiqueta or b.declara then', 'solo con la etiqueta verificada'],
   [M, ' for no key update of x;', ';', 'se bloquea el negocio'],
   [M, 'create trigger inspeccion_negocio after update on businesses', 'create trigger inspeccion_negocio after insert on businesses', 'falta el disparador inspeccion_negocio'],

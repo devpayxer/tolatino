@@ -2,12 +2,19 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/deposito-y-llave.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'depositoComoFue', L = 'apps/web/lib/', D = L + 'cita-deposito.ts', DC = L + 'deposito-comun.ts', F = L + 'citas-flujo.ts', C = L + 'citas.ts', V = L + 'visitas.ts', CO = L + 'cobros.ts', PA = L + 'pagos/pasarela.ts';
+const R = ENT.RAIZ, G = 'depositoComoFue', L = 'apps/web/lib/', D = L + 'cita-deposito.ts', DC = L + 'deposito-comun.ts', F = L + 'citas-flujo.ts', C = L + 'citas.ts', V = L + 'visitas.ts', CO = L + 'cobros.ts', PA = L + 'pagos/pasarela.ts', OH = 'packages/db/migrations/0793_otra_hora_deposito_por_decir.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [D, 'depositoCobrado(p) ? "cobrado" : p === "held" ? "despues"', 'depositoCobrado(p) || p === "held" ? "cobrado" : p === "held" ? "despues"', 'solo lo que la base tiene cobrado'],
   [D, '"cita_ok_dep" : "cita_dep_cobrado", { dep: monto }, { unaVez: dep })', '"cita_ok_dep" : "cita_dep_cobrado", { dep: monto }, {})', 'solo cuando se cobró, y una vez'],
-  [D, '    await AVISOS.negocio(numero, "biz_cita_dep_no", { dep: monto }, { unaVez: dep });\n', '', 'una vez al negocio'],
+  [D, 'await AVISOS.negocio(numero, "biz_cita_dep_no", {', 'await AVISOS.negocio(numero, "biz_cita_no", {', 'una vez al negocio'],
+  [D, 'if (!cerrada) await AVISOS.cliente(numero, "cita_dep_no"', 'await AVISOS.cliente(numero, "cita_dep_no"', 'una vez al negocio'],
+  [D, 'cerrada = o.st === "done",', 'cerrada = false,', 'con la cita ya cerrada'],
+  [D, 'await anotarNunca(o.id, dep, !cerrada);', 'await anotar(o.id, dep, null);', 'una vez al negocio'],
+  [D, "not exists (select 1 from notif_once n where n.key = left($2::text || ':' || m.user_id::text, 200))", 'false', 'le quedó también al negocio'],
+  [OH, "and old.status = 'change_proposed'", "and old.status = 'pending'", 'al aceptar la otra hora'],
+  [OH, `'{"depPorDecir":"espera"}'::jsonb;`, `'{}'::jsonb;`, 'al aceptar la otra hora'],
+  [L + 'citas-panel.ts', '"done", "nos"].includes(r.st)', '"done"].includes(r.st)', 'por pagoDicho'],
   [D, 'await anotar(o.id, ok, e === "sin" ? null : "espera");', 'await anotar(o.id, ok, null);', 'la cita queda por decir'],
   [F, 'await cobrarOperacion(o.id); await (await import("./cita-deposito")).decirDeposito(numero); }', 'await cobrarOperacion(o.id); await avisarCliente(numero, "cita_ok_dep"); }', 'al confirmar, el aviso del depósito'],
   [C, 'if (o.st === "confirmed" && o.dep > 0) return', 'if (false) return', 'la cita que se confirma sola dice'],
@@ -21,7 +28,14 @@ const casos = [
   [V, 'if (!(await fotosListas(c, userId, fotos))) {', 'if (false) {', 'las fotos se comprueban antes de retener'],
   [V, 'const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`', 'const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2 and false`', 'con el candado puesto se vuelve a mirar'],
   [V, 'const llave = `visita-${f.clave}-${dep}-${pm.slice(-24)}`;', 'const llave = `visita-${f.clave}-${pm.slice(-24)}`;', 'lleva el monto y la tarjeta'],
-  [CO, 'if (x.llave && !(await gastarLlave(pi, { ...x, llave: x.llave }))) return', 'if (false) return', 'la llave se gasta antes de soltar'],
+  [CO, 'const libro = x.llave ? await gastarLlave(pi, { ...x, llave: x.llave }) : "suelta";', 'const libro: string = "suelta";', 'la llave se gasta antes de soltar'],
+  [CO, 'if (libro === "guardada") return { e: "retenida", alertada: false };', '', 'la llave se gasta antes de soltar'],
+  [CO, '  if (libro === "no_se_sabe") return noSeSabe(pi, x);\n', '', 'la llave se gasta antes de soltar'],
+  [CO, '      if (x.sinGuardar) return "suelta";\n', '', 'si la base no contesta'],
+  [C, '    if (retenido && !mandado) { await c.query("rollback to savepoint retenida")', '    if (retenido && !mandado) { await c.query("rollback")', 'se suelta antes de dejar el candado'],
+  [V, '      await c.query("savepoint retenida");', '      ', 'se suelta antes de dejar el candado'],
+  [V, '    mandado = true;\n', '', 'se suelta antes de dejar el candado'],
+  [C, 'if (retenido) { await c.query("rollback to savepoint retenida"); await soltarSuelta(retenido.pi, { ...retenido, sinGuardar: true }); retenido = null; } await c.query("rollback"); return no("Una de las fotos', 'await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Una de las fotos', 'si una foto ya no está'],
   [PA, 'if (ya?.status === "canceled") return otraVez(ya.id);', '', 'nunca se contesta como retenido'],
   [PA, 'if (eco.repetida && pi.status === "requires_capture" && ', 'if (false && ', 'nunca se contesta como retenido'],
 ];

@@ -546,7 +546,7 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
-    if (q.queue !== "lic") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    if (q.queue !== "lic" || q.subject_kind !== "license") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; local: boolean; dio: string | null; visto: string; pasada: boolean; lejos: boolean; vencida: boolean; sin_fecha: boolean }>(
       `select l.status, l.kind, l.expires_on is null as sin_fecha, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
               coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.local_issuer as local, l.issued_by as dio, ${VISTO_LIC_SQL("l")} as visto, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
@@ -579,6 +579,26 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
   // El negocio lo sabe en cuanto se decide (una revisión que queda igual no avisa).
   const av = avisa as { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null;
   if (av) await avisarNegocio(av.negocio, accion !== "valid" ? "biz_licencia_no" : av.local ? "biz_licencia_ok_local" : "biz_licencia_ok", { negocio: av.nombre, licencia: av.titulo, ...(razon ? { motivo: motivoLic(razon, av.local)! } : {}) }, { href: `/panel/${av.negocio}/pagina/lic`, ref: ["license", av.licencia] });
+  listo();
+  return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
+}
+
+/* 0792 · El taller que ofrece la inspección del estado sin haberla declarado: alguien del equipo ya le escribió. Solo cierra el caso (no vuelve solo): nada sale ni se verifica aquí. */
+export async function inspeccionAvisada(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const m = motivoOk(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const r = await tx(async (c) => {
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    if (q.queue !== "lic" || q.subject_kind !== "business") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    await cerrar(c, q, s, "avisado", m);
+    await auditar(c, { actor: s.id, action: "inspeccion.avisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { caso: "ofrece la inspección del estado sin declararla" }, after: { caso: "se le escribió; sigue sin salir" }, reason: m });
+    return "ok";
+  });
+  if (r !== "ok") return no(r);
   listo();
   return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
 }

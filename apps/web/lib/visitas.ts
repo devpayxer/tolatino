@@ -175,7 +175,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
   const fotos = Array.isArray(f.fotos) ? [...new Set(f.fotos.map(String).filter((x) => UUID.test(x)))] : [];
   if (fotos.length > 6) return no("Hasta 6 fotos.", "Up to 6 photos.");
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  let retenido: Retenida | null = null, mandado = false; // mandado: ya se pidió guardar la cita (si falla después, no se sabe si quedó)
   try {
     await c.query("begin");
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
@@ -298,6 +298,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Visita ${numero} (se retuvo el depósito y no se guardó)`, en: `Visit ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city, llave };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+      await c.query("savepoint retenida"); // 24 dic · un fallo de aquí en adelante no suelta el candado del negocio: la retención se suelta antes de que otro envío pueda tomarla
     }
     // Con un pre-estimado o un presupuesto (ya revisado arriba): queda en la cita (y se compara con el estimado). Sin «qué le pasa» en el perfil, sin luces.
     const luces = A?.ask.sintomas === false ? [] : (Array.isArray(f.luces) ? f.luces : []).map(String).filter((z) => LUCES.includes(z)).slice(0, 8);
@@ -332,7 +333,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (fotos.length) {
       const ok = await c.query(`update media set owner_kind = 'appointment', owner_id = $1, sort = array_position($3::uuid[], id)
                                  where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]);
-      if (ok.rowCount !== fotos.length) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
+      if (ok.rowCount !== fotos.length) { if (retenido) { await c.query("rollback to savepoint retenida"); await soltarSuelta(retenido.pi, { ...retenido, sinGuardar: true }); retenido = null; } await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     }
     // C-2b · La medida queda también en SU vehículo (el de esta cita, de esta persona), en la misma transacción.
     if (veh && calc.u === "goma" && medida) await c.query(`update user_vehicles set tire_size = $3, updated_at = now() where id = $1::uuid and user_id = $2 and removed_at is null`, [veh.id, userId, medida]);
@@ -340,14 +341,17 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3 and v.removed_at is null`, [op, veh.id, userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
+    mandado = true;
     await c.query("commit");
     retenido = null;
     if (auto && dep > 0) await cobrarOperacion(op);
     if (pre) await ligarCita(pre.num, numero).catch(() => undefined);
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
+    // Se retuvo y la cita no se guardó: se suelta con el candado del negocio todavía puesto, así el doble toque que espera retiene de nuevo.
+    if (retenido && !mandado) { await c.query("rollback to savepoint retenida").catch(() => undefined); await soltarSuelta(retenido.pi, { ...retenido, sinGuardar: true }); retenido = null; }
     await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    if (retenido) await soltarSuelta(retenido.pi, retenido); // falló al guardar: primero se mira si la cita quedó
     const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {

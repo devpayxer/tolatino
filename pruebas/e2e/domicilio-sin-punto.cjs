@@ -32,6 +32,12 @@ const parte = (t) => console.log(`\n${t}`);
     const r3 = await pedir(dom, 9000, 'dom', { dir: dir.id }); ok(r3.ok && await filtros(taller), 'se reserva a domicilio y vuelve su etiqueta', r3);
     await T.q(`update businesses set geo = st_setsrid(st_makepoint(-80.0, 40.44), 4326)::geography where id = $1`, [taller]); const z2 = await zona(); ok(!z2.ok && z2.fuera === true && /fuera de la zona/.test(z2.msg.es), 'con punto y lejos, la regla de la zona es la de siempre', z2);
 
+    // Los que tenían la etiqueta de antes (0794), y ninguno a la vista sin su punto.
+    const demos = (await T.q(`select id from businesses where is_demo and category_id = 'NEG-AUTO' and status = 'active' and geo is null and 'domicilio' = any (filter_values)`)).rows; ok(!demos.length, 'ningún taller de ejemplo sin punto sale como «A domicilio»', demos);
+    await punto(taller, false); await T.q(`update businesses set filter_values = array_append(array_remove(filter_values, 'domicilio'), 'domicilio') where id = $1`, [taller]);
+    await T.q(require('fs').readFileSync(require('path').join(require('../lib/entorno.cjs').RAIZ, 'packages/db/migrations/0794_domicilio_con_punto.sql'), 'utf8'));
+    const colados = (await T.q(`select id from businesses where category_id = 'NEG-AUTO' and status = 'active' and geo is null and 'domicilio' = any (filter_values)`)).rows; ok(!colados.length, 'los talleres de antes sin punto tampoco quedan en el filtro «A domicilio»', colados);
+
     parte('B · «Lo que sigue» en Auto');
     await punto(taller, false); await T.q(`update businesses set subcategory_ids = '{NEG-AUTO-06}' where id = $1`, [taller]);
     const s1 = await sigue(taller, AA.loQueSigue); ok(s1?.ok === false && s1.href === `/panel/${taller}/pagina/dir`, 'va a domicilio (no es de urgencias) y no tiene punto: se le pide, con el enlace a su mapa', s1);

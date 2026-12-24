@@ -28,7 +28,7 @@ import type { AjustesColas } from "@/lib/admin-colas";
 import { hojaEt, useE2 } from "./idioma-admin";
 
 import { crearSemilla,
- decidirCambio, decidirLicencia, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
+ decidirCambio, decidirLicencia, inspeccionAvisada, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
 import { compaHilo } from "./acciones-compa";
 import { verFotosSalud } from "./acciones-sistema";
 import { copilotoSugerir } from "./acciones-copiloto";
@@ -319,6 +319,13 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         { l: E2("Aplicar cambio", "Apply change"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2("Confirmar el cambio", "Confirm the change"), sub: E2("Queda en la auditoría con tu motivo.", "It stays in the audit log with your reason."), cta: E2("Aplicar", "Apply"), peligro: T !== "changeCategory", nota: "interna", hacer: (m) => decidirCambio(k.id, true, m) }) },
         { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2("¿Por qué no se aplica?", "Why isn't it applied?"), nota: "interna", hacer: (m) => decidirCambio(k.id, false, m) }) },
       ];
+    }
+    // 0792 · Ofrece la inspección del estado y no la ha declarado: no sale. No se verifica nada aquí; el caso se cierra solo cuando la declara o deja de ofrecerla.
+    if (k.queue === "lic" && "inspSin" in k && k.inspSin && n) {
+      cuerpoB.push({ type: "note", tone: "warn", icon: "shield", t: E2("Ofrece la inspección del estado o de emisiones y no ha dicho que es inspector autorizado. No sale en su página ni se reserva, y su panel le dice qué hacer (Tus licencias). Escríbele: cuando la declare, su etiqueta llega aquí para verificarla y este caso se cierra solo.", "It offers the state inspection or emissions test and hasn’t said it is an authorized inspector. It doesn’t show on its page or get booked, and its panel says what to do (Your licenses). Write to them: once they declare it, their label comes here to be verified and this case closes on its own.") });
+      cuerpoB.push({ type: "rows", k: E2("LO QUE NO SALE", "NOT SHOWING"), items: k.inspSin.servicios.map((x, i) => ({ key: `insp:${i}`, icon: "wrench", t: en ? x.en || x.es : x.es, compact: true, chev: false })) });
+      acts = [{ l: E2("Ya le escribimos", "We wrote to them"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2("¿Qué hablaste con el taller?", "What did you discuss with the shop?"), sub: E2("El caso sale de la cola y no vuelve solo. Su inspección sigue sin salir hasta que se verifique su etiqueta.", "The case leaves the queue and doesn’t come back on its own. Its inspection stays hidden until its label is verified."), cta: E2("Cerrar el caso", "Close the case"),
+        plantillas: [E2("Le explicamos cómo declararla", "We explained how to declare it"), E2("Dice que no es inspector autorizado", "They say they are not an authorized inspector")], nota: "interna", hacer: (m) => inspeccionAvisada(k.id, m) }) }];
     }
     if (k.queue === "lic" && "licencia" in k && k.licencia && n) {
       const l = k.licencia, est = ({ valid: [E2("Verificada", "Verified"), "var(--tl-open-text)"], expired: [E2("Vencida", "Expired"), "var(--tl-danger)"], not_found: [E2("No aparece", "Not found"), "var(--tl-danger)"], revoked: [E2("No aparece", "Not found"), "var(--tl-danger)"] } as Record<string, [string, string]>)[l.status] ?? [E2("Por verificar", "To verify"), "var(--tl-pro-ink)"];
