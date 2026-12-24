@@ -34,6 +34,7 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
         sql(`update business_stats_cache set plan = '${pl}' where business_id = '${NEG}'`); await p.goto(`${B}/n/${NEG}`); await visible(p, TARJ).first().waitFor({ timeout: 15000 });
         const t = (await visible(p, TARJ).first().innerText()).replace(/\s+/g, ' ');
         ok(await visible(p, TARJ).count() === 1 && /Garantía del trabajo: 1 año/.test(t) && /Declarado por el negocio/.test(t) && !/Verificad/.test(t), `${d}: ficha ${pl}: una tarjeta, con su garantía y su seguro como declarado`);
+        ok(!(await texto(p)).includes('Pagas en el local'), `${d}: ficha ${pl}: no manda a pagar a un local`); if (pl === 'free') ok(await contiene(p, 'Pagas al terminar la visita.'), `${d}: y dice cuándo se paga`);
         ok(!(await p.content()).includes('POL-SECRETA-77'), `${d}: ficha ${pl}: el número de la póliza no sale ni en los datos de la página`); await foto(p, `ficha-${pl}`, `${TARJ}:visible`);
       }
       sql(`update business_stats_cache set plan = '${plan}' where business_id = '${NEG}'`);
