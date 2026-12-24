@@ -31,7 +31,8 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     ok(M.corteAlConfirmar(360, 590, 600) === 600, 'D5 · nunca después de la hora de llegada');
     const D = M.decidirDuda;
     ok(D(true, true, false) === 'entro' && D(false, false, false) === 'nollegaron' && D(true, false, false) === 'en_ayuda' && D(false, true, true) === 'en_ayuda', 'D2 · iguales, como dicen; distintas, Ayuda');
-    ok(D(true, null, false) === null && D(null, null, false) === null && D(true, null, true) === 'entro' && D(null, false, true) === 'nollegaron' && D(null, null, true) === 'nadie_dijo' && D(null, true, true, true) === 'en_ayuda', 'D2 · antes del plazo se espera; al vencer, uno solo decide, callados al cliente, y con Ayuda nada solo');
+    ok(D(true, null, false) === null && D(null, null, false) === null && D(true, null, true) === 'entro' && D(null, false, true, false, true) === 'nollegaron' && D(null, null, true) === 'nadie_dijo' && D(null, true, true, true) === 'en_ayuda', 'D2 · antes del plazo se espera; al vencer, uno solo decide, callados al cliente, y con Ayuda nada solo');
+    ok(D(null, false, true) === 'en_ayuda' && D(null, false, false) === null && D(null, true, true) === 'entro', 'S-83 · «no llegaron» sin que el aviso le llegara al cliente: lo decide el equipo');
     ok(M.coverSube({ cover: 1000, after: null }, { cover: 1000, after: { min: 660, cents: 2000 } }) && M.coverSube({ cover: 1000, after: { min: 660, cents: 2000 } }, { cover: 1000, after: { min: 600, cents: 2000 } })
       && !M.coverSube({ cover: 1000, after: { min: 660, cents: 2000 } }, { cover: 1000, after: null }) && !M.coverSube({ cover: 1000, after: null }, { cover: 1000, after: null }), 'cover · sube también por «después de» o si empieza antes; bajar o quedar igual no avisa');
 
@@ -92,8 +93,8 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     const delLocal = JSON.stringify([await N.nochePanel(B, d1.num), (await N.nocheHoy(B)).dudas]);
     ok(!/night_said|fue_cli|dijo que s/.test(delLocal), 'el local no recibe la respuesta del cliente mientras falta la suya (ni en los datos de la página)');
     ok(/night_said/.test(JSON.stringify(await N.nocheVista(u, d1.num))), 'el cliente sí ve la suya');
-    const d0 = await vieja(); await abre(d0); await N.aclararNoche({ negocio: B }, d0.num, false, u);
-    ok(!/night_biz_said|fue_neg|no llegaron/.test(JSON.stringify(await N.nocheVista(u, d0.num))), 'el cliente no recibe la del local');
+    const d0 = await vieja(); await abre(d0); await N.aclararNoche({ negocio: B }, d0.num, true, u);
+    ok((await N.nocheVista(u, d0.num)).duda.no === null && !/night_biz_said|fue_neg|dijo que llegaron/.test(JSON.stringify(await N.nocheVista(u, d0.num))), 'el cliente no recibe el «sí llegaron» del local');
     ok(!(await N.aclararNoche({ usuario: u }, d1.num, false, u)).ok && (await lee(d1)).det.fue_cli === true, 'la respuesta no se cambia');
     [r, av] = await desde(() => N.aclararNoche({ negocio: B }, d1.num, true, u)); o = await lee(d1);
     ok(/va a tu cuenta/.test(de(av, 'noche_duda_fin')[0]?.[3].dinero.es) && /\$50 se cobró y va a su cuenta/.test(de(av, 'biz_noche_duda_fin')[0]?.[3].dinero.es), 'los dos avisos dicen el mismo destino del depósito');
@@ -129,9 +130,52 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     const d8 = await vieja(); await pide(d8, 'resolved'); await abre(d8); await N.aclararNoche({ usuario: u }, d8.num, true, u); await N.aclararNoche({ negocio: B }, d8.num, false, u); y = await ayuda(d8);
     ok((await lee(d8)).d === 'en_ayuda' && y.st === 'escalated' && y.cola === 1, 'si dicen cosas distintas y había una resuelta, se abre otra vez y queda en la cola');
 
+    const cobro0 = async (x) => (await q1(`select status as st from payments where operation_id = $1::bigint`, [x.op])).st;
+    console.log('S-83 · El local dice «No llegaron» y el cliente calla');
+    // El aviso de verdad lo escribe avisos.ts (aquí es de mentira): su fila, con lo que pasó con ella, se pone a mano.
+    const fila = (x, s = {}) => db.query(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id, push_status, sms_status) values ($1, 'noche_duda_no', 'P', 'P', 'night', $2, $3, $4)`, [u, x.num, s.push ?? 'sin_app', s.sms ?? 'no']);
+    const estado = (x, s) => db.query(`update notifications set push_status = $2, sms_status = $3 where ref_kind = 'night' and ref_id = $1 and tpl = 'noche_duda_no'`, [x.num, s.push ?? 'sin_app', s.sms ?? 'no']);
+    const horasDe = async (x) => Number((await q1(`select round(extract(epoch from (details->>'duda_vence')::timestamptz - now()) / 3600)::int as h from operations where id = $1::bigint`, [x.op])).h);
+    const pasa = (x) => db.query(`update operations set details = details || jsonb_build_object('fue_neg_at', now() - interval '49 hours') where id = $1::bigint`, [x.op]);
+    const n1 = await vieja(); await abre(n1); await vence(n1); await db.query(`update operations set details = details || jsonb_build_object('duda_vence', now() + interval '2 hours') where id = $1::bigint`, [n1.op]);
+    [r, av] = await desde(() => N.aclararNoche({ negocio: B }, n1.num, false, u)); o = await lee(n1);
+    t = de(av, 'noche_duda_no');
+    ok(r.ok && t.length === 1 && t[0][1] === u && /tu depósito de \$50 se queda con el local/.test(t[0][3].dinero.es) && /en \d+ horas/.test(t[0][3].dinero.es) && /keeps your \$50 deposit/.test(t[0][3].dinero.en) && t[0][3].hora, 'el cliente recibe el aviso en ese momento, con su monto, su plazo y la hora');
+    ok(o.d === 'por_aclarar' && o.pay === 'captured' && o.det.duda_vence === undefined && o.det.neg_aviso_at === undefined, 'el aviso todavía no le llegó: no corre ningún plazo');
+    let vi = (await N.nocheVista(u, n1.num)).duda;
+    ok(vi.no && vi.no.hasta === null && vi.no.monto === 5000 && vi.horas === 48, 'su pantalla ya lo dice, con el monto y 48 horas desde que llegue');
+    ok((await N.nochePanel(B, n1.num)).horas > 2, 'el local ve el plazo entero del cliente');
+    await fila(n1, { push: 'pendiente', sms: 'respaldo' }); [, av] = await abre(n1);
+    ok(!av.length && (await lee(n1)).det.duda_vence === undefined, 'en la campana y en camino: todavía no cuenta, y no se manda otra vez');
+    await estado(n1, { push: 'enviado', sms: 'ahorrado' }); await Promise.all([barrer(n1), barrer(n1)]);
+    ok(await horasDe(n1) === 48 && (await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'night_no_told'`, [n1.op])).n === 1, `le llegó: 48 horas completas desde ahí, no las 2 que quedaban (${await horasDe(n1)})`);
+    vi = (await N.nocheVista(u, n1.num)).duda; ok(/ a las \d+:\d\d [AP]M$/.test(vi.no.hasta.es) && / at \d+:\d\d [AP]M$/.test(vi.no.hasta.en), `la pantalla dice hasta cuándo (${vi.no.hasta.es})`);
+    [, av] = await abre(n1); ok(!av.length && (await lee(n1)).d === 'por_aclarar' && await horasDe(n1) === 48, 'antes del plazo no se decide, no se repite y no se alarga');
+    await vence(n1); [, av] = await desde(() => Promise.all([barrer(n1), barrer(n1)])); o = await lee(n1);
+    ok(o.d === 'nollegaron' && o.pay === 'captured' && await cobro0(n1) === 'captured' && de(av, 'noche_duda_fin').length === 1 && de(av, 'biz_noche_duda_fin').length === 1, 'calla con el aviso recibido y el plazo vencido: vale lo del local, y se le dice una vez');
+    const n2 = await vieja(); await abre(n2); await N.aclararNoche({ negocio: B }, n2.num, false, u); await fila(n2, { sms: 'enviado' }); await barrer(n2);
+    [r, av] = await desde(() => N.aclararNoche({ usuario: u }, n2.num, true, u)); o = await lee(n2);
+    ok(r.ok && o.d === 'en_ayuda' && o.pay === 'captured' && de(av, 'noche_duda_ayuda').length === 1, '«Sí estuve»: al equipo, y el depósito no se mueve');
+    const n3 = await vieja(); await abre(n3); await N.aclararNoche({ negocio: B }, n3.num, false, u); await fila(n3, { sms: 'baja' }); await vence(n3); await barrer(n3);
+    ok((await lee(n3)).d === 'por_aclarar', 'sin aviso que le llegue, un plazo viejo no la cierra');
+    await pasa(n3); await barrer(n3); o = await lee(n3); ok(o.d === 'en_ayuda' && o.pay === 'captured' && (await ayuda(n3)).cola === 1, 'y si nunca le llega, lo decide el equipo: no pierde el depósito por callar');
+    const n4 = await vieja(); await abre(n4); await N.aclararNoche({ negocio: B }, n4.num, false, u); await fila(n4, { sms: 'enviado' }); await barrer(n4); await estado(n4, { sms: 'fallo' }); await vence(n4); await barrer(n4);
+    ok((await lee(n4)).d === 'en_ayuda', 'salió y después se supo que no llegó: tampoco lo pierde');
+    const n5 = await vieja(); await abre(n5); await vence(n5); r = await N.aclararNoche({ negocio: B }, n5.num, false, u); o = await lee(n5);
+    ok(!r.ok && o.d === 'nadie_dijo' && o.pay === 'refunded' && o.det.fue_neg === undefined, 'el local contesta pasado su plazo: no cambia nada y el depósito vuelve');
+    // A la vez: el plazo vence con la fila ya bloqueada por otro. La respuesta espera y se rechaza.
+    const n6 = await vieja(); await abre(n6); const cy = await db.connect(); await cy.query('begin'); await cy.query(`update operations set details = details || jsonb_build_object('duda_vence', now() - interval '1 second') where id = $1::bigint`, [n6.op]);
+    const lenta = N.aclararNoche({ negocio: B }, n6.num, false, u); await new Promise((k) => setTimeout(k, 500)); await cy.query('commit'); cy.release(); r = await lenta;
+    ok(!r.ok && r.msg.es && r.msg.en && (await lee(n6)).det.fue_neg === undefined, 'el plazo vence justo mientras contesta: no cuenta');
+    const n7 = await vieja({ pay: 'held' }); await abre(n7); await N.aclararNoche({ negocio: B }, n7.num, false, u); await A.cobros.repararPagos(B).catch(() => undefined);
+    ok(await cobro0(n7) === 'held', 'mientras el cliente tiene su plazo, lo retenido no se cobra');
+    const n8 = await vieja(); await abre(n8); await N.aclararNoche({ negocio: B }, n8.num, false, u); await fila(n8, { push: 'silencio', sms: 'silencio' }); [, av] = await abre(n8);
+    const dia = (await q1(`select extract(hour from now() at time zone coalesce((select c.timezone from users x left join cities c on c.id = x.home_city_id where x.id = $1), 'America/New_York')) between 7 and 21 as si`, [u])).si;
+    ok(de(av, 'noche_duda_no').length === (dia ? 1 : 0) && (await lee(n8)).det.neg_aviso_at === undefined, `cayó en sus horas de silencio: ${dia ? 'de día se manda otra vez' : 'de noche espera'}`);
+
     console.log('Con el depósito solo retenido');
     const repara = () => A.cobros.repararPagos(B).catch((e) => console.log(`    (repararPagos: ${String(e.message).slice(0, 120)})`));
-    const cobro = async (x) => (await q1(`select status as st from payments where operation_id = $1::bigint`, [x.op])).st;
+    const cobro = cobro0;
     const e1 = await vieja({ pay: 'held' }), e2 = await vieja({ pay: 'held' }), e3 = await vieja({ pay: 'held' }); await abre(e1); await abre(e2); await abre(e3);
     await repara(); ok(await cobro(e1) === 'held', 'por aclarar: el barrido no la cobra ni la suelta');
     const liberar = P.liberar; P.liberar = async () => ({ ok: false, codigo: 'api_error' });
@@ -226,7 +270,7 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     ok(!(await covers(() => pon(2000, null, null))).length, 'a quien ya copió un cover mayor no se le dice que subió');
 
     const T = (await db.query(`select key, body from notif_templates where key like '%noche_duda%' or key in ('noche_cover', 'biz_noche_alt_ok_dinero')`)).rows;
-    ok(T.length === 10 && T.every((x) => x.body.es && x.body.en) && !/Esta noche/.test(T.find((x) => x.key === 'noche_cover').body.es), 'las plantillas existen en ES/EN y la del cover vale para cualquier noche');
+    ok(T.length === 11 && T.every((x) => x.body.es && x.body.en) && !/Esta noche/.test(T.find((x) => x.key === 'noche_cover').body.es), 'las plantillas existen en ES/EN y la del cover vale para cualquier noche');
   } catch (x) { A.fallo(x); }
   await A.cerrar('noche-cuentas');
 })();

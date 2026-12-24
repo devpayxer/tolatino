@@ -63,6 +63,18 @@ const casos = [
   [N, 'HORAS_VIVE - 48])', 'HORAS_VIVE * 48])'],
   // el archivo del cliente trae la respuesta del local
   [X, 'f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v', 'false ? sinLoDelLocal(v) : v'],
+  // S-83
+  [C, '(cliente === null && local === false && !avisado)', 'false'],
+  [N, 'x.ayuda, x.llego && o.det.neg_aviso_at != null)', 'x.ayuda, true)'],
+  [N, 'if (!x?.vencio) return null;', ''],
+  [N, "n.push_status in ('enviado', 'pruebas')", "n.push_status <> 'x'"],
+  [N, 'if (!x?.llego) return;', ''],
+  [N, '{ dinero: await dineroSiCalla(o) }', '{}'],
+  [N, `espera ? "(details - 'duda_vence')" : "details"`, '"details"'],
+  [N, 'if (r.ok && espera) await avisarNoLlego(numero)', 'if (false) await avisarNoLlego(numero)'],
+  [N, `if (!cli && !(await c.query<{ si: boolean }>`, `if (false && !(await c.query<{ si: boolean }>`],
+  [E, 'x.detalle === "por_aclarar" && noL ?', 'x.detalle === "otra" && noL ?'],
+  [N, 'no: dijo(d.fue_neg) === false && dijo(d.fue_cli) === null ?', 'no: false ?'],
   // la devolución pierde su llave
   [N, 'idem: `nduda-${numero}`', 'idem: `n-${Date.now()}`'],
   // se puede cambiar la respuesta

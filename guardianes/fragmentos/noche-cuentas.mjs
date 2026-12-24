@@ -23,7 +23,7 @@ export function nocheCuentas({ existsSync, falla, sinComent }) {
   if (!/when \$\{DUDA_SQL\} then 'por_aclarar' else 'sin_marcar' end/.test(n)) falla(G, N, 0, "una mesa con depósito que nadie marcó queda por aclarar, no se cierra sola");
   const ce = fn(n, "cerrarDudas"), ac = fn(n, "aclararNoche");
   const pe = (n.match(/const PENDE_SQL = `[^`]*`/) ?? [""])[0], de = fn(n, "devolverNadieDijo"), an = fn(n, "anotarFinDuda");
-  if (!/h\.status in \('open', 'answered', 'escalated'\)/.test(pe) || !/d\.status in \('needs_response', 'under_review'\)/.test(pe) || !/\$\{PENDE_SQL\}/.test(ce) || !/, true, !!x\?\.ayuda\)/.test(ce) || !/\$\{PENDE_SQL\}/.test(de)) falla(G, N, 0, "al vencer el plazo y al devolver, con una Ayuda sin resolver o una disputa abierta nada se mueve solo");
+  if (!/h\.status in \('open', 'answered', 'escalated'\)/.test(pe) || !/d\.status in \('needs_response', 'under_review'\)/.test(pe) || !/\$\{PENDE_SQL\}/.test(ce) || !/, true, x\.ayuda, /.test(ce) || !/\$\{PENDE_SQL\}/.test(de)) falla(G, N, 0, "al vencer el plazo y al devolver, con una Ayuda sin resolver o una disputa abierta nada se mueve solo");
   if (!/on conflict \(operation_id\) do update set status = 'escalated'/.test(an) || !/insert into queue_items/.test(an) || /if \(h\)/.test(an)) falla(G, N, 0, "un caso en revisión siempre queda en la cola del equipo");
   if (!/status_detail = 'resuelta'/.test(ce)) falla(G, N, 0, "resuelta la Ayuda, la reserva deja de estar en revisión");
   // Lo retenido: repararPagos no cobra lo que falta aclarar ni lo que vuelve al cliente, y la devolución no se da por hecha si no salió
@@ -32,6 +32,14 @@ export function nocheCuentas({ existsSync, falla, sinComent }) {
   if (!/if \(d\.e === "retenida" \|\| d\.e === "cobrada"\) return;/.test(de)) falla(G, N, 0, "lo que no se soltó o resultó cobrado no se da por devuelto");
   // Mientras falta aclarar, ninguna parte recibe la respuesta de la otra
   if (!/detalle === "por_aclarar" \? oculto : null/.test(n) || !/lineaDe\(o\.id, o\.detail, "night_biz_said"\)/.test(fn(n, "nocheVista")) || !/lineaDe\(o\.id, o\.detail, "night_said"\)/.test(fn(n, "nochePanel")) || /fue_cli/.test(fn(n, "nochePanel") + fn(n, "nocheHoy"))) falla(G, N, 0, "mientras falta aclarar, ninguna parte recibe la respuesta de la otra");
+  // S-83
+  const NL = fn(n, "avisarNoLlego"), LS = (n.match(/const LLEGO_SQL = `[^`]*`/) ?? [""])[0], NO = (n.match(/const NO_SQL = `[^`]*`/) ?? [""])[0];
+  if (!/enAyuda = false, avisado = false\)/.test(c) || !/if \(enAyuda \|\| \(cliente === null && local === false && !avisado\)\) return "en_ayuda"/.test(c)) falla(G, C, 0, "S-83: decidirDuda");
+  if (!/x\.ayuda, x\.llego && o\.det\.neg_aviso_at != null\)/.test(ce) || !/if \(!x\?\.vencio\) return null; const fin = decidirDuda\(/.test(ce) || !/when \$\{NO_SQL\} and o\.details->>'neg_aviso_at' is null then \(o\.details->>'fue_neg_at'\)/.test(ce)) falla(G, N, 0, "S-83: cerrarDudas");
+  if (!/details->>'fue_neg' = 'false' and o\.details->>'fue_cli' is null/.test(NO) || !/n\.tpl = 'noche_duda_no'/.test(LS) || !/n\.push_status in \('enviado', 'pruebas'\) or n\.sms_status in \('enviado', 'entregado', 'pruebas', 'ahorrado'\)/.test(LS)) falla(G, N, 0, "S-83: LLEGO_SQL");
+  if (!/if \(!x\?\.llego\) return; await tx\(/.test(NL) || !/'neg_aviso_at', now\(\), 'duda_vence', now\(\) \+ make_interval\(hours => \$\{cfgSql\("noche_aclarar_h"\)\}\)/.test(NL) || !/"noche_duda_no", \{ dinero: await dineroSiCalla\(o\) \}/.test(NL)) falla(G, N, 0, "S-83: avisarNoLlego");
+  if (!/espera = !cli && !fue && dijo\(o\.det\.fue_cli\) === null;/.test(ac) || !/espera \? "\(details - 'duda_vence'\)"/.test(ac) || !/if \(r\.ok && espera\) await avisarNoLlego\(numero\)/.test(ac) || !/if \(!cli && !\(await c\.query<\{ si: boolean \}>\(`select \(details->>'duda_vence'\)::timestamptz > now\(\)/.test(ac)) falla(G, N, 0, "S-83: aclararNoche");
+  if (!/x\.detalle === "por_aclarar" && noL \?/.test(e) || !/\{noL \? E2\("Si estuviste, dilo/.test(e) || !/no: dijo\(d\.fue_neg\) === false && dijo\(d\.fue_cli\) === null \?/.test(n)) falla(G, E, 0, "S-83: la pantalla");
   // D7 · el cover que el local no declaró no se dice ni se suma
   if (!/aparte = m\.cov === false \? c \* m\.pax : 0/.test(c) || !/if \(m\.cov === undefined\) return base/.test(c) || !/\(i\.svc_attrs->>'cov'\)::boolean as cov/.test(n)) falla(G, C, 0, "si el local no dijo si el cover va aparte o incluido, no se dice nada");
   // S-46

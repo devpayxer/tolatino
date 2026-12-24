@@ -33,8 +33,10 @@ es consumo, no un cargo aparte. To'Latino **nunca cobra el cover, los tragos ni 
   - **El local no marcó si llegaste:** a las 6 AM le preguntamos a los dos; en tu reserva tocas **Sí fui** o **No fui** (una sola respuesta). Tienen 48 horas.
     - Si los dos dicen lo mismo, así queda, y el depósito es del local (fuiste, o no llegaste).
     - Si dicen cosas distintas, lo revisa el equipo de To'Latino y el depósito sigue como está hasta entonces. Cuando lo resuelve, te avisa y tu reserva dice «Caso resuelto»; su respuesta está en Ayuda con la noche.
-    - Mientras falta una respuesta, ninguno de los dos ve lo que contestó el otro.
-    - Si contesta uno solo, vale lo que dijo. Si no contesta nadie, pedimos la devolución de tu depósito.
+    - **Si el local dice que no llegaste y tú no has contestado**, te avisamos con el monto de tu depósito. Tienes 48 horas completas desde que el aviso te llega al teléfono, y tu reserva dice hasta qué hora. Toca **Sí estuve** y lo revisa el equipo de To'Latino; tu depósito no se mueve mientras tanto. Si no contestas, se queda con el local.
+    - Si ese aviso no te pudo llegar, no pierdes el depósito por callar: lo decide el equipo.
+    - Lo demás que conteste el local no lo ves hasta que se cierre, y él no ve lo tuyo.
+    - Si contestas solo tú, vale lo que dijiste. Si no contesta nadie, pedimos la devolución de tu depósito.
     - Si tienes una ayuda sin resolver, o el cobro está en disputa con tu banco, no se mueve nada solo: lo decide el equipo.
 - **Si sube el cover** de tu noche (el de entrada o el de «después de» una hora), te avisamos, aunque tu reserva no sea para hoy; lo que ya mandaste no cambia.
 - A las **6 AM** se cierra la noche sola.
@@ -84,8 +86,10 @@ charge. To'Latino **never charges the cover, drinks or the minimum**: those are 
   - **The venue did not mark whether you arrived:** at 6 AM we ask you both; in your booking you tap **I went** or **I did not go** (one answer only). You have 48 hours.
     - If you both say the same, that is how it stays, and the deposit is the venue's (you went, or you did not arrive).
     - If you say different things, the To'Latino team reviews it and the deposit stays as it is until then. When they resolve it, we tell you and your booking says «Case resolved»; their answer is in Night help.
-    - While an answer is missing, neither of you sees what the other one said.
-    - If only one of you answers, that answer counts. If nobody answers, we request the refund of your deposit.
+    - **If the venue says you did not arrive and you have not answered**, we let you know, with the amount of your deposit. You have a full 48 hours from when the notice reaches your phone, and your booking says until what time. Tap **I was there** and the To'Latino team reviews it; your deposit does not move in the meantime. If you do not answer, the venue keeps it.
+    - If that notice could not reach you, you do not lose the deposit for staying silent: the team decides.
+    - Anything else the venue answers you do not see until it closes, and they do not see yours.
+    - If only you answer, what you said counts. If nobody answers, we request the refund of your deposit.
     - If you have an unresolved help request, or the charge is in dispute with your bank, nothing moves on its own: the team decides.
 - **If the cover for your night goes up** (the entry one or the one «after» a certain time), we let you know, even if your booking is not for tonight; what you already sent does not change. At **6 AM** the night closes on its own.
 - **If it is cancelled and the refund does not go out right away:** the notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released.

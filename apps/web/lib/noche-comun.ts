@@ -174,13 +174,14 @@ export const ARREPENTIRSE_MIN = 15;
 export const corteAlConfirmar = (corte: number, ahora: number, llega: number) => Math.max(corte, Math.min(ahora + ARREPENTIRSE_MIN + 1, llega));
 
 /* La mesa con depósito que nadie marcó (decisión 1): se pregunta a los dos. Iguales → como dicen; distintas → Ayuda; al vencer el plazo, uno solo decide y, si callan los dos,
-   vuelve al cliente. null = todavía se espera. «entro» y «nollegaron»: el depósito es del local. */
+   vuelve al cliente. null = todavía se espera. «entro» y «nollegaron»: el depósito es del local.
+   KB · El «no llegaron» del local con el cliente callado solo vale si el aviso le llegó (`avisado`); si no, lo decide el equipo. */
 export type FinClaro = "entro" | "nollegaron" | "en_ayuda";
 export type FinDuda = FinClaro | "nadie_dijo";
-export function decidirDuda(cliente: boolean | null, local: boolean | null, vencio: boolean, enAyuda = false): FinDuda | null {
+export function decidirDuda(cliente: boolean | null, local: boolean | null, vencio: boolean, enAyuda = false, avisado = false): FinDuda | null {
   if (cliente !== null && local !== null) return cliente !== local ? "en_ayuda" : cliente ? "entro" : "nollegaron";
   if (!vencio) return null;
-  if (enAyuda) return "en_ayuda";
+  if (enAyuda || (cliente === null && local === false && !avisado)) return "en_ayuda";
   const uno = cliente ?? local;
   return uno === null ? "nadie_dijo" : uno ? "entro" : "nollegaron";
 }
