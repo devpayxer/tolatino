@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { diaNoche, hNoche, LINEA_NOCHE, usdN } from "@/lib/noche-comun";
 import type { NocheVista } from "@/lib/noche-reservas";
+import { AvisoVolvio } from "@/app/(app)/NegocioSeFue";
 import { nocheAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -24,10 +25,13 @@ const OCC = (es: unknown): Record<string, string> => { const E2 = (a: string, b:
 export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: NocheVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
+  const [volvio, setVolvio] = useState<string | null>(null); // el negocio volvió con la hoja abierta: no se canceló y la hoja sigue, con lo de ahora
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
-    if (ocupado) return; setOcupado(true); setError(null);
-    const r = await nocheAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setConfirmar(false);
+    if (ocupado) return; setOcupado(true); setError(null); setVolvio(null);
+    const r = await nocheAccion(x.numero, que, que === "cancelar" && x.ido && x.k !== "lista").catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "volvio" in r) { setVolvio(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
@@ -55,7 +59,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, `${E2(`Confirman en menos de ${espL(x.resp, true)}.`, `They confirm within ${espL(x.resp, false)}.`)}${nm(pideSoltarSi("confirman", x.pago, usdN))}`],
     confirmed: lista
       ? ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ESTÁS EN LA LISTA", "YOU ARE ON THE LIST"), `${codeL} · ${x.pax} ${x.pax === 1 ? E2("persona", "person") : E2("personas", "people")}`, `${E2("Di tu nombre y el código en la puerta.", "Say your name and the code at the door.")} ${x.puerta[es ? "es" : "en"]}.`]
-      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("MESA CONFIRMADA", "TABLE CONFIRMED"), cuando, `${codeL}. ${E2(`Te guardan la mesa ${x.hold} min.`, `They hold the table ${x.hold} min.`)}`],
+      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("MESA CONFIRMADA", "TABLE CONFIRMED"), cuando, `${codeL ? `${codeL}. ` : ""}${E2(`Te guardan la mesa ${x.hold} min.`, `They hold the table ${x.hold} min.`)}`],
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "A CHANGE IS PROPOSED"), x.alt ? `${noche} · ${hNoche(x.alt.m)}` : noche, `${E2("A tu hora no tienen mesa.", "They have no table at your time.")}${nm(pideSoltarSi("sirve", x.pago, usdN))}`],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO HAY MESA", "NO TABLE"), E2("Esa noche están llenos", "They are full that night"), devT],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), devT],
@@ -147,7 +151,7 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
           <div onClick={() => setConfirmar(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-[26px] bg-white px-5 pb-6 pt-5 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{lista ? E2("¿Salir de la lista?", "Leave the list?") : E2("¿Cancelar la reserva?", "Cancel the booking?")}</div>
-            <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p>
+            <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p><AvisoVolvio t={volvio} />
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, volver", "No, go back")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", lista ? E2("Listo: saliste de la lista", "Done: you left the list") : E2("Listo: cancelada", "Done: cancelled"))}>{lista ? E2("Sí, salir", "Yes, leave") : E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
           </div>

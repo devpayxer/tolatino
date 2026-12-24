@@ -12,6 +12,7 @@ import { contratoTexto } from "@/lib/deporte-comun";
 import { fechaCorta, FORMA, LINEA_EDU, usdI, VOC } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import type { InscVista } from "@/lib/inscripciones";
+import { AvisoVolvio } from "@/app/(app)/NegocioSeFue";
 import { inscAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -25,10 +26,13 @@ const fechaHora = (t: string, es: boolean) => new Date(t).toLocaleString(es ? "e
 export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: InscVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string } | null) => (b ? (es ? b.es : b.en || b.es) : "");
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
+  const [volvio, setVolvio] = useState<string | null>(null); // el negocio volvió con la hoja abierta: no se canceló y la hoja sigue, con lo de ahora
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
-    if (ocupado) return; setOcupado(true); setError(null);
-    const r = await inscAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setConfirmar(false);
+    if (ocupado) return; setOcupado(true); setError(null); setVolvio(null);
+    const r = await inscAccion(x.numero, que, que === "cancelar" && x.ido && !(x.estado === "confirmed" && (x.k === "mes" || x.k === "semana"))).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "volvio" in r) { setVolvio(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
@@ -149,7 +153,7 @@ export function InscEstado({ x, es, franja = null }: { franja?: ReactNode; x: In
           <div onClick={() => setConfirmar(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-[26px] bg-white px-5 pb-6 pt-5 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{memb && x.estado === "confirmed" ? E2("¿Cancelar tu membresía?", "Cancel your membership?") : E2("¿Cancelar la inscripción?", "Cancel the enrollment?")}</div>
-            <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p>
+            <p className="m-0 text-pretty text-[13.5px] leading-[1.55] text-ink/70">{reglaCx}</p><AvisoVolvio t={volvio} />
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, volver", "No, go back")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block disabled={ocupado} onClick={() => void hacer("cancelar", memb && x.estado === "confirmed" ? E2("Listo: pediste la baja", "Done: cancellation requested") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div></div>
           </div>

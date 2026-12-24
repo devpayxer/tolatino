@@ -145,7 +145,7 @@ const casos = [
   ['cita la fallida como se queda', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '    else if (c.perdio) plata.push(', '    else if (c.perdio || c.pago === "captured") plata.push('],
   // La pantalla de la cita calla la retención que no se soltó.
   ['cita pantalla sin soltada', 'apps/web/app/(app)/cita/[num]/Estado.tsx', 'aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok)', 'aviso(ok)'],
-  ['cita acción sin soltada', 'apps/web/app/(app)/cita/[num]/acciones.ts', 'return r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, msg: r.msg };', 'return r.ok ? { ok: true } : { ok: false, msg: r.msg };'],
+  ['cita acción sin soltada', 'apps/web/app/(app)/cita/[num]/acciones.ts', 'return r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, msg: r.msg, ...', 'return r.ok ? { ok: true } : { ok: false, msg: r.msg, ...'],
   // La vista de la cita deja de leer lo que no está hecho.
   ['cita sin devolucionesDe', 'apps/web/lib/citas.ts', 'devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 },', 'devolucion: { camino: 0, fallida: 0 },'],
   // El apartado vuelve a «Se liberó» fijo, o soltado deja de mirar el cobro.

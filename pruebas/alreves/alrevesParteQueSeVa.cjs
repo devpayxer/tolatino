@@ -160,6 +160,27 @@ const casos = [
   [G, 'apps/web/app/(app)/cita/[num]/Estado.tsx', ': c.ido ?', ': c.noshow ?'],
   [G, 'apps/web/app/admin/acciones-previo.ts', '  if (await esSuNegocio(db(), s.id, b.id)) return NO(E2);\n', ''],
   [G, 'apps/web/app/admin/N360.tsx', 'previo: () => previoNegocio(n.id, "suspended"), ', ''],
+  // Revisión · El «no» que se ignora, la cola, el negocio del que se borra, las restas, los tramos, la renta con cobro en camino, confirmar a ciegas, y nacer o aceptar con otro nombre de la tabla.
+  [G, 'apps/web/app/admin/acciones-previo.ts', 'if (await esSuNegocio(db(), s.id, b.id)) return NO(E2);', 'if (await esSuNegocio(db(), s.id, b.id)) void NO(E2);'],
+  [G, 'apps/web/app/admin/acciones-previo.ts', ' || !colasVisibles(s).includes("cambio")', ''],
+  [G, 'apps/web/app/admin/acciones-previo.ts', ', ...k.negocios, ...u.suyos', ', ...k.negocios'],
+  [G, L + 'partes-cierre.ts', "from leg_charge_refunds r where r.charge_id = k.id and r.status = 'pending'", "from leg_charge_refunds r where r.charge_id = k.id and r.status = 'done'"],
+  [G, L + 'partes-cierre.ts', "greatest(0, p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))", 'greatest(0, p.amount_cents - p.refunded_cents)'],
+  [G, L + 'partes-cierre.ts', 'where cae and not disputa and not tramo', 'where cae and not tramo'],
+  [G, L + 'partes-cierre.ts', 'join leg_charges k on k.leg_id = l.id', 'join leg_charges k on false'],
+  [G, L + 'partes-cierre.ts', "q.kind = 'renta' and q.ref_id = r.id::text and q.status = 'pending'", 'false'],
+  [G, 'apps/web/app/admin/Colas.tsx', '(!!c.previo && !previo?.ok && !(c.sinPrevio && previo?.fallo)) ||', ''],
+  [G, 'apps/web/app/admin/Colas.tsx', 'if (n) { setPrevio(n); setOtro(true); return; }', ''],
+  [G, 'apps/web/app/admin/N360.tsx', 'previoNegocio(n.id, "closed"),', 'previoNegocio(n.id, "closed"), sinPrevio: true,'],
+  [G, L + 'reservas.ts', 'export async function ', 'const suelta = (c: { query: (t: string) => unknown }) => c.query(`insert into public.operations (number) values (1)`);\nexport async function '],
+  [G, L + 'reservas.ts', 'export async function ', 'const suelta = (c: { query: (t: string) => unknown }) => c.query(`insert into operations as o (number) values (1)`);\nexport async function '],
+  [G, 'apps/web/app/admin/acciones-previo.ts', 'type EF =', "export const suelta = (c: { query: (t: string) => unknown }) => c.query(`update public.operations o set status = 'confirmed' where id = 1`);\ntype EF ="],
+  // La hoja que dijo «no te cuesta nada» y el negocio que volvió, en las seis.
+  ...['fiestas-reservas', 'noche-reservas', 'viajes', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'if (vioIdo && !ido) return VOLVIO;', '']),
+  [G, L + 'citas-flujo.ts', 'if (vioIdo && !o.ido) return VOLVIO;', ''],
+  [G, L + 'viajes.ts', 'o.hours_to >= 24 || ido;', 'o.hours_to >= 24 || (await negocioSeFue(c, o.biz));'],
+  [G, 'apps/web/app/(app)/noche/[num]/acciones.ts', ', vioIdo === true', ''],
+  [G, 'apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx', ', que === "cancelar" && x.ido', ''],
   [G, L + 'admin-dinero.ts', 'pausasDe(negocio)', 'Promise.resolve([])'],
 ];
 let bien = 0, total = 0;

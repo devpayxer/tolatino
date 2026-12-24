@@ -534,7 +534,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
     }
     if (P.retirar && n.status === "active") {
       acts.push({ l: E2("Ocultar", "Hide"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2(`¿Por qué se oculta ${n.name}?`, `Why is ${n.name} being hidden?`), plantillas: BIZ(E2), peligro: true, nota: "persona", hacer: (m) => cambiarEstado(n.id, "hidden", m) }) });
-      acts.push({ l: E2("Suspender", "Suspend"), v: "danger", icon: "lock", onClick: () => setConf({ previo: () => previoNegocio(n.id, "suspended"), titulo: E2(`¿Por qué se suspende ${n.name}?`, `Why is ${n.name} being suspended?`), plantillas: BIZ(E2), peligro: true, nota: "persona", hacer: (m) => cambiarEstado(n.id, "suspended", m) }) });
+      acts.push({ l: E2("Suspender", "Suspend"), v: "danger", icon: "lock", onClick: () => setConf({ previo: () => previoNegocio(n.id, "suspended"), sinPrevio: true, titulo: E2(`¿Por qué se suspende ${n.name}?`, `Why is ${n.name} being suspended?`), plantillas: BIZ(E2), peligro: true, nota: "persona", hacer: (m) => cambiarEstado(n.id, "suspended", m) }) });
     }
     if (P.cerrar && n.status === "active") acts.push({ l: E2("Cerrar el negocio", "Close the business"), v: "danger", icon: "close", onClick: () => setConf({ previo: () => previoNegocio(n.id, "closed"), titulo: E2(`Cerrar ${n.name}`, `Close ${n.name}`), sub: E2("Para negocios que ya no existen. Sale de búsquedas y categoría; las reseñas se guardan. Se puede reabrir.", "For businesses that no longer exist. It leaves search and the category; reviews are kept. It can be reopened."), peligro: true, cta: E2("Cerrar", "Close"), nota: "persona", hacer: (m) => cambiarEstado(n.id, "closed", m) }) });
     cuerpo = (

@@ -151,7 +151,9 @@ export async function barrerCierres(): Promise<void> {
 
 /* 24 dic (subida 2, pantallas) · Qué va a pasar si ese negocio se suspende o esa persona se borra, ANTES de confirmarlo (Super Admin). Solo lee, con las mismas reglas que después
    lo cierran (SIN_ACEPTAR, CIERRE, VIVA y lo que está en disputa no se devuelve); son totales, en una sola consulta. Entra también el negocio que se queda sin dueño con ese borrado.
-   La renta que nadie recogió y el Mandao programado se cancelan aunque ya estén confirmados: cuentan como lo que se cancela. */
+   - El Mandao programado de quien se borra se cancela y suelta lo retenido (mandao-cliente › cancelarSiBorra); la renta que nadie recogió la cancela solo el negocio que se va, y no
+     si su cobro va en camino (rentas › noRecogida): la de quien se borra sigue apartada. Aunque estén confirmados, cuentan donde les toca.
+   - El dinero de los tramos (Mandao y envíos) vive en leg_charges, no en payments: se suma aquí también. */
 export type Previo = { cancela: number; suelta: number; vuelve: number; sigue: number; sigueCobrado: number; sigueRetenido: number; disputas: number; planes: number; solicitudes: number; negocios: number };
 export async function previoDeIrse(equipo: string, f: { negocio: string } | { persona: string }): Promise<Previo> {
   const { qAcceso } = await import("./acceso-db"), persona = "persona" in f ? f.persona : null;
@@ -162,14 +164,19 @@ export async function previoDeIrse(equipo: string, f: { negocio: string } | { pe
     `with x as materialized (select o.id from operations o where o.business_id = any($1::text[]) and o.status in ('pending', 'change_proposed', 'confirmed')
          union select o.id from operations o where o.user_id = $2::uuid and o.status in ('pending', 'change_proposed', 'confirmed')),
        c as materialized (select o.id, coalesce(o.kind = any($3::text[]) and ${SIN_ACEPTAR}, false)
-             or (o.business_id = any($1::text[]) and exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))
-             or (o.user_id = $2::uuid and o.kind = 'mandao' and o.status = 'confirmed' and exists (select 1 from delivery_legs l where l.operation_id = o.id and l.seq = 1 and l.status = 'scheduled')) as cae,
-             (${VIVA} and o.kind <> 'plan') or (o.kind in ('shipment', 'mandao') and o.status = 'confirmed') as vive from x join operations o on o.id = x.id),
+             or (o.business_id = any($1::text[]) and exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'
+                   and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = r.id::text and q.status = 'pending')))
+             or (o.user_id = $2::uuid and o.kind = 'mandao' and o.status = 'confirmed' and exists (select 1 from delivery_legs l where l.operation_id = o.id and l.seq = 1 and l.status = 'scheduled')
+                 and not exists (select 1 from delivery_legs l where l.operation_id = o.id and l.status not in ('scheduled', 'waiting_counterpart', 'cancelled'))) as cae,
+             (${VIVA} and o.kind <> 'plan') or (o.kind in ('shipment', 'mandao') and o.status = 'confirmed') or exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held') as vive from x join operations o on o.id = x.id),
        p as materialized (select c.cae, c.vive, p.status = 'held' as retenido, p.amount_cents as monto,
              case when p.status in ('captured', 'partially_refunded') then greatest(0, p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)) else 0 end::int as queda,
-             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa from c join payments p on p.operation_id = c.id)
+             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa, false as tramo from c join payments p on p.operation_id = c.id
+         union all select c.cae, c.vive, k.status = 'held', k.amount_cents,
+             case when k.status in ('captured', 'partially_refunded') then greatest(0, k.amount_cents - k.refunded_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = k.id and r.status = 'pending'), 0)) else 0 end::int,
+             false, true from c join delivery_legs l on l.operation_id = c.id join leg_charges k on k.leg_id = l.id)
      select (select count(*)::int from c where cae) as cancela, (select count(*)::int from c where vive and not cae) as sigue,
-            coalesce((select sum(monto) from p where cae and retenido), 0)::int as suelta, coalesce((select sum(queda) from p where cae and not disputa), 0)::int as vuelve,
+            coalesce((select sum(monto) from p where cae and retenido), 0)::int as suelta, coalesce((select sum(queda) from p where cae and not disputa and not tramo), 0)::int as vuelve,
             coalesce((select sum(queda) from p where vive and not cae), 0)::int as "sigueCobrado", coalesce((select sum(monto) from p where vive and not cae and retenido), 0)::int as "sigueRetenido",
             (select count(*)::int from disputes d join payments p on p.id = d.payment_id where d.status in ('needs_response', 'under_review') and (p.business_id = any($1::text[]) or p.user_id = $2::uuid)) as disputas,
             (select count(*)::int from plan_subscriptions s where s.status = 'active' and (s.business_id = any($1::text[]) or s.user_id = $2::uuid)) as planes,

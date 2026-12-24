@@ -14,7 +14,7 @@ const { InfoCard, Icon, Button } = UI as unknown as Record<N, ComponentType<any>
 const TXT = "text-pretty text-[13.5px] font-medium leading-[1.5] text-ink";
 
 /* ayuda: si esa pantalla tiene «Pedir ayuda» (la del plan, no). Solo se ofrece lo que ahí se puede hacer. */
-export function AvisoSeFue({ negocio, aceptado, dinero, cancela, ayuda = true, es }: { negocio: string; aceptado: boolean; dinero: FranjaIdo["dinero"]; cancela: boolean; ayuda?: boolean; es: boolean }) {
+export function AvisoSeFue({ negocio, definitivo, avisa, aceptado, dinero, cancela, ayuda = true, es }: { negocio: string; definitivo: boolean; avisa: boolean; aceptado: boolean; dinero: FranjaIdo["dinero"]; cancela: boolean; ayuda?: boolean; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const cola = cancela && ayuda ? E2("Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.", "If you would rather not wait, you can cancel it or ask for help here.")
     : cancela ? E2("Si prefieres no esperar, aquí puedes cancelarlo.", "If you would rather not wait, you can cancel it here.")
@@ -26,19 +26,25 @@ export function AvisoSeFue({ negocio, aceptado, dinero, cancela, ayuda = true, e
     dinero.cobrado > 0 ? E2(`Pagaste ${usd(dinero.cobrado)} con tu tarjeta.`, `You paid ${usd(dinero.cobrado)} with your card.`) : "",
     dinero.devuelto > 0 ? E2(`Ya se te devolvieron ${usd(dinero.devuelto)}.`, `${usd(dinero.devuelto)} was already refunded to you.`) : "",
     dinero.retenido + dinero.cobrado + dinero.devuelto === 0 ? E2("No has pagado nada en la app.", "You have not paid anything in the app.") : "",
-    cancela && dinero.retenido + dinero.cobrado > 0 ? E2("Si cancelas, te decimos qué pasa con ese dinero antes de confirmar.", "If you cancel, we tell you what happens with that money before you confirm.") : "",
+    cancela && avisa && dinero.retenido + dinero.cobrado > 0 ? E2("Si cancelas, te decimos qué pasa con ese dinero antes de confirmar.", "If you cancel, we tell you what happens with that money before you confirm.") : "",
   ].filter(Boolean);
   return (
     <div data-negocio-se-fue="franja" role="note">
       <InfoCard label={E2("SOBRE ESTE NEGOCIO", "ABOUT THIS BUSINESS")}>
-        <div className="mb-1 text-[15px] font-extrabold leading-[1.3] text-ink">{E2("Este negocio ya no está en To'Latino", "This business is no longer on To'Latino")}</div>
+        <div className="mb-1 text-[15px] font-extrabold leading-[1.3] text-ink">{definitivo ? E2("Este negocio ya no está en To'Latino", "This business is no longer on To'Latino") : E2("Este negocio no está disponible ahora", "This business is not available right now")}</div>
         <div className={TXT}>{aceptado
-          ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
-          : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cola}</div>
+          ? definitivo ? E2(`${negocio} ya no recibe nada nuevo. Lo que ya te aceptó sigue igual.`, `${negocio} no longer takes anything new. What it already accepted stays the same.`) : E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
+          : definitivo ? E2(`${negocio} ya no recibe nada nuevo y esto no llegó a aceptártelo.`, `${negocio} no longer takes anything new and never accepted this.`)
+            : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cola}</div>
         {D.length ? <div data-dinero-ido className={`mt-2 ${TXT}`}>{D.join(" ")}</div> : null}
       </InfoCard>
     </div>
   );
+}
+
+/* En la hoja de cancelar, cuando el negocio volvió entre que se abrió y se tocó «Sí» (lib/partes-vivas › VOLVIO). El texto de la hoja ya es el de ahora. */
+export function AvisoVolvio({ t }: { t: string | null }) {
+  return t ? <p role="alert" data-volvio className="m-0 mt-2 text-pretty text-[13px] font-bold leading-[1.5] text-danger">{t}</p> : null;
 }
 
 export function PaginaSeFue({ x, es }: { x: NegocioIdo; es: boolean }) {

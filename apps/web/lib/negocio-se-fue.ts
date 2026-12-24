@@ -30,15 +30,16 @@ const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.stat
 
 /* La franja de la página de algo suyo: el nombre del negocio, si ya se lo había aceptado y lo que de verdad hay de su dinero (con quien la pidió; a quien solo lleva un boleto, nada);
    null = no sale. Es suyo si lo pidió o si lleva uno de sus boletos. */
-export type FranjaIdo = { negocio: string; aceptado: boolean; dinero: { cobrado: number; retenido: number; devuelto: number } | null };
+/* definitivo: cerrado (el título lo dice así); suspendido o con el borrado pedido puede volver. avisa: su hoja de cancelar dice qué pasa con el dinero (la baja de una membresía, no). */
+export type FranjaIdo = { definitivo: boolean; avisa: boolean; negocio: string; aceptado: boolean; dinero: { cobrado: number; retenido: number; devuelto: number } | null };
 export async function franjaSeFue(persona: string, numero: string): Promise<FranjaIdo | null> {
-  const x = (await qAcceso<{ negocio: string; aceptado: boolean; pidio: boolean; cobrado: number; retenido: number; devuelto: number }>({ usuario: persona },
-    `select b.name as negocio, o.confirmed_at is not null or o.status = 'confirmed' as aceptado, o.user_id = $2::uuid as pidio, p.cobrado, p.retenido, p.devuelto from operations o join businesses b on b.id = o.business_id
+  const x = (await qAcceso<{ negocio: string; definitivo: boolean; avisa: boolean; aceptado: boolean; pidio: boolean; cobrado: number; retenido: number; devuelto: number }>({ usuario: persona },
+    `select b.name as negocio, b.status in ('closed', 'merged') as definitivo, not (o.kind = 'enrollment' and o.status = 'confirmed' and coalesce(o.details->>'k', '') in ('mes', 'semana')) as avisa, o.confirmed_at is not null or o.status = 'confirmed' as aceptado, o.user_id = $2::uuid as pidio, p.cobrado, p.retenido, p.devuelto from operations o join businesses b on b.id = o.business_id
        left join lateral (select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)::int as cobrado, coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
          coalesce(sum(p.refunded_cents), 0)::int as devuelto from payments p where p.operation_id = o.id) p on true
       where o.number = $1 and (o.user_id = $2::uuid or (o.kind = 'tickets' and exists (select 1 from tickets k where k.operation_id = o.id and k.holder_user_id = $2::uuid)))
         and ${VIVA} and negocio_se_fue(o.business_id)`, [numero, persona])).rows[0];
-  return x ? { negocio: x.negocio, aceptado: x.aceptado, dinero: x.pidio ? { cobrado: x.cobrado, retenido: x.retenido, devuelto: x.devuelto } : null } : null;
+  return x ? { negocio: x.negocio, definitivo: x.definitivo, avisa: x.avisa, aceptado: x.aceptado, dinero: x.pidio ? { cobrado: x.cobrado, retenido: x.retenido, devuelto: x.devuelto } : null } : null;
 }
 
 /* La página de un negocio que se fue, solo para quien tiene algo vivo con él: su nombre, lo suyo (hasta 10) y su categoría para buscar otro. null = no existe. */

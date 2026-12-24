@@ -3,14 +3,15 @@
    mismo permiso, la misma ciudad y nunca lo suyo, como la acción que viene después (acciones-negocios › cambiarEstado, acciones-colas › decidirCambio). Las cuentas salen de
    lib/partes-cierre.ts › previoDeIrse. */
 import { staff } from "@/lib/admin";
+import { colasVisibles } from "@/lib/admin-colas";
 import { db } from "@/lib/db";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
 import type { Previo } from "@/lib/partes-cierre";
-import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 
-export type ResPrevio = { ok: true; items: { k: string; v: string }[] } | { ok: false; mensaje: string };
+export type ResPrevio = { ok: true; items: { k: string; v: string }[] } | { ok: false; mensaje: string; fallo?: true };
 type EF = (a: string, b: string) => string;
 const NO = (E2: EF): ResPrevio => ({ ok: false, mensaje: E2("Tu rol no puede hacer esto aquí.", "Your role can't do this here.") });
 
@@ -36,15 +37,20 @@ export async function previoNegocio(id: string, estado: "suspended" | "closed"):
   return { ok: true, items: [...comunes(E2, p), ...(estado === "suspended" ? [{ k: E2("PAGOS AL BANCO", "BANK PAYOUTS"), v: E2("Quedan en pausa, los del negocio y los de sus sillas, hasta restaurarlo.", "They are paused, the business’s and its chairs’, until it is restored.") }] : [])] };
 }
 
-/* caso: el de la cola «Cambios sensibles» que pide el borrado. */
+/* caso: el de la cola «Cambios sensibles» que pide el borrado. Lo ve quien lo puede aplicar (acciones-colas › abrir y decidirCambio): la cola en su rol, su ciudad, no lo pidió, y ni su persona
+   ni un negocio suyo, tampoco el que se queda sin dueño con ese borrado (sus cuentas salen aquí). */
 export async function previoBorrado(caso: string): Promise<ResPrevio> {
   const es = (await idioma()) !== "en", E2: EF = (a, b) => dosIdiomas(es, a, b), s = await staff();
-  if (!s || !s.puede("colas", "aprobar") || !/^\d{1,18}$/.test(String(caso))) return NO(E2);
-  const u = (await db().query<{ uid: string }>(
-    `select c.target_id as uid from queue_items q join sensitive_changes c on c.id = q.subject_id and c.type = 'deleteUser' and c.status = 'pending'
-      where q.id = $1::bigint and q.queue = 'cambio' and q.subject_kind = 'sensitive_change' and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`, [caso, s.cities])).rows[0];
+  if (!s || !s.puede("colas", "aprobar") || !colasVisibles(s).includes("cambio") || !/^\d{1,18}$/.test(String(caso))) return NO(E2);
+  const u = (await db().query<{ uid: string; suyos: string[] }>(
+    `select c.target_id as uid, array(select m.business_id from business_members m where m.user_id = uuid_o_nulo(c.target_id) and m.kind = 'owner' and m.status = 'active') as suyos
+       from queue_items q join sensitive_changes c on c.id = q.subject_id and c.type = 'deleteUser' and c.status = 'pending' and c.requested_by <> $3::uuid
+      where q.id = $1::bigint and q.queue = 'cambio' and q.subject_kind = 'sensitive_change' and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`, [caso, s.cities, s.id])).rows[0];
   if (!u) return NO(E2);
+  const k = await partesDelCaso(null, s.id, caso);
+  if (k.desconocido) return NO(E2);
   if (await esSuPersona(db(), s.id, u.uid)) return NO(E2);
+  if (await esSuNegocio(db(), s.id, ...k.negocios, ...u.suyos)) return NO(E2);
   const p = await (await import("@/lib/partes-cierre")).previoDeIrse(s.id, { persona: u.uid });
   return { ok: true, items: [...comunes(E2, p),
     ...(p.solicitudes ? [{ k: E2("SOLICITUDES DE PRECIO", "PRICE REQUESTS"), v: E2(`${p.solicitudes} se ${p.solicitudes === 1 ? "cierra" : "cierran"}.`, `${p.solicitudes} ${p.solicitudes === 1 ? "is" : "are"} closed.`) }] : []),

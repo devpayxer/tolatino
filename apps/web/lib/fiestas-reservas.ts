@@ -1,7 +1,7 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera, VOLVIO } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
@@ -348,7 +348,7 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
 
 /* ── El cliente: cancelar, aceptar la otra hora o «No me sirve» ── */
 export type QueFiesta = "cancelar" | "aceptar" | "nogracias";
-export async function fiestaCliente(userId: string, numero: string, que: QueFiesta): Promise<ResF & { soltada?: SoltadaVista }> {
+export async function fiestaCliente(userId: string, numero: string, que: QueFiesta, vioIdo = false): Promise<ResF & { soltada?: SoltadaVista }> {
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   await barrerFiestas({ userId, numero });
   const o0 = await leerFiestaComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
@@ -362,8 +362,10 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
     const ya = no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status)) return ya;
+      const ido = await negocioSeFue(c, o.biz); // Decisión DE · si el negocio ya no da servicio, todo vuelve; una sola lectura para comparar y para cobrar
+      if (vioIdo && !ido) return VOLVIO;
       const conf = o.status === "confirmed", reglaDias = Number((o.det.terms as { cancel?: number } | undefined)?.cancel ?? 30);
-      const aTiempo = !conf || o.days_to >= reglaDias || (await negocioSeFue(c, o.biz)) /* Decisión DE · si el negocio ya no da servicio, todo vuelve */, pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
+      const aTiempo = !conf || o.days_to >= reglaDias || ido, pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
         [o.id, conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);

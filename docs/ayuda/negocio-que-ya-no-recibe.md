@@ -9,7 +9,7 @@ A veces un negocio deja de recibir cosas nuevas en To'Latino. Si tienes algo en 
 - Te llega **un solo aviso** por negocio, aunque tengas varias cosas: «*El negocio* no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no
   esperar, abre lo tuyo y míralo ahí: te dice qué puedes hacer.» Con un consultorio, o en una inscripción reservada, el aviso no dice el nombre del lugar.
   Llega a la app, no por SMS.
-- En la página de cada cosa sale una franja: «Este negocio ya no está en To'Latino», lo mismo que el aviso y lo que hay de tu dinero (lo que pagaste, lo retenido sin cobrar o
+- En la página de cada cosa sale una franja: «Este negocio no está disponible ahora» (o «ya no está en To'Latino» si cerró), lo mismo que el aviso y lo que hay de tu dinero (lo que pagaste, lo retenido sin cobrar o
   lo que ya se te devolvió). Solo menciona cancelar si en ese momento se puede; si no (ya están trabajando, el carro ya está en el taller, el
   pedido ya está aceptado), te dice que puedes pedir ayuda.
 - Un plan que estaba activo queda en pausa y ya lo dice arriba; si lo tenías en pausa tú, sale la franja y desde ahí puedes cancelarlo.
@@ -34,7 +34,7 @@ To'Latino no dice por qué el negocio dejó de recibir.
 
 ## Preguntas frecuentes
 **¿Me van a cancelar la cita?** No. Lo que ya te aceptó sigue igual. Si prefieres no esperar, cancélala desde su página: no te cuesta nada, aunque falte poco.
-**¿Y mi dinero?** El aviso no mueve dinero. Si cancelas una cita, una fiesta, una noche, una inscripción, un viaje o un evento privado, vuelve todo; la pantalla te lo dice antes de confirmar. En una membresía mensual pides la baja como siempre. Si algo no se cumplió, pide ayuda desde ahí mismo.
+**¿Y mi dinero?** El aviso no mueve dinero. Si cancelas una cita, una fiesta, una noche, una inscripción, un viaje o un evento privado, vuelve todo; la pantalla te lo dice antes de confirmar. Si el negocio vuelve justo en ese momento, no se cancela nada: ves lo que cuesta ahora y decides otra vez. En una membresía mensual pides la baja como siempre. Si algo no se cumplió, pide ayuda desde ahí mismo.
 **¿Por qué dejó de recibir?** No lo decimos.
 
 ## English
@@ -45,7 +45,7 @@ Sometimes a business stops taking new things on To'Latino. If you have something
 - You get **one notice** per business, even if you have several things: «*The business* is not taking anything new right now. What it already accepted stays the same. If you would
   rather not wait, open what is yours and check there: it tells you what you can do.» With a medical office, or a private enrollment, the notice does not name the place.
   It arrives in the app, not by SMS.
-- The page of each thing shows a strip: «This business is no longer on To'Latino», the same as the notice and what there is of your money (what you paid, what is on hold but not
+- The page of each thing shows a strip: «This business is not available right now» (or «is no longer on To'Latino» if it closed), the same as the notice and what there is of your money (what you paid, what is on hold but not
   charged, or what was already refunded). It only mentions cancelling if you can cancel at that moment; if not (they are already working, the car is already at the
   shop, the order was already accepted), it tells you that you can ask for help.
 - A plan that was active is paused and already says so at the top; if you had paused it yourself, the strip shows and you can cancel it from there.
@@ -70,5 +70,5 @@ To'Latino does not say why the business stopped.
 
 ### FAQ
 **Will my appointment be cancelled?** No. What it already accepted stays the same. If you would rather not wait, cancel it from its page: it costs you nothing, even at the last minute.
-**What about my money?** The notice does not move money. If you cancel an appointment, a party, a night, an enrollment, a trip or a private event, everything comes back; the screen tells you before you confirm. For a monthly membership you ask to cancel as usual. If something was not done, ask for help right there.
+**What about my money?** The notice does not move money. If you cancel an appointment, a party, a night, an enrollment, a trip or a private event, everything comes back; the screen tells you before you confirm. If the business comes back at that very moment, nothing is cancelled: you see what it costs now and decide again. For a monthly membership you ask to cancel as usual. If something was not done, ask for help right there.
 **Why did it stop?** We do not say.

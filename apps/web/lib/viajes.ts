@@ -1,7 +1,7 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { negocioSeFue, sinParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParteFuera, VOLVIO } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
@@ -347,7 +347,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
 }
 
 /* ── El cliente: cancelar (24 h; después la mitad), aceptar la otra salida o «No me sirve» ── */
-export async function viajeCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias"): Promise<ResV & { soltada?: SoltadaVista }> {
+export async function viajeCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias", vioIdo = false): Promise<ResV & { soltada?: SoltadaVista }> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   await barrerViajes({ userId, numero });
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
@@ -358,7 +358,9 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     const ya = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status) || o.detail === "camino" || o.detail === "recogida") return ya;
-      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24 || (await negocioSeFue(c, o.biz)); // Decisión DE · si el negocio ya no da servicio, todo vuelve
+      const ido = await negocioSeFue(c, o.biz); // Decisión DE · si el negocio ya no da servicio, todo vuelve; una sola lectura para comparar y para cobrar
+      if (vioIdo && !ido) return VOLVIO;
+      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24 || ido;
       // Tarde: se cobra la mitad (redondeo a favor del cliente: se queda con la mitad hacia abajo).
       const cobra = conf && !aTiempo && o.tot > 0 ? Math.floor(o.tot / 2) : 0;
       await soltarAsientos(c, o.id);

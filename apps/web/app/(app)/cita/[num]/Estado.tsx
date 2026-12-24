@@ -8,6 +8,7 @@ import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { AvisoVolvio } from "@/app/(app)/NegocioSeFue";
 import { citaAccion, totalDecidir } from "./acciones";
 import type { CitaVista } from "@/lib/citas";
 import { antesDe, horasTxt } from "@/lib/plazo-txt";
@@ -40,10 +41,13 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const aviso = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); };
+  const [regreso, setRegreso] = useState<string | null>(null); // el negocio volvió con la hoja abierta: no se canceló y la hoja sigue, con lo de ahora
   const hacer = async (que: "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
-    if (ocupado) return; setOcupado(true); setError(null);
-    const r = await citaAccion(c.numero, que, extra).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setHoja(null);
+    if (ocupado) return; setOcupado(true); setError(null); setRegreso(null);
+    const r = await citaAccion(c.numero, que, extra, que === "cancelar" && c.ido && c.st !== "pend").catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "volvio" in r) { setRegreso(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    setHoja(null);
     // 9v (sexta tanda) · Cancelar o «No me sirve» con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
@@ -408,7 +412,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             {hoja === "cx" ? (
               <>
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
-                <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{cxS}</p>
+                <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{cxS}</p><AvisoVolvio t={regreso} />
                 <div className="mt-5 flex flex-col gap-2">
                   <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => hacer("cancelar", E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
                   <div className="grid"><Button variant="secondary" onClick={() => setHoja(null)}>{E2("No, mantenerla", "No, keep it")}</Button></div>

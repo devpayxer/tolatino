@@ -20,10 +20,10 @@ export async function cambioEvpAccion(numero: string, f: CambioIn) {
   const u = await quien(); if (!u) return NO;
   return pedirCambioEvp(u.id, String(numero ?? ""), { nota: String(f?.nota ?? ""), personas: f?.personas == null ? null : Number(f.personas), fecha: f?.fecha == null ? null : String(f.fecha), m: f?.m == null ? null : Number(f.m) });
 }
-export async function evpClienteAccion(numero: string, que: "nogracias" | "cancelar" | "cambio_ok" | "cambio_no", version?: number) {
+export async function evpClienteAccion(numero: string, que: "nogracias" | "cancelar" | "cambio_ok" | "cambio_no", version?: number, vioIdo?: boolean) {
   const u = await quien(); if (!u) return NO;
   if (que === "nogracias") return noGraciasEvp(u.id, String(numero ?? ""));
-  if (que === "cancelar") return cancelarEvp(u.id, String(numero ?? ""));
+  if (que === "cancelar") return cancelarEvp(u.id, String(numero ?? ""), vioIdo === true);
   if (que === "cambio_ok") return aceptarCambioEvp(u.id, String(numero ?? ""), Number(version));
   if (que === "cambio_no") return rechazarCambioEvp(u.id, String(numero ?? ""));
   return NO;

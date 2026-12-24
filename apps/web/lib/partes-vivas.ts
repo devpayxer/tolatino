@@ -99,3 +99,7 @@ export async function frenarPlan(subId: string, q: Q | null = null): Promise<Fre
                   where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason is distinct from 'cuenta' and $2 = 'cuenta'))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
   return { parte: p.parte, visita: s.visita };
 }
+
+/* 24 dic · Cancelar con la hoja que decía «no te cuesta nada» cuando el negocio ya volvió: no se cancela nada; la pantalla enseña lo que cuesta ahora y pide tocar otra vez. Lo
+   deciden las seis (cita, fiesta, noche, inscripción, viaje, evento privado) dentro de su transacción, con la fila tomada y la misma lectura con la que después cobran o devuelven. */
+export const VOLVIO = { ok: false as const, volvio: true as const, msg: { es: "El negocio volvió a dar servicio. No cancelamos nada: mira lo que cuesta ahora y toca otra vez si todavía quieres.", en: "The business is giving service again. We did not cancel anything: check what it costs now and tap again if you still want to." } };

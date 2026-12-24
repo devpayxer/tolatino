@@ -3,7 +3,7 @@ import { soloLectura } from "./vista-equipo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
-import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera, VOLVIO } from "./partes-vivas";
 import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -326,7 +326,7 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
 
 /* ── El cliente: salir de la lista / cancelar, aceptar la otra hora o «No me sirve» ── */
 export type QueNoche = "cancelar" | "aceptar" | "nogracias";
-export async function nocheCliente(userId: string, numero: string, que: QueNoche): Promise<ResN & { quedo?: boolean; soltada?: SoltadaVista }> {
+export async function nocheCliente(userId: string, numero: string, que: QueNoche, vioIdo = false): Promise<ResN & { quedo?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   await vencerNoche({ userId, numero });
   const o0 = await leerNocheComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
@@ -342,8 +342,10 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     if (que === "cancelar") {
       if (!VIVAS.includes(o.status)) return ya;
       if (lista && o.det.in_n) return no("Ya entraste esta noche.", "You already got in tonight.");
+      const ido = await negocioSeFue(c, o.biz); // Decisión DE · si el negocio ya no da servicio, todo vuelve; una sola lectura para comparar y para cobrar
+      if (vioIdo && !ido) return VOLVIO;
       // El corte se mide con la hora real de esa noche (nunca la fija del prototipo, Preguntas #14).
-      const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360) || (await negocioSeFue(c, o.biz)); // Decisión DE · si el local ya no da servicio, todo vuelve
+      const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360) || ido;
       const pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,

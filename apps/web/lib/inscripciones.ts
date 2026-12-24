@@ -2,7 +2,7 @@ import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
-import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera, VOLVIO } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
@@ -465,7 +465,7 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
 
 /* ── La persona: cancelar (o pedir la baja de una membresía), aceptar el otro grupo o «No me sirve» ── */
 export type QueInsc = "cancelar" | "aceptar" | "nogracias";
-export async function inscCliente(userId: string, numero: string, que: QueInsc): Promise<ResI & { quedo?: boolean; baja?: boolean; soltada?: SoltadaVista }> {
+export async function inscCliente(userId: string, numero: string, que: QueInsc, vioIdo = false): Promise<ResI & { quedo?: boolean; baja?: boolean; soltada?: SoltadaVista }> {
   if (!NUM_I.test(numero)) return no("Esa inscripción no existe.", "That enrollment does not exist.");
   await vencerInsc({ userId, numero });
   const o0 = await leerInscComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
@@ -479,6 +479,8 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
     const ya = no("Esta inscripción ya cambió. Actualiza la pantalla.", "This enrollment already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!VIVAS.includes(o.status)) return ya;
+      const ido = await negocioSeFue(c, o.biz); // Decisión DE · si el negocio ya no da servicio, todo vuelve; una sola lectura para comparar y para cobrar
+      if (vioIdo && !ido) return VOLVIO;
       const memb = o.det.k === "mes" || o.det.k === "semana";
       // Una membresía (o la semana de la guardería) ya confirmada: se pide la baja con fecha y hora; el lugar la confirma o a las insc_baja_h horas queda (Configuración).
       if (o.status === "confirmed" && memb) {
@@ -490,7 +492,7 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc):
         return { ok: true };
       }
       // Un curso: antes de empezar, la matrícula se devuelve completa; después, se queda con la escuela.
-      const tarde = o.status === "confirmed" && empezo(o) && !(await negocioSeFue(c, o.biz)); // Decisión DE · si el lugar ya no da servicio, todo vuelve
+      const tarde = o.status === "confirmed" && empezo(o) && !ido;
       const pierde = tarde && o.mat > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
       quedo = pierde;
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,

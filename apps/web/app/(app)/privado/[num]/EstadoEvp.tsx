@@ -13,6 +13,7 @@ import { AREAS_EVP, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, l
 import type { EvpVista } from "@/lib/evento-privado";
 import { MetodoPago, marcaL, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
+import { AvisoVolvio } from "@/app/(app)/NegocioSeFue";
 import { aceptarEvpAccion, cambioEvpAccion, evpClienteAccion } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -39,10 +40,12 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const listo = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); refrescar(router); };
   const fallo = (r: { msg: { es: string; en: string } }) => setError(es ? r.msg.es : r.msg.en);
+  const [volvio, setVolvio] = useState<string | null>(null); // el negocio volvió con la hoja abierta: no se canceló y la hoja sigue, con lo de ahora
   const correr = async <T extends { ok: boolean }>(f: () => Promise<T>, ok: string, after?: () => void) => {
-    if (ocupado) return; setOcupado(true); setError(null);
+    if (ocupado) return; setOcupado(true); setError(null); setVolvio(null);
     const r = await f().catch(() => ({ ok: false, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }) as unknown as T);
     setOcupado(false);
+    if (!r.ok && "volvio" in r) { const m = (r as unknown as { msg: { es: string; en: string } }).msg; setVolvio(es ? m.es : m.en); refrescar(router); return r; }
     if (r.ok) { after?.(); listo(ok); } else fallo(r as unknown as { msg: { es: string; en: string } });
     return r;
   };
@@ -238,8 +241,8 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
           <div onClick={() => setCx(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 rounded-t-[26px] bg-white px-[22px] pb-7 pt-[22px] lg:inset-auto lg:left-1/2 lg:top-24 lg:w-[480px] lg:-translate-x-1/2 lg:rounded-[22px]">
             <span className="font-display text-[20px] font-extrabold leading-[1.2] tracking-[-0.03em]">{st === "confirmed" ? E2("¿Cancelar el evento?", "Cancel the event?") : E2("¿Cancelar la solicitud?", "Cancel the request?")}</span>
-            <span className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/[.68]">{cxS}</span>
-            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar"), E2("Listo: cancelado", "Done: canceled"), () => setCx(false))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+            <span className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/[.68]">{cxS}<AvisoVolvio t={volvio} /></span>
+            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar", undefined, x.ido), E2("Listo: cancelado", "Done: canceled"), () => setCx(false))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
             <div className="flex"><Button block variant="secondary" onClick={() => setCx(false)}>{E2("No", "No")}</Button></div>
           </div>
         </div>)}

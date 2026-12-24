@@ -48,7 +48,8 @@ después, motivo y cuándo. Nada se borra.
 
 **Antes de suspender o cerrar** (24 dic) la confirmación dice «Qué va a pasar» con los números de ese momento: cuántas cosas sin aceptar se cancelan y cuánto se suelta o vuelve,
 qué queda vivo, los planes mensuales que se paran, cuántas están en disputa y, al suspender, que los pagos al banco quedan en pausa. Aplicar el borrado de una cuenta (Cambios
-sensibles) enseña lo mismo de esa persona. Si no se pueden calcular, no se puede confirmar: vuelve atrás y ábrelo otra vez.
+sensibles) enseña lo mismo de esa persona. Al confirmar se
+calculan otra vez: si cambiaron, los ves y confirmas de nuevo. Si no se pueden calcular, suspender se puede confirmar igual; cerrar o borrar, no: vuelve atrás y ábrelo otra vez.
 
 **Si falta una de las partes** (el negocio se fue o la persona se está borrando) no se puede empezar ni aceptar nada nuevo. Aquí ves el motivo de verdad; el cliente y el negocio leen
 un texto neutro, y a ellos tampoco les digas por qué.
@@ -256,7 +257,8 @@ Nothing is deleted.
 
 **Before you suspend or close** (Dec 24) the confirmation says «What will happen» with the numbers of that moment: how many items nobody accepted are cancelled and how much is released
 or refunded, what stays open, the monthly plans that stop, how many are in dispute and, when suspending, that bank payouts are paused. Applying an account deletion (Sensitive changes)
-shows the same for that person. If the numbers can’t be worked out, you can’t confirm: go back and open it again.
+shows the same for that person. When you confirm they
+are worked out again: if they changed, you see them and confirm once more. If they can’t be worked out, you can still suspend; you can’t close or delete: go back and open it again.
 
 **If one of the parties is missing** (the business left or the person is being deleted) nothing new can be started or accepted. Here you see the real reason; the customer and the business
 read a neutral text, so do not tell them why either.
