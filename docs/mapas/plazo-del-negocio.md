@@ -50,7 +50,7 @@ Pruebas: `plazo-ayuda.cjs` y `cita-pago-total.cjs`.
 
 ## Lo que se lee y el aviso al abrir
 - Antes de enviar: `apps/web/app/(app)/pago/PlazoAntes.tsx` (pregunta `plazoDeCita`); las frases, `plazoFrase` en `lib/plazo-txt.ts`.
-- Avisos al negocio con su hora y día: `venceDeAviso` (`lib/plazo-negocio.ts`) y `notif_templates.body_plazo` (0599); sin `vence` sale el texto de antes.
+- Avisos al negocio con su hora y día: `venceDeAviso` (`lib/plazo-negocio.ts`) y `notif_templates.body_plazo` (0599), que es el texto que ve y edita el Super Admin; sin `vence` sale `body`.
 - Aviso al abrir: `lib/citas-aviso-abrir.ts`, en el barrido como `citasAlAbrir`.
 - Plazo que elige el negocio: `app/panel/plazo-chips.ts` y `lib/plazos-cita.ts`; el Super Admin lo ve en `N360Oper.tsx`.
 - Prueba en el navegador: `pruebas/e2e/plazo-citas-ui.cjs`.
