@@ -22,7 +22,7 @@ const casos = [
   [A, 'exige(await puedeTocar(c, a, mid, partes, ["active", "invited"]));', 'exige(await puedeTocar(c, a, mid, undefined, ["active", "invited"]));', 'con las partes que da'],
   [A, '{ antes, partes }', '{ partes }', 'el antes y el después'],
   [A, '    if (!propio) exige(await puedeTocar(c, a, m.id));\n', '', 'equipoGuardar: pasa por puedeTocar'],
-  [A, "    exige(await puedeTocar(c, a, m.id));\n    await c.query(`update business_members set status = 'removed', removed_reason = 'owner'", "    await c.query(`update business_members set status = 'removed', removed_reason = 'owner'", 'equipoQuitar: pasa por puedeTocar'],
+  [A, '    exige(await puedeTocar(c, a, m.id));\n    await retirar(c, a, m.id, "owner");', '    await retirar(c, a, m.id, "owner");', 'equipoQuitar: pasa por puedeTocar'],
   [A, 'await ponerPartes(c, m.id, partes, true, a.yo.id);', 'await c.query(`update business_members set panel_access = $2 where id = $1`, [m.id, partes]);', 'las partes se escriben con ponerPartes'],
   [R, '!estado.includes(m.status)', 'm.status === "removed"', 'sigue en el momento que se espera'],
   [R, 'coalesce($4::uuid, invited_by) else', 'invited_by else', 'queda como quien las dio'],
