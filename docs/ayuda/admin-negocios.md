@@ -179,6 +179,12 @@ reciente primero, con el antes y el después. Suele ser un punto corrido ($12.75
 lo cambiaron otra vez. **NO SE VENDE**: ese precio sigue, pero el artículo o el negocio no está visible. El número de la pestaña son los de los últimos 7 días.
 Tocar uno abre el **historial de su precio** (los últimos 50 cambios, también los chicos), con **Ver el servicio** y **Abrir el negocio**. Aquí solo se mira: el
 precio lo cambia el negocio. Se anota desde el 24 de diciembre de 2026; lo anterior no está. Un descuento en porcentaje no cuenta, ni pasar de $0 a un precio.
+
+**Muy por encima de lo suyo** (24 dic) es la otra lista de esa pestaña: lo que hoy se vende a **diez veces o más** del precio de en medio (la mediana) de lo demás de su
+menú, su tienda o sus servicios. Sirve para lo que se guardó mal antes de que se anotaran los cambios. Puede estar bien (una reparación grande): solo avisa y no cambia
+nada. No entran casas ni vehículos, extras, porcentajes ni lo que está a $0; lo que se cobra por pie² se compara aparte; y un negocio con menos de 5 precios no sale.
+Va negocio por negocio, así que una página puede venir corta y tener siguiente. Tocar uno dice por qué sale y enseña su historial.
+
 Al negocio, cuando escribe un cambio así, la app le pregunta antes de guardar: «Este precio cambia diez veces o más. ¿Es correcto?», con **Sí, guardar** o **Corregir**.
 
 ## Tu propio negocio (30 nov)
@@ -404,6 +410,12 @@ before and after. It is usually a misplaced decimal ($12.75 for $127.50). **STIL
 changed again later. **NOT ON SALE**: the price is still that one, but the item or the business is not visible. The number on the tab counts the last 7 days. Tapping
 one opens its **price history** (the last 50 changes, small ones too), with **See the service** and **Open the business**. View only: the business changes the price.
 It is recorded since December 24, 2026; nothing earlier is there. A percentage discount does not count, nor going from $0 to a price.
+
+**Far above their own** (Dec 24) is the other list on that tab: what sells today for **ten times or more** the middle price (the median) of the rest of its menu, store or
+services. It catches what was saved wrong before changes were recorded. It may be right (a big repair): it only warns and changes nothing. Homes and vehicles, extras,
+percentages and $0 items are left out; what is charged per square foot is compared separately; and a business with fewer than 5 prices does not show. It goes business by
+business, so a page can be short and still have a next one. Tapping one says why it is there and shows its history.
+
 When a business types such a change, the app asks before saving: «This price changes ten times or more. Is it right?», with **Yes, save** or **Fix it**.
 
 ### Your own business (Nov 30)
