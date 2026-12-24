@@ -1,4 +1,5 @@
 import "server-only";
+import { pagoDicho } from "./deposito-comun";
 import { LIMITE_SQL } from "./citas-salidas";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -105,11 +106,11 @@ export type CitaPanel = FilaCita & {
 export async function citaPanel(negocio: string, numero: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
-  const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
+  const r = (await qAcceso<FilaCita & { id: string; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number } | null; chg_hasta: Limite | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null }>({ negocio },
     `select o.id::text, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
-            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz,
+            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, p.failure_code as pfallo, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as responde,
@@ -150,7 +151,7 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
     telYa: !tel && !!telF?.fue && !soloLectura(),
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.rubro === "auto" && d.dom === true,
     tel, nota: r.nota, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, desde: (r.det as { desde?: unknown }).desde === true && !(est && (est.estimado || est.extras.length)), // con estimado, manda el estimado
-    pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
+    pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done"].includes(r.st) ? "confirmed" : r.st, r.pago, r.pfallo), devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),

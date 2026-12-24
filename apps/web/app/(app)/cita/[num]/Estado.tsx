@@ -207,13 +207,15 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
       [E2("SEGURO", "INSURANCE"), nm(sal.seguro)], [E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""], [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
-  const rest = Math.max(0, c.total - c.dep), tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
+  // 24 dic · Un depósito que no se cobró (ni se va a cobrar) no se descuenta: se paga el total.
+  const dep = c.pago === "failed" || (c.pago === "released" && (ok || done)) ? 0 : c.dep;
+  const rest = Math.max(0, c.total - dep), tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
   const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : aDom ? E2("al terminar la visita", "when the visit is done") : E2("en el local", "at the shop");
   const plata: [string, string, string, string, string][] = [];
   if (c.dep) {
     // 25 nov (restos de la clase) · Un cobro que no se hizo (failed) dice eso en cualquier estado, nunca «cobrado» ni «pagado»; mientras espera respuesta,
     // lo retenido se dice retenido (se cobra al confirmar) y nada promete «se devuelve» antes de que pase.
-    if (c.pago === "failed") plata.push(["warning", E2("El depósito no se cobró", "The deposit was not charged"), dinero(c.cobro), "var(--tl-danger)", `${tarjeta}${E2(" · el cobro no se hizo", " · the charge did not go through")}`]);
+    if (c.pago === "failed") plata.push(["warning", E2("El depósito no se cobró", "The deposit was not charged"), dinero(c.cobro), "var(--tl-danger)", `${tarjeta}${ok ? E2(" · no se te cobró nada: pagas el total con el negocio", " · you were not charged: you pay the full amount to the business") : E2(" · el cobro no se hizo", " · the charge did not go through")}`]);
     else if (pend || alt) {
       if (c.pago === "held") plata.push(["card", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${alt ? E2(" · se cobra solo si aceptas la otra hora", " · charged only if you accept the new time") : E2(" · se cobra solo si confirman", " · charged only if they confirm")}`]);
       else if (cobrado) plata.push(["card", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-pro-ink)", tarjeta]);
@@ -247,9 +249,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   else if (!dead && libre) plata.push(["check", E2("La visita es gratis", "The visit is free"), E2("Gratis", "Free"), "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
   // 22 dic (D5) · Cerrada: lo que se le paga al negocio, con lo que el negocio dijo; nunca «pagado» sin que alguien lo diga.
   else if (done && !c.noshow && c.enPersona) { if (c.enPersona.falta > 0) { const z = reciboLocal(es, c.enPersona.como, c.negocio.nombre); plata.push([z.pagado ? "check" : "store", z.k, dinero(c.enPersona.falta), z.pagado ? "var(--tl-open-text)" : "var(--tl-ink)", c.precioPuesto ? `${z.s} ${E2(`${c.negocio.nombre} puso el precio final: ${dinero(c.total)}.`, `${c.negocio.nombre} set the final price: ${dinero(c.total)}.`)}` : z.s]); } }
-  else if (!dead && cot) plata.push(["store", `${cap(diaL)}, ${restW}`, cot, "var(--tl-ink)", c.dep ? E2("Lo que te cotizaron, menos tu depósito. El negocio te confirma el precio final.", "What you were quoted, minus your deposit. The business confirms the final price.") : E2("Lo que te cotizaron. El negocio te confirma el precio final.", "What you were quoted. The business confirms the final price.")]);
-  else if (!dead && siNo) plata.push(["store", `${cap(diaL)}, ${restW}`, dinero(Math.max(0, siNoTot - c.dep)), "var(--tl-ink)", `${gratisSiL(c.rubro === "auto", siNo, E2)} ${E2("Efectivo o tarjeta.", "Cash or card.")}`]);
-  else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, `${c.desde ? E2("Desde ", "From ") : ""}${dinero(c.dep ? rest : c.total)}`, "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : c.desde ? E2("Efectivo o tarjeta. El negocio te confirma el precio final.", "Cash or card. The business confirms the final price.") : E2("Efectivo o tarjeta.", "Cash or card.")]);
+  else if (!dead && cot) plata.push(["store", `${cap(diaL)}, ${restW}`, cot, "var(--tl-ink)", dep ? E2("Lo que te cotizaron, menos tu depósito. El negocio te confirma el precio final.", "What you were quoted, minus your deposit. The business confirms the final price.") : E2("Lo que te cotizaron. El negocio te confirma el precio final.", "What you were quoted. The business confirms the final price.")]);
+  else if (!dead && siNo) plata.push(["store", `${cap(diaL)}, ${restW}`, dinero(Math.max(0, siNoTot - dep)), "var(--tl-ink)", `${gratisSiL(c.rubro === "auto", siNo, E2)} ${E2("Efectivo o tarjeta.", "Cash or card.")}`]);
+  else if (!dead) plata.push(["store", `${cap(diaL)}, ${restW}`, `${c.desde ? E2("Desde ", "From ") : ""}${dinero(dep ? rest : c.total)}`, "var(--tl-ink)", silla && c.con ? E2(`Efectivo o tarjeta, a ${c.con.corto}. No al local.`, `Cash or card, to ${c.con.corto}. Not to the shop.`) : c.desde ? E2("Efectivo o tarjeta. El negocio te confirma el precio final.", "Cash or card. The business confirms the final price.") : E2("Efectivo o tarjeta.", "Cash or card.")]);
   const foto = silla && c.con?.foto ? c.con.foto : c.negocio.foto;
   const llamar = () => { if (c.negocio.telefono) location.href = `tel:${c.negocio.telefono}`; };
   const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : es ? `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()} ${MO(es)[z.getUTCMonth()]}` : `${cap((DS(es)[z.getUTCDay()] ?? "").toLowerCase())}, ${MO(es)[z.getUTCMonth()]} ${z.getUTCDate()}`; }; // CAT-5 · con su mes
@@ -408,7 +410,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         </div>
         {!(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
           <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("DINERO", "MONEY")}</div>
-          {c.dep > 0 && !dead && !falto && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
+          {dep > 0 && !dead && !falto && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
           <div className="mt-3 flex flex-col gap-[11px]">
             {plata.map(([icon, k, v, fg, sub]) => (
               <div key={k} className="flex items-center gap-[11px]">

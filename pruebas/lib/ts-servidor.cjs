@@ -99,6 +99,8 @@ function cargar(rel, stubs = {}) {
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
+    // 24 dic · Cómo se dice el depósito (lib/deposito-comun.ts) no tiene importaciones: la real.
+    if (/(^|\/)deposito-comun$/.test(m)) return cargar('apps/web/lib/deposito-comun.ts');
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
     // almacén real). Un doble diría que nada está retenido.

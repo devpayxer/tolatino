@@ -39,6 +39,7 @@
    "cita-costo-visto",
    "cita-negocio-salidas",
    "cita-ya-cambio",
+   "deposito-y-llave",
    "direccion-pedido",
    "hogar-catalogo",
    "mi-casa-ui",
@@ -100,6 +101,7 @@
    "prd2-tiendas",
    "qa1-comunidad",
    "sqlsq2-insc",
+   "visita-garantia-ui",
    "zona-al-elegir"
   ],
   [
@@ -427,7 +429,8 @@
    "s46-motivo-al-ocultar",
    "seg10",
    "veh-recordatorios",
-   "vi-auto-dom-ui"
+   "vi-auto-dom-ui",
+   "visita-garantia"
   ],
   [
    "admin1i",
@@ -1104,6 +1107,7 @@
   "cuenta-semana-citas": 60,
   "deposito-estado": 60,
   "deposito-sobra": 60,
+  "deposito-y-llave": 60,
   "devolucion-sola": 60,
   "direccion-cliente": 60,
   "direccion-pedido": 60,
@@ -1269,6 +1273,8 @@
   "vi-auto-pantalla": 60,
   "vid001": 14,
   "visita-cambiar": 60,
+  "visita-garantia-ui": 60,
+  "visita-garantia": 60,
   "visita-minimo": 60,
   "vivo-motores": 60,
   "vivo-regla": 60,

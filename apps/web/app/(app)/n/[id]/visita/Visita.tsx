@@ -40,9 +40,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const LIGHTS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["ce", E2("Check engine", "Check engine")], ["bat", E2("Batería", "Battery")], ["temp", E2("Temperatura", "Temperature")], ["abs", E2("Frenos o ABS", "Brakes or ABS")], ["oil", E2("Aceite", "Oil")], ["tpms", E2("Presión de gomas", "Tire pressure")]]; };
 const AREAS = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["cocina", E2("Cocina", "Kitchen")], ["bano", E2("Baño", "Bathroom")], ["sotano", E2("Sótano", "Basement")], ["cuarto", E2("Cuarto", "Bedroom")], ["sala", E2("Sala", "Living room")], ["afuera", E2("Afuera", "Outside")], ["toda", E2("Toda la casa", "Whole house")]]; };
 
-export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = null, pide = null, dom = false, dirs = [], trLugares = null }: {
+export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, pide = null, dom = false, dirs = [], trLugares = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null; n?: number | null }; es: boolean;
-  pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean } | null; warr?: string | null;
+  pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean } | null;
   dom?: boolean; dirs?: DirGuardada[]; // Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro»
   trLugares?: { origen: string; destino: string; millas: number | null } | null; // C-2b · con un traslado (pre tr): los dos lugares de la solicitud, sin editar; no se manda lugar
   pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil: todo como siempre)
@@ -66,7 +66,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const vehU = auto && vehM === "no" ? null : v.veh;
   // Cierre de Auto (CT) · Un servicio por goma, sensor o eje pide cuántas (4 en llantas y sensores, 1 en ejes; con garantía, 1 y sin selector). El servidor valida y cobra.
   // Hogar H-1a · Por medida (pie², cuartos, salidas) y por hora también se pide; con garantía, pre-estimado o presupuesto no: esa cantidad la pone el negocio.
-  const uni0 = unidadDe(s), libre = puedeNoSaber(uni0), uni = warr || (pre && libre) ? null : unidadDe(s), tope = uni ? TOPE_UNIDAD[uni] : 1, minU = minimoUnidad(s), mide = porMedida(uni);
+  const uni0 = unidadDe(s), libre = puedeNoSaber(uni0), uni = pre && libre ? null : unidadDe(s), tope = uni ? TOPE_UNIDAD[uni] : 1, minU = minimoUnidad(s), mide = porMedida(uni);
   const [cantE, setCant] = useState(() => (uni && !mide ? Math.max(minU, Math.min(tope, inicial.n ?? cantidadInicial(uni))) : 1));
   // La medida se escribe; «No la sé» la deja sin decir y el total es el mínimo del servicio.
   const [midT, setMidT] = useState(mide && inicial.n ? String(inicial.n) : ""), [sinMid, setSinMid] = useState(false), midId = useId();
@@ -93,13 +93,11 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const baseC = total, conMin = mide && baseC > unitC * cant;
   const al = inicial.adds.map((k) => a.x?.[k]).filter(Boolean) as NonNullable<typeof a.x>;
   al.forEach((x) => { total += x.p; dur += x.m; });
-  // 9n-4 · La visita de garantía (?warr=H-…): $0, sin depósito ni tarjeta (el servidor vuelve a mirar que la garantía es suya y sigue libre).
   // Con unidad, el total es el que devuelve el servidor para esa cantidad (la cuenta de aquí solo cubre el instante antes de que llegue).
   if (uni && !mide) total = H && !cargando && H.cents != null ? H.cents : (total - al.reduce((m, x) => m + x.p, 0)) * (libre ? 1 : cant) + al.reduce((m, x) => m + x.p, 0);
   const muyGrande = total > TOTAL_MAX;
-  if (warr) total = 0;
-  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);
-  const zipM = !auto && !warr ? zipMalo(op, s, total, v.casa, es) : null, cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : zipM || compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
+  const dep = depositoVer(op, s, total, auto ? null : v.casa);
+  const zipM = !auto ? zipMalo(op, s, total, v.casa, es) : null, cp = auto ? (vehM === "no" ? null : compatVeh(op, v.veh, es)) : zipM || compatCasa(op, v.casa, es), dato = auto ? vehU : v.casa;
   const inq = !auto && v.casa?.tenure === "inq", desdeK = ["desde", "cotiza", "pres", "diag", "visita", "hora", "area"].includes(s.k);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. El servidor vuelve a validar.
   // H-1a (S6) · En Hogar, la foto obligatoria del perfil también se pide aquí: el servidor no reserva sin ella.
@@ -108,7 +106,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const pideVin = !!P && !!P.ask.vin && P.ask.vin !== "no", verPlaca = !!P && P.ask.vin !== "no" && !!(vehU?.placa || vehU?.vin);
   // 23 dic · Con una cotización de este servicio, el precio que se dice es el cotizado, no el «desde» del catálogo. Una visita o un diagnóstico para verlo cuesta lo suyo.
   const extrasC = al.reduce((m, x) => m + x.p, 0), cot = pre && !seDescuenta(s.k) ? rangoCot(pre.lo + extrasC, pre.hi + extrasC) : null;
-  const siNo = warr || sinTotal ? 0 : siNoDe(s, baseC); // 24 dic · «gratis si lo arreglan»: lo que paga si no aprueba nada
+  const siNo = sinTotal ? 0 : siNoDe(s, baseC); // 24 dic · «gratis si lo arreglan»: lo que paga si no aprueba nada
   // CZ · Lo que sale gratis se dice «Gratis»: nunca «$0», ni «Desde $0» (22 dic, revisión de Hogar).
   const gratis = !cot && s.k !== "cotiza" && !sinTotal && total === 0, totalV = sinTotal ? E2("No disponible", "Not available") : cot ? cot : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : gratis ? E2("Gratis", "Free") : dinero(total);
   const precioL = sinTotal ? E2("No disponible", "Not available") : cot && pre ? rangoCot(pre.lo, pre.hi) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : `${["desde", "pres"].includes(s.k) && !gratis ? E2("Desde ", "From ") : ""}${total ? dinero(total) : E2("Gratis", "Free")}`;
@@ -142,7 +140,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirVisita(op.negocio.id, { ...q, n: mide ? (sinMid ? null : cant) : q.n, vistoGratis: !warr && esGratis(s), vistoSiNo: siNo, visto: { total, dep }, ...(pideMedida ? { medida: noSe ? null : medida.trim() || null } : {}), i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom && pre?.mode !== "tr" ? { lugar } : {}),
+    const r = await pedirVisita(op.negocio.id, { ...q, n: mide ? (sinMid ? null : cant) : q.n, vistoGratis: esGratis(s), vistoSiNo: siNo, visto: { total, dep }, ...(pideMedida ? { medida: noSe ? null : medida.trim() || null } : {}), i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom && pre?.mode !== "tr" ? { lugar } : {}),
       ...(P ? { resp: resp.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
@@ -172,7 +170,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       <div className="min-w-0 flex-1">
         <div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(s.name)}</div>
         {(ol.length > 0 || al.length > 0) && <div className="mt-[3px] text-[12px] font-medium leading-[1.4] text-ink/60">{[...ol.map((x) => nm(x.o!.n)), ...al.map((x) => nm(x.n))].join(" · ")}</div>}
-        <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${warr ? (auto ? E2("Garantía · sin cargo", "Warranty · no charge") : E2("Sin cargo", "No charge")) : libre ? tarifaL(s, es) : precioL}${dep ? ` · ${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(dep)}` : ""}`.toUpperCase()}</div>
+        <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${libre ? tarifaL(s, es) : precioL}${dep ? ` · ${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(dep)}` : ""}`.toUpperCase()}</div>
       </div>
       <button type="button" onClick={volver} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</button>
     </div>

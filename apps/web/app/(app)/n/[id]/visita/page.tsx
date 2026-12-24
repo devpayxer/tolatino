@@ -12,6 +12,8 @@ import { citaVista } from "@/lib/citas";
 import { paginaCambiar } from "@/lib/cambio-cita";
 import { CambiarHora } from "./CambiarHora";
 import { Visita } from "./Visita";
+import { VisitaGarantia } from "./VisitaGarantia";
+import { visitaDeGarantia } from "@/lib/visita-garantia";
 import { llave } from "@/lib/llaves-proveedores";
 import { titulo } from "@/lib/titulo";
 
@@ -32,12 +34,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (!cv?.rubro || cv.negocio.id !== id || cv.noCambia || (cv.st !== "pend" && cv.st !== "ok") || cv.paso || cv.chg) redirect(`/cita/${encodeURIComponent(sp.cambiar)}`);
     return <CambiarHora c={cv} es={lang === "es"} />;
   }
+  // 24 dic · «Que vuelva sin cargo» (?warr=H-…): sale de la cita original, no de la ficha: vale aunque el servicio ya no se venda o fuera una emergencia. Lo que no se puede, se dice aquí.
+  if (sp.warr) {
+    if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/visita?warr=${sp.warr}`)}`);
+    const v = await visitaDeGarantia(db(), u.id, sp.warr, { negocio: id });
+    if (!v.ok && v.cita) redirect(`/cita/${v.cita}`);
+    const n = (await db().query<{ id: string; nombre: string; telefono: string | null }>(`select id, name as nombre, phone as telefono from businesses where id = $1`, [id])).rows[0];
+    if (!n) notFound();
+    const g = v.ok ? v.g : null;
+    return <VisitaGarantia neg={n} alto={v.ok ? null : v.msg} es={lang === "es"} g={g && { num: g.num, de: g.de, svc: g.svc, opts: g.opts.map((o) => o.o), adds: g.adds, auto: g.rubro === "auto", franja: g.dom, veh: g.veh, lugar: g.casa?.dir ?? (g.dom ? g.lugar : null), inq: g.casa?.tenure === "inq" }} />;
+  }
   const op = await oficiosPublico(id, u?.id ?? null);
   if (!op) notFound();
   const s = op.servicios.find((x) => x.id === sp.s);
   if (!op.can || !op.atiende || !s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) redirect(`/n/${id}?tab=svc`);
   // Un servicio con precio según la medida se pregunta primero: sin un pre-estimado no hay horas que enseñar (vuelve a su hoja, que lo dice).
-  if (s.a?.pm && !sp.pre && !sp.warr) redirect(`/n/${id}?tab=svc&of=${s.id}`);
+  if (s.a?.pm && !sp.pre) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   const opts: Record<string, number> = {};
   for (const par of String(sp.o ?? "").split(",")) { const m = /^([0-2])-([0-5])$/.exec(par); if (m && s.opts[Number(m[1])]?.o[Number(m[2])]) opts[m[1]!] = Number(m[2]); }
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&of=${s.id}&pre=${sp.pre}` : ""}`);
@@ -50,8 +62,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pre = u && sp.pre ? await preVigente(u.id, sp.pre, id, s.id) : null;
   // H-1b (P3) · Con un pre-estimado que ya venció no se abre una reserva normal como si nada: vuelve a su pantalla, que lo dice y deja pedirlo otra vez.
   if (u && sp.pre && !pre && (await solicitudVista(u.id, sp.pre))?.vencida) redirect(`/pre/${sp.pre}`);
-  // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.
-  const warr = sp.warr && /^H-\d{1,12}$/.test(sp.warr) ? sp.warr : null;
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: el paso sigue como hoy).
   const pide = await askServicio(id, s.id);
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y
@@ -61,5 +71,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sv = u && pre?.mode === "tr" ? await solicitudVista(u.id, pre.num) : null, d = sv?.lugar?.dest ?? null;
   const rad = (g: number) => (g * Math.PI) / 180, mi = sv?.lugar && d ? Math.round(2 * 3958.8 * Math.asin(Math.sqrt(Math.sin(rad(d.lat - sv.lugar.lat) / 2) ** 2 + Math.cos(rad(sv.lugar.lat)) * Math.cos(rad(d.lat)) * Math.sin(rad(d.lng - sv.lugar.lng) / 2) ** 2)) * 10) / 10 : null;
   const trLugares = sv?.lugar && d ? { origen: `${sv.lugar.texto}${sv.lugar.ref ? ` · ${sv.lugar.ref}` : ""}`, destino: d.texto, millas: mi } : null;
-  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} warr={warr} pide={pide} dom={dom} dirs={dirs} trLugares={trLugares} />;
+  return <Visita op={op} svcId={s.id} inicial={{ opts, adds, w, z, n: nU }} es={lang === "es"} pago={pago} yo={!!u} pre={pre} pide={pide} dom={dom} dirs={dirs} trLugares={trLugares} />;
 }

@@ -250,3 +250,9 @@ export async function lugarMio(c: Q, userId: string, q: { opId: string | number 
   const dest = r.dt != null && r.dlat != null && r.dlng != null ? { texto: r.dt, lat: Number(r.dlat), lng: Number(r.dlng) } : null;
   return { texto: r.texto, ref: r.ref, lat: Number(r.lat), lng: Number(r.lng), ciudad: r.ciudad, ...(dest ? { dest } : {}) };
 }
+
+/* 24 dic · La visita que vuelve sin cargo va al mismo lugar de la cita original: las dos son de esta persona y del mismo negocio. Dentro de la transacción de quien la guarda. */
+export async function copiarLugar(c: Q, userId: string, de: string, a: string) {
+  await c.query(`update operations o set address_text = x.address_text, address_ref = x.address_ref, address_geom = x.address_geom, tow_dest = x.tow_dest, dest_geom = x.dest_geom
+                   from operations x where o.id = $1::bigint and o.user_id = $3::uuid and x.id = $2::bigint and x.user_id = $3::uuid and x.business_id = o.business_id`, [a, de, userId]);
+}

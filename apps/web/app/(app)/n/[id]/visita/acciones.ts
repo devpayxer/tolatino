@@ -6,6 +6,7 @@ import { avisarCitaNueva } from "@/lib/citas";
 import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
 import { avisarCambioPedido } from "@/lib/citas-flujo";
 import { cambiarVisita, horasCambio, type HorasCambio, type ResCambio } from "@/lib/visitas-cambio";
+import { enviarGarantia, horasGarantia, type GarantiaIn, type HorasGarantia } from "@/lib/visita-garantia";
 import { ENTORNO } from "@/lib/entorno";
 import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
@@ -51,5 +52,20 @@ export async function pedirCambio(negocio: string, numero: string, i: number, m:
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, entrar: true };
   const r = await cambiarVisita(u.id, String(negocio ?? ""), String(numero ?? ""), { i: Number(i), m: Number(m) });
   if (r.ok && r.cambio) await avisarCambioPedido(r.numero).catch(() => undefined);
+  return r;
+}
+
+/* 24 dic · La visita «que vuelva sin cargo» (?warr=H-…): las horas para ESA visita y reservarla. Las dos con la sesión: solo la garantía propia, y solo lo que cubre (lib/visita-garantia.ts). */
+// solo lectura
+export async function horasDeGarantia(num: string, i: number): Promise<HorasGarantia | null> {
+  const u = await yo();
+  return u ? horasGarantia(u.id, String(num ?? ""), Number(i)) : null;
+}
+export async function pedirGarantia(negocio: string, f: GarantiaIn) {
+  if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false as const, msg: { es: "Entra para enviar.", en: "Sign in to send." }, entrar: true as const };
+  const r = await enviarGarantia(u.id, String(negocio ?? ""), { warr: String(f?.warr ?? ""), i: Number(f?.i), m: Number(f?.m), clave: String(f?.clave ?? ""), nota: f?.nota, sms: f?.sms, acceso: f?.acceso, accesoNota: f?.accesoNota, landlord: f?.landlord === true }, ENTORNO);
+  if (r.ok) await avisarCitaNueva(r.numero, u.first_name ?? "").catch(() => undefined);
   return r;
 }

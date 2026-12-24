@@ -1,0 +1,40 @@
+// Prueba al revés de depositoComoFue (24 dic; guardianes/fragmentos/deposito-como-fue.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y al final todo queda
+// limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/deposito-y-llave.cjs.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'depositoComoFue', L = 'apps/web/lib/', D = L + 'cita-deposito.ts', DC = L + 'deposito-comun.ts', F = L + 'citas-flujo.ts', C = L + 'citas.ts', V = L + 'visitas.ts', CO = L + 'cobros.ts', PA = L + 'pagos/pasarela.ts';
+// [archivo, texto (una vez), defecto, mensaje que tiene que salir]
+const casos = [
+  [D, 'depositoCobrado(p) ? "cobrado" : p === "held" ? "despues"', 'depositoCobrado(p) || p === "held" ? "cobrado" : p === "held" ? "despues"', 'solo lo que la base tiene cobrado'],
+  [D, '"cita_ok_dep" : "cita_dep_cobrado", { dep: monto }, { unaVez: dep })', '"cita_ok_dep" : "cita_dep_cobrado", { dep: monto }, {})', 'solo cuando se cobró, y una vez'],
+  [D, '    await AVISOS.negocio(numero, "biz_cita_dep_no", { dep: monto }, { unaVez: dep });\n', '', 'una vez al negocio'],
+  [D, 'await anotar(o.id, ok, e === "sin" ? null : "espera");', 'await anotar(o.id, ok, null);', 'la cita queda por decir'],
+  [F, 'await cobrarOperacion(o.id); await (await import("./cita-deposito")).decirDeposito(numero); }', 'await cobrarOperacion(o.id); await avisarCliente(numero, "cita_ok_dep"); }', 'al confirmar, el aviso del depósito'],
+  [C, 'if (o.st === "confirmed" && o.dep > 0) return', 'if (false) return', 'la cita que se confirma sola dice'],
+  [V, '...(auto && dep > 0 ? { depPorDecir: "nuevo" } : {}),', '', 'guarda que falta decir su depósito'],
+  [L + 'citas-panel.ts', 'import "server-only";', 'import "server-only";\nexport const otra = (avisar: (...a: unknown[]) => void) => avisar("u", "cita_dep_cobrado", {});', 'solo desde lib/cita-deposito.ts'],
+  [L + 'barrido.ts', '["citasDeposito", async () => (await import("./cita-deposito")).barrerDepositos()],', '', 'el barrido dice el depósito'],
+  [DC, 'CAPTURA_TERMINAL.has(codigo ?? "") ? "failed" : pago', 'CAPTURA_TERMINAL.has(codigo ?? "") ? "held" : pago', 'no se dice retenido'],
+  [C, 'pago: pagoDicho(r.status, r.pago, r.pfallo)', 'pago: r.pago', 'por pagoDicho'],
+  [DC, "status = 'visible' for update`", "status = 'visible'`", 'las fotos de la cita se bloquean'],
+  [C, 'if (!(await fotosListas(c, userId, fotos))) {', 'if (false) {', 'las fotos se comprueban antes de retener'],
+  [V, 'if (!(await fotosListas(c, userId, fotos))) {', 'if (false) {', 'las fotos se comprueban antes de retener'],
+  [V, 'const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`', 'const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2 and false`', 'con el candado puesto se vuelve a mirar'],
+  [V, 'const llave = `visita-${f.clave}-${dep}-${pm.slice(-24)}`;', 'const llave = `visita-${f.clave}-${pm.slice(-24)}`;', 'lleva el monto y la tarjeta'],
+  [CO, 'if (x.llave && !(await gastarLlave(pi, { ...x, llave: x.llave }))) return', 'if (false) return', 'la llave se gasta antes de soltar'],
+  [PA, 'if (ya?.status === "canceled") return otraVez(ya.id);', '', 'nunca se contesta como retenido'],
+  [PA, 'if (eco.repetida && pi.status === "requires_capture" && ', 'if (false && ', 'nunca se contesta como retenido'],
+];
+let bien = 0;
+for (const [f, a, b, msg] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
+  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let l = [];
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
+  const suya = l.some((x) => x.includes(msg)); if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${msg}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

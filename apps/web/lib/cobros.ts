@@ -1,4 +1,5 @@
 import "server-only";
+import { CAPTURA_TERMINAL } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela, type Liberacion, type ModoPago, type Retencion } from "./pagos/pasarela";
@@ -191,7 +192,7 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
   return { ok: true };
 }
 /* 25 nov · Lo que Stripe contesta a una captura cuando el intento ya no se deja cobrar (nunca más: cancelado, sin tarjeta, la autorización venció). */
-export const CAPTURA_TERMINAL = new Set(["canceled", "requires_payment_method", "charge_expired_for_capture", "no_existe"]);
+export { CAPTURA_TERMINAL };
 /* 25 nov (revisión de 483a3af) · Solo si la operación sigue aceptada (confirmed o done): la captura tarde de una cancelación pasa por aquí con la operación
    ya cancelada, y su retención se suelta acto seguido (decir «resuélvelo» de eso confundía). Si la alerta no se anota, queda en el registro (nunca se traga)
    y repararPagos (y repararApartados, P-1) lo sigue reintentando: lo excluye solo con la alerta cobrar:<cobro> anotada. Guardián liberarMira. */
@@ -491,6 +492,8 @@ export type ContextoSuelta = {
   que: Msg; monto: number; persona?: string | null; negocio?: string | null; ciudad?: string | null; pago?: string | null;
   // Qué pasa con ella después: nadie la vuelve a intentar (rollback) · el barrido la sigue soltando · el barrido la deja de intentar con la alerta abierta.
   luego?: "nadie" | "sigue" | "deja"; ultimo?: boolean;
+  // 24 dic · La llave con la que se retuvo (la que se le dio a pasarela.retener): queda gastada ANTES de soltar, así un envío repetido retiene de nuevo y nunca toma la que se soltó.
+  llave?: string;
 };
 export type Suelta = { e: "liberada" } | { e: "retenida"; alertada: boolean } | { e: "cobrada"; cobrado: number };
 /* La retención recién creada en una petición, con lo que dirá su alerta si al deshacer la petición Stripe no la suelta: soltarSuelta(r.pi, r). */
@@ -498,7 +501,17 @@ export type Retenida = ContextoSuelta & { pi: string };
 /* Las vueltas de un barrido que la sigue soltando antes de su alerta; y los minutos de gracia de uno que la deja de intentar cuando abre la alerta. */
 export const SUELTA_INTENTOS = 3;
 export const SUELTA_ESPERA_MIN = 30;
+/* 24 dic · Con `llave`: primero se mira el libro (una retención que ya es de una operación guardada no se suelta por aquí: el «commit» pudo quedar aunque su respuesta se perdiera) y
+   se anota la llave gastada, salga o no la suelta. Si la base no contesta no se suelta nada: no se sabe de quién es. */
+async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): Promise<boolean> {
+  try {
+    if (!x.pago && (await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount) return false;
+    if (x.persona && x.monto > 0) await pasarela.gastarLlave({ pi, base: x.llave, quien: { id: x.persona, negocio: x.negocio ?? undefined, ciudad: x.ciudad ?? undefined }, monto: x.monto });
+    return true;
+  } catch (e) { console.error(`[suelta] ${pi}: no se pudo mirar el libro ni gastar su llave; no se soltó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return false; }
+}
 export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelta> {
+  if (x.llave && !(await gastarLlave(pi, { ...x, llave: x.llave }))) return { e: "retenida", alertada: false };
   const r = await pasarela.liberar(pi).catch((e): Liberacion => { console.error(`[suelta] ${pi}: la pasarela tiró al soltar: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ok: false, codigo: "error" }; });
   const sujeto = `suelta:${pi}`, luego = x.luego ?? "nadie";
   if (r.ok) {

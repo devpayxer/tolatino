@@ -60,7 +60,11 @@ const UUID = () => require('crypto').randomUUID();
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
     './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
-  const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  // La visita sin cargo sale por su propia puerta (lib/visita-garantia.ts, 24 dic): la real, con esta misma base.
+  const GAR = () => cargar('apps/web/lib/visita-garantia.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas': CIT, './db': B, './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'), './visitas': V,
+    './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }),
+    './lugar-auto': cargar('apps/web/lib/lugar-auto.ts', { './direcciones': {}, './punto': cargar('apps/web/lib/punto.ts'), './vista-equipo': { soloLectura: () => false }, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }) });
+  const V = cargar('apps/web/lib/visitas.ts', { get './visita-garantia'() { return GAR(); }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './solicitudes': { ligarCita: async () => undefined, usarPre: async () => null }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
     './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub }),
     './lugar-auto': LUGAR, './oficios-texto': OT,
