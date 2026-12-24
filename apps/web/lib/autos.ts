@@ -1,6 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { cfgSql } from "./config";
@@ -83,13 +84,14 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             (select count(*)::int from class_groups g where g.business_id = b.id and g.purpose = 'prueba' and g.status = 'open' and g.seats_total > g.seats_booked + g.seats_outside) as th
        from businesses b left join dealer_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b) return null;
+  const lang = await lenguaDe();
   const C = await c.query<FilaC>(
     `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
             v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", v.pa_inspection as inspeccion, v.warranty,
             v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC",
             v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
             v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status,
-            case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm
+            case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm
        from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and i.removed_at is null order by i.sort, i.id`, [negocio]);
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: Record<string, unknown> };
   const itin = b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), garOnb = Number(onb.tool?.gar ?? 0);

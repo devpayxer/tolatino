@@ -625,6 +625,8 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      union all select case when z.manual_at is not null then 'manual' else z.status end from gateway_refunds z where a.kind = 'gateway_review' and a.subject_id ~ '^gateway_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- 9w-12 · El dinero del repartidor: la devolución de un tramo y la reversión de un pago fallido, solo hechas (una resuelta a mano ya tiene su nota; 9w-12p2: la reversión resuelta a mano desde su gateway_review cierra también su transfer_reversal_stuck, «manual»);
                      -- el pago que no salía, cuando dejó de estar «creado» (salió, o quedó fallido y volvió al saldo).
+                     -- S-46 (1002) · El pago en revisión que nadie decidió a tiempo: cuando se decide.
+                     union all select case when z.decided_at is null then 'pending' else 'pago_decidido' end from payment_reviews z where a.kind = 'refund_stuck' and a.subject_id ~ '^seg-plazo:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.status = 'done' then 'refund_done' else 'pending' end from leg_charge_refunds z where a.kind = 'refund_stuck' and a.subject_id ~ '^leg_charge_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.manual_at is not null then 'manual' when z.status = 'done' then 'reversal_done' else 'pending' end from driver_payout_reversals z where a.kind = 'transfer_reversal_stuck' and a.subject_id ~ '^driver_payout_reversals:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- 9w-12p2 (0307) · La gateway_review de esa reversión, cuando deja de retener: hecha (la consulta) o resuelta a mano desde su alerta. Fallida sigue abierta.
@@ -828,6 +830,7 @@ const CERRADA: Record<string, Bi> = {
   disputa_unida: { es: "Cerrada sola: la disputa ya está unida a su cobro (llegó el cobro de su intento). «Devuelta por fuera» y el pago del organizador ya la ven.",
     en: "Closed by itself: the dispute is now linked to its charge (the charge for its intent arrived). \"Refunded outside\" and the organizer payout now see it." },
   cuenta_lista: { es: "Cerrada sola: ningún plan del negocio espera ya su cuenta de cobro (la conectó y siguieron, o se cancelaron).", en: "Closed by itself: none of the business's plans is waiting for its payout account anymore (it connected it and they continued, or they were cancelled)." },
+  pago_decidido: { es: "Cerrada sola: el equipo ya decidió ese pago.", en: "Closed by itself: the team already decided that payment." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
   action: { es: "Cerrada sola: el banco pidió confirmar y el cobro siguió por la verificación.", en: "Closed by itself: the bank asked to confirm and the charge went on through verification." },
   paid: { es: "Cerrada sola: la transferencia quedó hecha.", en: "Closed by itself: the transfer is done." },

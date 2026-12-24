@@ -1,7 +1,7 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { sinParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { sinCobro } from "./encendido-pendiente";
@@ -117,7 +117,7 @@ async function tomarAsientos(c: PoolClient, op: string, run: string, seats: numb
                  on conflict (operation_id, run_id) do update set seats = excluded.seats, status = 'held', updated_at = now()`, [op, run, seats]);
   return true;
 }
-async function soltarAsientos(c: PoolClient, op: string) {
+export async function soltarAsientos(c: PoolClient, op: string) {
   const L = (await c.query<{ run: string; seats: number }>(`select run_id::text as run, seats from run_seats where operation_id = $1::bigint and status in ('held', 'boarded', 'noshow')`, [op])).rows;
   for (const x of L) {
     await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [x.run]);
@@ -365,7 +365,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     const ya = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status) || o.detail === "camino" || o.detail === "recogida") return ya;
-      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24;
+      const conf = o.status === "confirmed", aTiempo = !conf || o.hours_to >= 24 || (await negocioSeFue(c, o.biz)); // Decisión DE · si el negocio ya no da servicio, todo vuelve
       // Tarde: se cobra la mitad (redondeo a favor del cliente: se queda con la mitad hacia abajo).
       const cobra = conf && !aTiempo && o.tot > 0 ? Math.floor(o.tot / 2) : 0;
       await soltarAsientos(c, o.id);

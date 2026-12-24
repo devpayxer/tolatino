@@ -146,7 +146,7 @@ export async function negocio360(s: Staff, id: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) return null;
   const b = (await db().query<{
     id: string; name: string; cat: string; cat_id: string; city: string; ciudad: string; subs: string | null; status: string; estado: string;
-    status_reason: string | null; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
+    status_reason: string | null; causa: string | null; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
     phone: string | null; address: string | null; email: string | null; about: { es: string; en: string } | null; amen: string[]; logo: string | null;
     created: string; updated: string; plan: string; verified: boolean; rating: number | null; reviews: number; perfil: number; origin: string;
     owner_id: string | null; owner: string | null; owner_phone: string | null; trial_until: string | null; trial_days: number | null;
@@ -156,7 +156,7 @@ export async function negocio360(s: Staff, id: string) {
   }>(
     `select b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id, b.city_id as city, ci.name as ciudad,
             (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
-            b.status, ${ESTADO_SQL} as estado, b.status_reason, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
+            b.status, b.hidden_cause as causa, ${ESTADO_SQL} as estado, b.status_reason, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
             coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as closed_today,
             b.phone, b.address, b.email, b.about, b.amenities as amen, b.logo_url as logo, b.created_at as created, b.updated_at as updated,
             coalesce(s.plan,'free') as plan, coalesce(s.verified,false) as verified, s.rating_avg::float as rating, coalesce(s.review_count,0) as reviews,
@@ -180,9 +180,9 @@ export async function negocio360(s: Staff, id: string) {
       `select id, url, status, removed_reason, removed_note, sort from media where owner_kind = 'business' and owner_id = $1
          and (status = 'visible' or removed_reason = 'admin') order by status = 'visible' desc, sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
-    db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null;
+    db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null; causa: string | null;
       panel: boolean; panel_off: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
-      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason,
+      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason, hidden_cause as causa,
               (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off
          from business_members where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
     db().query<{ text: string; quien: string | null; at: string }>(

@@ -18,7 +18,7 @@ const limpiar = () => {
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = ${MARISOL} and business_id = '${BIZ}' and status in ('pending', 'change_proposed', 'confirmed')`);
   // La cuenta de Kelvin vuelve a «sin conectar» (solo base local de pruebas).
   sql(`delete from member_payout_accounts where member_id = ${KEL}`); sql(`update business_members set payout_invited_at = null, chair_auto = true, chair_deposit_cents = 500 where id = ${KEL}`);
-  sql(`delete from notifications where tpl in ('silla_cobro', 'biz_silla_cobro') or ref_kind = 'appointment'`);
+  sql(`delete from notifications where tpl in ('silla_cobro', 'biz_silla_cobro') or (ref_kind = 'appointment' and ref_id in (select number from operations where business_id = '${BIZ}'))`); // solo las suyas: otra prueba puede tener avisos en la cola del teléfono
   sql(`update businesses set svc_model = 'chair', modules_on = array['svc','citas','staff'], modules_off = modules_off - 'citas' - 'svc' where id = '${BIZ}'`);
 };
 (async () => {

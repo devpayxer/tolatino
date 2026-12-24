@@ -1,7 +1,7 @@
 "use client";
 /* Novedades en el panel (Panel v2 · sub 'nov', det 'nov:{id}', editor 'nov:new' / 'nov:edit:{id}'). Las publicaciones y
    sus cifras llegan del servidor; el estado (en vivo, programada, terminada, oculta) se deriva de sus fechas. */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ItemNov, NovPanel, NovPanelDet, Tipo } from "@/lib/novedades";
 import { subirFoto } from "@/lib/subir-foto";
@@ -40,7 +40,7 @@ function cuando(c: Ctx, n: { st: string; publish: string; ends: string | null; t
 export function novBloques(c: Ctx): Sec {
   const { E2, d } = c, N = c.nov?.lista, out: (Bloque | null)[] = [];
   if (!d.pro) {
-    out.push({ type: "lock", t: E2("Publica ofertas y avisos", "Post deals and notices"), s: E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Publica ofertas y avisos", "Post deals and notices"), E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls.")));
     return { blocks: out, ed: null };
   }
   if (!N) return { blocks: out, ed: null };

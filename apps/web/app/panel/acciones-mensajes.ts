@@ -44,7 +44,7 @@ export async function mensajeAsignar(id: string, hilo: string, quien: string | n
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const pro = (await db().query<{ p: string }>(`select coalesce(plan, 'free') as p from business_stats_cache where business_id = $1`, [a.negocio.id])).rows[0]?.p === "pro";
-  if (!pro) return no("Repartir conversaciones es de Pro.", "Assigning conversations is a Pro feature.");
+  if (!pro) return no("Repartir conversaciones no está en tu plan.", "Assigning conversations is not in your plan.");
   return res(await asignarHilo(a.negocio.id, String(hilo ?? ""), quien && /^[0-9a-f-]{36}$/.test(quien) ? quien : null));
 }
 export async function mensajeBloquear(id: string, hilo: string, bloquear: boolean): Promise<Res> {

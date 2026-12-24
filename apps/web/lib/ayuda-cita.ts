@@ -11,6 +11,7 @@ import { dineroAlNegocio } from "./devolucion-cancelar";
 import { escalarVencidas } from "./ayuda";
 import { tapar } from "./compa/tapar";
 import { esEstafa, pausarPorAyuda } from "./ayuda-estafa";
+import { lenguaDe } from "./motivo-seguridad";
 import type { EntregaDe } from "./entrega-tarde";
 import { acordarRebaja, topeRebaja } from "./ayuda-acuerdo";
 import { soloLectura } from "./vista-equipo";
@@ -284,7 +285,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
       const biz = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1`, [numero])).rows[0]?.biz;
       if (esEstafa(reason, rubro) && biz) await (await import("./visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si falla, lo manda el barrido
-      if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»`, num: hnum }, { href: detPanel(biz, numero), ref: ["help", hnum] });
+      if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»` }, { href: `/panel/${biz}/hoy`, ref: ["help", hnum] });
     }
     // «No tenían licencia» (Niños) también abre la cola Licencias, como «ley» de Profesionales.
     if (reason === "ley" || reason === "lic") await marcarLicencia(numero).catch(() => undefined);
@@ -417,6 +418,8 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
     `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${ETAPA_SQL} as etapa from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
+  // S-46 · Posible estafa: lo que encontró el equipo lo lee la persona; el negocio, solo que se terminó de revisar.
+  if (r.closedBy === "admin" && esEstafa(r.reason, rubroDe(r.cat, numero))) r.resolution = (await lenguaDe()) === "en" ? "we finished reviewing it." : "terminamos de revisarlo.";
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };

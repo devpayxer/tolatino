@@ -10444,6 +10444,8 @@ const guardianes = {
      desde la app aunque alguien llame a la acción. Al revés: un onCta directo a Cobros y plan, estadoPlan con un botón, planSeguir sin la
      compuerta, otra puerta a seguirConPro → falla. */
   sinCompraDigitalEnApp() {
+    // Quien está en su prueba ve su estado, no una oferta.
+    const EN_PRUEBA = /avisosPrueba|En \$\{t\.day\} días con Pro|construyendo con Pro|Listo: sigues con Pro|"SOLO PRO"/;
     const G = "sinCompraDigitalEnApp", P = "apps/web/app/panel", R = "apps/web/lib/tiendas/reglas.ts";
     if (!existsSync(R) || !/export async function compraDigitalAqui\(\): Promise<boolean> \{\s+return !\(await deLaApp\(\)\);\s+\}/.test(sinComent(R))) falla(G, R, 0, "compraDigitalAqui: no en la app (el rótulo solo quita)");
     for (const f of codigo.filter((x) => x.startsWith(P + "/") && /\.tsx?$/.test(x))) {
@@ -10459,7 +10461,25 @@ const guardianes = {
     if (!/const fin = fechaCorta\(t\.end, d\.hoy\.tz, es\), plan = \(l: string\) => \(c\.compraPro \? \{ cta: l, onCta: \(\) => c\.go\("pay", "plan"\) \} : \{\}\);/.test(sinComent(PN))) falla(G, PN, 0, "los avisos de la prueba Pro sin botón dentro de la app");
     const pl = sinComent(PLN);
     if (!/if \(!c\.compraPro\) return estadoPlan\(c, x\);/.test(pl)) falla(G, PLN, 0, "dentro de la app, el plan es solo su estado (estadoPlan)");
-    if (/setUi|planHoja|seguir\(|planSeguir|planDeshacer|planFree|acts:|cta:|PRECIO_PRO|dinero\(/.test(cuerpoFn(pl, "estadoPlan"))) falla(G, PLN, 0, "estadoPlan no compra, no cambia ni dice el precio de Pro");
+    const ep = cuerpoFn(pl, "estadoPlan");
+    if (/planHoja|seguir\(|planSeguir|planDeshacer|PRECIO_PRO|dinero\(|precios|p\.cobro|sube\.monto/.test(ep)) falla(G, PLN, 0, "estadoPlan no compra ni dice el precio de Pro");
+    // KF (24 dic) · Lo único que se cambia en la app es cancelar («Pasar a Free»), y el dinero que sale es el de los recibos.
+    if ((ep.match(/\bcta:|\bacts?:|"acts"/g) ?? []).length !== 2 || !/planFree\(d\.id\)/.test(ep) || (ep.match(/money\(/g) ?? []).length !== 1 || !/money\(r\.monto\)/.test(ep)) falla(G, PLN, 0, "estadoPlan: en la app se puede cancelar y ver los recibos, y nada más");
+    // KF · Ninguna frase que ofrezca Pro sale dentro de la app: pasa por siVendePro o candadoPro (pro-cta.ts), o va dentro de un «c.compraPro ?» / «vende ?».
+    const PC = sinComent(`${P}/pro-cta.ts`), OFRECE = /["`][^"`]*(?:\bcon (?:el plan )?Pro\b|\b(?:es|son|parte) de Pro\b|\bVer Pro\b|\bsolo pro\b|cuando tengas Pro|\bPro (?:gratis|\d+ días)|\bPRO GRATIS|días de Pro|Pro · la gente)/i;
+    if (!/siVendePro = \(c: C, web: string, app\?: string\) => \(c\.compraPro \? web : app \?\? planNeutro\(c\)\)/.test(PC) || !/return c\.compraPro \? \{ type: "lock", t, s, \.\.\.ctaPro\(c, c\.E2\("Ver Pro", "See Pro"\)\) \} : \{ type: "lock", t: planNeutro\(c\), s: ""/.test(PC)) falla(G, `${P}/pro-cta.ts`, 0, "en la app, el candado y las frases de Pro son el texto neutro");
+    for (const f of codigo.filter((x) => (x.startsWith(P + "/") || x.startsWith("apps/web/app/(app)/publica/") || x.startsWith("apps/web/app/(app)/comunidad/hoy/")) && /\.tsx$/.test(x) && x !== PLN))
+      sinComent(f).split("\n").forEach((l, i, T) => { if (OFRECE.test(l) && !/siVendePro\(c, |candadoPro\(c, |c\.compraPro \?|\bvende\b/.test(`${T[i - 1] ?? ""}${l}`) && !EN_PRUEBA.test(l)) falla(G, f, i + 1, "una frase que ofrece Pro y también saldría en la app: siVendePro(c, web, app), candadoPro o v.vende"); });
+    // Lo que contesta el servidor sale igual en la web y en la app: dice «no está en tu plan», sin nombrar Pro como lo que falta.
+    for (const f of codigo.filter((x) => /^apps\/web\/(?:lib\/(?!admin|suscripcion|onb\/|correo\/)|app\/(?:panel\/acciones|api\/)).*\.ts$/.test(x))) sinComent(f).split("\n").forEach((l, i) => {
+      if (/["`][^"`]*(?:\b(?:es|son)(?: parte)? de Pro\b|necesitas (?:el plan )?Pro\b|\bpart of Pro\b|\ba Pro feature\b)/.test(l)) falla(G, f, i + 1, "el mensaje del servidor también sale en la app: «… no está en tu plan»"); });
+    const FH = sinComent("apps/web/app/(app)/publica/PasosFH.tsx");
+    if ((FH.match(/\bproRows\(/g) ?? []).length !== 2 || !/\{vende \? <div [^\n]*\n[^\n]*CON PRO, TU PÁGINA TIENE[^\n]*\n\s*\{proRows\(d, es\)/.test(FH)) falla(G, "apps/web/app/(app)/publica/PasosFH.tsx", 0, "lo que trae Pro se enseña en el alta solo si aquí se ofrece (vende)");
+    const PB = "apps/web/app/(app)/publica/page.tsx";
+    if (!/\[lang, u, vende\] = await Promise\.all\(\[idioma\(\), yo\(\), compraDigitalAqui\(\)\]\)/.test(sinComent(PB)) || !/vende = await compraDigitalAqui\(\);/.test(sinComent("apps/web/app/(app)/comunidad/hoy/page.tsx"))) falla(G, PB, 0, "el alta y «Hoy en el barrio» reciben del servidor si aquí se ofrece Pro");
+    const LD = "apps/web/app/acceso/datos.ts", dl = sinComent(LD);
+    if (!/const vende = await compraDigitalAqui\(\);/.test(dl) || !/precio: vende \? usd\(/.test(dl) || !/t: vende \? t : \{ \.\.\.t, proT: "", proS: "" \}/.test(dl) || !/\.filter\(\(\[k\]\) => k !== "proT" \|\| d\.precio !== null\)/.test(sinComent("apps/web/app/acceso/Landing.tsx"))) falla(G, LD, 0, "/acceso dentro de la app: ni el precio ni la tarjeta de Pro");
+    for (const f of archivos) if (/^docs\/ayuda\/.*\.md$/.test(f) && /\$14[.,]99|\$149[.,]90/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "la ayuda se lee también en la app: el precio de Pro se ve en Tu plan, no aquí");
     const ac = sinComent(AC);
     for (const fn of ["planSeguir", "planDeshacer"]) if (!/if \(!\(await \(await import\("@\/lib\/tiendas\/reglas"\)\)\.compraDigitalAqui\(\)\)\) return no\(/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: el servidor no deja comprar Pro desde la app`);
     if (!/compraPro=\{await \(await import\("@\/lib\/tiendas\/reglas"\)\)\.compraDigitalAqui\(\)\}/.test(sinComent(PG))) falla(G, PG, 0, "el panel recibe compraPro del servidor");
@@ -21032,7 +21052,7 @@ const guardianes = {
       [AEV, "evtCancelarAdmin", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /cancelarEvento\(/], [AEV, "evtCongelar", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /congelarVenta\(/],
       [AEV, "evtCasoCancela", N, String.raw`db\(\), s\.id, q\.biz`, /organizadorPaso\(|update queue_items/],
       [ER, "decidirEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/], [ER, "ocultarEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/],
-      ["apps/web/lib/frenar.ts", "soltarPagosEvt", N, String.raw`c, s\.id, negocio`, /update event_organizers/], ["apps/web/lib/frenar.ts", "mantenerPagosEvt", N, String.raw`c, s\.id, negocio`, /update queue_items/],
+      ["apps/web/lib/frenar.ts", "soltarPagosEvt", N, String.raw`c, s\.id, negocio`, /update event_organizers/], ["apps/web/lib/frenar.ts", "mantenerPagosEvt", N, String.raw`c, s\.id, negocio`, /update queue_items/], ["apps/web/lib/pago-en-revision.ts", "dejarPago", N, String.raw`c, s\.id, negocio`, /update payment_reviews/],
       [ER, "organizadorPaso", N, String.raw`c, s\.id, negocio`, /insert into event_organizers/], [EA, "ajustarCupo", N, String.raw`c, s\.id, f\.biz`, /insert into event_stock_overrides|update events set/],
       [EA, "extenderVenta", N, String.raw`c, s\.id, f\.biz`, /update event_dates set/], [EL, "retenerLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/],
       [EL, "soltarLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/], [DS, "fijarDestacado", N, String.raw`c, s\.id, p\.negocio`, /insert into featured/],
@@ -21215,7 +21235,7 @@ const guardianes = {
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
       [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
-        liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"], evtPagosCongelados: ["soltarPagosEvt", "mantenerPagosEvt"] },
+        liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"], evtPagosCongelados: ["soltarPagosEvt", "mantenerPagosEvt"], pagoRevisionDejar: ["dejarPago"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
@@ -21236,6 +21256,7 @@ const guardianes = {
     const SIN_NEGOCIO = [
       [A + "acciones-derechos.ts", ["altaDerechos"], "anota en la cola un aviso de derechos de autor que llegó por carta o correo: no oculta ni decide nada (lo decide decidirDmca, que pregunta de quién es)"],
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
+      [AN, ["previoFrenar"], "solo lee cuántas personas y cuánto dinero se devolvería al frenar un negocio: no cambia nada"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl", "tipoNoVence"], "CA-7a: las reglas de permisos de un estado entero, el control de una subcategoría entera y qué tipo de licencia no vence (de toda la plataforma): no reciben un negocio"],
@@ -25697,8 +25718,11 @@ const guardianes = {
     const G = "intencionAntesDeStripe", AD = "apps/web/app/admin/acciones-dinero.ts", PB = "apps/web/lib/pagos-banco.ts", BA = "apps/web/lib/barrido.ts";
     if (!existsSync(AD) || !existsSync(PB)) return falla(G, AD, 0, "faltan acciones-dinero o pagos-banco");
     const pp = cuerpoFn(sinComent(AD), "pagosPausar"), ap = cuerpoFn(sinComent(PB), "aplicarPausaEnStripe");
-    const iTx = pp.indexOf("payouts_sync_at = now()"), iSt = pp.indexOf("aplicarPausaEnStripe(id)");
-    if (iTx < 0 || iSt < 0 || iTx > iSt || /pasarela\./.test(pp) || !/where business_id = \$1 and payouts_paused <> \$2/.test(pp)) falla(G, AD, 0, "pagosPausar: la decisión (con el estado anterior en el where) y su marca ANTES de Stripe, y Stripe por aplicarPausaEnStripe");
+    // 23 dic (0700) · La decisión es una causa de payout_holds (una abierta por negocio: poner la que ya está o quitar la que no está no escribe) y la marca la pone la base en la misma transacción.
+    const iTx = Math.max(pp.indexOf("insert into payout_holds"), pp.indexOf("update payout_holds set released_at")), iAu = pp.indexOf("await auditar(c,"), iSt = pp.indexOf("aplicarPausaEnStripe(id)");
+    if (pp.indexOf("insert into payout_holds") < 0 || pp.indexOf("update payout_holds set released_at") < 0 || iAu < iTx || iSt < iAu || /pasarela\./.test(pp)
+        || !/on conflict \(business_id, cause\) where released_at is null do nothing`/.test(pp) || !/where business_id = \$1 and cause = 'equipo' and released_at is null`/.test(pp) || !/if \(!r\.rowCount\) return false;/.test(pp)
+        || !/update stripe_accounts [^;]*payouts_sync_at = case when payouts_paused is distinct from \(h\.id is not null\) then now\(\) else payouts_sync_at end/.test(ultimaFn("payout_holds_aplicar")) || !/update member_payout_accounts [^;]*payouts_sync_at = now\(\)/.test(ultimaFn("payout_holds_aplicar")) || !/after insert or update of released_at on payout_holds for each row execute function payout_holds_aplicar\(\)/.test(readFileSync("packages/db/migrations/0700_pausa_de_pagos_por_causa.sql", "utf8"))) falla(G, AD, 0, "pagosPausar: la decisión (con el estado anterior en el where) y su marca ANTES de Stripe, y Stripe por aplicarPausaEnStripe");
     if (!/pasarela\.cuentaPagos\(a\.acct, a\.paused\)/.test(ap) || !/set payouts_sync_at = null where business_id = \$1 and payouts_sync_at = \$2::timestamptz and payouts_paused = \$3/.test(ap)) falla(G, PB, 0, "aplicarPausaEnStripe pide a Stripe lo que dice la base y limpia la marca solo si nadie la cambió");
     if (!existsSync(BA) || !/\["pausasStripe", async \(\) => \(await import\("\.\/pagos-banco"\)\)\.sincronizarPausas\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "el barrido central vuelve a pedir a Stripe lo que no confirmó (sincronizarPausas)");
     for (const f of codigo) if (/^apps\/web\/app\/.+\.tsx?$/.test(f) && /pasarela\.cuentaPagos\(/.test(sinComent(f))) falla(G, f, 0, "pasarela.cuentaPagos directo desde una acción: anota primero y usa aplicarPausaEnStripe");
@@ -32589,7 +32613,7 @@ const guardianes = {
      dirección guardada (tramo_necesita_direccion, 0286). Lo que se teme: (1) despacho_programados sin saltarse el Mandao de una cuenta con delete_at
      (o saltándose también el Envío de un negocio); (2) pedirCadaSemana pidiendo esa semana (la mira antes de cotizar y de crear); (3) cobrarYAbrir
      reteniendo fuera de sesión; (4) nadie cancela lo que quedó programado (barrerMandao → cancelarDeCuentasEnBorrado → cancelarPorBorrado, que vuelve
-     a mirar el borrado y que nada salió), o lo cancela antes de su ventana dentro de los 30 días (la persona puede arrepentirse); (5) pedirMandao
+     a mirar el borrado y que nada salió), o espera a su ventana o a los 30 días (22 dic, decisión DE, 5: se cancela al pedir el borrado); (5) pedirMandao
      aceptando uno programado con el borrado pedido; (6) la prueba (pruebas/e2e/brr9w12e.cjs) sin correr lo real. Al revés: alreves9w12e.
      Segunda revisión (regla 14, Opus): (7) cancelarPorBorrado miraba sin candado y cancelaba después: si en medio la persona cancelaba el borrado y un
      repartidor aceptaba el tramo, el sistema (la base se lo deja) cancelaba un viaje en camino y soltaba lo retenido de un viaje que seguía. Ahora
@@ -32628,9 +32652,10 @@ const guardianes = {
       falla(G, M, 0, "pedirMandao: con el borrado pedido no se acepta un Mandao que saldría después (programado, cada semana o esperando la dirección)");
     const mb = sinComent(MB), cd = cuerpoFn(mb, "cancelarDeCuentasEnBorrado");
     if (!/await B\.uno\("deBorrado", \(\) => cancelarDeCuentasEnBorrado\(\)\);/.test(cuerpoFn(mb, "barrerMandao"))) falla(G, MB, 0, "barrerMandao corre cancelarDeCuentasEnBorrado");
-    if (!/where l\.status = 'scheduled' and l\.seq = 1 and s\.service = 'mandao' and o\.status = 'confirmed' and u\.delete_at is not null\s+and \(u\.delete_at <= now\(\) or \(l\.quote_id is not null and s\.window_start is not null and s\.window_start <= now\(\) \+ make_interval\(mins => cfg_int\('despacho_programado_min'\)\)\)\)/.test(cd)
-        || !/if \(await M\.cancelarPorBorrado\(x\.id\)\) n\+\+;/.test(cd) || !/limit 200/.test(cd))
-      falla(G, MB, 0, "cancelarDeCuentasEnBorrado: solo el Mandao programado de una cuenta con delete_at, al llegar su ventana (la antelación del despacho) o vencidos los 30 días; por tandas de 200");
+    if (!/where l\.status = 'scheduled' and l\.seq = 1 and s\.service = 'mandao' and o\.status = 'confirmed' and u\.delete_at is not null\s+and \(\$2::uuid is null or u\.id = \$2\) and not \(s\.operation_id = any\(\$1::bigint\[\]\)\)\s+order by/.test(cd)
+        || /window_start|delete_at <= now/.test(cd) || !/if \(await M\.cancelarPorBorrado\(x\.id\)\) n\+\+;/.test(cd) || !/limit 200/.test(cd))
+      falla(G, MB, 0, "cancelarDeCuentasEnBorrado: solo el Mandao programado de una cuenta con delete_at, desde que se pide el borrado (decisión DE, 5: sin esperar su ventana ni los 30 días); por tandas de 200");
+    if (!/cancelarDeCuentasEnBorrado\(f\.persona!?\)/.test(sinComent("apps/web/lib/partes-cierre.ts"))) falla(G, "apps/web/lib/partes-cierre.ts", 0, "al pedir el borrado se cancela ya el Mandao programado (decisión DE, 5)");
     const e2 = sinComent(E2);
     for (const [re, que] of [[/require\('\.\.\/lib\/mandao-prueba\.cjs'\)/, "los archivos reales (mandao-prueba.cjs)"], [/select leg_id::text as l from despacho_programados\(\)/, "despacho_programados de la base"],
       [/const nB = await MB\.cancelarDeCuentasEnBorrado\(\);/, "el barrido que cancela"], [/M\.pedirCadaSemana\(rec\)/, "el «cada semana»"], [/K\.E\.actuarLink\(/, "la dirección por el link (fuera de sesión)"], [/await MB\.barrerMandao\(\);/, "barrerMandao entero"]])
@@ -38373,7 +38398,7 @@ const guardianes = {
       falla(G, PA, 0, "el calendario de una cuenta conectada se escribe en un solo sitio (CALENDARIO): otro weekly_anchor o debit_negative_balances a mano");
     if (!/update stripe_accounts set payouts_sync_at = now\(\) where not simulated/.test(m) || !/update member_payout_accounts set payouts_sync_at = now\(\) where not simulated/.test(m))
       falla(G, M, 0, "las cuentas reales que ya existían (negocios y sillas) quedan marcadas para recibir su calendario");
-    if (!/from member_payout_accounts\s+where payouts_sync_at is not null/.test(pb) || !pb.includes("pasarela.cuentaPagos(x.acct, false)") || !/update member_payout_accounts set payouts_sync_at = null where member_id = \$1::uuid and payouts_sync_at = \$2::timestamptz/.test(pb))
+    if (!/from member_payout_accounts\s+where payouts_sync_at is not null/.test(pb) || !/aplicarEnSilla\(x\)/.test(cuerpoFn(pb, "sincronizarPausas")) || !pb.includes("pasarela.cuentaPagos(x.acct, x.paused)") || !/update member_payout_accounts set payouts_sync_at = null where member_id = \$1::uuid and payouts_sync_at = \$2::timestamptz and payouts_paused = \$3/.test(pb))
       falla(G, PB, 0, "sincronizarPausas también le pide a Stripe el calendario de las sillas marcadas y limpia la marca solo si sigue siendo la misma");
     // (2) El costo real de la tarjeta.
     if (!pa.includes('{ expand: ["data.latest_charge.balance_transaction"] }') || !/costo: typeof x\.latest_charge === "object" && x\.latest_charge \? feeDe\(x\.latest_charge\.balance_transaction\)/.test(pa))

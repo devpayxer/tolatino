@@ -33,7 +33,7 @@ export async function datosDinero(s: Staff, negocio: string) {
               sum(p.amount_cents - p.refunded_cents - p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::int as neto, count(*)::int as n
          from payments p, c where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '50 days'
         group by 1, 2 order by 1 desc limit 7`, [negocio]),
-    db().query<{ estado: string; ciclo: string; precio: number; fin: string | null; intentos: number; desde: string; usada: boolean }>(
+    db().query<{ estado: string; ciclo: string; precio: number | null; fin: string | null; intentos: number; desde: string; usada: boolean }>(
       `select status as estado, cycle as ciclo, price_cents as precio, failed_attempts as intentos, trial_started_at is not null as usada,
               to_char(coalesce(case status when 'trial' then trial_ends_at when 'courtesy' then courtesy_until when 'past_due' then next_attempt_at when 'ended' then ended_at else current_period_end end) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fin,
               to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
@@ -65,6 +65,8 @@ export async function datosDinero(s: Staff, negocio: string) {
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     drive,
     mayorista: await (await import("./mayoristas-admin")).mayoristaDe(negocio), // P-3 · null: no es mayorista
+    congelado: (await qAcceso<{ todo: boolean; gente: string[] }>({ equipo: s.id }, `select exists (select 1 from payout_holds h where h.business_id = $1 and h.cause = 'seguridad' and h.released_at is null) or exists (select 1 from event_organizers o where o.business_id = $1 and o.pay_frozen_at is not null) as todo,
+      array(select coalesce(m.display_name, '—') from business_members m where m.business_id = $1 and m.pay_frozen_at is not null order by m.id) as gente`, [negocio])).rows[0]!, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
     kpi: k.rows[0]!,
     cuenta: c,
     pagos,

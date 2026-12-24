@@ -39,7 +39,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': { preguntarViejas: async () => undefined } });
 const comunEnc = cargar('apps/web/lib/encargo-no-entregado-comun.ts');
 const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts'), PV = cargar('apps/web/lib/partes-vivas.ts', { './db': D });
-const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV }), MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
+const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV, './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }) }), MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const ALC = cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } });
 const PEDIR = cargar('apps/web/lib/pedir.ts', { './partes-vivas': PV, './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': comunEnc, './nota-linea': NOTA, './punto': cargar('apps/web/lib/punto.ts'),

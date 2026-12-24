@@ -61,7 +61,8 @@ const casos = [
   [DE, "decision = 'fusion', reason = 'La cuenta se juntó con otra que ya tiene su caso.'", "decision = 'x', reason = 'La cuenta se juntó con otra que ya tiene su caso.'", 'quedan dos casos de reincidencia'],
   ['apps/web/app/panel/acciones-menu.ts', 'ret = cual === "sin" ? []', 'ret = true ? []', 'el lote dice «listo»'],
   ['apps/web/app/panel/acciones-menu.ts', 'const der = nuevo ? null : await avisoPanel(c, "item", id);', 'const der = null;', 'dice que ya se ve'],
-  [AC, 'return `aviso|${p}`;', 'return null as never;', 'dice que no se pudo'],
+  [AC, 'anuncio: pausar ? "en pausa" : der ? "oculto por un aviso de derechos de autor" :', 'anuncio: pausar ? "en pausa" :', 'dice que no se pudo'],
+  ['apps/web/lib/pausas.ts', 'if (aviso) capas.push({ reason: RAZON(aviso) });', '', 'dice que no se pudo'],
   [`${L}/barrido.ts`, '["derechos", async', '["derechosX", async', 'nadie corre los plazos'],
   // Dos avisos sobre lo mismo a la vez, y las copias.
   [`${L}/derechos-vuelta.ts`, '  await candadoCosas(c, L);\n  for (const x of enOrden(L)) {', '  for (const x of enOrden(L)) {', 'volverAMostrar suelta sin el candado'],

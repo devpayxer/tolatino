@@ -5,6 +5,8 @@ import { avisar } from "./avisos";
 import { db, tx } from "./db";
 import { calla, noVuelve } from "./derechos-retencion";
 import { tapar } from "./compa/tapar";
+import type { Lang } from "./idioma";
+import { EVENTO_EN, EVENTO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { MOTIVO_TEXTO, type MotivoRechazo } from "./fotos-decision";
 import { APELABLE, MAX_APELACION, MIN_APELACION, type Apelable } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
@@ -90,7 +92,7 @@ export type AvisoMod = {
 };
 type Fila = { k: Apelable; id: string; motivo: string | null; at: string; texto: string; foto: string | null; auto: boolean; href: string | null; kind: Sancion | null; hasta: string | null; fm?: string | null };
 const DIAS = cfgSql("com_apelar_dias"); // 5i · valor de Configuración (lib/config.ts)
-const FILAS = (filtro: string) => `
+const FILAS = (filtro: string, frase: string) => `
   select 'com_post' as k, p.id::text as id, p.hidden_reason as motivo, p.hidden_at as at, left(p.body, 280) as texto, null::text as foto, p.hidden_by = 'auto' as auto, '/comunidad/p/' || p.id as href, null::text as kind, null::timestamptz as hasta, null::text as fm
     from com_posts p where p.author_user_id = $1 and p.status = 'hidden' and p.hidden_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'com_post'").replace(/\$X/g, "p.id::text")}
   union all
@@ -110,7 +112,7 @@ const FILAS = (filtro: string) => `
    where m.uploaded_by = $1 and (m.rev_llave is not null or m.removed_reason = 'revision') and m.rev_at is not null and m.purged_at is null and (m.status = 'review' or (m.status = 'removed' and m.removed_reason = 'revision'))
      and m.rev_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'media'").replace(/\$X/g, "m.id::text")}
   union all
-  select 'event', e.id::text, coalesce(e.hidden_reason, e.review_note), coalesce(e.hidden_at, e.reviewed_at), e.title->>'es', null, false, '/panel/' || e.business_id || '/eventos?det=evt:' || e.id, null, null, null
+  select 'event', e.id::text, coalesce(${motivoNegocioSql("e.hidden_reason", "e.hidden_cause", frase)}, e.review_note), coalesce(e.hidden_at, e.reviewed_at), e.title->>'es', null, false, '/panel/' || e.business_id || '/eventos?det=evt:' || e.id, null, null, null
     from events e join business_members bm on bm.business_id = e.business_id and bm.kind = 'owner' and bm.status = 'active' and bm.user_id = $1
    where (e.hidden_at is not null or e.status = 'rejected') and coalesce(e.hidden_at, e.reviewed_at) > now() - interval '90 days' ${filtro.replace(/\$K/g, "'event'").replace(/\$X/g, "e.id::text")}
   union all
@@ -154,9 +156,9 @@ async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
 
 /* Todo lo de la persona (lo más reciente primero) y sus apelaciones ya decididas (90 días). */
 export async function misAvisos(userId: string) {
-  const { mensajesOcultosDe } = await import("./mensajes-vecinos");
+  const { mensajesOcultosDe } = await import("./mensajes-vecinos"), lang = await lenguaDe();
   const [F, M, D] = await Promise.all([
-    db().query<Fila>(`${FILAS("")} order by at desc limit 60`, [userId]),
+    db().query<Fila>(`${FILAS("", lang === "en" ? EVENTO_EN : EVENTO_ES)} order by at desc limit 60`, [userId]),
     mensajesOcultosDe(userId, null),
     // 9u-2 · Sin hidden_reason: «Apelaciones decididas» pinta la decisión; el motivo copiado puede ser la nota interna de la revisión de fotos.
     db().query<{ numero: string; k: Apelable; estado: "upheld" | "lifted"; decision: string; decidida: string }>(
@@ -175,7 +177,8 @@ export async function avisoDe(userId: string, k: string, id: string): Promise<Av
     const M = await mensajesOcultosDe(userId, id);
     return (await armar(userId, M.map((m) => ({ ...m, k: "dm_message" as const, foto: null, auto: false, kind: null, hasta: null }))))[0] ?? null;
   }
-  const F = (await db().query<Fila>(`select * from (${FILAS("and $K = $2 and $X = $3")}) x`, [userId, k, id])).rows;
+  const lang = await lenguaDe();
+  const F = (await db().query<Fila>(`select * from (${FILAS("and $K = $2 and $X = $3", lang === "en" ? EVENTO_EN : EVENTO_ES)}) x`, [userId, k, id])).rows;
   return (await armar(userId, F))[0] ?? null;
 }
 

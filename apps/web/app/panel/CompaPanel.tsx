@@ -10,7 +10,7 @@
    To'Latino), las reglas fijas (verbatim), LO QUE EL COMPA DEBE SABER (≤ 400, con «Traducir» del traductor propio), PRUÉBALO COMO CLIENTE y
    LO QUE CONTESTÓ EL COMPA · N · TE PASÓ N. «To'Latino apagó las respuestas automáticas…» si el Super Admin lo apagó aquí. Las respuestas
    automáticas no dependen del asistente: salen aunque el asistente del panel esté en pausa. */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { CpaPanel } from "@/lib/compa/asistente-panel";
 import type { AutoPanel } from "@/lib/compa/respuesta-auto";
@@ -24,7 +24,7 @@ export function compaBloques(c: Ctx): Sec {
   const { E2, d } = c, x = c.cpa ?? null, sop = `/soporte?negocio=${encodeURIComponent(d.id)}`;
   const out: (Bloque | null)[] = [
     { type: "head", t: "El Compa", s: d.compaCaso ? E2("El asistente de IA de To’Latino. Te explica tu panel y te lleva a cada sección.", "To’Latino’s AI assistant. It explains your dashboard and takes you to each section.")
-      : E2("El asistente de IA de To’Latino. Te explica tu panel y, con Pro, contesta a tus clientes cuando tú no puedes.", "To’Latino’s AI assistant. It explains your dashboard and, with Pro, replies to your clients when you can’t.") },
+      : siVendePro(c, E2("El asistente de IA de To’Latino. Te explica tu panel y, con Pro, contesta a tus clientes cuando tú no puedes.", "To’Latino’s AI assistant. It explains your dashboard and, with Pro, replies to your clients when you can’t."), E2("El asistente de IA de To’Latino. Te explica tu panel.", "To’Latino’s AI assistant. It explains your dashboard.")) },
   ];
   if (!x || !x.on) {
     out.push({ type: "note", tone: "warn", icon: "info", t: x
@@ -84,14 +84,13 @@ function autoBloques(c: Ctx): Bloque[] {
     out.push({ type: "note", tone: "info", icon: "shield", t: a.caso === "salud" ? E2("En Doctores y Medicina, El Compa no lee ni contesta los mensajes de tus pacientes: contestas tú.", "In Doctors and Medicine, El Compa does not read or reply to your patients’ messages: you reply yourself.")
       : a.caso === "abogados" ? E2("En abogados e inmigración, y mientras no elijas a qué te dedicas, El Compa no lee ni contesta los mensajes de tus clientes: contestas tú.", "In legal and immigration services, and until you choose what you do, El Compa does not read or reply to your clients’ messages: you reply yourself.")
       : a.caso === "reservado" ? E2("En tu tipo de negocio El Compa no lee ni contesta mensajes: lo que te escriben es confidencial. Contestas tú o tu equipo, y tu respuesta fuera de horario sigue igual.", "For your type of business, El Compa does not read or answer messages: what people write to you is confidential. You or your team reply, and your closed-hours reply stays the same.")
-      : E2("En Profesionales, El Compa no contesta solo a tus clientes. Con Pro puedes pedirle un borrador dentro de cada conversación de Mensajes: lo revisas y lo mandas tú.", "In Professionals, El Compa does not reply to your clients on its own. With Pro you can ask it for a draft inside each conversation in Messages: you review it and send it yourself.") }, ...registro(c, a));
+      : siVendePro(c, E2("En Profesionales, El Compa no contesta solo a tus clientes. Con Pro puedes pedirle un borrador dentro de cada conversación de Mensajes: lo revisas y lo mandas tú.", "In Professionals, El Compa does not reply to your clients on its own. With Pro you can ask it for a draft inside each conversation in Messages: you review it and send it yourself."),
+        E2("En Profesionales, El Compa no contesta solo a tus clientes: contestas tú.", "In Professionals, El Compa does not reply to your clients on its own: you reply yourself.")) }, ...registro(c, a));
     return out;
   }
   if (!a.pro) {
-    out.push({ type: "lock", t: E2("El Compa contesta a tus clientes cuando tú no puedes", "El Compa replies to your clients when you can’t"),
-      s: d.cat === "NEG-FOOD" ? E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know.")
-        : E2("Horario, dirección, servicios y cómo reservar, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, services and how to book, from your page. It always says it’s AI and passes on what it doesn’t know."),
-      ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("El Compa contesta a tus clientes cuando tú no puedes", "El Compa replies to your clients when you can’t"), d.cat === "NEG-FOOD" ? E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know.")
+        : E2("Horario, dirección, servicios y cómo reservar, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, services and how to book, from your page. It always says it’s AI and passes on what it doesn’t know.")));
     return out;
   }
   const sop = `/soporte?negocio=${encodeURIComponent(d.id)}`;
