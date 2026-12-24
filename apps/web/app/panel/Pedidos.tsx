@@ -6,6 +6,7 @@ import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AjustesPed, DetallePed, Fila as FilaPed, FilaHoy, FiltroPed, pedidosHoy, pedidosLista, TabHoy } from "@/lib/pedidos";
 import { menuAjustes } from "./acciones-menu";
+import { horaLocal } from "./Menu";
 import type { Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
@@ -29,6 +30,7 @@ export type PedPanel = {
   drv?: import("@/lib/drive-panel").DriveAjustes | null; // 9dd-6 · DoorDash de respaldo en Entrega (null = «reparto.drive» apagado en la ciudad)
   // Ayuda con el pedido: la solicitud del pedido abierto y las que esperan respuesta (Hoy).
   ayuda?: Ayuda | null; ayudas?: (Ayuda & { num: string; quien: string })[];
+  pausa?: string | null; puedePausa?: boolean; // Hoy: hasta cuándo están en pausa, y si quien mira puede reanudar
   cx?: AvisoCx | null; // BZ · aviso de la tasa de cancelaciones (Hoy): null o ausente = no toca avisar
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
@@ -87,14 +89,18 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // Lo que espera respuesta en los bloques propios de cada categoría (fiestas, viajes, mercado) también cuenta aquí:
   // la cifra de arriba es TODO lo que espera al negocio, y «Nada pendiente» solo sale si de verdad no hay nada.
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
-    + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length; // 4ie: visitas y pruebas de manejo
+    + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length // 4ie: visitas y pruebas de manejo
+    + (c.ped?.ayudas ?? []).length; // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
   const nDia = pend.length + (H?.nPend ?? 0) + otros, nPend = nDia + (c.enc?.pend ?? 0); // P-2 · los encargos por contestar también esperan; su plazo es otro (hasta 24 h)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
-    { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (nDia && (c.ped || c.mped) ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
+    { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (nDia > (c.ped?.ayudas?.length ?? 0) && (c.ped || c.mped) ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
     { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
     { k: E2("VENDIDO HOY", "SOLD TODAY"), v: `$${((H?.vendido ?? 0) / 100).toFixed(0)}` },
     { k: E2("VISTAS HOY", "VIEWS TODAY"), v: String(d.kpis.viewsToday) },
   ] }];
+  // Con los pedidos en pausa, Hoy lo dice y deja reanudar (antes solo se veía dentro de Menú).
+  if (c.ped?.pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, c.ped.pausa)}.`, `Online orders paused until ${horaLocal(c, c.ped.pausa)}.`),
+    ...(c.ped.puedePausa ? { cta: E2("Reanudar", "Resume"), onCta: () => { c.run(() => menuAjustes(d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")); } } : {}) });
   if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
     ? E2(`Free: llegaste a ${d.tope} de ${d.tope} pedidos o citas en línea este mes. Hasta el día 1, los vecinos te llaman o te escriben. Con Pro no hay límite.`, `Free: you reached ${d.tope} of ${d.tope} online orders or bookings this month. Until the 1st, neighbors call or message you. Pro has no limit.`)
     : E2(`Free: ${d.usadosMes} de ${d.tope} pedidos o citas en línea este mes. Al llegar a ${d.tope}, te contactan por teléfono.`, `Free: ${d.usadosMes} of ${d.tope} online orders or bookings this month. After ${d.tope}, clients call you.`) });
@@ -160,7 +166,7 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
   }
   const fila = (x: FilaHoy): Fila => {
     const r = reqRow(c, x), lleva = x.lleva ? ` · ${E2("Lo lleva ", "Carried by ")}${LLEVA(E2)[x.lleva]}` : "";
-    return { ...r, s: `${nombreVisible(x.who, es)}${lleva} · ${es ? x.s.es : x.s.en}` };
+    const n = nombreVisible(x.who, es); return { ...r, s: `${n}${lleva}${String(r.s ?? "").slice(n.length)}` }; // quién lo lleva va junto al nombre; lo demás de la fila (los platos) se queda
   };
   if (H.filas.length) out.push({ type: "rows", cols: cols2, items: H.filas.map(fila) });
   else out.push({ type: "empty", icon: "bag", t: H.q ? E2("Ningún pedido con ese nombre o número", "No order with that name or number") : E2("Nada aquí", "Nothing here"),
@@ -178,7 +184,7 @@ const QUIERE_AY = (es: unknown): Record<string, string> => { const E2 = (a: stri
 function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
   const { E2, es, d } = c, a = c.ped?.ayuda;
   if (!a) return [];
-  const m = MOT_AY(es)[a.reason] ?? MOT_AY(es).otro!, q = QUIERE_AY(es)[a.wants] ?? QUIERE_AY(es).avisar!, txt = (c.ui.ayT as string | undefined) ?? "";
+  const m = MOT_AY(es)[a.reason] ?? MOT_AY(es).otro!, q = a.wants === "devolver" && !a.items.length ? E2("Pide que le devuelvan el dinero del pedido", "Asks for a refund of the order") : QUIERE_AY(es)[a.wants] ?? QUIERE_AY(es).avisar!, txt = (c.ui.ayT as string | undefined) ?? "";
   const out: (Bloque | null)[] = [{ type: "group", k: `${E2("AYUDA CON EL PEDIDO · ", "ORDER HELP · ")}${a.number}` },
     { type: "kv", items: [{ k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: m }, ...(a.items.length ? [{ k: E2("PLATOS", "DISHES"), v: a.items.map((x) => `${x.q} × ${x.n}`).join(" · ") }] : []), { k: E2("QUÉ QUIERE", "WANTS"), v: q }, ...(a.body ? [{ k: E2("SU NOTA", "THEIR NOTE"), v: a.body }] : [])] }];
   if (a.foto) out.push({ type: "photos", k: E2("SU FOTO", "THEIR PHOTO"), cols: 3, items: [{ key: a.foto, bg: `url("${a.foto}")`, onClick: () => window.open(a.foto!, "_blank", "noopener") }] });
@@ -500,14 +506,14 @@ export function pedidosModBloques(c: Ctx): Sec {
   else if (!a.on) out.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedidos en línea está apagado: tu página se ve, pero nadie puede pedir en la app.", "Online orders is off: your page shows but nobody can order in the app."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => pedidosModulo(d.id, true), E2("Pedidos en línea encendido.", "Online orders on.")) });
   const RQ = H?.filas ?? [], nP = H?.nPend ?? 0, nTot = nP + (H?.nAgenda ?? 0);
   if (nTot) out.push({ type: "rows", k: `${E2("PEDIDOS · ", "ORDERS · ")}${nTot}${nP ? E2(` · ${nP} POR ACEPTAR`, ` · ${nP} TO ACCEPT`) : ""}`, link: E2("Ver en Hoy", "See in Today"), onLink: () => c.go("hoy"), items: RQ.slice(0, 5).map((x) => reqRow(c, x)) });
-  const M = c.menu?.cfg, pausa = M?.pause ? new Date(M.pause).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
+  const M = c.menu?.cfg, pausa = M?.pause ? horaLocal(c, M.pause) : null; // la hora de la ciudad del negocio, no la del teléfono
   const F = c.form("ped:" + d.id, { prep: a.prep, sched: a.sched, auto: a.auto, cashP: a.cashP, cashD: a.cashD, tip: a.tip, card: a.card }), v = F.d, pk = v.prep + a.busy;
   const stOn = a.stripe === "enabled" || a.stripe === "restricted";
   const ext = a.delivery && a.who === "external", extN = a.ext === "doordash" ? "DoorDash" : a.ext === "uber_eats" ? "Uber Eats" : E2("una app externa", "an external app");
   const stT = a.admOff || !a.on ? E2("Hoy no recibes pedidos en la app", "No app orders today") : pausa ? `${E2("En pausa hasta ", "Paused until ")}${pausa}` : d.st.closedToday ? E2("Hoy cierras: no se pide", "Closed today: no orders") : d.st.open ? E2("Recibes pedidos ahora", "Taking orders now") : E2("Cerrado ahora", "Closed now");
   out.push({ type: "group", k: E2("HOY", "TODAY"), first: !nTot }, { type: "rows", items: [{ icon: "clock", t: stT, s: `${E2("Recoger: listo en ", "Pickup ready in ")}${pk} min${a.busy ? E2(` · con +${a.busy} min por mucho trabajo`, ` · with +${a.busy} min busy`) : ""}`, chev: false }] });
   if (pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta las ${pausa}. Tu menú se sigue viendo.`, `Online orders paused until ${pausa}. Your menu still shows.`), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => menuAjustes(d.id, { pause: null }), E2("Pedidos en línea otra vez.", "Online orders back on.")) });
-  out.push({ type: "rows", items: [{ icon: "bolt", t: E2("Mucho trabajo y último pedido", "Busy and last order"), s: `${a.busy ? `+${a.busy} min` : E2("Tiempo normal", "Normal time")} · ${a.last ? E2(`último pedido ${a.last} min antes de cerrar`, `last order ${a.last} min before closing`) : E2("se pide hasta que cierras", "orders until closing")}${E2(" · en Menú · Horarios", " · in Menu · Hours")}`, onClick: () => { c.setUi({ mv: "hrs" }); c.go("mod", "menu"); } }] });
+  out.push({ type: "rows", items: [{ icon: "bolt", t: E2("Mucho trabajo y último pedido", "Busy and last order"), s: `${a.busy ? `+${a.busy} min` : E2("Tiempo normal", "Normal time")} · ${a.last ? E2(`último pedido ${a.last} min antes de cerrar`, `last order ${a.last} min before closing`) : E2("se pide hasta que cierras", "orders until closing")}${E2(" · en Menú · Horarios", " · in Menu · Hours")}`, onClick: () => { c.go("mod", "menu"); c.setUi({ mv: "hrs" }); /* después de go, que limpia la pestaña */ } }] });
   out.push({ type: "group", k: E2("TIEMPOS", "TIMES") });
   out.push({ type: "step", t: E2("Tiempo de preparación", "Prep time"), s: E2(`Recoger: el cliente ve «listo en ${pk} min».`, `Pickup: the client sees “ready in ${pk} min”.`), v: `${v.prep} min`, onM: () => F.set({ prep: Math.max(5, v.prep - 5) }), onP: () => F.set({ prep: Math.min(120, v.prep + 5) }) });
   out.push({ type: "rows", items: [{ icon: "calendar", t: E2("Pedidos programados", "Scheduled orders"), s: v.sched ? E2("El cliente elige una hora de hoy. Antes de abrir, pide para cuando abras.", "The client picks a time today. Before you open, they order for opening time.") : E2("Apagado: solo «lo antes posible» y solo con el local abierto.", "Off: only “as soon as possible” and only while open."), tgOn: v.sched, onTg: () => F.set({ sched: !v.sched }) }] });

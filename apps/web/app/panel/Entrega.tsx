@@ -42,6 +42,7 @@ export function entregaBloques(c: Ctx): Sec {
     { icon: "store", t: E2("Recoger", "Pickup"), s: E2("Lo recogen en tu local", "They pick it up at your place"), tgOn: v.pickup, onTg: () => F.set({ pickup: !v.pickup }), chev: false },
   ] });
   const none = !v.delivery && !v.pickup;
+  if (a.sinPunto && v.delivery) out.push({ type: "note", tone: "warn", icon: "pin", t: E2("No ubicamos tu local en el mapa: hasta que pongas el pin, tu página solo ofrece recoger.", "We could not place your business on the map: until you set the pin, your page only offers pickup."), cta: E2("Poner el pin", "Set the pin"), onCta: () => c.go("pag", "dir") });
   if (none) out.push({ type: "note", tone: "warn", t: E2("Con todo apagado nadie puede pedir en la app. Enciende al menos una.", "With everything off nobody can order in the app. Turn on at least one.") });
   if (v.pickup) out.push({ type: "group", k: E2("RECOGER", "PICKUP") }, { type: "field", k: E2("CÓMO SE RECOGE · OPCIONAL", "HOW TO PICK UP · OPTIONAL"), val: v.pkNote, max: 120, onChange: (x) => F.set({ pkNote: x }),
     ph: E2("Ej. Pide en la caja con tu número de pedido.", "e.g. Ask at the register with your order number."), help: E2("Lo ve el cliente al pedir y en su pedido.", "The client sees it when ordering and in their order."), count: `${v.pkNote.length}/120` });
