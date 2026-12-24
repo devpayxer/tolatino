@@ -1,4 +1,4 @@
--- 1237 · 24 dic · Seguridad · S-58. Una sola verdad entre licencia_vale (Confianza) y permiso_de_persona (Pendientes, 0807), acordado con ese carril:
+-- 1239 · 24 dic · Seguridad · S-58. Una sola verdad entre licencia_vale (Confianza) y permiso_de_persona (Pendientes, 0807), acordado con ese carril:
 --   · licencia_vale pide también lo que ya pedía un permiso: la de una autoridad local, con su fecha; la de licor, con su ficha verificada. Así el sello no sale donde no se puede vender.
 -- compatible: las mismas firmas y respuestas; como mucho deja de contar una licencia que ya no servía para vender.
 -- Vuelta atrás: licencia_vale con el cuerpo de la 1235.

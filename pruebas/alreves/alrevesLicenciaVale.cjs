@@ -2,7 +2,7 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/licencia-vale.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1237_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
+const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
   [G, `${LIB}/viajes.ts`, " and licencia_vale(id)", "", 'sin mirar si valen'],
