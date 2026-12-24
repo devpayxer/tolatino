@@ -180,7 +180,7 @@ borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que y
 | Entregar una renta que nadie recogió (al tocar «La recogió» se cancela sin cobro) | Un cobro que ya iba en camino |
 
 Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
-nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente.
+nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente (en Doctores, la suspensión por licencia o seguridad sí: abajo).
 
 **Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
 en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
@@ -191,6 +191,16 @@ hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es ne
 **Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
 
 Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
+
+### Doctores: suspender por licencia o por seguridad
+En el 360° de un consultorio, el menú tiene además **Suspender por licencia o seguridad**. Es la única suspensión que cancela lo ya aceptado:
+- **Sus citas por venir se cancelan en el momento.** La persona no queda con una cancelación ni con un «No llegó». La que ya se está atendiendo la cierra el consultorio.
+- **El aviso sale primero a quien va antes** y dice solo que su cita cambió: ni el motivo, ni el consultorio, ni el servicio. En su cita lee que el consultorio no puede
+  atenderle ese día y que no es por algo que hizo, con hasta tres consultorios cerca que aceptan su seguro, buscar más y la Ayuda.
+- **Quien va hoy y no lo abre en 10 minutos** sale en Colas › Ayuda con pedidos y citas › **Avisar por teléfono**, con su hora. Llámale, no digas por qué, y marca **Ya hablé con…**.
+  El caso se cierra solo cuando todas las personas lo saben.
+- **Si lo restauras, esas citas no vuelven.** La persona ve **Pedirla otra vez**. Una suspensión normal, después, no cancela nada.
+- El dueño ve tu motivo en su panel. Todo queda en la auditoría. Sirve también con un consultorio que ya estaba oculto o suspendido.
 
 ### El interruptor «operaciones.partes_vivas» (Sistema › Interruptores)
 - **Qué gobierna:** solo que no nazcan ni se acepten operaciones nuevas (pedidos, citas, reservas, compras) de un negocio que no recibe o de una cuenta en borrado.
@@ -394,6 +404,16 @@ until it is deleted. For Doctors and private enrollments the notice is neutral: 
 **Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 
 If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
+
+#### Doctors: suspend over the license or safety
+On an office's 360°, the menu also has **Suspend over license or safety**. It is the only suspension that cancels what was already accepted:
+- **Its upcoming appointments are cancelled right away.** The person does not get a cancellation or a "No-show" on their record. A visit already under way is closed by the office.
+- **The notice goes first to whoever is booked earliest** and only says that the appointment changed: not the reason, the office or the service. On their appointment they read that the
+  office cannot see them that day and that it is not because of anything they did, with up to three nearby offices that take their insurance, a wider search and Help.
+- **Anyone booked today who does not open it in 10 minutes** shows up in Queues › Order and booking help › **Call to let them know**, with their time. Call, do not say why, and tap
+  **I talked to…**. The case closes on its own when everyone knows.
+- **If you restore it, those appointments do not come back.** The person sees **Request it again**. A regular suspension later on cancels nothing.
+- The owner sees your reason in their dashboard. Everything stays in the audit log. It also works on an office that was already hidden or suspended.
 
 #### The "operaciones.partes_vivas" switch (System › Switches)
 - **What it governs:** only that no new operations (orders, appointments, reservations, purchases) are created or accepted for a business that takes nothing or an

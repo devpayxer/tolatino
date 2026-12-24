@@ -571,7 +571,7 @@ export type CitaVista = {
   cotizado: { lo: number; hi: number } | null; // 23 dic · lo que le cotizaron, con sus extras: es lo que se dice mientras el negocio no manda el estimado ni la cierra (una visita para verlo cuesta lo suyo)
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
   pro: { modo: string; precio: Bi; legal: boolean; total: import("./total-escrito").TotalVista | null } | null; // Profesionales (4l): la consulta y el total por escrito
-  salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | "mascota"; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean; trae: string[]; volver: import("./salud-proxima-comun").ProximaCliente | null } | null;
+  salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | "mascota"; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean; trae: string[]; volver: import("./salud-proxima-comun").ProximaCliente | null; parada: { activo: boolean; otros: Array<import("./salud-parada").OtroConsultorio> } | null } | null;
 };
 const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; adds?: { cents: number }[] }) => {
   if (!d.pre || seDescuenta(String(d.k))) return null;
@@ -654,6 +654,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
         volver: r.status === "done" && !r.noshow ? await (await import("./salud-proxima")).proximaDe(userId, r.numero) : null, // DO-3 · cuándo volver
         // DO-3 · Qué traer: del servicio, y solo mientras la cita está por venir.
         trae: ["pending", "confirmed", "change_proposed"].includes(r.status) ? await (await import("./salud-publico")).traeDe(r.biz, String((r.det as { svcId?: string }).svcId ?? "")) : [],
+        parada: r.razon === "consultorio_parado" ? await (await import("./salud-parada")).trasLaParada(r.biz, (r.det as { seguro?: { kind?: string; insurer?: string | null } }).seguro ?? null) : null, // DO-3 · su consultorio no puede atender: otros cerca
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora (Configuración)
     })() : null,
   };

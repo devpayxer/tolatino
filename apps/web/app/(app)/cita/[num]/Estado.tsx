@@ -19,6 +19,7 @@ import { abrirComoLlegar } from "@/lib/como-llegar";
 import { queLlevar } from "@/lib/salud-compat";
 import { QueTraer } from "../../n/[id]/QueTraer";
 import { ProximaCita } from "./ProximaCita";
+import { OtrosConsultorios } from "./OtrosConsultorios";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto, rangoCot } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
@@ -92,8 +93,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     alt: ["calendar", "bg-action/10", "var(--tl-action)", E2("Te propone otra hora", "A new time was proposed"), `${E2(`${who1} no puede a las ${horaL(c.m)}. `, `${who1} cannot do ${horaL(c.m)}. `)}${pideAlt || E2("Decide abajo.", "Decide below.")}`, E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), "bg-action/10", "var(--tl-action)"],
     no: ["close", "bg-danger/10", "var(--tl-danger)", E2("No pudo tomarla", "Could not take it"), `${E2(`${who1} no tiene otra hora que ofrecerte. `, `${who1} has no other time to offer. `)}${dev}`, E2("NO PUDO", "COULD NOT"), "bg-danger/10", "var(--tl-danger)"],
     exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("Sin respuesta", "No reply"), `${E2(`${who1} no contestó a tiempo. `, `${who1} did not reply in time. `)}${dev}`, E2("VENCIDA", "EXPIRED"), "bg-ink/[.06]", "rgba(11,14,18,.6)"],
-    cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", c.cxRazon === "negocio" ? E2("El negocio canceló tu cita", "The business cancelled your booking") : c.cxRazon === "no_llego" ? E2("Nadie llegó", "Nobody came") : c.cxRazon === "alt_no" ? E2("No aceptaste la otra hora", "You declined the new time") : c.cxRazon === "alt_vencida" ? E2("Venció la otra hora", "The new time expired") : E2("Cita cancelada", "Booking cancelled"),
-      c.cxRazon === "negocio" ? `${c.motivoNeg ? `«${c.motivoNeg.replace(/[.\s]+$/, "")}». ` : ""}${dev}`
+    cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", c.salud?.parada ? E2("Tu cita cambió", "Your appointment changed") : c.cxRazon === "negocio" ? E2("El negocio canceló tu cita", "The business cancelled your booking") : c.cxRazon === "no_llego" ? E2("Nadie llegó", "Nobody came") : c.cxRazon === "alt_no" ? E2("No aceptaste la otra hora", "You declined the new time") : c.cxRazon === "alt_vencida" ? E2("Venció la otra hora", "The new time expired") : E2("Cita cancelada", "Booking cancelled"),
+      c.salud?.parada ? E2("Este consultorio no puede atenderte ese día. No es por algo que hiciste y no cuenta como que cancelaste ni faltaste.", "This office cannot see you that day. It is not because of anything you did, and it does not count as you cancelling or missing it.") : c.cxRazon === "negocio" ? `${c.motivoNeg ? `«${c.motivoNeg.replace(/[.\s]+$/, "")}». ` : ""}${dev}`
         : c.perdio && c.paso === "road" ? E2(`Cancelaste cuando ya iban en camino: ${queda === c.cobro ? "el depósito" : "lo que quedaba del depósito"} (${dinero(queda)}) se queda con ${who1}.`, `You cancelled when they were already on the way: ${queda === c.cobro ? "the deposit" : "what was left of the deposit"} (${dinero(queda)}) stays with ${who1}.`)
         : c.cxPor === "user" && c.paso === "road" && c.cxRazon !== "no_llego" ? `${E2("Cancelaste cuando ya iban en camino. ", "You cancelled when they were already on the way. ")}${dev}`
         : c.perdio ? (queda === c.cobro ? E2(`Cancelaste con menos de ${c.cxh} h: el depósito de ${dinero(queda)} se queda con ${who1}.`, `Cancelled less than ${c.cxh} h before: the ${dinero(queda)} deposit stays with ${who1}.`)
@@ -380,7 +381,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           <span className="min-w-0 flex-1"><span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{`${E2("SOLICITUD ", "REQUEST ")}#${c.ayuda.n}`}</span><span className="mt-1 block text-[13px] font-bold">{{ open: E2("Ayuda con la cita · esperando respuesta", "Appointment help · waiting for a reply"), answered: E2("Ayuda con la cita · ya respondieron", "Appointment help · they replied"), escalated: E2("Ayuda con la cita · To’Latino revisa", "Appointment help · To’Latino is reviewing"), resolved: E2("Ayuda con la cita · terminada", "Appointment help · finished") }[c.ayuda.st]}</span></span>
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /></button>}
         {dead && c.dep > 0 && !c.ayuda && (c.pago === "captured" || c.pago === "partially_refunded") && <div className="py-1 text-center"><button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ayuda con el depósito", "Help with the deposit")}</button></div>}
-        {dead && c.cxRazon !== "chg" && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
+        {sal?.parada && <OtrosConsultorios p={sal.parada} volver={otra} es={es} />}
+        {dead && c.cxRazon !== "chg" && !sal?.parada && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
         {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
         {sal && (ok || pend || alt) && <QueTraer trae={sal.trae} tele={sal.tele} es={es} />}
         <div className="grid"><OrderTracker steps={steps} /></div>
@@ -395,7 +397,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             {c.fotos.length > 0 && <div className="flex gap-2 border-t border-ink/[.06] py-[11px]">{c.fotos.map((u) => <span key={u} className="h-14 w-14 rounded-xl bg-photo-bg" style={fondo(u, 56)} />)}</div>}
           </div>
         </div>
-        {!(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
+        {(plata.length > 0 || !dead || c.est?.dinero.recibo) && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
           <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("DINERO", "MONEY")}</div>
           {c.dep > 0 && !dead && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
           <div className="mt-3 flex flex-col gap-[11px]">
