@@ -2,7 +2,7 @@ import { AdminNote, AuditLog } from "@tolatino/ui";
 import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { fechaCasa } from "@/lib/zona";
+import { horaAdmin } from "@/lib/hora-admin";
 
 /* Ni-1 (24 dic) · Quién vio datos de un menor: el detalle de una inscripción o cita en el panel, o un caso de Cuidado en Atender. Lo anota lib/ninos-privado › leerNino antes de
    enseñarlos. Dice quién, de qué negocio y qué número; nunca nada del niño. Solo lectura. */
@@ -26,7 +26,7 @@ export async function VistasMenores() {
         <div className="rounded-card border border-line bg-white">
           <AuditLog rows={r.rows.map((x) => ({
             key: x.id, who: x.quien ?? E2("Cuenta borrada", "Deleted account"), initials: x.ini ?? "?", action: `${que[x.action] ?? x.action}${x.n > 1 ? E2(` · ${x.n} veces ese día`, ` · ${x.n} times that day`) : ""}`, why: x.reason ?? undefined,
-            when: fechaCasa(x.at, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
+            when: horaAdmin(x.at, en),
             section: x.action === "nino.ver" ? E2(`Equipo de To’Latino · caso ${x.target}`, `To’Latino team · case ${x.target}`) : `${x.negocio ?? E2("Negocio", "Business")} · ${x.target}`,
           }))} />
         </div>
