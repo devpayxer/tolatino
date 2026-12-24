@@ -209,9 +209,9 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
 
     /* Alguien que puede pagar con tarjeta, con ese carrito, parado en la pantalla de pagar (tel y pc). */
     const cliente = async (nombre) => { const q = await X.persona(br, nombre); tarjeta(q.tel); direccion(q.tel); await q.p.context().close(); return q; };
-    const alPagar = async (k, quien, item, modo) => {
+    const alPagar = async (k, quien, item, modo, q = 1) => {
       const p = await (await br.newContext(VENT[k])).newPage(); p.on('pageerror', (e) => errores.push(`pagar ${k} ${e.message}`)); await X.entrar(p, quien.tel);
-      await p.goto(B + `/n/${N.B}`); await p.evaluate(([x, i, m]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [x]: { at: Date.now(), lines: [{ id: i, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: m })); }, [N.B, item, modo]);
+      await p.goto(B + `/n/${N.B}`); await p.evaluate(([x, i, m, n]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [x]: { at: Date.now(), lines: [{ id: i, ch: {}, q: n, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: m })); }, [N.B, item, modo, q]);
       await p.goto(B + `/n/${N.B}/pagar`); await p.waitForLoadState('networkidle'); await boton(p, /^Enviar pedido/).waitFor({ timeout: 20000 });
       await p.getByText(/Retenemos|Se cobran/).filter({ visible: true }).first().waitFor({ timeout: 20000 });
       return p;
@@ -248,10 +248,11 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
 
     console.log('11 · Pagar: la casilla de los avisos de DoorDash');
     enciende('reparto.drive');
+    sql(`update items set sort = -1 where id = ${N.I.postre}`); // en plan gratis solo se venden los primeros platos del menú
     sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ('${N.B}', 'hzl', 'fallback', 'fixed', 450, 800, '${N.ADMIN}')`);
     const Dani = await cliente('Dani');
     for (const k of Object.keys(VENT)) {
-      const p = await alPagar(k, Dani, N.I.postre, 'delivery'), falta = /Marca que aceptas los avisos de DoorDash/;
+      const p = await alPagar(k, Dani, N.I.postre, 'delivery', 4), /* $18: sobre el mínimo de la regla */ falta = /Marca que aceptas los avisos de DoorDash/;
       await p.locator('[data-avisos-drive]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
       const antes = sql(`select count(*) from operations where user_id = '${Dani.id}'`);
       await arriba(p); await toca(p, enviarP); await seVe(p, falta, `pagar sin la casilla ${k}`, `pagar-drive-${k}`);
