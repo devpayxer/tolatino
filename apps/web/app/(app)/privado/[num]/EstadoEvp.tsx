@@ -14,7 +14,7 @@ import type { EvpVista } from "@/lib/evento-privado";
 import { MetodoPago, marcaL, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
 import { aceptarEvpAccion, cambioEvpAccion, evpClienteAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, pideAlCancelar, quedaVisto } from "@/lib/devolucion-cancelar";
@@ -35,7 +35,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   const [cx, setCx] = useState(false), [cambio, setCambio] = useState(false), [rechazo, setRechazo] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
   const [cNota, setCNota] = useState(""), [cP, setCP] = useState<number | null>(null), [cFecha, setCFecha] = useState(""), [cH, setCH] = useState<number | null>(null);
-  const clave = useRef(uuid());
+  const llave = useLlave("evento_privado_ok", x.numero, es, x.status === "change_proposed"), clave = llave.clave; // Seguridad · S-65
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const listo = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); refrescar(router); };
   const fallo = (r: { msg: { es: string; en: string } }) => setError(es ? r.msg.es : r.msg.en);
@@ -49,13 +49,15 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   const aceptar = async (q: Q) => {
     if (!tarjeta) { setHoja(true); return; }
     if (ocupado) return; setOcupado(true); setError(null); setRechazo(false);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await aceptarEvpAccion(x.numero, q.v, tarjeta.pm, clave.current).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    await llave.contesto(r);
     setOcupado(false);
     if (r.ok) { listo(E2("Listo: tu evento quedó confirmado", "Done: your event is confirmed")); return; }
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, la misma aceptación con la misma clave.
     if (V.pide(r, () => { void aceptar(q); })) return;
     if ("tarjeta" in r && r.tarjeta) setRechazo(true);
-    fallo(r); clave.current = uuid();
+    fallo(r); void llave.otra();
   };
 
   const cuando = (ymd: string, m: number, dur: number) => `${cap(diaEvp(ymd, es))} · ${horaL(m)} – ${horaL(m + dur)}`;
@@ -266,6 +268,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
           </div>
         </div>)}
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && q && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Depósito de ", "Deposit of ")}${dinero(q.dep)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}

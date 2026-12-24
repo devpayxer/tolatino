@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -8,7 +9,7 @@ import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
-import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 type Q = PoolClient | ReturnType<typeof db>;
 import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
@@ -125,6 +126,8 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "fiesta", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [negocio, f.day]);
     const x = await contexto(c, negocio, ["NEG-FIESTA"]);
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
@@ -206,6 +209,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       [op, s.id, JSON.stringify(s.name), s.k === "hora" ? calc.horas : calc.qty, s.cents, calc.tot]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "fiesta", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero };

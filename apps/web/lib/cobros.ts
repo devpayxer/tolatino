@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada, llaveDentro, llaveHecha, otroMonto } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela, type Liberacion, type ModoPago, type Retencion } from "./pagos/pasarela";
@@ -865,6 +866,8 @@ type InDevolver = { paymentId: string; centavos: number; por: "business" | "admi
   otraVezDe?: string;
   /* Seguridad · S-65 */
   visto?: DevueltoVisto;
+  /* Seguridad · S-65 · Lo que la persona mandó devolver, si esta es una parte (devolverOperacion). */
+  total?: number;
   /* 9v · Nadie mira una pantalla que la pueda repetir (el negocio canceló y el sistema devuelve: devolverAlCancelar): un «no» de Stripe alerta al equipo. */
   nadieMira?: boolean;
   /* 9dd-2 (0423 refunds.keep_transfer) · La paga To'Latino sin tocar la transferencia del negocio (Stripe: sin reverse_transfer). Solo el cierre de Drive
@@ -901,9 +904,17 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
   // La misma llave = la misma devolución (hecha, en camino o resuelta a mano): no se anota ni se audita otra vez.
   const ya = (await c.query<{ id: string; st: string; amt: number; pid: string; mano: boolean }>(
     `select id::text, status as st, amount_cents as amt, payment_id::text as pid, manual_at is not null as mano from refunds where idem_key = $1`, [x.idem])).rows[0];
+  const lla = x.actorId ? llaveDentro(x.idem) : null; // Seguridad · S-65
   if (ya) {
+    if (lla && ya.pid === p.id && ya.amt !== Math.round(x.centavos)) return { ok: false, msg: otroMonto(ya.amt) };
     if (ya.pid !== p.id || ya.st === "failed") return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
     return { ok: true, id: ya.id, monto: ya.amt, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
+  }
+  // Seguridad · S-65 · la llave es de esta operación (la de Soporte, de su caso: la mira resolverYDevolver) y de este monto
+  const de = lla && lla.clase !== "devolucion_caso" ? (await c.query<{ n: string }>(`select o.number as n from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [p.id])).rows[0]?.n ?? "" : null;
+  if (lla && x.actorId) {
+    const cb = await llaveCambiada(c, x.actorId, lla.clave, lla.clase, de); if (cb) return { ok: false, msg: cb };
+    const h = await llaveHecha(c, x.actorId, lla.clave); if (h?.monto != null && h.monto !== Math.round(x.total ?? x.centavos)) return { ok: false, msg: otroMonto(h.monto) };
   }
   if (x.visto) {
     const h = (await c.query<{ hecho: number; camino: number }>(
@@ -933,6 +944,7 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || !!drive])).rows[0]!.id;
   if (drive && drive.parte + drive.credito > 0) await (await import("./drive-dinero")).anotarParteDevolucion(c, { entrega: drive.entrega, devolucion: id, centavos: drive.parte, credito: drive.credito, actorId: x.actorId });
   await alGuardar?.(c, { pago: p.id, centavos: n });
+  if (lla) await cerrarLlave(c, x.actorId, lla.clave, lla.clase, de, { ref: `refunds:${id}`, monto: Math.round(x.total ?? x.centavos) }); // Seguridad · S-65
   return { ok: true, id, monto: n, estado: "pending" };
 }
 
@@ -1371,6 +1383,9 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
   const n = Math.round(x.centavos);
   let falta = n - ya;
   if (!(n > 0)) return { ok: false, msg: { es: "Escribe cuánto se devuelve.", en: "Write how much to refund." } };
+  // Seguridad · S-65 · la llave de una persona ya devolvió con otro monto: no
+  const lla = x.actorId && hechas.length ? llaveDentro(x.idem) : null;
+  if (lla) { const h = await txAcceso({ sistema: "cobros" }, (c) => llaveHecha(c, x.actorId!, lla.clave)); if (falta < 0 || (h?.monto != null && h.monto !== n)) return { ok: false, msg: otroMonto(ya) }; }
   if (falta <= 0) return { ok: true, partes: hechas.length };
   const libre = P.filter((p) => !conLlave.has(`${x.idem}-p${p.id}`)).reduce((s, p) => s + Math.max(0, p.resto), 0);
   if (falta > libre && x.visto && !ya) { const h = await devueltoDe(x.opId, x.visto.kinds); if (h !== x.visto.devuelto) return { ok: false, msg: yaDevuelto(h - x.visto.devuelto) }; }
@@ -1381,7 +1396,7 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
     if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
     const q = Math.min(falta, p.resto);
     const parte = partes + 1;
-    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, ...(x.visto && !partes ? { visto: x.visto } : {}), conservar: x.conservar, delCierre: x.delCierre },
+    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, ...(x.visto && !partes ? { visto: x.visto } : {}), total: n, conservar: x.conservar, delCierre: x.delCierre },
       alGuardar ? (c, h) => alGuardar(c, { ...h, parte }) : undefined);
     // 9t · Sin respuesta de Stripe, esa parte sigue en camino (cuenta como hecha para la llave: el mismo toque no la repite) y el barrido la termina.
     if (!d.ok && d.enCamino) return { ok: false, enCamino: true, msg: partes ? { es: `Se devolvieron ${money(n - falta)} de ${money(n)}; ${money(q)} quedó en camino (Stripe no contestó) y se termina sola.`, en: `${money(n - falta)} of ${money(n)} refunded; ${money(q)} is on its way (Stripe did not answer) and finishes by itself.` } : d.msg };

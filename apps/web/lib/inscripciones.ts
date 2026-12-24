@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
@@ -194,6 +195,8 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "inscripcion", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     // El candado del negocio: el cupo (grupo, banda u oferta) se cuenta y se toma dentro de él.
     await c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
     const x = await contexto(c, negocio);
@@ -314,6 +317,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: mat, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_sent', 'user', $2)`, [op, userId]);
     if (g1) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_g1', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "inscripcion", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero };

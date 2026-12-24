@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -120,6 +121,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "renta", `${f.negocio}:${f.item}`); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     const tv = await tarjetaParaCobrar(userId, f.pm);
     if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
@@ -150,6 +153,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
        values ($1::bigint, $2, $3, $4, $5::bigint, $6::jsonb, $7, $8, $9, $10, $11, $12::date, $13::date, (($12::date + 2)::timestamp at time zone $14), $15)`,
       [op, f.negocio, userId, it.city, f.item, JSON.stringify(it.n), it.p, it.dep, dias, dias >= 7, rent, f.recoger, due, it.tz, f.pm]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb)`, [op, userId, JSON.stringify({ es: "Apartó la herramienta", en: "Put the tool on hold" })]);
+    await cerrarLlave(c, userId, f.clave, "renta", `${f.negocio}:${f.item}`, { numero }); // Seguridad · S-65
     aviso = { art: it.n, nombre: it.bname, cliente };
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
@@ -590,7 +594,7 @@ const depDicho = (s: Suelta | null): Bi => !s ? { es: "", en: "" } : s.e === "li
    la que el cliente confirmó con su banco (cerrarConfirmado). */
 type Retenido = { pi: string; marca: string | null; ultimos4: string | null } | null;
 function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }) {
-  const d = a.detalle as { dep?: number; actor?: string; lic?: boolean; odo?: number | null };
+  const d = a.detalle as { dep?: number; actor?: string; toque?: string; lic?: boolean; odo?: number | null };
   return async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update rentals set status = 'out', out_at = now(), card_failed = false, updated_at = now(),
@@ -649,7 +653,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   if (a.st === "failed") return a.err === "dia_sin_verificar" ? no(DIA_SIN_VERIFICAR.es, DIA_SIN_VERIFICAR.en) : no(CF.YA_RECHAZADO.es, CF.YA_RECHAZADO.en, { tarjeta: true });
   const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
-  const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; lic?: boolean; odo?: number | null };
+  const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; toque?: string; lic?: boolean; odo?: number | null };
   // 9t5 · Ya cobrado (hecho) y la renta TODAVÍA lo espera (sigue apartada al recoger, o con los mismos días en «un día más»): en el flujo normal no pasa
   // (el cierre y el cambio de la renta van en la misma transacción); si pasa (un arreglo a mano, un fallo) no se contesta «listo» en silencio ni se cobra
   // otra vez: el equipo de dinero decide (offsession_unapplied, una vez) y quien tocó lo lee. La renta no se cambia sola: no sabemos si se entregó.
@@ -750,12 +754,14 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     const espera = x.st === "out" && x.dias === d.dias;
     let aplicado = false;
     const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" }); // Seguridad · S-65 · la llave tiene RLS
       const u = await c.query(`update rentals set days = days + 1, due_on = due_on + 1, rent_cents = rent_cents + price_cents, late_noticed_on = null, updated_at = now() where id = $1::bigint and status = 'out' and days = $2`, [x.rid, d.dias]);
       aplicado = !!u.rowCount;
       await pagoRenta(c, a, h.pi, h.marca, h.l4);
       if (!aplicado) { await ev(c, x.op, "payment_captured", "system", null, { es: `Un día más de ${money(a.monto)} cobrado cuando la renta ya había cambiado: lo revisa To'Latino`, en: `Extra day of ${money(a.monto)} charged after the rental changed: To'Latino reviews it` }); return; }
       await c.query(`update operations set subtotal_cents = subtotal_cents + $2, total_cents = total_cents + $2, details = jsonb_set(jsonb_set(details, '{dias}', to_jsonb($3::int)), '{devolver}', to_jsonb($4::text)), updated_at = now() where id = $1::bigint`, [x.op, a.monto, d.dias! + 1, addD(x.due, 1)]);
       await ev(c, x.op, "payment_captured", "user", d.actor ?? null, { es: `Un día más: ${money(a.monto)}`, en: `One more day: ${money(a.monto)}` });
+      await cerrarLlave(c, d.actor ?? null, d.toque ?? "", "renta_dia", x.numero, { numero: x.numero }); // Seguridad · S-65
     };
     // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» lo toca el cliente en la app: si el banco pide autenticar el cobro,
     // la verificación queda a su nombre (con la operación y la base «-cobro», como la renta al recoger) y la hoja se abre ahí mismo (esperaDia: la pantalla
@@ -1026,9 +1032,15 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // 9t4 · La intención antes de la pasarela (lib/cobro-fuera.ts): el día que se agrega (dia-N) se cobra una sola vez, y el mismo toque otra vez (o con
     // Stripe sin contestar) termina ESA intención con su llave, no otra.
     // La clave del toque va con la intención (la base no deja dos con la misma: offsession_charges_toque). Dos a la vez con la misma: la segunda lee la primera.
-    const a = await CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
-      idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } })
+    // Seguridad · S-65 · La llave se mira en la transacción que anota el cobro, con el candado de los cobros de esta renta tomado primero (el orden del cierre).
+    const a = await tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+      const cb = await llaveCambiada(c, userId, String(clave), "renta_dia", numero); if (cb) return { cambio: cb };
+      return CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
+      idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } }, c); })
       .catch(async (e) => { const b = (e as { code?: string })?.code === "23505" ? await toque() : null; if (!b) throw e; return (await CF.intencion(b.id))!; });
+    if ("cambio" in a) return no(a.cambio.es, a.cambio.en);
     if (a.para !== `dia-${x.dias}`) { await terminarCobroRenta(a); return caminoOtro(x.rid); }
     return terminarCobroRenta(a);
   }

@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { db, tx } from "./db";
@@ -38,7 +39,7 @@ export type Dur = "week" | "month" | "until_event";
 export type ResPat = { ok: true; id?: string; estado?: "activo" | "reservado"; msg?: Bi; devuelto?: number; devolucion?: "en_camino" | "fallida"; aDevolver?: number } | { ok: false; msg: Bi; sinPuestos?: boolean; verificar?: Verificar };
 const no = (es: string, en: string): ResPat => ({ ok: false, msg: { es, en } });
 import { usd as __usd_money } from "./dinero-comun";
-import { qAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
 export const money = __usd_money;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -663,6 +664,11 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
   try {
     const r = await tx(async (c): Promise<ResPat & { aviso?: { hasta: string } }> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`pat:${n.city_id}:${n.category_id}`]);
+      // Seguridad · S-65
+      const hecha = (await c.query<{ id: string }>(`select ref_id::text as id from sponsorship_payments where idem_key = $1`, [idem])).rows[0];
+      if (hecha) return { ok: true, id: hecha.id };
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: quien }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, quien, x.clave, "patrocinio", negocio); if (cb) return no(cb.es, cb.en); }
       const cruza = (await c.query(`select 1 from sponsorships where business_id = $1 and category_id = $2 and city_id = $3 and status in ('reservado', 'activo') and starts_at < $5::timestamptz and ends_at > $4::timestamptz`,
         [negocio, n.category_id, n.city_id, f.a, f.b])).rowCount;
       if (cruza) return no("Ya tienes un patrocinio en esas fechas.", "You already have a sponsorship on those dates.");
@@ -687,6 +693,7 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
       const cobrado = await capturarCobro(p, centavos);
       await anotarPago(c, { ...cobro, centavos: cobrado, ref: id, pi: p.pi, marca: p.marca, l4: p.l4 });
       otroMonto = { id, cobrado };
+      await cerrarLlave(c, quien, x.clave, "patrocinio", negocio, {}); // Seguridad · S-65
       await c.query(`update sponsorship_waits set status = 'compro' where kind = 'negocio' and business_id = $1 and status = 'espera'`, [negocio]);
       await auditarNegocio(c, quien, negocio, n.city_id, renovarDe ? "patrocinio.renovar" : "patrocinio.comprar",
         { patrocinio: id, duracion: x.dur, desde: f.a, hasta: f.b, monto: money(centavos), renovar_solo: !!x.renovar, estado: empiezaHoy ? "activo" : "reservado" });
