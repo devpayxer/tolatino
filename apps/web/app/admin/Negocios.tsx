@@ -16,16 +16,18 @@ import { filasDup } from "./DupFila";
 import { tec } from "@/lib/tec";
 import { useAhora } from "@/lib/ahora";
 import { cxEnRojo } from "@/lib/cancelaciones-umbral";
+import type { PasoPrecio, SaltoPrecio } from "@/lib/admin-precios";
+import { usd } from "@/lib/dinero-comun";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon", ComponentType<any>>;
+const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon" | "Button", ComponentType<any>>;
 type Fila = { id: string; name: string; cat: string; cat_en: string; cat_id: string; subs: string | null; subs_en: string | null; plan: string; trial: boolean; verified: boolean; rating: number | null; reviews: number; perfil: number; estado: string; cover: string | null };
 type EF = (es: string, en: string) => string;
 const EST = (E2: EF): Record<string, [string, string]> => ({ activo: [E2("ACTIVO", "ACTIVE"), "neutral"], temp: [E2("CERRADO TEMPORAL", "TEMPORARILY CLOSED"), "action"], oculto: [E2("OCULTO", "HIDDEN"), "danger"], susp: [E2("SUSPENDIDO", "SUSPENDED"), "danger"], cerrado: [E2("CERRADO", "CLOSED"), "danger"] });
 const estadoDe = (r: Fila, E2: EF) => (r.estado === "activo" && r.verified ? [E2("VERIFICADO", "VERIFIED"), "signal"] : EST(E2)[r.estado] ?? EST(E2).activo!);
 
-export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPagina, puedeExportar = false, vista = "lista", cuentas = { dup: 0, rec: 0 }, dup = null, rec = null, cx = null, puedeEditar = false }: {
+export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPagina, puedeExportar = false, vista = "lista", cuentas = { dup: 0, rec: 0 }, dup = null, rec = null, cx = null, px = null, hx = null, item = null, puedeEditar = false }: {
   filas: Fila[]; siguiente: string | null; puedeExportar?: boolean; total: number; porCat: Record<string, number>; cab: { n: number; pro: number; ver: number }; f: FiltrosNeg;
-  cats: { id: string; s: string }[]; porPagina: number; vista?: string; cuentas?: { dup: number; rec: number; cx?: number }; puedeEditar?: boolean; cx?: { filas: CxNegFila[]; siguiente: string | null } | null;
+  cats: { id: string; s: string }[]; porPagina: number; vista?: string; cuentas?: { dup: number; rec: number; cx?: number; px?: number }; px?: { filas: SaltoPrecio[]; siguiente: string | null } | null; hx?: { salto: SaltoPrecio; pasos: PasoPrecio[] } | null; item?: string | null; puedeEditar?: boolean; cx?: { filas: CxNegFila[]; siguiente: string | null } | null;
   dup?: { filas: ParDup[]; siguiente: string | null } | null; rec?: { reclamos: ReclamoFila[]; sinDueno: SinDueno[]; sinDuenoTotal: number; siguiente: string | null } | null;
 }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), { E2 } = useE2();
@@ -41,7 +43,7 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
   const bloques: (Bloque | null)[] = [
     { type: "head", eye: E2("TODOS LOS NEGOCIOS", "ALL BUSINESSES"), t: E2("Negocios", "Businesses"), s: E2(`${cab.n} en tus ciudades · ${cab.pro} Pro · ${cab.n - cab.pro} Free · ${cab.ver} verificados`, `${cab.n} in your cities · ${cab.pro} Pro · ${cab.n - cab.pro} Free · ${cab.ver} verified`), h1: desk ? 26 : 22 },
     // 9n-8 · Las vistas del prototipo (secNeg): Lista · Posibles duplicados · Reclamos (el número es lo que falta por revisar o decidir).
-    { type: "tabs", items: ([["lista", E2("Lista", "List"), 0], ["dup", E2("Posibles duplicados", "Possible duplicates"), cuentas.dup], ["rec", E2("Reclamos", "Claims"), cuentas.rec], ["cx", E2("Cancelaciones", "Cancellations"), cuentas.cx ?? 0]] as const).map(([k, l, n]) => ({ l, n: n ? String(n) : undefined, on: vista === k,
+    { type: "tabs", items: ([["lista", E2("Lista", "List"), 0], ["dup", E2("Posibles duplicados", "Possible duplicates"), cuentas.dup], ["rec", E2("Reclamos", "Claims"), cuentas.rec], ["cx", E2("Cancelaciones", "Cancellations"), cuentas.cx ?? 0], ["px", E2("Precios", "Prices"), cuentas.px ?? 0]] as const).map(([k, l, n]) => ({ l, n: n ? String(n) : undefined, on: vista === k,
       onClick: () => router.push(k === "lista" ? path : `${path}?vista=${k}`) })) },
   ];
   const despues: (Bloque | null)[] = [
@@ -67,6 +69,7 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
       const r = await exportarNegocios(Object.fromEntries(sp.entries()), m);
       if (r.ok && r.csv) { const url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv;charset=utf-8" })), el = document.createElement("a"); el.href = url; el.download = r.nombre ?? "negocios.csv"; document.body.appendChild(el); el.click(); el.remove(); URL.revokeObjectURL(url); }
       return r; } });
+  const deServicio = (x: SaltoPrecio) => `/n/${x.biz}${x.mod === "menu" ? `?plato=${x.item}` : x.mod === "shop" ? `?tab=shop&producto=${x.item}` : ""}`;
   const abrir = (id: string) => router.push(`/admin/negocios/${id}`);
   const hace = (iso: string) => { const d = Math.floor((ahora - new Date(iso).getTime()) / 86_400_000); return d < 1 ? E2("hoy", "today") : d === 1 ? E2("hace 1 día", "1 day ago") : E2(`hace ${d} días`, `${d} days ago`); };
   const otraPag = (sig: string | null) => (sp.get("cur") || sig ? <A.Pager label="" hasPrev={!!sp.get("cur")} hasNext={!!sig} onPrev={() => router.push(`${path}?vista=${vista}`)} onNext={() => router.push(`${path}?vista=${vista}&cur=${encodeURIComponent(sig ?? "")}`)} /> : null);
@@ -100,6 +103,26 @@ export function Negocios({ filas, siguiente, total, porCat, cab, f, cats, porPag
           onClick: () => router.push(`/admin/negocios/${x.id}?tab=oper`) }; })} />
         : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Sin cancelaciones", "No cancellations"), s: E2("Ningún negocio de tus ciudades canceló pedidos aceptados en 30 días.", "No business in your cities cancelled accepted orders in 30 days.") }]} />}
       {otraPag(cx.siguiente)}
+    </>
+  ) : vista === "px" && item ? (
+    <>
+      <PanelBloques bloques={!hx ? [{ type: "empty", icon: "search", t: E2("Sin historial de precio", "No price history"), s: E2("Ese servicio no cambió de precio o no es de tus ciudades.", "That service did not change price or is not in your cities.") }]
+        : [{ type: "head", eye: hx.salto.negocio, t: E2(hx.salto.name.es, hx.salto.name.en || hx.salto.name.es), s: E2(`Hoy cuesta ${usd(hx.salto.hoy)}`, `Today it costs ${usd(hx.salto.hoy)}`), h1: 20 },
+          { type: "group", k: E2("HISTORIAL DEL PRECIO", "PRICE HISTORY") },
+          { type: "rows", items: hx.pasos.map((x) => ({ key: x.id, icon: "dollar", t: `${usd(x.antes)} → ${usd(x.ahora)}`, s: hace(x.at), tag: x.salto ? E2("DIEZ VECES O MÁS", "TEN TIMES OR MORE") : undefined, tone: x.salto ? "danger" as const : undefined })) }]} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {hx?.salto.vivo && <A.Button size="md" variant="secondary" onClick={() => window.open(deServicio(hx.salto), "_blank")}>{E2("Ver el servicio", "See the service")}</A.Button>}
+        {hx && <A.Button size="md" variant="secondary" onClick={() => abrir(hx.salto.biz)}>{E2("Abrir el negocio", "Open the business")}</A.Button>}
+        <A.Button size="md" variant="secondary" onClick={() => router.push(`${path}?vista=px`)}>{E2("Volver a la lista", "Back to the list")}</A.Button>
+      </div>
+    </>
+  ) : vista === "px" && px ? (
+    <>
+      <PanelBloques bloques={[{ type: "note", tone: "info", icon: "info", t: E2(`Servicios, platos y artículos cuyo precio cambió diez veces o más de una vez, el más reciente primero, desde el 24 de diciembre de 2026. Suele ser un punto corrido (${usd(1275)} por ${usd(12750)}). Aquí solo se mira: el precio lo cambia el negocio. El número de la pestaña cuenta los últimos 7 días.`, `Services, dishes and items whose price changed ten times or more at once, latest first, since December 24, 2026. It is usually a misplaced decimal (${usd(1275)} for ${usd(12750)}). View only: the business changes the price. The number on the tab counts the last 7 days.`) }]} />
+      {px.filas.length ? <A.AdminList rows={px.filas.map((x) => ({ icon: "dollar", title: `${E2(x.name.es, x.name.en || x.name.es)} · ${usd(x.antes)} → ${usd(x.ahora)}`, sub: `${x.negocio} · ${hace(x.at)}${x.hoy !== x.ahora ? ` · ${E2("ahora", "now")} ${usd(x.hoy)}` : ""}`,
+        tag: x.hoy === x.ahora ? (x.vivo ? E2("SIGUE ASÍ", "STILL SO") : E2("NO SE VENDE", "NOT ON SALE")) : E2("YA CAMBIÓ", "CHANGED SINCE"), tone: x.hoy === x.ahora && x.vivo ? "danger" : "action", chevron: true, onClick: () => router.push(`${path}?vista=px&item=${x.item}`) }))} />
+        : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Sin cambios grandes de precio", "No big price changes"), s: E2("Cuando un precio cambie diez veces o más, sale aquí.", "When a price changes ten times or more, it shows here.") }]} />}
+      {otraPag(px.siguiente)}
     </>
   ) : null;
   if (conf) return (

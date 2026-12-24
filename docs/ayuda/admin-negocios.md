@@ -167,6 +167,14 @@ calcula la base (no se guarda ni se edita). Dónde se ve:
   Transacciones.
 Cada cancelación queda también en la auditoría (`pedido.cancelar_aceptado`) y en el historial del pedido.
 
+## Precios que cambiaron diez veces o más (24 dic)
+**Negocios › Precios** enseña los servicios, platos y artículos de tus ciudades cuyo precio cambió **diez veces o más de una sola vez**, arriba o abajo, el más
+reciente primero, con el antes y el después. Suele ser un punto corrido ($12.75 por $127.50). **SIGUE ASÍ**: hoy tiene ese precio y se vende. **YA CAMBIÓ**: después
+lo cambiaron otra vez. **NO SE VENDE**: ese precio sigue, pero el artículo o el negocio no está visible. El número de la pestaña son los de los últimos 7 días.
+Tocar uno abre el **historial de su precio** (los últimos 50 cambios, también los chicos), con **Ver el servicio** y **Abrir el negocio**. Aquí solo se mira: el
+precio lo cambia el negocio. Se anota desde el 24 de diciembre de 2026; lo anterior no está. Un descuento en porcentaje no cuenta, ni pasar de $0 a un precio.
+Al negocio, cuando escribe un cambio así, la app le pregunta antes de guardar: «Este precio cambia diez veces o más. ¿Es correcto?», con **Sí, guardar** o **Corregir**.
+
 ## Tu propio negocio (30 nov)
 Si eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya, su 360° sale con el candado arriba, en cada pestaña: «Este negocio es tuyo (…): desde aquí no cambias nada de él. Lo hace otra
 persona del equipo; lo tuyo, en tu panel.» No sale ninguna acción y el servidor rechaza cada una con ese mensaje: ni su estado (ocultar, suspender,
@@ -377,6 +385,14 @@ calculates the rate (it is never stored or edited). Where you see it:
   reason (or the «other» text), what state it was in, whether it had DoorDash or its own driver, who did it and when; each opens Transactions. Only
   those who see Transactions see it.
 Each cancellation also goes into the audit trail (`pedido.cancelar_aceptado`) and the order's history.
+
+### Prices that changed ten times or more (Dec 24)
+**Businesses › Prices** shows the services, dishes and items in your cities whose price changed **ten times or more at once**, up or down, latest first, with the
+before and after. It is usually a misplaced decimal ($12.75 for $127.50). **STILL SO**: it has that price today and it is on sale. **CHANGED SINCE**: the price was
+changed again later. **NOT ON SALE**: the price is still that one, but the item or the business is not visible. The number on the tab counts the last 7 days. Tapping
+one opens its **price history** (the last 50 changes, small ones too), with **See the service** and **Open the business**. View only: the business changes the price.
+It is recorded since December 24, 2026; nothing earlier is there. A percentage discount does not count, nor going from $0 to a price.
+When a business types such a change, the app asks before saving: «This price changes ten times or more. Is it right?», with **Yes, save** or **Fix it**.
 
 ### Your own business (Nov 30)
 If you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is, its 360° shows the lock at the top, on every tab: «This business is yours (…): you can't change anything on it from here.
