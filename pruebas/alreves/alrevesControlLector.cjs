@@ -54,7 +54,7 @@ const casos = [
   [L + 'permisos-negocio.ts', 'from subcategorias_piden_permiso p join businesses b', 'from subcategory_controls p join businesses b', 'el panel decide con el control en crudo', 'lee el control de una subcategoría en crudo'],
   // 24 dic · Quien declara que cocina en su casa (0859).
   [VP, " end and ${i}.business_id <> all ((select cocinas_de_casa())::text[])", " end", 'lo que declara no cuenta en ningún lector', 'leídas una vez por consulta'],
-  [M8, "where p_business = any (cocinas_de_casa())", "where false", 'la regla no mira lo que declara', 'vende sin el permiso de comida casera'],
+  [M8, "where b.id = p_business and b.category_id = 'NEG-FOOD' and b.works_from_home", "where false", 'la regla no mira lo que declara', 'vende sin el permiso de comida casera'],
   [M8, "and b.works_from_home)", "and false)", 'la lista de cocinas vacía', 'vende sin el permiso de comida casera'],
   [M8, "and now() < k.plazo)", ")", 'lo de antes sigue para siempre', 'vende sin el permiso de comida casera'],
   // C-0a (0570) · La subcategoría que revisa un abogado.

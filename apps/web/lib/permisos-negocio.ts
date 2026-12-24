@@ -69,6 +69,8 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
       where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows : [];
   // 24 dic · Declaró que cocina en su casa: el permiso de comida casera es para todo lo que vende, también antes de poner su primer plato.
   if (b.casa && !S.some((x) => x.clase === "licencia_alimentos_casa" && x.tpl === null)) S.push({ clase: "licencia_alimentos_casa", name: { es: "Lo que cocinas en tu casa", en: "What you cook at home" }, tpl: null });
+  if (b.casa) S.push(...(await c.query<{ clase: string; name: Bi; tpl: string }>( // y lo que se le sugiere lo dice antes de agregarlo
+    `select 'licencia_alimentos_casa' as clase, t.name, t.id::text as tpl from service_templates t where t.subcategory_id = any ($1::text[]) and t.status = 'on'`, [b.subs])).rows);
   const sinPermiso = [...new Set(I.filter((x) => !x.sale).map((x) => x.id))];
   const clases = [...new Set([...I.map((x) => x.clase), ...S.map((x) => x.clase)])].filter((k) => k && k !== "licor"); // el licor tiene su propio motor y su pantalla (Entrega › Alcohol)
   if (!clases.length) return { st: b.st, permisos: [], sinPermiso, pide: {} };

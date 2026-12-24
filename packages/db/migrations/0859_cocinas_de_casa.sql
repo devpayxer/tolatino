@@ -1,5 +1,7 @@
 -- 24 dic (docs/diseno/plan/comida-en-casa.md; permisos) · El permiso de comida casera lo pide también lo que DECLARA el negocio («Cocino en mi casa», businesses.works_from_home), no solo su
 -- especialidad (subcategory_controls, 0570). Lo decide articulo_permitido, el mismo sitio de siempre: ficha, Buscar, pedido, combos y novedades dicen lo mismo.
+-- La fecha es la de la especialidad: control_at se pone al encender Comida (0570), y en producción eso pasa después de esta regla; nadie pierde lo que ya vendía.
+-- compatible: la app anterior llama a las mismas dos funciones, con la misma firma y la misma respuesta (sí o no); solo dicen que no a más artículos. Vuelta atrás: los cuerpos de la 0570 y la 0592.
 -- Se puede correr dos veces. Guardián controlEnTodoLector; prueba c6-casa-base.
 begin;
 set local lock_timeout = '5s';
@@ -8,7 +10,8 @@ set local statement_timeout = '1min';
 -- Desde cuándo se pide y hasta cuándo sigue lo ya publicado: lo de las especialidades que ya piden este permiso. Con la lista de Comida apagada, o si el equipo se lo quita a todas, no hay fila.
 create or replace function cocina_de_casa_control() returns table (desde timestamptz, plazo timestamptz) language sql stable as $$
   select min(p.control_at), min(coalesce(p.control_grace_until, 'infinity')) from subcategorias_piden_permiso p
-   where p.license_need = 'licencia_alimentos_casa' and p.subcategory_id like 'NEG-FOOD-%' having count(*) > 0
+   join subcategories s on s.id = p.subcategory_id
+   where p.license_need = 'licencia_alimentos_casa' and s.category_id = 'NEG-FOOD' having count(*) > 0
 $$;
 -- Los negocios de Comida que declaran que cocinan en su casa, leídos una vez por consulta (CONTROL_OK). En plpgsql, como las otras listas, para que cada conexión guarde su plan.
 create or replace function cocinas_de_casa() returns text[] language plpgsql stable as $$
@@ -33,8 +36,8 @@ begin
                        and (p.control = 'abogado' or not permiso_vigente(p_business, p.license_need, now(), p_state)))
     -- 24 dic · La cocina: quien declara que cocina en su casa necesita el permiso de comida casera para todo lo que vende, además de lo de arriba. La misma fecha y el mismo plazo que la
     -- especialidad que ya lo pide (la primera que lo pidió y el plazo más corto).
-    and not exists (select 1 from cocina_de_casa_control() k
-                     where p_business = any (cocinas_de_casa())
+    and not exists (select 1 from businesses b cross join lateral cocina_de_casa_control() k
+                     where b.id = p_business and b.category_id = 'NEG-FOOD' and b.works_from_home
                        and not (p_state is null and coalesce(p_created < k.desde, false) and now() < k.plazo)
                        and not permiso_vigente(p_business, 'licencia_alimentos_casa', now(), p_state));
 end $$;

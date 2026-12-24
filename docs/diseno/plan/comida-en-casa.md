@@ -20,7 +20,7 @@
 5. Lo decide la base en un solo sitio (`articulo_permitido`): ficha, Buscar, pedido, combos, novedades y la fuerza del perfil dicen lo mismo.
 6. El dueño lo ve en «Tus licencias» con lo que falta y qué platos no salen. El equipo lo ve en su cola, como las demás.
 7. Un negocio que no es de Comida y trabaja desde casa (un taller, una estilista) no cambia.
-8. Nadie más que la app escribe la declaración, y hoy el panel no la deja cambiar en Comida. Si un día se puede, pasar a «no cocino en casa» lo revisa el equipo: si no, bastaría con desmarcarla.
+8. El dueño no cambia la declaración: si pudiera, bastaría con desmarcarla. La corrige el equipo desde Negocios › su ficha › «Dónde cocina», con motivo y auditoría, cuando se muda a un local o lo dijo mal. Pasar a «local» enseña su dirección: la hoja lo avisa.
 
 ## Piezas
 | Pieza | Archivos |
