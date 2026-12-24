@@ -8,7 +8,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import type { Bi } from "./confianza-comun";
 import { db, tx } from "./db";
-import { centavosDe } from "./dinero-comun";
+import { leerDinero } from "./dinero-comun";
 
 type Q = Pick<PoolClient, "query">;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -116,7 +116,7 @@ export type ApunteIn = { fecha: string; que: string; costo?: string | null; nota
 export type Pagina<T> = { filas: T[]; sigue: string | null };
 export async function anotar(userId: string, casa: string, p: ApunteIn): Promise<Res> {
   if (!esId(userId) || !esId(casa)) return { ok: false, msg: NO };
-  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, costo = String(p?.costo ?? "").trim() ? centavosDe(p.costo) : null, equipo = p?.equipo || null;
+  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, lc = String(p?.costo ?? "").trim() ? leerDinero(p.costo, { min: 0, max: 1_000_000 }) : null, costo = lc ? (lc.ok ? lc.v : NaN) : null, equipo = p?.equipo || null;
   if (que.length < 2) return { ok: false, msg: { es: "Escribe qué se hizo.", en: "Type what was done." } };
   if (!fechaOk(p?.fecha)) return { ok: false, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
   if (Number.isNaN(costo)) return { ok: false, msg: { es: "Revisa cuánto costó.", en: "Check the cost." } };
