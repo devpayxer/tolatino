@@ -7,7 +7,7 @@ let malas = 0;
 const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; console.log('  ✗', m + (x === undefined ? '' : ' · ' + JSON.stringify(x))); };
 (async () => {
   try {
-    const u = {}; for (const k of ['duena', 'meche', 'ana', 'estela', 'solo', 'jefa', 'c1', 'c2']) u[k] = await P.persona(k);
+    const u = {}; for (const k of ['duena', 'luz', 'meche', 'ana', 'estela', 'solo', 'jefa', 'c1', 'c2']) u[k] = await P.persona(k);
     const N = (await P.negocio('NEG-BELL', u.duena, 'Salón Quitar')).id;
     await db.query(`insert into business_hours (business_id, weekday, open, ranges, module) select $1, d, true, '[["00:00","24:00"]]'::jsonb, '' from generate_series(0, 6) d on conflict do nothing`, [N]);
     const m = {}, pon = async (k, L) => { m[k] = await P.equipoCon(N, u[k], L, k[0].toUpperCase() + k.slice(1)); await q1(`update business_members set show_on_page = true, takes_bookings = true, same_as_business_hours = true where id = $1::uuid returning id`, [m[k]]); };
@@ -26,7 +26,19 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     await q1(`insert into change_proposals (operation_id, kind, proposed, side, respond_by) select id, 'time', '{"ymd":"2030-01-01","m":600}'::jsonb, 'business', now() + interval '1 day' from operations where number = $1 returning id`, [a3]);
     await como('duena');
     let r = await E.equipoTiene(N, m.meche); ok(r?.citas === 3 && r.clientes === 2 && r.empezadas === 0 && r.aQuien.some((p) => p.id === m.ana), 'antes de quitar se ve: 3 citas de 2 clientes, y a quién dárselas', r);
-    r = await E.equipoQuitar(N, m.meche); ok(!r.ok && (await act('meche')) === 'active', 'sin elegir qué hacer con sus citas, no se quita', r);
+    // 1b · Quitar sin elegir (unión con Belleza): queda saliendo, con su acceso cortado, hasta que no le quede ninguna
+    await pon('luz', ['ord']); const l1 = await cita(m.luz), l2 = await cita(m.luz, 'confirmed', 'c2', { det: 'work' });
+    const luz = () => q1(`select status as st, leaving is not null as sale, takes_bookings as recibe, cardinality(panel_access) as partes, exists (select 1 from equipo_hoy e where e.member_id = m.id) as hoy from business_members m where id = $1::uuid`, [m.luz]);
+    await como('jefa'); r = await E.equipoQuitar(N, m.luz); ok(!r.ok && !(await luz()).sale, 'quien no tiene lo que Luz tiene tampoco la puede sacar sin elegir', r);
+    await como('duena'); r = await E.equipoQuitar(N, m.luz); let z = await luz();
+    ok(r.ok && r.saliendo && z.st === 'active' && z.sale && !z.recibe && z.partes === 0 && !z.hoy, 'sin elegir: queda saliendo, no recibe citas y ya no es del equipo', [r, z]);
+    ok((await de(l1)).mid === m.luz && (await de(l1)).st === 'confirmed', 'sus citas siguen en pie, para decidirlas una por una');
+    await como('luz'); ok((await P.accion('lib/panel').accesoPanel(N, 'ord')) === null, 'su panel de este negocio ya no abre'); await como('duena');
+    r = await E.equipoPermisos(N, m.luz, ['ord']); ok(!r.ok && (await luz()).partes === 0, 'a quien está saliendo no se le devuelve el acceso', r);
+    r = await E.equipoMostrar(N, m.luz, true); ok(!r.ok, 'ni vuelve a salir en la página', r);
+    const TS = P.accion('lib/equipo-salida').terminarSalidas; await q1(`update operations set status = 'cancelled' where number = $1 returning id`, [l1]); await TS(N);
+    ok((await luz()).st === 'active', 'con un trabajo empezado todavía no sale: no quedaría nadie a quien preguntarle');
+    await q1(`update operations set status_detail = 'done', status = 'completed' where number = $1 returning id`, [l2]); await TS(N); z = await luz(); ok(z.st === 'removed' && !z.sale, 'cerrada la última, sale del equipo', z);
     // 2 · Pasarlas
     r = await E.equipoQuitar(N, m.meche, { que: 'pasar', a: m.ana }); ok(r.ok && r.hecho.pasadas === 3 && (await act('meche')) === 'removed', 'pasárselas a Ana y quitar a Meche', r);
     let x = [await de(a1), await de(a2), await de(a3)]; ok(x.every((z) => z.mid === m.ana), 'las tres son de Ana', x);
@@ -106,9 +118,10 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     // 10c · Una devolución que no sale: queda anotada, la persona no se quita, y al volver el dinero sí
     await pon('ana', ['ord']); await como('duena'); const f1 = await cita(m.ana); await pago(f1, false);
     r = await E.equipoQuitar(N, m.ana, { que: 'cancelar' }); ok(!r.ok && (await act('ana')) === 'active', 'cancelarlas con una devolución que la pasarela rechaza: no se quita y se dice', r);
-    await R.barrerRelevos(); r = await E.equipoQuitar(N, m.ana); ok(!r.ok && /devolución/.test(r.mensaje.es) && (await act('ana')) === 'active', 'con una devolución sin salir, la persona no se quita (tampoco al segundo intento)', r);
+    await R.barrerRelevos(); r = await E.equipoQuitar(N, m.ana, { que: 'cancelar' }); ok(!r.ok && /devolución/.test(r.mensaje.es) && (await act('ana')) === 'active', 'con una devolución sin salir, la persona no se quita (tampoco al segundo intento)', r);
+    r = await E.equipoQuitar(N, m.ana); ok(r.ok && r.saliendo && (await act('ana')) === 'active', 'sin elegir queda saliendo: pierde el acceso y espera a que la devolución salga', r);
     await q1(`update payments set status = 'refunded', refunded_cents = amount_cents where operation_id = (select id from operations where number = $1) returning id`, [f1]);
-    r = await E.equipoQuitar(N, m.ana); ok(r.ok && (await act('ana')) === 'removed', 'al volver el dinero, sí', r);
+    await TS(N); ok((await act('ana')) === 'removed', 'al volver el dinero, sí');
     // 10d · El archivo de sus datos no trae los avisos del negocio que ya no puede ver
     await q1(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id, member_id) select $1::uuid, 'biz_cita', '{"es":"x","en":"x"}', '{"es":"Rosa pidió","en":"Rosa"}', 'business', $2, $3::uuid returning id`, [u.ana, N, m.ana]).catch((e) => ok(false, 'sembrar el aviso', String(e.message)));
     const Q = (await P.accion('lib/datos/exportar').datosDeCuenta(u.ana)).find((z) => z.tabla === 'notifications'), fila = await db.query(Q.sql, Q.args); ok(!fila.rows.some((z) => z.member_id === m.ana), 'su archivo de datos no trae avisos de un negocio donde ya no está');

@@ -72,7 +72,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
 }
 
 /* Quitada con citas por delante: ya no recibe ni entra al panel; sale del equipo al decidir la última. */
-const saliendo = (c: Ctx, n: number) => (n === 1 ? c.E2("Saliendo: falta 1 cita", "Leaving: 1 booking to go") : c.E2(`Saliendo: faltan ${n} citas`, `Leaving: ${n} bookings to go`));
+const saliendo = (c: Ctx, n: number) => (!n ? c.E2("Saliendo: falta que salga una devolución", "Leaving: a refund still has to go through") : n === 1 ? c.E2("Saliendo: falta 1 cita", "Leaving: 1 booking to go") : c.E2(`Saliendo: faltan ${n} citas`, `Leaving: ${n} bookings to go`));
 const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.", "Invite saved. The text may not reach them now (because of the hour, because that number asked not to get them, or because texts are not going out): let the person know yourself."));
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {

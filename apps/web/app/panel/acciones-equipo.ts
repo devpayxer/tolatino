@@ -253,7 +253,7 @@ async function retirar(c: PoolClient, a: Acceso, mid: string, motivo: "owner" | 
 }
 /* Quitar. Si tiene citas, o se elige ya qué hacer con ellas (E-4: pasarlas, dejarlas por asignar o cancelarlas) y sale en el momento, o se quita sin elegir y sale en dos tiempos (belleza-cierre.md,
    regla 5): al tocar deja de recibir citas y pierde su acceso; la baja completa llega cuando no le queda ninguna por decidir (lib/equipo-salida.ts). Lo segundo no pide «Hoy y pedidos»: decide quien lo lleva. */
-export async function equipoQuitar(id: string, mid: string, x?: ElegirSalida): Promise<ConDentro & { hecho?: Hecho }> {
+export async function equipoQuitar(id: string, mid: string, x?: ElegirSalida): Promise<ConDentro & { hecho?: Hecho; saliendo?: boolean }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
@@ -268,7 +268,7 @@ export async function equipoQuitar(id: string, mid: string, x?: ElegirSalida): P
       });
     } catch (e) { if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; throw e; }
     await terminarSalidas(a.negocio.id);
-    return g.res;
+    return { ...g.res, saliendo: (await persona(a, m.id))?.status === "active" }; // todavía le queda algo: una cita, o una devolución que no sale
   }
   const t = await queTiene(a.negocio.id, m.id);
   let hecho: Hecho = { pasadas: 0, sueltas: 0, canceladas: 0 };

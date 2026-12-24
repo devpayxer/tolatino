@@ -56,7 +56,7 @@ export function salidaBloques(c: Ctx, m: P): Bloque[] {
   const listo = !n || (u.que && (u.que !== "pasar" || u.a)), x = u.que && u.que !== "una" ? { que: u.que, a: u.a } : undefined;
   out.push({ type: "acts", items: [
     { l: quitar ? E2("Sí, quitar del equipo", "Yes, remove from team") : E2("Hacerlo", "Do it"), v: quitar ? "danger" : "primary", icon: quitar ? "trash" : "check", off: c.pending || !listo,
-      onClick: () => void (quitar ? c.guardaHorario(() => equipoQuitar(d.id, m.id, x), (r: { hecho?: Hecho }) => (n && !x ? E2(`${fn} deja de recibir citas. Sale del equipo cuando decidas las suyas.`, `${fn} stops taking bookings and leaves the team once you sort theirs out.`) : hechoL(c, fn, r.hecho, true)), () => { cerrar(); c.closeDet(); })
+      onClick: () => void (quitar ? c.guardaHorario(() => equipoQuitar(d.id, m.id, x), (r: { hecho?: Hecho; saliendo?: boolean }) => (r.saliendo && !n ? E2(`${fn} ya no tiene acceso. Sale del equipo cuando salga una devolución que falta.`, `${fn} no longer has access. They leave the team once a pending refund goes through.`) : r.saliendo ? E2(`${fn} deja de recibir citas. Sale del equipo cuando decidas las suyas.`, `${fn} stops taking bookings and leaves the team once you sort theirs out.`) : hechoL(c, fn, r.hecho, true)), () => { cerrar(); c.closeDet(); })
         : c.run(() => equipoSoltar(d.id, m.id, x!), (r: { hecho?: Hecho }) => hechoL(c, fn, r.hecho, false), cerrar)) },
     { l: "No", v: "secondary", icon: null, onClick: cerrar }] });
   return out;
