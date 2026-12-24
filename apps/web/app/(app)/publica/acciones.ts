@@ -235,7 +235,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
                                address, address_ref, works_from_home, service_radius_mi, phone, filter_values, amenities, modules_on, category_attrs)
        values ($1, $2, $3, $4, $5, 'active', 'self', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb)`,
       [slug, loc.ciudad, d.cat, subIds, d.name, me.id, operacion, op === "rento" && d.join ? d.join : null,
-        op === "casa" ? null : d.addr.trim() || null, op === "rento" && d.joinName && !d.join ? `Dentro de ${d.joinName}` : d.ref?.trim() || null,
+        op === "casa" ? null : d.addr.trim() || null, op === "rento" && d.joinName && !d.join ? `Dentro de ${d.joinName}` : conBase ? null : d.ref?.trim() || null,
         // E-1 (cambio 1) · Un taller que va a domicilio no tiene local: su punto base es su casa. Se guarda como «desde casa» (works_from_home).
         // H-3 · Lo mismo el oficio de Hogar que va a la casa del cliente: su calle no se guarda (la cita confirmada se la daría al cliente).
         // Sin dirección, su punto público sale redondeado a la celda de ~500 m (0491) en la ficha, el mapa y las millas, también si después lo cambia en el panel.

@@ -13,7 +13,7 @@ insert into license_kinds (key, category_id, title, can, cannot, issuer, registr
   ('pa_hic', 'NEG-HOGAR', '{"es":"Contratista de remodelación registrado en PA","en":"PA registered home improvement contractor"}',
    '{"es":"Hacer mejoras en casas con contrato, registrado ante el estado","en":"Do home improvement work under contract, registered with the state"}',
    '{"es":"Es un registro: no es una licencia de oficio ni prueba la calidad del trabajo","en":"It is a registration: it is not a trade license and does not certify the quality of the work"}',
-   '{"es":"Oficina del Fiscal General de Pennsylvania","en":"Pennsylvania Office of Attorney General"}', 'hic.attorneygeneral.gov', 'https://hic.attorneygeneral.gov/', 'Registro #', 1)
+   '{"es":"Oficina del Fiscal General del estado","en":"State Office of Attorney General"}', 'hic.attorneygeneral.gov', 'https://hic.attorneygeneral.gov/', 'Registro #', 1)
 on conflict (key) do nothing;
 insert into license_rules (license_class, scope, kind) values ('registro_contratista', 'PA', 'pa_hic') on conflict do nothing;
 

@@ -48,6 +48,7 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
       await visible(p, SEG).first().click(); ok(await contiene(p, 'Llamar al 911') && await p.locator('a[href="tel:911"]').count() > 0, `${d}: primero, el 911`); await foto(p, 'cita-hoja');
       await p.getByRole('button', { name: 'Avisar a To’Latino' }).click();
       ok(await espera(() => sql(`select count(*) from safety_reports r join operations o on o.id = r.operation_id where o.number = '${viva}' and r.side = 'client'`) === '1'), `${d}: un toque abre el caso, sin escribir`); await foto(p, 'cita-avisado');
+      ok(sql(`select (s.operation_id = o.id and s.city_id = o.city_id)::text from support_cases s join safety_reports r on r.support_case_id = s.id join operations o on o.id = r.operation_id where o.number = '${viva}'`) === 'true', `${d}: el caso lleva la visita y es de su ciudad`);
       ok(sql(`select count(*) from support_cases s join safety_reports r on r.support_case_id = s.id join operations o on o.id = r.operation_id where o.number = '${viva}' and s.business_id is null`) === '1', `${d}: el caso no lleva el negocio`);
       // ── El panel: quien atiende también lo tiene, y no se entera del otro ──
       const c2 = await nav.newContext({ ...o, locale: 'es-US' }), q = await c2.newPage(); await entrar(q, DUENO);
@@ -67,6 +68,14 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
       const c4 = await nav.newContext({ ...o, locale: 'es-US' }), l = await c4.newPage(); sql(`update business_declarations set status = 'on' where business_id = '${NEG}'`); await entrar(l, '5705550693');
       await l.goto(`${B}/admin/negocios/${NEG}?tab=confianza`); ok(await contiene(l, 'LO QUE DECLARA') && await l.getByRole('button', { name: 'Retirar', exact: true }).count() === 0, `${d}: Solo lectura lo ve y no lo puede retirar`);
       ok(!errores.length, `${d}: sin errores en la página ${errores.join(' | ').slice(0, 200)}`);
+      // ── Quien es del equipo y ES la otra parte no ve el aviso: ni en Soporte, ni por su número, ni en Colas ──
+      const cola = sql(`select q.id from queue_items q join support_cases s on q.subject_id = s.id::text where q.queue = 'ticket' and s.number = '${caso}'`);
+      const ve = async (pg) => { const r = []; await pg.goto(`${B}/admin/soporte?q=${caso}`); await pg.waitForTimeout(900); r.push((await texto(pg)).includes('«No me siento seguro» en la visita')); for (const u of [`soporte?caso=${caso}`, `colas?caso=${cola}`]) { await pg.goto(`${B}/admin/${u}`); await pg.waitForTimeout(900); r.push((await pg.content()).includes('en la visita ' + viva) || (await texto(pg)).includes(caso)); } return r; };
+      ok((await ve(a)).join() === 'true,true,true', `${d}: el equipo sí ve el aviso en Soporte, por su número y en Colas`);
+      const du = sql(`select id from users where phone = '+1${DUENO}'`), dm = sql(`select id from business_members where business_id = '${NEG}' and kind = 'owner'`);
+      const parte = (quien) => sql(`update business_members set user_id = (select id from users where phone = '+1${quien}') where id = '${dm}'`);
+      try { parte('5705550199'); const v = await ve(a); ok(v.join() === 'false,false,false', `${d}: si esa persona del equipo es del negocio de la visita, no lo ve en ninguno de los tres (${v})`); }
+      finally { sql(`update business_members set user_id = '${du}' where id = '${dm}'`); }
       for (const c of [c1, c2, c3, c4]) await c.close();
     }
     console.log(`HOGAR-CONFIANZA-ENGANCHES: TODO VERDE (${n})`);

@@ -63,7 +63,7 @@ export async function listaSoporte(s: Staff, f: { tab: TabSop; q?: string; alta?
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
        from support_cases c join users u on u.id = c.user_id left join users a on a.id = c.assigned_staff_id left join businesses b on b.id = c.business_id ${PARTES_SOP}
        left join queue_items q on q.queue = 'ticket' and q.subject_kind = 'support_case' and q.subject_id = c.id::text and q.status = 'open'
-      where ${CIUDAD("$1")}
+      where ${CIUDAD("$1")} and not caso_reservado(c.id, $2::uuid)
         and case $3 when 'res' then c.status in ('resolved', 'merged') when 'mine' then c.status not in ('resolved', 'merged') and c.assigned_staff_id = $2
                     when 'esc' then c.status not in ('resolved', 'merged') and c.escalated_to is not null else c.status not in ('resolved', 'merged') end
         and ($4::boolean is not true or c.priority = 'alta') and ($5::boolean is not true or (soporte_toca_equipo(c.status) and c.sla_due_at < now()))
@@ -139,7 +139,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
        left join operations o on o.id = c.operation_id left join businesses ob on ob.id = o.business_id
        left join help_requests h on h.id = c.help_request_id left join operations ho on ho.id = h.operation_id
        left join businesses b on b.id = c.business_id
-      where c.number = $1 and ${CIUDAD("$2")}`, [numero, s.cities, s.id])).rows[0];
+      where c.number = $1 and ${CIUDAD("$2")} and not caso_reservado(c.id, $3::uuid)`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
   const [M, P, R, H, mac, U, tope, hs] = await Promise.all([
     qAcceso<MsjEquipo>({ equipo: s.id }, 
@@ -193,8 +193,8 @@ export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }
   return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string; titulo: string }>({ equipo: s.id }, 
     `select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at,
             coalesce((select left(m.body, 80) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo
-       from support_cases c where ${CIUDAD("$1")} and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
-      order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null])).rows;
+       from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
+      order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows;
 }
 
 /* ── Acciones (todas: permiso → caso de su ciudad → cambio → auditoría, en una transacción) ── */

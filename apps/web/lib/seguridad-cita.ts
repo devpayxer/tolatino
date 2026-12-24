@@ -39,7 +39,7 @@ export async function reportarSeguridad(yo: string, numero: string): Promise<{ o
   if (!o?.abierta) return { ok: false, mensaje: { es: "Esta visita ya terminó. Si pasó algo, escríbenos por Ayuda y Soporte.", en: "This visit is over. If something happened, write to us in Help and Support." } };
   const quien = o.lado === "client" ? "quien pidió la visita" : "quien atiende la visita";
   const r = await abrirCaso({ userId: yo, negocio: null }, { tema: "seguridad", clave: llave(o.id, yo),
-    texto: `«No me siento seguro» en la visita ${numero}. Lo tocó ${quien}. Llamar a esta persona cuanto antes; no avisar a la otra parte.` }, { prioridad: "alta", enVisita: true });
+    texto: `«No me siento seguro» en la visita ${numero}. Lo tocó ${quien}. Llamar a esta persona cuanto antes; no avisar a la otra parte.` }, { prioridad: "alta", enVisita: { id: o.id, ciudad: o.ciudad } });
   if (!r.ok || !r.numero) return { ok: false, mensaje: { es: "No se pudo enviar. Si estás en peligro, llama al 911.", en: "It could not be sent. If you are in danger, call 911." } };
   await txAcceso({ usuario: yo }, (c) => c.query(
     `insert into safety_reports (operation_id, user_id, city_id, side, support_case_id) select $1::bigint, $2::uuid, $3, $4, s.id from support_cases s where s.number = $5 and s.user_id = $2::uuid on conflict (operation_id, user_id) do nothing`,

@@ -30,6 +30,9 @@ const casos = [
   [S, SG, 'await abrirCaso({ userId: yo, negocio: null }', 'await abrirCaso({ userId: yo, negocio: o.id }'], // el caso con el negocio
   [S, SG, "m.status = 'active' and (m.id = o.member_id or m.kind = 'owner')", "m.status = 'active'"], // cualquiera del equipo
   [S, D + 'acciones-seguridad.ts', '(await mismoOrigen()) ? await yo() : null', 'await yo()'], // otro origen
+  [S, SG, 'enVisita: { id: o.id, ciudad: o.ciudad }', 'enVisita: null'], // sin la visita: no se sabe quién es la otra parte
+  [S, 'apps/web/lib/soporte-equipo.ts', ' and not caso_reservado(c.id, $3::uuid)', ''], // la ficha del caso, por su número
+  [S, 'apps/web/lib/admin-colas.ts', 'q.id = $1 and ${NO_RESERVADO("$2")}', 'q.id = $1 and $2::uuid is not null'], // la ficha en Colas
   [S, D + 'NoMeSientoSeguro.tsx', 'href="tel:911"', 'href="/ayuda"'], // sin el 911
   [V, CF, 'const NUMERO = ', '// el número\nconst NUMERO = ', false], // control: un comentario
 ];

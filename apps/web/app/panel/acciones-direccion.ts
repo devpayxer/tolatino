@@ -2,7 +2,7 @@
 /* 9m · Panel › Tu página › Dirección y mapa (decisión AC): la dirección del negocio con las sugerencias de nuestra base y el pin ajustable en la puerta.
    El servidor decide el punto (la casa, el tramo o la calle de ese código postal; el pin solo cerca de eso, lib/direcciones.ts puntoFinal), guarda la
    dirección y el punto, y lo anota en la auditoría. Lo que el Super Admin corrigió (geo_fixed_*) queda en el historial; gana lo más reciente.
-   E (revisión, datos personales) · El taller de Auto que va a domicilio (works_from_home u operation = 'casa') no tiene local: su punto base es su casa.
+   E (revisión, datos personales) · El taller de Auto o el oficio de Hogar que solo va a domicilio (works_from_home u operation = 'casa') no tiene local: su punto base es su casa.
    Aquí, como en el alta, se guarda SOLO el punto (address = null) y queda «desde casa» (works_from_home = true), así la ficha, el mapa, las millas, la cita
    confirmada y el recibo nunca dan su casa (guardián puntoBaseNuncaExacto). */
 import { mismoOrigen } from "@/lib/cuenta";
@@ -33,7 +33,7 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
   const pin = Array.isArray(x?.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
   return tx(async (c) => {
     const b = (await c.query<{ address: string | null; lat: number | null; lng: number | null; city_id: string; casa: boolean }>(
-      `select address, st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id = 'NEG-AUTO' and (works_from_home or operation = 'casa')) as casa
+      `select address, st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa')) as casa
          from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     const u = await puntoFinal(c, calle, zip, pin);

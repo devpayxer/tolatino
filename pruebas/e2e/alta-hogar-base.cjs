@@ -92,6 +92,12 @@ const negocios = (tel) => sql(`select count(*) from businesses b join users u on
     const html = await (await p.request.get(B + `/n/${id}`)).text();
     ok(html.includes('Plomeria Base') && !html.includes('418 N Wyoming') && !html.includes('N Wyoming St') && !html.includes('40.96217'), 'la ficha no da ni la calle ni el punto exacto');
 
+    // Después, en su panel › Dirección y mapa: se mueve el punto y tampoco se guarda la calle.
+    const DIR = idDe('direccionGuardar', 'acciones-direccion');
+    await p.goto(B + `/panel/${id}/pagina/dir`); const rd = await accion(p, DIR, [id, { calle: '418 N Wyoming St', zip: '18201', pin: null }]);
+    ok(rd && rd.ok && sql(`select (address is null and address_ref is null and works_from_home)::text from businesses where id = '${id}'`) === 'true', `desde el panel tampoco se guarda su calle (${JSON.stringify(rd)})`);
+    ok(sql(`select count(*) from audit_entries where target_id = '${id}' and (coalesce(before::text, '') || coalesce(after::text, '')) like '%Wyoming%'`) === '0', 'ni queda en la auditoría');
+
     // ── «Tengo local y también voy»: ahí sí se recibe gente, y la dirección es pública ──
     const c2 = await br.newContext(TEL); await medios(c2); const q = await c2.newPage(), tel2 = telLibre();
     await aE1(q, tel2, 'Plomeria Local ' + tel2.slice(-4));
@@ -106,8 +112,11 @@ const negocios = (tel) => sql(`select count(*) from businesses b join users u on
     ok(rL && rL.ok, `publicado con seguro y garantía (${rL && rL.ok ? rL.negocio.id : JSON.stringify(rL)})`);
     const id2 = sql(`select b.id from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel2}'`); creados.push(id2);
     ok(sql(`select (address = '418 N Wyoming St' and not works_from_home and operation = 'ambos' and geo is not null)::text from businesses where id = '${id2}'`) === 'true', 'con local: dirección pública y sin «desde casa»');
+    await q.goto(B + `/panel/${id2}/pagina/dir`); const rd2 = await accion(q, DIR, [id2, { calle: '418 N Wyoming St', zip: '18201', pin: null }]);
+    ok(rd2 && rd2.ok && sql(`select (address = '418 N Wyoming St, 18201' and not works_from_home)::text from businesses where id = '${id2}'`) === 'true', 'con local, el panel sí guarda su dirección');
     ok(sql(`select string_agg(class || ':' || status || ':' || coalesce(expires_on::text, '-'), ',') from business_declarations where business_id = '${id2}'`) === 'seguro_responsabilidad:on:-', 'su seguro queda declarado, sin fecha');
     ok(sql(`select string_agg(months || ':' || array_to_string(covers, '+') || ':' || coalesce(subcategory_id, 'general'), ',') from work_warranties where business_id = '${id2}' and status = 'on'`) === '12:mano_obra:general', 'su garantía: 12 meses de mano de obra, general');
+    ok(sql(`select string_agg(action, ',' order by action) from audit_entries where target_id = '${id2}' and action like 'confianza.%'`) === 'confianza.declarar,confianza.garantia', 'y las dos cosas quedan en la auditoría');
     ok(sql(`select count(*) from licenses where business_id = '${id2}'`) === '0', 'y ninguna licencia: declarar no verifica');
     await q.goto(B + `/n/${id2}`); await q.locator('[data-screen-label="Resumen · confianza"]').first().waitFor({ timeout: 15000 });
     const tj = (await q.locator('[data-screen-label="Resumen · confianza"]').first().innerText()).replace(/\s+/g, ' ');
