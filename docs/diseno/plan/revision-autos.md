@@ -326,6 +326,11 @@ Ya había seis días marcados. Solo Auto. Código: `app/(app)/publica/Publica.ts
 - **AUT-82 ·** Textos del servicio a domicilio: al terminar una grúa, «lo pagas en el negocio»; en un lavado, «El mecánico va a donde está» y «El taller te da el estimado» (`lib/pago-local.ts:57`, `app/_dir/LugarCarro.tsx:108`, `app/(app)/n/[id]/Oficios.tsx:155`). En pantalla una vez y código.
 - **AUT-87 ·** Una cotización sin respuestas que cierra el equipo dice «Respuestas · 1/1»; por código, también cuenta a quien no contestó cuando la persona elige a otro o cancela. Auto y Hogar. En pantalla, dos veces, y código.
 
+### AUT-89 · La cita del panel sigue con el total de antes después de aprobar un arreglo · menor (de Auto, con AUT-35)
+Visto una vez en pantalla («TOTAL $89» con $212 aprobados) y repetido el 24 dic con las funciones del servidor, en 3 casos: servicio de $45 y arreglo aprobado de $106; la cita sigue
+en $45 mientras se trabaja y solo pasa a $151 al cerrarla. El dinero está bien. «TOTAL» enseña el total guardado (`app/panel/Citas.tsx:267`), que no cuenta lo aprobado (`lib/estimados.ts`).
+Arreglo: mientras se trabaja, sumar lo aprobado o decir «Servicio $45 · Aprobado $106».
+
 ## Ya conocidos que también pasan en Autos
 CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
 
@@ -342,3 +347,8 @@ CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 
 
 ## Cómo se comprobó auxilio, traslado, lavado y flotas
 El ayudante que iba a refutar ese bloque quedó parado y no entregó nada. AUT-74 a 82 se comprobaron de otra forma: un modelo distinto del que los vio leyó el código, sin repetirlos con las funciones del servidor. AUT-75, 76, 78, 79 y 80 se vieron además en otra vuelta de pantalla; AUT-77 y 82, en una sola.
+
+## Arreglos hechos (24 dic)
+Primer bloque de este carril: AUT-8, 12, 14, 24, 25, 31, 32, 44, 65 y 70, y AUT-46 y 47 en el formulario del vehículo. Va como parche sobre la punta del 5b (`89d4cae1b`), porque esta rama
+trae Transporte sin integrar: `git am -3 docs/diseno/plan/entregas/autos-1.patch`. Trae la migración 0881.
+Pendiente de «errores a la vista» de Auto: AUT-7, AUT-29 y el millaje de «Millaje» y de «Anotar» (AUT-46).
