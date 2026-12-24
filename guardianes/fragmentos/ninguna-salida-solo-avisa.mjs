@@ -33,6 +33,11 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   if (!entre("for (const { id, num, enc, aj } of ids) {", "if (!enc) await seDebe(c, { opId: id", "return ids;")) mal(`${L}pedidos.ts`, "el pedido que venció no escribe su deuda en la misma transacción");
   if (!entre('if (paso === "rechazar") await devolver(c, o.id);', 'if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id', "return { ok: true, op: o.id, enc: !!o.enc }")) mal(`${L}pedidos.ts`, "el pedido que rechazó el negocio no escribe su deuda en la misma transacción");
   if (!entre("cancelled_by = 'user', cancel_reason = $2", "await seDebe(c, { opId: o.id", "return { ok: true, op: o.id }")) mal(`${L}pedidos.ts`, "el pedido que canceló el cliente no escribe su deuda en la misma transacción");
+  // MER-0b · El rechazo del mercado: la deuda en la transacción (tras el update a declined), y después del commit saldar, su aviso y dicho, en ese orden.
+  const M = `${L}mercado.ts`, me = sinComent(M), r0 = me.indexOf('{ es: "El mercado no puede hoy"'), r1 = me.indexOf("return { ok: true };", r0), re = r0 < 0 || r1 < 0 ? "" : me.slice(r0, r1);
+  const van = (...P) => { let k = -1; return P.every((x) => (k = re.indexOf(x, k + 1)) >= 0); };
+  if (!van("await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async")) mal(M, "«El mercado no puede» no escribe su deuda dentro de la transacción");
+  if (!van("despues = async", "await saldar(llaveSalida(numero))", 'avisar(numero, "merc_no"', "await dicho(llaveSalida(numero))")) mal(M, "«El mercado no puede» no dice y anota lo que pasó con el dinero");
   const d = sinComent(D);
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
