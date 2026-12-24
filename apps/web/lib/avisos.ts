@@ -71,7 +71,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: s
     // 6j · El título también lleva las variables («Tus boletos para {evento}» salía con la llave escrita): guardián avisoTituloLleno.
     v = porIdioma(v, r.lang !== "en"); // AO · los valores en dos idiomas, en el de quien lo recibe
     const es = r.lang !== "en", title = llenar(es ? r.title.es : r.title.en, v).slice(0, 120), body = llenar(es ? r.body.es : r.body.en, v).slice(0, 480);
-    const apagado = r.pref ? r.prefs?.[r.pref] === false : false, quiet = r.grp !== "crit" && tpl !== "biz_req" && r.silencio && r.prefs?.quiet !== false;
+    const apagado = r.pref ? r.prefs?.[r.pref] === false : false, quiet = r.grp !== "crit" && tpl !== "biz_req" && tpl !== "biz_tarde" && r.silencio && r.prefs?.quiet !== false;
     // 5i · Grupo Comunidad (Mi cuenta › Avisos): apagado = no llega (no tiene SMS); «Un resumen al día» = se guarda para el resumen
     // (no sale en la campana hasta el resumen de la hora de Configuración; lo arma resumenComunidad en el barrido).
     // 6j · Grupo Eventos: lo que tiene interruptor (Boletos y cambios · Recordatorios · Eventos que guardas) apagado = no llega; lo que no
@@ -122,7 +122,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: s
 export async function smsRespaldo(nid: string): Promise<string | null> {
   try {
     const r = (await db().query<{ to: string | null; body: string; st: string; tpl: string; city: string | null; href: string | null; enlace: boolean }>(
-      `update notifications n set sms_status = case when tp.grp <> 'crit' and n.tpl <> 'biz_req' and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
+      `update notifications n set sms_status = case when tp.grp <> 'crit' and n.tpl not in ('biz_req', 'biz_tarde') and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
                                                      and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 then 'silencio'
                                                      when $2 then 'pruebas' else 'pendiente' end
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id

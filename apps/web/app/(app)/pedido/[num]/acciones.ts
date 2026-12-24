@@ -27,6 +27,21 @@ export async function aprobarCambio(numero: string): Promise<ResCli> {
   return { ok: true };
 }
 
+/* S-89 · El pedido pasó su hora sin estar listo: seguir esperando, aceptar la otra hora que propuso el negocio (visto: la que tenía en la pantalla) o cancelarlo con todo de
+   vuelta. Cada una vuelve a mirar el reloj en el servidor. */
+export async function pedidoTarde(numero: string, que: "esperar" | "aceptar" | "cancelar", visto: string | null): Promise<ResCli> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra otra vez.", en: "Sign in again." } };
+  const num = String(numero ?? "");
+  if (que === "cancelar") {
+    const r = await (await import("@/lib/pedido-cancelar")).cancelarTardeCliente(u.id, num);
+    return r.ok ? { ok: true } : { ok: false, msg: r.msg };
+  }
+  const T = await import("@/lib/pedido-tarde"), r = que === "aceptar" ? await T.aceptarHora(u.id, num, visto) : await T.seguirEsperando(u.id, num);
+  return r.ok ? { ok: true } : r;
+}
+
 export async function lineasDelPedido(numero: string) {
   if (!(await mismoOrigen())) return [];
   const u = await yo();

@@ -657,7 +657,7 @@ export type Cancelada = { ok: true; soporte: false } | { ok: false; soporte: boo
 export const ACEPTANDO_S = Math.ceil((INTENTOS * ESPERA_MS + (INTENTOS - 1) * 5_000) / 1000) + 30;
 const ACEPTANDO: Bi = { es: "DoorDash está aceptando esta entrega ahora mismo. Prueba otra vez en un minuto.", en: "DoorDash is accepting this delivery right now. Try again in a minute." };
 const SIN_RESPUESTA: Bi = { es: "DoorDash no contestó. Prueba otra vez en un momento.", en: "DoorDash did not answer. Try again in a moment." };
-export async function cancelarEntregaDrive(x: { opId: string; por: "business" | "tolatino"; actorId: string; cancelaPedido: boolean; motivo: string }): Promise<Cancelada> {
+export async function cancelarEntregaDrive(x: { opId: string; por: "business" | "tolatino"; actorId: string | null; cancelaPedido: boolean; motivo: string }): Promise<Cancelada> {
   const d = (await db().query<{ id: string; ext: string; status: string; dasher: boolean; soporte: boolean; aceptando: boolean }>(
     `select id::text, external_delivery_id as ext, status, dasher_at is not null as dasher, support_at is not null as soporte,
             coalesce(status = 'quote' and quoted_at > now() - make_interval(secs => $2::int), false) as aceptando

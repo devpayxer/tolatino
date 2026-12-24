@@ -113,6 +113,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["noEntregados", async () => (await import("./encargo-no-entregado")).barrerNoEntregados()],
         // A-1 · Un pedido con envío que sigue «En camino» demasiado: el aviso al negocio (una vez) y, más tarde, la alerta al equipo, que se cierra sola.
         ["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],
+        // S-89 · Un pedido o un encargo aceptado que llega a su hora sin estar listo, y el listo que nadie recoge: avisos, otra hora, el equipo y su cierre.
+        ["pedidosTarde", async () => (await import("./pedido-tarde")).barrerPedidosTarde()],
         ["entregasTarde", async () => (await import("./entrega-tarde")).barrerEntregasTarde()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).

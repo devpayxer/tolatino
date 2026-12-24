@@ -3,6 +3,7 @@
    order_business_cancellations.reason y reason_text). Como DoorDash Merchant (ITEM_OUT_OF_STOCK, STORE_CLOSED, KITCHEN_BUSY, OTHER) y Uber Eats Manager
    (out of items, kitchen closed, restaurant too busy, other con texto); de To'Latino, «no hay quien entregue» y «dirección fuera de zona». */
 import { esNoEntrega, NO_ENTREGA_L } from "./encargo-no-entregado-comun";
+import { MOTIVO_TARDE_L } from "./pedido-tarde-comun";
 type Bi = { es: string; en: string };
 export const MOTIVOS_CX_NEG = ["agotado", "cierre", "saturado", "sin_reparto", "fuera_zona", "otro"] as const;
 export type MotivoCxNeg = (typeof MOTIVOS_CX_NEG)[number];
@@ -36,4 +37,4 @@ function leerMotivo<M extends string>(lista: readonly M[], motivo: unknown, text
 }
 /* El motivo como lo lee el cliente (y el Super Admin): el de la lista, o el texto de «otro» tal cual (lo escribió el negocio, en su idioma); o por qué no se
    entregó un encargo (P-2b). */
-export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_CX_NEG_L.otro);
+export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_TARDE_L[m as keyof typeof MOTIVO_TARDE_L] ?? MOTIVO_CX_NEG_L.otro);

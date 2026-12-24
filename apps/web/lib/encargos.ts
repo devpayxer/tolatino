@@ -338,7 +338,7 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
         and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
-        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
+        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL} and coalesce(o.cancel_reason, '') <> 'no_recogido' -- S-89 · se preparó y nadie lo recogió
       order by o.updated_at, o.id limit 50`)).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("encargosSinDevolver");

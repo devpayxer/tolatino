@@ -232,22 +232,26 @@ export async function cancelarEntregaDriveNegocio(x: { negocio: string; numero: 
    Revisión de Fable (A2) · Lo que decide si el pedido se cancela es si el viaje SIGUE VIVO, no el ok de cancelarEntregaDrive: si DoorDash ya lo canceló pero
    el cierre (su devolución) dio un «no», la entrega ya no está viva y el pedido se cancela igual (quien llama informa el dinero real por la llave del cierre
    y, si hace falta, lo termina con cerrarCierreNegocio). Soporte (409) o DoorDash sin contestar (sigue viva): no se cancela. */
-export async function cancelarDriveConPedidoNegocio(x: { opId: string; ciudad: string; numero: string; userId: string; motivo: string }): Promise<{ ok: true; entrega: string | null } | { ok: false; msg: Bi; soporte: boolean }> {
+/* S-89 · tarde: el pedido se cierra porque pasó su hora. Lo pidió el cliente (userId) o nadie contestó (null). por: «tolatino» si el que no llegó fue DoorDash con la
+   comida lista (lo que DoorDash cobre no lo paga el negocio); si no estaba lista, «business». */
+export async function cancelarDriveConPedidoNegocio(x: { opId: string; ciudad: string; numero: string; userId: string; motivo: string } | { opId: string; ciudad: string; numero: string; userId: string | null; motivo: string; tarde: "business" | "tolatino" }): Promise<{ ok: true; entrega: string | null } | { ok: false; msg: Bi; soporte: boolean }> {
   const ent = (await db().query<{ id: string }>(`select id::text from drive_deliveries where operation_id = $1::bigint and status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') order by drive_deliveries.id desc limit 1`, [x.opId])).rows[0]?.id ?? null;
-  const r = await cancelarEntregaDrive({ opId: x.opId, por: "business", actorId: x.userId, cancelaPedido: true, motivo: x.motivo });
+  const r = await cancelarEntregaDrive({ opId: x.opId, por: "tarde" in x ? x.tarde : "business", actorId: x.userId, cancelaPedido: true, motivo: x.motivo });
   const sigue = !r.ok && (r.soporte || (await driveVivo(db(), x.opId)));
-  await tx((c) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'drive.cancelar_negocio', 'operation', $2, $3, null, $4::jsonb, $5)`,
-    [x.userId, x.opId, x.ciudad, JSON.stringify({ pedido: `#${x.numero}`, ok: !sigue, soporte: r.ok ? false : r.soporte, cancelaPedido: true, ...(r.ok || sigue ? {} : { cierreFallo: r.msg.es }) }), x.motivo]));
+  const datos = [x.userId, x.opId, x.ciudad, JSON.stringify({ pedido: `#${x.numero}`, ok: !sigue, soporte: r.ok ? false : r.soporte, cancelaPedido: true, ...(r.ok || sigue ? {} : { cierreFallo: r.msg.es }) }), x.motivo];
+  await tx((c) => ("tarde" in x
+    ? c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values (case when $1::text is null then 'system' else 'user' end, $1, 'drive.cancelar_tarde', 'operation', $2, $3, null, $4::jsonb, $5)`, datos)
+    : c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'drive.cancelar_negocio', 'operation', $2, $3, null, $4::jsonb, $5)`, datos)));
   if (sigue && !r.ok) return { ok: false, msg: r.msg, soporte: r.soporte };
   return { ok: true, entrega: ent };
 }
 /* Revisión de Fable (A3) · El cierre «cancela_negocio» de esa entrega otra vez (cerrarDrive es idempotente: lee el cierre y termina lo que falte, con sus
    mismas llaves): lo usa lib/pedido-cancelar.ts cuando el cierre dice que debía devolver al cliente y no hay fila de esa devolución. */
-export async function cerrarCierreNegocio(x: { entrega: string; userId: string; motivo: string }): Promise<boolean> {
+export async function cerrarCierreNegocio(x: { entrega: string; userId: string | null; motivo: string }): Promise<boolean> {
   // R4 · Solo termina un cierre que YA existe (con el pedido cancelado): nunca lo crea.
-  const hay = (await db().query(`select 1 from drive_closures where delivery_id = $1::bigint and order_cancelled`, [x.entrega])).rowCount;
+  const hay = (await db().query<{ closing: string }>(`select closing from drive_closures where delivery_id = $1::bigint and order_cancelled`, [x.entrega])).rows[0];
   if (!hay) return false;
-  const k = await cerrarDrive({ entrega: x.entrega, cierre: "cancela_negocio", cobroDoorDash: 0, cancelaPedido: true, actorId: x.userId, motivo: x.motivo }).catch(() => null);
+  const k = await cerrarDrive({ entrega: x.entrega, cierre: hay.closing === "tolatino_cancel" ? "cancela_tolatino" : "cancela_negocio", cobroDoorDash: 0, cancelaPedido: true, actorId: x.userId, motivo: x.motivo }).catch(() => null);
   return !!k?.ok;
 }
 /* BX (12 dic) · El MISMO turno del pedido (unaCancelacion: details.drive_cx) lo toma «Cancelar pedido» del panel (lib/pedido-cancelar.ts) para TODO el pedido,

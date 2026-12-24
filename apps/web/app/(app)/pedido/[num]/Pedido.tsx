@@ -13,6 +13,8 @@ import type { Ayuda } from "@/lib/ayuda";
 import { AyudaEstado } from "./AyudaEstado";
 import { AvisoAyuda } from "../AvisoAyuda";
 import type { CierreCliente } from "@/lib/cierre-cliente";
+import type { TardeCliente } from "@/lib/pedido-tarde-comun";
+import { DecideTarde, textoCierreTarde, textoTarde } from "./Tarde";
 import { guardarCarrito } from "../../n/[id]/MenuCliente";
 import type { Peticion } from "@/lib/alergia-pedido";
 import { AlergiaEnviada, AlergiaNoLlego } from "../../n/[id]/pagar/AlergiaPedido";
@@ -35,7 +37,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null }: { alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null }: { tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
@@ -123,18 +125,19 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   const V0c = cambio ? { ...V0, eyebrow: E2("TE TOCA DECIDIR", "YOUR TURN"), title: E2("El negocio propone un cambio", "The business suggests a change"), sub: E2("Míralo abajo y decide. Todavía no se te cobra.", "See it below and decide. You are not charged yet."), hero: "bg-signal/[.16]", ic: "clock", fg: "var(--tl-ink)" }
     : alergia?.respuesta === "ajuste" && p.status === "cancelled" && p.canceladoPor === "system" ? { ...V0, sub: `${E2("No aprobaste el cambio a tiempo. ", "You did not approve the change in time. ")}${sinCobro}` } : V0;
   const cx = cierre, C = (b: { es: string; en: string }) => (es ? b.es : b.en);
-  const V0x = cx ? { ...V0, eyebrow: cx.noEntregado ? E2("NO SE ENTREGÓ", "NOT DELIVERED") : E2("CANCELADO", "CANCELLED"), title: cx.noEntregado ? E2("Tu pedido no se entregó", "Your order was not delivered") : E2("Pedido cancelado", "Order cancelled"),
+  const V0x = cx?.tarde ? { ...V0, ...textoCierreTarde(cx.tarde, p.negocio.nombre, es) } : cx ? { ...V0, eyebrow: cx.noEntregado ? E2("NO SE ENTREGÓ", "NOT DELIVERED") : E2("CANCELADO", "CANCELLED"), title: cx.noEntregado ? E2("Tu pedido no se entregó", "Your order was not delivered") : E2("Pedido cancelado", "Order cancelled"),
     sub: `${cx.noEntregado ? "" : cx.por === "equipo" ? E2("El equipo de To’Latino canceló tu pedido: ", "The To’Latino team cancelled your order: ") : E2(`${p.negocio.nombre} canceló tu pedido: `, `${p.negocio.nombre} cancelled your order: `)}${C(cx.motivo)}. ${C(cx.dinero)}` } : V0c;
   const nadie = (cx?.noEntregado ?? p.noEntregado) === "enc_nadie", sinLlegar = !E && !cerrado && !!ayuda?.soloNoLlego && !ayuda.a;
-  const V1 = E?.noSalio && !cerrado ? { ...V0, eyebrow: E2("PASÓ LA FRANJA", "THE WINDOW PASSED"), title: E2("Todavía no ha salido", "It has not left yet"), hero: "bg-signal/[.16]", ic: "clock", fg: "var(--tl-ink)",
+  const V1 = tarde && !cerrado ? { ...V0, ...textoTarde(tarde, p.negocio.nombre, es), cxAt: "" } : E?.noSalio && !cerrado ? { ...V0, eyebrow: E2("PASÓ LA FRANJA", "THE WINDOW PASSED"), title: E2("Todavía no ha salido", "It has not left yet"), hero: "bg-signal/[.16]", ic: "clock", fg: "var(--tl-ink)",
     sub: E2(`Era para el ${E.para}. Escribe o llama a ${p.negocio.nombre}. Si no llega, dilo en la ayuda con «No me llegó».`, `It was due ${E.para}. Message or call ${p.negocio.nombre}. If it does not arrive, say so in help with “It never arrived”.`) } : V0x;
   const V = falloDD ? { ...V1, eyebrow: E2("NO SE ENTREGÓ", "NOT DELIVERED"), title: E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), cxAt: "",
     sub: E2("Tu pedido no llegó a ti. To’Latino lo está revisando: si el problema no fue tuyo, te devolvemos lo que corresponda. Si necesitas algo ya, escribe al negocio.",
       "Your order did not reach you. To’Latino is reviewing it: if the problem was not yours, we refund what applies. If you need something now, message the business."),
     hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" }
     : noEntregado && alc && !cerrado ? { ...V1, eyebrow: alc.fase === "vuelta" ? E2("EN PROCESO", "IN PROGRESS") : E2("DEVUELTO", "RETURNED"), title: resumenAlcohol(alc, es)!.t, sub: resumenAlcohol(alc, es)!.s, cxAt: "", hero: "bg-signal/[.16]", ic: "close", fg: "var(--tl-ink)" } : V1;
-  const etaK = E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
-  const eta = E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "";
+  const nuevaHora = tarde?.acepto && tarde.hora ? C(tarde.hora).replace(/^(?:las?|el) /, "") : null; // S-89 · quedaron en otra hora
+  const etaK = nuevaHora ? E2("AHORA PARA", "NOW FOR") : E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : E2("LISTO A LAS", "READY AT");
+  const eta = nuevaHora ?? (E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : p.programado ?? p.listo) ?? "");
   const g = p.pago, tj = g?.tarjeta ? ` · ${g.tarjeta.toUpperCase()}` : "";
   // P-2 · Aceptado con la tarjeta todavía retenida = cobro pendiente.
   const money = g?.estado === "held" && E && p.status === "confirmed" ? E2(`COBRO PENDIENTE · ${g.monto}${tj}`, `CHARGE PENDING · ${g.monto}${tj}`) : g ? ({
@@ -276,7 +279,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
           <span className="text-[12px] font-medium text-ink/60">{E ? E2(`Puedes cancelar sin costo hasta el ${E.cancela.hasta}.`, `Cancel for free until ${E.cancela.hasta}.`) : E2("Puedes cancelar sin costo hasta que el negocio lo acepte.", "Cancel for free until the business accepts it.")}</span>
         </div>
       )}
-      {E && !puedeCancelar && !cerrado && !fin && <div data-ya-no-cancela className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("La preparación ya empezó: para cancelarlo, habla con el negocio.", "Preparation has started: to cancel, talk to the business.")}</div>}
+      {E && !puedeCancelar && !cerrado && !fin && !tarde?.puede && <div data-ya-no-cancela className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("La preparación ya empezó: para cancelarlo, habla con el negocio.", "Preparation has started: to cancel, talk to the business.")}</div>}
     </div>
   );
 
@@ -298,6 +301,9 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
         <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
           {franja}
           {hero}
+          {tarde && !cerrado && <DecideTarde numero={p.numero} t={tarde} es={es} pago={p.pago} />}
+          {cx?.tarde?.m === "no_recogido" && ayuda?.puede && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No estaba listo", "It was not ready")} texto={E2("¿Fuiste y no estaba listo, o no te lo dieron? Puedes pedir ayuda hasta 7 días después.", "Did you go and it was not ready, or they did not give it to you? You can ask for help for up to 7 days.")} />}
+          {!tarde && !cerrado && ayuda?.soloNoListo && !ayuda.a && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No estaba listo", "It was not ready")} texto={E2("Dice que está listo. Si fuiste y no lo estaba, dilo en la ayuda.", "It says it is ready. If you went and it was not, say so in help.")} />}
           {/* El aviso ya eligió el motivo: va directo al formulario (?de=compa), que trae los de su caso; la hoja de El Compa no ofrece «No me llegó». */}
           {sinLlegar && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("No me llegó", "It never arrived")} texto={E2("Tu pedido lleva más de lo esperado en camino. Si no te llegó, dilo en la ayuda.", "Your order has been on the way longer than expected. If it did not arrive, say so in help.")} />}
           {nadie && ayuda?.puede && <AvisoAyuda href={`/pedido/${p.numero}/ayuda?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} />}

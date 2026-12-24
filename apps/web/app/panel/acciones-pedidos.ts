@@ -77,6 +77,22 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
   return { ok: true, devolucion: r.devolucion };
 }
 
+/* S-89 · Un pedido que va tarde: proponer otra hora (la elige de las que da el servidor; no mueve dinero). El cliente puede decir que no y cancelar. */
+export async function pedidoOtraHora(id: string, numero: string, min: number): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).proponerHora(a.negocio.id, num, a.yo.id, min, (c) => auditar(c, a, "pedido.otra_hora", { pedido: `#${num}` }, { pedido: `#${num}`, minutos: Number(min) }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+/* S-89 · «Nadie lo recogió»: cierra uno listo que nadie vino a buscar. Lo cobrado se queda: el mismo permiso que cancelar un pedido aceptado. */
+export async function pedidoNoRecogido(id: string, numero: string): Promise<Res & { dinero?: { es: string; en: string } }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un pedido que nadie recogió decide qué pasa con el dinero: lo hace el dueño o quien tiene «Cobros».", "Closing an uncollected order decides what happens to the money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/pedido-tarde")).cerrarNoRecogido({ negocio: a.negocio.id, userId: a.yo.id }, String(numero ?? ""));
+  return r.ok ? { ok: true, dinero: r.dinero } : { ok: false, mensaje: r.msg };
+}
+
 /* P-2b · «No se pudo entregar»: cierra un encargo con entrega que ya salió (lib/encargo-no-entregado.ts decide si se puede y cuánto vuelve). Mueve dinero: el
    mismo permiso que cancelar un pedido aceptado. visto: el monto que se confirmó en la pantalla. */
 export async function encargoNoEntregado(id: string, numero: string, motivo: string, visto: number): Promise<Res & { devolucion?: DevCancelar; cambio?: number }> {

@@ -183,11 +183,16 @@ async function avisarSinSalir(): Promise<void> {
         and coalesce(o.stage, '') not in ('on_the_way', 'delivered') and o.scheduled_at + make_interval(mins => $1::int) <= now()
         and not exists (select 1 from notif_once n where n.key = 'enc_tarde:' || o.id) order by o.scheduled_at, o.id limit 200`, [FRANJA_MIN])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.sinSalir");
-  await B.cada(L, (x) => `op ${x.id}`, async (x) => {
-    const d = await porId(x.id);
-    if (d && (await alNegocio(d, "biz_enc_tarde")) !== false) await una(`enc_tarde:${x.id}`);
-  });
+  await B.cada(L, (x) => `op ${x.id}`, async (x) => { await avisarEncargoSinSalir(x.id); });
   B.fin();
+}
+/* S-89 · El mismo aviso, una vez: lo pide también el reloj de lo que va tarde (pedido-tarde), que corre antes o después. false = no salió, se reintenta. */
+export async function avisarEncargoSinSalir(id: string): Promise<boolean> {
+  if ((await db().query(`select 1 from notif_once where key = $1`, [`enc_tarde:${id}`])).rowCount) return true;
+  const d = await porId(id);
+  if (!d || (await alNegocio(d, "biz_enc_tarde")) === false) return false;
+  await una(`enc_tarde:${id}`);
+  return true;
 }
 /* P-2b (la revisión) · Salió y nadie lo cerró: 2 horas después de su franja, el negocio lo sabe una vez; a las 24, una alerta al equipo, que se cierra sola
    cuando el encargo termina (entregado o no). Solo avisa: quien sabe qué pasó es el negocio. */

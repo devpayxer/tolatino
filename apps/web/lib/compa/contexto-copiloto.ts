@@ -54,7 +54,7 @@ const SISTEMA_PUBLICO: Record<string, (v: Record<string, string>) => string> = {
   devuelto: (v) => `To'Latino le devolvió ${v.monto ?? ""} a su tarjeta`,
 };
 const ORDEN_MOT: Record<string, string> = { falta: "Falta algo", equivocado: "Llegó algo equivocado", frio: "Llegó frío o mal preparado", danado: "Llegó dañado o derramado", tarde: "Llegó tarde",
-  nollego: "No le llegó", pago: "Problema con el pago", otro: "Otro problema" };
+  nollego: "No le llegó", nolisto: "No estaba listo", pago: "Problema con el pago", otro: "Otro problema" };
 const ORDEN_Q: Record<string, string> = { reponer: "Que se lo repongan", devolver: "Que le devuelvan lo de esos platos", avisar: "Solo quiere que lo sepan" };
 const DECISION: Record<string, string> = { ok: "aceptó", alt: "propuso otra solución", no: "dijo que no puede" };
 
