@@ -40,7 +40,7 @@ const RUN = String(Date.now()).slice(-7);
       ok(toques.get(quiza.pi) >= 2 && estado(quiza) === 'held|api_error' && alertas([quiza]) === '0', 'un «no» que puede cambiar se sigue intentando, sin alerta');
       dice.delete(quiza.pi); await barre(B); ok(estado(quiza) === 'captured|', 'y cuando la pasarela contesta que sí, queda cobrada');
       // Sin su alerta anotada, se vuelve a intentar: nunca queda retenida en silencio.
-      sql(`delete from money_alerts where kind = 'hold_stuck' and subject_id = 'cobrar:${muertas[0].id}'`); await barre(B); await barre(B);
+      sql(`set session_replication_role = replica; delete from money_alerts where kind = 'hold_stuck' and subject_id = 'cobrar:${muertas[0].id}'`); await barre(B); await barre(B);
       ok(toques.get(muertas[0].pi) === 2 && alertas([muertas[0]]) === '1', 'si la alerta no quedó anotada, se intenta otra vez y se anota');
       if (que === CASOS[0][0]) {
         const [a, b] = muertas; sql(`update payments set status = 'released' where id = ${a.id}`); sql(`update payments set status = 'captured' where id = ${b.id}`); await DIN.cerrarAlertasResueltas(); await DIN.cerrarAlertasResueltas();
