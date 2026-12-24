@@ -16,7 +16,7 @@ async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; re
 // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
 const r2 = (r: { ok: true; soltada?: SoltadaVista } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, mensaje: r.msg });
 
-export async function mercPaso(id: string, numero: string, paso: PasoMerc): Promise<Res> {
+export async function mercPaso(id: string, numero: string, paso: PasoMerc): Promise<Res & { soltada?: SoltadaVista; mensaje?: { es: string; en: string } }> {
   const a = await entrar(id); if (!a) return SIN;
   if (!["aceptar", "rechazar", "mandar", "mas", "listo", "camino", "entregado"].includes(paso)) return { ok: false, mensaje: { es: "Ese paso no existe.", en: "That step does not exist." } };
   // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision, alcohol_ramp…) se dice en palabras, nunca tal cual.
