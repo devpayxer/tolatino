@@ -22,11 +22,6 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (13) KG · la visita de un plan ya pagada no se cancela: el servidor dice que no y la pantalla ofrece escribir o pedir ayuda.
   if (!/if \(!nadie && !lic && typeof o\.det\?\.plan === "string" && \(await \(await import\("\.\/planes"\)\)\.visitaYaPagada\(c, numero\)\)\) return no\(/.test(t[F])) falla(G, F, 0, "«Cancelar» quita una visita del plan que ya se pagó");
   if (!t[E].includes('hoja === "cx" && pagada ?')) falla(G, E, 0, "la cita no dice que la visita del plan ya se pagó");
-  const pc = trozo("planCliente");
-  if (!pc.includes("...await repuestasPagadas(c, numero), ...await pagadasPorVenir(c, numero)]") || (pc.match(/cancel_reason = 'plan'/g) ?? []).length !== 1) falla(G, P, 0, "saltar, pausar o cancelar el plan quita una visita ya pagada");
-  if (!pc.includes("salta = suya ? visitaOtroMes(s.next, s.dow, s.nth, s.meses) : s.next;") || !pc.includes("const next = siguienteVisita(salta,") || !pc.includes("while (enPie.has(next.slice(0, 7)))")) falla(G, P, 0, "con la próxima ya pagada, saltar, pausar o reanudar pone otra visita en ese mes en vez de valer desde el siguiente");
-  if (!/if \(!sd\) for[\s\S]{0,420}plan_pagadas_sin_visita\(s\.id\)[\s\S]{0,260}"plan_visit_lost"/.test(pc)) falla(G, P, 0, "un plan que se cancela con un cobro sin visita no le llega al equipo de dinero");
-  if (!t[P].includes('p.st === "paused" && !p.pausaMes ? null : p.next')) falla(G, P, 0, "un plan en pausa enseña la visita que se acaba de quitar");
   // (4)
   if (!/perdida = !!s && await \(await import\("\.\/dinero-alertas"\)\)\.anotarNuevaEnTx\(c, "plan_visit_lost"/.test(re)) falla(G, P, 0, "una visita pagada que no se pudo reponer no le llega al equipo de dinero");
   // (5)
@@ -40,9 +35,14 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   for (const f of [PE, PC]) if (!t[f].includes(D)) falla(G, f, 0, "no se dice antes qué pasa si no hay nadie en casa");
   // (8) repuestasPagadas mira el cobro del mes de la original (declarando quién pide), y la usan los cuatro sitios que quitan visitas.
   const p = t[P], trozo = (n) => { const k = p.indexOf(`async function ${n}(`); return k < 0 ? "" : p.slice(k, p.indexOf("\n}\n", k)); }, rp = trozo("mesPagado");
+  const pc = trozo("planCliente");
+  if (!pc.includes("...await repuestasPagadas(c, numero), ...await pagadasPorVenir(c, numero)]") || (pc.match(/cancel_reason = 'plan'/g) ?? []).length !== 1) falla(G, P, 0, "saltar, pausar o cancelar el plan quita una visita ya pagada");
+  if (!pc.includes("salta = suya ? visitaOtroMes(s.next, s.dow, s.nth, s.meses) : s.next;") || !pc.includes("const next = siguienteVisita(salta,") || !pc.includes("while (enPie.has(next.slice(0, 7)))")) falla(G, P, 0, "con la próxima ya pagada, saltar, pausar o reanudar pone otra visita en ese mes en vez de valer desde el siguiente");
+  if (!/if \(!sd\) for[\s\S]{0,420}plan_pagadas_sin_visita\(s\.id\)[\s\S]{0,260}"plan_visit_lost"/.test(pc)) falla(G, P, 0, "un plan que se cancela con un cobro sin visita no le llega al equipo de dinero");
+  if (!t[P].includes('p.st === "paused" && !p.pausaMes ? null : p.next')) falla(G, P, 0, "un plan en pausa enseña la visita que se acaba de quitar");
   if (!rp.includes("await ponerAcceso(c,") || !rp.includes("p.status in ('captured', 'partially_refunded')") || !rp.includes("dia >= m.desde && dia < mesSiguiente(m.desde, m.day)") || !trozo("repuestasPagadas").includes("pagado(v.de)") || (p.match(/await repuestasPagadas\(c, /g) ?? []).length !== 5 || (p.match(/number <> all\(\$[23]::text\[\]\)/g) ?? []).length !== 4 || !p.includes("await quitarProxima(!!sd);")) falla(G, P, 0, "quitar las visitas de un plan pierde una ya pagada, o deja una que nadie pagó");
   // (9)
-  if (!/const DIA_PLAN = [^;]*reponeDe'\)::date/.test(p) || (p.match(/\$\{DIA_PLAN\(/g) ?? []).length !== 7 || !re.includes("de: v.de ?? v.ymd")) falla(G, P, 0, "la visita que repone cuenta en el mes en que cae y no en el de la original");
+  if (!/const DIA_PLAN = [^;]*reponeDe'\)::date/.test(p) || (p.match(/\$\{DIA_PLAN\(/g) ?? []).length !== 8 || !re.includes("de: v.de ?? v.ymd")) falla(G, P, 0, "la visita que repone cuenta en el mes en que cae y no en el de la original");
   // (10)
   for (const fn of ["falloPlan", "esperaCuenta", "planFrenado"]) { const k = p.indexOf(`async function ${fn}(`), cu = p.slice(k, p.indexOf("\n}\n", k)); if (k < 0 || !/await candadoCitas\(c, \w+(?:\.id)?\)/.test(cu)) falla(G, P, 0, `${fn} toma el plan antes que las citas: puede trabarse con quien cancela una visita`); }
   for (const [f, fn, x] of [[A, "responderAyudaCita", sinComent(A)], [AC, "reponerSop", sinComent(AC)]]) { const k = x.indexOf(`async function ${fn}(`), cu = x.slice(k, x.indexOf("\n}\n", k)), ca = cu.indexOf("pg_advisory_xact_lock(hashtext('cita:'"), re2 = cu.indexOf("reponerVisita("); if (k < 0 || ca < 0 || re2 < 0 || ca > re2) falla(G, f, 0, `${fn} repone una visita sin el candado de las citas`); }

@@ -57,11 +57,11 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   await m.goto(B + `/plan/${P}`); await m.waitForTimeout(400);
   ok(sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${P}'`) === '1', 'mirar otra vez no cobra dos veces');
   ok(sql(`select count(*) from notifications where tpl = 'plan_cobro' and ref_id = '${P}'`) === '1', 'aviso: cobro de tu plan');
-  // ── Saltar la próxima ──
+  // ── Saltar la próxima (24 dic, HOG-6): su primera visita ya está pagada, así que sigue en pie y se salta la del mes siguiente ──
   const next0 = sql(`select s.next_visit_on from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`);
-  await clic(m.getByRole('button', { name: 'Saltar la próxima' })); await m.getByText(/esa visita no va/).waitFor();
-  ok(sql(`select status from operations where number = '${v1.split('|')[0]}'`) === 'cancelled', 'saltar: la visita se quitó');
-  ok(sql(`select s.next_visit_on > '${next0}'::date + 20 from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`) === 't', 'saltar: la próxima pasa al mes siguiente');
+  await clic(m.getByRole('button', { name: 'Saltar la próxima' })); await m.getByText(/ya está pagada y sigue en pie\. Se salta la del/).waitFor();
+  ok(sql(`select status from operations where number = '${v1.split('|')[0]}'`) === 'confirmed', 'saltar: la visita ya pagada sigue en pie');
+  ok(sql(`select s.next_visit_on > '${next0}'::date + 48 from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`) === 't', 'saltar: la próxima pasa dos meses adelante');
   // ── Pausar y reanudar ──
   await clic(m.getByRole('button', { name: 'Pausar un mes' })); await m.getByText('EN PAUSA').first().waitFor(); ok(true, 'pausa un mes: EN PAUSA');
   ok(sql(`select count(*) from notifications where tpl = 'plan_pausa' and ref_id = '${P}'`) === '1', 'aviso: plan en pausa');

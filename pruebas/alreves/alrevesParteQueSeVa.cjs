@@ -79,7 +79,8 @@ const casos = [
   [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
-  [G, L + 'planes.ts', "w.details ? 'repone'))\n                   and negocio_se_fue(s.business_id))", "w.details ? 'repone')))"],
+  [G, L + 'planes.ts', "< s.next_charge_on)))\n                   and negocio_se_fue(s.business_id))", "< s.next_charge_on))))"],
+  [G, L + 'planes.ts', "(w.details ? 'repone' or (w.scheduled_at at time zone ci.timezone)::date < s.next_charge_on)", "w.details ? 'repone'"],
   [G, L + 'planes.ts', 'return r && !r.hecha ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = `plan-cx-${s.id}-${sd.pid}`;', 'const idem = `plan-cx-${Date.now()}`;'],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
