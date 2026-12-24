@@ -9,7 +9,7 @@ import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
 import { permisoNombre, permisosDe } from "@/lib/permisos-negocio";
-import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
+import { claveSug, POR_SUB, sinRepetir, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
 import { PLANTILLA_MENSUAL } from "../visible-publico";
 
 /* CA-5 (plan docs/diseno/plan/catalogo-abierto.md, pieza CA-5 y cambios 1, 2, 16 y 18 de su revisión) · El alta del catálogo COMÚN: lo que hacía
@@ -73,12 +73,14 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
   return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }
 
-/* Los ids que se crean: SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
+const claveTpl = (t: TplCat) => claveSug(t.name.es, t.mod, t.k, !!t.permiso);
+/* Los ids que se crean, sin repetir el mismo servicio de dos subcategorías (BEL-22): SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
    (TOPE_ALTA) lo pone quien crea las filas, contando solo las que su motor admite. */
 export function pedidasDe(T: readonly TplCat[], subs: readonly string[], tpls: unknown): string[] {
-  const porId = new Set(T.map((t) => t.id));
-  return (Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i))
-    : subs.flatMap((s) => T.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
+  const porId = new Map(T.map((t) => [t.id, t]));
+  if (Array.isArray(tpls)) return sinRepetir([...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i)), (i) => claveTpl(porId.get(i)!));
+  const U = sinRepetir(subs.flatMap((s) => T.filter((t) => t.sub === s)), claveTpl);
+  return (subs.flatMap((s) => U.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
 }
 
 /* Auto y Hogar (oficios): dónde se hace según el perfil (wPorPerfil); la grúa se llama. La misma regla del alta de Auto. */
@@ -253,9 +255,12 @@ export async function sugeridosPanel(negocio: string, mod: Modulo, c: Q = db()):
        from items where business_id = $1 and module = $2 and removed_at is null and (not is_extra or svc_kind = 'extra') and (template_id is not null or subcategory_id is not null)`, [negocio, mod])).rows;
   const sinPrecio = I.filter((i) => (mod === "svc" ? !tienePrecio(b.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0)).map((i) => i.id);
   if (!on && !sinPrecio.length) return null;
+  // BEL-22 · Lo que ya tiene por una especialidad no se le vuelve a sugerir por la otra.
+  const suyas = new Set(I.map((i) => i.tpl).filter((x): x is string => !!x)), claves = new Set([...T, ...A].filter((t) => suyas.has(t.id)).map(claveTpl));
+  const tiene = [...new Set([...suyas, ...[...T, ...A].filter((t) => claves.has(claveTpl(t))).map((t) => t.id)])];
   return { espec: vivas.map((v) => ({ id: v.id, name: { es: v.name.es, en: v.name.en || v.name.es } })), sug: T.map((t) => ({ id: t.id, sub: t.sub, name: bi(t.name), k: t.k, dur: t.dur, unit: t.unit, edad: t.reglas.edad, tienda: t.reglas.tienda, ebt: t.reglas.ebt })),
     alc: A.map((t) => ({ id: t.id, sub: t.sub, name: bi(t.name), clase: t.alc! })),
-    tiene: [...new Set(I.map((i) => i.tpl).filter((x): x is string => !!x))], sinPrecio };
+    tiene, sinPrecio };
 }
 
 /* Agrega un sugerido desde el panel (dentro de la transacción de la acción): la plantilla tiene que venir de la base, encendida, del módulo pedido y de una

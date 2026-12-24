@@ -30,14 +30,23 @@ export function subsElegidas(a: AutoAlta | null, nombres: readonly string[]): Su
   for (const n of nombres) { const s = a.subs.find((x) => nn(x.es) === nn(n)); if (s && !out.includes(s)) out.push(s); }
   return out;
 }
-/* Los sugeridos de esas subcategorías (en su orden) y los marcados: los que eligió o, si no tocó la lista, los primeros POR_SUB de cada una. */
+/* 24 dic (BEL-22) · El mismo servicio en dos especialidades («Tinte completo» en Salón y en Colorista) es UNO: sale en la primera que eligió y se crea una vez.
+   Es el mismo si coinciden el nombre, el módulo, si es extra y si pide permiso (el que lo pide nunca se cambia por el que no). La pantalla y el servidor usan esta clave. */
+export const claveSug = (nombre: string, mod: string | null | undefined, k: string | null | undefined, permiso: boolean) => `${nn(nombre)}|${mod ?? "svc"}|${k === "extra" ? 1 : 0}|${permiso ? 1 : 0}`;
+export function sinRepetir<T>(l: readonly T[], clave: (t: T) => string): T[] {
+  const v = new Set<string>();
+  return l.filter((t) => { const k = clave(t); return v.has(k) ? false : (v.add(k), true); });
+}
+const claveAlta = (t: SugAlta) => claveSug(t.n[0], t.mod, t.k, !!t.permiso);
+/* Los sugeridos de esas subcategorías (en su orden, sin repetir) y los marcados: los que eligió o, si no tocó la lista, los primeros POR_SUB de cada una. */
 export function sugeridosDe(a: AutoAlta | null, nombres: readonly string[]): SugAlta[] {
   const s = subsElegidas(a, nombres);
-  return s.flatMap((e) => (a?.tpl ?? []).filter((t) => t.sub === e.id));
+  return sinRepetir(s.flatMap((e) => (a?.tpl ?? []).filter((t) => t.sub === e.id)), claveAlta);
 }
 export function marcadas(a: AutoAlta | null, nombres: readonly string[], tpls: unknown): string[] {
-  const L = sugeridosDe(a, nombres), ids = new Set(L.map((t) => t.id));
-  const pedidas = Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((x) => ids.has(x))
+  const L = sugeridosDe(a, nombres), elegidas = new Set(subsElegidas(a, nombres).map((e) => e.id)), deClave = new Map(L.map((t) => [claveAlta(t), t.id]));
+  const queda = new Map((a?.tpl ?? []).filter((t) => elegidas.has(t.sub)).map((t) => [t.id, deClave.get(claveAlta(t))!])); // un repetido de un borrador de antes cuenta como el que se ve
+  const pedidas = Array.isArray(tpls) ? [...new Set(tpls.map(String).filter((x) => queda.has(x)).map((x) => queda.get(x)!))]
     : subsElegidas(a, nombres).flatMap((e) => L.filter((t) => t.sub === e.id && !t.permiso).slice(0, POR_SUB).map((t) => t.id));
   return pedidas.slice(0, TOPE_ALTA);
 }
