@@ -253,6 +253,7 @@
    "veh-mios-ui"
   ],
   [
+   "fi1a-cancelar",
    "c2a-cliente-cot",
    "ing2s",
    "merc4o",
@@ -377,6 +378,7 @@
    "vivo-regla"
   ],
   [
+   "fi1a-visto",
    "c2a-admin",
    "menu2a-f",
    "planes2n",
@@ -697,6 +699,7 @@
    "votos-y-foto"
   ],
   [
+   "fi1a-datos",
    "c2a-cliente-pieza",
    "din2o",
    "dir2f",
@@ -761,9 +764,12 @@
   "admin1i": 51,
   "an1n": 12,
   "cat1m": 17,
+  "fi1a-cancelar": 60,
+  "fi1a-datos": 60,
   "fi1a-dia": 60,
   "fi1a-equipo": 60,
   "fi1a-politica": 60,
+  "fi1a-visto": 60,
   "rec1j": 22,
   "usr1l": 43,
   "avisos2j": 11,

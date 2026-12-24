@@ -18,7 +18,9 @@ import { plazoChips } from "./plazo-chips";
 import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
-import { horasL } from "@/lib/fiestas-comun";
+import { diasVenta, horasL } from "@/lib/fiestas-comun";
+/* El nombre de un paquete que dice un día de la semana sin tenerlo marcado. */
+const NOMBRA_DIA = /\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|(mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i;
 import { filaHerramientaTrans } from "./Transporte";
 import { filaHerramientaNoche } from "./Noche";
 import { filaHerramientaEdu } from "./Edu";
@@ -160,7 +162,7 @@ function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
 /* ── Servicio: el editor (svcDet) ── */
 type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
   // Fiestas (4t): horas del paquete, invitados, montaje, lo que incluye (una por línea), unidad, invitados por unidad, mínimo.
-  fh: number; fcap: string; fmont: boolean; finc: string; fu: string; fper: string; fmin: number;
+  fh: number; fcap: string; fmont: boolean; finc: string; fdias: number[]; fu: string; fper: string; fmin: number;
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
   tsal: number[]; tfrom: string; tto: string; tdmin: number; tpax: number; tchild: string; twait: number;
   // Noche (4na): lista hasta, personas, cuántas mesas, por hora, depósito y noches en que vale.
@@ -182,7 +184,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     eg1: !!s0?.a?.g1, eteam: s0?.a?.team ?? true, fdur: s0?.a?.dur?.es ?? "", eno: (s0?.a?.no ?? []).map((z) => z.es).join("\n"), elvl: !!s0?.a?.lvl,
     nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
     tsal: s0?.a?.sal ?? [], tfrom: s0?.a?.from?.es ?? "", tto: s0?.a?.to?.es ?? "", tdmin: s0?.a?.dmin ?? 120, tpax: s0?.a?.pax ?? (s0?.k === "priv" ? 4 : 14), tchild: s0?.a?.child ? String(s0.a.child / 100) : "", twait: s0?.a?.wait ?? 0,
-    fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
+    fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fdias: s0?.a?.dias ?? [], fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
@@ -239,6 +241,10 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       { type: "field", k: E2("INVITADOS POR UNIDAD · OPCIONAL", "GUESTS PER UNIT · OPTIONAL"), val: d.fper, im: "numeric", max: 3, ph: "8", help: E2("Con esto la página dice cuántas necesitas: 120 invitados = 15 juegos.", "With this the page says how many you need: 120 guests = 15 sets."), onChange: (v) => setF({ fper: v.replace(/\D/g, "").slice(0, 3) }) },
       { type: "step", t: E2("Mínimo de unidades", "Minimum units"), s: E2("1 = sin mínimo.", "1 = no minimum."), v: String(d.fmin), onM: () => setF({ fmin: Math.max(1, d.fmin - 1) }), onP: () => setF({ fmin: Math.min(1000, d.fmin + (d.fmin >= 10 ? 5 : 1)) }) });
     if (d.k === "pack" || d.k === "fijo" || d.k === "cotiza") out.push({ type: "field", k: E2("INVITADOS · OPCIONAL", "GUESTS · OPTIONAL"), val: d.fcap, im: "numeric", max: 4, ph: "250", help: E2("Sale «HASTA 250 INVITADOS».", "Shows “UP TO 250 GUESTS”."), onChange: (v) => setF({ fcap: v.replace(/\D/g, "").slice(0, 4) }) });
+    // S-59 · Los días en que se vende: el calendario del cliente ofrece solo esos y el servidor no acepta otro.
+    if (d.k !== "visita") out.push({ type: "chips", k: E2("DÍAS EN QUE SE VENDE", "DAYS IT IS SOLD"), help: d.fdias.length ? E2(`SE PIDE SOLO PARA ${diasVenta(d.fdias, true, true).toUpperCase()}`, `CAN ONLY BE REQUESTED ON ${diasVenta(d.fdias, false, true).toUpperCase()}`)
+      : NOMBRA_DIA.test(d.name) ? E2("EL NOMBRE DICE UN DÍA Y SE PUEDE PEDIR CUALQUIERA: MÁRCALOS AQUÍ", "THE NAME SAYS A DAY AND ANY CAN BE REQUESTED: MARK THEM HERE") : E2("SIN MARCAR, TODOS LOS DÍAS", "NONE MARKED MEANS EVERY DAY"),
+      items: [1, 2, 3, 4, 5, 6, 0].map((n) => ({ l: E2(diasVenta([n], true), diasVenta([n], false)).replace(/^./, (z) => z.toUpperCase()), v: d.fdias.includes(n) ? "selected" : "filter", onClick: () => setF({ fdias: d.fdias.includes(n) ? d.fdias.filter((z) => z !== n) : [...d.fdias, n] }) })) });
     if (d.k !== "visita") out.push({ type: "chips", items: [[false, E2("Sin montaje", "No setup")], [true, E2("Montaje incluido", "Setup included")]].map(([v, l]) => ({ l: l as string, v: d.fmont === v ? "selected" : "filter", onClick: () => setF({ fmont: v as boolean }) })) });
     if (d.k === "pack" || d.k === "cotiza" || d.k === "fijo") out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Mesas, sillas y manteles\nPista y sonido básico", "Tables, chairs and linens\nDance floor and basic sound"),
       help: E2("Lo que no está escrito, no está incluido.", "What is not written is not included."), onChange: (v) => setF({ finc: v.slice(0, 360) }) });
@@ -414,7 +420,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
     hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? parseFloat(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
     opts: x.opts,
-    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, cap: parseInt(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: parseInt(x.fper) || undefined, u: x.fu.trim() ? { es: x.fu.trim(), en: x.fu.trim() } : undefined,
+    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, dias: x.fdias, cap: parseInt(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: parseInt(x.fper) || undefined, u: x.fu.trim() ? { es: x.fu.trim(), en: x.fu.trim() } : undefined,
       inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
       : rub === "fe" && !ex ? { k: x.k, a: { sem: x.k === "curso" ? x.esem : undefined, dur: x.fdur.trim() ? { es: x.fdur.trim(), en: x.fdur.trim() } : undefined,
         inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8).map((z) => ({ es: z, en: z })), no: x.eno.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
