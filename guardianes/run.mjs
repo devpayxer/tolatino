@@ -19878,7 +19878,7 @@ const guardianes = {
     if (!/for \(const f of M\.filter\(\(x\) => x\.rol === "persona" && x\.accion === "seudonimizar" && !x\.set_sql\)\) \{\n\s*const n = \(await c\.query<\{ n: number \}>\(`select count\(\*\)::int as n from \$\{ident\(f\.tabla\)\} where \$\{ident\(f\.columna\)\} = \$1::uuid`/.test(pc))
       falla(G, P, 0, "purgarCuenta: lo seudonimizado sin nada que escribir se cuenta con «where <columna> = $1» (el guardián exige su índice)");
     if (!/for \(const f of \(await mapa\(c\)\)\.filter\(\(x\) => x\.fusion === "mover" && x\.rol === "persona"\)\) \{/.test(fu) || !/where x\.\$\{K\} = \$1::uuid/.test(fu)
-      || fu.split('x.fusion === "mover"').length !== fu.split('x.fusion === "mover" && x.rol === "persona"').length) // 24 dic · en cada lectura del mapa (ahora son dos)
+      || sinComent(F).split('x.fusion === "mover"').length !== sinComent(F).split('x.fusion === "mover" && x.rol === "persona"').length) // 24 dic · en cada lectura del mapa (resumenFusion es otra)
       falla(G, F, 0, "fusionar mueve cada fila «mover» del mapa (rol «persona») con «where x.<columna> = $1»: el guardián exige el índice de ESA consulta");
     const dp = ultimaFn("datos_purga_pendiente").replace(/--.*$/gm, ""), dv = ultimaFn("datos_vaciar_derivados").replace(/--.*$/gm, "");
     if (!/where d\.accion in \('borrar', 'vaciar', 'seudonimizar'\) and d\.rol in \('persona', 'telefono'\)/.test(dp) || !/from %I where %I = \$1/.test(dp))
