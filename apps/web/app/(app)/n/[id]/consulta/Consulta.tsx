@@ -33,7 +33,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For my child"], ["otro", "Para otra persona", "For someone else"]] as const;
 const WHY = [["nuevo", "Algo nuevo", "Something new"], ["seguimiento", "Seguimiento", "Follow-up"], ["receta", "Receta o resultados", "Prescription or results"], ["papeles", "Papeles (trabajo, escuela)", "Forms (work, school)"], ["chequeo", "Chequeo", "Checkup"]] as const;
 
-export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: { sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
+export function Consulta({ sa, svcId, con0, seg0, why0 = null, notaDias, edadMin, es, yo }: { why0?: string | null; sa: SaludPublico; svcId: string; con0: string; seg0: string | null; notaDias: number; edadMin: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const conSeg = preguntaSeguro(sa.tipo), sitio = sitioSalud(sa.tipo, es), Sitio = mayus(sitio); // DO-2 · qué se pregunta y cómo se le dice al lugar
@@ -44,7 +44,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
   // DO-1 · y con otro seguro se vuelve a decidir si se paga el precio sin seguro.
   const [pagoSin, setPagoSin] = useState(false), elegirSeg = (x: string) => { const id = sa.segs.find((z) => z.id === x)?.kind === "none" ? "none" : x; if (id !== segSel) setPagoSin(false); setSegSel(id); };
   const v = useSalud(sa, es, elegirSeg)!;
-  const [para, setPara] = useState<string>(conSeg ? "" : "mascota"), [why, setWhy] = useState<string | null>(null), [nota, setNota] = useState("");
+  const [para, setPara] = useState<string>(conSeg ? "" : "mascota"), [why, setWhy] = useState<string | null>(conSeg && preguntaMotivo(sa.tipo) ? why0 : null), [nota, setNota] = useState("");
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
   const [mayor, setMayor] = useState(false), edadOk = !edadMin || (mayor && para !== "hijo"); // la edad mínima del servicio: se confirma, no se guarda
   const [interp, setInterp] = useState(false), [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);

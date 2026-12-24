@@ -37,6 +37,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | No llegaste a tu cita | El consultorio puede marcar «No llegó» cuando pasa tu hora y el tiempo de espera; si avisaste que ibas tarde, también esos minutos. No se cobra nada en la app. Tu cita dice «No llegaste a tu cita»; si sí fuiste, llama al consultorio. |
 | No llegaste a 3 citas del mismo consultorio en 6 meses | Si ese consultorio lo eligió, la próxima se pide por teléfono. Solo ahí: los demás consultorios no lo saben. |
 | Cuánto se guarda un «No llegó» | 6 meses. Después se borra la marca y la cita queda sin decir cómo terminó. |
+| El consultorio quiere que vuelvas | Al terminar, el consultorio puede marcar cuándo volver (de 2 semanas a 1 año). Lo ves en esa cita, en **Tu próxima cita**. La app deja pedir hasta 14 días adelante: cuando ya se pueda te mandamos **un** aviso, que no dice de qué es, y tocas **Pedir la cita**. Si ya tienes otra cita ahí, o ya volviste, no te avisamos. **No me avises** lo quita, y el consultorio no lo puede volver a poner en esa cita. |
 | Cambiar la hora | En tu cita toca **Cambiar hora**. Eliges otro día u hora con la misma persona; tu seguro, el precio y lo que escribiste siguen igual y no se cobra nada. Si todavía no te han confirmado, o el consultorio confirma al instante y no es tarde para cambiar, cambia en el momento. Si no, el consultorio responde y mientras tanto tu hora de antes sigue siendo tuya. |
 | El consultorio no puede con la hora nueva, o no contesta | Tu cita sigue a su hora de antes y te avisamos. |
 | Ya pediste un cambio, o te propusieron otra hora | Primero se contesta esa: solo hay un cambio abierto por cita. |
@@ -51,6 +52,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - **Confirmar · Otra hora · No puedo** y, si no aceptan ese seguro, **No aceptamos su seguro**: el paciente decide en 2 horas.
 - Si el paciente pide mover su cita, sale en **Hoy** con **PIDE CAMBIO**: **Aceptar el cambio** o **No se puede**. Si no contestas a tiempo, la cita sigue a su hora.
 - El día de la cita: **Llegó · en atención**, **Terminada** o **No llegó** (cuando pasa la hora y el tiempo de espera). «No llegó» se borra a los 6 meses.
+- Al terminar: en **Cuándo volver** eliges de 2 semanas a 1 año (hasta 30 días después de la cita). La persona lo ve y le avisamos una vez cuando ya pueda pedirla. Es solo un recordatorio: no aparta una hora.
 - Si alguien falta mucho: en **Lo que vendes › Seguros e idiomas** enciende **Que llame si faltó 3 veces**. Viene apagado.
 
 ## English
@@ -91,6 +93,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | You missed your visit | The clinic can mark “No-show” once your time and the waiting time have passed; if you said you were running late, those minutes too. Nothing is charged in the app. Your booking says “You missed your visit”; if you did go, call the clinic. |
 | You missed 3 visits at the same clinic in 6 months | If that clinic chose it, you request the next one by phone. Only there: other clinics do not know. |
 | How long a “No-show” is kept | 6 months. Then the mark is erased and the booking no longer says how it ended. |
+| The clinic wants you to come back | When the visit ends, the clinic can set when to come back (from 2 weeks to 1 year). You see it in that visit, under **Your next visit**. The app lets you request up to 14 days ahead: when it opens we send you **one** notification, which does not say what it is about, and you tap **Request the visit**. If you already have another visit there, or already went back, we do not notify you. **Do not remind me** removes it, and the clinic cannot set it again on that visit. |
 | Changing the time | In your appointment tap **Change time**. You pick another day or time with the same person; your insurance, the price and what you wrote stay the same and nothing is charged. If it is not confirmed yet, or the clinic confirms instantly and it is not too late to change, it moves right away. Otherwise the clinic replies and meanwhile your previous time is still yours. |
 | The clinic cannot do the new time, or does not reply | Your appointment keeps its previous time and we let you know. |
 | You already asked for a change, or were offered another time | That one is answered first: only one change can be open per appointment. |
@@ -106,4 +109,5 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
   2 hours.
 - If the patient asks to move the appointment, it shows in **Today** as **CHANGE ASKED**: **Accept the change** or **Can't**. If you do not reply in time, the appointment keeps its time.
 - On the day of the appointment: **Arrived · being seen**, **Finished** or **No-show** (once the time and the waiting time have passed). A “No-show” is erased after 6 months.
+- When it ends: under **When to come back** you pick from 2 weeks to 1 year (up to 30 days after the visit). The person sees it and we notify them once when they can request it. It is only a reminder: it does not hold a time.
 - If someone misses a lot: in **What you sell › Insurance and languages** turn on **Ask for a call after 3 no-shows**. It starts off.

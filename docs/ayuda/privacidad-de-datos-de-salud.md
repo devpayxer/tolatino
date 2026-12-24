@@ -13,6 +13,7 @@ de caso, A-number, documentos ni estatus migratorio.
 | Motivo de la cita | Solo la opción que tocaste | El negocio de esa cita |
 | Tu nota | **Cifrada**; se borra 30 días después de terminar la cita | Quien atiende citas en ese negocio |
 | «No llegó» | La marca que pone el consultorio; se borra a los 6 meses | Tú, ese consultorio y el equipo de To'Latino. Ningún otro consultorio la ve |
+| Cuándo volver | La fecha que marcó el consultorio; se borra 30 días después de cumplirse, o cuando la quitas | Tú y ese consultorio |
 | Foto de una factura o recibo (Ayuda) | Privada; se borra 90 días después de cerrar la solicitud | El negocio y el equipo de To'Latino (queda registrado) |
 | Tu reseña | El texto y tus respuestas | Todos: por eso no se publica con diagnósticos, medicinas, A-number ni números de caso |
 
@@ -39,6 +40,7 @@ A-numbers, documents or immigration status.
 | Reason for the appointment | Only the option you tapped | The business of that appointment |
 | Your note | **Encrypted**; deleted 30 days after the appointment ends | Whoever handles appointments at that business |
 | “No-show” | The mark the clinic sets; erased after 6 months | You, that clinic and the To'Latino team. No other clinic sees it |
+| When to come back | The date the clinic set; erased 30 days after it passes, or when you remove it | You and that clinic |
 | Photo of a bill or receipt (Help) | Private; deleted 90 days after the request is closed | The business and the To'Latino team (it is logged) |
 | Your review | The text and your replies | Everyone: that is why it isn't posted with diagnoses, medicines, A-numbers or case numbers |
 

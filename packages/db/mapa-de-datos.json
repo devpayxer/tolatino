@@ -209,7 +209,7 @@
     "door_searches": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "door_syncs": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "private_event_asks": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "eventos_privados", "fusion": "no", "set": { "note": "'Cuenta borrada'" } } ] },
-    "op_private": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "note_enc": "null", "purge_at": "coalesce(purge_at, now())" } } ] },
+    "op_private": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "note_enc": "null", "purge_at": "coalesce(purge_at, now())", "follow_on": "null" } } ] },
     "operation_line_encargo": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "texto": "null", "media_id": "null" } } ] },
     "operation_lines": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id" } ], "set": { "instructions": "null" } } ] },
     "operation_events": { "reglas": [ { "col": "operation_id", "accion": "vaciar", "fusion": "no", "por": [ { "tabla": "operations", "id": "id", "persona": "user_id", "si": "kind in ('change_asked', 'counter')" } ], "set": { "note": "'{\"es\": \"Pidió un cambio\", \"en\": \"Asked for a change\"}'::jsonb" } } ] },

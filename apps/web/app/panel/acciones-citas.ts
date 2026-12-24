@@ -8,6 +8,7 @@ import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
+import { proximaPoner } from "@/lib/salud-proxima";
 import type { Res } from "./acciones";
 
 /* Citas desde el panel (Hoy, Clientes y el detalle): Confirmar / Otra hora / No puedo; Llegó / No llegó / Terminada;
@@ -58,6 +59,13 @@ export async function citaPagoMarcar(id: string, numero: string, como: ComoPago)
   const r = await citaPagoLocal(a.negocio.id, String(numero ?? ""), como, a.yo.id, (c) => auditar(c, a, "cita.pago_en_persona", { cita: numero, pago: comoPagoL(true)[como] }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
+}
+/* DO-3 · Doctores: cuándo volver (lib/salud-proxima.ts). null lo quita. La auditoría no dice cuándo. */
+export async function citaVolver(id: string, numero: string, cuando: string | null): Promise<Res> {
+  const a = await entrar(id);
+  if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
+  const r = await proximaPoner(a.negocio.id, String(numero ?? ""), cuando === null ? null : String(cuando), (c) => auditar(c, a, "cita.volver", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: día y hora (en la zona del negocio) en que calcula entregar el carro; null la quita. Avisa al cliente cuando cambia (con tope). */
 export async function citaListoAprox(id: string, numero: string, cuando: { ymd: string; m: number } | null): Promise<Res> {

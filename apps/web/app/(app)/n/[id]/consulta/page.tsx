@@ -14,7 +14,7 @@ export const generateMetadata = titulo("Tu cita · To'Latino", "Your visit · To
 
 /* APP-NEG-SALUD-BOOKING (neg-salud-flow.js): llega desde la hoja del servicio (?s=servicio&c=profesional&seg=seguro).
    Ver las horas no pide cuenta; enviar sí. Lo que no se pide en línea (sin cita, consultorio sin citas) vuelve a la ficha. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; c?: string; seg?: string; cambiar?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; c?: string; seg?: string; cambiar?: string; por?: string }> }) {
   const [{ id }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   // DO-3 (S8) · «Cambiar la hora» desde Tu cita: solo el día y la hora de ESA cita. Va antes de leer la ficha, como en Auto y Hogar.
   if (sp.cambiar) {
@@ -30,5 +30,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const con = sp.c && sa.gente.some((p) => p.id === sp.c) ? sp.c : "any";
   const seg = sp.seg && sa.segs.some((x) => x.id === sp.seg) ? sp.seg : null;
   // 9n-5 · A los cuántos días se borra la nota (Configuración · sp_notas_purga_dias).
-  return <Consulta sa={sa} svcId={s.id} con0={con} seg0={seg} notaDias={await valor("sp_notas_purga_dias")} edadMin={sa.tipo === "mascota" ? 0 : await edadMinima(id, [s.id])} es={lang === "es"} yo={!!u} />;
+  return <Consulta sa={sa} svcId={s.id} con0={con} seg0={seg} why0={sp.por === "seguimiento" ? "seguimiento" : null} notaDias={await valor("sp_notas_purga_dias")} edadMin={sa.tipo === "mascota" ? 0 : await edadMinima(id, [s.id])} es={lang === "es"} yo={!!u} />;
 }

@@ -6,7 +6,8 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
+import { citaVolver, citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
+import { VUELVE } from "@/lib/salud-proxima-comun";
 import type { HorasNegocio, SalidasNegocio } from "@/lib/citas-negocio";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { proPaso, totalMandar } from "./acciones-total";
@@ -359,6 +360,14 @@ export function citaDetalle(c: Ctx): Sec {
     out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
   }
   if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
+  // DO-3 · Doctores: cuándo volver. La persona lo ve en su cita y le avisamos cuando ya puede pedirla.
+  if (x.st === "done" && x.sal && (x.sal.volver.puede || x.sal.volver.fecha)) {
+    const V = x.sal.volver, dia = V.fecha ? new Date(`${V.fecha}T12:00:00Z`).toLocaleDateString(c.es ? "es-US" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null;
+    if (V.puede) out.push({ type: "chips", k: E2("CUÁNDO VOLVER · OPCIONAL", "WHEN TO COME BACK · OPTIONAL"), items: [...VUELVE.map(([k, a, b]) => ({ l: E2(a, b), v: "filter", off: c.pending, onClick: () => c.run(() => citaVolver(c.d.id, x.numero, k), E2("Listo. Lo ve en su cita.", "Done. They see it in their visit.")) })),
+      ...(V.fecha ? [{ l: E2("Quitar", "Remove"), v: "filter", off: c.pending, onClick: () => c.run(() => citaVolver(c.d.id, x.numero, null), E2("Quitado.", "Removed.")) }] : [])] });
+    out.push({ type: "note", tone: "info", icon: "calendar", t: dia ? E2(`${n ?? x.who} ve que vuelva alrededor del ${dia}.${V.puede ? " Le avisamos cuando ya pueda pedir la cita." : ""}`, `${n ?? x.who} sees to come back around ${dia}.${V.puede ? " We let them know when they can request the visit." : ""}`)
+      : E2("Le recordamos pedir su próxima cita cuando ya se pueda. Lo puede quitar.", "We remind them to request their next visit when it opens. They can remove it.") });
+  }
   if (puesto) out.push({ type: "note", tone: "info", t: puesto.falta <= 0 ? E2("El depósito cubre el precio final: no hay nada más que cobrar.", "The deposit covers the final price: there is nothing else to collect.")
     : E2(`Cobras en el local ${money(puesto.falta)}${puesto.dep ? ` (el depósito de ${money(puesto.dep)} ya está pagado)` : ""}.`, `Collect ${money(puesto.falta)} at the shop${puesto.dep ? ` (the ${money(puesto.dep)} deposit is already paid)` : ""}.`) });
   else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`Cobras en el local ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `Collect ${x.desde ? "from " : ""}${money(x.total - x.dep)} at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
