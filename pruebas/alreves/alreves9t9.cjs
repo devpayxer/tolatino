@@ -33,7 +33,7 @@ const casos = [
   [PL, '   order by least(case when s.status = \'paused\' then s.paused_until end, s.next_charge_on, s.next_visit_on) nulls last, s.id\n', '', 'TOCA_PLAN elige lo que toca hoy en la ciudad'],
   [PL, 's.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null', 's.next_charge_on <= now()::date and (s.retry_on is null', 'TOCA_PLAN elige lo que toca hoy en la ciudad'],
   // Junta los fallos y nunca hace fallar la tarea
-  [RE, '  await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));\n  B.fin();', '  await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));', 'nunca llama fin()'],
+  [RE, '  await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));\n  // 6. S-82 (24 dic) · Lo que se cobró de más y quedó sin devolver (cobros › repararRentasDeMas).\n  if (!f.userId) await B.uno("de más", () => repararRentasDeMas({ negocio: f.negocio, numero: f.numero }));\n  B.fin();', '  await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));', 'nunca llama fin()'],
   // Un .catch que traga el error de un elemento
   [RV, 'if ((await ejecutarDevolucionSobra(g.id)) === "done") n++;', 'if ((await ejecutarDevolucionSobra(g.id).catch(() => "pending")) === "done") n++;', 'un .catch que traga el error'],
   [CF, '    if (await termina(a, true)) n++;', '    if (await termina(a, true).catch((e) => { console.error(e); return false; })) n++;', 'un .catch que traga el error'],
