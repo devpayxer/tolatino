@@ -92,6 +92,8 @@ export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie")
   }
   if (o.aprobado) return APROBADA;
   if (o.detail === "est") return { es: "Ya le mandaste el precio completo. Si no se va a hacer, cancela la visita.", en: "You already sent the full price. If it is not going ahead, cancel the visit." };
+  // Pasado el tiempo de «Llegué» ya no se puede mandar a marcarlo: lo que queda es «No se hizo» (KC).
+  if (o.detail !== "in" && o.prometio == null && o.fin >= o.lleg_tope) return { es: "Ya pasó el tiempo para marcarlo. Si fuiste y no había nadie, toca «No se hizo» y lo revisa el equipo de To'Latino.", en: "The time to mark it has passed. If you went and nobody was home, tap “It did not happen” and the To'Latino team reviews it." };
   if (o.detail !== "in") return { es: "Primero marca «Llegué». «No había nadie» es para cuando ya estás ahí.", en: "Mark “I arrived” first. “Nobody home” is for when you are already there." };
   if (o.ayuda_viva) return { es: "Esta visita tiene una Ayuda sin resolver: lo que pasó se decide ahí.", en: "This visit has an open help request: what happened is settled there." };
   // Desde esa hora el cliente puede decir «No llegó»: quien no lo marcó a tiempo cancela, y vuelve lo pagado. En una urgencia no hay depósito que perder y, después de «Llegué», la persona
