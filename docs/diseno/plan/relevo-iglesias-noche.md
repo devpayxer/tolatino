@@ -4,6 +4,9 @@ Rama `claude/carril-iglesias-noche`. El código entregado a Integración es el d
 apagadas. Planes: `iglesias-completa.md` y `noche-completa.md`. Decisiones: GV, GS y JV.
 
 ## Lo primero al volver
+Pedido por la coordinadora, sin hacer: comprobar que el aviso de «No llegaron» marcado la misma noche (`noche_nollego`) diga claro «Si sí fuiste, dilo aquí», con su botón.
+Ese caso se queda como está: aviso al momento con el monto, y Ayuda.
+
 Nada abierto a medias. S-83 (dinero, Noche) está hecha: migración 1104, prueba por la pantalla `noche-no-llegaron`, casos finos y carreras en
 `noche-cuentas`, guardián `nocheCuentas` y su «al revés».
 
