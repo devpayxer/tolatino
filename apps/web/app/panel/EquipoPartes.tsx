@@ -49,7 +49,7 @@ export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | n
   if (actual?.nota) out.push({ type: "note", tone: "info", t: actual.nota });
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
   if (o.renta) out.push({ type: "note", tone: "info", icon: "lock", t: E2(`${Fn} renta su espacio: abre solo sus citas y sus clientes. Lo que cobra llega a su cuenta, no a la tuya.`, `${Fn} rents a space: they open only their own bookings and clients. What they charge goes to their account, not yours.`) });
-  out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
+  if (hay.some((p) => p.aparte)) out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
   if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar tu plan. La cuenta del banco la cambia solo el dueño.`, `${Fn} will see your money and can change your plan. Only the owner can change the bank account.`) });
   if (o.partes.includes("team")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a poder invitar y quitar gente de tu equipo. A ti nadie te puede quitar.`, `${Fn} will be able to invite and remove people. Nobody can remove you.`) });
   const no = hay.filter((p) => !o.partes.includes(p.k)).map((p) => p.l), abreL = dichas(o.partes, E2);
