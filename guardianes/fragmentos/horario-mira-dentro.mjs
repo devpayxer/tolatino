@@ -89,7 +89,8 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   // (5)
   enOrden(plano(trozo(sinComent(R), "export async function decidir")), R, "decidir", "salidasDe(x, pagar).includes(d.que)", "insert into booking_decisions", "await cumplir(");
   const cu = re.slice(re.indexOf("async function cumplir("), re.indexOf("async function hacerla("));
-  enOrden(cu, R, "cumplir una decisión", "set tries = tries + 1, next_at = now() +", "done_at is null and what is not null and next_at <= now()", "z.clave === f.clave", "salidasDe(x, f.pagar).includes(f.que)", "await hacerla(");
+  enOrden(cu, R, "cumplir una decisión", "set tries = tries + 1, next_at = now() +", "done_at is null and what is not null and next_at <= now()", "z.clave === f.clave", "const paga = f.pagar && (await sigueCobrando(f));", "salidasDe(x, paga).includes(f.que)", "await hacerla({ ...f, pagar: paga }", "avisarPorDecidir(f.biz, [x]");
+  if (!/const sigueCobrando = [^`]*`select equipo_hoy_puede\(\$1, \$2::uuid, array\['pay'\]\) or exists \(/.test(re)) falla(G, R, 0, "cumplir una decisión no vuelve a mirar el permiso de Cobros");
   if (!si(plano(sinComent(A)), 'accesoPanel(id, "ord")') || /export async function \w+\([^)]*\)[^{]*\{(?! const a = await entrar\(id\); if \(!a\) return)/.test(plano(sinComent(A)).replace(/Promise<[^{]*?(?:\{[^}]*\}[^{]*?)*> \{/g, "{"))) falla(G, A, 0, "una acción de decidir no entra con «Hoy y pedidos»");
   const ES = "apps/web/lib/equipo-salida.ts", sal = existsSync(ES) ? plano(sinComent(ES)) : "";
   if (!/leaving is not null and m\.status = 'active' and not \$\{LE_QUEDA\}`, \[m\.id\]/.test(sal)) falla(G, ES, 0, "la baja del equipo se da con citas por delante");

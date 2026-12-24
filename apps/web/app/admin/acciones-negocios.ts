@@ -347,22 +347,28 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
 }
 
 /* 24 dic (docs/diseno/plan/comida-en-casa.md) · Dónde cocina un negocio de Comida. El dueño lo declara al registrarse y no lo cambia solo: de ahí salen el permiso de comida casera
-   (0859) y que su dirección no se vea. Lo corrige el equipo, con motivo, cuando se muda o lo dijo mal. */
+   (0859) y que su dirección no se vea. Lo corrige el equipo, con motivo, cuando se muda o lo dijo mal.
+   S-118 · «En un local» no enseña nada por sí solo: queda por confirmar, y es el dueño quien dice en su panel cuál es la dirección del local y que puede verse
+   (acciones-direccion.ts › direccionGuardar con «local»). Hasta entonces sigue como cocina de casa: su calle no sale y su permiso se pide. Guardián aDomicilioSinCalle. */
 export async function cocinaCambiar(id: string, donde: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (donde !== "casa" && donde !== "local") return no(E2("Elige dónde cocina.", "Choose where they cook."));
   const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const r = await c.query(`update businesses set works_from_home = $2::boolean, admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $3::text)), updated_at = now()
-                              where id = $1 and category_id = 'NEG-FOOD' and works_from_home is distinct from $2::boolean`, [b.id, donde === "casa", s.id]);
+    const r = donde === "casa"
+      ? await c.query(`update businesses set works_from_home = true, admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $2::text)), updated_at = now()
+                        where id = $1 and category_id = 'NEG-FOOD' and (not works_from_home or admin_edits->'cocina' ? 'espera')`, [b.id, s.id])
+      : await c.query(`update businesses set admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $2::text, 'espera', true)), updated_at = now()
+                        where id = $1 and category_id = 'NEG-FOOD' and works_from_home and not coalesce(admin_edits->'cocina' ? 'espera', false)`, [b.id, s.id]);
     if (!r.rowCount) return E2("No cambió nada: ya estaba así o no es un negocio de Comida.", "Nothing changed: it was already set that way or it is not a Food business.");
-    await auditar(c, { actor: s.id, action: "negocio.cocina", targetKind: "business", targetId: b.id, city: b.city_id, before: { cocina: donde === "casa" ? "local" : "casa" }, after: { cocina: donde }, reason: m });
+    await auditar(c, { actor: s.id, action: "negocio.cocina", targetKind: "business", targetId: b.id, city: b.city_id, before: { cocina: donde === "casa" ? "local" : "casa" }, after: { cocina: donde === "casa" ? "casa" : "local, por confirmar" }, reason: m });
     return null;
-  }, E2("Guardado. Su permiso y su dirección ya siguen lo nuevo.", "Saved. Their permit and address now follow the change."));
-  // Cambia si su dirección se ve: el dueño lo sabe en el momento.
+  }, donde === "local" ? E2("Guardado. El dueño confirma en su panel la dirección del local; hasta entonces su calle no se ve.", "Saved. The owner confirms the shop’s address in their dashboard; until then their street stays hidden.")
+    : E2("Guardado. Su calle no se ve y se le pide el permiso de comida casera.", "Saved. Their street is hidden and the homemade food permit is required."));
+  // El dueño lo sabe en el momento, y si le toca confirmar, el aviso abre esa pantalla.
   if (r.ok) await avisarNegocio(id, "biz_msg_equipo", donde === "local"
-    ? { texto: "Anotamos que cocinas en un local: tu dirección ya se ve en tu página. Si no es así, escríbenos.", texto_en: "We noted that you cook in a commercial space: your address now shows on your page. If that is not right, write to us." }
+    ? { texto: "Anotamos que ahora cocinas en un local. Confirma su dirección para que salga en tu página; mientras tanto, tu calle no se ve.", texto_en: "We noted that you now cook in a commercial space. Confirm its address so it shows on your page; until then, your street stays hidden." }
     : { texto: "Anotamos que cocinas en tu casa: tu dirección ya no se ve en tu página y hace falta tu permiso de comida casera.", texto_en: "We noted that you cook at home: your address no longer shows on your page and your homemade food permit is required." },
-    { href: `/panel/${id}`, ref: ["business", id] });
+    { href: donde === "local" ? `/panel/${id}/pagina/dir` : `/panel/${id}`, ref: ["business", id] });
   return r;
 }
 

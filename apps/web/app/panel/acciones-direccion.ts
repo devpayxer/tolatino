@@ -25,10 +25,14 @@ export async function direccionLeer(negocio: string): Promise<DirNegocio | null>
   return direccionNegocio(negocio);
 }
 
-export async function direccionGuardar(negocio: string, x: { calle?: string; zip?: string; pin?: [number, number] | null }): Promise<ResDirNeg> {
+class YaNoEspera extends Error {}
+export async function direccionGuardar(negocio: string, x: { calle?: string; zip?: string; pin?: [number, number] | null; local?: boolean }): Promise<ResDirNeg> {
   if (!(await mismoOrigen())) return no("No se pudo guardar.", "Could not save.");
   const acc = await accesoPanel(negocio, "page");
   if (!acc) return no("No tienes acceso a esta parte del panel.", "You do not have access to this part of the dashboard.");
+  // S-118 · «Es mi local: mostrarla»: solo el dueño, y solo si el equipo anotó que ya no cocina en su casa. Es lo único que vuelve pública una calle que no se veía.
+  const local = x?.local === true;
+  if (local && acc.kind !== "owner") return no("Esto lo confirma el dueño.", "The owner confirms this.");
   const calle = String(x?.calle ?? "").replace(/\s+/g, " ").trim().slice(0, 120), zip = String(x?.zip ?? "").trim();
   if (calle.length < 4 || !/\d/.test(calle)) return no("Escribe la calle y el número.", "Enter street and number.");
   if (!/^\d{5}$/.test(zip)) return no("El código postal tiene 5 números.", "ZIP has 5 digits.");
@@ -44,10 +48,12 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
     const address = b.casa ? null : `${calle}, ${zip}`;
     await c.query(`update businesses set address = $2, works_from_home = works_from_home or ($5::boolean and category_id <> 'NEG-FOOD'), geo = st_setsrid(st_point($3::float8, $4::float8), 4326)::geography, admin_edits = admin_edits - 'address', updated_at = now() where id = $1`,
       [negocio, address, u.lng, u.lat, b.casa]);
+    if (local && !(await c.query(`update businesses set works_from_home = false, admin_edits = admin_edits #- '{cocina,espera}' where id = $1 and category_id = 'NEG-FOOD' and operation is distinct from 'casa' and works_from_home and admin_edits->'cocina' ? 'espera'`, [negocio])).rowCount)
+      throw new YaNoEspera();
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.direccion', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
-      [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, lat: b.lat, lng: b.lng }), JSON.stringify({ address, lat: u.lat, lng: u.lng, calidad: u.calidad })]);
+      [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, lat: b.lat, lng: b.lng }), JSON.stringify({ address, lat: u.lat, lng: u.lng, calidad: u.calidad, ...(local ? { local: "confirmado" } : {}) })]);
     return { ok: true } as const;
-  });
+  }).catch((e) => { if (e instanceof YaNoEspera) return no("Eso ya no está por confirmar. Vuelve a abrir esta pantalla.", "That is no longer waiting for you. Open this screen again."); throw e; });
 }
 
 /* BEL-4 · Hasta dónde llega quien va a domicilio en Belleza. Sin esto no recibe reservas a domicilio en línea (lib/citas.ts enviarCita): el radio de fábrica no vale. */

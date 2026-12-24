@@ -2,14 +2,15 @@
 // restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/equipo-una-puerta.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'equipoUnaSolaPuerta', L = 'apps/web/lib/', M = 'packages/db/migrations/1240_equipo_hoy.sql';
+const R = ENT.RAIZ, G = 'equipoUnaSolaPuerta', L = 'apps/web/lib/', M = 'packages/db/migrations/1240_equipo_hoy.sql', V = 'packages/db/migrations/1353_equipo_hoy_con_cuenta_activa.sql'; // la vista vigente es la 1353; la función, la 1240
 const SOLA = 'por su cuenta: se usa equipo_hoy', CASA = 'pregunta si alguien es del negocio', VIVA = 'equipo_hoy: activa, con cuenta';
 // [archivo, texto (una vez; null = archivo nuevo), defecto, mensaje que tiene que salir]
 const casos = [
-  [M, ' and m.panel_off_at is null', '', VIVA],
-  [M, "m.status = 'active' and ", '', VIVA],
-  [M, " and b.status <> 'merged'", '', VIVA],
-  [M, "then array['all']::text[] else", "then coalesce(m.panel_access, '{}') else", 'la dueña, todo'],
+  [V, ' and m.panel_off_at is null', '', VIVA],
+  [V, "m.status = 'active' and ", '', VIVA],
+  [V, " and b.status <> 'merged'", '', VIVA],
+  [V, "then array['all']::text[] else", "then coalesce(m.panel_access, '{}') else", 'la dueña, todo'],
+  [V, " and cuenta_estado(u.status, u.status_until) in ('active', 'muted')", '', VIVA],
   [M, " and e.partes && (p_partes || 'all'::text)", '', 'alguna de esas partes'],
   [L + 'panel.ts', 'm.kind, m.partes\n       from equipo_hoy m', 'm.kind, m.panel_access as partes\n       from business_members m', SOLA],
   [L + 'soporte.ts', "select 1 from equipo_hoy e where e.business_id = c.business_id", "select 1 from business_members e where e.business_id = c.business_id", 'los casos del negocio'],

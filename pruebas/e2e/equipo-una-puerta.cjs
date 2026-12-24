@@ -2,6 +2,7 @@
 // reales de la app y con sesiones reales: las mismas seis personas pasan por cada puerta y todas responden igual.
 //   dueña: todo · encargada («all»): todo · mostrador («msg»): Mensajes y nada más · cocina («cat»): nada de esto · pausada («msg» y «all», con su acceso quitado) y
 //   exempleada (ya no está): nada, en ninguna puerta.
+//   S-118 (1353) · suspendida (su cuenta, no su puesto): nada mientras dure, ni avisos; yaCumplio (la suspensión venció) y silenciada (solo en la comunidad): lo suyo.
 // Datos propios (vale dos veces seguidas). Uso: node pruebas/e2e/equipo-una-puerta.cjs
 const ENT = require('../lib/entorno.cjs');
 const crypto = require('crypto');
@@ -14,16 +15,17 @@ const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
 const usuario = async (tel, n) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, 'Puerta', 'hzl', 'es', true) returning id::text`, [`+1${tel}`, n])).id;
 async function entrar(tel) {
-  const pide = (u, b) => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', origin: B }, body: JSON.stringify(b) });
+  const pide = (u, b, cookie = '') => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', origin: B, cookie }, body: JSON.stringify(b) });
   await db.query('delete from otp_codes');
-  const a = await (await pide('/api/cuenta/codigo', { telefono: tel })).json();
-  const r = await pide('/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba });
+  const p = await pide('/api/cuenta/codigo', { telefono: tel }), a = await p.json(), disp = p.headers.getSetCookie().map((x) => x.split(';')[0]).join('; '); // el código vale en el aparato que lo pidió
+  const r = await pide('/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }, disp);
   const c = r.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');
   if (!r.ok || !c) throw new Error('no entró ' + r.status + ' ' + JSON.stringify(a).slice(0, 200));
   return c;
 }
 /* quién → [partes, ¿Mensajes?, ¿todo?, ¿es del equipo hoy?] */
-const GENTE = { duena: ['owner', '{all}', 1, 1, 1], encargada: ['staff', '{all}', 1, 1, 1], mostrador: ['staff', '{msg}', 1, 0, 1], cocina: ['staff', '{cat}', 0, 0, 1], pausada: ['staff', '{msg}', 0, 0, 0], pausadaTodo: ['staff', '{all}', 0, 0, 0], exempleada: ['staff', '{msg}', 0, 0, 0] };
+const GENTE = { duena: ['owner', '{all}', 1, 1, 1], encargada: ['staff', '{all}', 1, 1, 1], mostrador: ['staff', '{msg}', 1, 0, 1], cocina: ['staff', '{cat}', 0, 0, 1], pausada: ['staff', '{msg}', 0, 0, 0], pausadaTodo: ['staff', '{all}', 0, 0, 0], exempleada: ['staff', '{msg}', 0, 0, 0],
+  suspendida: ['staff', '{all}', 0, 0, 0], yaCumplio: ['staff', '{msg}', 1, 0, 1], silenciada: ['staff', '{msg}', 1, 0, 1] };
 const quienes = (o) => Object.entries(GENTE).filter(([, g]) => g[o]).map(([k]) => k).sort().join(',');
 
 (async () => {
@@ -36,6 +38,7 @@ const quienes = (o) => Object.entries(GENTE).filter(([, g]) => g[o]).map(([k]) =
         values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, case when $7 then $8::uuid end, case when $7 then 'prueba' end, case when $6 = 'removed' then now() end, case when $6 = 'removed' then 'owner' end)`,
       [N, ID[k], g[0], k, g[1], k === 'exempleada' ? 'removed' : 'active', k.startsWith('pausada'), ID.duena]);
     }
+    await db.query(`update users set status = 'suspended', status_until = null where id = $1`, [ID.suspendida]); await db.query(`update users set status = 'suspended', status_until = now() - interval '1 minute' where id = $1`, [ID.yaCumplio]); await db.query(`update users set status = 'muted', status_until = null where id = $1`, [ID.silenciada]);
     const cada = async (f) => { const L = []; for (const k of Object.keys(GENTE)) if (await f(ID[k], k)) L.push(k); return L.sort().join(','); };
 
     // Mensajes
@@ -87,7 +90,7 @@ const quienes = (o) => Object.entries(GENTE).filter(([, g]) => g[o]).map(([k]) =
 
     // Lo servido, con su sesión: Publicar un evento
     const publican = [];
-    for (const k of Object.keys(GENTE)) {
+    for (const k of Object.keys(GENTE)) if (k !== 'suspendida') { // suspendida: no puede ni entrar a su cuenta
       const p = await (await fetch(`${B}/eventos/publicar`, { headers: { cookie: await entrar(TEL[k]) } })).text();
       if (p.includes(`Una Puerta ${RUN}`)) publican.push(k);
     }

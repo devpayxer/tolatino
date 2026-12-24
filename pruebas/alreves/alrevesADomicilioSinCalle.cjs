@@ -12,6 +12,9 @@ const casos = [
   ['packages/db/migrations/0629_defecto.sql', null, 'drop trigger if exists businesses_a_domicilio_sin_calle on businesses;\n', 'apaga el disparador'],
   [P, "works_from_home or operation = 'casa') as casa", 'works_from_home) as casa', 'en alguna categoría'],
   [A, "works_from_home or operation = 'casa' as casa", 'works_from_home as casa', 'dice que guardó la calle'],
+  [P, 'if (local && acc.kind !== "owner")', 'if (local && !acc)', 'sin que la confirme el dueño'],
+  [P, "and works_from_home and admin_edits->'cocina' ? 'espera'", 'and works_from_home', 'sin que la confirme el dueño'],
+  [A, "? await c.query(`update businesses set works_from_home = true,", '? await c.query(`update businesses set works_from_home = $2::boolean,', 'la muestra solo su dueño'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
