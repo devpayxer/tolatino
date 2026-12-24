@@ -651,6 +651,7 @@ export async function cambiarHoraVisita(userId: string, numero: string, horaId: 
     const antes = cuandoL(o), tomada = no(`Esa hora ya no está libre. La tuya sigue igual: ${antes.es}.`, `That time is no longer open. Yours stays the same: ${antes.en}.`, { hora: true });
     const e = await elegirHora(c, o.biz, o, quiere);
     if (!e.ok) return e.hora ? tomada : { ok: false, msg: YA_NO_ESTA };
+    if (!(await itemDe(c, e.x, String(o.det.item_id)))) return { ok: false, msg: YA_NO_ESTA }; // sin su permiso no se ofrecen horas nuevas (como horasVisCliente); la que ya tiene sigue en pie
     if (e.x.off.svc || e.x.off.citas) return { ok: false, msg: NO_RECIBE(e.x.name) };
     if (await cierraVis(c, o, e.h.dia, e.h.min)) return no(`El negocio ya no abre a esa hora. La tuya sigue igual: ${antes.es}.`, `The business is no longer open at that time. Yours stays the same: ${antes.en}.`, { hora: true });
     const ini = (await c.query<{ t: string }>(`select ((($1::date + make_interval(mins => $2::int)) at time zone $3))::text as t`, [e.h.dia, e.h.min, o.tz])).rows[0]!.t;

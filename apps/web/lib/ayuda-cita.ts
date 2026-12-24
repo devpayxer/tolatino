@@ -211,7 +211,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && a.decision === "ok" && ["answered", "resolved"].includes(a.status)
     ? (await db().query<GarantiaAyuda>(
         `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada
-           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [a.id])).rows[0] ?? null : null;
+           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and h.closed_by is distinct from 'admin'`, [a.id])).rows[0] ?? null : null; // lo que decidió el equipo cierra la visita
   // 24 dic · Si el negocio ya no la puede recibir, se dice por qué y se ofrece la revisión, en vez de un botón que no lleva a nada.
   if (garantia && !garantia.usada) garantia.no = await (await import("./visita-garantia")).garantiaSinSalida(userId, garantia.num);
   const { ampliable, ...sola } = a ?? { ampliable: false };
@@ -360,7 +360,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
   // 24 dic · «Que vuelva sin cargo» aceptado y el negocio ya no puede recibir esa visita: To'Latino lo revisa, aunque la persona ya hubiera dicho «Entendido». Mientras se pueda reservar, no.
   if (accion === "revisar" && h.decision === "ok" && h.wants === "reponer" && ["answered", "resolved"].includes(h.status)) {
-    const num = (await db().query<{ n: string }>(`select h.number as n from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and o.details->>'rubro' in ('auto', 'hogar') and o.status = 'done' and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id))`, [h.id])).rows[0]?.n;
+    const num = (await db().query<{ n: string }>(`select h.number as n from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and o.details->>'rubro' in ('auto', 'hogar') and o.status = 'done' and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)) and h.closed_by is distinct from 'admin'`, [h.id])).rows[0]?.n;
     if (!num || !(await (await import("./visita-garantia")).garantiaSinSalida(userId, num))) return cambio();
     return escalar(h, numero);
   }

@@ -50,7 +50,9 @@ const parte = (t) => console.log(`\n${t}`);
     const r2 = await pedir(insp, 4500); ok(r2.ok, 'y se reserva', r2);
     await etiqueta(false); ok(!(await enFicha(insp)) && !(await pedir(insp, 4500)).ok, 'se la quitan: se oculta sola y no se reserva');
     const c = r2.ok ? await T.cita(r2.numero) : null; ok(c?.status === 'confirmed' && c.total === 4500 && (await T.lineas(r2.numero)).length === 1, 'la cita que ya estaba sigue igual', c);
-    await etiqueta(true); await declara(false); ok(!(await enFicha(insp)), 'si el taller deja de declararla, tampoco sale'); await declara(true); ok(await enFicha(insp), 'y vuelve al declararla otra vez, con la etiqueta puesta');
+    await etiqueta(true); await declara(false); ok(!(await enFicha(insp)), 'si el taller deja de declararla, tampoco sale'); const e1 = await T.v1(`select 'inspector' = any (coalesce(filter_values, '{}')) as si from businesses where id = $1`, [taller]); ok(!e1.si, 'y la etiqueta se va con ella');
+    await declara(true); const p2b = await permiso(); ok(p2b?.estado === 'revision' && !(await enFicha(insp)) && (await cola()).includes('open'), 'al declararla otra vez no se da por buena sola: la comprueba el equipo', p2b); await etiqueta(true); ok(await enFicha(insp), 'verificada otra vez, sale');
+    await T.q(`update items set removed_at = now() where business_id = $1 and template_id in (select id from service_templates where license_need = 'inspeccion_estado')`, [taller]); await T.q(`update items set removed_at = null where id = any($1::bigint[])`, [[insp, emis]]); ok(!(await enFicha(insp)) && (await permiso())?.estado === 'revision', 'quitar los servicios de inspección y volver a ponerlos tampoco la da por buena'); await etiqueta(true);
 
     parte('C · Por estado');
     await ciudad(NJ); const p4 = await permiso(); ok(p4?.estado === 'revision' && !(await enFicha(insp)), 'la etiqueta es del estado donde se comprobó: al pasar a otro, se pide otra vez', p4);

@@ -101,9 +101,10 @@ begin
     insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) select 'lic', 'business', b.id, b.id, b.city_id
       where not exists (select 1 from queue_items q where q.queue = 'lic' and q.subject_kind = 'business' and q.subject_id = b.id and q.decided_by is not null) on conflict do nothing;
   else update queue_items set status = 'decided', decision = 'withdrawn', reason = 'Ya la declaró o ya no la ofrece', decided_at = now() where queue = 'lic' and subject_kind = 'business' and subject_id = b.id and status = 'open'; end if;
-  -- Lo que ya no aplica se retira, y su aviso en la cola se cierra.
+  -- Lo que ya no aplica se retira, y su aviso en la cola se cierra. La etiqueta de inspector se va con su licencia: si vuelve a declararla o a ofrecerla, la comprueba otra vez el equipo.
   for l in update licenses set status = 'withdrawn', updated_at = now() where business_id = b.id and member_id is null and kind in ('inspector_estatal', 'inspeccion_sin_programa') and status <> 'withdrawn'
-      and (quiere is null or kind <> quiere) returning id loop
+      and (quiere is null or kind <> quiere) returning id, kind loop
+    if l.kind = 'inspector_estatal' then update businesses set filter_values = array_remove(filter_values, 'inspector'), updated_at = now() where id = b.id and 'inspector' = any (filter_values); end if;
     update queue_items set status = 'decided', decision = 'withdrawn', reason = 'Ya no la pide o no la declara', decided_at = now() where queue = 'lic' and subject_kind = 'license' and subject_id = l.id::text and status = 'open';
   end loop;
   if quiere is null then return; end if;

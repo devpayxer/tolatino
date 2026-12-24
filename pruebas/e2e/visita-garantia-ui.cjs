@@ -83,6 +83,9 @@ const FRANJA = /^\d{1,2} (AM|PM)–\d{1,2} (AM|PM)$/, HORA = /^\d{1,2}:\d{2} (AM
       ok((await boton(p, es ? /^Reservar la visita sin cargo$/ : /^Book the free visit$/).count()) === 0, `${m}: sin un botón que no lleva a nada`); return p.locator('[data-pieza="garantia-no"]:visible').first();
     });
     await cuatro(Ana, `/n/${cerrado.id}/visita?warr=${h3}`, 'cerro-enlace', async (p, es, m) => { await hay(p, es ? /cerró, así que esta visita/ : /closed, so this visit/, `${m}: el enlace también lo dice`); });
+    // El enlace de un negocio donde no tiene ninguna solicitud no da su nombre ni su teléfono.
+    const aj = await tab(Ana, VISTAS[0], 'es'); sql(`update businesses set phone = '+15705550123' where id = '${auto.id}'`);
+    for (const w of ['H-1', h3]) { const r = await aj.goto(`${B}/n/${auto.id}/visita?warr=${w}`), h = await aj.content(); ok(!/5705550123|570\) 555-0123/.test(h) && (r.status() === 404 || /No encontramos/.test(await texto(aj))), `con ${w === h3 ? 'su solicitud de otro negocio' : 'una solicitud que no es suya'}: ni el nombre ni el teléfono`); }
     const t3 = await tab(Ana, VISTAS[0], 'es'); await ir(t3, `/cita/${e3}/ayuda`); await boton(t3, /^Pedir revisión a To’Latino$/).click();
     await hay(t3, /To’Latino la revisa en 48 h|LA REVISA TO’LATINO|To’Latino está revisando/i, 'pedir revisión lo confirma'); ok(sql(`select status from help_requests where number = '${h3}'`) === 'escalated', 'y llega a la cola de To’Latino'); await foto(t3, 'cerro-revision-telefono-es');
 

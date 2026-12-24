@@ -75,7 +75,12 @@ const parte = (t) => console.log(`\n${t}`);
       if (que !== 'sin horas') await T.q(`update businesses set status = 'active' where id = $1`, [plomero]);
     }
     const r1 = await revisar(), s1 = await st(); ok(r1.ok && s1.status === 'escalated' && s1.cola === 1, 'pide revisión: queda en la cola de To’Latino, una vez', { r1, s1 });
+    const r1b = await revisar(); ok(!r1b.ok && (await st()).cola === 1, 'otro toque no abre otro caso', r1b);
+    // El equipo decide (como decidirSop): vale lo que decidió. Ni se reserva además la visita, ni se vuelve a mandar a revisión.
+    await T.q(`update help_requests set status = 'resolved', resolution = 'Devuelto', resolved_at = now(), closed_by = 'admin', refunded_cents = 4000 where number = $1`, [g.h]); await T.q(`update queue_items set status = 'decided', decision = 'resuelta', decided_at = now() where subject_kind = 'help_request' and subject_id = (select id::text from help_requests where number = $1)`, [g.h]);
+    const r2 = await revisar(), r3 = await pedir(plomero, g.h); ok(!r2.ok && (await st()).status === 'resolved' && !r3.ok, 'lo que decidió el equipo no se manda otra vez a revisión', { r2, r3 });
     await T.q(`update business_hours set open = true where business_id = $1`, [plomero]);
+    const r4 = await pedir(plomero, g.h); ok(!r4.ok && /ya revisó y cerró/.test(r4.msg.es) && !!r4.msg.en && (await vista()) === null, 'y con horas otra vez, tampoco se reserva la visita gratis', r4);
     const p = await T.conGarantia(T.ana, plomero, { ...dH, plan: 'PL-1' }), rp = await pedir(plomero, p.h); ok(!rp.ok && /plan/.test(rp.msg.es), 'la de un plan: dice cómo acordarla', rp);
     if (VG) ok((await VG.visitaDeGarantia(T.DB.db(), T.ana, p.h)).por === 'plan', 'visitaDeGarantia es la puerta: dice que viene de un plan');
   } catch (e) { fallas++; console.log(`  ✗ ${e.stack || e.message}`); }

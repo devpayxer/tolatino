@@ -24,6 +24,7 @@ const casos = [
   ['apps/web/lib/licencias.ts', " and l.kind <> 'inspeccion_sin_programa'", '', 'la página pública de licencias'],
   [PN, 'suyo.has(clase) ? {} : { sinComprobar: true as const }', '{}', 'en todo estado sin comprobar'],
   [M, 'elsif b.etiqueta and coalesce(b.declara, true) then', 'elsif b.etiqueta or b.declara then', 'solo con la etiqueta verificada'],
+  [M, "if l.kind = 'inspector_estatal' then update businesses", 'if false then update businesses', 'no la da por buena sola'],
   [M, ' for no key update of x;', ';', 'se bloquea el negocio'],
   [M, 'create trigger inspeccion_negocio after update on businesses', 'create trigger inspeccion_negocio after insert on businesses', 'falta el disparador inspeccion_negocio'],
   [M, 'create trigger inspeccion_otro_estado before update of city_id on businesses', 'create trigger inspeccion_otro_estado before insert on businesses', 'falta el disparador inspeccion_otro_estado'],

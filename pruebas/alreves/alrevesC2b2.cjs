@@ -26,6 +26,10 @@ const casos = [
   [L, OT, '({ ...cantidadDe(det), m: medidaCita(det),', '({ n: Number((det as { n?: number })?.n ?? 1), u: null, m: medidaCita(det),'], // la vista lee la cantidad cruda
   // ── garantiaSinCargo ──
   [W, 'apps/web/lib/visita-garantia.ts', 'name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1,', 'name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 4,'], // garantía por varias llantas
+  [W, 'apps/web/lib/visita-garantia.ts', 'if (r.decidida) return DECIDIDA;', ''], // el equipo devolvió y además se reserva gratis
+  [W, 'apps/web/lib/ayuda-cita.ts', " and h.closed_by is distinct from 'admin'`, [h.id])", '`, [h.id])'], // lo decidido vuelve a revisión sin fin
+  [W, 'apps/web/lib/ayuda-cita.ts', " and h.closed_by is distinct from 'admin'`, [a.id])", '`, [a.id])'], // la ayuda sigue ofreciendo la visita
+  [W, 'apps/web/app/(app)/n/[id]/visita/page.tsx', ' and h.user_id = $3`, [id, sp.warr, u.id]', '`, [id, sp.warr]'], // el teléfono de un negocio que no se ve
   [W, 'apps/web/lib/visita-garantia.ts', 'if (!v.ok) return await mal(', 'if (false) return await mal('], // una garantía inventada abre un servicio pm sin pre
   ['trasladoDosLugares', 'apps/web/lib/lugar-auto.ts', 'o.user_id = $3::uuid and x.id = $2::bigint and x.user_id = $3::uuid', 'o.user_id = $3::uuid and x.id = $2::bigint'], // el lugar se copia sin mirar de quién es la cita
   // ── piezaRespuestaForma ──

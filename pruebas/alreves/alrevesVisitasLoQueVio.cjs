@@ -22,6 +22,7 @@ const casos = [
   [P, '...(x.tel ? [{ l: E2("Llamar", "Call")', '...(false ? [{ l: E2("Llamar", "Call")'],
   [V, 'if (!mismaHora || visto.estado !== o.status) return', 'if (!mismaHora) return'], // AUT-53 · una confirmada se suelta sin habérselo dicho
   [V, 'if (!(await pasarCupo(c, g, grupoVivo(o)))) return tomada;', 'await soltar(c, grupoVivo(o)); if (!(await pasarCupo(c, g, []))) return tomada;'], // suelta la de antes sin tener la nueva
+  [V, 'if (!(await itemDe(c, e.x, String(o.det.item_id)))) return', 'if (false) return'], // una hora nueva en un anuncio que se quedó sin su permiso
   [V, 'if (visto != null && visto !== slotDe(', 'if (false && visto !== slotDe('], // el negocio confirma una hora que no vio
   [P, '"confirmar", undefined, undefined, visto(x))', '"confirmar")'],
 ];

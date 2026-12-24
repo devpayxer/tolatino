@@ -27,6 +27,7 @@ export type FotoVisita = {
 };
 type No = { ok: false; por: "no" | "usada" | "plan"; msg: Bi; cita?: string };
 const NO: No = { ok: false, por: "no", msg: { es: "Esa visita sin cargo ya no está disponible (ya la reservaste o la solicitud cambió).", en: "That free visit is no longer available (you already booked it or the request changed)." } };
+const DECIDIDA: No = { ok: false, por: "no", msg: { es: "To'Latino ya revisó y cerró esta solicitud: vale lo que se decidió ahí.", en: "To'Latino already reviewed and closed this request: what was decided there stands." } };
 const lista = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 
 /* La garantía de una ayuda: suya, «que vuelva sin cargo» aceptado por el negocio, de una cita de Auto o Hogar ya cerrada y sin usar (la que no se dio por el negocio se reserva otra vez: 0586,
@@ -34,14 +35,16 @@ const lista = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 export async function visitaDeGarantia(c: Q, userId: string, num: string, o: { negocio?: string; bloquear?: boolean } = {}): Promise<{ ok: true; g: FotoVisita } | No> {
   if (!/^H-\d{1,12}$/.test(num)) return NO;
   // nosemgrep: tolatino-sql-con-texto-interpolado — lo único que se interpola es « for update of h», fijo aquí; los datos van en $1…$3
-  const r = (await c.query<{ id: string; de: string; op: string; negocio: string; nombre: string; det: Det; dur: number; usada: string | null; perdida: boolean }>(
+  const r = (await c.query<{ id: string; de: string; op: string; negocio: string; nombre: string; det: Det; dur: number; usada: string | null; perdida: boolean; decidida: boolean }>(
     `select h.id::text, o.number as de, o.id::text as op, o.business_id as negocio, b.name as nombre, o.details as det, coalesce(o.duration_min, 60) as dur,
-            (select w.number from operations w where w.id = h.warranty_op_id) as usada, coalesce(garantia_perdida(h.warranty_op_id), false) as perdida
+            (select w.number from operations w where w.id = h.warranty_op_id) as usada, coalesce(garantia_perdida(h.warranty_op_id), false) as perdida, coalesce(h.closed_by = 'admin', false) as decidida
        from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = o.business_id
       where h.number = $1 and h.user_id = $2 and o.user_id = $2 and h.business_id = o.business_id and ($3::text is null or h.business_id = $3) and h.wants = 'reponer' and h.decision = 'ok'
         and h.status in ('answered', 'resolved') and o.kind = 'appointment' and o.status = 'done' and o.details->>'rubro' in ('auto', 'hogar')${o.bloquear ? " for update of h" : ""}`, [num, userId, o.negocio ?? null])).rows[0];
   if (!r) return NO;
   if (r.usada && !r.perdida) return { ok: false, por: "usada", cita: r.usada, msg: { es: "Esa visita sin cargo ya la reservaste.", en: "You already booked that free visit." } };
+  // Si el equipo ya decidió el caso, vale lo que decidió: la visita sin cargo que faltaba no queda además pendiente (con dinero devuelto serían las dos cosas).
+  if (r.decidida) return DECIDIDA;
   const d = r.det, rubro = d.rubro as "auto" | "hogar";
   // La visita de un plan todavía no se reserva por aquí: se dice, y queda la salida de siempre.
   if (d.plan) return { ok: false, por: "plan", msg: { es: `Esa visita fue de tu plan con ${r.nombre}: escríbele para acordar cuándo vuelve sin cargo.`, en: `That visit was part of your plan with ${r.nombre}: message them to agree when they come back at no charge.` } };

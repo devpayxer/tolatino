@@ -41,7 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/visita?warr=${sp.warr}`)}`);
     const v = await visitaDeGarantia(db(), u.id, sp.warr, { negocio: id });
     if (!v.ok && v.cita) redirect(`/cita/${v.cita}`);
-    const n = (await db().query<{ id: string; nombre: string; telefono: string | null }>(`select id, name as nombre, phone as telefono from businesses where id = $1`, [id])).rows[0];
+    const n = (await db().query<{ id: string; nombre: string; telefono: string | null }>(`select b.id, b.name as nombre, b.phone as telefono from businesses b join help_requests h on h.business_id = b.id where b.id = $1 and h.number = $2 and h.user_id = $3`, [id, sp.warr, u.id])).rows[0]; // solo con una solicitud suya en ese negocio
     if (!n) notFound();
     const g = v.ok ? v.g : null;
     return <VisitaGarantia neg={n} alto={v.ok ? null : v.msg} es={lang === "es"} g={g && { num: g.num, de: g.de, svc: g.svc, opts: g.opts.map((o) => o.o), adds: g.adds, auto: g.rubro === "auto", franja: g.dom, veh: g.veh, lugar: g.casa?.dir ?? (g.dom ? g.lugar : null), inq: g.casa?.tenure === "inq" }} />;
