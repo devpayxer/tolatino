@@ -146,6 +146,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // C-11a (1281) · La tarjeta en garantía de una mesa: los avisos que se deben, el cobro a las 48 horas, la devolución y lo que se suelta.
         ["garantiasMesa", async () => (await import("./mesa-garantia")).barrerGarantias()],
         ["entregasTarde", async () => (await import("./entrega-tarde")).barrerEntregasTarde()],
+        // TIE-0 · S8 · Lo de una tienda ya pagado que nadie recoge: avisos el día y a los 3 días; pasados los días de la tienda, la cola del equipo. No mueve dinero.
+        ["sinRecoger", async () => (await import("./sin-recoger")).barrerSinRecoger()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).
         ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],
@@ -163,6 +165,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // S-82 · Lo que se debe devolver y todavía no volvió, y lo que nadie llegó a decir (el proceso se cortó).
         // 24 dic · Las disputas guardadas como perdidas, una pregunta al banco por cada una: la consulta que cerró sin quitar dinero se corrige.
         ["consultasDelBanco", async () => (await import("./disputas")).revisarConsultas()],
+        // TIE-0 · S4 · Un apartado soltado cuyo aviso no quedó: el mismo aviso, antes de que «deudas» mande el suyo, que solo habla de la tarjeta.
+        ["soltados", async () => (await import("./apartado-soltar")).barrerSoltados()],
         ["deudas", async () => (await import("./devolucion-sola")).barrerDeudas()],
         // Cambios del evento y dinero del organizador (6e): las cancelaciones que quedaron a medias siguen (devolución total por orden, una vez)
         // con sus avisos; la liquidación del martes por fecha (retener o transferir; la base decide los montos); lo que quedó en camino se

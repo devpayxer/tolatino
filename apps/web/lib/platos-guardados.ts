@@ -1,6 +1,7 @@
 import "server-only";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
+import { AGOTADO_SQL, QUEDAN_SQL } from "./menu";
 import { ARTICULO_TIENDA_VIVO, PLATO_VIVO, PRODUCTO_MERCADO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 
 /* 9t · Platos y productos guardados (decisiones del fundador del 19 nov: el corazón a la izquierda del contador en la hoja del plato y, después, en la
@@ -33,6 +34,14 @@ const ARTICULO_EN_SU_PAGINA = `b.status = 'active' and b.category_id in (${CATS_
   and (select count(*) from items i2 where i2.business_id = i.business_id and ${ARTICULO_TIENDA_VIVO("i2")} and (i2.sort, i2.id) < (i.sort, i.id)) < 120`;
 const EN_SU_PAGINA = `((${PLATO_EN_SU_PAGINA}) or (${PRODUCTO_EN_SU_PAGINA}) or (${ARTICULO_EN_SU_PAGINA}))`;
 
+/* 24 dic (TIE-0) · Sale en su página pero ahora no se puede pedir: marcado «Agotado» o sin existencias, como lo dice cada ficha (lib/pedir.ts, lib/merc-publico.ts y
+   lib/apartados.ts tiendaVenta). Lo que va por encargo no lleva cuenta; el mercado tampoco. */
+const TZ = "(select rc.timezone from cities rc where rc.id = b.city_id)";
+const AGOTADO_HOY = `(${AGOTADO_SQL("i", TZ)} or case when i.module = 'menu' then i.stock_mode <> 'none' and ${QUEDAN_SQL("i", TZ)} <= 0
+    when b.category_id = 'NEG-MERC' or exists (select 1 from item_encargo ie where ie.item_id = i.id and ie.enabled) then false
+    when exists (select 1 from item_variants v where v.item_id = i.id and v.removed_at is null) then (select coalesce(sum(v.stock_left), 0) from item_variants v where v.item_id = i.id and v.removed_at is null) <= 0
+    else i.stock_mode = 'qty' and i.stock_left <= 0 end)`;
+
 /* El corazón de la hoja: guarda o quita, en una transacción con candado por persona y plato (dos toques seguidos no dejan dos filas vivas). */
 export async function guardarPlato(userId: string, itemId: string, poner = false): Promise<ResPlato> {
   if (!/^\d{1,18}$/.test(itemId)) return no("Ese plato no existe.", "That dish does not exist.");
@@ -62,7 +71,7 @@ export async function platosGuardadosDe(userId: string | null, negocio: string):
 /* Mi cuenta › Guardados › «Platos y productos»: los últimos 100 (el más nuevo primero), con el precio de su ficha para quien mira (la oferta en vivo
    si la hay; por libra, «/lb» como el mercado), de qué módulo es (para abrirlo en su pestaña), si el mercado toma pedidos (lib/merc-publico.ts `ord`:
    Pro, pickup o envío, Pedidos encendido y sin pausa) y si hoy sale en su página. Una sola consulta (sin N+1). */
-export type PlatoGuardado = { id: string; biz: string; bname: string; pro: boolean; mod: "menu" | "merc" | "tienda"; peso: boolean; ord: boolean; name: Bi; cents: number; foto: string | null; disponible: boolean };
+export type PlatoGuardado = { id: string; biz: string; bname: string; pro: boolean; mod: "menu" | "merc" | "tienda"; peso: boolean; ord: boolean; name: Bi; cents: number; foto: string | null; disponible: boolean; agotado: boolean };
 export async function misPlatosGuardados(userId: string): Promise<PlatoGuardado[]> {
   return (await db().query<PlatoGuardado>(
     `select i.id::text, b.id as biz, b.name as bname, coalesce((select x.plan from business_stats_cache x where x.business_id = b.id), 'free') = 'pro' as pro,
@@ -72,7 +81,7 @@ export async function misPlatosGuardados(userId: string): Promise<PlatoGuardado[
               and 'pedidos' = any(b.modules_on) and not (coalesce(b.modules_off, '{}'::jsonb) ? 'pedidos')
               and coalesce((select d.pickup or d.delivery from delivery_settings d where d.business_id = b.id), 'pickup' = any(b.filter_values) or 'envio' = any(b.filter_values)) as ord,
             i.name, coalesce(oferta_precio(i.id, $1::uuid), i.price_cents) as cents, i.photos[1] as foto,
-            coalesce(${EN_SU_PAGINA}, false) as disponible
+            coalesce(${EN_SU_PAGINA}, false) as disponible, coalesce(${AGOTADO_HOY}, false) as agotado
        from item_saves g join items i on i.id = g.item_id join businesses b on b.id = i.business_id left join item_sections s on s.id = i.section_id
       where g.user_id = $1::uuid and g.removed_at is null
       order by g.created_at desc, g.id desc limit 100`, [userId])).rows;

@@ -11,6 +11,7 @@ import { useEffect, useState, useTransition, type ComponentType } from "react";
 import type { EstTx, FiltrosTx, LineaMercTx, ListaTx } from "@/lib/admin-tx";
 import { opcionesTexto } from "@/lib/merc-texto";
 import type { SubAuto } from "@/lib/admin-urgencias";
+import type { SinRecoger } from "@/lib/sin-recoger";
 import type { EncargosAdmin } from "@/lib/encargos-admin";
 import { diaTexto, franjaTexto, momentoTexto } from "@/lib/encargos-comun";
 import { filtroSubAuto } from "./FiltroSubAuto";
@@ -31,6 +32,7 @@ import type { Atascado, CierreTx, sinContestar } from "@/lib/admin-pedidos-cierr
 import type { ViajePasado } from "@/lib/admin-viajes";
 import { viajeEquipoAccion } from "./acciones-viajes-equipo";
 import { MOTIVOS_CX_EQ, MOTIVO_CX_EQ_L } from "@/lib/pedido-cancelar-comun";
+import { MOTIVOS_SOLTAR_EQ } from "@/lib/apartado-soltar-comun";
 import { CierrePedido } from "./CierrePedido";
 import type { ResAdm } from "./acciones-colas";
 import { uuid } from "@/lib/uuid";
@@ -66,6 +68,15 @@ const E_M = (x: { mEst: number | null; mRet: number | null; pago: string | null;
 const DEVUELVE = new Set(["order", "hold", "appointment", "party", "trip", "night", "enrollment", "private_event", "plan", "rental", "table"]);
 // 9k · Planes y rentas: un cobro por período; se devuelve de lo cobrado (neto), repartido entre los cobros (L455).
 const PERIODOS = new Set(["plan", "rental", "table"]); // table: la garantía cobrada de una mesa (C-11a)
+/* TIE-0 · S4 · Lo que se ve antes de cancelar un apartado confirmado (lib/apartado-soltar.ts decide): nada se le cobra; de un plan vuelve todo, sin cargo, y lo
+   pagado en la tienda lo devuelve la tienda. */
+const apartadoVuelve = (x: { cob: number; reten: number; lay: { tienda: number } | null }, E2: EF) => {
+  const tienda = x.lay?.tienda ?? 0, L = [
+    x.cob ? E2(`Vuelven ${money(x.cob)} a la tarjeta del cliente.`, `${money(x.cob)} goes back to the customer’s card.`) : "",
+    x.reten ? E2(`Se sueltan ${money(x.reten)} retenidos en su tarjeta.`, `${money(x.reten)} held on their card is released.`) : "",
+    tienda ? E2(`La tienda le devuelve los ${money(tienda)} que pagó allí.`, `The store gives back the ${money(tienda)} paid there.`) : ""].filter(Boolean);
+  return `${L.length ? L.join(" ") : E2("No hay dinero en la app que devolver.", "There is no money in the app to return.")}${x.lay ? E2(" Sin cargo por cancelar el plan.", " No fee for cancelling the plan.") : ""} ${E2("El cliente y la tienda reciben el aviso con el motivo. No se puede deshacer.", "The customer and the store are told, with the reason. This cannot be undone.")}`;
+};
 const FIN = (E2: EF): Record<string, string> => ({
   entregado: E2("entregado", "delivered"), cancelado: E2("cancelado", "cancelled"),
   reasignado: E2("pasó a otro repartidor", "moved to another driver"), inactivo: E2("ya no estaba activo", "was no longer active"),
@@ -113,7 +124,7 @@ function LlamadasPedido({ x, desk, onBack }: { x: { numero: string; negocio: str
   ]} />;
 }
 
-export function Transacciones({ garantias = [], cierre = null, atascados = [], viajesPasados = [], sinC, encargos, d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [], lineas = {}, subs = [] }: { garantias?: GarantiaPorDecidir[]; cierre?: CierreTx | null; atascados?: Atascado[]; viajesPasados?: ViajePasado[]; sinC?: Awaited<ReturnType<typeof sinContestar>>; encargos?: EncargosAdmin | null; d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[]; lineas?: Record<string, LineaMercTx[]>; subs?: SubAuto[] }) {
+export function Transacciones({ garantias = [], cierre = null, atascados = [], sinRecoger = [], viajesPasados = [], sinC, encargos, d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [], lineas = {}, subs = [] }: { garantias?: GarantiaPorDecidir[]; cierre?: CierreTx | null; atascados?: Atascado[]; sinRecoger?: SinRecoger[]; viajesPasados?: ViajePasado[]; sinC?: Awaited<ReturnType<typeof sinContestar>>; encargos?: EncargosAdmin | null; d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[]; lineas?: Record<string, LineaMercTx[]>; subs?: SubAuto[] }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024;
   const [famTx, setFamTx] = useState<string | null>(null);
   const [q, setQ] = useState(f.q), [toast, setToast] = useToast(), [pend, start] = useTransition(), [conf, setConf] = useState<Confirmar | null>(null);
@@ -196,6 +207,9 @@ export function Transacciones({ garantias = [], cierre = null, atascados = [], v
   // A-1 · Los pedidos que salieron y nadie cerró: qué pasa y el salto a la operación. Los cierra el negocio desde su panel.
   if (atascados.length) bloques.push({ type: "rows", k: E2("PEDIDOS QUE PASARON SU HORA Y SIGUEN ABIERTOS", "ORDERS PAST THEIR TIME AND STILL OPEN"), items: atascados.map((x) => ({ key: `at${x.num}`, icon: "clock", tag: E2("SIN CERRAR", "NOT CLOSED"), tone: "danger", chev: true,
     t: `${x.k === "order" ? `#${x.num}` : x.num} · ${x.bname}`, s: E2(x.detalle.es, x.detalle.en), onClick: () => { setQ(x.num); ir({ q: x.num, tab: null, st: null }); } })) });
+  // TIE-0 · S8 · Lo ya pagado de una tienda que nadie recogió: el equipo decide con la tienda. Nada se devuelve solo.
+  if (sinRecoger.length) bloques.push({ type: "rows", k: E2("PAGADO Y NADIE LO RECOGIÓ", "PAID AND NEVER PICKED UP"), items: sinRecoger.map((x) => ({ key: `sr${x.num}`, icon: "bag", tag: money(x.monto), tone: "danger", chev: true,
+    t: `${x.num} · ${x.bname}`, s: E2(x.detalle.es, x.detalle.en), onClick: () => { setQ(x.num); ir({ q: x.num, tab: null, st: null }); } })) });
   // TR-1 · Los viajes que ya pasaron y nadie marcó: el equipo los cierra o los cancela desde su fila.
   if (viajesPasados.length) bloques.push({ type: "rows", k: E2("VIAJES QUE YA PASARON Y SIGUEN ABIERTOS", "PAST TRIPS STILL OPEN"), items: viajesPasados.map((x) => ({ key: `vp${x.num}`, icon: "truck", tag: x.ayuda ? E2("CON AYUDA", "HELP OPEN") : E2("SIN CERRAR", "NOT CLOSED"), tone: "danger", chev: true,
     t: `${x.num} · ${x.bname}`, s: `${en ? diaTexto(x.dia).en : diaTexto(x.dia).es} · ${x.k === "caja" ? (x.paso ? E2("caja recogida, sin entregar", "box picked up, not delivered") : E2("caja sin recoger", "box not picked up")) : x.paso === "camino" ? E2("marcó que salió, nadie marcó que llegó", "marked as left, nobody marked arrival") : E2("nadie marcó que salió", "nobody marked it as left")}`, onClick: () => { setQ(x.num); ir({ q: x.num, tab: null, st: null }); } })) });
@@ -270,13 +284,13 @@ export function Transacciones({ garantias = [], cierre = null, atascados = [], v
               valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 8 }, plantillas: x.k === "table" ? [E2("El cliente sí fue, o avisó a tiempo.", "The customer did come, or gave notice in time."), dup] : PERIODOS.has(x.k) ? [E2("Cobro de un período que no se dio.", "Charge for a period that didn’t happen."), E2("El negocio no cumplió el servicio.", "The business didn’t provide the service."), dup] : x.k === "private_event" ? [E2("El restaurante no cumplió lo acordado.", "The restaurant didn’t deliver what was agreed."), E2("El restaurante canceló el evento.", "The restaurant cancelled the event."), dup] : x.k === "enrollment" ? [E2("El grupo no abrió.", "The group didn’t open."), E2("No entregaron el certificado prometido.", "They didn’t deliver the promised certificate."), dup] : x.k === "night" ? [E2("El local no respetó la mesa.", "The venue didn’t honor the table."), E2("El local canceló la noche.", "The venue cancelled the night."), dup] : x.k === "trip" ? [E2("El negocio no salió.", "The business didn’t depart."), E2("El viaje no fue como se acordó.", "The trip wasn’t as agreed."), dup] : x.k === "party" ? [E2("El negocio canceló la fiesta.", "The business cancelled the party."), E2("No se cumplió el acuerdo.", "The agreement wasn’t kept."), dup] : x.k === "appointment" ? [E2("El negocio canceló la cita.", "The business cancelled the booking."), E2("No se devolvió el depósito a tiempo.", "The deposit wasn’t returned in time."), dup] : x.k === "hold" ? [E2("La tienda no entregó lo apartado.", "The store didn’t hand over the item."), E2("El producto salió mal o no era el que pidió.", "The item was faulty or not the one ordered."), dup] : [E2("Falta un plato del pedido.", "An item is missing from the order."), E2("El pedido llegó mal.", "The order arrived wrong."), E2("El negocio no entregó el pedido.", "The business didn’t deliver the order."), dup],
               nota: "interna", hacer: (m, _e, v) => devolverTx(x.num, v, m, clave) }); } }] : []),
             // A-1 · El equipo cancela lo aceptado que no ha salido (cancelarAceptadoEquipo decide): se ve antes cuánto vuelve.
-            ...(devolver && !x.suya && !x.suyoNeg && x.cxPuede ? [{ label: E2("Cancelar pedido", "Cancel order"), variant: "secondary", onClick: () => { const n = x.k === "order" ? `#${x.num}` : x.num, vuelve = x.cob + x.reten; setConf({
-              titulo: E2(`Cancelar pedido · ${n}`, `Cancel order · ${n}`), peligro: true, textoSi: "otro",
-              sub: x.mayoreo && !x.pago ? E2("Se paga en el local: no hay dinero en la app que devolver. Las cajas vuelven al inventario. El cliente y el negocio reciben el aviso con el motivo; solo «Otro motivo» pide escribirlo. No se puede deshacer.", "It is paid at the store: there is no money in the app to refund. The cases go back to stock. The customer and the business get the notice with the reason; only “Other reason” needs it written. This cannot be undone.")
+            ...(devolver && !x.suya && !x.suyoNeg && x.cxPuede ? [{ label: x.k === "hold" ? E2("Cancelar apartado", "Cancel hold") : E2("Cancelar pedido", "Cancel order"), variant: "secondary", onClick: () => { const n = x.k === "order" ? `#${x.num}` : x.num, vuelve = x.cob + x.reten; setConf({
+              titulo: x.k === "hold" ? E2(`Cancelar apartado · ${n}`, `Cancel hold · ${n}`) : E2(`Cancelar pedido · ${n}`, `Cancel order · ${n}`), peligro: true, textoSi: "otro",
+              sub: x.k === "hold" ? apartadoVuelve(x, E2) : x.mayoreo && !x.pago ? E2("Se paga en el local: no hay dinero en la app que devolver. Las cajas vuelven al inventario. El cliente y el negocio reciben el aviso con el motivo; solo «Otro motivo» pide escribirlo. No se puede deshacer.", "It is paid at the store: there is no money in the app to refund. The cases go back to stock. The customer and the business get the notice with the reason; only “Other reason” needs it written. This cannot be undone.")
                 : !x.pago ? E2("Pagaba en efectivo: no hay dinero en la app que devolver. El cliente y el negocio reciben el aviso con el motivo; solo «Otro motivo» pide escribirlo. No se puede deshacer.", "They were paying cash: there is no money in the app to refund. The customer and the business get the notice with the reason; only “Other reason” needs it written. This cannot be undone.")
                 : E2(`Vuelven ${money(vuelve)} al cliente: ${x.cob ? `${money(x.cob)} cobrados se devuelven` : ""}${x.cob && x.reten ? " y " : ""}${x.reten ? `${money(x.reten)} retenidos se sueltan` : ""}. El cliente y el negocio reciben el aviso con el motivo; solo «Otro motivo» pide escribirlo. No se puede deshacer.`, `${money(vuelve)} goes back to the customer: ${x.cob ? `${money(x.cob)} charged is refunded` : ""}${x.cob && x.reten ? " and " : ""}${x.reten ? `${money(x.reten)} held is released` : ""}. The customer and the business get the notice with the reason; only “Other reason” needs it written. This cannot be undone.`),
-              cta: !x.pago || !vuelve ? E2("Cancelar pedido", "Cancel order") : x.cob ? E2(`Cancelar y devolver ${money(vuelve)}`, `Cancel and refund ${money(vuelve)}`) : E2(`Cancelar y soltar ${money(vuelve)}`, `Cancel and release ${money(vuelve)}`),
-              elegir: { label: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CUSTOMER SEES IT"), items: MOTIVOS_CX_EQ.map((m) => ({ k: m, l: E2(MOTIVO_CX_EQ_L[m].es, MOTIVO_CX_EQ_L[m].en) })) },
+              cta: !x.pago || !vuelve ? (x.k === "hold" ? E2("Cancelar apartado", "Cancel hold") : E2("Cancelar pedido", "Cancel order")) : x.cob ? E2(`Cancelar y devolver ${money(vuelve)}`, `Cancel and refund ${money(vuelve)}`) : E2(`Cancelar y soltar ${money(vuelve)}`, `Cancel and release ${money(vuelve)}`),
+              elegir: { label: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CUSTOMER SEES IT"), items: MOTIVOS_CX_EQ.filter((m) => x.k !== "hold" || MOTIVOS_SOLTAR_EQ.includes(m)).map((m) => ({ k: m, l: E2(MOTIVO_CX_EQ_L[m].es, MOTIVO_CX_EQ_L[m].en) })) },
               nota: "persona", hacer: (m, e) => pedidoCancelarEquipo(x.num, e ?? "", m) }); } }] : []),
             // FI-1a · El equipo cancela o cierra una fiesta (lib/fiestas-equipo.ts decide). Con un caso abierto se decide el caso, en Colas.
             ...(devolver && !x.suya && !x.suyoNeg && x.k === "party" && x.fi?.cx && !x.fi.caso ? [{ label: E2("Cancelar fiesta", "Cancel party"), variant: "secondary", onClick: () => setConf({
