@@ -67,6 +67,8 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   R("disputas.ts", /const antes = await deAntes\(r\.op\);.*const antes = await deAntes\(d\.op\)/, "la disputa de un boleto del dueño anterior se le avisa al nuevo");
   R("evt-liquidacion.ts", /if \(d\) await avisarDeSuDinero\(biz, tramo, "evt_pago_retenido"/, "retener lo del dueño anterior se le avisa al nuevo");
   R("boletos-despues.ts", re(String.raw`o\.pay_mode = 'app' and ${HOY} and t\.status <> 'replaced'`), "el dueño nuevo abre los boletos (y precios) de una orden del anterior");
+  R("ayuda-cita.ts", /if \(daDinero && \(await qAcceso\(\{ negocio \}, `select 1 from evt_venta_dueno\(\$1::bigint\) v where not v\.hoy`, \[h\.op\]\)\)\.rowCount\) return no\(/, "contestando la Ayuda, el dueño nuevo devuelve lo que cobró el anterior");
+  pide("apps/web/app/admin/acciones-colas.ts", lee("apps/web/app/admin/acciones-colas.ts"), /if \(await vendioEsosBoletos\(c, s\.id, q\.op\)\) return E2\(/, "quien vendió decide en Colas la ayuda de sus propios boletos");
   f7("evt_venta_dueno", /evt_tramo_de_hoy\(.*evt_tramo_dueno\(.*o\.kind = 'tickets'/, "de quién es una orden de boletos sale mal");
   if ((lee(`${L}dinero-alertas.ts`).match(/if \(await vendioEsosBoletos\(db\(\), s\.id, /g) ?? []).length !== 3) falla(G, `${L}dinero-alertas.ts`, 0, "quien vendió decide una devolución de sus propios boletos desde el equipo");
   pide("apps/web/app/admin/acciones-colas.ts", lee("apps/web/app/admin/acciones-colas.ts"), /if \(await vendioEsosBoletos\(db\(\), s\.id, vd\?\.op\)\) return no\(/, "quien vendió decide la disputa de sus propios boletos");

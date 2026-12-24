@@ -572,7 +572,7 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
       const ya = (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where idem_key = $1`, [idem])).rows[0];
       if (ya) return { rf: "", fid: o.fid, title: o.title, n: 0, total: ya.amt, uid: o.uid, org: o.org, holders: [] };
       // S-72 (1247) · Lo que vendió un dueño anterior sale de su pago, y el boleto devuelto volvería a la venta para el de hoy: no lo decide quien no lo cobró.
-      if (!o.hoy) throw no("Estos boletos los vendió el dueño anterior y el dinero es suyo: escríbele a Soporte para devolverlos.", "The previous owner sold these tickets and the money is theirs: write to Support to refund them.");
+      if (!o.hoy) throw no("Estos boletos los vendió el dueño anterior y el dinero es suyo: quien los compró puede cancelarlos o pedir ayuda desde su orden, y lo decide To'Latino.", "The previous owner sold these tickets and the money is theirs: the buyer can cancel them or ask for help from their order, and To'Latino decides.");
       if (!o.pid || !["captured", "partially_refunded"].includes(o.pst ?? "")) throw no("Esta orden no tiene un cobro que devolver.", "This order has no charge to refund.");
       const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.code = any($2::text[]) order by t.id for update of t`, [o.id, codes])).rows;
       if (sel.length !== codes.length) throw no("Uno de esos boletos no es de esta orden.", "One of those tickets is not in this order.");

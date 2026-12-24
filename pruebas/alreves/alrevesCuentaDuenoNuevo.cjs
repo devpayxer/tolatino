@@ -38,6 +38,8 @@ const casos = [
   [G, LQ, 'if (d) await avisarDeSuDinero(biz, tramo, "evt_pago_retenido"', 'if (d) await avisarDeSuDinero(biz, "0", "evt_pago_retenido"'],
   [G, BD, "o.pay_mode = 'app' and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and t.status", "o.pay_mode = 'app' and t.status"],
   [G, "apps/web/lib/dinero-alertas.ts", "vendioEsosBoletos(db(), s.id, ...(a.ops ?? []))", "Promise.resolve(false)"],
+  [G, "apps/web/lib/ayuda-cita.ts", "v where not v.hoy`", "v where false`"],
+  [G, "apps/web/app/admin/acciones-colas.ts", "vendioEsosBoletos(c, s.id, q.op)", "Promise.resolve(false)"],
   [G, "apps/web/app/admin/acciones-colas.ts", "vendioEsosBoletos(db(), s.id, vd?.op)", "Promise.resolve(false)"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "cuentaCrear(k.clave,", "cuentaCrear(a.negocio.id,"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "if (!(await mismoDueno(c, a.negocio.id, k.dueno))) return false;", ""],
