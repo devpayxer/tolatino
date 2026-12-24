@@ -153,7 +153,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   });
   const filas = r.items.slice(0, 5).map((b) => ({
     id: b.id, pro: b.pro, parts: resaltar(b.name, E.grupos), image: b.photo,
-    meta: `${(nom.get(b.subs[0] ?? "") ?? "").toUpperCase()}${b.mi != null ? ` · ${b.mi} MI` : ""}`,
+    meta: [(nom.get(b.subs[0] ?? "") ?? "").toUpperCase(), b.mi != null ? `${b.mi} MI` : ""].filter(Boolean).join(" · "),
     status: b.open ? L("Abierto", "Open") : L("Cerrado", "Closed"), statusColor: b.open ? "var(--tl-open-text)" : "var(--tl-danger)",
     why: (() => { const w = razon.get(b.id); return w ? resaltar(w, E.grupos) : null; })(),
   }));

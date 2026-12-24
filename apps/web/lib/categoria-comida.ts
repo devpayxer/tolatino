@@ -1,4 +1,5 @@
 import "server-only";
+import { TIENE_SUB_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { db } from "./db";
 import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, filtroExtra, mosaicos, type Filtro, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
 import type { Punto } from "./punto";
@@ -116,7 +117,7 @@ async function contar(punto: Punto, cat: string, P: Pagina, e: EstadoComida, sin
   const extra = condiciones({ sub: est.sub, filtros: est.filtros, ...pedidoGrupos(P, est) }, params);
   const sel = cols.map((c, i) => {
     let sql = c.sql;
-    if (c.param !== undefined) { params.push(c.param); sql = sql.replace("$?", `$${params.length}`); }
+    if (c.param !== undefined) { params.push(c.param); sql = sql.replaceAll("$?", `$${params.length}`); }
     return `count(*) filter (where ${sql})::int as c${i}`;
   });
   // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() y las columnas solo ponen $n; CTE validado; ninguna columna lleva texto de la persona
@@ -128,9 +129,9 @@ async function contar(punto: Punto, cat: string, P: Pagina, e: EstadoComida, sin
 export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: EstadoComida): Promise<Contadores> {
   const paises = (P.rows.find((r) => r.key === "pais")?.items ?? []).filter((x) => x.match?.subs?.length);
   const platos = P.chapters.find((g) => g.key === "platos")?.items ?? [];
-  const porSubs = (xs: { match: Regla | null }[]): Col[] => xs.map((x) => ({ sql: "b.subcategory_ids && $?::text[]", param: x.match?.subs ?? [] }));
+  const porSubs = (xs: { match: Regla | null }[]): Col[] => xs.map((x) => ({ sql: TIENE_SUB_A_LA_VISTA("b", "$?"), param: x.match?.subs ?? [] }));
   const lugarCols: Col[] = LUGARES.map((l) => ({ sql: `(${LUGAR_SQL("b")}) = '${l}'` }));
-  const antCols: Col[] = ANTOJOS.map((a) => ({ sql: "b.subcategory_ids && $?::text[]", param: reglaAntojo(P, a.id)?.subs ?? [] }));
+  const antCols: Col[] = ANTOJOS.map((a) => ({ sql: TIENE_SUB_A_LA_VISTA("b", "$?"), param: reglaAntojo(P, a.id)?.subs ?? [] }));
   const puestas = e.filtros.flatMap((k) => claveDieta(k) ?? []);
   const dietas = FILTROS_DIETA.flatMap((x) => { const d = declarado([...new Set([...puestas, x.id])]); return d ? [{ id: x.id, d }] : []; });
   const [tot, sinPais, sinTipo, sinLugar, sinEntrega, sinAhora, sinDieta, sinEnvio] = await Promise.all([
@@ -139,7 +140,7 @@ export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: 
     contar(punto, cat, P, e, "pais", porSubs(paises)),
     contar(punto, cat, P, e, "tipo", porSubs(platos)),
     contar(punto, cat, P, e, "lugar", lugarCols),
-    contar(punto, cat, P, e, "entrega", ENTREGA.map((k) => ({ sql: "b.filter_values @> array[$?]::text[]", param: k }))),
+    contar(punto, cat, P, e, "entrega", ENTREGA.map((k) => ({ sql: CON_FILTRO("b", "@>", "array[$?]"), param: k }))),
     contar(punto, cat, P, e, "ahora", [
       { sql: "negocio_abierto(b.id, t.t)" },
       { sql: `s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})` },

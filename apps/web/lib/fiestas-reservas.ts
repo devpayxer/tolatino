@@ -1,6 +1,6 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
-import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
@@ -107,7 +107,7 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
   for (const t of T) (tom[t.dia] ??= []).push({ m: t.m, d: t.d });
   const va = (b.zone ?? 0) > 0 && s.k !== "visita";
   const S = await (va ? c.query<{ id: string; nombre: string; dir: string | null; cancel: number }>(
-      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir, (select dias from fiesta_plazo($2, coalesce((select ci.state from cities ci where ci.id = b.city_id), ''))) as cancel from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
+      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir, (select dias from fiesta_plazo($2, coalesce((select ci.state from cities ci where ci.id = b.city_id), ''))) as cancel from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and ${TIENE_SUB_A_LA_VISTA("b", "array['NEG-FIESTA-07']")} and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
   const A = await (va && userId ? c.query<{ id: string; t: string; enZona: boolean; def: boolean; cancel: number }>(
       `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
               (select dias from fiesta_plazo($2, coalesce(a.state, estado_de_zip(a.zip), ''))) as cancel,

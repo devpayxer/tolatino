@@ -1,3 +1,4 @@
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { cuentaActiva } from "./cuenta-activa";
 import { notaLinea } from "./nota-linea";
 import { VE_LA_CASA_MESA } from "./lugar-pedido";
@@ -778,7 +779,7 @@ export async function otrosConMesa(negocio: string, ymd: string, h: number, p: n
                 from businesses where id = $1)
      select ${COLS_CTX}, st.rating_avg::text as r,
             case when b.geo_publico is null or o.g is null then null else round((st_distance(b.geo_publico, o.g) / 1609.34)::numeric, 1)::float end as mi,
-            (select sc.name->>$4 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub,
+            (select sc.name->>$4 from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")}) order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id) limit 1) as sub,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url
        from o join businesses b on b.city_id = o.city_id join cities ci on ci.id = b.city_id join business_stats_cache st on st.business_id = b.id
        left join reservation_settings rs on rs.business_id = b.id

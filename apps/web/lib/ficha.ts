@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { cfgSql } from "./config";
 import { centroSQL, PUNTO_PUBLICO, type Punto } from "./punto";
 import { db } from "./db";
@@ -60,7 +61,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     st: string; staff_off: boolean; items_free: number;
   }>(
     `select b.id, b.category_id as cat, b.city_id as city, b.name, s.plan, s.verified, s.rating_avg::float as rating, s.review_count as reviews,
-            b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
+            ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
             case when b.works_from_home then null else b.address end as address, b.service_radius_mi as radius, b.works_from_home as from_home,
             ${PUNTO_PUBLICO("b")},
             case when b.geo_publico is null then null else round((st_distance(b.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
@@ -272,9 +273,9 @@ async function relacionados(id: string, lang: Lang, desde: string) {
     // nosemgrep: tolatino-sql-con-texto-interpolado — desde es centroSQL(p) (números validados) o «c.center»
     `select o.id, l.kind, case when l.a_id = $1 then l.note_a->>$2 else l.note_b->>$2 end as nota, o.name, s.verified, s.rating_avg::float as rating,
             s.review_count as reviews, case when o.geo_publico is null then null else round((st_distance(o.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
-            case when o.works_from_home then null else o.address end as address, negocio_abierto(o.id, now() at time zone c.timezone) as open, o.filter_values as tags,
+            case when o.works_from_home then null else o.address end as address, negocio_abierto(o.id, now() at time zone c.timezone) as open, ${FILTROS_A_LA_VISTA("o")} as tags,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = o.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            (select string_agg(x.n, ' · ' order by x.p) from (select sc.name->>$2 as n, array_position(o.subcategory_ids, sc.id) as p from subcategorias_vivas sc where sc.id = any(o.subcategory_ids) order by 2 limit 2) x) as subs,
+            (select string_agg(x.n, ' · ' order by x.p) from (select sc.name->>$2 as n, array_position(${SUBS_A_LA_VISTA("o")}, sc.id) as p from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("o")}) order by 2 limit 2) x) as subs,
             o.service_radius_mi as radius, o.works_from_home as from_home, ${PUNTO_PUBLICO("o")}, o.phone
        from business_links l
        join businesses o on o.id = case when l.a_id = $1 then l.b_id else l.a_id end and o.status = 'active'
@@ -291,7 +292,7 @@ async function relacionados(id: string, lang: Lang, desde: string) {
     return {
       id: x.id, grupo: suc ? L("SUCURSALES", "LOCATIONS") : L("DEL MISMO DUEÑO", "SAME OWNER"), tag: suc ? L("SUCURSAL", "LOCATION") : L("MISMO DUEÑO", "SAME OWNER"),
       nombre: x.name, verificado: x.verified, foto: foto(x.foto, 420),
-      meta: `★ ${x.rating?.toFixed(1) ?? "—"} (${x.reviews}) · ${movil ? L(`A DOMICILIO · HASTA ${x.radius}`, `MOBILE · UP TO ${x.radius}`) : x.mi ?? "—"} MI · ${suc ? (x.address ?? "").replace(/, Hazleton PA$/, "") : x.subs ?? ""}`.toUpperCase(),
+      meta: `★ ${x.rating?.toFixed(1) ?? "—"} (${x.reviews}) · ${movil ? L(`A DOMICILIO · HASTA ${x.radius}`, `MOBILE · UP TO ${x.radius}`) : x.mi ?? "—"} MI${((d) => (d ? ` · ${d}` : ""))(suc ? (x.address ?? "").replace(/, Hazleton PA$/, "") : x.subs ?? "")}`.toUpperCase(),
       abierto: x.open, nota: x.nota ?? "", chips: x.tags.filter((k) => SV[k]).slice(0, 3).map((k) => SV[k]!),
       cta: suc ? L("Ver sucursal", "See location") : L("Ver negocio", "See business"),
       movil, telefono: x.phone, lat: x.lat, lng: x.lng,
