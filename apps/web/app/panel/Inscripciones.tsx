@@ -11,7 +11,7 @@ import { contratoTexto, cuotaEntradaTexto } from "@/lib/deporte-comun";
 import { FRANJAS, diaVis } from "@/lib/visitas-inm-comun";
 import type { FilaInsc, InscDetalle, InscPanel } from "@/lib/inscripciones";
 import { notaCobros } from "./cobros-permiso";
-import { inscCancelarGrupo, inscCancelarNeg, inscConfirmarBaja, inscCuota, inscMarcar, inscMarcarGrupo, inscOfrecer, inscResponder } from "./acciones-insc";
+import { inscCancelarGrupo, inscCancelarNeg, inscConfirmarBaja, inscCuota, inscMarcar, inscMarcarGrupo, inscOfrecer, inscResponder, inscSigueNeg } from "./acciones-insc";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
 
@@ -116,6 +116,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet },
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
+    x.noRecibe ? { type: "note", tone: "warn", icon: "shield", t: nm(c, x.noRecibe), cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : null,
     { type: "kv", items: [
       { k: fe ? E2("SERVICIO", "SERVICE") : E2("INSCRIPCIÓN", "ENROLLMENT"), v: nm(c, x.svc) }, ...(x.grupo ? [{ k: x.fecha ? E2("FECHA QUE PIDE", "REQUESTED DATE") : E2("GRUPO", "GROUP"), v: x.fecha ? nm(c, x.grupo) : [nm(c, x.grupo), empiezaL(nm(c, x.grupo), x.inicio, es)].filter(Boolean).join(" · ") }] : []),
       { k: E2("PARA", "FOR"), v: paraL(c, x.para) }, ...(x.nivel ? [{ k: E2("NIVEL", "LEVEL"), v: { cero: E2("Desde cero", "From zero"), algo: E2("Sabe algo", "Knows some"), medio: E2("Intermedio", "Intermediate") }[x.nivel] }] : []),
@@ -134,7 +135,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   if (x.estado === "pending") {
     const otro = ui.iOtro === x.numero;
     out.push({ type: "acts", items: [
-      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "confirmar"), x.mat ? E2(`Confirmada: se cobró la ${matL.toLowerCase()}.`, "Confirmed: the fee was charged.") : E2("Confirmada.", "Confirmed.")) },
+      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || !!x.noRecibe, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "confirmar"), x.mat ? E2(`Confirmada: se cobró la ${matL.toLowerCase()}.`, "Confirmed: the fee was charged.") : E2("Confirmada.", "Confirmed.")) },
       { l: x.fecha ? E2("Otra fecha", "Another date") : E2("Otro grupo", "Another group"), v: "secondary", icon: "calendar", off: c.pending || (x.fecha ? !x.fechas.length : !x.otros.length), onClick: () => c.setUi({ iOtro: otro ? null : x.numero, iFecha: null }) },
       { l: x.fecha ? E2("No hay fecha", "No date") : E2("No hay cupo", "No opening"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "nohay"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: la persona sabe y se liberó todo.", "Done: they know and everything was released."))) }] });
     // 4ie · Iglesias «Pedir fecha»: la otra fecha y la franja (la persona tiene hasta 48 h para aceptar).
@@ -147,6 +148,8 @@ export function inscDetalleBloques(c: Ctx): Sec {
     if (otro && !x.fecha) out.push({ type: "chips", k: E2("¿EN QUÉ GRUPO SÍ HAY CUPO?", "WHICH GROUP HAS ROOM?"), help: E2("LA PERSONA TIENE 48 H PARA ACEPTAR", "THEY HAVE 48 H TO ACCEPT"),
       items: x.otros.map((g) => ({ l: `${nm(c, g.label)} · ${fechaCorta(g.inicio, es)}`, v: "filter", onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "otro", g.id), E2("Propusiste otro grupo.", "You proposed another group."), () => c.setUi({ iOtro: null })) })) });
   }
+  if (x.sigue) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`¿Sigue viniendo? Si nadie contesta antes del ${fechaCorta(x.sigue, true)}, la inscripción se cierra sola, el cupo queda libre y ${x.plazos.purga} días después se borran los datos del niño.`, `Still coming? If no one answers before ${fechaCorta(x.sigue, false)}, the enrollment closes on its own, the spot opens up and the child’s data is deleted ${x.plazos.purga} days later.`) },
+    { type: "acts", items: [{ l: E2("Sí, sigue viniendo", "Yes, still coming"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscSigueNeg(c.d.id, x.numero), E2("Listo: sigue inscrito.", "Done: still enrolled.")) }] });
   if (x.estado === "confirmed" && x.detalle === "cancel_req") out.push({ type: "acts", items: [{ l: E2("Confirmar la cancelación", "Confirm the cancellation"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscConfirmarBaja(c.d.id, x.numero), E2("Cancelada: le llegó su constancia.", "Cancelled: they got their record.")) }] });
   if (x.estado === "confirmed" && x.detalle !== "cancel_req") {
     const k = `icx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, empezo = !x.inicio || x.inicio <= x.hoy, memb = x.k === "mes" || x.k === "semana";
@@ -182,6 +185,7 @@ function verbo(k: string, es: boolean) {
     alt_accepted: ["Aceptó el otro grupo", "Accepted the other group"], alt_declined: ["No le sirvió el otro grupo", "The other group did not work"], insc_exp: ["Venció sin respuesta", "Expired without reply"],
     insc_cx: ["Canceló", "Cancelled"], insc_cx_kept: ["Canceló después de empezar", "Cancelled after starting"], insc_biz_cx: ["Cancelaste", "You cancelled"], insc_group_cx: ["El grupo no abrió", "The group did not open"],
     insc_start: ["Empezó", "Started"], insc_done: ["Terminó", "Finished"], insc_cert: ["Terminó con certificado", "Finished with certificate"], insc_remind: ["Le recordamos que empieza mañana", "Reminded them it starts tomorrow"],
+    insc_sigue_q: ["Preguntamos si sigue viniendo", "We asked if they are still coming"], insc_sigue: ["Sigue viniendo", "Still coming"], insc_sigue_fin: ["Se cerró sola: nadie contestó", "Closed on its own: no one answered"],
     insc_g1: ["Primera clase gratis", "Free first class"], insc_cancel_req: ["Pidió la baja", "Asked to cancel"], insc_cancel_ok: ["Baja confirmada", "Cancellation confirmed"],
     payment_captured: ["Se cobró la matrícula", "Fee charged"], payment_released: ["Se liberó la matrícula", "Fee released"], refunded: ["Se devolvió la matrícula", "Fee refunded"] };
   const v = V[k]; return v ? v[es ? 0 : 1] : k;

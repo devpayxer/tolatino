@@ -12,7 +12,8 @@ import { contratoTexto, cuotaEntradaTexto } from "@/lib/deporte-comun";
 import { alCancelarInsc, fechaCorta, FORMA, LINEA_EDU, usdI, VOC, yaEmpezo } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import type { InscVista } from "@/lib/inscripciones";
-import { inscAccion } from "./acciones";
+import { inscAccion, inscSigue } from "./acciones";
+import { BorrarNino } from "../../BorrarNino";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
@@ -35,6 +36,14 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else { setError(es ? r.msg.es : r.msg.en); refrescar(router); }
+  };
+  // Ni-1 · «¿Sigue viniendo?»: un toque y se cuenta de nuevo.
+  const sigue = async () => {
+    if (ocupado) return; setOcupado(true); setError(null);
+    const r = await inscSigue(x.numero).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (r.ok) { setFlash(E2("Listo: sigue inscrito", "Done: still enrolled")); setTimeout(() => setFlash(null), 3200); } else setError(es ? r.msg.es : r.msg.en);
+    refrescar(router);
   };
   // 4ie · Iglesias: «Tu lugar», la fecha y la franja; nada se cobra; consejería y capellanía, neutras.
   const fe = x.rubro === "fe";
@@ -67,7 +76,7 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
     cancelled: ["close", "bg-ink/[.06]", grey, E2("CANCELADA", "CANCELLED"),
       x.cancelo === "grupo" ? E2(`${B} canceló el grupo`, `${B} cancelled the group`) : x.cancelo === "negocio" ? E2(`${B} canceló tu inscripción`, `${B} cancelled your enrollment`) : x.cancelo === "baja" ? E2("Tu membresía quedó cancelada", "Your membership is cancelled") : E2("La cancelaste tú", "You cancelled it"),
       x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.perdio ? E2(`La ${matL.toLowerCase()} de ${usdI(x.mat)} se quedó con ${B}: ya había empezado.`, `${B} kept the ${usdI(x.mat)} ${matL.toLowerCase()}: it had already started.`) : x.cancelo === "baja" ? E2("Guarda este aviso como constancia.", "Keep this as proof.") : devT],
-    done: ["check", "bg-signal/[.18]", G, E2("TERMINADA", "FINISHED"), x.certDado ? E2("¡Felicidades!", "Congratulations!") : E2("Gracias por usar To’Latino", "Thanks for using To’Latino"), x.certDado ? certL : E2("Tu reseña ayuda a otros a elegir.", "Your review helps others choose.")],
+    done: ["check", "bg-signal/[.18]", G, E2("TERMINADA", "FINISHED"), x.detalle === "no_respondio" ? E2("Se cerró sola", "It closed on its own") : x.certDado ? E2("¡Felicidades!", "Congratulations!") : E2("Gracias por usar To’Latino", "Thanks for using To’Latino"), x.detalle === "no_respondio" ? E2("Nadie contestó si seguía viniendo. No se cobró nada. Si sigue, inscríbete otra vez.", "No one said they were still coming. Nothing was charged. If it goes on, enroll again.") : x.certDado ? certL : E2("Tu reseña ayuda a otros a elegir.", "Your review helps others choose.")],
   };
   const h = H[x.estado] ?? H.pending!;
   const pos = ({ pending: 0, change_proposed: 0, confirmed: x.detalle === "started" ? 2 : 1, done: 4 } as Record<string, number>)[x.estado];
@@ -123,6 +132,12 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: inscripción confirmada", "Done: enrollment confirmed"))}>{E2("Aceptar", "Accept")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: se liberó todo", "Done: everything was released") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
           </div>)}
+        {x.sigue && (
+          <div data-pieza="sigue-viniendo" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
+            <div className="text-[13.5px] font-bold">{E2("¿Sigue viniendo?", "Still coming?")}</div>
+            <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{E2(`Si nadie contesta antes del ${fechaCorta(x.sigue, true)}, la inscripción se cierra sola, sin cargo, y ${x.plazos.purga} días después se borran los datos de tu niño. Si ya no viene, cancélala abajo.`, `If no one answers before ${fechaCorta(x.sigue, false)}, the enrollment closes on its own, at no charge, and your child’s data is deleted ${x.plazos.purga} days later. If they no longer come, cancel it below.`)}</div>
+            <div className="grid"><Button block icon="check" disabled={ocupado} onClick={() => void sigue()}>{E2("Sí, sigue viniendo", "Yes, still coming")}</Button></div>
+          </div>)}
         {steps.length > 0 && <div className="grid"><OrderTracker steps={steps} /></div>}
         <div data-screen-label="Inscripción · tu inscripción" className={caja}>
           <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{E2("TU INSCRIPCIÓN", "YOUR ENROLLMENT")}</span></div>
@@ -149,6 +164,7 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
           {vivo && <Button variant="ghost" icon="close" onClick={() => { setAviso(null); setConfirmar(true); }}>{memb && x.estado === "confirmed" ? E2("Cancelar mi membresía", "Cancel my membership") : fe ? E2("Cancelar", "Cancel") : E2("Cancelar la inscripción", "Cancel the enrollment")}</Button>}
           {x.estado === "done" && !x.resena && <Button icon="star" onClick={() => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`)}>{E2("Calificar", "Rate")}</Button>}
           {(x.estado === "done" || (x.estado === "confirmed" && (x.detalle === "started" || x.detalle === "cancel_req")) || (x.estado === "cancelled" && (!!x.motivoNeg || x.mat > 0))) && <Button variant="secondary" icon="help" onClick={() => router.push(`/insc/${x.numero}/ayuda`)}>{fe ? E2("Ayuda con la iglesia", "Church help") : E2("Ayuda con la inscripción", "Enrollment help")}</Button>}
+          {!vivo && x.estado !== "confirmed" && x.nino && <BorrarNino numero={x.numero} dias={x.plazos.purga} es={es} />}
           {!vivo && x.estado !== "confirmed" && <Button variant="secondary" icon="calendar" onClick={() => router.push(`/n/${x.negocio.id}?tab=svc`)}>{fe ? E2("Pedir otra fecha", "Ask for another date") : E2("Ver otros grupos", "See other groups")}</Button>}
         </div>
         <div className="text-pretty text-center text-[12px] font-medium leading-[1.5] text-ink/60">{fe ? nm(LINEA_FE) : x.rubro === "edu" ? nm(LINEA_EDU) : E2("Solo se cobra lo que ves aquí: nada que aparezca después en la tarjeta.", "Only what you see here is charged: nothing showing up later on your card.")}</div>

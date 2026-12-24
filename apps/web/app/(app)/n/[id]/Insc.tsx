@@ -47,7 +47,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     return L.join(" · ");
   };
   const btn = R === "ninos" ? (ni?.cuidado ? E2("Pedir cupo", "Request a spot") : E2("Inscribir", "Enroll")) : R === "dep" ? (dp?.liga ? E2("Inscribirme", "Sign up") : E2("Ver", "See")) : E2("Inscribirme", "Enroll");
-  const item = (s: CursoPub) => ({ id: s.id, btn: s.cerrado ? E2("Ver", "See") : btn, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s) });
+  const item = (s: CursoPub) => ({ id: s.id, btn: s.cerrado || ip.porque ? E2("Ver", "See") : btn, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s) });
   const secs = [...ip.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: ip.cursos.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: ip.cursos.filter((s) => !ip.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // La pestaña por tipo (kind L89; ninos tabL L104; deporte tabL L151).

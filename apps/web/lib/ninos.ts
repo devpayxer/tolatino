@@ -27,12 +27,12 @@ async function licenciaCuidado(c: Q, negocio: string): Promise<LicNinos> {
   return { estado: L.vigente ? "valid" : L.status === "valid" || L.status === "expired" ? "expired" : "review", numero: L.number, vence: L.vence };
 }
 /* Lo que pregunta quien va a recibir a alguien (inscribir, lista de espera, ofrecer un cupo), dentro de su transacción. */
-export async function noRecibeNinos(c: Q, negocio: string, kind: KindNinos): Promise<Bi | null> {
+export async function noRecibeNinos(c: Q, negocio: string, kind: KindNinos): Promise<ReturnType<typeof porQueNoRecibe>> {
   return porQueNoRecibe(kind, esCuidado(kind) ? (await licenciaCuidado(c, negocio)).estado : "none");
 }
 
 /* Lo mismo para una solicitud que ya existe (confirmarla, proponer o aceptar otro grupo): el tipo de cuidado lo dice el negocio, aunque ya no esté a la vista. */
-export async function negocioNoRecibeNinos(c: Q, negocio: string): Promise<Bi | null> {
+export async function negocioNoRecibeNinos(c: Q, negocio: string): Promise<ReturnType<typeof porQueNoRecibe>> {
   const h = await herramientaNinos(negocio, c);
   return h ? porQueNoRecibe(h.kind, h.lic.estado) : null;
 }

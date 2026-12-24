@@ -10957,6 +10957,7 @@ const guardianes = {
       ["apps/web/lib/inmuebles.ts", /^\s*array\[\$\{HOY_SQL\}::text, \(date_trunc\('month', \$\{HOY_SQL\}\) \+ interval '1 month'\)::date::text, \(date_trunc\('month', \$\{HOY_SQL\}\) \+ interval '1 month 14 days'\)::date::text,$/,
         "Inmuebles: atajos de «disponible desde» sobre date_trunc('month') (siempre un día 1): no desborda y no es dinero"],
       ["apps/web/lib/inmuebles.ts", /^\s*\(date_trunc\('month', \$\{HOY_SQL\}\) \+ interval '2 months'\)::date::text\] as fechas$/, "Inmuebles: el mismo atajo (el día 1 de dentro de dos meses)"],
+      ["apps/web/lib/ninos-sigue.ts", /^\s*coalesce\(\(details->>'starts_on'\)::date, coalesce\(confirmed_at, sent_at\)::date\) \+ make_interval\(months => coalesce\(\(details->>'contract_m'\)::int, 0\)\)\)`; ?$/, "¿Sigue viniendo?: hasta cuándo dura un contrato, contado una sola vez desde su inicio; no es un período de cobro (no mueve dinero ni se encadena)"],
       [PT, /^\s*where patrocinio_a_la_vez\(\$1, \$2, x\.t, x\.t \+ case when \$6 = 'week' then interval '7 days' else interval '1 month' end, null\) < \$5\) as libre`,$/,
         "puestosLibres: el aviso de «desde cuándo se libera un puesto» (una estimación para la pantalla; al pagar, fechasPeriodo y la base lo vuelven a revisar con candado)"],
       [PE, /^\s*where patrocinio_evt_a_la_vez\(\$1, x\.t, case when \$5 = 'until_event' then greatest\(\$3::timestamptz, x\.t \+ interval '1 hour'\) when \$5 = 'month' then x\.t \+ interval '1 month' else x\.t \+ interval '7 days' end, null\) < \$4\) as libre`,$/,

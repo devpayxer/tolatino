@@ -57,7 +57,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Educación (4ea): la tarjeta y los filtros cambian cuando cambia el día (un grupo que empezó ya no es «el próximo»).
         ["edu", () => edu.barrerEdu()],
         // Niños (4eb): la tarjeta y los filtros del día, y borrar los datos de los niños 30 días después de terminar.
-        ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()],
+        ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()], ["ninosCitas", () => ninosP.cifrarCitasDeNinos()],
+        // Ni-1 · «¿Sigue viniendo?»: la inscripción de un niño sin fecha de fin; sin respuesta, termina sola.
+        ["ninosSigue", async () => (await import("./ninos-sigue")).barrerSigue()],
         // S-2 · Profesionales: «Consulta hoy · 4 PM» de la tarjeta sale de su agenda; sin hora libre, no sale.
         ["proximaHora", async () => (await import("./proxima-hora")).barrerProximaHora()],
         // Deporte (4ec): la tarjeta y los filtros del día (la fecha límite de la liga, la temporada que empezó).

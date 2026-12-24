@@ -582,9 +582,10 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (rubro === "ninos" && fotos.length) return no("Las reseñas de lugares de niños no llevan fotos.", "Reviews of kids places do not include photos.");
     // 4if · Iglesias: la reseña no lleva fotos (nunca la cara de una persona en un lugar de culto, en una despensa o en un funeral).
     if (rubro === "fe" && fotos.length) return no("Las reseñas de iglesias no llevan fotos: nadie sale en una foto sin saberlo.", "Church reviews do not include photos: no one appears in a photo without knowing.");
-    if (rubro === "ninos") {
+    {
+      // Ni-1 · Ni el de una inscripción ni el de una cita, en cualquier categoría.
       const { leerNino } = await import("./ninos-privado");
-      const ops = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and user_id = $2 and kind = 'enrollment' and details->>'for' = 'hijo' order by operations.id desc limit 10`, [b.id, userId])).rows;
+      const ops = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and user_id = $2 and ((kind = 'enrollment' and details->>'for' = 'hijo') or (kind = 'appointment' and details->>'para' = 'kid')) order by operations.id desc limit 10`, [b.id, userId])).rows;
       for (const o of ops) {
         const n = await leerNino(o.id, { usuario: userId });
         if (n && n.nombre.length >= 2 && new RegExp(`(^|[^\\p{L}])${n.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(body)) return no("No escribas el nombre de tu niño: la reseña es pública.", "Do not write your child's name: the review is public.");

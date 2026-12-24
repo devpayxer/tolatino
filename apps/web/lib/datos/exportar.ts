@@ -42,7 +42,7 @@ const TANDA = 2_000;
 type Fila = Record<string, unknown>;
 /* tabla: la de un «select *» (las notas y motivos de esa tabla salen según NOTAS de lib/datos/mapa.ts; 9u-2). siHay: la parte sale solo si trae algo
    (las de una cuenta fusionada; las de la persona salen siempre, aunque vengan vacías). */
-export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Set<string>; tabla?: string; siHay?: boolean };
+export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Set<string>; tabla?: string; siHay?: boolean; privado?: () => Promise<Fila[]> };
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
 
@@ -57,8 +57,9 @@ const OCULTO_AL_EQUIPO: Record<string, string> = {
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
 };
-/* Las mismas consultas, marcando esas filas: «limpiar» las vacía. */
-export const paraElEquipo = (Q: Consulta[]): Consulta[] =>
+/* Las mismas consultas, marcando esas filas: «limpiar» las vacía. Lo privado que escribió la persona (Ni-1: su niño, su nota) no va, ni la cuenta de cuánto hay. */
+export const paraElEquipo = (todas: Consulta[]): Consulta[] => marcadas(todas.filter((q) => !q.privado));
+const marcadas = (Q: Consulta[]): Consulta[] =>
   Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
@@ -141,6 +142,7 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
       if (f.tabla === "users") fuera.add("merged_into");
       out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
     }
+    out.push(privadaDe(pre, k));
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
   }
@@ -182,9 +184,13 @@ export function conSuTabla(q: Consulta): Consulta {
 }
 
 /* Leer una consulta de PARTE en PARTE con un cursor (dentro de la transacción de c). Cada tanda sale limpia. */
+/* Ni-1 · Lo privado que la persona escribió (su niño, su nota) se abre solo en el archivo que pide ella, leído como ella (ninos-privado › privadoDe): paraElEquipo quita la parte entera y
+   el archivo del negocio no la tiene. Guardián datosDeMenores. */
+const privadaDe = (pre: string, cuenta: string): Consulta => ({ nombre: `${pre}datos_privados_que_escribiste`, sql: "select null where false order by 1", args: [], fuera: new Set(), siHay: true, privado: async () => (await import("../ninos-privado")).privadoDe(cuenta) });
 async function* porPartes(c: PoolClient, q: Consulta, n: number, tam = PARTE): AsyncGenerator<Fila[]> {
   conSuTabla(q);
   const cur = `exp_${n}`;
+  if (q.privado) { const L = await q.privado(); if (L.length) yield L; return; }
   // 28 nov · El archivo lee TODAS las filas: el plan tiene que ser el del total, no el de las primeras (un cursor, por defecto, optimiza para el 10 %).
   // Con «order by» la llave, el plan de las primeras recorría la tabla entera por su llave primaria filtrando a la persona (compa_messages, medido).
   await c.query("set local cursor_tuple_fraction = 1");

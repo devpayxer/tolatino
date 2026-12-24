@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
-import { useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { etiquetaGrupo, fechaCorta, FORMA, LINEA_EDU, TUTOR, usdI as usdB, VOC } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import { AVISO_NOTA, FRANJAS, diaVis, type Franja } from "@/lib/visitas-inm-comun";
@@ -254,7 +254,9 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  // El porqué de un rechazo siempre a la vista (en computadora salía debajo del borde de la pantalla).
+  useEffect(() => { if (error) [...document.querySelectorAll<HTMLElement>("[data-insc-error]")].find((x) => x.offsetParent)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [error]);
+  const errorBox = error ? <div role="alert" data-insc-error className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = E2("Enviar solicitud", "Send request");
   const payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = `${E2("TOTAL ", "TOTAL ")}${s.cents ? precioL : E2("GRATIS", "FREE")}${b.inscripcion ? ` + ${usdI(b.inscripcion)}` : ""}`.toUpperCase();
 
@@ -289,13 +291,13 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
           <aside className="sticky top-[96px] flex flex-col gap-3">
             {resumen}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
+              {errorBox}
               {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{payK}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{usdI(mat)}</div></div>
                 <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void enviar())}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL}</Button></div>
               </div>
               <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{barSub}</div>
-              {errorBox}
             </div>
           </aside>
         </div>

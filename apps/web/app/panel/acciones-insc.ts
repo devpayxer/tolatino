@@ -3,6 +3,7 @@
    certificado); cancelar una inscripción o el grupo entero (motivo obligatorio, devolución completa a todos); confirmar la baja de una
    membresía; ofrecer el cupo a la lista de espera; marcar la cuota del plan pagada en la escuela. Miembro activo con acceso a «Hoy y
    pedidos» (parte ord); cancelar con dinero que devolver pide además «Cobros» (parte pay). El servidor decide todo (lib/inscripciones.ts). */
+import { sigueViniendo } from "@/lib/ninos-sigue";
 import { mismoOrigen } from "@/lib/cuenta";
 import { cancelarGrupo, cancelarInscNegocio, confirmarBaja, marcarCuota, marcarGrupo, marcarInsc, ofrecerCupo, responderInsc, type PasoInsc } from "@/lib/inscripciones";
 import { accesoPanel } from "@/lib/panel";
@@ -55,4 +56,9 @@ export async function inscOfrecer(id: string, entrada: string): Promise<Res> {
 export async function inscCuota(id: string, numero: string, n: number): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   return r2(await marcarCuota(a.negocio.id, String(numero ?? ""), Number(n), a.yo.id));
+}
+/* Ni-1 · «Sí, sigue viniendo», dicho por el lugar. */
+export async function inscSigueNeg(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await sigueViniendo({ negocio: a.negocio.id, actor: a.yo.id }, String(numero ?? "")));
 }
