@@ -2,6 +2,7 @@ import "server-only";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
+import { rechazoAviso } from "./rechazo-comun";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
 import { cajasVuelven, cancelarEncargo, devolverEncargo } from "./encargos";
@@ -46,7 +47,10 @@ export async function avisarEncargoNuevo(numero: string): Promise<void> {
 export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way"): Promise<boolean> {
   const d = await porNumero(numero);
   if (!d) return false;
-  if (tpl === "ord_no") await alCliente(d, "enc_no", { dinero: dineroAlCancelar(await devolverEncargo(d.id, null)) });
+  if (tpl === "ord_no") {
+    const din = dineroAlCancelar(await devolverEncargo(d.id, null)), m = rechazoAviso((await db().query<{ m: string | null }>(`select cancel_reason as m from operations where id = $1::bigint`, [d.id])).rows[0]?.m); // C-4a · con su motivo
+    await alCliente(d, "enc_no", { dinero: { es: `${m.es} ${din.es}`.trim(), en: `${m.en} ${din.en}`.trim() } });
+  }
   // P-2b · Con entrega, «Listo» es del negocio (puede marcarse días antes): quien encargó se entera cuando sale.
   if (tpl === "ord_ready" && !d.entrega) await alCliente(d, "enc_listo");
   if (tpl === "ord_way") await alCliente(d, "enc_camino");

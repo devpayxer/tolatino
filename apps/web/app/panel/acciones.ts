@@ -1,5 +1,6 @@
 "use server";
 import { hoyEn } from "@/lib/fecha-local";
+import { ponerCierreDeHoy } from "@/lib/cerrar-hoy";
 import { claveAmenidad } from "@/lib/amenidades";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
@@ -40,9 +41,7 @@ export async function cerrarPorHoy(id: string, cerrar: boolean): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   await tx(async (c) => {
-    await c.query(
-      `update businesses b set closed_on = case when $2 then (now() at time zone c.timezone)::date else null end, updated_at = now()
-         from cities c where c.id = b.city_id and b.id = $1`, [a.negocio.id, !!cerrar]);
+    await ponerCierreDeHoy(c, a.negocio.id, !!cerrar); // C-4a · con el candado de pedir: ninguno entra a medio cerrar
     await auditar(c, a, cerrar ? "panel.cerrar_hoy" : "panel.abrir_hoy", null, null);
   });
   return { ok: true };

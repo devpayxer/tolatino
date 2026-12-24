@@ -10644,7 +10644,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(aceptar-solo|rechazo-comun|barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -18384,7 +18384,7 @@ const guardianes = {
     const G = "driveProgramadoASuHora", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", RA = "apps/web/lib/repartidor-auto.ts", E = "pruebas/e2e/dlv9dd10.cjs";
     for (const f of [DS, M, RA, E]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const d = sinComent(DS), m = sinComent(M), ra = sinComent(RA);
-    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)`;")
+    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at + make_interval(mins => o.extra_min) else o.ready_at end)`;")
         || !d.includes("const A_SU_HORA = `(o.scheduled_at is null or ${RECOGER} <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;"))
       falla(G, DS, 0, "A_SU_HORA: programado = a A_SU_HORA_MIN (20) de RECOGER; la comida por ready_at, el mercado por scheduled_at (su franja)");
     if (!/return !!\(await c\.query\(`select 1 from operations o where o\.id = \$1::bigint and \$\{A_SU_HORA\}`, \[opId\]\)\)\.rowCount;/.test(cuerpoFn(d, "driveASuHora")))

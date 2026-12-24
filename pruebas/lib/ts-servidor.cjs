@@ -44,6 +44,9 @@ function cargar(rel, stubs = {}) {
     // dejar pasar una dirección que en el servidor se ignora).
     if (/(^|\/)origen-pruebas$/.test(m)) return cargar('apps/web/lib/origen-pruebas.ts');
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
+    // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
+    if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
+    if (/(^|\/)rechazo-comun$/.test(m)) return cargar('apps/web/lib/rechazo-comun.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');

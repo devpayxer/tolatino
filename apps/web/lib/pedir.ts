@@ -1,3 +1,5 @@
+import { decideAceptarSolo, type TopeAuto } from "./aceptar-solo";
+import { rechazoTexto } from "./rechazo-comun";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { textoParteFuera } from "./partes-vivas";
@@ -70,6 +72,7 @@ export type PEstado = {
   sched: boolean; slots: PSlot[]; free: boolean; freeLeft: number | null; low: number; dia: string;
   encargos: { on: boolean; efectivo: boolean; entrega: boolean }; // P-2 · toma encargos (aunque esté cerrado, en pausa o pasado el último pedido), si se pagan en efectivo al recoger y si los entrega (P-2b)
   auto: boolean; // acepta pedidos al instante ahora (abierto y sin pausa): con tarjeta, se cobra al enviar
+  autoTope: TopeAuto; // C-4a · desde cuánto un pedido es grande y lo decide una persona
   // Delivery (Panel · Entrega): las formas de entrega de ahora, en el orden del diseño (delivery primero), y sus reglas.
   modes: ("delivery" | "pickup")[]; slotsD: PSlot[];
   dlv: { zone: number; fee: number; free: number; min: number; travel: number; tip: boolean; ext: string | null; hasta: number | null; d1: number; d2: number } | null;
@@ -90,7 +93,7 @@ export type Base = {
   id: string; name: string; cat: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null; city: string;
   tz: string; dow: number; hm: string; hoy: string; mes: string; open: boolean; cerrado: boolean; off: Record<string, { reason?: string }>; mods: string[];
   last_min: number; pause_until: string | null; busy_min: number; low_alert: number;
-  pickup: boolean; pay_cash_pickup: boolean; pay_card: boolean; prep_min: number; scheduled_orders: boolean; auto_accept: boolean; pickup_note: Bi | null; casa: boolean;
+  pickup: boolean; pay_cash_pickup: boolean; pay_card: boolean; prep_min: number; scheduled_orders: boolean; auto_accept: boolean; auto_max_cents: number; grande_platos: number; pickup_note: Bi | null; casa: boolean;
   delivery: boolean; pay_cash_delivery: boolean; ask_tip: boolean; zone_mi: number; fee_cents: number; free_over_cents: number; min_order_cents: number;
   travel_min: number; last_delivery_min: number; who: string; external_app: string | null;
 };
@@ -107,6 +110,7 @@ export async function base(c: Q, negocio: string) {
             coalesce(ms.busy_min, 0) as busy_min, coalesce(ms.low_alert, 3) as low_alert,
             coalesce(ds.pickup, true) as pickup, coalesce(ds.pay_cash_pickup, true) as pay_cash_pickup, coalesce(ds.pay_card, false) as pay_card,
             coalesce(ds.prep_min, 20) as prep_min, coalesce(ds.scheduled_orders, true) as scheduled_orders, coalesce(ds.auto_accept, false) as auto_accept,
+            coalesce(ds.auto_max_cents, 15000) as auto_max_cents, ${cfgSql("pedido_grande_platos")} as grande_platos,
             ds.pickup_note, coalesce(ds.delivery, false) as delivery, coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery, coalesce(ds.ask_tip, true) as ask_tip,
             coalesce(ds.zone_mi, 3) as zone_mi, coalesce(ds.fee_cents, 300) as fee_cents, coalesce(ds.free_over_cents, 0) as free_over_cents,
             coalesce(ds.min_order_cents, 0) as min_order_cents, coalesce(ds.travel_min, 15) as travel_min, coalesce(ds.last_delivery_min, 0) as last_delivery_min,
@@ -144,6 +148,12 @@ export function formasDePedido(b: Pick<Base, "pickup" | "delivery" | "pay_cash_p
   const ordOff = !b.mods.includes("pedidos") || !!b.off.pedidos || (!pickOk && !dlvOk);
   return { pickOk, dlvOk, ordOff };
 }
+
+/* C-4a (K1, regla 10) · Cuántos caben de un mismo plato en un pedido. */
+const MAX_POR_PLATO = 99;
+/* C-4a · Lo que decide «Aceptar al instante» (lib/aceptar-solo.ts): si el negocio puede ahora y desde cuánto lo decide una persona. */
+const enciendeAuto = (b: Pick<Base, "auto_accept" | "open" | "pause_until">) => b.auto_accept && b.open && !b.pause_until;
+const topeAuto = (b: Pick<Base, "auto_max_cents" | "grande_platos">): TopeAuto => ({ platos: b.grande_platos, cents: b.auto_max_cents });
 
 /* Estado de los pedidos en línea ahora (prototipo menuVals: later, shut, canOrd, closedT/closedS). */
 function calcEstado(b: Base, R: [number, number][], usados: number, cap: number, es: boolean): PEstado {
@@ -191,7 +201,7 @@ function calcEstado(b: Base, R: [number, number][], usados: number, cap: number,
   const dlv = dlvOk ? { zone: b.zone_mi, fee: b.fee_cents, free: b.free_over_cents, min: b.min_order_cents, travel: b.travel_min, tip: b.ask_tip, ext: b.who === "external" ? b.external_app : null,
     hasta: dlvTo, d1: readyMin + b.travel_min, d2: readyMin + 2 * b.travel_min } : null;
   return { canOrd: canOrd && (!later || slots.length > 0) && modes.length > 0, later, closed: !!closedT, closedT, closedS, readyMin, now, openAt: sig?.[0] ?? null, sched: b.scheduled_orders, slots,
-    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, auto: b.auto_accept && b.open && !b.pause_until };
+    free, freeLeft, low: b.low_alert, dia, modes, slotsD, dlv, encargos: { on: false, efectivo: false, entrega: false }, auto: enciendeAuto(b), autoTope: topeAuto(b) };
 }
 
 /* ¿El negocio cobra de esta forma ahora? null = sí. Efectivo al recoger (pay_cash_pickup), efectivo al entregar (pay_cash_delivery, solo con su equipo: una app
@@ -506,7 +516,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!it || !fila) { await c.query("rollback"); return no("Un plato de tu pedido ya no está en el menú. Revisa tu pedido.", "A dish in your order is no longer on the menu. Check your order.", { menu: true }); }
       const nom = fila.name.es;
       const q = Math.floor(+l.q);
-      if (!(q >= 1 && q <= 20)) { await c.query("rollback"); return no(`Revisa la cantidad de «${nom}».`, `Check the quantity of “${fila.name.en || nom}”.`); }
+      if (!(q >= 1 && q <= MAX_POR_PLATO)) { await c.query("rollback"); return no(`Revisa la cantidad de «${nom}».`, `Check the quantity of “${fila.name.en || nom}”.`); }
       if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "para recoger"}: cambia a ${modo === "pickup" ? "Delivery" : "Recoger"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
       // Porción C (regla 12) · Sin tasa no se vende: se dice cuál, y nunca se cuenta como 0.
       if (fila.tax === null) { await c.query("rollback"); const t = sinTasa(fila.name); return no(t.es, t.en, { menu: true }); }
@@ -529,7 +539,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         }
       }
       const total = (cuenta.get(id) ?? 0) + q;
-      const cap = Math.min(E ? 99 : it.left ?? 99, it.maxQ || 99);
+      const cap = Math.min(E ? MAX_POR_PLATO : it.left ?? MAX_POR_PLATO, it.maxQ || MAX_POR_PLATO);
+      if (total > cap && cap === MAX_POR_PLATO) { await c.query("rollback"); return no(`«${nom}»: hasta ${cap} por pedido. Para más, llama al negocio.`, `“${fila.name.en || nom}”: up to ${cap} per order. For more, call the business.`, { menu: true }); }
       if (total > cap) { await c.query("rollback"); return no(it.maxQ && it.maxQ === cap ? `«${nom}»: máximo ${cap} por pedido.` : `«${nom}»: solo quedan ${cap}.`, it.maxQ && it.maxQ === cap ? `“${fila.name.en || nom}”: up to ${cap} per order.` : `“${fila.name.en || nom}”: only ${cap} left.`, { menu: true }); }
       cuenta.set(id, total);
       extra = Math.max(extra, it.extra);
@@ -631,7 +642,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       drop: p.entrega.drop === "puerta" ? "puerta" : "mano", at: Array.isArray(p.entrega.at) ? p.entrega.at.filter((x) => ["timbre", "noTimbre", "llamar", "texto"].includes(x)).slice(0, 4) : [],
       note: String(p.entrega.note ?? "").trim().slice(0, 200) } : E && modo === "delivery" ? { drop: "mano", at: [], note: "" } : null;
     const listoMin = programado != null ? programado - (modo === "delivery" && D ? D.travel : 0) : est.now + est.readyMin + extra;
-    const auto = !E && b.auto_accept && b.open && !b.pause_until && programado == null;
+    // C-4a (K1, regla 10) · Lo decide lib/aceptar-solo.ts y nadie más; un pedido grande espera a una persona y queda marcado para el panel.
+    const solo = decideAceptarSolo({ enciende: enciendeAuto(b), encargo: !!E, programado: programado != null, cantidades: cuenta.values(), sub, tope: topeAuto(b) }), grande = solo.grande;
+    const auto = !E && solo.auto;
     const op = await c.query<{ id: string }>(
       `insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
                                number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,
@@ -645,12 +658,12 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
        returning id::text`,
       [num, b.city, b.id, userId, auto ? "confirmed" : "pending", auto ? "accepted" : "sent", programado, E?.fecha ?? b.hoy, b.tz, listoMin, notaCliente, sub, tax, total,
         b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
-        JSON.stringify(modo === "delivery" && dir && D ? {
+        JSON.stringify({ ...(grande ? { grande: true } : {}), ...(modo === "delivery" && dir && D ? {
           // Lo que necesitan el negocio y su repartidor, guardado como era al pedir.
           to: { label: dir.label, street: dir.street, apt: dir.apt, zip: dir.zip, mi: dir.mi, addressId: dir.id }, drop, ext: D.ext,
           ...(RD ? { avisosDrive: { aceptoEn: new Date().toISOString() } } : {}),
           eta: { d1: (programado ?? est.now + extra) + (programado != null ? 0 : D.d1), d2: E ? ((programado ?? 0) + FRANJA_MIN) % 1440 : (programado ?? est.now + extra) + (programado != null ? 10 : D.d2) }, // P-2b · un encargo promete su franja de una hora
-        } : { pickupNote: b.pickup_note ?? null }),
+        } : { pickupNote: b.pickup_note ?? null }) }),
         modo, ret?.ok ? "app" : modo === "delivery" ? "entrega" : "local", envio, propina, desc, cup?.post ?? null,
         ret?.ok ? K.servicio : 0, ret?.ok ? K.pequeno : 0, ret?.ok ? RC.regla : null,
         // 9al-5 · alcohol EN EL INSERT (un update después choca con operations_alcohol_vendedor y operations_alcohol_edad), con la licencia y la regla con
@@ -732,6 +745,8 @@ export type PedidoVista = {
   // entrega (P-2b): lo llevan a su dirección entre `franja` («10:00 AM–11:00 AM»); noSalio: esa franja ya pasó y no ha salido (puede pedir ayuda «No llegó»).
   encargo: { entrega: boolean; franja: string | null; noSalio: boolean; fecha: string; para: string; responde: string | null; futuro: boolean; cancela: { puede: boolean; hasta: string }; sinCobro: boolean; personal: Personalizado[] } | null;
   noEntregado: NoEntrega | null; // P-2b · un encargo que salió y no se entregó (cxNeg trae el motivo escrito)
+  rechazo: string | null; // C-4a · el negocio no lo aceptó: por qué, en el idioma de la persona (null = no lo rechazó, o es de antes)
+  masMin: number; // C-4a · los minutos que el negocio pidió de más (0 = ninguno); las horas de arriba ya los llevan
   cxNeg: string | null; // BX · el negocio lo canceló ya aceptado: el motivo, en el idioma de la persona
   // Delivery: a dónde, cómo, cuánto el envío y la propina, cuándo llega y el enlace de la app externa.
   delivery: boolean; envio: string | null; propina: string | null;
@@ -756,12 +771,12 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     id: string; number: string; business_id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null;
     status: string; stage: string | null; vencido: boolean; enviado: string | null; listo: string | null; programado: string | null; responde: string | null; customer_note: string | null;
     subtotal_cents: number; tax_cents: number; total_cents: number; pickup_note: Bi | null; cancelled_by: string | null;
-    mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; enc: { f: string; p: string; r: string | null; c: string; e: boolean; t: boolean } | null; cxr: string | null; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
+    mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; extra: number; enc: { f: string; p: string; r: string | null; c: string; e: boolean; t: boolean } | null; cxr: string | null; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo,
-            to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
+            o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
             o.customer_note, o.subtotal_cents, o.tax_cents, o.total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
             o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
             (select split_part(display_name, ' ', 1) from delivery_drivers where id = o.driver_id) as repartidor,
@@ -813,6 +828,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     taxL: taxes.length === 1 ? (es ? `Impuestos (${taxes[0]}%)` : `Taxes (${taxes[0]}%)`) : es ? "Impuestos" : "Taxes", count: ls.rows.reduce((a, l) => a + l.q, 0),
     subC: o.subtotal_cents, taxC: o.tax_cents, tiempos, canceladoPor: o.cancelled_by,
     noEntregado: o.status === "cancelled" && o.enc && esNoEntrega(o.cxr) ? o.cxr : null,
+    rechazo: o.status === "declined" ? (() => { const t = rechazoTexto(o.cxr); return t ? tx(t, es) : null; })() : null, masMin: o.extra,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.det?.cxNeg ? tx(motivoCxNegTexto(o.det.cxNeg.m, o.det.cxNeg.t), es) : null,
     delivery: o.mode === "delivery", envio: o.mode === "delivery" ? money(o.delivery_cents) : null, propina: o.tip_cents ? money(o.tip_cents) : null,
     servicio: o.service_fee_cents ? money(o.service_fee_cents) : null, pequeno: o.small_order_fee_cents ? money(o.small_order_fee_cents) : null,

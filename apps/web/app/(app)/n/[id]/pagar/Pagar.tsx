@@ -2,6 +2,7 @@
 /* APP-NEG-CHECKOUT · móvil y desktop (prototipo ckVals). Delivery o Pickup: a dónde (tu dirección, o el local), cuándo
    (lo antes posible o una hora de hoy), cómo te lo entregamos y la propina (delivery), cómo pagas (efectivo al recibir o
    en el local) y el resumen. El servidor vuelve a calcular todo al enviar: precios, zona, mínimo, envío y propina. */
+import { decideAceptarSolo } from "@/lib/aceptar-solo";
 import { flechas } from "@/lib/tec";
 import { vibrar } from "@/lib/nativo/haptica";
 import { refrescar } from "@/lib/nativo/senal";
@@ -183,7 +184,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
   const sinTarjetaE = hayEnc && dl && !conTarjeta ? E2("La entrega de un encargo se paga con tarjeta. Este negocio no la tiene ahora: elige recoger.", "Special order delivery is paid by card. This business is not taking cards now: choose pickup.") : "";
   const bloqueo = dirNoE || sinTarjetaE || ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide para recoger.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
   const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : dirNoE ? E2("No llega a tu dirección", "Does not reach your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : faltaFecha ? E2("Elige el día y la hora", "Pick the day and time") : hayEnc ? `${E2("Enviar encargo · ", "Send special order · ")}${money(total)}` : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
-  const auto = !hayEnc && !!m.estado.auto && cuando === "asap"; // programado: lo acepta el negocio
+  const auto = decideAceptarSolo({ enciende: !!m.estado.auto, encargo: hayEnc, programado: cuando !== "asap", cantidades: [...(cart ?? []).reduce((a, l) => a.set(l.id, (a.get(l.id) ?? 0) + l.q), new Map<string, number>()).values()], sub: calc(m, cart ?? []).sub, tope: m.estado.autoTope }).auto; // C-4a · programado o grande: lo acepta el negocio
   const hold = hayEnc ? (conTarjeta ? E2(`Retenemos ${money(total)} en tu tarjeta${dl ? ", con el envío y la propina" : ""}. Se cobra ${dl ? "todo " : ""}cuando ${m.negocio.nombre} acepta tu encargo; si no contesta ${contesta ? `antes del ${cuandoT(contesta)}` : "a tiempo"}, se libera completo.`, `We hold ${money(total)} on your card${dl ? ", delivery fee and tip included" : ""}. ${dl ? "It is all charged" : "It is charged"} when ${m.negocio.nombre} accepts your special order; if they don’t answer ${contesta ? `before ${cuandoT(contesta)}` : "in time"}, it is fully released.`)
       : E2(`Pagas ${money(total)} en efectivo al recoger. No se cobra nada en la app.`, `You pay ${money(total)} in cash at pickup. Nothing is charged in the app.`))
     : conTarjeta ? (auto ? E2(`Se cobran ${money(total)} al enviar: ${m.negocio.nombre} acepta pedidos al instante. Si algo falla, te lo devolvemos completo.`, `We charge ${money(total)} when you place it: ${m.negocio.nombre} accepts orders instantly. If anything goes wrong, you get it all back.`)

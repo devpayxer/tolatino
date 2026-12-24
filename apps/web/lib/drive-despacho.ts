@@ -42,7 +42,7 @@ const VIVO = `status not in ('delivered', 'returned', 'cancelled', 'quote_reject
    DoorDash recibe esa hora como pickup_time (pedidoDe, RECOGER: la misma hora) cuando falta más de 10 min. Guardián driveProgramadoASuHora; al revés
    alrevesDriveProgramado; e2e dlv9dd10. */
 export const A_SU_HORA_MIN = 20;
-const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)`;
+const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at + make_interval(mins => o.extra_min) else o.ready_at end)`; // C-4a · con los minutos que pidió el negocio (en comida, ready_at ya los lleva)
 const A_SU_HORA = `(o.scheduled_at is null or ${RECOGER} <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;
 export async function driveASuHora(c: Q, opId: string): Promise<boolean> {
   return !!(await c.query(`select 1 from operations o where o.id = $1::bigint and ${A_SU_HORA}`, [opId])).rowCount;

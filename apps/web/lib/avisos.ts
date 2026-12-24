@@ -232,8 +232,8 @@ export async function avisoParte(numero: string, tpl: string, f: () => Promise<b
 /* Atajos por evento: leen lo necesario del pedido, la mesa, la solicitud o la ayuda. */
 export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way") {
   if (await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
-  const o = (await db().query<{ uid: string; negocio: string; hora: string }>(
-    `select o.user_id::text as uid, b.name as negocio, to_char(coalesce(o.ready_at, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora
+  const o = (await db().query<{ uid: string; negocio: string; hora: string; motivo: string | null }>(
+    `select o.user_id::text as uid, b.name as negocio, o.cancel_reason as motivo, to_char(coalesce(o.ready_at, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
   if (!o) return;
   // 9v (sexta tanda) · {dinero} de ord_no (0223): lo que de verdad pasó con la retención de la tarjeta, leído del cobro DESPUÉS de soltarlo (pedidos ›
@@ -246,6 +246,9 @@ export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "o
     const h = q?.[0], dc = await import("./devolucion-cancelar"), neutro = { es: " Mira en tu pedido lo que pasó con tu pago.", en: " Check your order to see what happened with your payment." };
     dinero = !q ? neutro : !h || h.st === "failed" ? { es: " No se te cobró nada.", en: " You were not charged." } : h.st === "held" ? dc.sinSoltarCliente(h.amt)
       : h.st === "released" ? { es: ` No se te cobró nada: se soltó la retención de ${dc.usdTxt(h.amt)} de tu tarjeta.`, en: ` You were not charged: the ${dc.usdTxt(h.amt)} hold came off your card.` } : neutro;
+    // C-4a (K1, regla 8) · El motivo va delante, dentro de {dinero}: la plantilla no cambia (la app anterior la llena igual).
+    const m = (await import("./rechazo-comun")).rechazoAviso(o.motivo);
+    dinero = { es: m.es + dinero.es, en: m.en + dinero.en };
   }
   await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
 }

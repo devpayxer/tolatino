@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { qAcceso } from "./acceso-db";
+import { cfgSql } from "./config";
 import { db } from "./db";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 
@@ -15,6 +16,28 @@ export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
       where a.kind = 'entrega_stuck' and o.status = 'confirmed' and o.stage = 'on_the_way' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
       order by a.at, a.id limit 20`, [s.cities])).rows;
+}
+
+/* C-4a (K1, regla 12) · «Sin contestar ahora»: los pedidos de Comida y Mercados que llevan esperando más de lo que dice Configuración (3 min) y todavía no vencen, para
+   llamar al negocio (como el equipo de DoorDash cuando nadie confirma). Solo lee, en las ciudades del rol; el del que espera más, primero; por cursor. Sin el cliente
+   ni su dirección. Los encargos no: se contestan en horas. */
+export type SinContestar = { num: string; merc: boolean; biz: string; bname: string; tel: string | null; ciudad: string; at: string; espera: number; vence: number };
+export const PAGINA_SC = 20;
+export async function sinContestar(s: Staff, despues: string | null = null): Promise<{ filas: SinContestar[]; total: number; ciudades: { n: string; c: number }[]; mas: string | null; desde: boolean; min: number }> {
+  if (!s.puede("tx", "ver")) return { filas: [], total: 0, ciudades: [], mas: null, desde: false, min: 3 };
+  const cur = /^(\d{1,17})\.(\d{1,18})$/.exec(despues ?? "");
+  const DE = `from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
+      where o.status = 'pending' and o.kind in ('order', 'market_order') and not o.mayoreo and o.sent_at <= now() - make_interval(mins => ${cfgSql("pedido_sin_contestar_min")}) and o.respond_by > now()
+        and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
+  const [L, C] = await Promise.all([
+    db().query<SinContestar & { k: string }>(
+      `select o.number as num, o.kind = 'market_order' as merc, b.id as biz, b.name as bname, b.phone as tel, c.name as ciudad, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
+              floor(extract(epoch from now() - o.sent_at) / 60)::int as espera, ceil(extract(epoch from o.respond_by - now()) / 60)::int as vence, ((extract(epoch from o.sent_at) * 1000000)::bigint)::text || '.' || o.id::text as k
+         ${DE} and ($2::bigint is null or (o.sent_at, o.id) > (timestamptz 'epoch' + $2::bigint * interval '1 microsecond', $3::bigint)) order by o.sent_at, o.id limit ${PAGINA_SC + 1}`, [s.cities, cur?.[1] ?? null, cur?.[2] ?? null]),
+    db().query<{ n: string; c: number; min: number }>(`select c.name as n, count(*)::int as c, ${cfgSql("pedido_sin_contestar_min")} as min ${DE} group by c.name order by count(*) desc, c.name`, [s.cities]),
+  ]);
+  const p = L.rows.slice(0, PAGINA_SC);
+  return { filas: p.map(({ k: _k, ...x }) => x), total: C.rows.reduce((a, x) => a + x.c, 0), ciudades: C.rows.map((x) => ({ n: x.n, c: x.c })), mas: L.rows.length > PAGINA_SC ? p[p.length - 1]!.k : null, desde: !!cur, min: C.rows[0]?.min ?? 3 };
 }
 
 export type CierreTx = { num: string; k: string; bname: string; por: string; quien: string | null; cuando: string; motivo: Bi; relato: Bi | null;

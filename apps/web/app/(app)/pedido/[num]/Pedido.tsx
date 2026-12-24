@@ -54,6 +54,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   const stage = dl && (p.stage === "accepted" || p.stage === "ready") ? "preparing" : p.stage ?? "sent";
   const st = Math.max(0, (dl ? ETAPAS_D : ETAPAS).indexOf(stage)), last = nombres.length - 1;
   const fin = p.status === "done" || st >= last;
+  const noPudo = p.rechazo ? E2(`${p.negocio.nombre} no pudo aceptarlo. Motivo: ${p.rechazo}. `, `${p.negocio.nombre} could not accept it. Reason: ${p.rechazo}. `) : E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `);
   const cerrado = p.sinRespuesta || ["declined", "expired", "cancelled"].includes(p.status);
   // La hora real de cada etapa (línea de tiempo); la última muestra a qué hora está listo mientras no llega.
   const T = p.tiempos, horaDe = dl ? [T.sent ?? p.enviado ?? "", T.accepted ?? "", T.on_the_way ?? "", T.delivered ?? ""] : [T.sent ?? p.enviado ?? "", T.accepted ?? "", T.accepted ?? "", T.ready ?? "", T.picked_up ?? ""];
@@ -102,13 +103,13 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
         title: E.sinCobro ? E2("No se pudo cobrar tu tarjeta", "Your card could not be charged") : p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu encargo", "They could not take your special order") : p.noEntregado ? E2("Tu encargo no se entregó", "Your special order was not delivered") : E2("Encargo cancelado", "Special order cancelled"),
         cxAt: "",
         sub: E.sinCobro ? `${paraEl}${sinCobro} ${E2("El encargo no quedó en pie: hazlo otra vez con otra tarjeta.", "The special order did not go through: place it again with another card.")}`
-          : `${paraEl}${p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.noEntregado ? `${p.cxNeg}. ` : p.cxNeg ? E2(`${p.negocio.nombre} lo canceló: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled it: ${p.cxNeg}. `) : p.status === "cancelled" && p.canceladoPor === "user" ? E2("Lo cancelaste. ", "You cancelled it. ") : ""}${sinCobro}${p.noEntregado === "enc_nadie" ? E2(" El envío y la propina no se devuelven: el viaje se hizo.", " The delivery fee and the tip are not refunded: the trip was made.") : ""}`,
+          : `${paraEl}${p.status === "declined" ? noPudo : p.noEntregado ? `${p.cxNeg}. ` : p.cxNeg ? E2(`${p.negocio.nombre} lo canceló: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled it: ${p.cxNeg}. `) : p.status === "cancelled" && p.canceladoPor === "user" ? E2("Lo cancelaste. ", "You cancelled it. ") : ""}${sinCobro}${p.noEntregado === "enc_nadie" ? E2(" El envío y la propina no se devuelven: el viaje se hizo.", " The delivery fee and the tip are not refunded: the trip was made.") : ""}`,
         hero: "bg-ink/5", ic: "close", fg: "var(--tl-ink)" }
     : cerrado
     ? { eyebrow: p.sinRespuesta || p.status === "expired" ? E2("SIN RESPUESTA", "NO REPLY") : p.status === "declined" ? E2("NO PUDO", "COULD NOT") : E2("CANCELADO", "CANCELLED"),
         title: p.sinRespuesta || p.status === "expired" ? E2("No contestaron a tiempo", "They did not reply in time") : p.status === "declined" ? E2("No pudieron tomar tu pedido", "They could not take your order") : E2("Pedido cancelado", "Order cancelled"),
         cxAt: p.tiempos.cancelled ?? "",
-        sub: `${p.sinRespuesta || p.status === "expired" ? E2(`${p.negocio.nombre} no aceptó tu pedido a tiempo. `, `${p.negocio.nombre} did not accept your order in time. `) : p.status === "declined" ? E2(`${p.negocio.nombre} no pudo aceptarlo. `, `${p.negocio.nombre} could not accept it. `) : p.cxNeg ? E2(`${p.negocio.nombre} canceló tu pedido: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled your order: ${p.cxNeg}. `) : ""}${sinCobro}`,
+        sub: `${p.sinRespuesta || p.status === "expired" ? E2(`${p.negocio.nombre} no aceptó tu pedido a tiempo. `, `${p.negocio.nombre} did not accept your order in time. `) : p.status === "declined" ? noPudo : p.cxNeg ? E2(`${p.negocio.nombre} canceló tu pedido: ${p.cxNeg}. `, `${p.negocio.nombre} cancelled your order: ${p.cxNeg}. `) : ""}${sinCobro}`,
         hero: "bg-ink/5", ic: "close", fg: "var(--tl-ink)" }
     : { eyebrow: E ? (st === 0 ? E2("ENCARGO ENVIADO", "SPECIAL ORDER SENT") : fin ? E2("LISTO", "DONE") : E2("POR ENCARGO", "MADE TO ORDER")) : st === 0 ? E2("GRACIAS POR TU PEDIDO", "THANKS FOR YOUR ORDER") : fin ? E2("LISTO", "DONE") : E2("EN CURSO", "IN PROGRESS"), title: (HED ?? H)[st]![0], sub: (HED ?? H)[st]![1],
         hero: st === 0 ? "bg-signal/[.16]" : "bg-ink/5", ic: fin || st === 0 ? "check" : st === 3 ? "bag" : "clock", fg: st === 0 || fin ? "var(--tl-open-text)" : "var(--tl-ink)", cxAt: "" };
@@ -149,6 +150,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
           <div className={K}>{V.eyebrow}</div>
           <div className="mt-[7px] font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[28px]">{V.title}</div>
           <div className="mt-[7px] text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{V.sub}</div>
+          {p.masMin > 0 && !cerrado && !fin && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
         </div>
       </div>
       <div className="mt-[18px] flex flex-wrap items-end justify-between gap-3 border-t border-ink/[.07] pt-4">

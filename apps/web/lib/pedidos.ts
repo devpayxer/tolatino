@@ -9,6 +9,8 @@ import { textoParteFuera } from "./partes-vivas";
 import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
+import { leerRechazo, rechazoTexto } from "./rechazo-comun";
+import { AUTO_MAX_FABRICA } from "./aceptar-solo";
 import { franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en 10 minutos, lo marca listo
@@ -71,10 +73,10 @@ export const enCurso = (s: Est) => s === "ok" || s === "ready" || s === "out";
 /* P-2 · Un encargo con fecha: el día y la hora para los que es (reloj del negocio), hasta cuándo se contesta y si su preparación todavía no empieza (futuro:
    no va «En cocina» ni cuenta entre los del día). null = un pedido de siempre. */
 export type EncargoFila = { entrega: boolean; /* P-2b · lo lleva el negocio: `hora` es su franja */ fecha: string; dia: Bi; hora: string; responde: Bi | null; futuro: boolean };
-export type Fila = { encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
+export type Fila = { encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; grande?: boolean /* C-4a · «Aceptar al instante» no lo aceptó por grande: lo decide una persona */; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
 type FilaDb = {
   number: string; first_name: string | null; last_name: string | null; mode: string | null; n: number; total_cents: number; status: string; stage: string | null;
-  sent: string; mins: number; listo: string | null; programado: string | null; responde: string | null; hecho: string | null; dias_hecho: number | null; cancelado: string | null; cancelled_by: string | null; drive?: boolean;
+  sent: string; mins: number; listo: string | null; programado: string | null; responde: string | null; hecho: string | null; dias_hecho: number | null; cancelado: string | null; cancelled_by: string | null; drive?: boolean; cxr: string | null; grande: boolean;
   enc: { f: string; r: string | null } | null;
 };
 const estado = (x: { status: string; stage: string | null }): Est =>
@@ -103,14 +105,14 @@ function sub(x: FilaDb, st: Est): Bi {
       const es = d <= 0 ? h : d === 1 ? `ayer ${h}` : `hace ${d} días · ${h}`, en = d <= 0 ? h : d === 1 ? `yesterday ${h}` : `${d} days ago · ${h}`;
       return { es: `Entregado ${es}`.trim(), en: `Delivered ${en}`.trim() };
     }
-    case "no": return { es: `No se pudo · ${art.es}`, en: `Declined · ${art.en}` };
+    case "no": { const m = rechazoTexto(x.cxr); return m ? { es: `No se pudo · ${m.es} · ${art.es}`, en: `Declined · ${m.en} · ${art.en}` } : { es: `No se pudo · ${art.es}`, en: `Declined · ${art.en}` }; }
     case "exp": return { es: `Nadie contestó a tiempo · ${art.es}`, en: `No reply in time · ${art.en}` };
     default: return { es: `${x.cancelled_by === "user" ? "Lo canceló el cliente" : x.cancelled_by === "business" ? "Lo cancelaste" : "Cancelado"}${x.cancelado ? ` a las ${hora(hm2m(x.cancelado))}` : ""}`, en: `${x.cancelled_by === "user" ? "Cancelled by the client" : x.cancelled_by === "business" ? "You cancelled it" : "Cancelled"}${x.cancelado ? ` at ${hora(hm2m(x.cancelado))}` : ""}` };
   }
 }
 const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, o.total_cents, o.status, o.stage,
   to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, greatest(0, floor(extract(epoch from now() - o.sent_at) / 60))::int as mins,
-  to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as programado,
+  to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, o.cancel_reason as cxr, (o.status = 'pending' and o.details ? 'grande') as grande,
   to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, to_char(o.done_at at time zone c.timezone, 'HH24:MI') as hecho,
   ((now() at time zone c.timezone)::date - (o.done_at at time zone c.timezone)::date)::int as dias_hecho,
   to_char(o.cancelled_at at time zone c.timezone, 'HH24:MI') as cancelado, o.cancelled_by,
@@ -119,7 +121,7 @@ const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(
 const fila = (x: FilaDb): Fila => {
   const st = estado(x);
   return { encargo: encargoDe(x, st), numero: x.number, who: quien(x.first_name, x.last_name), modo: x.mode === "delivery" ? "Delivery" : "Pickup", count: x.n, amt: x.total_cents, st, s: sub(x, st),
-    programado: x.programado ? hora(hm2m(x.programado)) : null, responde: st === "pend" && !x.enc && x.responde ? hora(hm2m(x.responde)) : null, viaDrive: !!x.drive };
+    programado: x.programado ? hora(hm2m(x.programado)) : null, responde: st === "pend" && !x.enc && x.responde ? hora(hm2m(x.responde)) : null, viaDrive: !!x.drive, grande: x.grande };
 };
 
 /* Panel › Hoy: el tablero de pedidos. Pestañas por estado con su número (UNA consulta agrupada), buscador (nombre o número), filtros (Delivery /
@@ -255,6 +257,7 @@ export type DetallePed = Fila & {
   noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; // P-2b y A-1 · en camino: cuánto vuelve si no se pudo entregar
   tarde: boolean; // A-1 · lleva en camino más que su plazo
   sinQuien: "apagada" | "sin_repartidor" | null; // P-2b · un encargo con entrega por aceptar y hoy nadie que lo lleve
+  masMin: import("./pedido-minutos-comun").MasMin | null; // C-4a · «Más minutos»: cuántos lleva y hasta cuántos (null = no se le pueden pedir)
   personal: Array<import("./encargos").Personalizado>; // P-2 · lo que pidió el cliente en un encargo (texto y foto), por línea (lineas[].id)
   resena: import("./resena-pedir").EstadoPedir | null; // 9n-2 · «Pedir reseña» (solo en un pedido entregado)
   // 9n · El código de recogida (solo el negocio lo ve), la prueba de la entrega, la oferta abierta y los mensajes del repartidor al cliente.
@@ -345,6 +348,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     tarde: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./entrega-tarde")).vaTarde(negocio, o.id) : false,
     sinQuien: o.enc && o.mode === "delivery" && o.status === "pending" ? await (await import("./encargo-no-entregado")).sinQuienLoLleve(negocio) : null,
     ...(o.mode === "delivery" ? await (async () => { const P = await import("./drive-panel"); return { drive: await P.driveDePedido(negocio, numero), driveAntes: o.status === "pending" ? await P.driveAntesDeAceptar(negocio, numero) : null, driveNo: await P.drivePorQueNo(negocio, numero) }; })() : { drive: null, driveAntes: null, driveNo: null }),
+    masMin: o.status === "confirmed" && !o.enc ? await (await import("./pedido-minutos")).masMinDe(negocio, o.id) : null,
     personal: o.enc ? await (await import("./encargos")).leerPersonalizado(o.id, { negocio }) : [],
     resena: o.status === "done" ? await (await import("./resena-pedir")).estadoPedirResena(negocio, numero) : null,
   };
@@ -360,7 +364,7 @@ const DESDE: Record<Paso, { status: string[]; stage?: (string | null)[]; mode?: 
 };
 /* cobro (P-2): al aceptar un encargo, si ya se cobró, quedó pendiente o se paga en efectivo. devolucion: lo que pasó con el dinero al cancelar uno. */
 export type ResPaso = { ok: true; soltada?: import("./devolucion-cancelar").SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo"; devolucion?: import("./devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi };
-export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar): Promise<ResPaso> {
+export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar, motivo?: unknown): Promise<ResPaso> {
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
@@ -392,9 +396,12 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
       const m = await (await import("./alcohol-entrega")).motivoEntrega(c, o.id);
       if (m) return { ok: false, msg: m };
     }
+    // C-4a (K1, regla 8) · Sin un motivo de la lista no se rechaza: la clave queda en cancel_reason y cada quien la lee en su idioma.
+    const mo = paso === "rechazar" ? leerRechazo(motivo, o.mode === "delivery") : null;
+    if (mo && !mo.ok) return mo;
     const set = {
       aceptar: `status = 'confirmed', stage = '${o.enc ? "accepted" : "preparing"}', answered_at = now(), confirmed_at = now()`,
-      rechazar: `status = 'declined', answered_at = now()`,
+      rechazar: `status = 'declined', answered_at = now(), cancel_reason = $2`,
       listo: `stage = 'ready'`,
       encamino: `stage = 'on_the_way'`,
       entregado: o.mode === "delivery" ? `status = 'done', stage = 'delivered', done_at = now()` : `status = 'done', stage = 'picked_up', done_at = now()`,
@@ -406,7 +413,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
                      select o.id, o.city_id, 'negocio', $2 from operations o left join delivery_settings s on s.business_id = o.business_id
                       where o.id = $1::bigint and (o.driver_id is not null and s.proof or exists (select 1 from operation_encargos e where e.operation_id = o.id)) and not exists (select 1 from delivery_proofs p where p.operation_id = o.id)
                      on conflict (operation_id, kind) do nothing`, [o.id, actorId]);
-    await c.query(`update operations set ${set}, updated_at = now() where id = $1`, [o.id]);
+    await c.query(`update operations set ${set}, updated_at = now() where id = $1`, mo?.ok ? [o.id, mo.m] : [o.id]);
     if (paso === "rechazar") await devolver(c, o.id);
     const kind = { aceptar: "accepted", rechazar: "declined", listo: "ready", encamino: "on_the_way", entregado: o.mode === "delivery" ? "delivered" : "picked_up" }[paso];
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, 'member', $3)`, [o.id, kind, actorId]);
@@ -506,6 +513,7 @@ export type AjustesPed = {
   // Entrega (DASH-ENTREGA) y cómo se paga en delivery.
   pickup: boolean; delivery: boolean; cashD: boolean; tip: boolean; zone: number; fee: number; free: number; min: number; travel: number; dEnd: number;
   who: "team" | "external"; ext: "doordash" | "uber_eats" | "other" | null; dlvAdm: string | null;
+  autoMax: number; // C-4a · por encima de este subtotal, «Aceptar al instante» no acepta solo
   proof: boolean; pickupCode: boolean; // 9n · prueba de entrega y código de recogida (Mi equipo)
   autoOffer: boolean; // 9n-4 · ofrecer solo a los repartidores en línea (lib/repartidor-auto.ts)
   drivePausa: boolean; // 9dd-8 (0430) · To'Latino pausó DoorDash para este negocio (el candado del equipo; el motivo es interno y no se muestra)
@@ -513,7 +521,7 @@ export type AjustesPed = {
 };
 type FilaAjustesPed = { prep: number; sched: boolean; auto: boolean; cashp: boolean; card: boolean; on: boolean; adm: string | null; note: Bi | null; busy: number; last: number;
     pickup: boolean; delivery: boolean; cashd: boolean; tip: boolean; zone: number; fee: number; free: number; min: number; travel: number; dend: number; who: "team" | "external"; ext: AjustesPed["ext"]; dadm: string | null; stripe: string | null; cargos: boolean | null;
-    proof: boolean | null; pcode: boolean | null; aoff: boolean | null; ddp: boolean };
+    proof: boolean | null; pcode: boolean | null; aoff: boolean | null; ddp: boolean; amax: number | null };
 export async function ajustesPedidos(negocio: string): Promise<AjustesPed> {
   const r = await qAcceso<FilaAjustesPed>({ negocio },
     `select coalesce(d.prep_min, 20) as prep, coalesce(d.scheduled_orders, true) as sched, coalesce(d.auto_accept, false) as auto,
@@ -523,12 +531,12 @@ export async function ajustesPedidos(negocio: string): Promise<AjustesPed> {
             coalesce(d.zone_mi, 3) as zone, coalesce(d.fee_cents, 300) as fee, coalesce(d.free_over_cents, 0) as free, coalesce(d.min_order_cents, 0) as min,
             coalesce(d.travel_min, 15) as travel, coalesce(d.last_delivery_min, 0) as dend, coalesce(d.who, 'team') as who, d.external_app as ext,
             b.modules_off->'delivery'->>'reason' as dadm, sa.status as stripe, sa.charges_enabled as cargos, d.proof, d.pickup_code as pcode, d.auto_offer as aoff,
-            drive_pausado(b.id) as ddp
+            drive_pausado(b.id) as ddp, d.auto_max_cents as amax
        from businesses b left join delivery_settings d on d.business_id = b.id left join menu_settings m on m.business_id = b.id left join stripe_accounts sa on sa.business_id = b.id where b.id = $1`, [negocio]);
   const x = r.rows[0];
   return { prep: x?.prep ?? 20, sched: x?.sched ?? true, auto: x?.auto ?? false, cashP: x?.cashp ?? true, card: x?.card ?? false, on: !!x?.on, admOff: x?.adm ?? null, pickupNote: x?.note ?? null, busy: x?.busy ?? 0, last: x?.last ?? 15,
     pickup: x?.pickup ?? true, delivery: x?.delivery ?? false, cashD: x?.cashd ?? false, tip: x?.tip ?? true, zone: x?.zone ?? 3, fee: x?.fee ?? 300, free: x?.free ?? 0, min: x?.min ?? 0,
-    travel: x?.travel ?? 15, dEnd: x?.dend ?? 0, who: x?.who ?? "team", ext: x?.ext ?? null, dlvAdm: x?.dadm ?? null, proof: !!x?.proof, pickupCode: !!x?.pcode, autoOffer: !!x?.aoff, drivePausa: !!x?.ddp,
+    travel: x?.travel ?? 15, dEnd: x?.dend ?? 0, who: x?.who ?? "team", ext: x?.ext ?? null, dlvAdm: x?.dadm ?? null, proof: !!x?.proof, pickupCode: !!x?.pcode, autoOffer: !!x?.aoff, drivePausa: !!x?.ddp, autoMax: x?.amax ?? AUTO_MAX_FABRICA,
 
     stripe: !x?.stripe ? "none" : x.cargos ? (x.stripe === "restricted" ? "restricted" : "enabled") : "pending" };
 }
