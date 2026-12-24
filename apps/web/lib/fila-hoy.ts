@@ -130,7 +130,8 @@ export async function ajustarFila(negocio: string, x: { on: boolean; min: number
 }
 export async function pausarFila(negocio: string, pausa: boolean, alGuardar?: AlGuardar): Promise<Res> {
   return tx(async (c) => {
-    if (!(await c.query(`update reservation_settings set queue_paused = $2, updated_at = now() where business_id = $1 and queue_on`, [negocio, pausa])).rowCount) return no("Enciende primero la fila de hoy.", "Turn on today's list first.");
+    if (!(await c.query(`select 1 from reservation_settings where business_id = $1 and queue_on for update`, [negocio])).rowCount) return no("Enciende primero la fila de hoy.", "Turn on today's list first.");
+    await c.query(`update reservation_settings set queue_paused = $2, updated_at = now() where business_id = $1`, [negocio, pausa]);
     await alGuardar?.(c);
     return { ok: true };
   });

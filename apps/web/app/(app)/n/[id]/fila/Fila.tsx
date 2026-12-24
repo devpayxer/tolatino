@@ -27,7 +27,7 @@ export function Fila({ f, id, es }: { f: FilaPublica; id: string; es: boolean })
     setOcupado(false);
     if (!r.ok && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${id}/fila`)}`); return; }
     if (!r.ok) setError(es ? r.msg.es : r.msg.en);
-    setSale(false); router.refresh();
+    setSale(false); refrescar(router);
   };
   const quedan = m?.hasta && ahora ? Math.ceil((Date.parse(m.hasta) - ahora) / 60000) : null;
   const P = (k: number) => `${k} ${k === 1 ? E2("persona", "guest") : E2("personas", "guests")}`;
