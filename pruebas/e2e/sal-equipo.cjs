@@ -37,26 +37,26 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     let h = await servido(due, `/panel/${S}/hoy?det=cita:${C1}`);
     ok(h.includes(SVC) && h.includes(C1), 'el consultorio sí ve el servicio de su cita');
     h = await servido(eq, `/panel/${S}/hoy?det=cita:${C1}&${Q}`);
-    ok(nada(h) && h.includes(C1) && /VISTA DEL EQUIPO|TEAM VIEW/.test(h), 'el equipo ve la cita sin el servicio');
+    ok(nada(h) && h.includes('Esta parte es reservada'), 'el equipo no abre la cita: esa parte es reservada');
     h = await servido(eq, `/panel/${S}/hoy?det=cita:${C2}&${Q}`);
-    ok(nada(h) && h.includes(C2) && !/ELIGE EL PACIENTE|st\\?":\\?"seg/.test(h), 'la que espera al paciente: sin la frase de su historial ni «elige el paciente»');
-    h = await servido(eq, `/panel/${S}/hoy?${Q}`); ok(nada(h) && h.includes(C2), 'Hoy, en la vista del equipo: la cita, sin más');
-    h = await servido(eq, `/panel/${S}/clientes?f=all&q=${C1}&${Q}`); ok(nada(h) && h.includes(`numero`) && h.split(C1).length > 2, 'la lista de citas, en la vista del equipo: la cita, sin más');
-    await eq.goto(`${B}/panel/${S}/hoy?det=cita:${C1}&${Q}`); await eq.getByText(C1).first().waitFor(); ok(await eq.getByText('aquí solo los ve el consultorio').first().waitFor({ timeout: 10000 }).then(() => true, () => false), 'y dice por qué no salen');
+    ok(nada(h) && h.includes('Esta parte es reservada') && !/ELIGE EL PACIENTE|st\\?":\\?"seg/.test(h), 'la que espera al paciente, tampoco');
+    h = await servido(eq, `/panel/${S}/hoy?${Q}`); ok(nada(h) && h.includes('Esta parte es reservada') && !h.includes(C1) && !h.includes(C2), 'Hoy, en la vista del equipo: reservado, sin ninguna cita');
+    h = await servido(eq, `/panel/${S}/clientes?f=all&q=${C1}&${Q}`); ok(nada(h) && h.includes('Esta parte es reservada') && !h.includes('Paciente'), 'la lista de citas, en la vista del equipo: reservado');
+    await eq.goto(`${B}/panel/${S}/hoy?det=cita:${C1}&${Q}`); ok(await eq.getByText('no sale en esta vista').first().waitFor({ timeout: 10000 }).then(() => true, () => false), 'y dice por qué no sale');
     ok(!/7391|EN LA CONSULTA|Su hijo o hija/.test(await eq.locator('body').innerText()), 'ni los 4 últimos, ni el precio, ni para quién'); await eq.screenshot({ path: OUT + 'sal-equipo-390.png', fullPage: true });
 
     console.log('2 · Su Ayuda');
     sql(`insert into help_requests (number, operation_id, user_id, business_id, city_id, reason, wants, body, status) select 'AY-${T}', id, '${U}', '${S}', 'hzl', 'noseg', 'avisar', '${LIBRE}', 'open' from operations where number = '${C1}'`);
     h = await servido(due, `/panel/${S}/hoy?det=cita:${C1}`); ok(h.includes(LIBRE), 'el consultorio lee lo que le cuenta');
-    h = await servido(eq, `/panel/${S}/hoy?det=cita:${C1}&${Q}`); ok(nada(h) && h.includes(C1), 'el equipo no lo ve en el panel del consultorio');
-    h = await servido(eq, `/panel/${S}/hoy?${Q}`); ok(nada(h) && h.includes(C1) && !/noseg/.test(h), 'y en Hoy sabe que hay una Ayuda, sin el motivo');
+    h = await servido(eq, `/panel/${S}/hoy?det=cita:${C1}&${Q}`); ok(nada(h) && h.includes('Esta parte es reservada'), 'el equipo no lo ve en el panel del consultorio');
+    h = await servido(eq, `/panel/${S}/hoy?${Q}`); ok(nada(h) && !h.includes(C1) && !/noseg/.test(h), 'ni en Hoy');
 
     console.log('3 · Super Admin › Transacciones');
     h = await servido(eq, `/admin/transacciones?tab=sal`); ok(nada(h) && !h.includes(C1) && h.includes('Reservado'), 'la pestaña que dice el rubro va por la referencia del cobro; ni la persona, ni el número, ni el servicio, ni el seguro');
-    h = await servido(eq, '/admin/transacciones'); ok(nada(h) && h.includes(C1), 'en la lista de todo, la fila dice el número; ni el servicio ni el seguro');
+    h = await servido(eq, '/admin/transacciones'); ok(nada(h) && !h.includes(C1) && h.includes('Reservado'), 'en la lista de todo, tampoco sale el número');
     h = await servido(eq, `/admin/buscar?q=${C1}`); ok(nada(h) && h.includes(C1), 'el buscador del equipo: la cita, sin su importe');
     const HID = sql(`select id from help_requests where number = 'AY-${T}'`), QI = sql(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user' where id = ${HID}; insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', '${HID}', '${S}', 'hzl') returning id`).split('\n').find((x) => /^\d+$/.test(x));
-    h = await servido(eq, `/admin/colas?cola=sop&caso=${QI}`);  ok(h.startsWith('200') && h.includes(`AY-${T}`) && !h.includes(SVC) && !h.includes(SEG) && !IMPORTE.test(h), 'la ficha del caso: la solicitud, sin el servicio, el seguro ni el importe');
+    h = await servido(eq, `/admin/colas?cola=sop&caso=${QI}`);  ok(h.startsWith('200') && h.includes('Caso reservado') && !h.includes(`AY-${T}`) && !h.includes(SVC) && !h.includes(SEG) && !IMPORTE.test(h), 'la ficha del caso: reservado, sin el número, el servicio, el seguro ni el importe');
     // S-73 (24 dic) · Aunque siga abierta: qué pasó y lo que escribió, solo con motivo.
     ok(!h.includes(LIBRE) && !/noseg/.test(h), 'ni qué pasó ni lo que escribió, hasta dar un motivo');
     await eq.goto(`${B}/admin/colas?cola=sop&caso=${QI}`); const ver = eq.getByRole('button', { name: 'Ver con motivo' }).filter({ visible: true }).first(); await ver.waitFor();

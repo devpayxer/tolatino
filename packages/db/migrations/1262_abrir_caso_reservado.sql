@@ -29,7 +29,7 @@ create trigger break_glass_puede before insert on break_glass for each row execu
 -- Si un cobro o una conversación es de un negocio o de un servicio reservado: solo sí o no, para tapar la auditoría. Corre como el dueño porque payments y chat_threads solo dejan ver
 -- las filas a quien declara quién pide; sin esto, quien lee la auditoría sin declararlo vería «no». Lo que no existe cuenta como reservado.
 create or replace function cobro_reservado(p_cobro bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select coalesce((select coalesce(o.details->>'neutro', '') = 'true' or negocio_delicado(o.business_id) from operations o where o.id = p.operation_id), p.business_id is not null and negocio_delicado(p.business_id))
+  select coalesce((select coalesce((select coalesce(o.details->>'neutro', '') = 'true' or (o.business_id is not null and negocio_delicado(o.business_id)) from operations o where o.id = p.operation_id), p.business_id is not null and negocio_delicado(p.business_id))
     from payments p where p.id = p_cobro), true)
 $$;
 create or replace function hilo_reservado(p_hilo bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$

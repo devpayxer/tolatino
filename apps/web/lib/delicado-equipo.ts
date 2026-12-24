@@ -2,7 +2,7 @@ import "server-only";
 export { llaveOperacion, operacionDeLlave } from "./cifrado";
 import type { Staff } from "./admin";
 import { idioma } from "./idioma";
-import { OPERACION_DELICADA } from "./operacion-delicada";
+import { OPERACION_DELICADA as LA_REGLA } from "./operacion-delicada";
 
 /* Seguridad · S-99 · Lo reservado en las vistas del equipo: UNA regla para listas, 360, buscadores, CSV, avisos, auditoría y copiloto.
    - Qué es reservado: una operación, por OPERACION_DELICADA (siempre por esa constante); un caso sin operación, por su negocio (NEGOCIO_DELICADO).
@@ -10,7 +10,8 @@ import { OPERACION_DELICADA } from "./operacion-delicada";
      número y queda la referencia del cobro (hay que cuadrar). El texto libre de un caso sin operación y sin negocio no sale en ninguna lista.
    - Cuándo se ve entero: con el caso abierto por esa persona del equipo, con su motivo y por 10 minutos (lib/sistema/vidrio.ts abrirCaso). Decidir y responder lo exigen.
    Todo lo decide el servidor: la pantalla recibe la fila ya tapada con `reservado: true`. Guardián loDelicadoTapadoAlEquipo. */
-export { OPERACION_DELICADA };
+/* Un Mandao no tiene negocio (business_id vacío): sin esto, negocio_delicado(null) diría que sí y todos saldrían tapados. Solo es reservado si la propia operación lo dice. */
+export const OPERACION_DELICADA = (o: string) => `(${LA_REGLA(o)} and (${o}.business_id is not null or coalesce(${o}.details->>'neutro', '') = 'true'))`;
 
 /* `b`: la columna del negocio (siempre un texto fijo). Sin negocio no hay de qué decirlo: falso. */
 export const NEGOCIO_DELICADO = (b: string) => `(${b} is not null and negocio_delicado(${b}))`;

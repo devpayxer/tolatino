@@ -5,7 +5,8 @@ const G = "loDelicadoTapadoAlEquipo";
 export const NOMBRE = G;
 const L = "apps/web/lib/", A = "apps/web/app/admin/";
 export const REGLAS = [
-  [L + "delicado-equipo.ts", 'import { OPERACION_DELICADA } from "./operacion-delicada";', "una operación reservada se dice siempre por OPERACION_DELICADA"],
+  [L + "delicado-equipo.ts", 'import { OPERACION_DELICADA as LA_REGLA } from "./operacion-delicada";', "una operación reservada se dice siempre por OPERACION_DELICADA"],
+  [L + "delicado-equipo.ts", "(${LA_REGLA(o)} and (${o}.business_id is not null or", "un Mandao, que no tiene negocio, no es reservado salvo que la operación lo diga"],
   [L + "delicado-equipo.ts", "bgd.expires_at > now()", "un caso abierto vence solo"],
   [L + "sistema/vidrio.ts", "if (m.length < 10) return", "abrir un caso pide un motivo de 10 letras o más", 2],
   [L + "sistema/vidrio.ts", 'action: "caso.abrir", targetKind: clase', "abrir un caso deja su renglón en la auditoría"],
