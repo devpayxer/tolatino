@@ -79,7 +79,8 @@ Llaves de acceso. Ver `entrar-con-face-id.md`.
 
 **¿Quién ve mi teléfono?** Solo el negocio de tu pedido con entrega, tu cita o tu solicitud de empleo, y solo mientras dura: desde que se confirma
 hasta 48 horas después de terminar o cancelarse. Si hay un reclamo o una disputa abiertos, hasta que se cierren. En un empleo, mientras tu solicitud siga viva; si
-te llamaron o te invitaron a una entrevista, hasta 30 días después de cubrir la vacante. Después se escriben por la app.
+te llamaron o te invitaron a una entrevista, hasta 30 días después de cubrir la vacante. Después se escriben por la app. Si DoorDash hace
+la entrega, recibe tu nombre, teléfono y dirección para llevarla, solo en esa entrega.
 
 **¿Qué se borra si borro la cuenta?** Tu perfil, direcciones, guardados, reseñas y comentarios; tus solicitudes de empleo
 se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días para arrepentirte.
@@ -212,7 +213,8 @@ Privacy › Passkeys. See `entrar-con-face-id.md`.
 
 **Who sees my phone?** Only the business of your delivery order, your booking or your job application, and only while it lasts: from when it is confirmed
 until 48 hours after it ends or is cancelled. If a claim or dispute is open, until it closes. For a job, while your application is active; if they
-called you or invited you to an interview, up to 30 days after the job is filled. After that, you write through the app.
+called you or invited you to an interview, up to 30 days after the job is filled. After that, you write through the app. If DoorDash makes
+the delivery, it receives your name, phone and address to deliver it, only for that delivery.
 
 **What is deleted if I delete the account?** Your profile, addresses, saved items, reviews and comments; your job applications are closed and
 your orders and bookings leave your account. You have 30 days to change your mind.
