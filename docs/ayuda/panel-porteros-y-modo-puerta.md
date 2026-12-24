@@ -16,7 +16,7 @@ Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
   - **Se puede salir y volver a entrar**: el QR marca la salida y deja volver.
   - **Pedir ID · 21+** (si el evento tiene edad): la puerta pide ver la identificación antes de marcar cada entrada.
   - **Hora de cerrar la puerta**: sin hora, 1, 2 o 3 horas después de empezar; después no entra nadie nuevo.
-  - **Aforo por puerta**: el tope de una puerta (por ejemplo VIP 50). Llena, esa puerta no deja entrar a más.
+  - **Aforo por puerta**: el tope de una puerta (por ejemplo VIP 50). Llena, esa puerta no deja entrar a más. «Principal» y «Main» son la misma puerta: el tope es uno, use quien use la app en español o en inglés.
 - **Modo puerta** (tú o quien tenga «Eventos»): **Empezar a escanear** abre tu sesión de puerta; **Escanear boleto** abre la cámara a pantalla
   completa (la misma de To'Latino Puerta, con los mismos resultados); **Buscar por nombre o código** → **Dejar entrar** con motivo; **Abrir en
   To'Latino Puerta** para la app completa. En un evento de varios días eliges el día.
@@ -63,7 +63,7 @@ Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
   - **People can leave and come back in**: the QR marks the exit and lets them back.
   - **Ask for ID · 21+** (if the event has an age limit): the door asks to see ID before marking each entry.
   - **Door closing time**: no time, or 1, 2 or 3 hours after it starts; after that nobody new gets in.
-  - **Capacity per door**: a door's cap (for example VIP 50). When full, that door lets no more in.
+  - **Capacity per door**: a door's cap (for example VIP 50). When full, that door lets no more in. "Principal" and "Main" are the same door: one cap, whether the app is in Spanish or English.
 - **Door mode** (you or whoever has «Events»): **Start scanning** opens your door session; **Scan ticket** opens the camera full screen (the same
   as in To'Latino Door, with the same results); **Search by name or code** → **Let in** with a reason; **Open in To'Latino Door** for the full
   app. For a multi-day event you pick the day.
