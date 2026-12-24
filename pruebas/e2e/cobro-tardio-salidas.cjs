@@ -63,7 +63,8 @@ const enPalabras = (r, t) => r?.ok === false && t.test(r.msg?.es ?? '') && !!r.m
     r = await intento(() => DD.mandarDrive(x, 'nadie_acepta')); ok(enPalabras(r, /ya cobró/) && (await viajes(n)) === '', 'el respaldo solo, tampoco', r);
     await viaje(n); r = await intento(() => DD.mandarDrive(x, 'a_mano', DUE)); ok(r.ok && r.ya && (await viajes(n)) === 'created', 'si ya había uno vivo, es ese: no se manda otro', [r, await viajes(n)]);
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); }
-  finally { await db.end().catch(() => undefined); }
+  // Lo que quedó vivo se cierra: si no, sus alertas llenan la lista corta de Transacciones de las pruebas que vienen detrás.
+  finally { await mueve((c) => c.query(`update operations set status = 'cancelled', cancelled_at = now() where business_id = $1 and status = 'confirmed'`, [B])).catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(`\n${checks - fallas}/${checks} comprobaciones${fallas ? ` · ${fallas} fallas` : ''}`);
   process.exit(fallas ? 1 : 0);
 })();
