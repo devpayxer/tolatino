@@ -9,6 +9,28 @@ import { createRequire } from "node:module";
 const G = "licenciaVigente", L = "apps/web/lib/", DM = "packages/db/migrations", M7 = `${DM}/0807_licencia_vigente.sql`, M21 = `${DM}/0821_servicios_de_abogado.sql`;
 export const NOMBRE = G;
 const una = (t) => t.replace(/\s+/g, " ");
+/* El SQL de una migración en una línea, sin comentarios (ni de línea ni de bloque, también anidados; lo que está entre comillas simples no es un comentario), con los nombres sin sus
+   comillas y sin «public.»: "public" . "x" y x son la misma función. */
+const TROZO = /'(?:[^']|'')*'|--[^\n]*|\/\*/g;
+function sqlLimpio(t) {
+  let s = "", i = 0; TROZO.lastIndex = 0;
+  for (let m = TROZO.exec(t); m; m = TROZO.exec(t)) {
+    if (m[0][0] === "'") continue;
+    s += `${t.slice(i, m.index)} `; i = m.index + m[0].length;
+    if (m[0] === "/*") for (let d = 1; d && i < t.length;) { const dos = t.slice(i, i + 2); if (dos === "/*") d++; else if (dos === "*/") d--; i += dos === "/*" || dos === "*/" ? 2 : 1; }
+    TROZO.lastIndex = i;
+  }
+  return una(s + t.slice(i)).replace(/"([a-z_][a-z0-9_]*)"/g, "$1").replace(/\bpublic ?\. ?(?=[a-z_])/gi, "");
+}
+/* Lo que un SQL ya limpio le hace a la función n, en orden: { cabeza, cuerpo } si la crea con su cuerpo entre $…$, { cuerpo: "" } si la quita ella sola. «raro»: cualquier otro create, drop
+   o alter de una función que la nombre (cuerpo entre comillas simples, return, begin atomic, drop routine, varias en un drop, rename, otro esquema…): no se sabe cuál queda. */
+function pasosDe(s, n) {
+  const pasos = [], P = "(?:function|routine|procedure|aggregate)";
+  const LEE = new RegExp(`\\bdrop function (?:if exists )?${n}(?: ?\\([^()]*\\))?(?: cascade| restrict)? ?;|\\bcreate (?:or replace )?function ${n} ?\\(([^;$]*)(\\$[^\\s$]*\\$)(?! ?;)(.*?)\\2`, "gi");
+  const resto = s.replace(LEE, (_m, cabeza, _e, cuerpo) => { pasos.push(cuerpo === undefined ? { cuerpo: "" } : { cabeza: cabeza.trim().toLowerCase(), cuerpo }); return " ; "; });
+  const NOMBRA = new RegExp(`\\bcreate (?:or replace )?${P} (?:(?!\\b(?:returns|language|as|return|begin)\\b)[^;$])*|\\b(?:drop|alter) ${P} [^;]*`, "gi");
+  return { pasos, raro: [...resto.matchAll(NOMBRA)].map((m) => m[0]).find((x) => new RegExp(`\\b${n}\\b`, "i").test(x)) };
+}
 const OTRA = "la cambia la sesión que tiene ese archivo; al llegar, se quita de aquí";
 // archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]
 export const SIN_CUENTA = {
@@ -67,18 +89,21 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
   // (2)
   let basta = [];
   for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y) && y >= "0807").sort()) {
-    const f = `${DM}/${x}`, t = una(readFileSync(f, "utf8").replace(/--[^\n]*/g, "")), alias = new Set([...t.matchAll(TABLA)].map((m) => m[1]).filter(Boolean));
+    const f = `${DM}/${x}`, t = sqlLimpio(readFileSync(f, "utf8")), alias = new Set([...t.matchAll(TABLA)].map((m) => m[1]).filter(Boolean));
     let n = 0; if (/\blicenses\b/.test(t)) for (const s of t.split(";")) if (/\blicenses\b/.test(s)) n += mira(s, new Set([...alias].filter((a) => new RegExp(`\\blicenses (?:as )?${a}\\b`).test(s))));
-    const [tope] = EN_SQL[f] ?? [/create (?:or replace )?function licencia_vale\(/i.test(t) ? 1 : 0]; /* la propia cuenta mira el sello una vez; que sea la misma se mira abajo */ if (n !== tope) falla(G, f, 0, `${n} sitio(s) de la base dan por buena una licencia solo por status 'valid' (${tope} permitidos): licencia_vale`);
+    const [tope] = EN_SQL[f] ?? [/create (?:or replace )?function licencia_vale ?\(/i.test(t) ? 1 : 0]; /* la propia cuenta mira el sello una vez; que sea la misma se mira abajo */ if (n !== tope) falla(G, f, 0, `${n} sitio(s) de la base dan por buena una licencia solo por status 'valid' (${tope} permitidos): licencia_vale`);
     for (const s of t.split(";")) if (/\bpersona_basta\b/.test(s) && /insert into license_rules|update license_rules|alter column persona_basta/i.test(s)) basta.push([f, s]);
   }
   // licencia_vale es la de la 1234 (Confianza); la 0807 la crea con el mismo cuerpo si no existe. Lo que un PERMISO pide de más va en permiso_de_persona.
-  // La última definición, se escriba como se escriba (mayúsculas, public., sin «or replace», $función$); un drop suelto cuenta como quedarse sin ella.
-  const donde = {}, ultima = (n) => { let d = "";
-    for (const y of readdirSync(DM).filter((z) => /^\d{4}_.*\.sql$/.test(z)).sort()) {
-      const s = una(readFileSync(`${DM}/${y}`, "utf8").replace(/--[^\n]*/g, ""));
-      for (const m of s.matchAll(new RegExp(`(drop function (?:if exists )?(?:public\\.)?"?${n}"?\\b)|create (?:or replace )?function (?:public\\.)?"?${n}"?\\s*\\(.*?(\\$\\w*\\$)(?! ?;)(.*?)\\2`, "gi"))) { d = m[1] ? "" : m[3]; donde[n] = `${DM}/${y}`; }
-    } return d; };
+  // La última definición, se escriba como se escriba (sqlLimpio y pasosDe); un drop suelto cuenta como quedarse sin ella, y de las dos cuentas lo que no se sabe leer es un fallo.
+  const donde = {}, migs = readdirSync(DM).filter((z) => /^\d{4}_.*\.sql$/.test(z)).sort().map((y) => [y, sqlLimpio(readFileSync(`${DM}/${y}`, "utf8"))]);
+  const defs = (n) => migs.flatMap(([y, s]) => pasosDe(s, n).pasos.map((p) => [y, p]));
+  const ultima = (n) => { const u = defs(n).at(-1); if (u) donde[n] = `${DM}/${u[0]}`; return u?.[1].cuerpo ?? ""; };
+  for (const n of ["licencia_vale", "permiso_vigente"]) {
+    for (const [y, s] of migs) { const { raro } = pasosDe(s, n); if (raro) falla(G, `${DM}/${y}`, 0, `no sé leer lo que le hace a ${n} («${raro.trim().slice(0, 90)}»): se crea con create or replace function ${n}(…) … as $$ … $$, y se quita ella sola con drop function`); }
+    const [la, ...mas] = defs(n).filter(([, p]) => p.cabeza !== undefined);
+    for (const [y, p] of mas) if (p.cabeza !== la[1].cabeza) falla(G, `${DM}/${y}`, 0, `${n} con otra firma que la de la ${la[0].slice(0, 4)}: quedarían dos funciones, y cada consulta llamaría a una`);
+  }
   const lv = una(ultima("licencia_vale")), pp = una(ultima("permiso_de_persona"));
   for (const [t, x, m] of [[lv, "where l.id = p_licencia and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "licencia_vale: solo la verificada, y el día del vencimiento vale, en la ciudad de la licencia"],
     [lv, "and (al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at)))", "licencia_vale: la de licor con ficha, por su ficha verificada y sin vencer"],
@@ -86,10 +111,8 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
     [pp, "and licencia_vale(l.id, p_at)", "permiso_de_persona: la licencia vale en ese momento"]])
     if (!t.includes(x)) falla(G, M7, 0, m);
   // La que manda es la última (Confianza): arriba se mira esa. La 0807 la crea solo si no existe, así que en cualquier orden queda la misma; las demás tienen que reemplazarla, no
-  // crear otra al lado, y por eso su firma es la misma letra por letra.
-  const defs = readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().flatMap((y) => [...una(readFileSync(`${DM}/${y}`, "utf8").replace(/--[^\n]*/g, "")).matchAll(/create (?:or replace )?function (?:public\.)?licencia_vale\s*\((.*?)\$\$(.*?)\$\$/gi)].map((m) => [y, m[1].replace(/\s+/g, " ").trim()]));
-  if (defs[0]?.[0] !== M7.slice(DM.length + 1)) falla(G, M7, 0, "crea licencia_vale si no existe: permiso_de_persona la necesita en una base limpia");
-  for (const [y, d] of defs.slice(1)) if (d !== defs[0][1]) falla(G, `${DM}/${y}`, 0, "licencia_vale con otra firma que la de la 0807: quedarían dos funciones, y cada consulta llamaría a una");
+  // crear otra al lado, y por eso su firma es la misma letra por letra (arriba).
+  if (defs("licencia_vale")[0]?.[0] !== M7.slice(DM.length + 1)) falla(G, M7, 0, "crea licencia_vale si no existe: permiso_de_persona la necesita en una base limpia");
   if (!CUENTAS.includes(lv.trim())) falla(G, donde.licencia_vale ?? M7, 0, "licencia_vale cambió: su cuerpo no es ninguno de los revisados (CUENTAS); añádelo con la revisión del cambio");
   for (const n of ["licencia_vale", "estado_negocio"]) if (!una(readFileSync(M7, "utf8")).includes(`if to_regprocedure('${n}(${n === "licencia_vale" ? "bigint, timestamptz" : "text"})') is null then`)) falla(G, M7, 0, `${n} se crea solo si no existe: la suya es de otra migración`);
   // (3)

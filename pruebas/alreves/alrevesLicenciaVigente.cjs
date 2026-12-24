@@ -3,6 +3,9 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', DM = 'packages/db/migrations/', G = 'licenciaVigente';
 const M7 = DM + '0807_licencia_vigente.sql', M21 = DM + '0821_servicios_de_abogado.sql', VAL = " and l.status = 'valid' and licencia_vale(l.id)";
+const FIRMA = '(p_licencia bigint, p_at timestamptz default now()) returns boolean language sql stable';
+const FIRMA_P = '(p_business text, p_class text, p_at timestamptz default now(), p_state text default null) returns boolean language sql stable';
+const CUERPO = fs.readFileSync(path.join(R, M7), 'utf8').match(/function licencia_vale[\s\S]*?\$\$([\s\S]*?)\$\$/)[1];
 // [archivo, texto a cambiar o null (se crea), por qué, qué defecto]
 const casos = [
   // La clase: un lector que da por buena una licencia solo por su sello.
@@ -26,6 +29,24 @@ const casos = [
   [DM + '9999_alreves_lic.sql', null, "begin;\nCREATE OR REPLACE FUNCTION permiso_vigente(p_business text, p_class text, p_at timestamptz default now(), p_state text default null) returns boolean language sql stable as $$ select true $$;\ncommit;\n", 'el permiso, en mayúsculas', 'solo donde persona_basta'],
   [DM + '9999_alreves_lic.sql', null, "begin;\ncreate or replace function licencia_vale(p_licencia bigint) returns boolean language sql stable as $$ select licencia_vale(p_licencia, now()) $$;\ncommit;\n", 'otra función al lado, con otra firma', 'quedarían dos funciones'],
   [DM + '9999_alreves_lic.sql', null, "begin;\ncreate or replace function permiso_vigente(p_business text, p_class text, p_at timestamptz default now(), p_state text default null) returns boolean language sql stable as $$ select permiso_de_persona(p_business, p_class, null::uuid, p_at, p_state) $$;\ncommit;\n", 'una migración posterior deshace el permiso', 'solo donde persona_basta'],
+  // Cada forma de escribirlo.
+  ...[
+    [`create or replace function "public"."licencia_vale"${FIRMA} as $$ select true $$;`, 'entre comillas y con su esquema'],
+    [`create or replace function public . licencia_vale${FIRMA} as $$ select true $$;`, 'con espacios en el esquema'],
+    [`create or replace function /* la cuenta */ licencia_vale${FIRMA} as $$ select true $$;`, 'con un comentario en medio'],
+    [`create or replace function licencia_vale${FIRMA} as 'select true';`, 'el cuerpo entre comillas simples'],
+    [`create or replace function licencia_vale${FIRMA} as 'select true';\ncreate function zz_otra() returns int language sql as $$ select 1 $$;`, '… y otra función detrás'],
+    [`create or replace function licencia_vale${FIRMA} return true;`, 'con return'],
+    [`create or replace function licencia_vale${FIRMA} begin atomic select true; end;`, 'con begin atomic'],
+    ['drop routine licencia_vale(bigint, timestamptz);', 'drop routine'],
+    ['drop function if exists zz_otra(int), licencia_vale(bigint, timestamptz);', 'quitada con otra'],
+    ['alter function licencia_vale(bigint, timestamptz) rename to zz_vieja;', 'con otro nombre'],
+    ['alter function zz_otra(bigint, timestamptz) rename to licencia_vale;', 'otra con su nombre'],
+    [`create function licencia_vale(p_licencia bigint) returns boolean language sql stable as $function$${CUERPO}$function$;`, 'otra al lado con el mismo cuerpo y $function$'],
+    [`create or replace function "public"."permiso_vigente"${FIRMA_P} as $$ select true $$;`, 'el permiso, entre comillas'],
+    [`create or replace function permiso_vigente${FIRMA_P} as 'select true';`, 'el permiso, con el cuerpo entre comillas simples'],
+    ['drop routine permiso_vigente(text, text, timestamptz, text);', 'el permiso, quitado'],
+  ].map(([s, que]) => [DM + '9999_alreves_lic.sql', null, `begin;\n${s}\ncommit;\n`, que]),
   [M7, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on > fecha_en_ciudad(l.city_id, p_at)', 'el día del vencimiento no vale'],
   [M7, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on >= current_date', 'el día no es el de la ciudad'],
   [M7, 'and (k.alcohol or l.expires_on is not null or not k.local_issuer)', '', 'el permiso local sin fecha'],

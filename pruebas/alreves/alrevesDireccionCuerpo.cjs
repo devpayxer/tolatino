@@ -23,6 +23,10 @@ const casos = [
   [T, 'export function ', 'export const zzF = (x: string) => fetch(`/api/direcciones?q=${x}`);\nexport function ', 'otro archivo, con el texto detrás'],
   [T, 'export function ', 'export const zzG = (p: URLSearchParams) => fetch(`/api/direcciones?${p}`);\nexport function ', 'otro archivo, con una variable cualquiera'],
   [T, 'export function ', 'export const zzH = (p: string) => fetch("/api/direcciones" + p, { method: "POST" });\nexport function ', 'otro archivo, sumando textos'],
+  [T, 'export function ', 'export const zzI = (B: string, x: string) => fetch(`${B}/direcciones?q=${x}`);\nexport function ', 'la base en una variable'],
+  [T, 'export function ', 'export const zzJ = (x: string) => fetch("/api/" + "direcciones?q=" + x);\nexport function ', 'en dos trozos'],
+  [T, 'export function ', 'export const zzK = (p: URLSearchParams) => fetch("/api/" + `direcciones?${p}`);\nexport function ', 'en dos trozos, con una variable'],
+  [T, 'export function ', 'export const zzL = (x: string) => fetch("api/direcciones" + x);\nexport function ', 'sin la barra del principio'],
   // La clase, en otros archivos.
   [T, 'export function ', 'export const zzA = (a: number, b: number) => fetch(`/api/cerca?x=1&lat=${a}&lng=${b}`);\nexport function ', 'otra petición con el punto'],
   [T, 'export function ', 'export const zzB = (t: string) => fetch("/api/quien?tel=" + t);\nexport function ', 'con el teléfono, sumando textos'],

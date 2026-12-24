@@ -23,13 +23,15 @@ export function direccionEnElCuerpo({ readFileSync, existsSync, archivos, falla,
   const c = sinComent(C), llama = c.match(/["'`]\/api\/direcciones[^,]*/g) ?? [];
   if (!llama.length || llama.some((x) => x.trim() !== '"/api/direcciones"') || (c.match(/\bfetch\(/g) ?? []).length !== (c.match(/\bfetch\("\/api\/direcciones", \{ method: "POST"/g) ?? []).length) falla(G, C, 0, "la pantalla pregunta por POST a «/api/direcciones», sin nada detrás");
   // (3) y (4), en todos los archivos.
-  const ts = createRequire(import.meta.url)("typescript"), RUTA = new RegExp(`/api/[^\\s]*\\?(?:.*&)?(?:${DATO})=`, "is"), NOM = new RegExp(`^(?:${DATO})$`, "i"), DIR = /\/api\/direcciones(?![\w-])/;
+  const ts = createRequire(import.meta.url)("typescript"), RUTA = new RegExp(`/api/[^\\s]*\\?(?:.*&)?(?:${DATO})=`, "is"), NOM = new RegExp(`^(?:${DATO})$`, "i"), DIR = /(?:^|[^\w-])api\/direcciones(?![\w-])/;
+  // Con la base en una variable o en trozos («${B}/direcciones?…», "/api/" + "direcciones?…"); la pantalla /cuenta/direcciones no es esa ruta.
+  const TROZO = /(?<!cuenta\/)(?<![\p{L}\s¿-])direcciones\?(?:\w|\$\{)|^["'`]?(?:[^\s]*(?<!cuenta)\/)?direcciones\?["'`]?$/u;
   const M3 = "«/api/direcciones» se pide solo con fetch(\"/api/direcciones\", { method: \"POST\", … }): lo que se pregunta va en el cuerpo, nunca detrás de la dirección";
-  for (const f of archivos.filter((x) => /^(?:apps|packages)\/.*\.(?:html?|cjs|mts|cts|json|swift|java|kt|xml)$/.test(x) && !/node_modules/.test(x) && existsSync(x))) if (/\/api\/direcciones\?/.test(readFileSync(f, "utf8"))) falla(G, f, 0, M3);
+  for (const f of archivos.filter((x) => /^(?:apps|packages)\/.*\.(?:html?|cjs|mts|cts|json|swift|java|kt|xml)$/.test(x) && !/node_modules/.test(x) && existsSync(x))) if (/\bapi\/direcciones\?/.test(readFileSync(f, "utf8"))) falla(G, f, 0, M3);
   let vistos = 0;
   for (const f of archivos.filter((x) => /^(?:apps|packages)\/.*\.(?:tsx?|jsx?|mjs)$/.test(x) && !/node_modules|\.d\.ts$/.test(x) && existsSync(x))) {
     const t = readFileSync(f, "utf8"), api = /^apps\/web\/app\/.*\/route\.ts$/.test(f);
-    if (!/\/api\/|searchParams|URLSearchParams/.test(t)) continue;
+    if (!/\/api\/|searchParams|URLSearchParams|direcciones\?|api\/direcciones/.test(t)) continue;
     vistos++;
     const sf = ts.createSourceFile(f, t, ts.ScriptTarget.Latest, true, /x$/.test(f) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const di = (n, m) => falla(G, f, sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, m), M = "ubicación, dirección, teléfono o correo en la dirección de una petición: van en el cuerpo de un POST";
@@ -38,7 +40,7 @@ export function direccionEnElCuerpo({ readFileSync, existsSync, archivos, falla,
     for (const m of t.matchAll(/\b([A-Za-z_$][\w$]*)\s*=\s*(?:new URLSearchParams\(|[^;,\n]*\.searchParams\b(?!\s*\.))/g)) busq.add(m[1]);
     const porPost = (n) => { const p = n.parent, o = ts.isCallExpression(p) && p.expression.getText(sf) === "fetch" && p.arguments[0] === n ? p.arguments[1] : null; return !!o && ts.isObjectLiteralExpression(o) && o.properties.some((x) => ts.isPropertyAssignment(x) && x.name.getText(sf) === "method" && ts.isStringLiteralLike(x.initializer) && x.initializer.text === "POST"); };
     const anda = (n) => {
-      if (ts.isTemplateExpression(n) ? DIR.test(n.getText(sf)) : ts.isStringLiteralLike(n) && DIR.test(n.text) && !(n.text === "/api/direcciones" && porPost(n))) di(n, M3);
+      if (ts.isTemplateExpression(n) ? DIR.test(n.getText(sf)) || TROZO.test(n.getText(sf)) : ts.isStringLiteralLike(n) && (TROZO.test(n.text) || DIR.test(n.text)) && !(n.text === "/api/direcciones" && porPost(n))) di(n, M3);
       if ((ts.isTemplateExpression(n) || ts.isStringLiteralLike(n)) && RUTA.test(n.getText(sf))) di(n, M);
       if (ts.isNewExpression(n) && n.expression.getText(sf) === "URLSearchParams" && n.arguments?.[0] && ts.isObjectLiteralExpression(n.arguments[0]) && n.arguments[0].properties.some((p) => p.name && NOM.test(p.name.getText(sf).replace(/["']/g, "")))) di(n, M);
       if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0]) && NOM.test(n.arguments[0].text) && deBusqueda(n.expression.expression)) {
