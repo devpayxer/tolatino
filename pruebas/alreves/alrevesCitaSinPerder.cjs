@@ -6,7 +6,7 @@ let bien = 0, total = 0;
 const casos = [
   [S, " and o.details->>'perdio' = 'false')", ")", 'no perdía nada'],
   [S, "di.status <> 'won'", "di.status = 'lost'", 'con una disputa'],
-  [S, "(o.cancel_reason in ('no_llego', 'negocio') or (${SIN_PERDER} and not", "(o.cancel_reason in ('no_llego', 'negocio') or (false and not", 'no elige la cancelada'],
+  [S, "(o.cancel_reason in ('no_llego', 'negocio', 'lic_vencida') or (${SIN_PERDER} and not", "(o.cancel_reason in ('no_llego', 'negocio', 'lic_vencida') or (false and not", 'no elige la cancelada'],
   [S, "r.status = 'pending' or split_part", "split_part", 'no se pide otra vez'],
   [S, 'idem: `cx-${x.number}`', 'idem: `rep-${x.number}`', 'la misma llave'],
   [S, 'await repararCanceladas(a, numero);', '', 'no repara las canceladas'],
