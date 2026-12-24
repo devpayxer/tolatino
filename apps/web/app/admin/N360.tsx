@@ -55,6 +55,8 @@ const SELLO_NO = (E2: EF) => [E2("La dirección no coincide con la página", "Th
 /* Verbo de cada acción en el historial (prototipo actL). */
 const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.ver_como_cliente": E2("vio como cliente a", "viewed as a customer the page of"),
+  "pedidos.tarjeta": E2("cambió si cobra con tarjeta en la app", "changed whether it takes cards in the app at"), "pedidos.encender": E2("encendió los pedidos en línea de", "turned on online orders for"),
+  "pedidos.apagar": E2("apagó los pedidos en línea de", "turned off online orders for"), "pedidos.ajustes": E2("cambió los ajustes de pedidos en línea de", "changed the online order settings of"),
   "negocio.ver_panel": E2("abrió en solo lectura el panel de", "opened read-only the dashboard of"),
   "negocio.video.subir": E2("subió el video de presentación de", "uploaded the intro video of"),
   "negocio.video.quitar": E2("quitó el video de presentación de", "removed the intro video of"),
@@ -111,6 +113,11 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "licencia.vencida": E2("marcó vencida la licencia de", "marked as expired the license of"),
   "licencia.no_aparece": E2("no encontró la licencia de", "couldn’t find the license of")
 });
+/* MER-0b · Mercados: si cobra con tarjeta en la app y cómo pesa. Solo se mira: lo cambia el mercado en su panel; lo que el equipo puede hacer es pausar sus pedidos, arriba. */
+const pedidosApp = (m: { pesa: boolean; tarjeta: boolean; cobra: boolean; cambio: { at: string; quien: string | null; a: boolean } | null }, E2: EF, en: boolean) => [
+  { icon: "card", title: E2("Tarjeta en la app", "Card in the app"), tag: m.tarjeta && m.cobra ? E2("SÍ", "YES") : "NO", tone: m.tarjeta && m.cobra ? "signal" : "neutral",
+    sub: `${!m.tarjeta ? E2("Apagada: se paga en el mercado y no ofrece envío", "Off: paid at the market, and it offers no delivery") : m.cobra ? E2("Encendida, con su cuenta de cobro activa", "On, with an active payout account") : E2("Encendida, pero sin una cuenta de cobro activa: no se ofrece", "On, but without an active payout account: it is not offered")}${m.cambio ? ` · ${m.cambio.quien ?? E2("El negocio", "The business")} ${m.cambio.a ? E2("la encendió", "turned it on") : E2("la apagó", "turned it off")}: ${fecha(m.cambio.at, en)}` : ""}` },
+  { icon: "scale", title: E2("Quién ve la balanza", "Who sees the scale"), sub: m.pesa ? E2("En la tienda pesan delante del cliente", "In store, they weigh in front of the customer") : E2("En la tienda no pesan delante del cliente", "In store, they do not weigh in front of the customer") }];
 const DIAS = (E2: EF) => [E2("Lunes", "Monday"), E2("Martes", "Tuesday"), E2("Miércoles", "Wednesday"), E2("Jueves", "Thursday"), E2("Viernes", "Friday"), E2("Sábado", "Saturday"), E2("Domingo", "Sunday")];
 const fecha = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const hace = (iso: string, ahora: number, en = false) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return en ? (h < 1 ? "just now" : h < 24 ? `${Math.floor(h)} h ago` : `${Math.floor(h / 24)} d ago`) : h < 1 ? "hace un momento" : h < 24 ? `hace ${Math.floor(h)} h` : `hace ${Math.floor(h / 24)} d`; };
@@ -290,6 +297,7 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
           icon: k === "menu" ? "grid" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
             : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: E2("El dueño ve el motivo en su panel; lo que ya pidieron sigue.", "The owner sees the reason in their dashboard; existing orders continue."), peligro: true, plantillas: PLR, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m) }) }] : undefined }; })} />
+        {n.herramientaRetail?.merc ? <A.AdminList label={E2("CÓMO COBRA Y PESA · SOLO LECTURA", "HOW IT CHARGES AND WEIGHS · READ ONLY")} rows={pedidosApp(n.herramientaRetail.merc, E2, en)} /> : null}
         {n.productos.length ? <A.AdminList label={E2(`PRODUCTOS · ${n.productos.length}${ocultos ? ` · ${ocultos} OCULTOS` : ""}`, `PRODUCTS · ${n.productos.length}${ocultos ? ` · ${ocultos} HIDDEN` : ""}`)} rows={n.productos.map((i) => ({
           icon: i.sk === "peso" ? "scale" : "bag", title: i.name, sub: `${i.sec ?? E2("Sin sección", "No section")} · $${(i.cents / 100).toFixed(2)}${i.sk === "peso" ? "/lb" : ""} · ${SK[i.sk ?? ""] ?? E2("Producto", "Product")}${i.tallas ? ` · ${i.tallas}` : ""}${i.edad ? E2(" · 21+ · solo en la tienda", " · 21+ · in store only") : i.tienda ? E2(" · solo en la tienda", " · in store only") : ""}${i.hidden ? E2(` · Oculto: ${i.reason ?? ""}`, ` · Hidden: ${i.reason ?? ""}`) : ""}`, tag: i.hidden ? E2("OCULTO", "HIDDEN") : undefined, tone: "danger",
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { sinEnvioMerc } from "./lugar-pedido";
 import { mercRecibe } from "./merc-publico";
 import { pasarela } from "./pagos/pasarela";
 import { formasDePedido } from "./pedir";
@@ -25,8 +26,9 @@ export async function recibenPedidos(ids: string[]): Promise<Set<string>> {
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id left join delivery_settings ds on ds.business_id = b.id
       where b.id = any($1::text[]) and b.status = 'active'`, [ids]);
   return new Set(r.rows.filter((b) => {
+    const env = b.delivery ?? b.fv.includes("envio");
     if (b.cat === "NEG-MERC") return !b.off.menu && mercRecibe({ cupo: b.cupo, pk: b.pickup ?? b.fv.includes("pickup"),
-      env: (b.delivery ?? b.fv.includes("envio")) && b.pay_card && !!pasarela.cuentaUsable(b.cuenta) && b.punto /* el envío del mercado va siempre con tarjeta y sale de su punto */, mods: b.mods, off: b.off });
+      env: env && !sinEnvioMerc({ delivery: env, tarjeta: b.pay_card && !!pasarela.cuentaUsable(b.cuenta), punto: b.punto }), mods: b.mods, off: b.off });
     if (b.cat !== "NEG-FOOD" || !b.mods.includes("menu") || !!b.off.menu || !b.cupo || !b.platos) return false;
     const f = formasDePedido({ pickup: b.pickup ?? true, delivery: b.delivery ?? false, pay_cash_pickup: b.pay_cash_pickup, pay_cash_delivery: b.pay_cash_delivery,
       pay_card: b.pay_card && !!pasarela.cuentaUsable(b.cuenta), who: b.who, mods: b.mods, off: b.off });

@@ -30,7 +30,7 @@ const MER = cargarApp('apps/web/lib/mercado.ts', S); S['apps/web/lib/mercado.ts'
 
 const ACC = cargarApp('apps/web/lib/acceso-db.ts', S);
 const RUN = crypto.randomBytes(4).toString('hex'), B = `mer0b-${RUN}`, ops = [], personas = [];
-let U, DUENA, NUM = Number(String(Date.now()).slice(-7)), CARNE, ARROZ, JABON, TABACO, CARO;
+let U, DUENA, NUM = Number(String(Date.now()).slice(-7)), CARNE, ARROZ, JABON, TABACO, CARO, MEDIO, PAPA;
 const persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Mer0') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id; personas.push(id); return id; };
 const foto = async () => (await q1(`insert into media (owner_kind, owner_id, url, uploaded_by, status, private) values ('user', $1::text, $2, $1::text::uuid, 'visible', true) returning id::text`, [DUENA, `privado/mer0-${RUN}-${crypto.randomBytes(6).toString('hex')}.jpg`])).id;
 /* Un pedido aceptado: 2 lb de carne a $10/lb (estimado $20) y lo retenido en el simulador ($22 si no se dice otra cosa). `uni`: además, algo de $5 por unidad. */
@@ -86,7 +86,11 @@ const BLOQUES = [
     const r = await aprueba(m, 3000, 800); ok(!r.ok && (await tarjeta(m)).paga === 0, 'el toque que llega tarde no cobra', r);
     ok((await pesa(m, 2)).ok && (await paso(m, 'mandar')).ok, 'el mercado corta a lo retenido y lo manda otra vez');
     v = await vista(m); ok(!v.noMas && !v.noMasSolo && v.t.real === 2000 && (await aprueba(m, 2000)).ok && (await tarjeta(m)).paga === 2000, 'y se cobra lo cortado: $20');
-    const x = await mandado({ mas: true, uni: true, ret: 2700 }, 3); await pasa(x, 11); await MER.vencerMercado({ negocio: B });
+    const n1 = avisados.length, x = await mandado({ mas: true, uni: true, ret: 2700 }, 3); await pasa(x, 11); await MER.vencerMercado({ negocio: B });
+    ok(cuantos('merc_rec_mas', n1) === 0 && cuantos('merc_mas_venc', n1) === 1, 'si nadie lo miró hasta que venció, no sale el recordatorio de «te quedan minutos»: solo que venció', avisados.slice(n1));
+    const dc = await aprueba(x, 3500, 800), dn = await paso(x, 'listo'); ok(/venció el tiempo/.test(dc.msg?.es) && /ran out/.test(dc.msg?.en) && /venció el tiempo/.test(dn.msg?.es) && /ran out/.test(dn.msg?.en), 'a los dos se les dice que se venció, no que dijo que no', [dc, dn]);
+    const z = await mandado({ mas: true }, 3); await pasa(z, 11); await MER.vencerMercado({ negocio: B }); if (!(await paso(z, 'mas')).ok) ok(false, 'pedir el OK otra vez'); await MER.noMasMercado(U, z.num);
+    const zc = await aprueba(z, 3000, 800), zn = await paso(z, 'listo'); ok(/Dijiste que no/.test(zc.msg?.es) && /Dijo que no/.test(zn.msg?.es), 'y si después contesta que no, sí se dice que dijo que no', [zc, zn]);
     const nh = await MER.noHay(B, x.num, x.L[1], null, DUENA); ok(nh.ok, 'o quita algo', nh);
     const mal = []; for (let i = 0; i < 6; i++) { const y = await mandado({ mas: true }, 3); await pasa(y, 11); const F = [() => aprueba(y, 3000, 800), () => MER.vencerMercado({ negocio: B })]; const R = await Promise.all((i % 2 ? F.reverse() : F).map((f) => f())), a = R[i % 2 ? 1 : 0], e = await est(y), tt = await tarjeta(y);
       if (a.ok ? tt.paga !== 3000 || e.det.ok_mas_no : tt.paga !== 0 || tt.viva !== 2200) mal.push([a, e.det, tt]); }
@@ -120,7 +124,8 @@ const BLOQUES = [
     await q(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, subtotal_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, free_quota_month) select 'M-6' || lpad((${++NUM * 1000}::bigint + g)::text, 11, '0'), 'market_order', 'hzl', $1, $2, 'done', 'pickup', now(), 100, 100, 'local', gen_random_uuid(), true, now(), to_char(now() at time zone 'America/New_York', 'YYYY-MM') from generate_series(1, $3::int) g`, [B, DUENA, cap]);
     O = await MER.opcionesMercado(B, U); const r = await envia({ u: await persona('Tarde') });
     ok(O.paro && !r.ok, 'lleno: la pantalla lo dice y el servidor también', [O.paro, r]);
-    const PUB = cargarApp('apps/web/lib/merc-publico.ts', S), pub = await PUB.mercPublico(B); ok(pub && !pub.ord, 'y su página no ofrece pedir');
+    const PUB = cargarApp('apps/web/lib/merc-publico.ts', S), pub = await PUB.mercPublico(B); ok(pub && !pub.ord && pub.lleno && pub.prods.length > 0, 'y su página no ofrece pedir, dice por qué y sigue enseñando sus productos', [pub?.ord, pub?.lleno]);
+    const PIDE = cargarApp('apps/web/lib/pide-en-app.ts', S); ok(!(await PIDE.recibenPedidos([B])).has(B), 'ni las listas dicen «Ordenar»');
     await q(`delete from operations where business_id = $1 and user_id = $2 and status = 'done'`, [B, DUENA]); await q(`update business_stats_cache set plan = 'pro' where business_id = $1`, [B]);
     await q(`update delivery_settings set delivery = true, who = 'team', zone_mi = 5, fee_cents = 400, min_order_cents = 0, free_over_cents = 0 where business_id = $1`, [B]);
     O = await MER.opcionesMercado(B, U); ok(!O.env && O.sinEnvio === 'punto', 'sin su punto en el mapa no se ofrece envío y se sabe por qué', [O.env, O.sinEnvio]);
@@ -128,6 +133,9 @@ const BLOQUES = [
     await q(`update businesses set geo = st_geogfromtext('POINT(-75.9746 40.9584)') where id = $1`, [B]); await q(`update stripe_accounts set charges_enabled = false where business_id = $1`, [B]);
     O = await MER.opcionesMercado(B, U); ok(!O.env && O.sinEnvio === 'tarjeta' && !O.tarjeta, 'sin cuenta que cobre no se ofrece envío ni tarjeta', [O.env, O.sinEnvio, O.tarjeta]); ok(await PUB.sinEnvioDe(B) === 'tarjeta', 'el panel dice lo mismo');
     await q(`update stripe_accounts set charges_enabled = true where business_id = $1`, [B]); O = await MER.opcionesMercado(B, U); ok(O.env && O.sinEnvio === null, 'con las dos cosas, sí', O.sinEnvio);
+    const PD = await PUB.mercPublico(B); ok(!PD.lleno && PD.ord, 'con Pro no hay tope que decir');
+    await q(`update delivery_settings set pickup = false where business_id = $1`, [B]); const li = async () => (await PIDE.recibenPedidos([B])).has(B); const con = await li(); await q(`update businesses set geo = null where id = $1`, [B]); const sin = await li();
+    ok(con && !sin, 'un mercado que solo hace envíos sale en las listas si los puede hacer, y sin su punto no', [con, sin]); await q(`update delivery_settings set pickup = true where business_id = $1`, [B]); await q(`update businesses set geo = st_geogfromtext('POINT(-75.9746 40.9584)') where id = $1`, [B]);
   }],
   ['5 · DoorDash en el carrito (D1 y lo que no lleva)', async () => {
     await q(`update businesses set geo = st_geogfromtext('POINT(-75.9746 40.9584)') where id = $1`, [B]); await q(`update delivery_settings set delivery = true, who = 'team', zone_mi = 5, fee_cents = 400, min_order_cents = 0, free_over_cents = 0 where business_id = $1`, [B]);
@@ -155,6 +163,14 @@ const BLOQUES = [
       let s = await MER.noHay(B, r.numero, ln, TABACO, DUENA); ok(!s.ok, 'tabaco en lugar de otro: no', s);
       s = await MER.noHay(B, r.numero, ln, CARO, DUENA); ok(!s.ok && /DoorDash/.test(s.msg.es), 'un sustituto con el que DoorDash ya no llevaría el pedido no se propone, y dice por qué', s);
       s = await MER.noHay(B, r.numero, ln, JABON, DUENA); ok(s.ok, 'uno que sí lleva, sí', s);
+      // Los sustitutos que ya esperan respuesta cuentan: la persona puede aceptarlos todos.
+      const dosLineas = async () => { const of4 = await DCLI.ofertaDriveCliente(U, B, O.dir.id, 1800, true, [ARROZ, JABON], 0), r4 = await envia({ modo: 'delivery', reglaEntrega: of4.clave, avisosDrive: true, lineas: [{ item: ARROZ, q: 3 }, { item: JABON, q: 1 }] }); if (!r4.ok) throw new Error(JSON.stringify(r4)); await MER.pasoMercado(B, r4.numero, 'aceptar', DUENA);
+        const x = { num: r4.numero, op: (await deNum(r4.numero)).id }; await q(`update operation_lines set qty = 1 where operation_id = $1::bigint`, [x.op]); x.L = (await q(`select id::text from operation_lines where operation_id = $1::bigint order by operation_lines.id`, [x.op])).map((l) => l.id); return x; };
+      const tope = (await q1(`select order_max_cents::int as n from drive_city_rules where city_id = 'hzl' order by id desc limit 1`))?.n ?? 30000; await q(`update items set price_cents = $2 where id = $1`, [MEDIO, Math.round(tope * 0.6)]);
+      const v1 = await dosLineas(); let a1 = await MER.noHay(B, v1.num, v1.L[0], MEDIO, DUENA), a2 = await MER.noHay(B, v1.num, v1.L[1], MEDIO, DUENA); ok(a1.ok && !a2.ok && /DoorDash/.test(a2.msg.es), 'dos sustitutos que cada uno cabe: el primero sí; el segundo no, porque juntos pasan de lo que DoorDash lleva', [a1, a2]);
+      await q(`update change_proposals set respond_by = now() - interval '1 second' where operation_id = $1::bigint`, [v1.op]); a2 = await MER.noHay(B, v1.num, v1.L[1], MEDIO, DUENA); ok(a2.ok, 'si el primero ya venció, el segundo sí', a2); await cancelaNeg(v1);
+      const v2 = await dosLineas(); await q(`update operation_lines set weight_est = 30 where id = $1::bigint`, [v2.L[0]]); a1 = await MER.noHay(B, v2.num, v2.L[0], PAPA, DUENA); await q(`update operation_lines set weight_est = 30 where id = $1::bigint`, [v2.L[1]]); a2 = await MER.noHay(B, v2.num, v2.L[1], PAPA, DUENA);
+      ok(a1.ok && !a2.ok && /50 (lb|libras)/.test(a2.msg.es), 'y en peso igual: 30 lb y 30 lb no caben en 50', [a1, a2]); await cancelaNeg(v2);
       const m = await pedido(); await q(`update operation_lines set weight_est = 51 where operation_id = $1::bigint`, [m.op]); ok((await q1(`select drive_prohibido_op($1::bigint)->>'motivo' as m`, [m.op])).m === 'peso', 'al despachar se mide el peso del pedido');
       await q(`update operation_lines set weight_est = 2 where operation_id = $1::bigint`, [m.op]); await q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, status) values ($1::bigint, $2, '{"es":"Tabaco mer0b","en":"Tobacco"}', 1, 300, 300, 0, '[]', 'out')`, [m.op, TABACO]);
       ok(!(await q1(`select drive_prohibido_op($1::bigint) as p`, [m.op])).p, 'lo que no hubo ya no cuenta'); await q(`update operation_lines set status = 'ok' where operation_id = $1::bigint and item_id = $2`, [m.op, TABACO]);
@@ -167,7 +183,15 @@ const BLOQUES = [
       const n0 = avisados.length; await MER.devueltoPorDoorDash(m2.op, dl).catch((e) => ok(false, 'devueltoPorDoorDash: ' + e.message)); await MER.devueltoPorDoorDash(m2.op, dl).catch(() => undefined);
       const e2 = await est(m2), t2 = await tarjeta(m2), otros = avisados.slice(n0);
       ok(e2.st === 'done' && e2.d === 'devuelto' && t2.paga <= ret && cuantos('merc_devuelto', n0) === 1 && cuantos('biz_merc_devuelto', n0) === 1, 'volvió a la tienda: cerrado, y cada aviso sale una sola vez aunque se lea dos', [e2.st, e2.d, t2, otros]);
-    } finally { await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [f0.enabled, f0.scope, f0.cities]); }
+      // El dinero de lo devuelto: solo si el pedido quedó cerrado así, y aunque se corte entre cerrar y cobrar.
+      const vuelta = async () => { const o5 = await DCLI.ofertaDriveCliente(U, B, O.dir.id, 1500, true, [ARROZ], 0), r5 = await envia({ modo: 'delivery', reglaEntrega: o5.clave, avisosDrive: true }); if (!r5.ok) throw new Error(JSON.stringify(r5)); const x = { num: r5.numero, op: (await deNum(r5.numero)).id };
+        await MER.pasoMercado(B, x.num, 'aceptar', DUENA); await q(`update operations set status_detail = 'listo', stage = 'ready' where id = $1::bigint`, [x.op]); const c5 = await due.connect();
+        try { await c5.query('begin'); await c5.query('set local session_replication_role = replica'); await c5.query(`insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status, picked_up_at, returned_at) values ('hzl', $1, $2::bigint, 1, $3, 'returned', now(), now())`, [B, x.op, `tl-mer0b-${RUN}-${x.op}`]); await c5.query('commit'); } finally { c5.release(); } return x; };
+      const w1 = await vuelta(), rp = (await q1(`insert into delivery_drivers (business_id, user_id, display_name, kind, status) values ($1, $2::uuid, 'Luz Mer0b', 'fixed', 'active') returning id::text`, [B, await persona('Luz')])).id; await q(`update operations set driver_id = $2::bigint where id = $1::bigint`, [w1.op, rp]);
+      const n2 = avisados.length, c1 = await MER.devueltoPorDoorDash(w1.op); let e = await est(w1), t = await tarjeta(w1); ok(!c1 && e.st === 'confirmed' && t.paga === 0 && t.viva > 0 && avisados.length === n2, 'lo lleva ya un repartidor del mercado: no se cierra, no se cobra y no se avisa', [c1, e.st, t]);
+      await q(`update operations set driver_id = null where id = $1::bigint`, [w1.op]); g.noCobra = true; const c2 = await MER.devueltoPorDoorDash(w1.op); g.noCobra = false; e = await est(w1); t = await tarjeta(w1); ok(c2 && e.st === 'done' && e.d === 'devuelto' && t.paga === 0, 'se cortó entre cerrar y cobrar: queda cerrado y sin cobrar', [c2, e.st, t]);
+      await q(`update operations set done_at = now() - interval '3 days' where id = $1::bigint`, [w1.op]); await MER.devueltoPorDoorDash(w1.op); const t1 = await tarjeta(w1); await MER.devueltoPorDoorDash(w1.op); t = await tarjeta(w1); ok(t1.paga > 0 && t1.viva === 0 && t.paga === t1.paga, 'la vuelta siguiente cobra, aunque pasen días, y una sola vez', [t1, t]);
+    } finally { g.noCobra = false; await q(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'reparto.drive'`, [f0.enabled, f0.scope, f0.cities]); }
   }],
   ['6 · Nadie viene, o se quedó preparando (A-1)', async () => {
     const L = await pedido(), P = await pedido(), n0 = avisados.length, suyo = () => avisados.slice(n0).filter((a) => a[0] === 'biz_merc_abierto' && [L.num, P.num].includes(a[1].num)).length;
@@ -229,7 +253,7 @@ async function limpiar() {
     const item = async (n, cents, kind, tags = []) => (await q1(`insert into items (business_id, module, name, price_cents, shop_kind, unit, stock_mode, sell, status, tax_pct, tags) values ($1, 'shop', $2::jsonb, $3, $4, $5, 'none', true, 'live', 0, $6::text[]) returning id::text`, [B, JSON.stringify({ es: n, en: n }), cents, kind, kind === 'peso' ? 'lb' : 'u', tags])).id;
     CARNE = await item('Carne mer0', 1000, 'peso', ['mar', 'nuez', 'pica']); ARROZ = await item('Arroz mer0', 500, 'unid'); JABON = await item('Frijol mer0', 300, 'unid');
     TABACO = await item('Tabaco mer0b', 300, 'unid'); await q(`update items set restricted = 'tabaco' where id = $1`, [TABACO]);
-    CARO = await item('Jamón entero mer0b', 11000, 'unid'); U = await persona('Cliente'); DUENA = await persona('Dueña');
+    CARO = await item('Jamón entero mer0b', 11000, 'unid'); MEDIO = await item('Queso mer0b', 6000, 'unid'); PAPA = await item('Papa mer0b', 100, 'peso'); U = await persona('Cliente'); DUENA = await persona('Dueña');
     const solo = process.argv[2];
     for (const [t, f] of BLOQUES) if (!solo || t.toLowerCase().includes(solo.toLowerCase())) { console.log(t); U = await persona('Cliente'); await f(); } // cada bloque con su persona: los topes por persona no se heredan
   } catch (e) { fallas++; console.error('✗', e); }

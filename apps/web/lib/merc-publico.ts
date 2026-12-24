@@ -28,7 +28,7 @@ export type ProdMerc = { id: string; sec: string | null; name: Bi; desc: Bi; fot
   grp: GrupoMerc[]; nota: boolean; tags: string[] /* porción C · lo que puede contener; vacío mientras el catálogo no esté encendido y no venga de un sugerido */ }; // P-1 · todos sus grupos (opc = el de la pantalla de antes) y si ofrece «Nota para el mostrador» (con opciones o por libra)
 export type MercPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
-  pro: boolean; ord: boolean; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
+  pro: boolean; ord: boolean; lleno: boolean /* Gratis que llegó a su tope del mes: los productos se ven y se dice que no toma más pedidos */; secciones: { id: string; name: Bi }[]; prods: ProdMerc[]; h: HerrMerc; edad21: boolean;
   /* C-008 · «Lo más pedido»: los que el mercado fija y los más pedidos en 30 días (pedidos terminados), como en el menú de Comida. */
   pop: string[];
   tarjeta?: boolean; // A-2 · este mercado cobra con tarjeta (lo pone la página de la ficha: no se dice «tarjeta» ni «en el local» sin mirarlo)
@@ -70,11 +70,11 @@ export async function mercPublico(negocio: string, userId: string | null = null)
     return { ...x, was: base > x.cents ? base : null, k, desc: { es: x.desc?.es ?? "", en: x.desc?.en ?? "" }, ago: x.ago || sinOpciones(grp), opc: opcVieja(grp), grp, nota: k === "peso" || grp.length > 0 }; });
   const T = await (await import("./cobros")).tarjetaDe(negocio), t = b.pro ? null : await (await import("./pedir")).topeFree(db(), b.id, b.mes, "market_order");
   h.env = h.env && !sinEnvioMerc({ delivery: h.env, tarjeta: T.on, punto: b.punto });
-  const ord = mercRecibe({ cupo: !t || t.usados < t.cap, pk: h.pk, env: h.env, mods: b.mods, off: b.off });
+  const cupo = !t || t.usados < t.cap, recibe = mercRecibe({ cupo: true, pk: h.pk, env: h.env, mods: b.mods, off: b.off }), ord = cupo && recibe, lleno = !cupo && recibe;
   const ventas: Ventas30 = Object.fromEntries(V.rows.map((r) => [r.id, { pedidos: r.pedidos, uds: r.uds, cents: r.cents }]));
   const vende = (id: string) => prods.some((p) => p.id === id && !p.ago && !p.tienda);
   // CA-7a, P1 · La lista de la herramienta es del dueño (sin el control): a la página pública van solo las opciones.
-  return { negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, secciones: S.rows, prods, h: { ...h, prods: [] }, edad21: prods.some((p) => p.edad === 21),
+  return { negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, pro: b.pro, ord, lleno, secciones: S.rows, prods, h: { ...h, prods: [] }, edad21: prods.some((p) => p.edad === 21),
     pop: populares(ventas, F.rows.map((r) => r.id).filter(vende), vende), guardados: G };
 }
 /* Para el panel: por qué el envío encendido de este mercado no sale en su página (la misma regla que la página y el servidor). */

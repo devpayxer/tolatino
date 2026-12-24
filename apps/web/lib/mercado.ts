@@ -253,7 +253,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     let envio = 0, to: Record<string, unknown> | null = null;
     let RD: Awaited<ReturnType<typeof reglaDriveDe>> = null;
     if (modo === "delivery") {
-      if (b.lat == null) { await c.query("rollback"); return no(...SIN_PUNTO); }
+      const falta = sinEnvioMerc({ delivery: true, tarjeta: conTarjeta && !!T?.on, punto: b.lat != null }); // la misma regla que la página
+      if (falta) { await c.query("rollback"); return falta === "punto" ? no(...SIN_PUNTO) : no("El envío se paga con tarjeta. Para pagar en el mercado, elige recogerlo.", "Delivery is paid by card. To pay at the market, choose pickup."); }
       const dir = await dirEntrega(c, userId, b.id, b.zone_mi, typeof p.direccion === "string" && UUID.test(p.direccion) ? p.direccion : null);
       if (!dir) { await c.query("rollback"); return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to."); }
       if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle en Mis direcciones, o elige recogerlo.", "We couldn't find your address on the map. Check it in My addresses, or choose pickup."); }
@@ -380,11 +381,14 @@ export async function devueltoPorDoorDash(opId: string): Promise<boolean> {
   });
   // Los avisos (0437, como DoorDash e Instacart «no pudimos entregar»): al cliente, qué pasó y que se cobra lo preparado (el monto llega en merc_cobrado, al
   // cobrar); al negocio, que vuelve a su tienda.
-  const n = (await db().query<{ num: string }>(`select o.number as num from operations o where o.id = $1::bigint and o.kind = 'market_order' and o.status = 'done' and o.status_detail = 'devuelto' and o.done_at > now() - interval '2 days'`, [opId])).rows[0]?.num;
-  if (n) {
+  const p = (await db().query<{ num: string; reciente: boolean }>(`select o.number as num, o.done_at > now() - interval '2 days' as reciente from operations o where o.id = $1::bigint and o.kind = 'market_order' and o.status = 'done' and o.status_detail = 'devuelto'`, [opId])).rows[0];
+  if (!p) return cerro; // no quedó cerrado como devuelto (lo lleva otro, o ya se entregó o canceló): aquí no se cobra nada
+  const n = p.num;
+  if (p.reciente) {
     await unaVezAviso(`merc_devuelto:${opId}`, async () => { await avisar(n, "merc_devuelto", {}); });
     await unaVezAviso(`biz_merc_devuelto:${opId}`, async () => { await avisar(n, "biz_merc_devuelto", {}); });
   }
+  // También en la vuelta siguiente, si el proceso se cortó entre cerrar y cobrar: es idempotente.
   await liquidarMercado(opId).catch(() => undefined);
   return cerro;
 }
@@ -810,7 +814,7 @@ export async function vencerMercado(f: { negocio?: string; numero?: string }) {
   const de = [f.negocio ?? null, f.negocio ? null : f.numero ?? null];
   const recMas = (await db().query<{ number: string; mas: number }>(
     `update operations o set details = o.details || jsonb_build_object('rec10', now()), updated_at = now()
-      where o.kind = 'market_order' and not o.mayoreo and ${MAS_VIVO_SQL} and not (o.details ? 'rec10') and (o.details->>'weighed_at')::timestamptz <= now() - interval '5 minutes'
+      where o.kind = 'market_order' and not o.mayoreo and ${MAS_VIVO_SQL} and not (o.details ? 'rec10') and (o.details->>'weighed_at')::timestamptz <= now() - interval '5 minutes' and (o.details->>'weighed_at')::timestamptz + ${PLAZO_OK} > now()
         and ($1::text is null or o.business_id = $1) and ($2::text is null or o.number = $2) returning o.number, (o.details->>'ok_mas')::int as mas`, de)).rows;
   for (const x of recMas) await avisar(x.number, "merc_rec_mas", { mas: money(x.mas) }).catch(() => undefined);
   const X = (await db().query<{ number: string; negocio: string }>(
@@ -1011,7 +1015,7 @@ async function mirarYAprobar(userId: string, numero: string, visto: unknown, ret
     if (o.status === "confirmed" && o.det.corrige && o.detail === "preparando") return para({ ...no("El mercado está corrigiendo tu pedido: espera el nuevo total. No se cobró nada.", "The market is correcting your order: wait for the new total. Nothing was charged."), cambio: true });
     if (o.status !== "confirmed" || !["pesado", "listo", "camino"].includes(o.detail ?? "")) return para(no("Todavía no lo han pesado.", "It has not been weighed yet."));
     if ((await c.query(`select 1 from change_proposals where operation_id = $1::bigint and kind = 'items' and status = 'open' limit 1`, [o.id])).rowCount) return para(no("Primero contesta el cambio que te proponen.", "First answer the proposed swap."));
-    if (o.det.ok_mas_no) return para(no("Dijiste que no a pagar más: espera a que el mercado mande el nuevo peso.", "You said no to paying more: wait for the market to send the new weight."));
+    if (o.det.ok_mas_no) return para(o.det.ok_mas_vencio ? no("Se venció el tiempo para contestar: no se cobra más de lo retenido. Espera a que el mercado mande el nuevo peso.", "The time to answer ran out: nothing over the hold is charged. Wait for the market to send the new weight.") : no("Dijiste que no a pagar más: espera a que el mercado mande el nuevo peso.", "You said no to paying more: wait for the market to send the new weight."));
     const t = await totales(c, o.id);
     if (t.mas > 0 && o.det.ok_mas == null) return para(no("El peso real pasa lo retenido: el mercado tiene que pedirte el OK o cortar menos.", "The real weight is over the hold: the market has to ask your OK or cut less."));
     const v = montoVisto(visto, { total: t.real, ...(t.mas > 0 ? { deposito: t.mas } : {}) }, { deposito: { es: "se retienen además", en: "also held:" } });
@@ -1198,7 +1202,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       if (pide && paso === "mas") { const pn = await puedeCobrarNuevo({ negocio, persona: o.uid }, c); if (!pn.ok) return { ok: false, msg: { es: `${textoParte(pn.parte, "negocio").es} Corta menos: se cobra hasta lo ya retenido.`, en: `${textoParte(pn.parte, "negocio").en} Cut less: only what is already held can be charged.` } }; }
       if (pide && paso !== "mas") return no(`El total real (${money(t.real)}) pasa lo retenido (${money(t.ret)}). Corta menos o pide su OK por ${money(t.mas)} más: sin su OK no se cobra más.`, `The real total (${money(t.real)}) is over the hold (${money(t.ret)}). Cut less or ask their OK for ${money(t.mas)} more: without their OK no more is charged.`);
       // Cada vez que se manda el peso: el OK por más es el de ESTE peso (lo calcula la base) y el recordatorio de los 10 min vuelve a contar.
-      await c.query(`update operations set status_detail = 'pesado', details = (details - 'ok_mas' - 'ok_mas_no' - 'rec10' - 'corrige') || jsonb_build_object('weighed_at', now()) || case when $2::int > 0 then jsonb_build_object('ok_mas', $2::int) else '{}'::jsonb end, updated_at = now() where id = $1::bigint`, [o.id, pide ? t.mas : 0]);
+      await c.query(`update operations set status_detail = 'pesado', details = (details - 'ok_mas' - 'ok_mas_no' - 'ok_mas_vencio' - 'rec10' - 'corrige') || jsonb_build_object('weighed_at', now()) || case when $2::int > 0 then jsonb_build_object('ok_mas', $2::int) else '{}'::jsonb end, updated_at = now() where id = $1::bigint`, [o.id, pide ? t.mas : 0]);
       await ev(c, o.id, "weighed", "member", actorId, pide ? { es: `Pesado · total real ${money(t.real)} · pide su OK por ${money(t.mas)} más`, en: `Weighed · real total ${money(t.real)} · asks their OK for ${money(t.mas)} more` } : { es: `Pesado · total real ${money(t.real)}`, en: `Weighed · real total ${money(t.real)}` });
       despues = () => (pide ? avisar(numero, "merc_mas", { monto: money(t.real), mas: money(t.mas) }) : avisar(numero, "merc_pesado", { monto: money(t.real) }));
       return { ok: true };
@@ -1206,7 +1210,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     if (paso === "listo") {
       if (o.detail !== "pesado") return no("Primero manda el peso al cliente.", "First send the weight to the customer.");
       // 9n-4 · Sin el OK por lo que pasa de lo retenido, no sale: o corta menos y manda el peso otra vez, o espera el OK.
-      if (o.det.ok_mas_no) return no("Dijo que no a pagar más: corta menos y manda el peso otra vez.", "They said no to paying more: cut less and send the weight again.");
+      if (o.det.ok_mas_no) return o.det.ok_mas_vencio ? no("Se venció el tiempo para contestar: corta menos y manda el peso otra vez.", "The time to answer ran out: cut less and send the weight again.") : no("Dijo que no a pagar más: corta menos y manda el peso otra vez.", "They said no to paying more: cut less and send the weight again.");
       // MER-0a · Retenido y sin aprobar (el proceso se cortó): tampoco sale.
       if (o.pay === "app") {
         const t = await totales(c, o.id), falta = (n: number) => no(`Falta el OK del cliente por ${money(n)} más (o corta menos y manda el peso otra vez).`, `The customer's OK for ${money(n)} more is missing (or cut less and send the weight again).`);
@@ -1289,12 +1293,14 @@ export async function pesarLinea(negocio: string, numero: string, linea: string,
   return r;
 }
 
-/* MER-0b · El pedido con su sustituto, por las mismas reglas de DoorDash (drive_prohibido): el motivo si no lo lleva y el mercado no tiene otra forma de entregarlo. */
+/* MER-0b · El pedido con su sustituto y con los otros que ya esperan respuesta (la persona puede aceptarlos todos), por las mismas reglas de DoorDash (drive_prohibido): el motivo si no lo lleva y el mercado no tiene otra forma de entregarlo. */
 async function sustitutoSinDrive(c: PoolClient, op: string, negocio: string, linea: string, x: { item: string; cents: number; libras: number }): Promise<Bi | null> {
   const o = (await c.query<{ con: boolean; mi: number | null; ids: string[]; sub: number; libras: number }>(
-    `select exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as con, nullif(o.details->'to'->>'mi', '')::float8 as mi, z.ids, z.sub, z.libras
+    `select exists (select 1 from operation_drive_splits s where s.operation_id = o.id) as con, nullif(o.details->'to'->>'mi', '')::float8 as mi, z.ids || w.ids as ids, z.sub + w.sub as sub, z.libras + w.libras as libras
        from operations o, lateral (select coalesce(array_agg(l.item_id::text) filter (where l.item_id is not null), '{}') as ids, coalesce(sum(coalesce(l.final_cents, l.line_total_cents)), 0)::int as sub, coalesce(sum(coalesce(l.weight_final, l.weight_est)), 0)::float8 as libras
-                                     from operation_lines l where l.operation_id = o.id and l.status = 'ok' and l.id <> $2::bigint) z where o.id = $1::bigint`, [op, linea])).rows[0];
+                                     from operation_lines l where l.operation_id = o.id and l.status = 'ok' and l.id <> $2::bigint) z,
+            lateral (select coalesce(array_agg(cp.proposed->>'item'), '{}') as ids, coalesce(sum(round((cp.proposed->>'cents')::numeric * coalesce((cp.proposed->>'lb')::numeric, (cp.proposed->>'q')::numeric))), 0)::int as sub, coalesce(sum((cp.proposed->>'lb')::numeric), 0)::float8 as libras
+                       from change_proposals cp where cp.operation_id = o.id and cp.kind = 'items' and cp.status = 'open' and cp.respond_by > now() and cp.line_id is distinct from $2::bigint) w where o.id = $1::bigint`, [op, linea])).rows[0];
   if (!o?.con) return null;
   const DD = await import("./drive-despacho"), car = { negocio, sub: o.sub + x.cents, millas: o.mi, articulos: [...o.ids, x.item], libras: o.libras + x.libras };
   return DD.soloPickupDrive(c, car, await DD.driveSePuede(c, car));

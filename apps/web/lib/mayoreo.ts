@@ -223,7 +223,8 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     if (modo === "pickup" ? !b.pickup : !b.delivery) alto(modo === "pickup" ? "Este mayorista no tiene recogida ahora." : "Este mayorista no hace entregas ahora. Recoge en el local.", modo === "pickup" ? "This wholesaler has no pickup now." : "This wholesaler is not delivering now. Pick up at the store.");
     if (conTarjeta ? !r.app : forma === "efectivo" ? !r.efectivo : !r.tarjetaLocal) alto("Este mayorista no recibe esa forma de pago. Elige otra.", "This wholesaler does not take that payment method. Choose another.");
-    if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes); if (t.usados >= t.cap) alto("Este mayorista no toma más pedidos en línea este mes. Ve directo.", "This wholesaler takes no more online orders this month. Walk in."); }
+    // El mismo tope que el pedido normal (cuentan los aceptados). Solo se mira al enviar: uno ya enviado se puede aceptar aunque el mes pase del tope.
+    if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes, "market_order"); if (t.usados >= t.cap) alto("Este mayorista no toma más pedidos en línea este mes. Ve directo.", "This wholesaler takes no more online orders this month. Walk in."); }
     const comp = (await c.query<Comprador>(`select nombre, giro, telefono, calle, ciudad, estado, zip from compradores where user_id = $1::uuid`, [userId])).rows[0] ?? null;
     if (r.soloNegocios && !comp?.giro) alto("Este mayorista vende solo a negocios. Completa los datos del tuyo y sigue.", "This wholesaler sells to businesses only. Fill in yours and continue.", { comprador: true });
     const d = (await dias(c, r, b)).find((x) => x.fecha === fecha);

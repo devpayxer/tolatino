@@ -4,13 +4,13 @@ import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 
-/* A-1, pieza 8 · Lo que el Super Admin (Transacciones) ve de los pedidos con salida: los que salieron y nadie cerró (alerta entrega_stuck) y, de uno cerrado,
+/* A-1, pieza 8 · Lo que el Super Admin (Transacciones) ve de los pedidos con salida: los que siguen sin cerrar (alerta entrega_stuck: en camino, o todavía en el local) y, de uno cerrado,
    quién lo cerró, por qué, qué pasó con el dinero y las pruebas de «nadie abre». Solo lee, en las ciudades del rol de quien mira. */
 type Bi = { es: string; en: string };
-export type Atascado = { num: string; k: string; bname: string; detalle: Bi; monto: number; at: string };
+export type Atascado = { num: string; k: string; bname: string; detalle: Bi; monto: number; at: string; salio: boolean };
 export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
   return (await db().query<Atascado>(
-    `select o.number as num, o.kind as k, b.name as bname, a.detail as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+    `select o.number as num, o.kind as k, b.name as bname, a.detail as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, a.subject_id not like 'abierto:%' as salio
        from money_alerts a join operations o on o.id = entero_o_nulo(substr(a.subject_id, 9)) join businesses b on b.id = o.business_id
       where a.kind = 'entrega_stuck' and o.status = 'confirmed' and (o.stage = 'on_the_way' or a.subject_id like 'abierto:%') and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')

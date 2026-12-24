@@ -15,6 +15,7 @@ export function mercadoSinSorpresas({ existsSync, falla, sinComent, ultimaFn }) 
   const m = sinComent(M), pide = (f, t, x, msg) => { if (!t.includes(x)) falla(G, f, 0, msg); };
   const v = fn(m, "vencerOkMas");
   if (!/'ok_mas_no', now\(\), 'ok_mas_vencio', now\(\)/.test(v) || !v.includes("${MAS_VENCIDO_SQL}`") || /capturar|liquidar|retener\(|approved_at/.test(v)) falla(G, M, 0, "el «OK por más» vencido vale como «no» y no cobra nada");
+  pide(M, fn(m, "vencerMercado"), "+ ${PLAZO_OK} > now()", "el recordatorio no sale con el plazo ya vencido");
   pide(M, v, "await marcarSoltadas(c, o.id)", "al vencer el «OK por más» se suelta lo que sobraba");
   if (!/MAS_VIVO_SQL = `[^`]*not \(o\.details \? 'ok_mas_no'\) and not \(o\.details \? 'approved_at'\) and not \(o\.details \? 'settled_at'\)`/.test(m)) falla(G, M, 0, "solo vence un «OK por más» que nadie contestó");
   pide(M, fn(m, "noHay"), 'if (o.det.sub === "no") return no(', "a quien pidió «no lo cambies» no se le propone un sustituto");
@@ -23,7 +24,18 @@ export function mercadoSinSorpresas({ existsSync, falla, sinComent, ultimaFn }) 
   pide(M, cr, "if (!reglaDriveVistaVale(p.reglaEntrega, RD ? claveDrive(RD) : null)) {", "el cargo de DoorDash se cobra solo si es el de la regla que la persona vio");
   pide(M, cr, "if (RD && p.avisosDrive !== true) {", "sin los avisos de DoorDash aceptados no se envía");
   pide(M, cr, "libras: L.reduce(", "el peso del carrito entra en la pregunta de DoorDash");
-  if (!/sinEnvioMerc\(|b\.lat == null/.test(cr)) falla(G, M, 0, "un mercado sin su punto en el mapa no acepta un envío");
+  pide(M, cr, "const falta = sinEnvioMerc({ delivery: true, tarjeta: conTarjeta && !!T?.on, punto: b.lat != null });", "al enviar se mira la misma regla del envío (tarjeta y punto en el mapa)");
+  if (!/if \(falta\) \{ await c\.query\("rollback"\); return /.test(cr)) falla(G, M, 0, "un mercado sin su punto en el mapa no acepta un envío");
+  pide(M, cr, 'if (!conTarjeta && modo === "delivery") return no(', "un envío sin tarjeta se rechaza antes de abrir el pedido");
+  pide(M, fn(m, "opcionesMercado"), "const sinEnvio = sinEnvioMerc({ delivery: b.delivery, tarjeta: T.on, punto: b.lat != null });", "las opciones al pedir usan la misma regla del envío");
+  for (const [f, x, q] of [[`${L}merc-publico.ts`, "h.env = h.env && !sinEnvioMerc({ delivery: h.env, tarjeta: T.on, punto: b.punto });", "la ficha usa la misma regla del envío"], [`${L}merc-publico.ts`, "return r ? sinEnvioMerc(r) : null;", "el panel dice por qué no sale el envío con la misma regla"],
+    [`${L}pide-en-app.ts`, "env: env && !sinEnvioMerc({ delivery: env, tarjeta: b.pay_card && !!pasarela.cuentaUsable(b.cuenta), punto: b.punto })", "las listas usan la misma regla del envío"]]) {
+    if (!existsSync(f)) falla(G, f, 0, "falta una pieza del pedido del mercado"); else pide(f, sinComent(f), x, q);
+  }
+  if (!/const PLAZO_OK = "interval '\d+ minutes'";/.test(m) || !m.includes("const MAS_VENCIDO_SQL = `${MAS_VIVO_SQL} and (o.details->>'weighed_at')::timestamptz + ${PLAZO_OK} <= now()`;")) falla(G, M, 0, "el «OK por más» vence solo cuando ya pasó su plazo");
+  const dv = fn(m, "devueltoPorDoorDash");
+  if (!/if \(!p\) return cerro;[\s\S]*await liquidarMercado\(opId\)/.test(dv)) falla(G, M, 0, "lo devuelto por DoorDash se cobra solo si el pedido quedó cerrado así");
+  pide(M, fn(m, "sustitutoSinDrive"), "from change_proposals cp where cp.operation_id = o.id and cp.kind = 'items' and cp.status = 'open' and cp.respond_by > now()", "el sustituto se mide junto con los otros que esperan respuesta");
   const rd = fn(m, "repartoDe");
   if (!rd.includes('${empezoSql("o")} as empezo') || !rd.includes('${llegoSql("o", "d.user_id")} as llego')) falla(G, M, 0, "«va por el pedido» y «llegó» son de quien lo lleva ahora");
   pide(ME, sinComent(ME), '{m.de ? `${m.de}: ` : ""}', "cada mensaje lo firma quien lo escribió");
