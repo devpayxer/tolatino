@@ -131,9 +131,9 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
 
     console.log('E · la franja pasa sin salir');
     await PED.cambiarPaso(N, C, 'aceptar', DUE); await alDia(C, -90);
-    await d.goto(B + `/pedido/${C}`); await verV(d.getByText('Todavía no ha salido'));
+    await d.goto(B + `/pedido/${C}`); await verV(d.getByText('Tu pedido se está tardando')); await verV(d.getByRole('button', { name: 'Cancelar y que me devuelvan todo' })); // S-89: pasada la franja, elige
     ok(await vis(d.getByRole('button', { name: 'Ayuda con el pedido' })) !== null, 'se dice y queda la ayuda'); await foto(d, 'paso-la-franja-d');
-    await h.goto(B + `/panel/${N}/encargos?det=ped:${C}`); await verV(det.getByText(/La franja ya pasó y no ha salido/)); await foto(h, 'panel-paso-d', false);
+    await h.goto(B + `/panel/${N}/encargos?det=ped:${C}`); await verV(det.getByText(/Va tarde: era para .* propón otra hora/)); await foto(h, 'panel-paso-d', false);
     await m.goto(B + `/pedido/${C}/ayuda?de=compa`); await verV(m.getByText('No me llegó'));
     ok(!/Falta algo|Llegó tarde|Repongan|repongan/.test(await dice(m)), 'solo «No me llegó»'); await clic(m.getByText('No me llegó')); ok(!/repongan/.test(await dice(m)), 'sin reposición'); await foto(m, 'ayuda-no-llego-m');
 

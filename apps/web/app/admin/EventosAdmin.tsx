@@ -20,11 +20,12 @@ import type { CambiosPanel } from "@/lib/evt-cambios";
 import type { LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemana } from "@/lib/plazo-txt";
 import type { FechaPanel } from "@/lib/evt";
-import { evtCancelarAdmin, evtCongelar, evtCupo, evtExtenderVenta, evtPagosCongelados } from "./acciones-eventos";
+import { evtCancelarAdmin, evtCongelar, evtCupo, evtExtenderVenta } from "./acciones-eventos";
 import { destacadoEvtFijar, destacadoRetirar } from "./acciones-crecimiento";
 import { sumarDias } from "@/lib/evt-comun";
 import type { CuposFecha, Sobreventa } from "@/lib/evt-admin";
 import { useE2 } from "./idioma-admin";
+import { soltarPagos } from "./previo-negocio";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon" | "AdminNote", ComponentType<any>>;
@@ -210,7 +211,7 @@ function cambiosAdm(e: EvtAdm, K: CambiosPanel | null, L: LiqPanel | null, puede
   if (vivo && puede.editar) A.push(K?.congelado
     ? { l: E2("Descongelar ventas", "Unfreeze sales"), icon: "check", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve a vender «${t}»?`, `Why is “${t}” selling again?`), plantillas: [E2("Se resolvió con el organizador", "Resolved with the organizer"), E2("Revisión terminada", "Review finished")], cta: E2("Descongelar", "Unfreeze"), nota: "interna", hacer: (m) => evtCongelar(e.id, false, m) }) }
     : { l: E2("Congelar ventas", "Freeze sales"), icon: "lock", onClick: () => setConf({ titulo: E2(`Congelar la venta de «${t}»`, `Freeze sales for “${t}”`), sub: E2("La venta en línea se detiene; los que compraron entran igual. El organizador recibe el motivo y no la puede reabrir.", "Online sales stop; people who already bought still get in. The organizer gets the reason and can’t reopen sales."), peligro: true, plantillas: [E2("Reportes de que el evento no va a pasar", "Reports that the event won’t happen"), E2("Revisión de Confianza", "Trust review"), E2("Sobreventa o problema con el lugar", "Overselling or a venue problem")], cta: E2("Congelar", "Freeze"), nota: "persona", hacer: (m) => evtCongelar(e.id, true, m) }) });
-  if (e.congelado && puede.dinero) A.push({ l: E2("Soltar los pagos del organizador", "Release the organizer’s payouts"), icon: "check", onClick: () => setConf({ titulo: E2("Soltar los pagos de eventos", "Release event payouts"), sub: E2("Todos sus pagos de eventos vuelven a salir en su día. El negocio recibe un aviso, sin tu motivo.", "All its event payouts go out on their day again. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: [E2("Revisado: no era una estafa", "Reviewed: it was not a scam"), E2("Se aclaró con el organizador", "Cleared up with the organizer")], nota: "interna", hacer: (m) => evtPagosCongelados(e.org.id, true, m) }) });
+  if (e.congelado && puede.dinero) A.push({ l: E2("Soltar los pagos del organizador", "Release the organizer’s payouts"), icon: "check", onClick: () => setConf({ titulo: E2("Soltar los pagos de eventos", "Release event payouts"), sub: E2("Todos sus pagos de eventos vuelven a salir en su día. El negocio recibe un aviso, sin tu motivo.", "All its event payouts go out on their day again. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: [E2("Revisado: no era una estafa", "Reviewed: it was not a scam"), E2("Se aclaró con el organizador", "Cleared up with the organizer")], nota: "interna", hacer: soltarPagos(E2, e.org.id, e.org.name, "negocio", setConf) }) });
   if (vivo && puede.retirar) A.push({ l: E2("Cancelar y devolver todo", "Cancel and refund everything"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2(`Cancelar «${t}» y devolver todo`, `Cancel “${t}” and refund everything`), sub: E2("Regla del módulo: cancela el evento → devolución total a cada comprador (boletos, mesa y extras; la comisión no se cobra). Avisamos a cada persona; no se puede deshacer.", "Module rule: canceling the event → full refund to every buyer (tickets, table and extras; no fee is charged). We notify each person; it can’t be undone."), peligro: true,
     plantillas: [E2("El evento no va a pasar", "The event won’t happen"), E2("El lugar no tiene permiso", "The venue has no permit")], cta: E2("Cancelar y devolver", "Cancel and refund"), nota: "persona", hacer: (m) => evtCancelarAdmin(e.id, m) }) });
   if (A.length) B.push({ type: "acts", items: A });

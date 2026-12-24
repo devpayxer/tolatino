@@ -17,7 +17,7 @@ Audiencia: vecino. Tema: explorar._
     **por libra** («$5.99/lb»): se cobra lo que pese, a ese precio. Un apartado o un pedido ya enviado conserva su precio aunque la oferta termine.
   - **Hoy hay:** el plato y **Agregar al pedido**.
   - **Aviso de horario:** qué día y qué pasa (cerrado, abre más tarde, cierra más temprano, horario extendido) y **Ver horario**.
-  - **Encuesta:** de 2 a 4 opciones; al votar se ven los porcentajes y «ya votaste». Un voto por persona.
+  - **Encuesta:** de 2 a 4 opciones; al votar se ven los porcentajes y «ya votaste». Un voto por persona y por aparato.
   - **Novedad:** texto, fotos y, si el negocio quiere, un botón (un plato, el menú, llamar, un enlace https o **uno de sus eventos**:
     el botón dice **Ver evento** y abre la ficha del evento; en Hoy en el barrio sale como «EVENTO · VER EVENTO»).
   - **El anillo:** mientras hay una publicación de las últimas 24 h, el logo del negocio lleva un anillo morado en su tarjeta y en su
@@ -55,7 +55,7 @@ Audiencia: vecino. Tema: explorar._
 | To'Latino pausa Novedades | Sin pestaña y sin precios de oferta; el dueño ve la pausa con el motivo. |
 | Sin sesión | Leer, sí; votar, encuesta, comentar, guardar y seguir llevan a Entra. |
 | Cuenta silenciada | No comenta. |
-| Encuesta ya votada | No se vota dos veces. |
+| Encuesta ya votada | No se vota dos veces. Si otra cuenta votó desde el mismo teléfono, dice «Ya se votó desde este teléfono» y muestra los porcentajes. |
 | Enlace que no es https:// | No se guarda. |
 | Botón «Evento» con el evento sin publicar, oculto o terminado | La novedad no sale (ni en la página ni en Hoy en el barrio) hasta que el evento esté publicado. |
 
@@ -91,7 +91,7 @@ qué no vale) y todavía no envía; con el segundo toque envías con el precio q
     what it weighs at that price. A hold or an order already sent keeps its price even if the deal ends.
   - **Today we have:** the dish and **Add to order**.
   - **Hours notice:** which day and what happens (closed, opens later, closes earlier, extended hours) and **See hours**.
-  - **Poll:** 2 to 4 options; when you vote you see the percentages and «you voted». One vote per person.
+  - **Poll:** 2 to 4 options; when you vote you see the percentages and «you voted». One vote per person and per device.
   - **Update:** text, photos and, if the business wants, a button (a dish, the menu, call, an https link or **one of its events**: the button says **See
     event** and opens the event page; in Today nearby it shows as «EVENT · SEE EVENT»).
   - Votes + and − (one per person), comments (300 characters) with «Helpful», the **business reply** (BUSINESS) and «MOST VOTED»; save (deals) and share.
@@ -128,7 +128,7 @@ qué no vale) y todavía no envía; con el segundo toque envías con el precio q
 | To'Latino pauses Updates | No tab and no deal prices; the owner sees the pause with the reason. |
 | No session | You can read; voting, the poll, commenting, saving and following take you to Sign in. |
 | Muted account | It cannot comment. |
-| Poll already voted | You cannot vote twice. |
+| Poll already voted | You cannot vote twice. If another account voted from the same phone, it says «Someone already voted from this phone» and shows the percentages. |
 | Link that is not https:// | It is not saved. |
 | «Event» button with the event unpublished, hidden or finished | The update does not show (not on the page or in Today nearby) until the event is published. |
 

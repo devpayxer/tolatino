@@ -126,6 +126,15 @@ const bolita = (on: boolean): CSSProperties => ({ position: "absolute", top: 3, 
 /* Una nota con `ver`: cuando sale, la pantalla baja hasta ella (una confirmación al final de una hoja larga no se queda sin ver). */
 const llevaAqui = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "center" }); };
 const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.08)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
+/* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
+   Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí. */
+let ultimoToque = { t: 0, x: 0, y: 0, fila: "" };
+const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
+  if (!e || !e.detail) return false;
+  const a = ultimoToque, t = Date.now(), rebote = t - a.t < 600 && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
+  if (!rebote) ultimoToque = { t, x: e.clientX, y: e.clientY, fila };
+  return rebote;
+};
 const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 /* 10 dic (W4, LAUNCH «Interruptores con el mismo patrón en el panel y el admin») · El interruptor del sistema ESPERA SU ACCIÓN. Decenas de `onTg: () => run(… !x.on …)`
@@ -363,7 +372,7 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
                 {chev ? <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /> : null}
                 {x.lock ? <Chip variant="pro">PRO</Chip> : null}
               </div>
-              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: { stopPropagation?: () => void }) => { e?.stopPropagation?.(); a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
+              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: React.MouseEvent) => { e?.stopPropagation?.(); if (!toqueDeRebote(e, `${x.key ?? ""}|${x.t}|${x.s ?? ""}`)) a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
             </div>); })}
         </div>
       </div>);

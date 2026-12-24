@@ -3,6 +3,7 @@
    modelo marcó, apelación) y Contenido › Auto-moderación (reglas, parámetros, términos, límites). Cada una: permiso de la matriz y
    ciudad de quien actúa → cambio → caso decidido → auditoría con motivo, en una transacción; después, el aviso (toda acción que oculta
    o sanciona avisa con el motivo y abre la apelación: lib/apelaciones.ts). Nada se borra. */
+import { noVuelve } from "@/lib/derechos-retencion";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
@@ -76,7 +77,7 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
         if (x.staff) return E2("El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.", "The author is on the To’Latino team: sanction them from System › Team.");
         sid = await aplicarSancion(c, { userId: x.autor, ciudad: x.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: [q.subject_kind, q.subject_id], E2 });
       }
-    } else if (x.status === "hidden" && x.hidden_by === "auto") {
+    } else if (x.status === "hidden" && x.hidden_by === "auto" && !(await noVuelve(c, q.subject_kind, q.subject_id, E2))) { // 24 dic · lo que retiene un aviso de derechos de autor sigue oculto
       await c.query(`update ${tabla} set status = 'visible', hidden_by = null, hidden_staff_id = null, hidden_reason = null, hidden_at = null where id = $1::bigint`, [q.subject_id]);
       restaurada = true;
     }
@@ -109,6 +110,7 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
   const sk = accion === "sancionar" ? sancionValida(sancion, s, E2) : null;
   if (accion === "sancionar" && (!sk || !ORDEN_SANCIONES.includes(sk as Sancion))) return no(typeof sk === "string" ? sk : E2("Elige la sanción.", "Pick the sanction."));
   // 30 nov (0258) · los mensajes de su propia persona, en su idioma
+  let rep: { quien: string; medida: boolean }[] = [];
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "repUsr");
     if (typeof q === "string") return q;
@@ -124,7 +126,12 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
       if (u.estado === "banned") return E2("La cuenta ya está baneada.", "The account is already banned.");
       sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: u.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
     }
-    await c.query(`update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = 'user' and target_id = $1 and status = 'open'`, [q.subject_id, accion === "sancionar" ? "actioned" : "dismissed", s.id]);
+    // 23 dic (COM-10) · Quienes reportaron, para avisarles el resultado: una vez por cuenta que queda, sin los reportes del sistema ni la propia persona.
+    rep = (await c.query<{ quien: string; medida: boolean }>(
+      `with y as (update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = 'user' and target_id = $1 and status = 'open' returning reporter_user_id, by_system, created_at)
+       select cuenta_que_queda(y.reporter_user_id)::text as quien, exists (select 1 from sanctions z where z.target_kind = 'user' and z.target_id = $1 and z.lifted_at is null and z.starts_at >= min(y.created_at)) as medida
+         from y where not y.by_system and cuenta_que_queda(y.reporter_user_id) is distinct from cuenta_que_queda(uuid_o_nulo($1)) group by 1`,
+      [q.subject_id, accion === "sancionar" ? "actioned" : "dismissed", s.id])).rows.map((y) => ({ quien: y.quien, medida: y.medida || u.estado === "banned" }));
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "sancionar" ? "usuario.sancionar" : "usuario.reporte.sin_accion", targetKind: "user", targetId: q.subject_id, city: u.ciudad,
       before: { reportes: "abiertos" }, after: accion === "sancionar" ? { sancion: SANCIONES[sk as Sancion].es, por: "reportes de la Comunidad" } : { decision: "sin acción" }, reason: m });
@@ -132,6 +139,10 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
   }).catch(textoSiNoAplica); // 29 nov · La sanción a una cuenta fusionada: el texto claro y la transacción entera se deshace (nada a medias).
   if (typeof r === "string") return no(r);
   if (r.sid) await avisarSancion(r.uid, r.sid, sk as Sancion, m);
+  // Solo que lo revisamos y si hubo medidas: nunca a quién, qué sanción ni el motivo del equipo. Guardián reporteConResultado.
+  // «Sin acción» porque ya la sancionaron por otro lado: ni «tomamos medidas» ni «no hay una falta»; solo que se cerró.
+  await avisarMuchos(rep.filter((y) => accion === "sancionar" || !y.medida).map((y) => y.quien), accion === "sancionar" ? "rep_rev_ok" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);
+  await avisarMuchos(rep.filter((y) => accion !== "sancionar" && y.medida).map((y) => y.quien), "rep_rev_fin", { es: {}, en: {} }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: accion === "sancionar" ? E2("Sanción aplicada. La persona ve el motivo y puede apelar.", "Penalty applied. The person sees the reason and can appeal.") : E2("Sin acción. Quedó en la auditoría.", "No action. It's in the audit log.") };
 }
@@ -163,10 +174,10 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
     if (await esSuPersona(c, s.id, ...k.cuentas)) return E2("Es una conversación tuya (de tu cuenta o de una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s your conversation (your account or one merged with yours): another team member decides it.");
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It’s about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const chat = f.owner === "chat" || f.owner === "dm";
-    if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status in ('visible', 'review')`, [uuidONulo(q.subject_id), m, s.id]);
+    if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and (status in ('visible', 'review') or (status = 'removed' and derechos_retenido('media', id::text) is not null))`, [uuidONulo(q.subject_id), m, s.id]);
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (review SIN rev_llave): una oculta por la revisión automática (rev_llave)
     // no tiene su archivo público y se decide en Medios marcados (guardián copiaRevisionBajoCandado).
-    else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [uuidONulo(q.subject_id)]);
+    else if (!(await noVuelve(c, "media", q.subject_id, E2))) await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [uuidONulo(q.subject_id)]);
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: chat ? (accion === "quitar" ? "mensajes.foto.quitar" : "mensajes.foto.aprobar") : accion === "quitar" ? "com.foto.quitar" : "com.foto.aprobar", targetKind: "media", targetId: q.subject_id, city: q.city_id, before: { foto: f.status === "review" ? "en revisión" : "visible" }, after: { foto: accion === "quitar" ? "quitada" : "visible" }, reason: m });
     // 9t · De Mensajes: el aviso con el motivo (mod_hide, como un mensaje oculto) a quien la mandó; la apelación es de la Comunidad (autor).
