@@ -11,6 +11,8 @@ import type { CitaAyudaVista, MotivoCita, QuiereCita } from "@/lib/ayuda-cita";
 import type { CitaVista } from "@/lib/citas";
 import { subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
 import { ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
+import { CajaGarantia } from "./Garantia";
+import type { VistaConGarantia } from "@/lib/garantia-reclamo";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { motivoAyuda } from "@/lib/ayuda-motivos";
@@ -35,7 +37,8 @@ const RSN_ABIERTA = (E2: (es: string, en: string) => string): Partial<Record<Mot
 export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
   // 4if · Visitas y pruebas (D-…): la copia del total que la persona vio al pedir y qué pidió (visita · prueba · cita…).
   copia?: { k: { es: string; en: string }; cents: number } | null; que?: string };
-export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: CitaAyudaVista; es: boolean; estaba?: boolean }) {
+export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: VistaConGarantia; es: boolean; estaba?: boolean }) {
+  const solo = !!v.trabajo?.solo; // HGR-4 · solo cabe reclamar la garantía: «quedó mal», sin pedir dinero
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   // Auto (CFG.ahelp) y Hogar (neg-hogar-rev.js): sus motivos, lo que se pide y sus textos; Belleza sigue igual (bhelp).
@@ -118,11 +121,12 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     rub !== "belleza" ? !v.devolvible ? ["rev", "Que me devuelvan", "Refund me", "Lo pagado en persona te lo devuelve el negocio", "The business refunds what you paid in person"] : ["rev", "Devolución a mi tarjeta", "Refund to my card", "Lo cobrado de más · 3–5 días hábiles", "The overcharge · 3–5 business days"] : ["rev", "Que me devuelvan", "Refund me", "Lo cobrado de más o el depósito", "The overcharge or the deposit"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${quien} y To’Latino`, `Read by ${quien} and To’Latino`]];
   // 22 dic (S4) · Con la cita abierta (en marcha, o «No me atendieron») el servidor dice qué motivos caben y nada vuelve a la tarjeta ahora.
   const media = v.momento === "media", noAt = v.momento === "noatendio", abierta = media || noAt;
-  const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => (v.plan ? s[0] === "avis" || (s[0] === "corr" && !v.plan.repuesta) : !sinDar || s[0] !== "corr")).map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
+  const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => (v.plan ? s[0] === "avis" || (s[0] === "corr" && !v.plan.repuesta) : !sinDar || s[0] !== "corr")).filter((s) => !solo || s[0] !== "rev").map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
   const rsn: [MotivoCita, string, string, boolean][] = abierta ? v.motivos.map((k) => RSN.find((x) => x[0] === k) ?? [k, RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), false]) : RSN.filter((r) => v.soloNoLlego !== undefined ? v.motivos.includes(r[0]) /* A-1 · Mercados y Tiendas: los que dice el servidor */ : v.plan ? r[0] === "otro" : !sinDar || r[0] === "dep" || r[0] === "otro");
+  if (solo) rsn.splice(0, rsn.length, ...RSN.filter((x) => v.motivos.includes(x[0])));
   if (v.plan?.nadie) rsn.unshift(["nollego", E2("Sí estaba en casa", "I was home"), E2("Sí estaba en casa", "I was home"), false]);
   const [amp, setAmp] = useState(false);
-  const [r, setR] = useState<MotivoCita | null>(noAt ? "noatendio" : v.plan ? (estaba && v.plan.nadie ? "nollego" : "otro") : null), [nota, setNota] = useState(estaba && v.plan?.nadie ? E2("Sí estaba en casa y nadie tocó ni llamó.", "I was home and nobody knocked or called.") : ""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : v.plan ? (v.plan.repuesta ? "avis" : "corr") : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
+  const [r, setR] = useState<MotivoCita | null>(solo ? v.motivos[0]! : noAt ? "noatendio" : v.plan ? (estaba && v.plan.nadie ? "nollego" : "otro") : null), [nota, setNota] = useState(estaba && v.plan?.nadie ? E2("Sí estaba en casa y nadie tocó ni llamó.", "I was home and nobody knocked or called.") : ""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : v.plan ? (v.plan.repuesta ? "avis" : "corr") : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [flash, setFlash] = useState("");
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const volver = () => router.push(c.numero.startsWith("B-") ? `/eventos/orden/${c.numero}` : c.numero.startsWith("M-") ? `/mercado/${c.numero}` : c.numero.startsWith("A-") ? `/apartado/${c.numero}` : c.numero.startsWith("F-") ? `/fiesta/${c.numero}` : c.numero.startsWith("EP-") ? `/privado/${c.numero}` : c.numero.startsWith("V-") ? `/viaje/${c.numero}` : c.numero.startsWith("N-") ? `/noche/${c.numero}` : c.numero.startsWith("I-") ? `/insc/${c.numero}` : c.numero.startsWith("D-") ? `/vis/${c.numero}` : `/cita/${c.numero}`);
@@ -172,7 +176,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
       <div className="mx-auto lg:max-w-[1080px]">
         {cabeza(sub)}
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:px-0 lg:pt-0">
-          <div className="flex min-w-0 flex-col gap-3">{avisos}{izq}</div>
+          <div className="flex min-w-0 flex-col gap-3">{avisos}<CajaGarantia v={v} es={es} />{izq}</div>
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-6">{der}</div>
         </div>
       </div>
@@ -239,7 +243,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     const g = v.garantia;
     if (g && !g.usada) acts.unshift(["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => router.push(`/n/${g.negocio}/visita?s=${encodeURIComponent(g.svc)}${g.o ? `&o=${encodeURIComponent(g.o)}` : ""}${g.w ? `&w=${encodeURIComponent(g.w)}` : ""}&warr=${encodeURIComponent(g.num)}`)]);
     if (g?.usada) acts.unshift(["calendar", `${E2("Ver tu visita sin cargo · ", "See your free visit · ")}${g.usada}`, () => router.push(`/cita/${g.usada}`)]);
-    if (v.ampliar) acts.push(["edit", E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
+    if (v.ampliar) acts.push(["edit", v.trabajo?.otraVez ? E2("Reclamar la garantía", "Claim the warranty") : E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(solo ? v.motivos[0]! : null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
     const respondio = st !== "sent" && !!a.reply;
     const steps = [{ label: a.ampliada ? E2("Ampliada", "Added to") : E2("Enviada", "Sent"), time: hora(a.ampliada ?? a.at), state: "done" }, { label: a.directa ? E2("Revisión de To’Latino", "To’Latino review") : `${E2("Respuesta de ", "Reply from ")}${quien}`, time: hora(a.replyAt), state: a.directa ? (st === "done" ? "done" : "current") : st !== "sent" ? "done" : "current" },
       { label: E2("Terminada", "Finished"), time: hora(a.resolvedAt), state: st === "done" ? "done" : st !== "sent" ? "current" : "next" }];
@@ -314,7 +318,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     if (x?.ok) { if (amp) { setAmp(false); setOcupado(false); } refrescar(router); return; }
     setOcupado(false); setError(x && !x.ok ? (es ? x.msg.es : x.msg.en) : E2("No se pudo enviar. Revisa tu conexión.", "Could not send. Check your connection."));
   };
-  const cta = amp ? E2("Enviar ampliación", "Send addition") : E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);
+  const cta = amp && !v.trabajo?.otraVez ? E2("Enviar ampliación", "Send addition") : E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);
   const tuCita = (
     <div data-screen-label="Ayuda con la cita · tu cita" className={caja}>
       <div className={T17}>{rub === "evt" ? E2("Tu orden de boletos", "Your ticket order") : rub === "fe" ? E2("Tu fecha", "Your date") : rub === "inm" || rub === "dealer" ? (prueba ? E2("Tu prueba de manejo", "Your test drive") : E2("Tu visita", "Your visit")) : ins ? E2("Tu inscripción", "Your enrollment") : rub === "noche" ? E2("Tu noche", "Your night") : rub === "evp" ? E2("Tu evento privado", "Your private event") : rub === "fiesta" ? E2("Tu fiesta", "Your party") : rub === "trans" ? E2("Tu viaje", "Your trip") : rub === "merc" ? E2("Tu pedido", "Your order") : rub === "tienda" ? E2("Tu compra", "Your purchase") : E2("Tu cita", "Your appointment")}</div>
