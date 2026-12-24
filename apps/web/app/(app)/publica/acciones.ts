@@ -7,7 +7,7 @@ import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { anotarReferido, codigoPermitido, codigoVivo } from "@/lib/crecimiento/promotores";
 import { ubicacion } from "@/lib/ubicacion";
-import { cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, own as ownDe, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
+import { precioMal, pesos, cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, own as ownDe, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
@@ -151,7 +151,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const corto = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const d = { ...dIn, name: corto(dIn.name, 48), addr: corto(dIn.addr, 120), ref: corto(dIn.ref, 50), joinName: corto(dIn.joinName, 60),
     subs: (Array.isArray(dIn.subs) ? dIn.subs : []).slice(0, TOPE_SUBS).map((s) => corto(s, 80)),
-    cust: (Array.isArray(dIn.cust) ? dIn.cust : []).slice(0, 60).map((c) => ({ n: corto(c?.n, 60), p: Math.max(0, Math.min(1e6, Number(c?.p) || 0)), u: "fijo", dur: 0 })).filter((c) => c.n.length >= 2),
+    cust: (Array.isArray(dIn.cust) ? dIn.cust : []).slice(0, 60).map((c) => ({ n: corto(c?.n, 60), p: typeof c?.p === "string" ? c.p.slice(0, 20) : Number(c?.p ?? 0), u: "fijo", dur: 0 })).filter((c) => c.n.length >= 2),
     join: typeof dIn.join === "string" && /^[a-z0-9-]{2,80}$/.test(dIn.join) ? dIn.join : null } as Borrador;
   // 9n · La categoría tiene que estar activa en la ciudad de quien publica (Super Admin › Catálogo › activa por ciudad) y, si no tocó su
   // horario, empieza con la plantilla del Catálogo (la misma que vio en la pantalla).
@@ -164,6 +164,8 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   // datos.ts; D1 lo revisa el alta común con las plantillas de la base. Dentro de la transacción se vuelve a leer «for share»: si cambió, no se publica.
   const catOn = !!d.cat && d.cat !== "NEG-AUTO" && (await catalogoOn(db(), d.cat));
   d.altaCat = catOn; // lo decide el servidor (nunca lo que mande la pantalla): D1 lo revisa okAuto y, al publicar, altaCatalogo con la base
+  const malP = precioMal(d); // un precio mal escrito se dice; antes contaba $0
+  if (malP) return no(malP.es, malP.en, "D1");
   for (const p of SEQ) if (!okPaso(p, d)) return no("Falta algo en este paso.", "Something is missing in this step.", p);
   const op = opOf(d), dv = derive(d), o = ownDe(d), its = itemsDe(d);
   // Fotos: tienen que ser de esta persona, subidas por ella y visibles.
@@ -196,7 +198,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) · Auto ya no escribe category_attrs.items: sus servicios son filas reales de items (lib/onb/alta-auto.ts).
-  const productos = auto || catOn ? [] : its.map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) }));
+  const productos = auto || catOn ? [] : its.map((it) => ({ name: it.n[0], ne: it.n[1], price: it.p, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) }));
   const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } }, ...(auto || catOn ? {} : { items: productos }) };
   // E-1 · La zona de un taller va de 10 a 30 millas (las del panel, Tu herramienta).
   const zona = needZone(op) ? (auto ? zonaAuto(zoneOf(d)) : Math.max(1, Math.min(100, zoneOf(d)))) : null;
@@ -291,7 +293,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
         tiene: Array.isArray(own0.has) ? (own0.has as unknown[]).map(String) : [] });
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
-    if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
+    if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: pesos(x.p) })) });
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(

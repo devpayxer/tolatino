@@ -41,6 +41,10 @@ Cada cambio queda en la auditoría.
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+**¿Escribo los centavos con punto o con coma?** Como quieras: «12.50» y «12,50» son $12.50, y debajo sale «Se lee $12.50». Si escribes «1.250», te pregunta si es 1.25 o 1,250.
+
+**¿Por qué me pide confirmar un precio?** Porque cambia diez veces o más (de $12.75 a $127.50, por ejemplo): te enseña el antes y el después. Toca **Sí, guardar** o **Corregir**.
+
 **¿Cambiar un precio cambia los pedidos que ya tengo?** No. Cada pedido guarda el precio con el que se hizo.
 
 **¿Me llega el SMS de «quedan pocos»?** La preferencia queda guardada; el SMS llega con las notificaciones.
@@ -87,6 +91,10 @@ Every change is recorded in the audit.
 shows the one in force at that moment.
 
 ### FAQ
+**Do I type cents with a point or a comma?** Either way: “12.50” and “12,50” are $12.50, and “Reads as $12.50” shows below. If you type “1.250”, it asks whether it is 1.25 or 1,250.
+
+**Why does it ask me to confirm a price?** Because it changes ten times or more (from $12.75 to $127.50, for example): it shows the before and after. Tap **Yes, save** or **Fix it**.
+
 **Does changing a price change the orders I already have?** No. Each order keeps the price it was made with.
 
 **Do I get the «running low» SMS?** The preference is saved; the SMS arrives with notifications.

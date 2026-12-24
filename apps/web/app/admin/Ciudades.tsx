@@ -16,7 +16,7 @@ import {
 } from "./acciones-ciudades";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
-import { enteroDe, leerDecimal, leerEntero, malEscrito, numeroDe, primerMal, tecleo } from "@/lib/numero-escrito";
+import { enteroDe, leerDecimal, leerEntero, malEscrito, numeroDe, primerMal, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 const TONO: Record<Estado, string> = { on: "signal", beta: "action", soon: "neutral", off: "danger" };
 const OK = "var(--tl-open-text)", NO = "var(--tl-danger)";
@@ -87,16 +87,16 @@ export function CiudadDetalle({ d, l, puede }: { d: DetalleCiudad; l: L; puede: 
     const F: Bloque[] = [{ type: "head", eye, t: form.t === "barrio" ? (form.id ? E2("Corregir barrio", "Edit neighborhood") : E2("Agregar barrio", "Add neighborhood")) : form.t === "regla" ? E2("Regla de apertura", "Opening rule") : E2("Invitar a la beta", "Invite to the beta"),
       s: nombre, onBack: () => setForm(null), h1: desk ? 26 : 22 }];
     // La latitud y la longitud, con su signo y sus decimales; mal escritas se dicen al lado y no se mandan.
-    const grado = (t: unknown) => leerDecimal(t, { signo: true, min: -180, max: 180, decimales: 8 });
+    const GRADO = { signo: true, min: -180, max: 180, decimales: 8 }, grado = (t: unknown) => leerDecimal(t, GRADO);
     const set = (p: Partial<Form>) => setForm({ ...form, ...p } as Form);
     if (form.t === "barrio") {
       F.push({ type: "field", k: E2("NOMBRE EN ESPAÑOL", "NAME IN SPANISH"), val: form.es, onChange: (v) => set({ es: v }), max: 50 },
         { type: "field", k: E2("NOMBRE EN INGLÉS", "NAME IN ENGLISH"), val: form.en, onChange: (v) => set({ en: v }), max: 50 },
         { type: "field", k: E2("CALLES DE REFERENCIA (ESPAÑOL)", "REFERENCE STREETS (SPANISH)"), val: form.calleEs, onChange: (v) => set({ calleEs: v }), max: 80, ph: "N 9th St y Turner St" },
         { type: "field", k: E2("CALLES DE REFERENCIA (INGLÉS)", "REFERENCE STREETS (ENGLISH)"), val: form.calleEn, onChange: (v) => set({ calleEn: v }), max: 80, ph: "N 9th St & Turner St" },
-        { type: "field", k: E2("LATITUD", "LATITUDE"), val: form.lat, help: malEscrito(E2, form.lat, grado), onChange: (v) => set({ lat: tecleo(v) }), im: "decimal", max: 14, ph: "40.6069" },
-        { type: "field", k: E2("LONGITUD", "LONGITUDE"), val: form.lng, onChange: (v) => set({ lng: tecleo(v) }), im: "decimal", max: 14, ph: "-75.4737",
-          help: malEscrito(E2, form.lng, grado) ?? E2("El punto del centro del barrio: desde ahí mide quien lo elige. Tiene que quedar a menos de 15 mi de la ciudad.", "The point at the center of the neighborhood: whoever picks it measures from there. It has to be within 15 mi of the city.") });
+        cajaCantidad(E2, { k: E2("LATITUD", "LATITUDE"), val: form.lat, ...GRADO, onChange: (v) => set({ lat: v }), ph: "40.6069" }),
+        cajaCantidad(E2, { k: E2("LONGITUD", "LONGITUDE"), val: form.lng, ...GRADO, onChange: (v) => set({ lng: v }), ph: "-75.4737",
+          help: E2("El punto del centro del barrio: desde ahí mide quien lo elige. Tiene que quedar a menos de 15 mi de la ciudad.", "The point at the center of the neighborhood: whoever picks it measures from there. It has to be within 15 mi of the city.") }));
       const acts = [{ l: E2("Guardar", "Save"), v: "action", off: !form.es.trim() || !form.en.trim() || !form.calleEs.trim() || !form.calleEn.trim() || !Number.isFinite(numeroDe(form.lat, grado)) || !Number.isFinite(numeroDe(form.lng, grado)),
         onClick: () => setConf({ titulo: form.id ? E2("Corregir barrio", "Edit neighborhood") : E2("Agregar barrio", "Add neighborhood"), cta: E2("Guardar", "Save"),
           sub: E2("El selector de ciudad lo muestra al momento. Queda en la auditoría con tu motivo.", "The city selector shows it right away. It goes in the audit log with your reason."),
@@ -109,11 +109,11 @@ export function CiudadDetalle({ d, l, puede }: { d: DetalleCiudad; l: L; puede: 
     } else if (form.t === "regla") {
       F.push({ type: "note", tone: "info", icon: "info", t: E2("Cumple = (negocios listos ≥ el mínimo o personas en la lista ≥ el mínimo) y cada categoría clave con su mínimo. Una categoría en 0 no se pide.",
         "Meets = (businesses ready ≥ the minimum or people on the waitlist ≥ the minimum) and each key category with its minimum. A category at 0 is not required.") },
-        { type: "field", k: E2("NEGOCIOS LISTOS (MÍNIMO)", "BUSINESSES READY (MINIMUM)"), val: form.listos, help: malEscrito(E2, form.listos, leerEntero), onChange: (v) => set({ listos: tecleo(v) }), im: "numeric", max: 9 },
-        { type: "field", k: E2("EN LISTA DE ESPERA (MÍNIMO)", "ON THE WAITLIST (MINIMUM)"), val: form.espera, help: malEscrito(E2, form.espera, leerEntero), onChange: (v) => set({ espera: tecleo(v) }), im: "numeric", max: 9 },
-        ...CLAVES.map(([k, n]): Bloque => ({ type: "field", k: `${B2(n).toUpperCase()} (${E2("MÍNIMO", "MINIMUM")})`, val: form.cats[k] ?? "0", help: malEscrito(E2, form.cats[k] ?? "0", leerEntero), onChange: (v) => set({ cats: { ...form.cats, [k]: tecleo(v) } }), im: "numeric", max: 9 })),
+        cajaCantidad(E2, { k: E2("NEGOCIOS LISTOS (MÍNIMO)", "BUSINESSES READY (MINIMUM)"), val: form.listos, decimales: 0, onChange: (v) => set({ listos: v }) }),
+        cajaCantidad(E2, { k: E2("EN LISTA DE ESPERA (MÍNIMO)", "ON THE WAITLIST (MINIMUM)"), val: form.espera, decimales: 0, onChange: (v) => set({ espera: v }) }),
+        ...CLAVES.map(([k, n]): Bloque => (cajaCantidad(E2, { k: `${B2(n).toUpperCase()} (${E2("MÍNIMO", "MINIMUM")})`, val: form.cats[k] ?? "0", decimales: 0, onChange: (v) => set({ cats: { ...form.cats, [k]: v } }) }))),
         { type: "acts", items: [{ l: E2("Guardar la regla", "Save the rule"), v: "action", off: !!primerMal([form.listos, leerEntero], [form.espera, leerEntero], ...CLAVES.map(([k]) => [form.cats[k], leerEntero] as const)), onClick: () => setConf({ titulo: E2("Cambiar la regla de apertura", "Change the opening rule"), cta: E2("Guardar", "Save"),
-          sub: E2("El paso «Comprobar» del asistente la vuelve a mirar. Queda en la auditoría con antes y después.", "The wizard's «Check» step looks at it again. It goes in the audit log with before and after."),
+          sub: `${E2("Se guarda: ", "Will be saved: ")}${E2(`${enteroDe(form.listos, 0)} negocios listos, ${enteroDe(form.espera, 0)} en lista de espera`, `${enteroDe(form.listos, 0)} businesses ready, ${enteroDe(form.espera, 0)} on the waitlist`)}${CLAVES.map(([k, n]) => ` · ${B2(n)} ${enteroDe(form.cats[k], 0)}`).join("")}. ${E2("El paso «Comprobar» del asistente la vuelve a mirar. Queda en la auditoría con antes y después.", "The wizard's «Check» step looks at it again. It goes in the audit log with before and after.")}`,
           nota: "interna", hacer: (m) => res(ciudadRegla(d.id, { listos: enteroDe(form.listos, 0), espera: enteroDe(form.espera, 0), cats: Object.fromEntries(CLAVES.map(([k]) => [k, enteroDe(form.cats[k], 0)])) }, m)) }) }] });
     } else {
       F.push({ type: "note", tone: "info", icon: "info", t: E2("La persona tiene que tener cuenta (que entre una vez con su teléfono). Desde que la invitas, ve la ciudad abierta.", "The person must have an account (they sign in once with their phone). From the moment you invite them, they see the city open.") },

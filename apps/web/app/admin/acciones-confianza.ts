@@ -13,7 +13,7 @@ import type { Cola } from "@/lib/colas";
 import { tx } from "@/lib/db";
 import { olvidarReglas } from "@/lib/moderacion";
 import { cambiarConfig } from "@/lib/config";
-import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey } from "@/lib/moderacion-comun";
+import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey, leerParam } from "@/lib/moderacion-comun";
 import { MOTIVO_VOLVIO } from "@/lib/motivos-plantilla";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
@@ -21,7 +21,7 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { leerDecimal, leerEntero } from "@/lib/numero-escrito";
+import { leerDecimal, leerEntero, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -243,7 +243,7 @@ export async function reglaCambiar(k: string, on: boolean, motivo: string): Prom
   olvidarReglas(); listo();
   return { ok: true, mensaje: on ? E2("Regla encendida.", "Rule turned on.") : E2("Regla apagada. Quedó en la auditoría.", "Rule turned off. It's in the audit log.") };
 }
-export async function reglaParams(k: string, p: Record<string, string>, motivo: string): Promise<ResAdm> {
+export async function reglaParams(k: string, p: Record<string, string>, motivo: string, confirmado: CambioPrecio[] | null = null): Promise<ResAdm & { confirma?: CambioPrecio[] }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no(E2("Tu rol no edita reglas.", "Your role can’t edit rules."));
@@ -253,19 +253,22 @@ export async function reglaParams(k: string, p: Record<string, string>, motivo: 
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const nuevo: Record<string, number> = {};
   for (const [key, label, min, max] of def) {
-    const n = key === "umbral" ? leerDecimal(p?.[key]) : leerEntero(p?.[key]);
+    const n = leerParam(key, min, max)(p?.[key]);
     if (!n.ok) return no(`${label}: ${E2(n.msg.es, n.msg.en)}`);
-    if (n.v < min || n.v > max) return no(`${label}: entre ${min} y ${max}.`);
     nuevo[key] = n.v;
   }
   const r = await tx(async (c) => {
     const x = (await c.query<{ params: Record<string, number> }>(`select params from mod_rules where key = $1 for update`, [k])).rows[0];
     if (!x) return E2("Esa regla no existe.", "That rule does not exist.");
+    // Un monto ya guardado que cambia diez veces o más se confirma siempre. También caza a la pantalla abierta antes del cambio, que lo escribía en centavos.
+    const pide = pideConfirmar(def.filter(([key]) => key.endsWith("_cents")).map(([key, label]) => ({ campo: key, nombre: { es: label, en: label }, antes: x.params[key], ahora: nuevo[key]! })), confirmado ?? null);
+    if (pide) return { pide };
     const despues = { ...x.params, ...nuevo };
     await c.query(`update mod_rules set params = $2, updated_by = $3, updated_at = now() where key = $1`, [k, despues, s.id]);
     await auditar(c, { actor: s.id, action: "moderacion.regla.valores", targetKind: "mod_rule", targetId: k, before: x.params, after: despues, reason: m });
     return null;
   });
+  if (r && typeof r === "object") return { ok: false, mensaje: E2(r.pide.mensaje.es, r.pide.mensaje.en), confirma: r.pide.confirma };
   if (r) return no(r);
   olvidarReglas(); listo();
   return { ok: true, mensaje: E2("Valores guardados. Quedó en la auditoría.", "Values saved. It's in the audit log.") };

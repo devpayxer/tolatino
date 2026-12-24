@@ -20,8 +20,9 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 
 ## Cómo se usa
 1. Toca el valor. 2. Escribe el valor nuevo. 3. Elige o escribe el motivo. 4. **Guardar**.
-- El dinero se escribe en **dólares**, con punto para los centavos: `15`, `15.50` o `1,500.50`. Lo demás (minutos, días, intentos) es un número entero.
-- La coma solo separa miles. «1,5» no se toma por 15 ni por 1.5: se rechaza y te dice cómo escribirlo.
+- El dinero se escribe en **dólares**, con punto o con coma para los centavos: `15`, `15.50`, `15,50` o `1,500.50`. Lo demás (minutos, días, intentos) es un número entero.
+- Lo que se puede leer de dos maneras no se adivina: «1.250» pregunta si es 1.25 o 1,250 y no guarda nada.
+- Un monto que cambia **diez veces o más** enseña el antes y el después; toca **Guardar** otra vez para confirmarlo.
 - Aplica **desde ahora en todas las ciudades**. Lo que ya pasó no cambia (una publicación editada sigue editada).
 - Queda en la auditoría con **antes → después**, quién y el motivo.
 
@@ -30,8 +31,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 |---|---|
 | Valor dentro de sus límites | Se guarda, aplica al instante y queda en la auditoría. |
 | Fuera de sus límites (p. ej. 2 min para editar, mínimo 5) | «Entre 5 min y 1,440 min.» No se guarda. La base también lo rechaza. |
-| Escribes el dinero con coma («1,5», «12,50») | «Escribe el número con punto, sin coma: 1.5» No se guarda. |
-| No es un número entero donde se pide uno | «Escribe un número entero, sin punto ni coma: 15» No se guarda. |
+| Escribes el dinero con coma («1,5», «12,50») | Es $1.50 y $12.50. |
+| Escribes «1.250» | «¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.» No se guarda. |
+| De $15 a $1.50 (diez veces) | «El precio cambia diez veces o más ($15 → $1.50). Confírmalo para guardar.» Se guarda con un segundo **Guardar**. |
+| No es un número entero donde se pide uno | «Escribe un número entero: 15» No se guarda. |
 | El mismo valor | «Ya tiene ese valor.» |
 | Fila SOLO LECTURA | «Todavía no se cambia aquí: …» con el motivo. |
 | No eres Admin | Ves los valores; «Solo un Admin cambia la configuración.» |
@@ -195,8 +198,9 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 
 ### How to use it
 1. Tap the value. 2. Type the new value. 3. Choose or type the reason. 4. **Save**.
-- Money is typed in **dollars**, with a point for the cents: `15`, `15.50` or `1,500.50`. Everything else (minutes, days, attempts) is a whole number.
-- The comma only separates thousands. “1,5” is not taken as 15 or as 1.5: it is rejected and you are told how to write it.
+- Money is typed in **dollars**, with a point or a comma for the cents: `15`, `15.50`, `15,50` or `1,500.50`. Everything else (minutes, days, attempts) is a whole number.
+- Anything that can be read two ways is not guessed: “1.250” asks whether it is 1.25 or 1,250 and saves nothing.
+- An amount that changes **ten times or more** shows the before and after; tap **Save** again to confirm it.
 - It applies **from now on in all cities**. What already happened does not change (an edited post stays edited).
 - It goes into the audit trail with **before → after**, who and the reason.
 
@@ -205,8 +209,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 |---|---|
 | Value within its limits | It is saved, applies at once and goes into the audit trail. |
 | Outside its limits (e.g. 2 min to edit, minimum 5) | «Between 5 min and 1,440 min.» It is not saved. The database rejects it too. |
-| You type money with a comma (“1,5”, “12,50”) | “Write the number with a point, not a comma: 1.5” Nothing is saved. |
-| Not a whole number where one is needed | “Write a whole number, with no point or comma: 15” Nothing is saved. |
+| You type money with a comma (“1,5”, “12,50”) | It is $1.50 and $12.50. |
+| You type “1.250” | “Is 1.250 1.25 or 1,250? Write 1.25 or 1250.” Nothing is saved. |
+| From $15 to $1.50 (ten times) | “The price changes ten times or more ($15 → $1.50). Confirm it to save.” A second **Save** saves it. |
+| Not a whole number where one is needed | “Write a whole number: 15” Nothing is saved. |
 | The same value | «It already has that value.» |
 | READ-ONLY row | «It cannot be changed here yet: …» with the reason. |
 | You are not an Admin | You see the values; «Only an Admin changes settings.» |

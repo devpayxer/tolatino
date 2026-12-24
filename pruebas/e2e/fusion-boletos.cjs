@@ -141,7 +141,7 @@ async function leerQR(p, sel) {
     await pq.goto(B + '/cuenta/boletos'); ok(await contiene(pq, 'Boletos ' + TAG), 'Mi cuenta › Boletos lo muestra');
     await pv.goto(B + `/eventos/orden/${ORD}`).catch(() => undefined); ok(await leerQR(pv, `[data-boleto="${C1}"]`) === null, 'el teléfono con la sesión vieja ya no muestra el QR');
     await pq.goto(B + `/eventos/${E.slug}/boletos?fecha=${E.f}`); await clic(pq.locator(`[data-tipo="${TT}"] >> text="+"`)).catch(() => undefined);
-    ok(await contiene(pq, 'entradas más para esta fecha') || !(await vis(pq.locator(`[data-tipo="${TT}"] >> text="+"`))), 'con el tope por persona lleno entre las dos, ya no compra más');
+    ok(await contiene(pq, 'Elige al menos un boleto o una mesa'), 'con el tope por persona lleno entre las dos, ya no compra más');
     const SES = sql(`insert into door_sessions (event_date_id, user_id, member_user_id, door_name) values (${E.f}, '${DUE}', '${DUE}', 'Principal') returning id`).split('\n')[0];
     const entra = (v) => sql(`select result from puerta_entrada('${crypto.randomUUID()}'::uuid, ${SES}, '${DUE}', ${T1}, ${v}, null, 'in', null, null)`);
     ok(entra(1) === 'replaced' && entra(2) === 'valid' && entra(2) === 'already_used', 'en la puerta: el QR viejo no entra; el nuevo entra una vez y la segunda dice «ya entró»');

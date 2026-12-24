@@ -9,7 +9,7 @@ import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
 import type { ResNoEntregadoPanel } from "./acciones-pedidos";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
-import { leerDecimal, numeroDe, primerMal } from "@/lib/numero-escrito";
+import { leerDecimal, numeroDe, primerMal } from "@/lib/dinero-comun";
 
 const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }

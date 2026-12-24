@@ -10,9 +10,8 @@ import { rentaAccionPanel } from "./acciones-rentas";
 import type { Ctx, Editor } from "./Panel";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
-import { usd as money } from "@/lib/dinero-comun";
+import { enteroDe, leerEntero, malEscrito, tecleo, usd as money, cajaCantidad } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/numero-escrito";
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 
@@ -66,7 +65,7 @@ export function rentaDetalle(c: Ctx): Sec {
     const lic = !!c.ui.rnL, odoS = String(c.ui.rnO ?? ""), faltaV = x.vehiculo && (!lic || (!!x.mpd && !(enteroDe(odoS) <= 9_999_999)));
     if (x.vehiculo) {
       out.push({ type: "rows", k: E2("ANTES DE ENTREGARLA", "BEFORE HANDING IT OVER"), items: [{ icon: "verified", t: E2("Revisé la licencia y la edad (21+)", "I checked the license and age (21+)"), s: E2("La licencia vigente y a nombre de quien la maneja.", "A valid license in the driver's name."), tgOn: lic, onTg: () => c.setUi({ rnL: !lic }) }] });
-      if (x.mpd) out.push({ type: "field", k: E2("MILLAS AL SALIR (ODÓMETRO)", "MILES AT PICKUP (ODOMETER)"), val: odoS, im: "numeric", max: 9, ph: "48210", help: malEscrito(E2, odoS, leerEntero), onChange: (v) => c.setUi({ rnO: tecleo(v) }) });
+      if (x.mpd) out.push(cajaCantidad(E2, { k: E2("MILLAS AL SALIR (ODÓMETRO)", "MILES AT PICKUP (ODOMETER)"), val: odoS, decimales: 0, ph: "48210", onChange: (v) => c.setUi({ rnO: v }) }));
     }
     out.push({ type: "acts", items: [
       { l: E2("La recogió", "Picked up"), v: "primary", icon: "check", off: c.pending || faltaV || !!x.banco, onClick: () => acc({ que: "recogio", lic, odo: x.mpd ? enteroDe(odoS) : undefined }, E2(`Listo: ${nombre} la tiene. Renta cobrada.`, `Done: ${nombre} has it. Rent charged.`), () => c.setUi({ rnL: false, rnO: "" })) },
@@ -79,7 +78,7 @@ export function rentaDetalle(c: Ctx): Sec {
     const odoS = String(ui.rnI ?? ""), odoN = enteroDe(odoS) <= 9_999_999 ? enteroDe(odoS) : null, conOdo = x.vehiculo && x.odoOut != null;
     const odoOk = !conOdo || (odoN != null && odoN >= x.odoOut!), recorrio = conOdo && odoN != null ? odoN - x.odoOut! : 0, incl = (x.mpd ?? 0) * x.dias, deMas = Math.max(0, recorrio - incl), deMasC = deMas * (x.mi ?? 0);
     if (conOdo) {
-      out.push({ type: "field", k: E2("MILLAS AL VOLVER (ODÓMETRO)", "MILES AT RETURN (ODOMETER)"), val: odoS, im: "numeric", max: 9, ph: String(x.odoOut), help: malEscrito(E2, odoS, leerEntero) ?? E2(`Salió con ${x.odoOut!.toLocaleString("en-US")}.`, `Left with ${x.odoOut!.toLocaleString("en-US")}.`), onChange: (v) => c.setUi({ rnI: tecleo(v) }) });
+      out.push(cajaCantidad(E2, { k: E2("MILLAS AL VOLVER (ODÓMETRO)", "MILES AT RETURN (ODOMETER)"), val: odoS, decimales: 0, ph: String(x.odoOut), help: E2(`Salió con ${x.odoOut!.toLocaleString("en-US")}.`, `Left with ${x.odoOut!.toLocaleString("en-US")}.`), onChange: (v) => c.setUi({ rnI: v }) }));
       if (odoN != null && odoOk) out.push({ type: "note", tone: deMas ? "warn" : "ok", icon: "car", t: deMas
         ? E2(`Recorrió ${recorrio.toLocaleString("en-US")} mi; incluidas ${incl.toLocaleString("en-US")}. Millas de más: ${deMas.toLocaleString("en-US")} × ${money(x.mi ?? 0)} = ${money(deMasC)}. Descuéntalas del depósito con la foto del odómetro: ${nombre} la ve antes.`, `Drove ${recorrio.toLocaleString("en-US")} mi; ${incl.toLocaleString("en-US")} included. Extra miles: ${deMas.toLocaleString("en-US")} × ${money(x.mi ?? 0)} = ${money(deMasC)}. Deduct them from the deposit with the odometer photo: ${nombre} sees it first.`)
         : E2(`Recorrió ${recorrio.toLocaleString("en-US")} mi de ${incl.toLocaleString("en-US")} incluidas: no hay millas de más.`, `Drove ${recorrio.toLocaleString("en-US")} of ${incl.toLocaleString("en-US")} included miles: no extra miles.`) });

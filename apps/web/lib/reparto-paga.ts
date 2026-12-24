@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
-import { usd } from "./dinero-comun";
+import { usd, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 
 /* Encargo «paga» (decisión BI, 9 dic; migración 0312) · Quién paga el viaje del repartidor independiente en un pedido de un negocio (comida o mercado).
    - La regla es por ciudad y versionada (delivery_payer_rules, solo inserción): «customer» lo paga el cliente (de fábrica: una ciudad sin regla),
@@ -52,7 +52,7 @@ export async function pagaParaEditar(s: Staff, ciudad: string): Promise<VistaPag
 /* Cambiar quién paga en una ciudad: una regla NUEVA (nada se edita), con motivo (de 3 a 200 letras) y su AuditEntry. `vista` = la regla que la pantalla
    tenía a la vista (null = la de fábrica): si alguien la cambió en medio, no se pisa. Aplica a lo que se cotice desde ahora; lo ya cotizado y los pedidos
    ya hechos siguen como estaban (la base lo congela). */
-export async function nuevaReglaPaga(s: Staff, ciudad: string, modo: ModoPaga, topeCents: number, motivo: string, vista: string | null): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function nuevaReglaPaga(s: Staff, ciudad: string, modo: ModoPaga, topeCents: number, motivo: string, vista: string | null, confirmado?: unknown): Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
   if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar quién paga el viaje.", "You don't have permission to change who pays for the trip.");
   if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
@@ -70,6 +70,9 @@ export async function nuevaReglaPaga(s: Staff, ciudad: string, modo: ModoPaga, t
     const antes = (await c.query<{ id: string; modo: ModoPaga; tope: number }>(`select r.id::text, r.mode as modo, r.cap_cents as tope from delivery_payer_rules r where r.city_id = $1 order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
     if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió quién paga mientras lo editabas. Vuelve a abrirlo para ver lo nuevo.", "Someone changed who pays while you were editing it. Open it again to see the new one.");
     if ((antes?.modo ?? "customer") === modo && (antes?.tope ?? 0) === tope) return no("Eso es lo que ya vale: no cambia nada.", "That is what already applies: nothing changes.");
+    // Lo que cubre el negocio, ya guardado, que cambia diez veces o más se confirma (la pantalla manda `confirmado`, aunque sea null).
+    const pide = confirmado === undefined || modo !== "split" || antes?.modo !== "split" ? null : pideConfirmar([{ campo: "tope", nombre: { es: "Cubre el negocio", en: "Business covers" }, antes: antes.tope, ahora: tope }], confirmado);
+    if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     const id = (await c.query<{ id: string }>(`insert into delivery_payer_rules (city_id, mode, cap_cents, created_by, reason) values ($1, $2, $3, $4::uuid, $5) returning id::text`, [ciudad, modo, tope, s.id, m])).rows[0]!.id;
     await auditar(c, { actor: s.id, action: "reparto.paga.nueva", targetKind: "delivery_payer_rule", targetId: id, city: ciudad,
       before: antes ? { regla: antes.id, modo: antes.modo, tope: antes.tope } : { modo: "customer", tope: 0 }, after: { regla: id, modo, tope }, reason: m });

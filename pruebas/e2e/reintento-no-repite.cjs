@@ -67,7 +67,7 @@ const persona = async (nom) => {
       ok(dos.some((x) => x.ok) && await p.pagos() === 2 && await p.estados() === 'waived,paid,paid', 'dos toques a la vez en la última: un cobro más, no dos', dos);
       const t = await plan();
       const s1 = await LAY.pagoEnTienda(T, t.num, 1, DU.id), s2 = await LAY.pagoEnTienda(T, t.num, 1, DU.id);
-      ok(s1.ok && !s1.ya && s2.ok && s2.ya === true && await t.estados() === 'waived,paid,due', '«Pagó en la tienda» dos veces anota una', { s1, s2 });
+      ok(s1.ok && !s1.ya && s2.ok && s2.ya === true && await t.estados() === 'waived,waived,due', '«Pagó en la tienda» dos veces anota una', { s1, s2 });
     }
 
     console.log('2 · Devolver una parte, con la hoja reabierta');

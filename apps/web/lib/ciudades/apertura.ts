@@ -5,7 +5,7 @@ import { normalizarTelefono } from "../cuenta";
 import { db, tx } from "../db";
 import { AVISO_DESDE, AVISO_HASTA, CLAVES, PASOS, ZONAS_HORARIAS, bien, mal, nombreCategoria, type Bi, type Estado, type Res } from "./comun";
 import { pendientesLaunch } from "./launch";
-import { leerPorcentaje, numeroDe, primerMal } from "@/lib/numero-escrito";
+import { leerPorcentaje, numeroDe, primerMal } from "@/lib/dinero-comun";
 
 /* 9i · Abrir y cerrar ciudades (fase9-apertura.md §4 9i; ADM-CIUD del prototipo, asistente de 7 pasos — hueco #6; LAUNCH L41).
    - El asistente: 1 Ciudad y centro · 2 Radio y barrios · 3 Categorías de arranque · 4 Equipo local · 5 Negocios listos · 6 Comprobar (la regla de apertura,

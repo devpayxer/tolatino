@@ -138,7 +138,7 @@ const ID = crypto.randomBytes(3).toString('hex'), ADM = '5705550199', ADM2 = '57
     const A8 = apela(U.cora, 'com_post', post7), Q8 = sql(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('rep', 'com_post', '${post7}', 'hzl', 'alta') returning id`).split('\n')[0];
     await adA.goto(`${B}/admin/colas?caso=${A8.q}`); ok(!!(await contiene(adA, 'LO QUE ESCRIBIÓ')) && !!(await vis(adA.getByRole('button', { name: 'Mantener' }))), 'S-66 · control');
     await adA.goto(`${B}/admin/colas?caso=${Q8}`); await contiene(adA, 'LO QUE ESCRIBIÓ');
-    await clic(adA.getByRole('button', { name: 'Ocultar' })); await clic(adA.getByText('Venta, spam o cadena', { exact: true })); await clic(adA.getByText('Confirmar', { exact: true }));
+    await clic(adA.getByRole('button', { name: 'Ocultar' })); await clic(adA.getByText('Venta, spam o cadena', { exact: true })); await clic(adA.getByText('Sin sanción', { exact: true })); await clic(adA.getByText('Confirmar', { exact: true }));
     ok(await espera(() => sql(`select hidden_staff_id = '${SA}' from com_posts where id = ${post7}`), 't') === 't' && sql(`select status || ':' || (sanctioned_by is null) from appeals where id = ${A8.id}`) === 'open:true', 'S-66 · la apelación sigue abierta');
     await adA.goto(`${B}/admin/colas?caso=${A8.q}`);
     ok(await contiene(adA, 'Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.') && !(await vis(adA.getByRole('button', { name: 'Levantar' }))) && !(await vis(adA.getByRole('button', { name: 'Mantener' }))), 'S-66 · en la pantalla');

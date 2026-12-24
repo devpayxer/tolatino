@@ -55,6 +55,9 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   /* P-2b (0554) · encargo_stuck: un encargo con entrega sigue «En camino» y cobrado 24 h después de su franja (sujeto encargo:<operación>, uno por encargo). Se
      cierra sola cuando el encargo termina (encargos-ciclo › avisarEnCamino). */
   | "encargo_stuck"
+  /* 23 dic (1179) · served_unbilled: una mensualidad que no se cobró aunque su servicio sí se dio (el barrido estuvo parado y lo parado no se cobra): la visita de un
+     plan del Hogar, o Pro encendido. Sujeto plan:<plan>:<día de cobro> o pro:<negocio>:<inicio>, una por período. Decide el equipo; no se cierra sola. */
+  | "served_unbilled"
   /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
      por pedido). La abre y la cierra la alarma «en camino» de A-1. */
   | "entrega_stuck";
@@ -80,6 +83,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   dispute_unlinked: { es: "una disputa sin su cobro en el libro", en: "a dispute without its charge in the ledger" },
   drive_recon: { es: "DoorDash no cuadra con el libro", en: "DoorDash does not match the ledger" },
   encargo_stuck: { es: "un encargo salió y nadie lo cerró", en: "a special order left and nobody closed it" },
+  served_unbilled: { es: "un mes con servicio que no se cobró", en: "a month with service that was not charged" },
   entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */

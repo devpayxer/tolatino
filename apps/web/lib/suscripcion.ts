@@ -264,6 +264,30 @@ async function finDelPeriodo(c: PoolClient, negocio: string, desde: number, cicl
     [negocio, new Date(desde).toISOString()])).rows[0];
   return new Date(finDePeriodo(desde, ciclo === "year" ? "year" : "month", r?.tz || "America/New_York", r?.ancla ?? null)).toISOString();
 }
+/* 23 dic (dinero) · El período que se cobra es el que corre hoy: si el barrido estuvo parado más de un mes, los que ya pasaron enteros no se cobran uno por uno en
+   cada vuelta (lib/planes.ts, la misma regla). Con un cobro en camino no se mueve: se termina con su llave (anotarCobro). Guardián loParadoNoSeCobra. */
+async function periodoQueCorre(k: PoolClient, s: Fila, desde: number): Promise<number> {
+  if (!Number.isFinite(desde)) return desde;
+  for (let i = 0; i < 240; i++) {
+    const fin = Date.parse(await finDelPeriodo(k, s.business_id, desde, s.cycle));
+    if (!(fin > desde) || fin > Date.now()) break;
+    await perdonadoPro(k, s, desde);
+    desde = fin;
+  }
+  return desde;
+}
+/* 23 dic (dinero) · Un período de Pro que se perdona con Pro encendido y el negocio publicado: una alerta por período al equipo de dinero (served_unbilled). El que
+   ya tiene su cobro (hecho, en camino o esperando al banco) no cuenta. */
+async function perdonadoPro(k: PoolClient, s: Fila, desde: number): Promise<void> {
+  const ini = new Date(desde).toISOString(), x = (await k.query<{ n: string; ciudad: string | null }>(
+    `select b.name as n, b.city_id as ciudad from businesses b join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active' and st.plan = 'pro'
+        and not exists (select 1 from subscription_charges z where z.business_id = b.id and z.period_start = $2::timestamptz and z.status in ('pending', 'action', 'done'))`, [s.business_id, ini])).rows[0];
+  if (!x) return;
+  const monto = precio(s.cycle), dia = ini.slice(0, 10);
+  await (await import("./dinero-alertas")).alertar("served_unbilled", `pro:${s.business_id}:${ini}`, { monto, negocio: s.business_id, ciudad: x.ciudad, detalle: {
+    es: `${x.n} siguió con Pro en el período que empezó el ${dia} y ese período (${money(monto)}) no se cobró: los cobros estuvieron parados y lo parado no se cobra solo. Decide si se arregla con el negocio.`,
+    en: `${x.n} kept Pro during the period that started on ${dia} and that period (${money(monto)}) was not charged: charges were stopped, and stopped time is not charged automatically. Decide whether to settle it with the business.` } });
+}
 /* El período cobrado (paso 3): la intención 'done' (una vez: quien llegue segundo, otra pestaña o el barrido, no aplica ni avisa nada), Pro activo
    hasta la fecha y el evento, en UNA transacción; después el aviso y el recibo.
    21 nov (9t2) · Con el estado que se leyó en el `where` (y mirando rowCount): «Volver a Pro» va fuera del candado del plan, y una cortesía, «Anular»
@@ -458,14 +482,14 @@ export async function procesar(negocio?: string) {
     }
     if (s.status === "trial") {
       if (s.trial_choice === "card" && s.card_pm) {
-        const r = await cobrarPeriodo(s, Date.parse(s.trial_ends_at!));
+        const r = await cobrarPeriodo(s, await periodoQueCorre(k, s, Date.parse(s.trial_ends_at!)));
         if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera);
       } else await aFree(s.business_id, s.trial_choice === "no_continue" ? "decidio" : "fin_prueba", s.status);
     } else if (s.status === "canceling") await aFree(s.business_id, "pasar_a_free", s.status);
     // 9t3 · Un cobro en camino (Stripe no contestó) no es un «no» del banco: no cuenta como intento fallido (otro intento sería otra llave: cobraría dos
     // veces); el siguiente paso de procesar o el barrido lo terminan con su llave.
-    else if (s.status === "active") { const r = await cobrarPeriodo(s, Date.parse(s.current_period_end!)); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
-    else if (s.status === "past_due") { const r = await cobrarPeriodo(s, Date.parse(s.current_period_end ?? s.trial_ends_at!)); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
+    else if (s.status === "active") { const r = await cobrarPeriodo(s, await periodoQueCorre(k, s, Date.parse(s.current_period_end!))); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
+    else if (s.status === "past_due") { const r = await cobrarPeriodo(s, await periodoQueCorre(k, s, Date.parse(s.current_period_end ?? s.trial_ends_at!))); if (!r.ok && !r.enCamino) await fallo(s, "verificar" in r, r.fuera); }
     else if (s.status === "courtesy") await aFree(s.business_id, "fin_cortesia", s.status);
   }));
   B.fin();
