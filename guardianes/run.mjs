@@ -8173,6 +8173,7 @@ const guardianes = {
       "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
       "apps/web/app/envio/[token]/foto/route.ts": "foto",   // 9w-12l1 · la foto al recoger en el link (prueba: mdo9w12l1 §4)
       "apps/web/app/api/medios/legal/[id]/route.ts": "foto",   // S-47 · lo conservado aparte, solo un Admin (prueba: retenido-se-conserva §2)
+      "apps/web/app/api/medios/fuera/[clave]/route.ts": "foto",   // Seguridad · S-84 · una foto que no está en su dirección pública (prueba: archivo-oculto §7)
       "apps/web/app/api/alcohol/ramp/[id]/route.ts": "foto",   // 9al-13 · la constancia RAMP, solo el equipo con su enlace firmado (prueba: alc9al13servidor)
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
@@ -10644,7 +10645,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|retencion-legal|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|archivo-publico|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|retencion-legal|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -21828,6 +21829,7 @@ const guardianes = {
       "apps/web/lib/almacen-huerfanas.ts": "decidir: una fila viva que apunta al archivo (también una copia) gana a todo",
       "apps/web/lib/fotos-revision.ts": "oculta a la vez TODAS las filas que comparten el archivo (la de su nombre y sus copias, bajo candado): la copia se oculta con ella; y quitarDeLoPublico saca lo público solo si todas siguen ocultas",
       "apps/web/lib/fotos-variantes.ts": "solo las variantes que guardó en ese mismo pedido, cuando la maestra ya no está",
+      "apps/web/lib/archivo-publico.ts": "conciliar (Seguridad · S-84): con TODAS las filas de esa dirección tomadas, archivo_en_uso mira también las copias; sale solo si nada visible la usa, y con su copia privada comprobada",
       "apps/web/lib/fotos-privadas.ts": "fotos privadas: nunca tienen copias por url (las copias son de la galería y de los eventos, públicas)",
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
@@ -21947,7 +21949,9 @@ const guardianes = {
       iV2 = pv.indexOf('const b2 = await bloqueo(c, uuid, filas, createHash("sha256").update(datos).digest("hex"));\n  if (b2) return porBloqueo(b2);'),
       iGv = pv.indexOf("await guardarObjeto(`n/${uuid}.jpg`, datos, \"image/jpeg\");");
     if (iCv < 0 || iOc < iCv || iV1 < iOc || iLi < iV1 || iK < iLi || iV2 < iK || iGv < iV2 || !/await guardarVariantes\(uuid, datos, null, \[\]\)/.test(pv)
-      || !/\nasync function prepararVuelta\(c: Q, f: \{ id: string; url: string \}\): Promise<Vuelta> \{/.test(c) || (c.match(/\bprepararVuelta\(c, /g) ?? []).length !== 1)
+      || !/\nasync function prepararVuelta\(c: Q, f: \{ id: string; url: string \}\): Promise<Vuelta> \{/.test(c) || (c.match(/\bprepararVuelta\(c, /g) ?? []).length !== 2
+      // Seguridad · S-84 · La segunda llamada es volverEnUso, tal cual, y solo la usa conciliar (guardián loOcultoNoQuedaAbierto).
+      || !c.includes("export async function volverEnUso(c: Q, f: { id: string; url: string }): Promise<Vuelta> { const v = await prepararVuelta(c, f); return v; }"))
       falla(G, C, 0, "prepararVuelta (solo desde devolverQuitada, con la fila ya tomada): con el candado de la copia, «oculta» si otra fila está oculta o rechazada; «rechazada» o «en_revision» si lo decidido de la foto o de su contenido (también el de la copia) la bloquea (bloqueo, porBloqueo); si no está la maestra, vuelve de la copia (con sus variantes) o «sin_maestra»");
     const dq = cuerpoFn(c, "devolverQuitada"), iSel = dq.indexOf("`select id::text, url from media where id = $1::uuid and status = 'removed' and removed_reason = 'admin' and purged_at is null"),
       iNeg = dq.indexOf("and ($2::text is null or (owner_kind = 'business' and owner_id = $2::text)) for update`"), iNo = dq.indexOf('if (!f) return "no_esta";'),
@@ -22017,11 +22021,13 @@ const guardianes = {
       "apps/web/app/admin/acciones-confianza.ts": "Colas › la foto de la Comunidad o de Mensajes que espera moderación (review sin rev_llave)",
       "apps/web/lib/moderacion.ts": "la moderación de imágenes de la Comunidad (review sin rev_llave)",
     }, SIN_REV = new Set(["apps/web/app/admin/acciones-confianza.ts", "apps/web/lib/moderacion.ts"]);
+    const AP = "apps/web/lib/archivo-publico.ts";
     const COPIA_EN = {
       [F]: "escribe la copia (guardarNoPublicada con un uuid nuevo antes de su fila; la capa 3 bajo candadoCopia) y la lee al publicar (aVisible); nunca la borra",
       [C]: "sacarCopiaRevision (bajo su candado, mirando la base) y prepararVuelta (la lee bajo su candado para reponer la maestra)",
       [P]: "fotosFuera: la de las filas ya purgadas (su purga), después de archivoEnUso",
       [A]: "el barrido de huérfanas: la saca solo por sacarCopiaRevision (la rama de privado/rev/, antes de su borrado de siempre)",
+      [AP]: "conciliar (Seguridad · S-84): escribe la copia de una foto que nada visible usa, bajo candadoCopia y antes de sacarla de su dirección; nunca la borra (guardián loOcultoNoQuedaAbierto)",
     };
     // Lo que una actualización de media pone en status, entero: desde «status =» (o «"status" =») hasta la coma de su nivel (fuera de paréntesis, de un
     // case … end y de un texto entre comillas). null si no pone status.
@@ -22048,7 +22054,7 @@ const guardianes = {
       if (/\brev_llave\b|\bllaveRevision\b|privado\/rev\//.test(t) && /\b(?:borrarObjeto|guardarObjeto)\(/.test(t) && !(x in COPIA_EN))
         falla(G, x, 0, "nombra la copia de revisión (rev_llave, llaveRevision o privado/rev/) y borra o escribe en el almacén: no está en COPIA_EN (copiaRevisionBajoCandado). Sacarla es de sacarCopiaRevision (bajo su candado); escribirla, de la revisión");
       if (x !== C && x !== P && BORRA_COPIA.test(t)) falla(G, x, ln(BORRA_COPIA), "borra una copia de revisión (privado/rev/) fuera de sacarCopiaRevision (bajo su candado): la capa 3 la puede estar escribiendo para volver a ocultar la foto");
-      if (x !== F && ESCRIBE_COPIA.test(t)) falla(G, x, ln(ESCRIBE_COPIA), "escribe una copia de revisión (privado/rev/) fuera de la revisión (guardarNoPublicada y la capa 3, bajo el candado de la copia)");
+      if (x !== F && x !== AP && ESCRIBE_COPIA.test(t)) falla(G, x, ln(ESCRIBE_COPIA), "escribe una copia de revisión (privado/rev/) fuera de la revisión (guardarNoPublicada y la capa 3, bajo el candado de la copia)");
       if (x !== C && /foto-rev:/.test(t)) falla(G, x, 0, "solo lib/fotos-revision-copia.ts nombra el candado de la copia (candadoCopia, sacarCopiaRevision)");
       if (x !== C && x !== A && /\bsinFilaViva\b/.test(t)) falla(G, x, 0, "`sinFilaViva` es solo del barrido de huérfanas (una foto purgada): fuera de él, sacarCopiaRevision mira que la foto esté publicada");
       if (x !== P && /\bfotosFuera\(/.test(t)) falla(G, x, ln(/\bfotosFuera\(/), "fotosFuera (borra la maestra, sus variantes y su copia de revisión) solo desde la purga (sacarAnotadas, después de archivoEnUso)");

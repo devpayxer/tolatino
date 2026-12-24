@@ -59,7 +59,7 @@ export async function autores(ids: string[]) {
   if (faltan.length) {
     // AO · La marca de un anfitrión sale de la base con el autor (com_hosts.gender), nunca de su nombre.
     const r = await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; ciudad: string | null; anf: Anf }>(
-      `select u.id::text, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
+      `select u.id::text, u.first_name, u.last_name, case when u.status in ('banned', 'deleted_pending', 'deleted', 'merged') then null else u.photo_url end as photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
          from users u left join community_profiles cp on cp.user_id = u.id left join com_hosts h on h.user_id = u.id and u.kind = 'host' where u.id = any($1::uuid[])`, [faltan]);
     for (const x of r.rows) { const n = corto(x.first_name, x.last_name); cache.set(x.id, { at: ahora, a: { id: x.id, nombre: n, ini: ini(n), foto: x.photo_url, rango: x.anf ? 1 : x.rango, oficial: false, anfitrion: x.anf ?? null, ciudad: x.ciudad } }); }
   }

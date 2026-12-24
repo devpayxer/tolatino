@@ -207,3 +207,7 @@ async function prepararVuelta(c: Q, f: { id: string; url: string }): Promise<Vue
   await c.query(`update media set var_widths = null, var_bytes = null, var_at = null where id = $1::uuid`, [f.id]);
   return "repuesta";
 }
+
+/* Seguridad · S-84 · Una foto visible que algo vuelve a usar y no está en su dirección (lib/archivo-publico.ts › conciliar, con sus filas ya tomadas): los
+   mismos bloqueos que una restauración. Lo rechazado, lo retenido y lo oculto por la revisión no vuelve. */
+export async function volverEnUso(c: Q, f: { id: string; url: string }): Promise<Vuelta> { const v = await prepararVuelta(c, f); return v; }

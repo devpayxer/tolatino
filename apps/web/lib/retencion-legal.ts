@@ -69,6 +69,8 @@ export async function conservar(c: PoolClient, mediaId: string, o: { datos?: Buf
       for (const k of llaves) {
         try { datos = await leerObjeto(k); break; } catch (e) { if (!/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) throw e; }
       }
+      // Seguridad · S-84 · Una foto que ya no está en su dirección pública: la de su copia privada.
+      if (!datos && m) datos = await (await import("./archivo-publico")).leerMovida(m.url);
       falta = !datos;
     }
     if (datos) await guardarCopiaAparte(r.id, cifrarAparte(datos, r.id));

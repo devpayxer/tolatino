@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarPorElCaso, type ApelacionCerrada } from "./apelaciones";
+import { leerMovida } from "./archivo-publico";
 import { avisar } from "./avisos";
 import { anotarVeredicto, copiaDeRetenida, decidirFotoPorPersona, despuesDePersona, huella, quitarRetenida } from "./fotos-revision";
 import { llaveDeUrl } from "./fotos-privadas";
@@ -38,7 +39,7 @@ export async function retenerFoto(c: PoolClient, staffId: string, mediaId: strin
     const b = r ? await bytesDe([copiaAparte(retencion!)]) : null;
     return b ? abrirCopia(b, retencion!, r!.sha) : null;
   };
-  const datos = (await bytesDe([m.rev, llaveDeUrl(m.url)])) ?? (await aparte());
+  const datos = (await bytesDe([m.rev, llaveDeUrl(m.url)])) ?? (await leerMovida(m.url)) ?? (await aparte());
   if (!datos && !retencion) throw new Error("almacenamiento 404: la foto no está");
   const sha = m.sha ?? (datos ? huella(datos) : null);
   if (!m.sha) await candadoRetencion(c, mediaId);

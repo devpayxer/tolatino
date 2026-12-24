@@ -88,6 +88,16 @@ for ent in pruebas produccion; do
 
   s=$(pedir "/medios/n/$OTRA.w640.webp" "$WEBP")
   [ "$s" = 404 ] && ok "$ent: una foto que no existe → 404 (no hay maestra que dar)" || no "$ent: una foto que no existe → $s"
+  # Seguridad · S-84 · Sin sesión, el 404 es de nginx y no se guarda; con la cookie de sesión y la dirección de una foto, la pregunta llega a la app.
+  s=$(pedir "/medios/n/$OTRA.jpg" "$WEBP")
+  [ "$s" = 404 ] && [ "$(cab cache-control)" = "private, no-store" ] && ! grep -q APP-FUERA "$T/b" && ok "$ent: sin sesión, 404 sin guardar" || no "$ent: sin sesión → $s [$(cab cache-control | tr '\n' '|')]"
+  conses() { curl -s -m 10 -o "$T/b" -D "$T/h" -H "Accept: ${3:-$WEBP}" -H "Cookie: $2" "http://127.0.0.1:$PN$1" -w '%{http_code}'; }
+  bien=1; for r in "$OTRA.jpg" "$OTRA.w640.webp"; do for acc in "$WEBP" "$SIN"; do
+    s=$(conses "/medios/n/$r" "tl_lang=es; tl_s=abc" "$acc"); [ "$s" = 200 ] && grep -q "APP-FUERA /api/medios/fuera/$OTRA" "$T/b" && [ "$(cab cache-control)" = "private, no-store" ] && [ "$(cuantas cache-control)" = 1 ] || { bien=0; no "$ent: con sesión /medios/n/$r → $s"; }
+  done; done; [ "$bien" = 1 ] && ok "$ent: con sesión, la app decide (la maestra y la variante)"
+  bien=1; for r in "/medios/n/$OTRA.jpg|xtl_s=abc" "/medios/n/$OTRA.jpg|tl_s=" "/medios/n/otra.jpg|tl_s=abc" "/medios/v/$OTRA.mp4|tl_s=abc"; do
+    s=$(conses "${r%|*}" "${r#*|}"); [ "$s" = 404 ] && ! grep -q APP-FUERA "$T/b" || { bien=0; no "$ent: ${r} → $s"; }
+  done; [ "$bien" = 1 ] && ok "$ent: otra cookie u otra dirección no llegan a la app"
   s=$(pedir "/medios/privado/m/$ID.jpg" "$WEBP")
   [ "$s" = 404 ] && ok "$ent: lo privado nunca sale por aquí (404)" || no "$ent: lo privado → $s"
   # F3 · Una foto de destino privado (cita, solicitud, viaje, balanza, daño, estimado…): ni la maestra ni su variante, ni con la dirección disfrazada.

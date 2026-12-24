@@ -465,6 +465,7 @@ export async function revisarReportes(mediaId: string): Promise<"oculta" | "nada
   // siguen visibles, y todas dejan de verse con ella, la cuenta de fotos del negocio y el veredicto. Quien saque la copia después (sacarCopiaRevision)
   // la ve nombrada por sus filas. 3) Después, el archivo y sus variantes salen de n/ (quitarDeLoPublico, bajo el candado de sus filas).
   // 30 nov · Antes la copia se escribía sin candado: un borrado tardío de esa misma llave (despuesDePublicar) se la llevaba (revcopia9b A y B).
+  if (!(await tamanoObjeto(`n/${uuid}.jpg`))) return "nada"; // Seguridad · S-84 · ya no está en su dirección pública: nadie la ve
   const datos = await leerObjeto(`n/${uuid}.jpg`);
   const hecho = await tx(async (c) => {
     await candadoCopia(c, uuid);
