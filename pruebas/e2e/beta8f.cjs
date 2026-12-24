@@ -11,6 +11,7 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 const { botonDeFila } = require('../lib/fila.cjs'); // 9w-12e · la fila de UNA persona (role=listitem), nunca la lista entera
 const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Configuración llegó al servidor (mira que la escucha viva), en vez de dormir 16 s
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs'); const crypto = require('crypto'); const path = require('path');
+const { Client } = require(path.join(__dirname, '..', '..', 'apps/web/node_modules/pg'));
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, REPO = ENT.RAIZ, TOKEN_BARRIDO = ENT.TOK;
 const SIM = require(REPO + '/scripts/tiendas-sim/sim.cjs');
 const APPS = JSON.parse(fs.readFileSync(REPO + '/apps/mobile/apps.json', 'utf8')).apps;
@@ -100,6 +101,7 @@ const PUENTE = (o) => `if (window === window.top) {
     ok(await espera(() => sql(`select count(*) from app_error_events e join app_error_groups g on g.id = e.group_id where g.title = 'Error: Prueba 8f: falló el render del [tel]' and e.route_family = '/soporte' and e.at > '${T0}'`) === '1'), 'el colector lo mandó: título tapado y normalizado, ruta /soporte (sin ?caso=)');
     ok(sql(`select app || '/' || platform || '/' || kind from app_error_groups where title = 'Error: Prueba 8f: falló el render del [tel]'`) === 'web/web/js', 'grupo web · web · js');
 
+    sql(`update rate_counters set n = 0 where scope = 'errores_mapas'`); // repetida: el bloque 17 gastó a propósito el tope de este minuto
     console.log('3 · Simbolizado EN EL SERVIDOR con los mapas privados; los .map NO se sirven');
     const MAPAS = REPO + '/apps/web/.next/standalone/apps/web/.next/mapas/static/chunks';
     const chunk = fs.readdirSync(MAPAS).filter((f) => /^\d+-[0-9a-f]+\.js\.map$/.test(f)).map((f) => ({ f, s: fs.statSync(MAPAS + '/' + f).size })).sort((a, b) => b.s - a.s)[0].f.replace(/\.map$/, '');
@@ -134,14 +136,30 @@ const PUENTE = (o) => `if (window === window.top) {
       ok(fu === 204 && fv.startsWith('false¦') && fv.includes(`/_next/static/chunks/${FUERA}:1:${s1.col + 1}`), 'un archivo fuera de la lista del build queda crudo (con su ruta, línea y columna)');
       ok(usos() === u0, `y no gastó el tope de mapas nuevos (no se intentó abrir: ${u0} → ${usos()})`);
     } finally { fs.rmSync(`${MAPAS}/${FUERA}.map`, { force: true }); }
-    // La respuesta sale ANTES de guardar: el error se guarda (at = inicio de su transacción) después de que el teléfono ya tiene el 204, aun abriendo
-    // los tres mapas más grandes del build (~100 ms de decodificar).
-    const grandes = fs.readdirSync(MAPAS).filter((f) => f.endsWith('.js.map') && f !== `${chunk}.map`).map((f) => ({ f, s: fs.statSync(`${MAPAS}/${f}`).size })).sort((a, b) => b.s - a.s).slice(0, 3)
+    // La respuesta sale ANTES de simbolizar. 24 dic · Sin comparar relojes (fallaba por 1 ms): se DETIENE la simbolización, con la fila del tope de mapas tomada en otra
+    // conexión (abrir un mapa nuevo suma ahí primero), y con ella detenida el 204 llega y no hay nada guardado. Al soltarla, queda guardado y simbolizado.
+    // Trece: el servidor guarda abiertos los doce últimos, así que siempre queda alguno por abrir, también repetida en la misma base.
+    const grandes = fs.readdirSync(MAPAS).filter((f) => f.endsWith('.js.map') && f !== `${chunk}.map`).map((f) => ({ f, s: fs.statSync(`${MAPAS}/${f}`).size })).sort((a, b) => b.s - a.s).slice(0, 13)
       .map(({ f }) => ({ js: f.replace(/\.map$/, ''), col: colCon(JSON.parse(fs.readFileSync(`${MAPAS}/${f}`, 'utf8'))) })).filter((x) => x.col > 0);
-    const rr = await w.evaluate(async (st) => { const r = await fetch('/api/errores', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f no espera', stack: st, ruta: '/' }) }); return { st: r.status, t: Date.now() }; },
-      'TypeError: x\n' + grandes.map((g, k) => `    at f${k} (/_next/static/chunks/${g.js}:1:${g.col})`).join('\n'));
-    let at = ''; ok(await espera(() => !!(at = sql(`select (extract(epoch from at) * 1000)::bigint || '¦' || symbolicated from app_error_events where message = 'Prueba 8f no espera' order by id desc limit 1`))), 'el de los mapas grandes quedó guardado');
-    ok(rr.st === 204 && grandes.length >= 2 && at.endsWith('¦true') && Number(at.split('¦')[0]) > rr.t, `la respuesta no espera a simbolizar: 204 a las ${rr.t}, guardado (simbolizado) a las ${at.split('¦')[0]}`);
+    const otro = { js: fs.readdirSync(MAPAS).filter((f) => f.endsWith('.js.map')).sort()[0].replace(/\.map$/, ''), col: 1 };
+    const freno = new Client({ connectionString: ENT.DBURL }); await freno.connect();
+    let rr = null, sinSoltar = null, esperando = false;
+    try {
+      // La llave de ese tope lleva el secreto del servidor: se lee de la base. En una repetida puede no estar (el mapa ya estaba abierto): se abre uno cualquiera y aparece.
+      const leerLlave = () => sql(`select key_hash from rate_counters where scope = 'errores_mapas' order by window_start desc limit 1`);
+      if (!leerLlave()) { await errorDirecto(w, { tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f llave', stack: `TypeError: x\n    at f (/_next/static/chunks/${otro.js}:1:${otro.col})`, ruta: '/' }); ok(await espera(() => !!leerLlave()), 'el tope de mapas ya tiene su cuenta'); }
+      const llave = leerLlave();
+      await freno.query('begin');
+      const tomadas = (await freno.query(`insert into rate_counters (scope, key_hash, window_start, n) select 'errores_mapas', $1, to_timestamp(floor(extract(epoch from now()) / 60) * 60) + k * interval '1 minute', 0 from generate_series(0, 1) k
+        on conflict (scope, key_hash, window_start) do update set n = rate_counters.n`, [llave])).rowCount;
+      ok(llave && tomadas === 2, 'la simbolización queda detenida (el tope de mapas, tomado en este minuto y el siguiente)');
+      rr = await w.evaluate(async (st) => { const r = await fetch('/api/errores', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ tipo: 'js', nombre: 'TypeError', mensaje: 'Prueba 8f no espera', stack: st, ruta: '/' }), signal: AbortSignal.timeout(10000) }).catch(() => null); return r?.status ?? 'no contestó'; },
+        'TypeError: x\n' + grandes.map((g, k) => `    at f${k} (/_next/static/chunks/${g.js}:1:${g.col})`).join('\n'));
+      esperando = await espera(() => sql(`select count(*) from pg_stat_activity where wait_event_type = 'Lock' and ${freno.processID} = any (pg_blocking_pids(pid))`) !== '0');
+      sinSoltar = sql(`select count(*) from app_error_events where message = 'Prueba 8f no espera'`);
+    } finally { await freno.query('rollback').catch(() => undefined); await freno.end().catch(() => undefined); }
+    ok(grandes.length === 13 && rr === 204 && esperando && sinSoltar === '0', `la respuesta no espera a simbolizar: ${rr} con la simbolización detenida (${esperando ? 'esperando' : 'no se detuvo'}) y ${sinSoltar} guardados`);
+    let at = ''; ok(await espera(() => !!(at = sql(`select symbolicated from app_error_events where message = 'Prueba 8f no espera' order by id desc limit 1`))) && at === 't', `al soltarla, el de los mapas grandes queda guardado y simbolizado (${at})`);
 
     console.log('4 · 1 000 errores iguales (con otros números) → UN grupo; los topes por minuto se respetan');
     sql(`insert into platform_config (key, value, note) values ('errores_por_minuto', '5000', 'prueba 8f') on conflict (key) do update set value = excluded.value`);
@@ -256,8 +274,9 @@ const PUENTE = (o) => `if (window === window.top) {
     await wm2.screenshot({ path: OUT + 'b8f-reportar-web-1360.png', fullPage: true });
 
     console.log('9 · Reportar en la app agitando (build de prueba): la captura de ESA pantalla');
-    await ap.goto(B + '/cuenta/boletos'); await espera(() => ap.evaluate(() => window.__agitar === true));
-    ok(await ap.evaluate(() => window.__agitar === true), 'en el sandbox la app enciende «agitar» (beta_agitar = 1)');
+    await ap.goto(B + '/cuenta/boletos'); // 24 dic · La app enciende «agitar» y DESPUÉS registra la escucha (lib/nativo/reporte.ts): agitar entre las dos cosas se perdía (el TimeoutError de la corrida).
+    const lista = () => ap.evaluate(() => window.__agitar === true && (window.__cbs['TLReporte:agitado'] || []).length > 0);
+    ok(await espera(lista), 'en el sandbox la app enciende «agitar» (beta_agitar = 1)');
     await ap.evaluate((c) => window.__agitarAhora(c), CAPTURA);
     await ap.waitForURL(/\/soporte\/reportar\?captura=agitar/); await ap.getByText('ESTA PANTALLA').waitFor();
     await ap.getByLabel('CUÉNTANOS QUÉ PASÓ').fill('Agité el teléfono porque Mis boletos no carga el QR.');
