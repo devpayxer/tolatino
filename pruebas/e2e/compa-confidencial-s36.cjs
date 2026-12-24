@@ -61,7 +61,9 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       await q(`update compa_pauses set lifted_at = now() where lifted_at is null`);
     });
     const CONF = ['salud', 'proconf', 'promixto', 'prosin', 'igdel', 'igno'], LIBRE = ['prono', 'normal'];
-    const M = app('apps/web/lib/mensajes.ts'), K = app('apps/web/lib/compa/conversacion.ts'), R = app('apps/web/lib/compa/respuesta-auto.ts');
+    // El caso de cada uno (frenoMensajes); «profesionales» no contesta solo, pero sí propone un borrador.
+    const CASO = { salud: 'salud', proconf: 'abogados', prosin: 'abogados', promixto: 'reservado', igdel: 'reservado', igno: 'reservado', prono: 'profesionales', normal: null };
+    const M = app('apps/web/lib/mensajes.ts'), K = app('apps/web/lib/compa/conversacion.ts'), R = app('apps/web/lib/compa/respuesta-auto.ts'), I = app('apps/web/lib/compa/interruptores.ts');
     const hiloDe = async (b) => (await v1(`select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [cliente, b]))?.id ?? null;
     const aviso = (u, b, desde) => v1(`select n.tpl, n.title, n.body, n.href, t.push, t.push_private as priv, t.sms_mode, t.pref, t.biz_pref, t.app from notifications n join notif_templates t on t.key = n.tpl
       where n.user_id = $1::uuid and n.id > $2::bigint and n.href like '%' || $3 || '%' order by n.id desc limit 1`, [u, desde, b]);
@@ -102,39 +104,45 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
 
     console.log('2 · El Compa en Mensajes');
     for (const k of [...CONF, ...LIBRE]) {
-      const b = N[k].id, conf = CONF.includes(k), t0 = await tope();
-      ok((await R.compaCuando(b, null, cliente)) === (conf ? null : 'ahora'), `${k}: ${conf ? 'no contesta' : 'contesta como siempre'}`);
+      const b = N[k].id, conf = CONF.includes(k), caso = CASO[k], solo = caso === null, dice = (m) => m.es === I.TXT_FRENO[caso].es && m.en === I.TXT_FRENO[caso].en, t0 = await tope();
+      ok((await I.frenoMensajes(b)) === caso && (await I.frenoMensajes(b, true)) === (conf ? caso : null), `${k}: el freno dice «${caso}»${conf ? ', también para el borrador' : ''}`);
+      ok((await R.compaCuando(b, null, cliente)) === (solo ? 'ahora' : null), `${k}: ${!solo ? 'no contesta' : 'contesta como siempre'}`);
       await q(`update compa_business_settings set "when" = 'no_reply_10m' where business_id = $1`, [b]);
-      ok((await R.compaCuando(b, null, cliente)) === (conf ? null : 'espera'), `${k}: ${conf ? 'tampoco espera' : 'espera como siempre'}`);
+      ok((await R.compaCuando(b, null, cliente)) === (solo ? 'espera' : null), `${k}: ${!solo ? 'tampoco espera' : 'espera como siempre'}`);
       await q(`update compa_business_settings set "when" = 'always' where business_id = $1`, [b]);
       const e = await M.enviarCliente(cliente, b, TXT);
-      ok(e.ok === true && !!e.compa === !conf, `${k}: el mensaje llega${conf ? ' y El Compa no lo toma' : ' y lo toma El Compa'}`, e);
+      ok(e.ok === true && !!e.compa === solo, `${k}: el mensaje llega${!solo ? ' y El Compa no lo toma' : ' y lo toma El Compa'}`, e);
       N[k].avN = await aviso(dueno, b, t0);
       const h = N[k].hilo = await hiloDe(b), fija = () => cuantos(`chat_messages where thread_id = $1::bigint and sender = 'auto' and not compa`, [h]);
-      if (conf) ok((await fija()) === 1, `${k}: sale la respuesta fija de fuera de horario`, await fija());
+      if (!solo) ok((await fija()) === 1, `${k}: sale la respuesta fija de fuera de horario`, await fija());
       // El hilo que ya estaba en cola cuando el negocio pasó a ser confidencial: cae en lo de antes.
       await sembrar(() => q(`delete from chat_messages where thread_id = $1::bigint and sender = 'auto'`, [h]));
       await q(`update chat_threads set compa_pending_until = now() - interval '1 second', compa_wait_until = null where id = $1::bigint`, [h]);
       const c0 = await cuantos('compa_conversations where business_id = $1', [b]), tu = await K.turnoAuto(h), c1 = await cuantos('compa_conversations where business_id = $1', [b]);
       const cm = await cuantos('chat_messages where thread_id = $1::bigint and compa', [h]), espera = (await v1(`select compa_pending_until as x from chat_threads where id = $1::bigint`, [h])).x;
-      if (conf) ok(/^como_antes/.test(tu.que) && c1 === c0 && cm === 0 && (await fija()) === 1 && !espera, `${k}: el hilo en cola cae en lo de antes, sin que El Compa guarde ni conteste nada`, { tu, c0, c1, cm });
+      if (!solo) ok(/^como_antes/.test(tu.que) && c1 === c0 && cm === 0 && (await fija()) === 1 && !espera, `${k}: el hilo en cola cae en lo de antes, sin que El Compa guarde ni conteste nada`, { tu, c0, c1, cm });
       else ok(cm === 1 && c1 === c0 + 1, `${k}: el hilo en cola lo contesta El Compa`, { tu, cm });
       const d0 = await cuantos(DEL_NEG, [b]), bo = await K.borradorNegocio({ userId: dueno }, { negocio: b, hilo: h, lang: 'es' }), d1 = await cuantos(DEL_NEG, [b]);
-      ok(conf ? !bo.ok && /confidencial/.test(bo.msg.es) && d1 === d0 : bo.ok, `${k}: «Sugerir respuesta» ${conf ? 'dice que no y no guarda nada' : 'escribe un borrador'}`, bo);
+      ok(conf ? !bo.ok && dice(bo.msg) && d1 === d0 : bo.ok, `${k}: «Sugerir respuesta» ${conf ? 'dice que no y no guarda nada' : 'escribe un borrador'}`, bo);
       ok((await R.sugerirDisponible(b)) === !conf, `${k}: el botón ${conf ? 'no ' : ''}sale`);
       for (const canal of ['whatsapp', 'sms']) {
         const a = await K.respuestaAutoCanal({ negocio: { id: b, nombre: N[k].name, ciudad: 'hzl' }, canal, contacto: { hash: require("crypto").createHash("sha256").update(`${RUN}-${k}-${canal}`).digest("hex"), enc: 'eA==' }, texto: TXT, lang: 'es', numero: '+15705550100' });
         const g = await cuantos('compa_conversations where business_id = $1 and channel = $2', [b, canal]);
-        ok(conf ? a === null && g === 0 : !!a && g === 1, `${k}: por ${canal} ${conf ? 'nada, y nada queda guardado' : 'contesta'}`, a);
+        ok(!solo ? a === null && g === 0 : !!a && g === 1, `${k}: por ${canal} ${!solo ? 'nada, y nada queda guardado' : 'contesta'}`, a);
       }
       const pr = await K.probarAuto({ userId: dueno }, { negocio: b, texto: '¿A qué hora abren?', lang: 'es' });
-      ok(pr.ok === !conf && (!conf || /confidencial/.test(pr.msg.es)), `${k}: «Pruébalo como cliente» ${conf ? 'dice que no' : 'contesta'}`, pr);
+      ok(pr.ok === solo && (solo || dice(pr.msg)), `${k}: «Pruébalo como cliente» ${!solo ? 'dice que no' : 'contesta'}`, pr);
       const gu = await R.guardarAuto(dueno, b, { enabled: true });
-      ok(gu.ok === !conf && (!conf || /confidencial/.test(gu.msg.es)), `${k}: encenderlo ${conf ? 'no se puede, y dice por qué' : 'se puede'}`, gu);
+      ok(gu.ok === solo && (solo || dice(gu.msg)), `${k}: encenderlo ${!solo ? 'no se puede, y dice por qué' : 'se puede'}`, gu);
       const aj = await R.ajustesAuto(b, ['all']), es = await R.estadoAutoMensajes(b), ad = (await R.autoNegocios(b))[0];
-      ok(aj.on === !conf && !!aj.reservado === conf && es.on === !conf && !!es.reservado === conf, `${k}: el panel ${conf ? 'lo ve apagado y sabe por qué' : 'lo ve encendido'}`, { on: aj.on, r: aj.reservado, es });
-      ok(ad.enabled === !conf, `${k}: el Super Admin lo ve ${conf ? 'apagado' : 'encendido'}`, ad);
+      ok(aj.on === solo && aj.caso === caso && es.on === solo && es.caso === caso, `${k}: el panel ${!solo ? 'lo ve apagado y sabe por qué' : 'lo ve encendido'}`, { on: aj.on, caso: aj.caso, es });
+      ok(ad.enabled === solo && ad.caso === caso, `${k}: el Super Admin lo ve ${!solo ? 'apagado' : 'encendido'}`, ad);
     }
+
+    ok(/confidencial/.test(I.TXT_FRENO.reservado.es) && /confidential/.test(I.TXT_FRENO.reservado.en), 'el texto de «reservado» dice que es confidencial');
+    const sinBase = cargarApp('apps/web/lib/compa/interruptores.ts', { 'apps/web/lib/db.ts': { ...D, db: () => ({ query: async () => { throw new Error('la base no contesta'); } }) }, '../../../../scripts/ayuda/forma.mjs': FORMA });
+    for (const [que, X, id] of [['un negocio que no aparece', I, `no-existe-${RUN}`], ['si la base falla', sinBase, N.normal.id]])
+      ok((await X.frenoMensajes(id)) === 'reservado' && (await X.frenoMensajes(id, true)) === 'reservado' && (await X.disponible({ uso: 'auto_reply', canal: 'app', ciudad: 'hzl', negocio: id })).ok === false, `${que}: El Compa no entra, ni para un borrador`);
 
     console.log('2b · La respuesta fija de una iglesia lleva su horario de misas o cultos');
     const fijaDe = async (k, lang) => { await q(`delete from chat_messages where thread_id = $1::bigint and sender = 'auto'`, [N[k].hilo]); await M.ponerRespuestaFija(C, N[k].hilo, N[k].name, lang); return (await v1(`select body from chat_messages where thread_id = $1::bigint and sender = 'auto' order by id desc limit 1`, [N[k].hilo])).body; };

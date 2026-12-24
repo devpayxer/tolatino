@@ -3,6 +3,8 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { iniciales } from "@/lib/iniciales";
+import { verAviso } from "@/lib/ver-aviso";
 import { conRed, esFallo } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
@@ -128,7 +130,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const hayLibres = !!H?.grupos.some((g) => g.sl.some((x) => x.free));
   const onSlot = (t: string) => { const x = H?.grupos.flatMap((g) => g.sl).find((z) => z.l === t && z.free); if (x) { setH(x.m); setAsig(x.who ?? null); setError(null); } };
   const hacen = cp.gente.filter((p) => s.hacen.some((z) => z.id === p.id));
-  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const asigN = con === "any" && asig ? cp.gente.find((p) => p.id === asig)?.corto ?? null : null;
   const stfN = !silla && con !== "any" ? cp.gente.find((p) => p.id === con)?.corto ?? null : null;
   const agenda = silla && quien ? E2(`Estas horas son de la agenda de ${quien.corto}. El local puede estar abierto y su ${w.silla.toLowerCase()} ocupada.`, `These times come from ${quien.corto}'s own schedule. The shop can be open while the ${w.silla.toLowerCase()} is busy.`)
@@ -216,7 +218,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     setOcupado(true); setError(null);
     const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await pedirCita(cp.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
+      svc: s.id, vistoGratis: esGratis(s), visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (!(await llave.contesto(r, r.ok ? `/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}` : null))) { setOcupado(false); return; }
@@ -322,7 +324,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2(`Este servicio es solo para mayores de ${edadMin}. El negocio puede pedir identificación.`, `This service is only for people ${edadMin} or older. The business may ask for ID.`)}</div></div>
         </button>
       )}
-      {pide && pide.preguntas.length > 0 && <div className="flex flex-col gap-3 border-t border-ink/[.07] pt-3.5"><PreguntasServicio es={es} pide={{ ...pide, ask: { ...pide.ask, seguro: false } }} resp={resps} setResp={setResps} seguro={null} setSeguro={() => {}} /></div>}
+      {pide && pide.preguntas.length > 0 && <div className="flex flex-col gap-3 border-t border-ink/[.07] pt-3.5"><PreguntasServicio es={es} pide={{ ...pide, aviso: undefined, ask: { ...pide.ask, seguro: false } }} resp={resps} setResp={setResps} seguro={null} setSeguro={() => {}} /></div>}
       {pide?.aviso && <div data-screen-label="Booking · aviso" className="flex items-start gap-2.5 rounded-[14px] bg-ink/[.04] px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.45] text-ink/60"><Icon name="info" size={16} color="rgba(11,14,18,.6)" />{es ? pide.aviso.es : pide.aviso.en}</div>}
       <div className="border-t border-ink/[.07] pt-3.5">
         <label htmlFor="cita-nota" className={K}>{`${E2("NOTA PARA ", "NOTE FOR ")}${notaPara}`}</label>
@@ -379,7 +381,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
       <div className="mt-2.5 flex flex-col gap-2.5">{pol.map(([ic, l]) => <div key={ic} className="flex items-start gap-2.5"><span className="grid flex-none pt-px"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{l}</span></div>)}</div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
 
   return (
     <div className="min-h-[100dvh] bg-paper">

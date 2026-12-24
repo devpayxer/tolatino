@@ -73,7 +73,9 @@ const parte = (m) => console.log(`\n${m}`);
     for (const l of ['es', 'en']) { const v = on.out.vista[l]; ok(v.pestanas.length === 1 && v.nGrupos === antes.out.vista[l].nGrupos && v.grupos.need.opciones.length === 10 && v.grupos.need.opciones.every((x) => /^hc-/.test(x.icono)), `una sola fila «${v.pestanas[0].titulo}», con las 10 familias y su ícono (${l})`); }
     const permiso = new Set((await C.query(`select id::text from service_templates where subcategory_id like 'NEG-HOGAR-%' and status = 'off'`)).rows.map((x) => x.id));
     ok(!on.out.alta.tpl.some((t) => permiso.has(t.id)) && !Object.values(on.out.panel).some((p) => p.sug.some((t) => permiso.has(t.id))), 'ni el alta ni el panel sugieren lo apagado por permiso');
-    ok(!/"(control|motivo|license_need|marcas|control_reason)"/.test(JSON.stringify([on.out.panel, on.out.alta])), 'el control y su motivo no viajan al negocio');
+    // H-2 (pieza 5) · Las marcas informativas sí llegan, solo en los servicios que el negocio ya tiene (su panel dice lo mismo que su página).
+    const sinMarcas = JSON.stringify([on.out.panel, on.out.alta], (k, v) => (k === 'servicios' && Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? { ...x, marcas: undefined } : x)) : v));
+    ok(!/"(control|motivo|license_need|marcas|control_reason)"/.test(sinMarcas), 'el control y su motivo no viajan al negocio');
 
     parte('4 · Apagada otra vez');
     await C.query(`update categories set catalog_on = false where id = $1`, [CAT]);

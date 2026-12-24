@@ -2,6 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import { textoParteFuera } from "./partes-vivas";
 import { NO_ENTREGADO_SQL, SIN_LLEGAR_SQL } from "./entrega-tarde-comun";
+import { NO_ESTABA_LISTO_SQL, NO_RECOGIDO_SQL } from "./pedido-tarde-comun";
 import { FRANJA_MIN } from "./encargos-comun";
 import { horasTxt } from "./plazo-txt";
 import { AYUDA_HORAS, AYUDA_VENCE, AYUDA_VENCIDA, horasAyudaAhora } from "./plazo-negocio";
@@ -11,13 +12,14 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { FOTO_AYUDA_SQL } from "./ayuda-cita";
 import { FOTO_AYUDA_NEGOCIO } from "./fotos-privadas";
 import { soloLectura } from "./vista-equipo";
+import { tapar } from "./compa/tapar";
 
 /* Ayuda con el pedido (diseño Mi cuenta · hoja help; Super Admin secSop). La persona abre una solicitud sobre un pedido
    terminado (hasta 7 días); el negocio responde en las horas de Configuración (ayuda_negocio_h); si no responde, o si la persona pide que To'Latino la revise,
    pasa a la cola «Ayuda con pedidos» (sop) y To'Latino la resuelve con un mensaje. Una por pedido. */
 type Bi = { es: string; en: string };
-export type Motivo = "falta" | "equivocado" | "frio" | "danado" | "tarde" | "nollego" | "pago" | "otro";
-export const MOTIVOS: Motivo[] = ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"];
+export type Motivo = "falta" | "equivocado" | "frio" | "danado" | "tarde" | "nollego" | "nolisto" | "pago" | "otro";
+export const MOTIVOS: Motivo[] = ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "nolisto", "pago", "otro"];
 export type Quiere = "reponer" | "devolver" | "avisar";
 export type ItemAyuda = { n: string; q: number };
 export type ResA = { ok: true; numero?: string } | { ok: false; msg: Bi };
@@ -41,6 +43,8 @@ const NO_LLEGO = `(${SIN_LLEGAR_SQL} or exists (select 1 from operation_encargos
 /* P-2b y A-1 (regla 12) · Un pedido o un encargo que el negocio marcó como no entregado: quien lo pidió puede no estar de acuerdo y pedir ayuda, hasta 7 días después. */
 const NO_ENTREGADO = NO_ENTREGADO_SQL;
 export const MOTIVOS_NO_ENTREGADO: readonly string[] = ["nollego", "pago", "otro"];
+/* S-89 · «No estaba listo»: dicen que está y no está, pasó su hora, o se cerró diciendo que nadie lo recogió (hasta 7 días después). */
+export const MOTIVOS_NO_RECOGIDO: readonly string[] = ["nolisto", "pago", "otro"];
 
 /* Pasa a To'Latino lo que el negocio no respondió a tiempo (help_requests.respond_by, 0598; barato: índice parcial de las abiertas). */
 export async function escalarVencidas() {
@@ -60,10 +64,10 @@ export async function escalarVencidas() {
 /* ── La persona ── */
 export async function ayudaDePedido(userId: string, numero: string) {
   await escalarVencidas();
-  const r = (await db().query<{ negocio: string; puede: boolean; hecho: boolean; delivery: boolean; encargo: boolean; nollego: boolean; noent: boolean; lineas: ItemAyuda[] }>(
+  const r = (await db().query<{ negocio: string; puede: boolean; hecho: boolean; delivery: boolean; encargo: boolean; nollego: boolean; noent: boolean; nolisto: boolean; norec: boolean; lineas: ItemAyuda[] }>(
     `select o.business_id as negocio, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as puede,
             (o.status = 'done' or o.stage in ('delivered', 'picked_up')) as hecho, o.mode = 'delivery' as delivery,
-            exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent,
+            exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, ${NO_ESTABA_LISTO_SQL} as nolisto, ${NO_RECOGIDO_SQL} as norec,
             coalesce((select jsonb_agg(jsonb_build_object('n', coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>'es', ''), 'q', l.qty) order by l.id) from operation_lines l where l.operation_id = o.id), '[]') as lineas
        from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order'`, [numero, userId])).rows[0];
   if (!r) return null;
@@ -72,7 +76,8 @@ export async function ayudaDePedido(userId: string, numero: string) {
   // P-2b · soloNoLlego: todavía no consta entregado, así que el único motivo es «No me llegó». repone: ¿se puede pedir que lo repongan? (en un encargo, no; tampoco lo que no
   // consta entregado: al cerrarlo su dinero vuelve, y reponerlo además sería pagarlo dos veces).
   // noEntregado: el negocio lo cerró sin entregarlo: no le llegó, el pago u otra cosa.
-  return { puede: (r.puede || r.nollego || r.noent) && !a, noEntregado: r.noent, soloNoLlego: r.nollego && !r.puede && !r.noent, repone: r.delivery && !r.encargo && r.hecho, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: a ? a.plazoH : await horasAyudaAhora(r.negocio) };
+  const abierta = !r.puede && !r.noent && !r.norec; // S-89 · solo los motivos de uno que sigue abierto
+  return { puede: (r.puede || r.nollego || r.noent || r.nolisto) && !a, soloNoListo: abierta && r.nolisto, tambienNoLlego: abierta && r.nollego, noRecogido: r.norec, noEntregado: r.noent, soloNoLlego: r.nollego && abierta && !r.nolisto, repone: r.delivery && !r.encargo && r.hecho, conFoto: r.encargo, hecho: r.hecho, delivery: r.delivery, lineas: r.lineas, a, plazoH: a ? a.plazoH : await horasAyudaAhora(r.negocio) };
 }
 export type AyudaIn = { reason: string; items?: ItemAyuda[]; wants?: string; body?: string; foto?: string | null };
 const POR_PLATO = new Set(["falta", "equivocado", "frio", "danado"]);
@@ -80,19 +85,22 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
   if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   const reason = String(p?.reason ?? "");
   if (!(MOTIVOS as string[]).includes(reason)) return no("Elige qué pasó.", "Choose what happened.");
-  const txt = String(p?.body ?? "").trim().slice(0, 300) || null;
+  const txt = tapar(String(p?.body ?? "").trim().slice(0, 300)).texto.slice(0, 300) || null;
   const wants = ["reponer", "devolver", "avisar"].includes(String(p?.wants)) ? String(p.wants) : "avisar";
   if (reason === "otro" && !txt) return no("Cuéntale al negocio qué pasó.", "Tell the business what happened.");
   const foto = p?.foto ? String(p.foto).toLowerCase() : null, sinFoto = () => no("Sube la foto otra vez.", "Upload the photo again.");
   if (foto && !UUID.test(foto)) return sinFoto();
   return tx(async (c) => {
-    const o = (await c.query<{ id: string; business_id: string; city_id: string; ok: boolean; encargo: boolean; nollego: boolean; noent: boolean }>(
-      `select o.id::text, o.business_id, o.city_id, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
+    const o = (await c.query<{ id: string; business_id: string; city_id: string; ok: boolean; encargo: boolean; nollego: boolean; noent: boolean; nolisto: boolean; norec: boolean }>(
+      `select o.id::text, o.business_id, o.city_id, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, ${NO_ESTABA_LISTO_SQL} as nolisto, ${NO_RECOGIDO_SQL} as norec, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
          from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order' for update`, [numero, userId])).rows[0];
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
     if (o.noent && !MOTIVOS_NO_ENTREGADO.includes(reason)) return o.encargo ? no("Este encargo no se entregó: elige «No me llegó», el pago u otro problema.", "This special order was not delivered: choose “It never arrived”, the payment or another issue.")
       : no("Este pedido no se entregó: elige «No me llegó», el pago u otro problema.", "This order was not delivered: choose “It never arrived”, the payment or another issue.");
-    if (!o.ok && !o.noent && !(o.nollego && reason === "nollego")) return o.nollego && !o.encargo ? no("Este pedido todavía no consta como entregado: por ahora solo puedes decir «No me llegó».", "This order is not marked as delivered yet: for now you can only say “It never arrived”.") : o.nollego ? no("Este encargo todavía no consta como entregado: por ahora solo puedes decir «No me llegó».", "This special order is not marked as delivered yet: for now you can only say “It did not arrive”.") : no("La ayuda con un pedido se pide hasta 7 días después de recibirlo.", "Order help can be asked up to 7 days after you got it.");
+    // S-89 · «No estaba listo»: mientras sigue abierto (y ya pasó su hora) o si se cerró como que nadie lo recogió.
+    if (reason === "nolisto" && !o.nolisto) return no("«No estaba listo» se dice cuando ya pasó la hora de tu pedido y no te lo dieron.", "“It was not ready” is for when your order's time has passed and you did not get it.");
+    if (o.norec && !MOTIVOS_NO_RECOGIDO.includes(reason)) return no("Este pedido se cerró sin recoger: elige «No estaba listo», el pago u otro problema.", "This order was closed without pickup: choose “It was not ready”, the payment or another issue.");
+    if (!o.ok && !o.noent && !o.norec && !(o.nolisto && reason === "nolisto") && !(o.nollego && reason === "nollego")) return o.nollego && !o.encargo ? no("Este pedido todavía no consta como entregado: por ahora solo puedes decir «No me llegó».", "This order is not marked as delivered yet: for now you can only say “It never arrived”.") : o.nollego ? no("Este encargo todavía no consta como entregado: por ahora solo puedes decir «No me llegó».", "This special order is not marked as delivered yet: for now you can only say “It did not arrive”.") : no("La ayuda con un pedido se pide hasta 7 días después de recibirlo.", "Order help can be asked up to 7 days after you got it.");
     // Los platos: solo los del pedido y hasta la cantidad que se pidió.
     const L = (await c.query<{ n: string; q: number }>(`select coalesce(linea_nombre(item_id, name, operation_id)->>'es', '') as n, qty as q from operation_lines where operation_id = $1::bigint`, [o.id])).rows;
     const items = (Array.isArray(p?.items) ? p.items : []).map((x) => { const l = L.find((y) => y.n === String(x?.n ?? "")); return l ? { n: l.n, q: Math.max(1, Math.min(l.q, Math.round(Number(x?.q) || 1))) } : null; }).filter((x): x is ItemAyuda => !!x);

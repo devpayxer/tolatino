@@ -300,8 +300,8 @@ export function cuentaDeLaVuelta(L: { total: number; tax: number }[], reposicion
 }
 
 /* Lo que vuelve al cliente por el alcohol devuelto, en centavos (solo las líneas de alcohol marcadas como devueltas). */
-export async function alcoholDevuelto(opId: string): Promise<number> {
-  const L = (await db().query<{ total: number; tax: number; merc: boolean; rep: number }>(
+export async function alcoholDevuelto(opId: string, c: Pick<PoolClient, "query"> = db()): Promise<number> {
+  const L = (await c.query<{ total: number; tax: number; merc: boolean; rep: number }>(
     `select l.line_total_cents as total, tasa_de_linea(l)::float8 as tax, o.kind = 'market_order' as merc, cfg_int('alcohol_reposicion_cents') as rep
        from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id
       where l.operation_id = $1::bigint and l.returned_at is not null and coalesce(l.alcohol_class, i.alcohol_class) is not null`, [opId])).rows;

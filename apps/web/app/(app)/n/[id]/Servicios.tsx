@@ -4,6 +4,8 @@
    servicios», «Ficha · Booking · columna» y la barra. Compuesto con el sistema de diseño (Button, Tag, Icon,
    OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard). El precio que se ve aquí es una vista: el servidor
    lo vuelve a calcular al enviar. */
+import { iniciales } from "@/lib/iniciales";
+import { contarToque } from "@/lib/contar-toque";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from "react";
@@ -16,6 +18,8 @@ type N = "Icon" | "Button" | "Tag" | "OptionGroup" | "AddOnRow" | "StaffPicker" 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard } = UI as unknown as Record<N, ComponentType<any>>;
 
+import { masBarata } from "@/lib/oficios-texto";
+import { conLoQueFalta, desdeOpciones } from "@/lib/opciones-svc";
 import { totalSinRecorte } from "@/lib/total-servicio";
 import { usd as __usd_dinero } from "@/lib/dinero-comun";
 export const dinero = __usd_dinero;
@@ -47,6 +51,23 @@ export function precio(s: ServicioPub, extras: ServicioPub[], h: Pick<Hoja, "opt
   for (const id of h.adds) { const a = extras.find((z) => z.id === id); if (a) { cents += persona ? a.hacen.find((x) => x.id === persona)?.cents ?? a.cents : a.cents; dur += a.dur; } }
   return { cents, dur: Math.max(5, dur), ok: vale && (base != null || !persona) };
 }
+/* 24 dic (H-2) · Lo que dice la fila de un servicio: UNA regla para la lista de la página y para el Booking. Con opciones, la combinación más barata (el mismo «Desde» de la
+   tarjeta de la categoría); si cada quien pone su precio y todavía no se eligió a nadie, de cuánto a cuánto. */
+const deA = (ps: number[]) => { const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`; };
+export function precioFila(s: ServicioPub, silla: boolean, persona: string | null, es: boolean): string {
+  if (s.gratis) return dosIdiomas(es, "Gratis", "Free");
+  const mb = masBarata(s.opts), desde = desdeOpciones(s.cents, s.opts) !== null;
+  if (silla && !persona && s.hacen.length) return deA(s.hacen.map((h) => h.cents + mb));
+  return `${desde || (!persona && s.desde) ? dosIdiomas(es, "Desde ", "From ") : ""}${dinero((s.hacen.find((h) => h.id === persona)?.cents ?? s.cents) + mb)}`;
+}
+/* El total mientras se elige: sin nadie elegido donde cada quien pone su precio, de cuánto a cuánto con las opciones puestas; con alguien, el suyo. Lo que falta por elegir cuenta
+   con lo más barato y se dice «Desde», como la fila (conLoQueFalta). */
+export function totalAhora(s: ServicioPub, extras: ServicioPub[], h0: Pick<Hoja, "opts" | "adds">, silla: boolean, persona: string | null, es: boolean): string {
+  const { opts, desde } = conLoQueFalta(s.opts, h0.opts), h = { ...h0, opts };
+  if (!s.gratis && silla && !persona && s.hacen.length) return deA(s.hacen.map((x) => precio({ ...s, cents: x.cents }, extras, h, null).cents));
+  const c = precio(s, extras, h, persona).cents;
+  return s.gratis && !c ? dosIdiomas(es, "Gratis", "Free") : `${desde || (!persona && s.desde) ? dosIdiomas(es, "Desde ", "From ") : ""}${dinero(c)}`;
+}
 export function citaUrl(negocio: string, h: Hoja) {
   const q = new URLSearchParams({ s: h.svc });
   const o = Object.entries(h.opts).map(([g, k]) => `${g}-${k}`).join(","); if (o) q.set("o", o);
@@ -77,18 +98,11 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const lista = cp.servicios.filter((s) => !persona || s.hacen.some((h) => h.id === persona.id));
   const item = (s: ServicioPub) => {
     const meta = [durL(s.dur).toUpperCase()];
-    if (s.gratis) return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: E2("Gratis", "Free") };
-    let p: string;
-    if (persona) p = dinero(s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents);
-    else if (silla) {
-      const ps = s.hacen.map((h) => h.cents), lo = Math.min(...ps), hi = Math.max(...ps);
-      p = lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`;
-      meta.push(`${ps.length} ${ps.length === 1 ? w.uno : w.varios}`.toUpperCase());
-    } else {
-      p = `${s.desde || s.opts.some((gr) => gr.o.some((o) => o.p > 0)) ? E2("Desde ", "From ") : ""}${dinero(s.cents)}`;
-      if (depNeg) meta.push(`${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(depNeg)}`);
-    }
-    return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: p };
+    if (!s.gratis && !persona && silla) {
+      const n = s.hacen.filter((h) => h.id).length; // H-2 · sin nadie que reciba (cp.off "nadie") no se cuenta a nadie
+      if (n) meta.push(`${n} ${n === 1 ? w.uno : w.varios}`.toUpperCase());
+    } else if (!s.gratis && !persona && depNeg) meta.push(`${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(depNeg)}`);
+    return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: precioFila(s, silla, persona?.id ?? null, es) };
   };
   const secs = [...cp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: lista.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: lista.filter((s) => !cp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
@@ -111,7 +125,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
 
   // ── Por barbero ──
   const pros = cp.gente.map((p) => {
-    const mios = cp.servicios.filter((s) => s.hacen.some((h) => h.id === p.id)), mn = Math.min(...mios.map((s) => s.hacen.find((h) => h.id === p.id)?.cents ?? s.cents)), nx = prx(p.id);
+    const mios = cp.servicios.filter((s) => s.hacen.some((h) => h.id === p.id)), mn = Math.min(...mios.map((s) => (s.hacen.find((h) => h.id === p.id)?.cents ?? s.cents) + masBarata(s.opts))), nx = prx(p.id);
     return { p, seat: p.silla ? `${w.silla} ${p.silla}`.toUpperCase() : "", meta: mios.length ? `${E2("DESDE ", "FROM ")}${dinero(mn)}` : "", next: nx ? `${E2("Próxima hora: ", "Next opening: ")}${nxL(nx).toLowerCase()}` : prox[p.id] === null ? E2("Sin horas en 14 días", "No openings in 14 days") : "", hoy: nx?.i === 0 };
   });
 
@@ -125,7 +139,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   } : null;
 
   // ── Resumen, columna y barra ──
-  const todos = persona ? lista.map((s) => s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents) : cp.servicios.flatMap((s) => s.hacen.map((h) => h.cents));
+  const todos = persona ? lista.map((s) => (s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents) + masBarata(s.opts)) : cp.servicios.flatMap((s) => s.hacen.map((h) => h.cents + masBarata(s.opts)));
   const desde = todos.length ? Math.min(...todos) : 0;
   // En la página de una silla, todo de esa persona (su próxima hora, cómo confirma y su depósito).
   const deQuien = sillaFija && persona ? [persona] : cp.gente;
@@ -133,7 +147,8 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const primera = prxs.sort((a, b) => a.i - b.i || a.m - b.m)[0] ?? null;
   const algunoAuto = deQuien.some((p) => p.auto), todosAuto = deQuien.length > 0 && deQuien.every((p) => p.auto);
   const deps = [...new Set(deQuien.map((p) => p.dep))];
-  const riel = [
+  // Sin nadie que reciba citas no hay hora, plazo ni depósito que enseñar.
+  const riel = !cp.gente.length ? [] : [
     { k: E2("PRÓXIMA HORA", "NEXT OPENING"), v: primera ? nxL(primera) : "—" },
     { k: E2("RESPONDE", "REPLIES"), v: todosAuto ? E2("Al instante", "Instantly") : algunoAuto && silla ? E2("Según la silla", "Per chair") : !cp.abierto ? E2("Al abrir", "Once open") : `~${Math.min(...deQuien.map((p) => p.resp)) >= 60 ? `${Math.round(Math.min(...deQuien.map((p) => p.resp)) / 60)} h` : `${Math.min(...deQuien.map((p) => p.resp))} min`}` },
     { k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` },
@@ -183,7 +198,7 @@ export function SvcTab({ v, desk }: { v: Svc; desk: boolean }) {
   return (
     <div data-screen-label={desk ? "Ficha · servicios · desktop" : "Ficha · servicios"} className={desk ? "flex max-w-[760px] flex-col gap-4 pt-6" : "flex flex-col gap-4 px-5 pt-[18px]"}>
       {v.mia && <div className="grid"><ReservationCard label={v.mia.k} tag={v.mia.tag} tone={v.mia.tone} title={v.mia.t} sub={v.mia.s} onClick={v.mia.onClick} /></div>}
-      {v.silla && !v.sillaFija && (
+      {v.silla && !v.sillaFija && v.pros.length > 0 && (
         <div className="flex gap-1.5 rounded-[14px] bg-ink/5 p-1">
           {([["svc", E2("Por servicio", "By service"), "scissors"], ["pro", E2(`Por ${v.w.uno}`, `By ${v.w.uno}`), "users"]] as const).map(([k, l, ic]) => {
             const on = v.modo === k;
@@ -260,17 +275,16 @@ export function SvcHoja({ v }: { v: Svc }) {
   }));
   const pros = v.silla ? cand.map((p) => {
     const pp = precio(s, cp.extras, q, p.id), nx = v.prx(p.id);
-    return { p, on: q.con === p.id, price: s.gratis && !pp.cents ? E2("Gratis", "Free") : dinero(pp.cents), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
+    return { p, on: q.con === p.id, price: totalAhora(s, cp.extras, q, true, p.id, es), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
       seat: p.silla ? `${v.w.silla} ${p.silla}`.toUpperCase() : "", meta: nx ? `${E2("PRÓX ", "NEXT ")}${v.nxL(nx)}`.toUpperCase() : "" };
   }) : [];
-  const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const pend = groups.find((g) => !g.done), needWho = v.silla && !q.con;
   const quien = own ? cp.gente.find((p) => p.id === own) ?? null : !v.silla ? cand[0] ?? null : null;
   const dep = s.gratis && !P.cents ? 0 : quien?.dep ?? 0;
   const depT = dep ? (quien?.auto ? E2(`Depósito de ${dinero(dep)}: se cobra al confirmar y se descuenta del total.`, `${dinero(dep)} deposit: charged on confirmation and taken off the total.`)
     : E2(`Depósito de ${dinero(dep)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si ${v.silla ? quien!.corto : cp.negocio.nombre} no confirma, se libera completo.`, `${dinero(dep)} deposit: held when you send, charged once confirmed and taken off the total. If ${v.silla ? quien!.corto : cp.negocio.nombre} does not confirm, it is fully released.`)) : "";
-  const rango = (() => { const ps = cand.map((p) => precio(s, cp.extras, q, p.id).cents); const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`; })();
-  const total = !P.ok ? E2("No disponible", "Not available") : s.gratis && !P.cents ? E2("Gratis", "Free") : v.silla && !own ? rango : dinero(P.cents);
+  const total = !P.ok ? E2("No disponible", "Not available") : totalAhora(s, cp.extras, q, v.silla, own, es);
   const stfName = !v.silla && q.con && q.con !== "any" ? cp.gente.find((p) => p.id === q.con)?.corto : null;
   const cta = pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : needWho ? E2("Elige con quién", "Choose who") : !P.ok ? E2("Elige otra opción", "Choose another option") : E2("Elegir día y hora", "Choose day and time");
   const go = () => { if (pend || needWho || !P.ok) return; router.push(citaUrl(cp.negocio.id, { ...q, con: v.silla ? q.con : q.con ?? "any" })); };
@@ -366,11 +380,13 @@ export function SvcRiel({ v, onCta }: { v: Svc; onCta: () => void }) {
     <div data-screen-label="Ficha · Booking · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
       {v.mia && <div className="grid"><ReservationCard label={v.mia.k} tag={v.mia.tag} tone={v.mia.tone} title={v.mia.t} sub={v.mia.s} onClick={v.mia.onClick} /></div>}
       <div className="font-display text-[30px] font-extrabold leading-none tracking-[-0.04em]">{E2("Desde ", "From ")}{dinero(v.desde)}</div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2 empty:hidden">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
       {v.cp.can && <div className="flex"><Button icon="calendar" block onClick={onCta}>Booking</Button></div>}
+      {/* H-2 · Nadie recibe citas: en la computadora la columna ofrece llamar (en el teléfono ya lo hace la barra de la ficha). */}
+      {v.cp.off === "nadie" && v.cp.negocio.telefono && <div className="flex"><Button icon="phone" block onClick={() => { contarToque(v.cp.negocio.id, "call", "ficha"); location.href = `tel:${v.cp.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}
     </div>
   );
 }

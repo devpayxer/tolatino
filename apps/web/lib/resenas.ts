@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
@@ -385,10 +386,11 @@ async function hechosDe(c: PoolClient | Pool, opId: string): Promise<Hechos> {
   const o = (await c.query<{ prom: number | null; real: number | null; late: number | null }>(
     `with o as (
        select o.*, ci.timezone as tz,
+              coalesce(o.promised_at, -- C-4a · la primera promesa: los minutos que el negocio pidió de más no la mueven
               case when o.mode = 'delivery' and exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then o.scheduled_at + interval '${FRANJA_MIN} minutes' -- P-2b: el final de su franja, en su día
                    when o.mode = 'delivery' and o.details ? 'eta'
                    then (date_trunc('day', o.sent_at at time zone ci.timezone) + make_interval(mins => (o.details->'eta'->>'d2')::int)) at time zone ci.timezone
-                   else coalesce(o.scheduled_at, o.ready_at) end as prom,
+                   else coalesce(o.scheduled_at, o.ready_at) end) as prom,
               coalesce((select e.at from operation_events e where e.operation_id = o.id and e.kind = case when o.mode = 'delivery' then 'delivered' else 'ready' end order by e.at limit 1), o.done_at) as real
          from operations o join cities ci on ci.id = o.city_id where o.id = $1::bigint and o.kind = 'order')
      select extract(hour from prom at time zone tz)::int * 60 + extract(minute from prom at time zone tz)::int as prom,
@@ -459,14 +461,16 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /^(\$|Gratis)/.test(z.precio.es) ? { pago: z.precio } : {}) };
     return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
   }
-  const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(
+  const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; min: number; xtra: boolean; total: number }>(
     `select (select greatest(0, round(extract(epoch from e.at - (o.scheduled_at + interval '120 minutes')) / 60))::int from operation_events e where e.operation_id = o.id and e.kind = 'arrived' order by e.at limit 1) as win,
             (select sum(l.line_total_cents)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as ok,
             (select sum(coalesce(l.final_cents, l.line_total_cents))::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as cob,
+            coalesce((select max(e.credit_cents) from estimates e where e.operation_id = o.id and e.status = 'answered' and e.visit_min), 0)::int as min,
             exists (select 1 from estimate_lines l where l.operation_id = o.id and l.is_extra and l.decision = 'ok') as xtra, o.total_cents as total
        from operations o where o.id = $1::bigint and o.kind = 'appointment'`, [opId])).rows[0];
   if (!o) return {};
-  const ok = o.ok ?? o.total, cob = o.cob ?? o.total;
+  // Con la visita como mínimo (0733), lo aprobado y lo cobrado nunca son menos que ella.
+  const ok = o.ok == null ? o.total : Math.max(o.ok, o.min), cob = o.cob == null ? o.total : Math.max(o.cob, o.min);
   return { ...(rubro === "hogar" && o.win != null ? { win: o.win } : {}), ok, cob, ...(o.xtra ? { xtra: true } : {}) };
 }
 
@@ -682,7 +686,7 @@ export const MOTIVOS = ["fake", "off", "pii", "spam", "coi", "otro"] as const;
 export async function reportarResena(userId: string, id: string, motivo: string, nota: string): Promise<Res> {
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   if (!(MOTIVOS as readonly string[]).includes(motivo)) return no("Elige qué pasa con esta reseña.", "Pick what is wrong with it.");
-  const n = String(nota ?? "").trim().slice(0, 300) || null;
+  const n = tapar(String(nota ?? "").trim()).texto.slice(0, 300) || null;
   return tx(async (c) => {
     // 29 nov (0254) · «suya»: la reseña es de su otra cuenta (la que To'Latino juntó con esta, en cadena: cuenta_que_queda de las dos es la misma).
     const r = (await c.query<{ user_id: string; business_id: string; city_id: string; suya: boolean }>(
@@ -796,7 +800,7 @@ export async function responderResena(negocio: string, id: string, texto: string
   if (t.length > 300) return no("Máximo 300 letras.", "300 characters max.");
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   const pro = (await db().query<{ pro: boolean }>(`select coalesce(plan, 'free') = 'pro' as pro from business_stats_cache where business_id = $1`, [negocio])).rows[0]?.pro;
-  if (!pro) return no("Responder reseñas es de Pro.", "Replying to reviews is a Pro feature.");
+  if (!pro) return no("Responder reseñas no está en tu plan.", "Replying to reviews is not in your plan.");
   const det = await detectarIdioma(t); // 5h: si no se sabe, el idioma de la app de quien responde
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query<{ id: string }>(

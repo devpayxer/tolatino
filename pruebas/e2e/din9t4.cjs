@@ -189,13 +189,13 @@ const P = completarPasarela({
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   holdsCon(pref) { return [...this.holds.keys()].filter((k) => k.startsWith(pref)).length; },
 }, D);
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 const PL = {}, RE = {}, PA = {}, RR = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
 const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': PL, './rentas': RE, './patrocinio': PA,
   './patrocinio-evento': {}, './consulta-pasarela': K });
-Object.assign(PL, cargar('apps/web/lib/planes.ts', { './plan-meses': cargar('apps/web/lib/plan-meses.ts', { './planes': PL }), './plan-botones': { reponerCalladas: async () => [], botonesDelPlan: async () => null }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
+Object.assign(PL, cargar('apps/web/lib/planes.ts', { './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './plan-meses': cargar('apps/web/lib/plan-meses.ts', { './planes': PL }), './plan-botones': { reponerCalladas: async () => [], botonesDelPlan: async () => null }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 // 29 nov · esCobroRenta: trasVerificacionRenta (la hoja, el webhook) la usa para saber de qué cobro es la verificación (sección 7).
 Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },

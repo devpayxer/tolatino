@@ -5,7 +5,7 @@ _Clave: vivienda-justa. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2
 Una propiedad en To'Latino se anuncia por lo que es, nunca por quién puede vivir en ella. Igualdad de oportunidad en la vivienda.
 
 ## Lo que cambió
-- Corregido (23 dic): cómo avisar de una propiedad.
+- Corregido (23 dic): qué frena To'Latino al guardar y cómo avisar de una propiedad.
 - Primera versión: lo que no se puede anunciar, cómo lo revisa To'Latino y las excepciones.
 
 ## Lo que dice la ley
@@ -14,8 +14,7 @@ origen nacional, discapacidad o situación familiar (por ejemplo, tener niños).
 Pennsylvania está abajo.
 
 ## Lo que To'Latino no deja publicar
-- Una propiedad que prefiera o excluya a alguien por quién es o quién vive con él: raza, color, religión, sexo, orientación o identidad,
-  discapacidad, situación familiar, origen nacional, ascendencia o edad.
+- Está prohibido anunciar una propiedad que prefiera o excluya a alguien por quién es o quién vive con él: raza, color, religión, sexo, orientación o identidad, discapacidad, situación familiar, origen nacional, ascendencia o edad. Al guardar, To'Latino solo frena una lista de frases comunes; no reconoce todas las formas de decirlo.
 - Frases como «sin niños», «solo adultos», «ideal para pareja», «solo cristianos», «para hispanos» o «no Section 8», en español o en inglés.
   Section 8 se puede **aceptar**; nunca se anuncia que se excluye.
 - Al guardar, To'Latino revisa el nombre, la descripción, lo que se pide, el contrato y los otros pagos. Si encuentra una frase así, la

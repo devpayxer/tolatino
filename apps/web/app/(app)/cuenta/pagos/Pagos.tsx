@@ -15,7 +15,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type T = { pm: string; marca: string; ultimos4: string; vence: string; def: boolean };
 import { usd } from "@/lib/dinero-comun";
-const IC: Record<Dep["tipo"], string> = { pro: "store", plan: "calendar", renta: "wrench", patrocinio: "star", patrocinio_evento: "ticket", semana: "clock", mandao: "bag", retencion: "lock", cobro: "card" };
+const IC: Record<Dep["tipo"], string> = { pro: "store", plan: "calendar", renta: "wrench", patrocinio: "star", patrocinio_evento: "ticket", semana: "clock", mandao: "bag", retencion: "lock", mesa: "calendar", cobro: "card" };
 const dia = (iso: string, es: boolean, tz: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: tz, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(".", "");
 export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: null }, pagina = false }: { es: boolean; yo: Yo; tarjetas: T[]; pk?: string | null; mov?: { items: Movimiento[]; mas: string | null }; pagina?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);

@@ -13,6 +13,8 @@ const W = "apps/web/", DC = W + "lib/devolucion-cancelar.ts", I = W + "lib/inscr
 const DEVUELVEN = new Set(["devolverAlCancelar", "devolverOperacion", "devolverPago", "anotarDevolucionPago", "anotarDevolucionOperacion", "ejecutarDevolucionTramo", "devolucionDelNegocio", "anotarDevolucion", "anotarDevolucionTotal", "devolverComision", "pedirDevolucionBoleto"]);
 // Los barridos cumplen reglas con plazo: no los decide quien abre la pantalla.
 const BARRIDO = /#(barrer|vencer)[A-Z]\w*$/;
+// Lo que una renta cobró cuando ya no se debía vuelve entero y por regla (S-82): cuándo lo dice la base y el monto es el cobro; quien toca no elige nada (se comprueba abajo).
+const REGLA = /lib\/cobros\.ts#anotarRentaDeMas$/;
 const RETENIDO = "solo contesta una solicitud con el cobro retenido: se suelta, no se cobra; si la tarjeta ya se había cobrado tarde, vuelve por la regla de todos (cobradaConSuRegla)";
 const PASOS = "los pasos del pedido (aceptar, listo, en camino, entregado) y rechazar uno sin contestar: si la persona lo canceló entre medias o la tarjeta falló, vuelve por regla; quien toca no elige devolver ni el monto";
 const COMPA = "El Compa del panel solo prepara la acción; la que cancela es la de la persona con SU reserva (citaCliente), nunca la del negocio";
@@ -27,6 +29,7 @@ const PORQUE = {
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,
   "acciones-fiesta#fiestaNoEstaba": "decir que el cliente no estaba abre un caso que decide el equipo de To'Latino; quien toca no devuelve nada ni elige el monto",
   "acciones-mercado#mercPaso": PASOS, "acciones-mayoreo#mayoreoPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
+  "acciones-pedidos#pedidoAjuste": "solo propone un cambio por alergia: su aviso (ord_cambio) nunca es el de un encargo, que es el único que devuelve (se comprueba abajo)",
 };
 // [archivo, función que cancela, archivo de la acción, función que llama]
 const ACC = W + "app/panel/", PAGAR = '!!(await accesoPanel(id, "pay"))';
@@ -65,7 +68,7 @@ function grafo(archivos, sinComent) {
     memo.set(k, o); return o;
   };
   const acciones = L.filter((x) => x.startsWith(ACC)).flatMap((f) => [...exp[f]].map((n) => [f, n, defs[f].get(n)]));
-  const camino = (k0) => { const v = new Set([k0]), q = [[k0]]; while (q.length) { const p = q.shift(), k = p.at(-1); if (DEVUELVEN.has(k.split("#")[1])) return p; for (const x of llama(k)) if (!v.has(x) && !BARRIDO.test(x)) { v.add(x); q.push([...p, x]); } } return null; };
+  const camino = (k0) => { const v = new Set([k0]), q = [[k0]]; while (q.length) { const p = q.shift(), k = p.at(-1); if (DEVUELVEN.has(k.split("#")[1])) return p; for (const x of llama(k)) if (!v.has(x) && !BARRIDO.test(x) && !REGLA.test(x)) { v.add(x); q.push([...p, x]); } } return null; };
   return { acciones, camino };
 }
 
@@ -81,6 +84,10 @@ export function cancelarPideCobros({ existsSync, falla, sinComent, archivos }) {
   if (llegan.size < 25) falla(G, P, 0, `solo ${llegan.size} acciones llegan a una devolución: el guardián dejó de seguir las llamadas`);
   for (const k of Object.keys(PORQUE)) if (!llegan.has(k)) falla(G, `${ACC}${k.split("#")[0]}.ts`, 0, `${k}: la excepción ya no llega a una devolución; se quita de la lista`);
   if (!/if \(!\(a\.kind === "owner" \|\| a\.partes\.includes\("all"\)\)\) return no\(/.test(cuerpo(sinComent(ACC + "acciones-drive.ts"), "driveCancelar"))) falla(G, ACC + "acciones-drive.ts", 0, "cancelar el viaje de DoorDash es solo del dueño o de quien tiene todo el panel");
+  if (!sinComent(W + "lib/avisos.ts").includes('if (tpl !== "ord_cambio" && tpl !== "ord_exp" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return;') || !/await avisarPedido\(num, "ord_cambio"\);/.test(cuerpo(sinComent(ACC + "acciones-pedidos.ts"), "pedidoAjuste"))) falla(G, W + "lib/avisos.ts", 0, "proponer un cambio por alergia avisa y nada más: no pasa por el aviso que devuelve un encargo");
+  const reg = cuerpo(sinComent(W + "lib/cobros.ts"), "anotarRentaDeMas");
+  if (!reg.includes("when 'siempre' then ${DE_MAS_SIEMPRE} when 'dia' then ${DE_MAS_DIA} when 'tarde' then ${DE_MAS_TARDE} when 'deposito' then p.kind = 'security' else false end") || !reg.includes('paymentId: id, centavos: p.amt, por: "policy", actorId: null, idem: `rdv-${id}`') || (reg.match(/\banotarDevolucionPago\(/g) ?? []).length !== 1)
+    falla(G, W + "lib/cobros.ts", 0, "anotarRentaDeMas: solo devuelve entero lo que la regla dice que una renta cobró de más");
   // (2)
   for (const [f, n, a, fn] of MOTORES) {
     const b = cuerpo(sinComent(f), n), i = b.search(/const sinPermiso = faltaCobros\([^;]*, pagar\); if \(sinPermiso\) return sinPermiso;/), w = b.search(/(?<!for )(?<!key )\bupdate [a-z_]+ |\b(insert into|delete from) [a-z_]+|moverTramo\(|tramo_mover/);

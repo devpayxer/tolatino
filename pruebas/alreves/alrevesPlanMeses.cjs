@@ -61,7 +61,8 @@ const casos = [
   [P, '(await enRevision(c, v.num)) || await visitaYaPagada(', 'await visitaYaPagada(', 'quita la visita de un mes en revisión'],
   [P, ' and not ${EN_REVISION}\n', '\n', 'quita la visita de un mes en revisión'],
   [P, 'todas ? await enRevisionPorVenir(c, numero) : [', 'todas ? [] : [', 'quita la visita de un mes en revisión'],
-  [P, 'revisar: r.duda || r.equipo', 'revisar: r.duda', 'devuelve solo un mes en revisión'],
+  [P, 'revisar: r.que === "duda" || r.equipo', 'revisar: r.que === "duda"', 'devuelve solo un mes en revisión'],
+  [P, 'if (x.equipo) { await fin("equipo"); return { que: "nada" }; }', '', 'devuelve solo un mes en revisión'],
   [P, 'idem, nadieMira: true, sinVisita: true }', 'idem, nadieMira: true }', 'devuelve solo un mes en revisión'],
   [S3, 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    when \'retencion_legal\'', "negocios := negocios || x.business_id;\n    when 'retencion_legal'", 'de quién es el caso'],
   // Pieza 4 (1273): el cobro por mes, el día de cada visita.

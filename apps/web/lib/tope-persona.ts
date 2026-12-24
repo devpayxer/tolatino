@@ -46,5 +46,10 @@ export async function topePersona(c: Q, userId: string, negocio: { id: string; n
     enviadas_negocio: { es: `Puedes enviar hasta ${sol} a ${x} en 24 horas. Vuelve a intentarlo más tarde o llama al negocio.`, en: `You can send up to ${req} to ${x} in 24 hours. Try again later or call the business.` },
     enviadas_total: { es: `Puedes enviar hasta ${sol} en 24 horas. Vuelve a intentarlo más tarde o llama al negocio.`, en: `You can send up to ${req} in 24 hours. Try again later or call the business.` },
   };
+  // Un pedido de Comida aceptado ya no se cancela desde la app: no se le dice que lo cancele (0721: cuenta hasta su hora).
+  if (kind === "order") {
+    M.vivas_negocio = { es: `Puedes tener hasta ${es} por delante en ${x}. Podrás pedir otro cuando recibas uno de los que ya tienes, o llama al negocio.`, en: `You can have up to ${en} coming up with ${x}. You can order again when you receive one of the ones you have, or call the business.` };
+    M.vivas_total = { es: `Puedes tener hasta ${es} por delante. Podrás pedir otro cuando recibas uno de los que ya tienes, o llama al negocio.`, en: `You can have up to ${en} coming up. You can order again when you receive one of the ones you have, or call the business.` };
+  }
   return M[r];
 }

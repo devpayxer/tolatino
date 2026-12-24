@@ -38,6 +38,8 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
   const base = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos }, L = (f) => cargarApp(`apps/web/lib/${f}.ts`, base);
   try {
     await C.query('begin');
+    // 23 dic (H-2) · «Hasta 3» se pide y se reenvía por el servicio de presupuesto de cada negocio, y cada reenvío cuenta en el día: aquí el tope del día no es lo que se prueba (hogar-hasta-3).
+    await q(`insert into platform_config (key, value) values ('sol_hg_dia', '20') on conflict (key) do update set value = excluded.value`);
     const S = L('solicitudes'), OP = L('oficios-publico'), PL = L('planes'), V = L('visitas'), CS = L('catalogo-sub'), AC = L('onb/alta-catalogo'), OF = L('oficios'), TX = L('oficios-texto');
     const tel = require('../lib/telefono-libre.cjs').telNuevo;
     const persona = async (nom) => (await v1(`insert into users (phone, first_name, last_name, home_city_id, phone_verified_at) values ($1, $2, 'Prueba', 'hzl', now()) returning id::text`, [await tel(v1), nom])).id;
@@ -152,12 +154,13 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const Pv = await pide(pl, visita); await contesta(pl, Pv); ok(!(await S.solicitudCliente(yo, Pv, 'reenviar')).ok, 'uno que todavía vale no se manda otra vez');
     // Hasta 3 presupuestos: vuelve a quien contestó y a quien no; no a quien dijo que no lo hace.
     const p2 = await negocio('Plomería Dos', { subs: ['NEG-HOGAR-03'] }), v2 = await servicio(p2, 'Visita', 'visita', {}, { cents: 5000 }), p3 = await negocio('Plomería Tres', { subs: ['NEG-HOGAR-03'] }), v3 = await servicio(p3, 'Visita', 'visita', {}, { cents: 5000 });
-    const Q = await pide(pl, visita, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p2, v2], [p3, v3]] }); await contesta(pl, Q); await contesta(p2, Q, 'no'); await pasan(Q, 8); await q(`update service_requests set respond_by = now() - interval '5 days' where number = $1`, [Q]);
+    const pre1 = await servicio(pl, 'Presupuesto', 'pres'), pre2 = await servicio(p2, 'Presupuesto', 'pres'), pre3 = await servicio(p3, 'Presupuesto', 'pres'); for (const x of [pl, p2, p3]) await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [x]);
+    const Q = await pide(pl, pre1, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p2, pre2], [p3, pre3]] }); await contesta(pl, Q); await contesta(p2, Q, 'no'); await pasan(Q, 8); await q(`update service_requests set respond_by = now() - interval '5 days' where number = $1`, [Q]);
     vi = await S.solicitudVista(yo, Q); r = await S.solicitudCliente(yo, Q, 'reenviar');
     const de = Object.fromEntries((await q(`select t.business_id as b, t.status as st from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [Q])).rows.map((x) => [x.b, x.st]));
     ok(vi.vencida && r.ok && de[pl] === 'sent' && de[p3] === 'sent' && de[p2] === 'no', 'hasta 3 presupuestos: vuelve a quien contestó y a quien no; no a quien dijo que no', { v: vi.vencida, r, de });
     // Uno de los que contestó ya no da servicio: no se le manda, su respuesta queda guardada y cerrada, y no vuelve a valer cuando conteste otro.
-    const p4 = await negocio('Plomería Cuatro', { subs: ['NEG-HOGAR-03'] }), v4 = await servicio(p4, 'Visita', 'visita', {}, { cents: 5000 }), R = await pide(pl, visita, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p4, v4]] }); await contesta(pl, R); await contesta(p4, R); await pasan(R, 8);
+    const p4 = await negocio('Plomería Cuatro', { subs: ['NEG-HOGAR-03'] }), v4 = await servicio(p4, 'Visita', 'visita', {}, { cents: 5000 }), pre4 = await servicio(p4, 'Presupuesto', 'pres'), R = await pide(pl, pre1, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p4, pre4]] }); await contesta(pl, R); await contesta(p4, R); await pasan(R, 8);
     await q(`update businesses set status = 'suspended', status_at = now() where id = $1`, [p4]); r = await S.solicitudCliente(yo, R, 'reenviar');
     const deR = async () => Object.fromEntries((await q(`select t.business_id as b, t.status as st, t.reply from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [R])).rows.map((x) => [x.b, x])); let dR = await deR();
     ok(r.ok && dR[pl].st === 'sent' && dR[pl].reply === null && dR[p4].st === 'expired' && dR[p4].reply?.lo === 10000 && (await rastro(R)).map((x) => x.b).join() === pl, 'quien quedó fuera del reenvío: vencido, con su respuesta guardada', { r, dR });

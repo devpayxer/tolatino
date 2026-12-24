@@ -53,7 +53,7 @@ const P = completarPasarela({
 // pasarela de mentira no contesta la consulta (no tiene buscarDevolucion: «sin respuesta»), como antes no se preguntaba; lo que hace con cada respuesta lo
 // prueba din9t7.
 const K = {}, DC = {};
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K }));
@@ -246,7 +246,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   console.log('3 · Planes › Anular con cobro fallido');
   const verif = { estado: 'requires_action' };
   const PS = completarPasarela({ ...P, intento: async () => verif, liberar: async () => ({ ok: true }) }, D);
-  const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
+  const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
   async function plan() {
     const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Plan 9t') returning id`, [`p9t-${crypto.randomBytes(4).toString('hex')}`])).id;
     await db.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, failed_attempts, next_attempt_at, current_period_end) values ($1, 'past_due', 'month', $2, 'pm_fake_9t', 1, now() + interval '2 days', now() - interval '1 day')`, [b, X.u]);
@@ -285,7 +285,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
 
   console.log('4 · Disputas');
   const PD = completarPasarela({ ...P, disputaAceptar: async () => true, disputaResponder: async () => true, subirEvidencia: async () => ({ ok: true, id: `file_fake_${crypto.randomBytes(3).toString('hex')}` }) }, D);
-  const DI = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
+  const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
   async function disputa() {
     const c = await cobro(X);
     return { ...c, d: (await q1(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 5000, 'general', 'needs_response') returning id::text`, [`dp_fake_${c.num}`, c.p, c.op, X.b])).id };

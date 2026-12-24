@@ -260,13 +260,13 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
     const paso = esZona ? moverZona : (p: number) => mover(c.k, p);
     const sinPaso = esZona && (zona === null || !!zonasEd);
     return (
-      <div key={c.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 0", borderTop: i ? "1px solid rgba(11,14,18,.07)" : "none" }}>
+      <div key={c.k} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "11px 0", borderTop: i ? "1px solid rgba(11,14,18,.07)" : "none" }}>
         <span aria-hidden style={{ width: 6, height: 6, borderRadius: 99, background: cambiado ? "var(--tl-signal)" : "transparent", flex: "none" }} data-cambiado={cambiado ? "1" : "0"} />
-        <div style={{ flex: 1, minWidth: 0, opacity: on ? 1 : 0.45 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{E2(c.es, c.en)}</div>{sub ? <div style={{ marginTop: 2, font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{sub}</div> : null}</div>
+        <div style={{ flex: "1 1 90px", minWidth: 0 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif", color: on ? undefined : "rgba(11,14,18,.6)" }}>{E2(c.es, c.en)}</div>{sub ? <div style={{ marginTop: 2, font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{sub}</div> : null}</div>
         {c.sw ? <button type="button" role="switch" aria-checked={on} aria-label={E2(c.es, c.en)} disabled={esLluvia ? !(on ? vista.puedeApagarMalTiempo : puede) : !puede || (esZona && vista.zonas.length === 0 && !zonasEd?.length)}
           onClick={() => (esLluvia ? setConf(alternarMal()) : interruptor(c.sw!))} style={{ width: 40, height: 24, borderRadius: 99, border: 0, padding: 0, background: on ? "var(--tl-open)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: (esLluvia && on ? vista.puedeApagarMalTiempo : puede) ? "pointer" : "default", transition: "background .15s" }}>
           <span style={{ position: "absolute", top: 3, left: on ? 19 : 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", boxShadow: "0 1px 3px rgba(11,14,18,.3)", transition: "left .15s" }} /></button> : null}
-        {!sinPaso && valor !== null ? <div style={{ opacity: on || esLluvia ? 1 : 0.45 }}><QtyStepper value={fmt(c.k, valor)} size="sm" decLabel={`${E2(c.es, c.en)} −`} incLabel={`${E2(c.es, c.en)} +`} onDec={() => puede && (on || esLluvia) && paso(-c.paso)} onInc={() => puede && (on || esLluvia) && paso(c.paso)} /></div> : null}
+        {!sinPaso && valor !== null ? <div style={{ opacity: on || esLluvia ? 1 : 0.7 }}><QtyStepper value={fmt(c.k, valor)} size="sm" decLabel={`${E2(c.es, c.en)} −`} incLabel={`${E2(c.es, c.en)} +`} onDec={() => puede && (on || esLluvia) && paso(-c.paso)} onInc={() => puede && (on || esLluvia) && paso(c.paso)} /></div> : null}
         {puede && (c.k === "peak_cents" || esZona) ? <Button variant="secondary" size="sm" onClick={() => abrirEditor(c.k === "peak_cents" ? "picos" : "zonas")}>{c.k === "peak_cents" ? E2("Ventanas", "Windows") : E2("Zonas", "Zones")}</Button> : null}
       </div>);
   };

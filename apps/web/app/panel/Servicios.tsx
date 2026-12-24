@@ -5,8 +5,11 @@
    depósito, cancelar gratis hasta, el cliente elige con quién. Con sillas rentadas, cada silla decide lo suyo. */
 import { puedeGratis } from "@/lib/oficios-texto";
 import { ctaPro } from "./pro-cta";
+import { enGuardado } from "@/lib/dos-idiomas";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
+import { editorOpciones } from "./opciones-editor";
+import { OPC } from "@/lib/opciones-svc";
 import { subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
@@ -156,7 +159,7 @@ function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
 }
 
 /* ── Servicio: el editor (svcDet) ── */
-type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
+type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string;
   // Fiestas (4t): horas del paquete, invitados, montaje, lo que incluye (una por línea), unidad, invitados por unidad, mínimo.
   fh: number; fcap: string; fmont: boolean; finc: string; fu: string; fper: string; fmin: number;
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
@@ -181,7 +184,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
     tsal: s0?.a?.sal ?? [], tfrom: s0?.a?.from?.es ?? "", tto: s0?.a?.to?.es ?? "", tdmin: s0?.a?.dmin ?? 120, tpax: s0?.a?.pax ?? (s0?.k === "priv" ? 4 : 14), tchild: s0?.a?.child ? String(s0.a.child / 100) : "", twait: s0?.a?.wait ?? 0,
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
-    unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
+    unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : textoDeCentavos(s0.cents), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
       hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? (X.model === "chair" && s0.cents > 0 ? String(s0.cents / 100) : "") : textoDeCentavos(h.cents)) : null]; })),
@@ -375,22 +378,11 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       items: X.gente.map((p) => { const on = d.hacen[p.id] != null; return { l: `${first(p.nombre)}${p.kind === "owner" ? E2(" · tú", " · you") : ""}`, v: on ? "selected" : "filter", onClick: () => setF({ hacen: { ...d.hacen, [p.id]: on ? null : "" } }) }; }) });
   }
   if (!ex && rub !== "noche" && rub !== "edu" && rub !== "ninos" && rub !== "dep" && rub !== "fe") {
-    const G = d.opts, setG = (g: FSvc["opts"]) => setF({ opts: g }), upG = (gi: number, o: Partial<FSvc["opts"][number]>) => setG(G.map((x, j) => (j === gi ? { ...x, ...o } : x)));
-    const upO = (gi: number, oi: number, o: Partial<FSvc["opts"][number]["o"][number]>) => upG(gi, { o: G[gi]!.o.map((x, j) => (j === oi ? { ...x, ...o } : x)) }), sg = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
-    out.push({ type: "group", k: E2("OPCIONES · EL CLIENTE ELIGE UNA", "OPTIONS · THE CLIENT PICKS ONE"), link: G.length < 3 ? E2("Agregar grupo", "Add group") : undefined, onLink: () => setG([...G, { t: "", tEn: "", o: [{ n: "", nEn: "", p: 0, m: 0 }, { n: "", nEn: "", p: 0, m: 0 }] }]) });
-    if (!G.length) out.push({ type: "note", tone: "info", icon: "info", t: rub === "trans" ? E2("Para cuando el precio cambia: con o sin regreso, ida al aeropuerto o de vuelta, tamaño de la caja. El cliente elige una al reservar.", "For when the price changes: one way or round trip, to or from the airport, box size. The client picks one when booking.") : rub === "fiesta" ? E2("Para cuando el precio cambia: viernes o sábado, con o sin decoración, sabor del pastel. El cliente elige una al pedir la fecha.", "For when the price changes: Friday or Saturday, with or without décor, cake flavor. The client picks one when asking for the date.") : rub === "salud" ? E2("Para cuando el precio o el tiempo cambian: primera vez o seguimiento, un ojo o los dos. El paciente elige una al pedir la cita.", "For when price or time changes: first visit or follow-up, one eye or both. The patient picks one when booking.") : rub === "pro" ? E2("Para cuando el precio o el tiempo cambian: individual o en pareja, con o sin dependientes. El cliente elige una al pedir la cita.", "For when price or time changes: single or couple, with or without dependents. The client picks one when booking.") : E2("Para cuando el precio o el tiempo cambian: largo del pelo, tamaño, con o sin pelo incluido. El cliente elige una al pedir la cita.", "For when price or time changes: hair length, size, hair included or not. The client picks one when booking.") });
-    G.forEach((g, gi) => {
-      out.push({ type: "field", k: E2(`GRUPO ${gi + 1} · QUÉ ELIGE`, `GROUP ${gi + 1} · WHAT THEY PICK`), val: g.t, max: 30, ph: E2("Ej. Largo del pelo", "e.g. Hair length"), onChange: (v) => upG(gi, { t: v.slice(0, 30) }) });
-      g.o.forEach((o, oi) => {
-        out.push({ type: "field", k: E2(`OPCIÓN ${oi + 1}`, `OPTION ${oi + 1}`), val: o.n, max: 30, ph: oi === 0 ? E2("Ej. Corto", "e.g. Short") : E2("Ej. Largo", "e.g. Long"), onChange: (v) => upO(gi, oi, { n: v.slice(0, 30) }) },
-          ...(gratis ? [] : [{ type: "step", t: E2("Cambia el precio", "Price change"), s: o.p ? `${sg(o.p)}${fp(Math.abs(o.p) * 100)}` : E2("Igual", "Same"), v: o.p ? `${sg(o.p)}$${Math.abs(o.p)}` : "$0", onM: () => upO(gi, oi, { p: Math.max(-200, o.p - 5) }), onP: () => upO(gi, oi, { p: Math.min(500, o.p + 5) }) } as Bloque]),
-          { type: "step", t: E2("Cambia el tiempo", "Time change"), s: o.m ? `${sg(o.m)}${Math.abs(o.m)} min` : E2("Igual", "Same"), v: `${o.m > 0 ? "+" : ""}${o.m} min`, onM: () => upO(gi, oi, { m: Math.max(-120, o.m - 5) }), onP: () => upO(gi, oi, { m: Math.min(240, o.m + 5) }) });
-        if (g.o.length > 2) out.push({ type: "acts", items: [{ l: E2(`Quitar opción ${oi + 1}`, `Remove option ${oi + 1}`), v: "ghost", icon: "trash", onClick: () => upG(gi, { o: g.o.filter((_x, j) => j !== oi) }) }] });
-      });
-      out.push({ type: "acts", items: [...(g.o.length < 5 ? [{ l: E2("Agregar opción", "Add option"), v: "secondary", icon: "plus", onClick: () => upG(gi, { o: [...g.o, { n: "", nEn: "", p: 0, m: 0 }] }) }] : []), { l: E2("Quitar grupo", "Remove group"), v: "ghost", icon: "trash", onClick: () => setG(G.filter((_x, j) => j !== gi)) }] });
-    });
-    const vis = G.filter((g) => g.t.trim());
-    if (vis.length) out.push({ type: "note", tone: "info", icon: "info", t: E2("Así lo ve el cliente al reservar: ", "What clients see when booking: ") + vis.map((g) => `«${E2("Elige", "Choose")}: ${g.t}» — ${g.o.filter((o) => o.n.trim()).map((o) => `${o.n}${o.p ? ` ${sg(o.p)}$${Math.abs(o.p)}` : ""}${o.m ? ` ${sg(o.m)}${Math.abs(o.m)} min` : ""}`).join(" · ")}`).join(" / ") + "." });
+    const sg = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
+    out.push(...editorOpciones<number>(E2, { G: d.opts, setG: (g) => setF({ opts: g }), nuevo: 0,
+      vacio: rub === "trans" ? E2("Para cuando el precio cambia: con o sin regreso, ida al aeropuerto o de vuelta, tamaño de la caja. El cliente elige una al reservar.", "For when the price changes: one way or round trip, to or from the airport, box size. The client picks one when booking.") : rub === "fiesta" ? E2("Para cuando el precio cambia: viernes o sábado, con o sin decoración, sabor del pastel. El cliente elige una al pedir la fecha.", "For when the price changes: Friday or Saturday, with or without décor, cake flavor. The client picks one when asking for the date.") : rub === "salud" ? E2("Para cuando el precio o el tiempo cambian: primera vez o seguimiento, un ojo o los dos. El paciente elige una al pedir la cita.", "For when price or time changes: first visit or follow-up, one eye or both. The patient picks one when booking.") : rub === "pro" ? E2("Para cuando el precio o el tiempo cambian: individual o en pareja, con o sin dependientes. El cliente elige una al pedir la cita.", "For when price or time changes: single or couple, with or without dependents. The client picks one when booking.") : E2("Para cuando el precio o el tiempo cambian: largo del pelo, tamaño, con o sin pelo incluido. El cliente elige una al pedir la cita.", "For when price or time changes: hair length, size, hair included or not. The client picks one when booking."),
+      ej: { grupo: E2("Ej. Largo del pelo", "e.g. Hair length"), una: E2("Ej. Corto", "e.g. Short"), otra: E2("Ej. Largo", "e.g. Long") }, precioL: (p) => (p ? ` ${sg(p)}$${Math.abs(p)}` : ""),
+      precio: (o, pon) => (gratis ? [] : [{ type: "step", t: E2("Cambia el precio", "Price change"), s: o.p ? `${sg(o.p)}${fp(Math.abs(o.p) * 100)}` : E2("Igual", "Same"), v: o.p ? `${sg(o.p)}$${Math.abs(o.p)}` : "$0", onM: () => pon(Math.max(OPC.pMin, o.p - 5)), onP: () => pon(Math.min(OPC.pMax, o.p + 5)) }]) }));
   }
   if ((rub === "salud" || rub === "pro") && !ex) out.push({ type: "field", k: rub === "salud" ? E2("IMPORTANTE · OPCIONAL", "IMPORTANT · OPTIONAL") : E2("LO QUE NO INCLUYE · OPCIONAL", "WHAT IS NOT INCLUDED · OPTIONAL"), val: d.no, max: 90, area: true, rows: 2, count: `${d.no.length}/90`,
     ph: rub === "salud" ? E2("Ej.: Dolor de pecho, falta de aire o sangrado fuerte: llama al 911.", "E.g. Chest pain, shortness of breath or heavy bleeding: call 911.") : E2("Ej.: No incluye la representación en corte.", "E.g. Does not include court representation."), onChange: (v) => setF({ no: v.slice(0, 90) }) });
@@ -404,6 +396,10 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     : [{ l: E2("Quitar", "Remove"), v: "ghost", icon: "trash", onClick: () => c.setUi({ svDel: id }) }, ...(s0 && !s0.oculto ? [{ l: E2("Ocultar de tu página", "Hide from your page"), v: "ghost", icon: "ban", onClick: () => c.run(() => servicioVisible(c.d.id, id, false), E2("Oculto: no sale en tu página.", "Hidden: not on your page.")) }] : [])];
   // Las formas que ya dicen «gratis» (lo gratis y el curso sin donativo de una iglesia, la visita al salón) se guardan marcadas: elegirlas es marcarlo.
   const formaG = !ex && ((rub === "fe" && (d.k === "gratis" || (d.k === "curso" && !(prV > 0)))) || (rub === "fiesta" && d.k === "visita")), libre = gratis || formaG;
+  // GUA-1 · El inglés de opciones, listas y datos cortos no se enseña aquí (lib/dos-idiomas enGuardado). Sin traducción propia, las listas van como antes: el español.
+  const a0 = s0?.a, gAntes = s0?.opts.map((g) => g.t), oAntes = s0?.opts.flatMap((g) => g.o.map((o) => o.n));
+  const uno = (v: string, antes?: { es: string; en: string }) => (v.trim() ? { es: v.trim(), en: enGuardado(v, [antes], v.trim()) } : undefined);
+  const lista = (v: string, max: number, antes?: { es: string; en: string }[]) => v.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, max).map((z) => ({ es: z, en: enGuardado(z, antes, z) }));
   const numeros = (x: FSvc) => [...(libre ? [] : chair && !ex ? Object.values(x.hacen).map((v) => [v, (t: unknown) => leerDinero(t, LIM_NUM.servicio)] as const) : [[x.price, leeP] as const]),
     ...(ex ? [] : rub === "fiesta" ? [[x.fcap, leerEntero] as const, [x.fper, leerEntero] as const] : rub === "edu" || rub === "ninos" || rub === "dep" ? [[x.ehrs, leerEntero] as const, [x.edep, leerDolares] as const]
       : rub === "noche" ? [[x.ndep, leerDolares] as const] : rub === "trans" ? [[x.tchild, leerDinero] as const] : rub === "salud" || rub === "pro" ? [[x.gov, leerDolares] as const] : [])];
@@ -412,19 +408,19 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, price: libre ? 0 : chair && !ex ? minPositivo(Object.values(x.hacen).map((v) => enD(v) || 0)) : precioDe(x.price),
     desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
     hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? enD(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
-    opts: x.opts,
-    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, cap: enteroDe(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: enteroDe(x.fper) || undefined, u: x.fu.trim() ? { es: x.fu.trim(), en: x.fu.trim() } : undefined,
-      inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
-      : rub === "fe" && !ex ? { k: x.k, a: { sem: x.k === "curso" ? x.esem : undefined, dur: x.fdur.trim() ? { es: x.fdur.trim(), en: x.fdur.trim() } : undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8).map((z) => ({ es: z, en: z })), no: x.eno.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
+    opts: x.opts.map((g) => ({ ...g, tEn: enGuardado(g.t, gAntes), o: g.o.map((o) => ({ ...o, nEn: enGuardado(o.n, oAntes) })) })),
+    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, cap: enteroDe(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: enteroDe(x.fper) || undefined, u: uno(x.fu, a0?.u),
+      inc: lista(x.finc, 6, a0?.inc) } }
+      : rub === "fe" && !ex ? { k: x.k, a: { sem: x.k === "curso" ? x.esem : undefined, dur: uno(x.fdur, a0?.dur),
+        inc: lista(x.finc, 8, a0?.inc), no: lista(x.eno, 6, a0?.no) } }
       : (rub === "edu" || rub === "ninos" || rub === "dep") && !ex ? { k: x.k, a: { team: rub === "dep" ? x.eteam : undefined, sem: x.esem, horas: enteroDe(x.ehrs) || undefined, dep: centavosDe(x.edep, 0), plan_n: x.eplan, g1: x.eg1, lvl: x.elvl,
-        cert: x.ecert.trim() ? { es: x.ecert.trim(), en: x.ecert.trim() } : undefined, certBy: x.ecertBy.trim() ? { es: x.ecertBy.trim(), en: x.ecertBy.trim() } : undefined, oficial: x.eof,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8).map((z) => ({ es: z, en: z })), no: x.eno.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
+        cert: uno(x.ecert, a0?.cert), certBy: uno(x.ecertBy, a0?.certBy), oficial: x.eof,
+        inc: lista(x.finc, 8, a0?.inc), no: lista(x.eno, 6, a0?.no) } }
       : rub === "noche" && !ex ? { k: x.k, a: { until: x.nuntil, pax: x.npax || undefined, tables: x.ntables, hr: x.nhr, dep: centavosDe(x.ndep, 0), dows: x.ndows, event_id: x.nev || undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
+        inc: lista(x.finc, 6, a0?.inc) } }
       : rub === "trans" && !ex ? { k: x.k, a: { sal: x.tsal, pax: x.tpax, dmin: x.tdmin, wait: x.twait, child: centavosDe(x.tchild, 0) || undefined,
-        from: x.tfrom.trim() ? { es: x.tfrom.trim(), en: x.tfrom.trim() } : undefined, to: x.tto.trim() ? { es: x.tto.trim(), en: x.tto.trim() } : undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, gov: centavosDe(x.gov, 0), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: { es: x.fu.trim(), en: s0?.a?.u?.es === x.fu.trim() ? s0.a.u.en : x.fu.trim() } } : {}), no: x.no.trim() ? [{ es: x.no.trim(), en: x.noEn.trim() || x.no.trim() }] : [] } } : {}),
+        from: uno(x.tfrom, a0?.from), to: uno(x.tto, a0?.to),
+        inc: lista(x.finc, 6, a0?.inc) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, gov: centavosDe(x.gov, 0), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: uno(x.fu, a0?.u) } : {}), no: x.no.trim() ? [uno(x.no, a0?.no?.[0])!] : [] } } : {}),
   }, ok);
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back } };
 }

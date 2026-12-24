@@ -5,6 +5,7 @@ const R = ENT.RAIZ;
 const V = 'apps/web/lib/visitas.ts', S = 'apps/web/lib/solicitudes.ts', L = 'apps/web/lib/catalogo-sub.ts', M = 'packages/db/migrations/0487_auto_reserva_por_servicio.sql', MAPA = 'packages/db/mapa-de-datos.json';
 const G = 'reservaPorServicio';
 const casos = [
+  [G, S, 'respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)', 'respuestasDe(f.resp, f.preguntas)'], // H-2 · la urgencia con preguntas que no leyó el servidor
   [G, V, 'const A = await askServicio(negocio, s.id, c)', 'const A = await askServicio(negocio, String(f.svc), c)'], // el servicio que diga el cliente
   [G, S, 'respuestasDe(f.resp, A?.preguntas ?? [])', 'respuestasDe(f.resp, (f as { preguntas?: Bi[] }).preguntas ?? [])'], // las preguntas que mande el cliente
   [G, L, '    const a = txt(L[i], 200);', '    const a = String(L[i] ?? "");'], // respuestas sin recortar

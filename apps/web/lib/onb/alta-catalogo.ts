@@ -43,7 +43,7 @@ export async function catalogoOn(c: Q, cat: string, compartir = false): Promise<
   return (await c.query<{ on: boolean }>(`select catalog_on as on from categories where id = $1${compartir ? " for share" : ""}`, [cat])).rows[0]?.on === true;
 }
 
-export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; forma: string | null; dur: number | null; a: AttrsPlantilla; unit: string | null; sk: string | null; sort: number; permiso: string | null /* CA-7a · la clase de permiso que pide (la suya o la de su subcategoría entera) */; alc: string | null /* su clase de alcohol */; reglas: ReglasTpl };
+export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; forma: string | null; dur: number | null; a: AttrsPlantilla; unit: string | null; sk: string | null; sort: number; permiso: string | null /* CA-7a · la clase de permiso que pide (la suya o la de su subcategoría entera) */; alc: string | null /* su clase de alcohol */; reglas: ReglasTpl; sec: Bi | null };
 /* Plantillas ENCENDIDAS de subcategorías vivas de la categoría (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo.
    Sin las que nunca tendrían precio, así que ni se sugieren ni se crean (alta y panel): una forma de cobrar que solo puede ser gratis (formaCobrable) y un
    plato o producto que el panel de la categoría no sabe editar (editorDe, lib/modulos-editor.ts; hallazgo G, 22 dic).
@@ -52,7 +52,7 @@ export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: 
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, alcohol = false): Promise<TplCat[]> {
   const T = (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tallas" | "label"> & { opts: unknown }>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.form as forma, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
-            t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.opts,
+            t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.opts, t.section as sec,
             case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategorias_piden_permiso p where p.subcategory_id = v.id) end as permiso
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
@@ -125,20 +125,22 @@ export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: stri
   return null;
 }
 
-export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl;
+export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
   alcohol?: { clase: string; ml: number; abv: number | null } }; // solo lo pone el editor de alcohol
-/* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. */
+/* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. En Hogar, la de su plantilla
+   («Reparaciones», «Instalación»): una por nombre, en el orden en que salen; lo que escribió el negocio va en la de su subcategoría. */
 export async function insertarFilas(c: Q, negocio: string, filas: readonly FilaCat[], nombres: ReadonlyMap<string, Bi>): Promise<string[]> {
   // En el orden de sus subcategorías (el del negocio), y en cada una servicio, plato y producto: el mismo orden de secciones que daba el alta de Auto.
   const sec = new Map<string, string>(), subs = [...new Set([...nombres.keys(), ...filas.map((f) => f.sub)])];
-  for (const key of subs.flatMap((s) => (["svc", "menu", "shop"] as const).map((m) => `${m}|${s}`)).filter((k) => filas.some((f) => `${f.mod}|${f.sub}` === k))) {
-    const [mod, sub] = key.split("|") as [Modulo, string];
-    const f = { mod, sub }, n = nombres.get(f.sub) ?? { es: "Lo que vendes", en: "What you sell" };
+  const clave = (f: FilaCat) => (f.secc ? `${f.mod}|=${f.secc.es.trim().toLowerCase()}` : `${f.mod}|${f.sub}`);
+  for (const f of subs.flatMap((s) => (["svc", "menu", "shop"] as const).flatMap((m) => filas.filter((x) => x.mod === m && x.sub === s)))) {
+    const key = clave(f), n = f.secc ?? nombres.get(f.sub) ?? { es: "Lo que vendes", en: "What you sell" };
+    if (sec.has(key)) continue;
     sec.set(key, (await c.query<{ id: string }>(
       `insert into item_sections (business_id, module, name, sort) values ($1, $2, $3::jsonb, (select coalesce(max(sort), -1) + 1 from item_sections where business_id = $1 and module = $2)) returning id::text`,
       [negocio, f.mod, JSON.stringify({ es: n.es.slice(0, 30), en: (n.en || n.es).slice(0, 30) })])).rows[0]!.id);
   }
-  return ponerFilas(c, negocio, filas.map((f) => ({ ...f, sec: sec.get(`${f.mod}|${f.sub}`)! })));
+  return ponerFilas(c, negocio, filas.map((f) => ({ ...f, sec: sec.get(clave(f))! })));
 }
 /* El ÚNICO insert de lo sugerido (el alta, «Agregar sugerido» y el editor de alcohol): sin precio, sin vender y con las reglas de su plantilla. Las tallas nacen en 0
    (cuántas quedan lo pone el dueño en Tu herramienta), como las que escribe en el editor. */
@@ -165,7 +167,7 @@ export function filaDe(cat: string, t: TplCat, p: Perfil | undefined, op: string
   const base = { sub: t.sub, tpl: t.id, mod: t.mod, name: t.name, desc: t.desc ?? { es: "", en: "" } };
   if (t.mod !== "svc") return { ...base, k: null, dur: null, a: {}, unit: t.unit, sk: t.sk, reglas: t.reglas };
   const v = motorSvc(cat, p, op, t.k, t.a, t.forma);
-  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: v.a, unit: null, sk: null } : null;
+  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: v.a, unit: null, sk: null, ...(cat === "NEG-HOGAR" && t.sec ? { secc: t.sec } : {}) } : null;
 }
 
 export class AltaCatNo extends Error { constructor(readonly es: string, readonly en: string, readonly paso: string) { super(es); } }

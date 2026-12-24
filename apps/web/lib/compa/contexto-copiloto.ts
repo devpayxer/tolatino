@@ -54,7 +54,7 @@ const SISTEMA_PUBLICO: Record<string, (v: Record<string, string>) => string> = {
   devuelto: (v) => `To'Latino le devolvió ${v.monto ?? ""} a su tarjeta`,
 };
 const ORDEN_MOT: Record<string, string> = { falta: "Falta algo", equivocado: "Llegó algo equivocado", frio: "Llegó frío o mal preparado", danado: "Llegó dañado o derramado", tarde: "Llegó tarde",
-  nollego: "No le llegó", pago: "Problema con el pago", otro: "Otro problema" };
+  nollego: "No le llegó", nolisto: "No estaba listo", pago: "Problema con el pago", otro: "Otro problema" };
 const ORDEN_Q: Record<string, string> = { reponer: "Que se lo repongan", devolver: "Que le devuelvan lo de esos platos", avisar: "Solo quiere que lo sepan" };
 const DECISION: Record<string, string> = { ok: "aceptó", alt: "propuso otra solución", no: "dijo que no puede" };
 
@@ -144,7 +144,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   const negocio = k.negocio?.name ? paraModelo(k.negocio.name, 80) : "";
   const tipo = KIND[h.k] ?? { es: "operación", en: "transaction" }, numero = `${/^\d/.test(h.num) ? "#" : ""}${h.num}`;
   const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub);
-  const quiere = h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
+  const quiere = h.k === "order" && h.wants === "devolver" && !h.items.length ? "Que le devuelvan el dinero del pedido" : h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
   // P-2b · Un encargo se hizo para una fecha: no se repone. El borrador lo sabe y no promete otro.
   const encargo = h.k === "order" && !!h.encargo;
   const cuerpo = h.body ? paraModelo(h.body) : "", resp = h.reply ? paraModelo(h.reply) : "";

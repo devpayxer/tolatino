@@ -19,6 +19,7 @@ const COLUMNAS = {
   "mandao_recurrences.pm": "coalesce(r.pm, m.pm) = $2 and r.status in ('active', 'paused')",
   "mandao_orders.pm": "m.pm = $2 and (o.status in ('pending', 'confirmed', 'change_proposed')",
   "payments.payment_method": "p.payment_method = $2 and p.status = 'held'",
+  "reservation_guarantees.pm": "cuenta_que_queda(m.user_id) = cuenta_que_queda($1::uuid) and m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging')",
   "offsession_charges.pm": "from offsession_charges q where q.pm = $2",
   "subscription_charges.pm": "from subscription_charges k where k.pm = $2",
   "payment_actions.pm": "from payment_actions pa where pa.user_id = $1::uuid and pa.pm = $2 and pa.status = 'pendiente' and pa.expires_at > now()",

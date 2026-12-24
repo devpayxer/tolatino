@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { cacheConAviso } from "./cache-aviso";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
@@ -205,10 +206,10 @@ export async function revisarFotosCom(postId: string): Promise<{ revision: numbe
   await Promise.all(F.map(async (f) => {
     const retenida = async (e: unknown) => { if (!(await (await import("./retencion-subida")).quedoRetenida(e, f.id))) throw e; };
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (sin rev_llave): una oculta por la revisión automática no se publica aquí.
-    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]).catch(retenida); return; }
+    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null and derechos_retenido('media', id::text) is null`, [f.id]).catch(retenida); await (await import("./derechos-retencion")).noVuelve(db(), "media", f.id, (a) => a); return; }
     const datos = await leerObjeto(f.url.replace(/^\/medios\//, "")).catch(() => null);
     const r = datos ? await revisarImagen(datos, R.img.p.umbral ?? 0.6) : { estado: "sin_servicio" as const, desnudez: null, ms: null };
-    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]).catch(retenida); return; }
+    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null and derechos_retenido('media', id::text) is null`, [f.id]).catch(retenida); await (await import("./derechos-retencion")).noVuelve(db(), "media", f.id, (a) => a); return; }
     revision++;
     await tx((c) => marcar(c, { kind: "media", id: f.id, regla: "img", autor: f.autor, ciudad: f.ciudad,
       detalle: r.estado === "marcada" ? `El modelo la marcó por desnudez (${Math.round((r.desnudez ?? 0) * 100)} %). No se ve hasta que la revises.` : "El modelo no respondió: revisión manual. No se ve hasta que la revises." }));
@@ -221,7 +222,7 @@ export type QueReporto = "post" | "comment" | "user";
 export async function reportar(viewer: string, que: QueReporto, id: string, motivo: string, nota: string, device: string | null): Promise<ResMod<{ oculto: boolean }>> {
   if (!REP.some(([k]) => k === motivo)) return no("Elige por qué lo reportas.", "Pick why you're reporting it.");
   if (que === "user" ? !UUID.test(id) : !ID.test(id)) return no("Eso ya no está.", "That is gone.");
-  const n = String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, MAX_NOTA) || null;
+  const n = tapar(String(nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim()).texto.slice(0, MAX_NOTA) || null;
   const dev = device && UUID.test(device) ? device : null;
   const r = await tx(async (c) => {
     const e = await efectoSancion(c, viewer);

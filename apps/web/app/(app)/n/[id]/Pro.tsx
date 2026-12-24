@@ -43,7 +43,8 @@ export function usePro(pp: ProPublico | null, es: boolean) {
           : h.est ? E2("Presupuesto antes de empezar. Nada se cobra sin tu OK.", "Estimate before starting. Nothing is charged without your OK.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]);
     if (pp.cant) notes.push(["ban", `${E2("No hace: ", "Does not: ")}${nm(pp.cant)}`]);
   }
-  notes.push(["calendar", E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
+  notes.push(["calendar", pp.sinNadie ? E2("Por ahora no toma citas en línea: llama a la oficina.", "Not taking online bookings right now: call the office.")
+    : E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
   const cons = pp.servicios.find((s) => s.k === "cons"), soloSinCita = pp.servicios.every((s) => s.k === "walk");
   const dl = (n: number) => (n <= 1 ? E2("El mismo día", "Same day") : E2(`${n} días`, `${n} days`));
   const riel = legal
@@ -69,7 +70,7 @@ function Fila({ v, it, tarjeta }: { v: Pr; it: Pr["top"][number]; tarjeta?: bool
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.price}</div>
         </div>
       </button>
-      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else v.abrir(it.id, e); }}>{it.walk ? v.E2("Cómo llegar", "Directions") : "Booking"}</Button>
+      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else if (v.pp.sinNadie && v.pp.negocio.telefono) { stop(e); v.llamar(); } else v.abrir(it.id, e); }}>{it.walk ? v.E2("Cómo llegar", "Directions") : v.pp.sinNadie ? v.E2("Llamar", "Call") : "Booking"}</Button>
     </div>
   );
 }
@@ -207,7 +208,7 @@ export function PrRiel({ v, onCta }: { v: Pr; onCta: () => void }) {
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.legal ? E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")}</div>
-      <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : <Button icon="calendar" block onClick={onCta}>Booking</Button>}</div>
+      <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.sinNadie ? v.pp.negocio.telefono && <Button icon="phone" block onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button icon="calendar" block onClick={onCta}>Booking</Button>}</div>
     </div>
   );
 }
@@ -220,7 +221,7 @@ export function PrBarra({ v, onCta }: { v: Pr; onCta: () => void }) {
         <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{v.desde}</div>
         <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${v.riel[0]!.k} · ${v.riel[0]!.v}`.toUpperCase()}</div>
       </div>
-      {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : <Button icon="calendar" onClick={onCta}>Booking</Button>}
+      {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.sinNadie ? v.pp.negocio.telefono && <Button icon="phone" onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button icon="calendar" onClick={onCta}>Booking</Button>}
     </div>
   );
 }

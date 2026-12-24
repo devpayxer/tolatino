@@ -7,7 +7,7 @@ import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
 import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
-import { SIN_DESDE } from "./oficios-texto";
+import { MAS_BARATA_SQL, SIN_DESDE } from "./oficios-texto";
 
 /* Página de categoría (APP-NEG-CAT). El servidor decide: qué mosaico está elegido, qué filtros existen (solo los
    activos en filter_options), el orden y la página. La configuración sale de categories.page (+ page_admin). */
@@ -216,14 +216,14 @@ export const conFotos = <X extends ConFotosJ>({ fotos_j, ...x }: X) => {
 /* C-018 · Lo de la tarjeta que sale de otras tablas, en UNA subconsulta por negocio de la página (después del límite, como FOTOS; nunca una consulta
    por tarjeta). «desde $N» usa items_biz_idx (Belleza y Auto); el perfil de la principal, la llave de subcategory_profiles; «llega hoy», la llave de trade_settings; la oferta, business_posts_negocio_idx. */
 /* «desde» de Auto: la misma regla que la ficha (lib/oficios-texto.ts desdeDe): fuera lo que se cotiza, por hora, planes, grúa y emergencia; el lavado
-   cuenta con su precio del tamaño chico (svc_attrs.sz[0]). El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
+   cuenta con su precio del tamaño chico (svc_attrs.sz[0]); con opciones, la combinación más barata (MAS_BARATA_SQL), también en Belleza. El perfil es el de la PRIMERA subcategoría VIVA en el orden de subcategory_ids (como la ficha),
    en toda categoría con la experiencia encendida (categories.catalog_on, CA-2b; una lectura por su llave primaria). */
 const SIN_DESDE_SQL = `array[${SIN_DESDE.map((k) => `'${k}'`).join(", ")}]::text[]`;
 export const EXTRAS = (x: string) =>
-  `case when ${x}.cat = 'NEG-BELL' then (select min(i.price_cents) from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
-                                            and not i.is_extra and i.price_cents > 0)
-        when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
-                                           from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
+  `case when ${x}.cat = 'NEG-BELL' then (select min(d.c) from (select i.price_cents + ${MAS_BARATA_SQL("i")} as c from items i where i.business_id = ${x}.id and ${SERVICIO_BELLEZA("i")}
+                                            and not i.is_extra and i.price_cents > 0) d where d.c > 0)
+        when ${x}.cat = 'NEG-AUTO' then (select min(d.c + d.o) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c, ${MAS_BARATA_SQL("i")} as o
+                                           from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0 and d.c + d.o > 0) end as "desdeCents",
    case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",

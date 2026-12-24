@@ -48,17 +48,17 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const DEC = cargar('apps/web/lib/fotos-decision.ts', {});
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
-  const COPIA = cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
+  const COPIA = cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
   const MOT = cargar('apps/web/lib/motivos-plantilla.ts', { './sanciones': cargar('apps/web/lib/sanciones.ts') }), APEL = {}; // APEL: las apelaciones reales de abajo (las dos se llaman entre sí)
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './motivos-plantilla': MOT, './apelaciones': APEL, './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': { avisar: async () => undefined },
     './fotos-decision': DEC, './fotos-segunda-opinion': { segundaOpinion: async () => ({ ...segunda, modelo: 'simulador', costo: 0, tokens: { entrada: 0, salida: 0 }, ms: 1 }) },
     './moderacion': { reglasMod: async () => reglas }, './moderacion-img': { revisarImagen: async () => ({ estado: 'ok', desnudez: 0.05, ms: 1 }) },
     './fotos-revision-copia': COPIA });
-  const AP = cargar('apps/web/lib/apelaciones.ts', { './motivos-plantilla': MOT, './evt-comun': { EVT_NO: [] }, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': { avisar: async () => undefined }, './db': base, './fotos-decision': DEC,
+  const AP = cargar('apps/web/lib/apelaciones.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './motivos-plantilla': MOT, './evt-comun': { EVT_NO: [] }, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': { avisar: async () => undefined }, './db': base, './fotos-decision': DEC,
     './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts', {}), './sanciones': cargar('apps/web/lib/sanciones.ts', {}), './fotos-revision': REV,
     './fotos-revision-copia': COPIA });
   Object.assign(APEL, AP);
-  const MENU = cargar('apps/web/lib/menu.ts', { './onb/alta-catalogo': { sugeridosPanel: async () => null }, './db': base, './admin-impuestos': cargar('apps/web/lib/admin-impuestos.ts', { './db': base, './impuesto-clases': cargar('apps/web/lib/impuesto-clases.ts') }), './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
+  const MENU = cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './onb/alta-catalogo': { sugeridosPanel: async () => null }, './db': base, './admin-impuestos': cargar('apps/web/lib/admin-impuestos.ts', { './db': base, './impuesto-clases': cargar('apps/web/lib/impuesto-clases.ts') }), './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
   const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
   try {
     await c.query('begin');

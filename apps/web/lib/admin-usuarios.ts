@@ -1,6 +1,7 @@
 import "server-only";
 import { DEF_APPS } from "./app-nativa-comun";
 import type { Staff } from "./admin";
+import { anotarLectura, lecturasDe } from "./lecturas-equipo";
 import { db } from "./db";
 import { telefonoBonito } from "./panel";
 import { uuidONulo } from "./llave-sql";
@@ -110,7 +111,9 @@ export async function usuario360(s: Staff, id: string) {
        from users u left join cities c on c.id = u.home_city_id left join zones z on z.city_id = u.home_city_id and z.id = u.zone_id
       where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[]))`, [id, s.cities, s.id])).rows[0];
   if (!u) return null;
-  const [neg, staff, notas, ses, compartidos, cambios, sanc, rec, reps, cl, cs, hist, ciudades] = await Promise.all([
+  await anotarLectura(s, "user", u.id, u.city_id);
+  const [lecturas, neg, staff, notas, ses, compartidos, cambios, sanc, rec, reps, cl, cs, hist, ciudades] = await Promise.all([
+    lecturasDe("user", id),
     db().query<{ id: string; name: string; kind: string; cat: string; plan: string; status: string }>(
       `select b.id, b.name, m.kind, c.name->>'es' as cat, coalesce(st.plan, 'free') as plan, b.status
          from business_members m join businesses b on b.id = m.business_id join categories c on c.id = b.category_id left join business_stats_cache st on st.business_id = b.id
@@ -181,7 +184,7 @@ export async function usuario360(s: Staff, id: string) {
     // 8d · Llaves de acceso (Face ID / huella): dispositivo, cuándo se agregó, la última vez y cuántas entradas; revocar con motivo.
     llaves: await (await import("./llaves/llaves")).llavesDe360(id),
     compartidos: compartidos.rows,
-    cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows, ciudades: ciudades.rows,
+    lecturas, cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows, ciudades: ciudades.rows,
   };
 }
 export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;

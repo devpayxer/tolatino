@@ -129,9 +129,9 @@ const casos = [
   ['etiqueta hold_stuck renovada', 'apps/web/lib/dinero-alertas.ts', 'hold_stuck: { es: "una retención atascada (no se soltó o no se renovó)", en: "a stuck hold (not released or not renewed)" },', 'hold_stuck: { es: "una retención renovada sin respuesta", en: "a renewed hold with no answer" },'],
   // 25 nov (sexta tanda) · La cita que cancela el cliente, y las pantallas del mercado, del apartado y del pedido que no se dio (0223).
   // La cita vuelve a devolver con devolverPago tirando el resultado.
-  ['cita cancela con devolverPago', 'apps/web/lib/citas-flujo.ts', '? await devolverAlCancelar(o, { actorId: userId, motivo: o.pay === "held"', '? await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "x", idem: `cx-${numero}` }).then(() => null) ?? await devolverAlCancelar(o, { actorId: userId, motivo: o.pay === "held"'],
+  ['cita cancela con devolverPago', 'apps/web/lib/citas-flujo.ts', 'const L = deuda ? await saldar(deuda) : [];', 'const L = deuda ? await saldar(deuda) : []; await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "x", idem: `cx-${numero}` });'],
   // Cancelar la cita deja de decir que la retención no se soltó.
-  ['cita sin soltada', 'apps/web/lib/citas-flujo.ts', 'soltada = vistaSoltada(d);', 'soltada = undefined;'],
+  ['cita sin soltada', 'apps/web/lib/citas-flujo.ts', 'soltada = vistaSoltada(L[0]);\n        if (deuda)', 'soltada = undefined;\n        if (deuda)'],
   // Al negocio, otra vez el depósito entero aunque ya hubo una devolución parcial.
   ['cita se queda el depósito entero', 'apps/web/lib/citas-flujo.ts', 'const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));', 'const queda = o.dep;'],
   // biz_cita_cx vuelve a {dep} con lo decidido.

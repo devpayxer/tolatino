@@ -1,5 +1,5 @@
 /* Seguridad · S-75 · La lista única de las rutas que llevan un código detrás: lo que va después de ellas no se guarda en ningún registro. La usan la familia de
-   una ruta (tapar.ts y lib/nativo/reporte.ts), el texto de los errores (tapar.ts) y los dos nginx, que la repiten en sus map: el guardián registroSinDatos los
+   una ruta (tapar.ts y lib/nativo/reporte.ts), el texto de los errores (tapar.ts) y los dos nginx, que la repiten en sus map: su guardián (registroSinDatos, que sube con ellos) los
    compara con esta. Sin «/» al principio ni al final; en minúsculas. */
 export const RUTAS_CON_CODIGO = [
   "envio",

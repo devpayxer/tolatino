@@ -22,7 +22,7 @@ import { enviarWebPush, temaDe, type ResultadoPush } from "./webpush";
      los tokens sin uso (push_inactivo_dias). */
 
 export const GENERICO = { es: { t: "To'Latino", b: "Tienes un aviso nuevo en To'Latino." }, en: { t: "To'Latino", b: "You have a new notice in To'Latino." } };
-const URGENTE = new Set(["biz_req", "puerta_abre"]);
+const URGENTE = new Set(["biz_req", "biz_tarde", "puerta_abre"]);
 
 /* Los teléfonos a los que va un aviso de la persona `u` para la app `app` (expresiones SQL). */
 export const destino = (u: string, app: string, canales: string) => `t.user_id = ${u} and t.revoked_at is null and t.provider = any(${canales})
@@ -34,7 +34,7 @@ export const canales = async () => [...(await canalesEncendidos())];
 export const estadoPushSql = (u: string, tp: string, tz: string, can: string) => `case
   when not ${tp}.push or (${tp}.grp = 'mkt' and coalesce(${u}.notif_prefs->>'mkt_push', '') <> 'true') then 'no'
   when ${tp}.pref is not null and coalesce(${u}.notif_prefs->>${tp}.pref, '') = 'false' then 'apagado'
-  when ${tp}.grp <> 'crit' and ${tp}.key <> 'biz_req' and coalesce(${u}.notif_prefs->>'quiet', '') <> 'false' and extract(hour from now() at time zone ${tz}) not between 7 and 21 then 'silencio'
+  when ${tp}.grp <> 'crit' and ${tp}.key not in ('biz_req', 'biz_tarde') and coalesce(${u}.notif_prefs->>'quiet', '') <> 'false' and extract(hour from now() at time zone ${tz}) not between 7 and 21 then 'silencio'
   when exists (select 1 from push_tokens t where ${destino(`${u}.id`, `${tp}.app`, can)}) then 'pendiente'
   else 'sin_app' end`;
 

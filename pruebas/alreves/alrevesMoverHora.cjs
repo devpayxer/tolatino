@@ -8,9 +8,13 @@ const MANO = 'cambia la hora de una cita a mano', SOLA = 'los caminos que cambia
 const casos = [
   [F, 'const libre = await sigueLibre(c, o, p.ymd, p.m);', "const libre = await sigueLibre(c, o, p.ymd, p.m); await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4 where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);", MANO], // la línea del fallo real
   [L + 'reservas.ts', 'update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::', "update operations set scheduled_at = (case when kind = 'appointment' then null end), party_size = $5, details = details || $6::", MANO],
-  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera'", "details - 'rec24' - 'rec2' - 'late' - 'espera'", 'con la hora se mueve la franja'],
-  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera'", '(${WIN_CON})', 'con la hora se mueve la franja'],
-  [S, "and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = '' returning", 'returning', 'solo mueve una cita viva'],
+  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", "details - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", 'con la hora se mueve la franja'],
+  [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'sm'", '(${WIN_CON})', 'con la hora se mueve la franja'],
+  [S, "and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = any(case when $6::boolean then array['', 'road'] else array[''] end) returning", 'returning', 'solo mueve una cita viva'],
+  [S, "array['', 'road'] else array['']", "array['', 'road'] else array['', 'road']", 'solo mueve una cita viva'],
+  [F, 'confirma: true, tarde, por:', 'confirma: true, tarde: true, por:', 'solo con el sí del cliente'],
+  [F, 'tz: o.tz, por: { evento: "change_accepted"', 'tz: o.tz, tarde: true, por: { evento: "change_accepted"', 'solo con el sí del cliente'],
+  [S, " - 'espera' - 'sm'", " - 'espera'", 'lo que se le preguntó'],
   [S, 'set scheduled_at = ${at}, late_notice_at = null, details', 'set scheduled_at = ${at}, late_notice_at = null, total_cents = 0, details', 'nunca toca el dinero'],
   [C, 'const movida = await moverHora(c,', 'const movida = await otraCosa(c,', SOLA],
   [V, 'if (!(await moverHora(c,', 'if (!(await otraCosa(c,', SOLA],
@@ -25,7 +29,7 @@ const casos = [
   [S, 'o.conf_tarde && o.mins_to > 0 ?', 'o.conf_tarde ?', 'cancelar gratis por una confirmación tardía'],
   [S, ' and ${LIBRE_HASTA} > greatest(o.sent_at,', ' and ${LIBRE_HASTA} > least(o.sent_at,', 'cancelar gratis por una confirmación tardía'],
   [L + 'cambio-cita.ts', 'o.mins < cxh * 60;', 'o.mins < 0;', 'un cambio de hora tardío no se confirma solo'],
-  [S, '  const s = await soltarRetencion(x.id, { es: "La cita quedó', '  await devolverTodo({ id: x.id } as never, {} as never);\n  const s = await soltarRetencion(x.id, { es: "La cita quedó', 'no cobra ni devuelve nada'],
+  [S, '  const L = await saldar(llaveSalida(x.number)), t =', '  await devolverTodo({ id: x.id } as never, {} as never);\n  const L = await saldar(llaveSalida(x.number)), t =', 'va solo por seDebe y saldar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

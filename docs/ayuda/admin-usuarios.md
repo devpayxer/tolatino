@@ -66,6 +66,8 @@ Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.». Si se intenta igual (
 tampoco se puede: «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.» A alguien del equipo de To'Latino primero se le quita el rol (Sistema › Equipo). Toda acción pide motivo y queda en la auditoría. Nada se borra: estados.
 
 ## Preguntas frecuentes
+**¿Queda registro de que abrí una ficha?** Sí. Cada vez que alguien del equipo abre la ficha de una persona queda anotado quién y cuándo; se ve al
+final de la pestaña Seguridad, en «Quién abrió esta ficha» (las últimas 15). Cambiar de pestaña o volver antes de 30 minutos es la misma apertura.
 **¿Le llega un SMS cuando lo sancionan?** Con una advertencia, no. Con silencio, bloqueo de publicación, suspensión o baneo, sí, cuando no hay push que lleve el aviso; no sale de noche (salvo que la persona apagó sus horas de silencio) ni a quien dijo STOP. Siempre lo ve en la campana y en Mi cuenta > Avisos de moderación.
 
 **¿Puede apelar?** Sí: el aviso de la sanción trae «Apelar» (Mi cuenta › Avisos de moderación) y la revisa una persona del
@@ -181,6 +183,8 @@ either: «That phone belongs to your account, or one merged with yours: another 
 is logged in the audit. Nothing is deleted: statuses.
 
 ### FAQ
+**Is there a record that I opened a profile?** Yes. Every time someone on the team opens a person's profile, who and when is recorded; it shows at the
+end of the Security tab, in “Who opened this profile” (the last 15). Switching tabs or coming back within 30 minutes is the same opening.
 **Do they get a text when they are sanctioned?** Not for a warning. For a mute, posting block, suspension or ban, yes, when there is no push to carry the notice; it does not go out at night (unless the person turned off their quiet hours) or to someone who said STOP. They always see it in the bell and in My account > Moderation notices.
 
 **Can they appeal?** Yes: the sanction notice carries «Appeal» (My account › Moderation notices) and a team member other than the one who

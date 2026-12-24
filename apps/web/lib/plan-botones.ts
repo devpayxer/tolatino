@@ -38,7 +38,7 @@ async function plan(c: PoolClient, numero: string, tomar = true): Promise<P | nu
 /* Las visitas del plan sin cerrar, de la más próxima en adelante (o una, por su id), con la fila de su mes y qué pasa si se cancela AHORA: la misma cuenta que la cita (citas-salidas › alCancelar).
    camino: el cobro de ese mes ya salió y todavía no contesta (el que espera a su banco no cuenta: lo cierra quien llama, como siempre). */
 async function vivas(c: PoolClient, p: P, id: string | null = null): Promise<V[]> {
-  const L = (await c.query<V & { mins_to: number; conf_tarde: boolean; fin: number; nl_min: number }>(
+  const L = (await c.query<V & { mins_to: number; conf_tarde: boolean; fin: number; nl_min: number; ido: boolean }>(
     `select o.id::text, o.number as num, o.status as st, coalesce(o.status_detail, '') as detail, o.scheduled_at > now() as futura, (o.scheduled_at at time zone c.timezone)::date::text as dia,
             (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m, coalesce(o.duration_min, 120) as win, plan_mes_de_visita(o.details, o.scheduled_at, c.timezone)::text as mes, o.details as det,
             coalesce(bp.cancel_free_h, 2) as cxh, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins_to, ${SALIDA_SQL}, f.state as estado, f.payment_id::text as pago, coalesce(y.amount_cents - y.refunded_cents, $2::int) as monto,
@@ -47,7 +47,7 @@ async function vivas(c: PoolClient, p: P, id: string | null = null): Promise<V[]
        from operations o join cities c on c.id = o.city_id left join booking_policies bp on bp.business_id = o.business_id
        left join plan_months f on f.plan_id = $3::bigint and f.month = plan_mes_de_visita(o.details, o.scheduled_at, c.timezone) left join payments y on y.id = f.payment_id
       where o.kind = 'appointment' and o.details->>'plan' = $1 and o.status in ('pending', 'confirmed', 'change_proposed') and ($4::bigint is null or o.id = $4::bigint) order by o.scheduled_at, o.id`, [p.num, p.precio, p.id, id])).rows;
-  return L.map((v) => { const razon = alCancelar({ status: v.st, detail: v.detail || null, det: v.det, mins_to: v.mins_to, cxh: v.cxh, conf_tarde: v.conf_tarde, fin: v.fin, nl_min: v.nl_min, dep: 0, pay: null, amount: null, refunded: null }).razon; return { ...v, razon, tarde: razon === "tarde" || razon === "camino" }; });
+  return L.map((v) => { const razon = alCancelar({ status: v.st, detail: v.detail || null, det: v.det, mins_to: v.mins_to, cxh: v.cxh, conf_tarde: v.conf_tarde, fin: v.fin, nl_min: v.nl_min, ido: v.ido, dep: 0, pay: null, amount: null, refunded: null }).razon; return { ...v, razon, tarde: razon === "tarde" || razon === "camino" }; });
 }
 /* ¿La cancelación tarde de esta visita se repone? La gratis del mes, una (la misma cuenta que planes › reponerVisita). Con el plan parado por la persona o cancelado no hay dónde ponerla. */
 async function seRepone(c: PoolClient, p: P, v: V): Promise<boolean> {

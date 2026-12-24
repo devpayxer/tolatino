@@ -11,9 +11,12 @@ import type { CitaAyudaVista, MotivoCita, QuiereCita } from "@/lib/ayuda-cita";
 import type { CitaVista } from "@/lib/citas";
 import { subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
 import { ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
+import { CajaGarantia } from "./Garantia";
+import type { VistaConGarantia } from "@/lib/garantia-reclamo";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { motivoAyuda } from "@/lib/ayuda-motivos";
+import { cierraSola } from "@/lib/plazo-txt";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "OrderTracker";
@@ -32,10 +35,11 @@ const RSN_B: [MotivoCita, string, string, boolean][] = [["cobro", "Cobraron más
 const RSN_ABIERTA = (E2: (es: string, en: string) => string): Partial<Record<MotivoCita, string>> => ({ medias: E2("Dejaron el trabajo a medias", "They left the job half done"), noatendio: E2("No me atendieron", "They did not see me"), win: E2("No llegó en la franja", "Did not arrive in the window") });
 
 /* Lo que la pantalla usa de la operación: una cita, o (4s) un pedido del mercado M-… o un apartado A-… armados igual. */
-export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
+export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro" | "cierre">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
   // 4if · Visitas y pruebas (D-…): la copia del total que la persona vio al pedir y qué pidió (visita · prueba · cita…).
   copia?: { k: { es: string; en: string }; cents: number } | null; que?: string };
-export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: CitaAyudaVista; es: boolean; estaba?: boolean }) {
+export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: VistaConGarantia; es: boolean; estaba?: boolean }) {
+  const solo = !!v.trabajo?.solo; // HGR-4 · solo cabe reclamar la garantía: «quedó mal», sin pedir dinero
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   // Auto (CFG.ahelp) y Hogar (neg-hogar-rev.js): sus motivos, lo que se pide y sus textos; Belleza sigue igual (bhelp).
@@ -118,11 +122,12 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     rub !== "belleza" ? !v.devolvible ? ["rev", "Que me devuelvan", "Refund me", "Lo pagado en persona te lo devuelve el negocio", "The business refunds what you paid in person"] : ["rev", "Devolución a mi tarjeta", "Refund to my card", "Lo cobrado de más · 3–5 días hábiles", "The overcharge · 3–5 business days"] : ["rev", "Que me devuelvan", "Refund me", "Lo cobrado de más o el depósito", "The overcharge or the deposit"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${quien} y To’Latino`, `Read by ${quien} and To’Latino`]];
   // 22 dic (S4) · Con la cita abierta (en marcha, o «No me atendieron») el servidor dice qué motivos caben y nada vuelve a la tarjeta ahora.
   const media = v.momento === "media", noAt = v.momento === "noatendio", abierta = media || noAt;
-  const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => (v.plan ? s[0] === "avis" || (s[0] === "corr" && !v.plan.repuesta) : !sinDar || s[0] !== "corr")).map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
+  const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => (v.plan ? s[0] === "avis" || (s[0] === "corr" && !v.plan.repuesta) : !sinDar || s[0] !== "corr")).filter((s) => !solo || s[0] !== "rev").map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
   const rsn: [MotivoCita, string, string, boolean][] = abierta ? v.motivos.map((k) => RSN.find((x) => x[0] === k) ?? [k, RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), false]) : RSN.filter((r) => v.soloNoLlego !== undefined ? v.motivos.includes(r[0]) /* A-1 · Mercados y Tiendas: los que dice el servidor */ : v.plan ? r[0] === "otro" : !sinDar || r[0] === "dep" || r[0] === "otro");
+  if (solo) rsn.splice(0, rsn.length, ...RSN.filter((x) => v.motivos.includes(x[0])));
   if (v.plan?.nadie) rsn.unshift(["nollego", E2("Sí estaba en casa", "I was home"), E2("Sí estaba en casa", "I was home"), false]);
   const [amp, setAmp] = useState(false);
-  const [r, setR] = useState<MotivoCita | null>(noAt ? "noatendio" : v.plan ? (estaba && v.plan.nadie ? "nollego" : "otro") : null), [nota, setNota] = useState(estaba && v.plan?.nadie ? E2("Sí estaba en casa y nadie tocó ni llamó.", "I was home and nobody knocked or called.") : ""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : v.plan ? (v.plan.repuesta ? "avis" : "corr") : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
+  const [r, setR] = useState<MotivoCita | null>(solo ? v.motivos[0]! : noAt ? "noatendio" : v.plan ? (estaba && v.plan.nadie ? "nollego" : "otro") : null), [nota, setNota] = useState(estaba && v.plan?.nadie ? E2("Sí estaba en casa y nadie tocó ni llamó.", "I was home and nobody knocked or called.") : ""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : v.plan ? (v.plan.repuesta ? "avis" : "corr") : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [flash, setFlash] = useState("");
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const volver = () => router.push(c.numero.startsWith("B-") ? `/eventos/orden/${c.numero}` : c.numero.startsWith("M-") ? `/mercado/${c.numero}` : c.numero.startsWith("A-") ? `/apartado/${c.numero}` : c.numero.startsWith("F-") ? `/fiesta/${c.numero}` : c.numero.startsWith("EP-") ? `/privado/${c.numero}` : c.numero.startsWith("V-") ? `/viaje/${c.numero}` : c.numero.startsWith("N-") ? `/noche/${c.numero}` : c.numero.startsWith("I-") ? `/insc/${c.numero}` : c.numero.startsWith("D-") ? `/vis/${c.numero}` : `/cita/${c.numero}`);
@@ -143,6 +148,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     : rub === "tienda" ? E2("Miramos el precio que la tienda publicó y tu recibo. Lo cobrado en la app vuelve a tu tarjeta; lo pagado en la caja te lo devuelve la tienda.", "We check the price the store posted and your receipt. What was charged in the app goes back to your card; what you paid at the register the store returns.")
     : rub === "salud" ? E2("Nada se cobra en To’Latino: lo que se devuelve, lo devuelve el consultorio. La solicitud no borra tu reseña.", "Nothing is charged on To’Latino: any refund comes from the office. The request does not remove your review.")
     : rub === "pro" ? E2("Nada se cobra en To’Latino: lo que se devuelve, lo devuelve la oficina. Nadie te garantiza un resultado; sí lo acordado por escrito.", "Nothing is charged on To’Latino: any refund comes from the office. No one guarantees a result; what was agreed in writing, yes.")
+    : rub === "hogar" && solo ? E2("Pide que vuelvan sin cargo o solo avisa. La solicitud no borra tu reseña.", "Ask them to come back at no charge or just let them know. The request does not remove your review.")
     : rub === "hogar" ? E2("Solo se devuelve lo que se cobró de más o lo que el negocio acepte. La solicitud no borra tu reseña.", "Only what was overcharged or what the business agrees to is refunded. The request does not remove your review.")
     : rub === "auto" ? E2("Nada se hace ni se cobra sin tu OK.", "Nothing is done or charged without your OK.") : c.st === "cx" ? "" : E2("Lo que pagas es el precio publicado.", "You pay the posted price.");
   const svcT = es ? c.svc.es : c.svc.en || c.svc.es;
@@ -172,7 +178,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
       <div className="mx-auto lg:max-w-[1080px]">
         {cabeza(sub)}
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:px-0 lg:pt-0">
-          <div className="flex min-w-0 flex-col gap-3">{avisos}{izq}</div>
+          <div className="flex min-w-0 flex-col gap-3">{avisos}<CajaGarantia v={v} es={es} />{izq}</div>
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-6">{der}</div>
         </div>
       </div>
@@ -192,6 +198,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
       : ac.estado === "applied" ? (ac.devuelve > 0 ? E2(`Vuelven ${dinero(ac.devuelve)} a tu tarjeta en 3–5 días hábiles.`, `${dinero(ac.devuelve)} goes back to your card in 3–5 business days.`) : E2("Se descontó del total de la cita.", "It came off the booking total."))
       : E2("La cita no se dio, así que no hay total que rebajar.", "The booking did not happen, so there is no total to reduce.");
     const canc = a.reason === "noatendio" && !noAt;
+    const oficio = rub === "auto" || rub === "hogar"; // D-3: lo aceptado con la cita ya cerrada puede ir parte a la tarjeta y parte en persona
     const okT = a.fuera === "pending" || (sd && a.wants === "rev") ? `${E2("Te devuelven ", "They refund you ")}${a.offer ? dinero(a.offer) : E2("lo cobrado", "the charge")}` : a.wants === "llamar" ? E2("Te llaman", "They call you") : a.wants === "otra" ? E2("Otra visita", "Another visit") : a.wants === "antes" ? E2("Lo arreglan antes de firmar", "They fix it before signing") : a.wants === "seg" ? E2("Corrigen el cobro a tu seguro", "They fix the charge to your insurance") : a.wants === "fin" ? E2("Terminan lo acordado", "They finish what was agreed") : a.wants === "rev" ? `${E2("Te devolvemos ", "Refunding ")}${dinero(a.offer ?? a.refunded ?? 0)}` : a.wants === "corr" ? (es ? SOL[0]![1] : SOL[0]![2]) : E2("Gracias por avisar", "Thanks for letting us know");
     const okS = a.wants === "seg" ? E2("Te mandan la factura corregida en 10 días.", "They send you the corrected bill within 10 days.") : a.wants === "fin" ? E2("Sin cobrarte más.", "At no extra charge.")
       : a.fuera === "pending" ? E2(`Te lo devuelve ${quien} directamente: no pasó por la app. Cuando lo tengas, confirma «Me lo devolvieron».`, `${quien} refunds you directly: it did not go through the app. Once you have it, confirm «They refunded me».`)
@@ -200,7 +207,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
       : a.wants === "rev" && sp ? (rub === "salud" ? E2("Te lo devuelve el consultorio, como pagaste.", "The office refunds you the way you paid.") : E2("Te lo devuelve la oficina, como pagaste.", "The office refunds you the way you paid."))
       : a.wants === "rev" ? (a.refunded > 0 || v.devolvible > 0 ? E2("Devuelto a tu tarjeta en 3–5 días hábiles.", "Back to your card in 3–5 business days.") : sinCobro ? E2("No se te cobra: lo retenido en tu tarjeta se suelta.", "You are not charged: the hold on your card is released.") : E2("Lo pagaste en el local: te lo devuelven en el local.", "You paid at the shop: they refund you at the shop.")) : a.wants === "corr" ? E2("Te dan otra cita para arreglarlo.", "They give you a new booking to fix it.") : "";
     // 9n-4 · 4if: se cerró sola porque nunca confirmaste ni dijiste que no (ayuda_devuelto_dias).
-    const doneT = a.fuera === "confirmed" ? E2("Te lo devolvieron", "They refunded you") : a.fuera === "expired" ? E2("Se cerró sola: no nos dijiste si te lo devolvieron. Si no, escríbenos en Soporte.", "It closed on its own: you did not tell us if they refunded you. If not, write to us in Support.") : ac ? acT : a.closedBy === "user" ? (a.decision === "alt" && !sd ? `${E2("Devuelto ", "Refunded ")}${dinero(a.refunded || a.offer || 0)}` : okT) : a.resolution ?? "";
+    const doneT = a.fuera === "confirmed" ? E2("Te lo devolvieron", "They refunded you") : a.fuera === "expired" ? E2("Se cerró sola: no nos dijiste si te lo devolvieron. Si no, escríbenos en Soporte.", "It closed on its own: you did not tell us if they refunded you. If not, write to us in Support.") : ac && !(a.decision === "alt" && ac.monto !== a.offer) ? acT : a.closedBy === "user" ? (a.decision === "alt" && oficio && a.refunded !== a.offer ? E2(`Aceptaste ${dinero(a.offer ?? 0)} menos`, `You accepted ${dinero(a.offer ?? 0)} off`) : a.decision === "alt" && !sd ? `${E2("Devuelto ", "Refunded ")}${dinero(a.refunded || a.offer || 0)}` : okT) : a.resolution ?? "";
     const H: Record<string, [string, string, string, string, string, string]> = {
       sent: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${quien}`, E2(`Responde hasta el ${fecha(a.vence)}. Si no, To’Latino la revisa en 48 h.`, `Replies by ${fecha(a.vence)}. Otherwise, To’Latino reviews it within 48 h.`)],
       ok: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ACEPTÓ", "ACCEPTED"), okT, okS],
@@ -214,11 +221,17 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     // 22 dic (S4) · Con la cita abierta los textos de siempre mentirían (hablan de devolver ahora): se cambian los que tocan.
     if (noAt && a.reason === "noatendio") H.sent![5] = v.depPagado > 0 ? E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela y se te devuelve lo que pagaste.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled and what you paid is refunded.`)
       : E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled.`);
+    if (noAt && a.reason === "noatendio") {
+      H.no![4] = `${quien}${E2(" dice que sí te atendió", " says they did see you")}`;
+      H.no![5] = E2(`Si no fue así, pide que To’Latino lo revise antes del ${fecha(a.cierra)}: después la cita se cierra.`, `If that is not right, ask To’Latino to review it before ${fecha(a.cierra)}: after that the booking closes.`);
+    }
     if (media) {
       H.sent![5] = E2(`Responde hasta el ${fecha(a.vence)}. Si no, To’Latino la revisa en 48 h. Lo que acuerden se aplica al cerrar la cita.`, `Replies by ${fecha(a.vence)}. Otherwise, To’Latino reviews it within 48 h. Whatever you agree applies when the booking closes.`);
       H.alt![4] = `${E2("Rebajarte ", "Take off ")}${dinero(a.offer ?? 0)}`;
       H.alt![5] = E2("Tú decides. Se aplica al cerrar la cita; hoy no vuelve dinero. Si no te sirve, pide revisión a To’Latino.", "You decide. It applies when the booking closes; no money back today. If it does not work for you, ask To’Latino to review.");
       H.no![5] = E2("Si no estás de acuerdo, To’Latino la revisa en 48 h.", "If you disagree, To’Latino reviews it within 48 h.");
+      // D-3 · Ya se le avisó: hasta cuándo puede decir algo antes de que la cita se cierre sola.
+      if (c.cierre?.k === "fecha") for (const k of ["ok", "alt", "no"]) H[k]![5] += cierraSola(c.cierre, es);
     }
     if (ac && a.wants === "rev") { H.ok![4] = acT; H.ok![5] = acS; }
     if (canc && a.decision === "ok") { H.ok![4] = E2("La cita se canceló", "The booking was cancelled"); H.ok![5] = v.depPagado > 0 ? E2("Lo que pagaste vuelve a tu tarjeta en 3–5 días hábiles.", "What you paid goes back to your card in 3–5 business days.") : E2("No habías pagado nada en la app.", "You had not paid anything in the app."); }
@@ -239,7 +252,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     const g = v.garantia;
     if (g && !g.usada) acts.unshift(["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => router.push(`/n/${g.negocio}/visita?s=${encodeURIComponent(g.svc)}${g.o ? `&o=${encodeURIComponent(g.o)}` : ""}${g.w ? `&w=${encodeURIComponent(g.w)}` : ""}&warr=${encodeURIComponent(g.num)}`)]);
     if (g?.usada) acts.unshift(["calendar", `${E2("Ver tu visita sin cargo · ", "See your free visit · ")}${g.usada}`, () => router.push(`/cita/${g.usada}`)]);
-    if (v.ampliar) acts.push(["edit", E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
+    if (v.ampliar) acts.push(["edit", v.trabajo?.otraVez ? E2("Reclamar la garantía", "Claim the warranty") : E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(solo ? v.motivos[0]! : null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
     const respondio = st !== "sent" && !!a.reply;
     const steps = [{ label: a.ampliada ? E2("Ampliada", "Added to") : E2("Enviada", "Sent"), time: hora(a.ampliada ?? a.at), state: "done" }, { label: a.directa ? E2("Revisión de To’Latino", "To’Latino review") : `${E2("Respuesta de ", "Reply from ")}${quien}`, time: hora(a.replyAt), state: a.directa ? (st === "done" ? "done" : "current") : st !== "sent" ? "done" : "current" },
       { label: E2("Terminada", "Finished"), time: hora(a.resolvedAt), state: st === "done" ? "done" : st !== "sent" ? "current" : "next" }];
@@ -314,7 +327,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Cit
     if (x?.ok) { if (amp) { setAmp(false); setOcupado(false); } refrescar(router); return; }
     setOcupado(false); setError(x && !x.ok ? (es ? x.msg.es : x.msg.en) : E2("No se pudo enviar. Revisa tu conexión.", "Could not send. Check your connection."));
   };
-  const cta = amp ? E2("Enviar ampliación", "Send addition") : E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);
+  const cta = amp && !v.trabajo?.otraVez ? E2("Enviar ampliación", "Send addition") : E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);
   const tuCita = (
     <div data-screen-label="Ayuda con la cita · tu cita" className={caja}>
       <div className={T17}>{rub === "evt" ? E2("Tu orden de boletos", "Your ticket order") : rub === "fe" ? E2("Tu fecha", "Your date") : rub === "inm" || rub === "dealer" ? (prueba ? E2("Tu prueba de manejo", "Your test drive") : E2("Tu visita", "Your visit")) : ins ? E2("Tu inscripción", "Your enrollment") : rub === "noche" ? E2("Tu noche", "Your night") : rub === "evp" ? E2("Tu evento privado", "Your private event") : rub === "fiesta" ? E2("Tu fiesta", "Your party") : rub === "trans" ? E2("Tu viaje", "Your trip") : rub === "merc" ? E2("Tu pedido", "Your order") : rub === "tienda" ? E2("Tu compra", "Your purchase") : E2("Tu cita", "Your appointment")}</div>

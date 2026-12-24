@@ -7,9 +7,9 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { Casa, OficiosPublico } from "@/lib/oficios-publico";
-import { HojaCasa, useOficio } from "../n/[id]/Oficios";
+import { HojaCasa, PreguntasServicio, useOficio } from "../n/[id]/Oficios";
 import { subirFoto } from "@/lib/subir-foto";
-import type { ParaLlamar } from "@/lib/solicitudes";
+import type { ParaLlamar, PideEm } from "@/lib/solicitudes";
 import { pedirEmergencia } from "./acciones";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
 import { uuid } from "@/lib/uuid";
@@ -22,7 +22,7 @@ const { Icon, Button, Chip } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const dinero = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
-export type OpcionEm = { ek: string; t: { es: string; en: string }; n: number; lo: number; hi: number; llamar: ParaLlamar[] };
+export type OpcionEm = { ek: string; t: { es: string; en: string }; n: number; lo: number; hi: number; llamar: ParaLlamar[]; pide: PideEm };
 
 export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911, op }: { opciones: OpcionEm[]; casa: Casa | null; es: boolean; yo: boolean; desde: string | null; ek0: string | null; linea911: { es: string; en: string }; op: OficiosPublico | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
@@ -33,6 +33,8 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   const [ek, setEk] = useState<string | null>(ek0), [nota, setNota] = useState(""), [acceso, setAcceso] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [tope, setTope] = useState<ParaLlamar[]>([]);
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
+  // Las respuestas son de ese tipo de urgencia: al cambiar de tipo no se arrastran.
+  const [resps, setResps] = useState<Record<string, string[]>>({});
   const o = opciones.find((x) => x.ek === ek) ?? null, nadie = !!casa && !!o && !o.n;
   const miss = [!ek ? E2("Elige qué pasa", "Pick what is going on") : null, !casa ? E2("Agrega tu casa", "Add your home") : null,
     nadie ? E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.") : null].filter(Boolean) as string[];
@@ -47,7 +49,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
     if (!yo) return entrar();
     if (miss.length || ocupado || !ek) return;
     setOcupado(true); setError(null); setTope([]);
-    const r = await pedirEmergencia({ ek, nota, acceso, fotos: fotos.map((f) => f.id), clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
+    const r = await pedirEmergencia({ ek, nota, acceso, fotos: fotos.map((f) => f.id), resp: resps[ek] ?? [], clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." }, llamar: [] }));
     setOcupado(false);
     if (r.ok) router.push(`/pre/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); setTope(r.llamar ?? []); }
   };
@@ -70,7 +72,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A TU CASA", "SENT TO THE PRO 24/7 BUSINESSES THAT REACH YOUR HOME")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
-        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
+        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.06] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
         <div className={`flex flex-col gap-3 p-4 ${caja}`}>
           <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Tu casa", "Your home")}</div>
           <button type="button" onClick={() => (v ? v.setSheet("casa") : router.push(`/cuenta/direcciones?volver=${encodeURIComponent("/emergencia")}`))} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
@@ -93,6 +95,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
             </div>)}
           {/* Sin ningún Pro que llegue no hay a quién contarle: la lista de «Llama directo» queda enseguida. */}
           {!nadie && <>
+          {o && (o.pide.preguntas.length > 0 || o.pide.aviso) && <PreguntasServicio es={es} pide={{ ask: {}, ...o.pide }} resp={resps[o.ek] ?? []} setResp={(r) => setResps((x) => ({ ...x, [o.ek]: r }))} seguro={null} setSeguro={() => {}} />}
           <div>
             <div className="flex justify-between gap-2.5"><span className={K}>{E2("CUÉNTALES · OPCIONAL", "TELL THEM · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 300</span></div>
             <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} aria-label={E2("Qué pasa", "What is going on")} placeholder={E2("Ej.: se reventó un tubo en el sótano, ya cerré la llave principal…", "E.g. a pipe burst in the basement, I already shut the main valve…")}
@@ -117,7 +120,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

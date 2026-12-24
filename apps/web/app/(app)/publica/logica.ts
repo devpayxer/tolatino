@@ -187,10 +187,38 @@ export function locOk(d: Borrador) {
   if (op === "rento") return !!(d.join || (d.joinName || "").trim().length >= 2) && (d.addr || "").trim().length >= 4;
   return (d.addr || "").trim().length >= 4;
 }
+/* Lo que falta contestar en C1, con las respuestas ya revisadas: una de un borrador viejo que la pregunta ya no ofrece cuenta como sin contestar, igual en la pantalla y en
+   publicar(). Si la pantalla la diera por buena, publicar lo devolvería aquí una y otra vez sin decirle qué cambiar. */
+export const pendientesC1 = (d: Borrador): string[] => (d.cat ? Fl.faltan(d.cat, limpiasC1(d), d) : []);
+function nombresC1(d: Borrador): [string, string][] {
+  const f = F(d); if (!f) return [["Tu categoría", "Your category"]];
+  const alt = f.own.alt && f.own.alt.si(d.subs) ? f.own.alt.t : null, W: string[] = (f.word && f.word(d.subs)) || ["tu negocio", "your business"];
+  const paso: [string, string] = alt ? [alt[0], alt[1]] : [f.own.t[0].replace("{w}", W[0]), f.own.t[1].replace("{w}", W[1])];
+  // «Elige una o varias» no dice cuál es la pregunta: ahí, la del paso.
+  const k = pendientesC1(d);
+  return (f.own.qs as { k: string; t?: [string, string] }[]).filter((q) => k.includes(q.k)).map((q) => (q.t && !/^(ELIGE|MARCA)/.test(q.t[0]) ? q.t : paso));
+}
+/* Qué falta en un paso, por su nombre (null = nada). Lo dice publicar() al devolver a la persona a ese paso. */
+export function falta(st: string, d: Borrador): { es: string; en: string } | null {
+  if (ok(st, d)) return null;
+  const m = (es: string, en: string) => ({ es, en });
+  if (st === "B1") return !d.cat ? m("Elige tu categoría.", "Pick your category.") : !(d.subs || []).length ? m("Elige qué haces.", "Pick what you do.") : m("Falta el nombre de tu negocio.", "Your business name is missing.");
+  if (st === "C1") { const q = nombresC1(d); return m(`Falta contestar: ${q.map((x) => `«${x[0]}»`).join(", ")}.`, `Still to answer: ${q.map((x) => `“${x[1]}”`).join(", ")}.`); }
+  if (st === "D1") return m("Marca al menos una cosa de lo que vendes, o agrega la tuya.", "Check at least one thing you sell, or add your own.");
+  if (st === "E1") {
+    const op = opOf(d), dir = (d.addr || "").trim().length >= 4;
+    if (cocinaCasa(d) && d.leyes !== true) return m("Falta aceptar «Cumplo las leyes de comida de mi estado».", "You still need to accept “I comply with my state’s food laws”.");
+    if (op === "rento" && !(d.join || (d.joinName || "").trim().length >= 2)) return m("Falta decir en qué negocio rentas.", "Tell us which business you rent from.");
+    if (!dir && puntoBase(d)) return m("Falta tu punto base: la dirección desde donde sales. No se publica.", "Your home base is missing: the address you leave from. It is not published.");
+    if (!dir && op !== "casa") return m("Falta tu dirección.", "Your address is missing.");
+    return m("Marca al menos un día en tu horario.", "Turn on at least one day in your hours.");
+  }
+  return m("Falta tu foto.", "Your photo is missing.");
+}
 /* ¿Se puede seguir? (mismas reglas del prototipo; el servidor las vuelve a pasar al publicar). */
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
-  if (st === "C1") return Fl.valid(d.cat, d.own, d);
+  if (st === "C1") return !!d.cat && !pendientesC1(d).length;
   if (st === "D1") return !precioMal(d) && (altaCat(d) ? okAuto(d) : !!panelDe(d) || items(d).length > 0 || hayRetenidas(d));
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;

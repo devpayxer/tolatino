@@ -94,11 +94,18 @@ async function enLaBase() {
     const AS = cargarApp('apps/web/app/panel/acciones-servicios.ts', { 'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': DB, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: NEG, city_id: ciudad }, yo: { id: dueno }, partes: ['all'] }) },
       'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: dueno }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } });
     const sec = (await v1(`select section_id::text as s from items where id = $1`, [it('fade').id])).s;
-    const guarda = (i, o = {}) => AS.servicioGuardar(NEG, i, { name: 'Fade', en: 'Fade', desc: '', descEn: '', sec, newSec: '', price: 25, desde: false, dur: 40, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], ...o });
+    const guarda = (i, o = {}, visto = null) => AS.servicioGuardar(NEG, i, { name: 'Fade', en: 'Fade', desc: '', descEn: '', sec, newSec: '', price: 25, desde: false, dur: 40, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], ...o }, visto);
     r = await guarda(it('fade').id, { price: 0 }); ok(!r.ok, `el panel no guarda a $0 (${r.mensaje?.es ?? r.msg?.es})`);
     r = await guarda(it('fade').id, { hacen: { [yo]: 0 } }); ok(!r.ok, `ni con el precio de una persona a $0 (${r.mensaje?.es ?? r.msg?.es})`);
+    // 24 dic · Un precio sobre el tope se rechaza y dice el tope; no se guarda recortado.
+    const comoEsta = async () => JSON.stringify([await v1(`select price_cents, name, svc_kind, (select jsonb_agg(to_jsonb(s) order by s.member_id) from staff_services s where s.item_id = items.id) as g from items where id = $1`, [it('fade').id]), await v1(`select svc_model, svc_rent_cents from businesses where id = $1`, [NEG])]), tal = await comoEsta();
+    for (const [o, re, que] of [[{ price: 10000.01 }, /\$10,000/, 'el precio'], [{ price: -1 }, /sin signo/, 'un precio negativo'], [{ hacen: { [yo]: 25000 } }, /\$10,000/, 'el de una persona'], [{ opts: [{ t: 'Largo', tEn: 'Length', o: [{ n: 'XL', nEn: 'XL', p: 501, m: 0 }] }] }, /\$500/, 'el de una opción']]) {
+      r = await guarda(it('fade').id, o); ok(!r.ok && re.test(r.mensaje?.es ?? ''), `${que} fuera del tope se rechaza (${r.mensaje?.es})`); }
+    r = await AS.modeloGuardar(NEG, 'chair', 5000.5, null, ''); ok(!r.ok && /\$5,000/.test(r.mensaje?.es ?? ''), `y la renta de la silla (${r.mensaje?.es})`); ok(await comoEsta() === tal, 'y nada de eso cambió lo guardado');
+    r = await guarda(it('fade').id, { price: 10000 }); ok(r.ok && (await v1(`select price_cents as c from items where id = $1`, [it('fade').id])).c === 1000000, 'el tope exacto sí entra');
     const forma = async (i) => (await v1(`select svc_kind as k, price_from as d, is_extra as x, price_cents as c, template_id is not null as t from items where id = $1`, [i]));
-    r = await guarda(it('fade').id); let f = await forma(it('fade').id); ok(r.ok && f.k === 'fijo' && f.c === 2500 && f.t, 'con su precio queda «fijo» y sigue ligado a su sugerido');
+    r = await guarda(it('fade').id); ok(!r.ok && r.confirma?.length === 1 && (await v1(`select price_cents as c from items where id = $1`, [it('fade').id])).c === 1000000, 'de $10,000 a $25 pregunta antes y no cambia nada');
+    r = await guarda(it('fade').id, {}, r.confirma); let f = await forma(it('fade').id); ok(r.ok && f.k === 'fijo' && f.c === 2500 && f.t, 'con su precio queda «fijo» y sigue ligado a su sugerido');
     r = await guarda(it('tinte_de_raiz').id, { name: 'Tinte de raíz', price: 60, desde: true, dur: 90 }); f = await forma(it('tinte_de_raiz').id); ok(r.ok && f.k === 'desde' && f.d, '«Desde · varía» queda «desde»');
     r = await guarda(it('cejas_con_navaja').id, { name: 'Cejas con navaja', price: 5, extra: true, dur: 5 }); f = await forma(it('cejas_con_navaja').id); ok(r.ok && f.k === 'extra' && f.x && f.c === 500, 'el extra queda extra');
     const v = await pub(); ok(v.s.length === 2 && v.x.join() === it('cejas_con_navaja').id, 'con precio, los dos servicios salen y el extra va aparte');

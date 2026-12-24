@@ -7,7 +7,7 @@ import { esClaseImpuesto } from "./clases-impuesto";
 import { leerFotos, motorCarta } from "./compa/carta-lectura";
 import { cfgSql } from "./config";
 import { db } from "./db";
-import { leerDinero } from "./dinero-comun";
+import { leerDinero, LIM_NUM } from "./dinero-comun";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
 import { menuPanel } from "./menu";
 import { editorDe } from "./modulos-editor";
@@ -184,7 +184,7 @@ export type AplicarCarta = { clase?: string | null; secciones: { nombre: string;
 type Listo = { nombre: string; desc: string; cents: number; grupos: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; cents: number; on: boolean }[] }[] };
 /* Un precio escrito, con el lector de toda la app: «8», «8.5», «8,50», «$8.50». Otra cosa (vacío, «1e3», «1.250») es que falta. */
 const precio = (v: unknown, min: number): number | null => {
-  const r = typeof v === "string" ? leerDinero(v, { min, max: PRECIO_MAX, cero: min === 0 }) : null;
+  const r = typeof v === "string" ? leerDinero(v, min === 0 ? LIM_NUM.cartaOpcion : LIM_NUM.carta) : null;
   return r?.ok ? r.v : null;
 };
 /* PURA · O todo está completo, o se dice qué falta y no entra nada. */

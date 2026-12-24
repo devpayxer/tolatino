@@ -14,10 +14,10 @@ export const NOMBRE = G;
 const W = "apps/web/", L = `${W}lib/busqueda.ts`, I = `${W}app/_buscar/ir.ts`, C = `${W}app/_buscar/acciones.ts`, AD = `${W}app/admin/`;
 const SIN_PERSONAS = new Set(["Catalogo.tsx", "TextosAyuda.tsx", "TextosCadenas.tsx", "catalogo/page.tsx", "textos/page.tsx", "textos/cadenas/page.tsx"].map((x) => AD + x));
 // Lo que un enlace fijo puede llevar: el número de una operación, o el id público de un negocio.
-const ENLACES = new Set(["repartidor", "x.numero", "x.numero!", "x.num", "x.number", "id"]);
+const ENLACES = new Set(["repartidor", "x.numero", "x.numero!", "z.numero", "x.num", "x.number", "id"]);
 // Arman su dirección con filtros de una lista (pestañas, estados, ciudades, fechas, cursores, ids): nadie escribe en ellos.
 const SIN_CAJA = new Set(["admin/AjustesTx.tsx", "admin/Analitica.tsx", "admin/Colas.tsx", "admin/ColasCotizaciones.tsx", "admin/ColasUrgencias.tsx", "admin/Crecimiento.tsx", "admin/DevolucionesFirmaTx.tsx", "admin/DisputasTx.tsx", "admin/DriveAdmin.tsx", "admin/Gamificacion.tsx", "admin/Planes.tsx", "admin/PuertaAuditoria.tsx", "admin/PuertaIncidencias.tsx", "admin/SistemaAppsBeta.tsx", "admin/TextosPaginas.tsx", "panel/Panel.tsx"].map((x) => `${W}app/${x}`));
-const FILTROS = new Set(["antes", "app", "art", "autor", "c", "caso", "cat", "ciudad", "cola", "cp", "despues", "det", "ed", "fecha", "g", "id", "negocio", "q", "r", "repartidor", "sub", "subir", "tab", "terminos", "v"]);
+const FILTROS = new Set(["antes", "app", "art", "autor", "c", "caso", "cat", "ciudad", "cola", "cp", "despues", "det", "ed", "fecha", "g", "id", "negocio", "op", "q", "r", "repartidor", "sub", "subir", "tab", "terminos", "v"]);
 const N = `${W}lib/numero-de-algo.ts`, MW = `${W}middleware.ts`;
 const u = (t) => t.replace(/\s+/g, " ");
 

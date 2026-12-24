@@ -4,6 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'intentoConTarjeta', L = 'apps/web/lib/', I = L + 'pagos/intento-tarjeta.ts', P = L + 'pagos/pasarela.ts', N = 'apps/web/app/(app)/n/[id]/';
 const casos = [
+  [G, 'scripts/contrato-stripe/correr.sh', ' "$RAIZ/apps/web/lib/pagos/intento-tarjeta.ts"', ''],
   [G, I, 'new Set(["no", "soltado"])', 'new Set(["no", "soltado", "sin_respuesta"])'],
   [G, I, 'idem: f.n ? `${llave}-r${f.n}` : llave', 'idem: llave'],
   [G, I, 'on conflict (base_idem, n) do nothing', ''],
@@ -29,8 +30,12 @@ const casos = [
   [G, I, 'if (f && f.uid !== x.usuario!.id) return espera;', ''],
   [G, L + 'viajes.ts', 'usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: {', 'meta: {'],
   [G, P, 'const idem = I.i.idem; x = { ...x, meta: I.i.meta };', 'const idem = v?.idem ?? x.idem;'],
-  [G, L + 'citas.ts', 'idem: `cita-${f.clave}-${pm.slice(-24)}`', 'idem: `cita-${f.clave}`'],
+  [G, L + 'citas.ts', 'idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`', 'idem: `cita-${f.clave}-${dep}`'],
   [G, L + 'envios.ts', '-${clave}-${p.slice(-24)}`', '-${clave}`'],
+  [G, L + 'envios.ts', '`precio-${numero}-${clave}', '`precio-${numero}-v${t.v}-${clave}'],
+  [G, L + 'evento-privado.ts', '`evp-${numero}-', '`evp-${q.id}-'],
+  [G, L + 'mercado.ts', '`merc-mas-${opId}-', '`merc-mas-${opId}-${mas}-'],
+  [G, L + 'estimados.ts', '-${kind === "extra" ? seq : "e"}-', '-${seq}-'],
   [G, L + 'patrocinio.ts', 'idem: `${x.idem}-${x.pm.slice(-24)}`', 'idem: x.idem'],
   [G, L + 'patrocinio-evento.ts', 'from sponsorship_payments where idem_key = $1`, [idem]', 'from sponsorship_payments where idem_key = $1`, [idem + card.pm]'],
   [G, N + 'cita/Booking.tsx', 'setDeclinada(tarjeta.pm); //', 'setDeclinada(tarjeta.pm); clave.current = uuid(); //'],

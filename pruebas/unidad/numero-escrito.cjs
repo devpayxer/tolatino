@@ -19,6 +19,7 @@ for (const t of ['', '   ', null, undefined, {}, [], true]) no(D, t, /Escribe el
 no(D, '99999999999999999', /demasiado grande/); no(D, '50,01', /\$0 a \$50/, { min: 0, max: 50 }); pasa(D, '50', 5000, { min: 0, max: 50 });
 pasa(D, '-3,25', -325, { signo: true }); pasa(D, '−3', -300, { signo: true }); pasa(D, '-$1,500', -150000, { signo: true });
 pasa(N.leerDolares, '45', 4500); pasa(N.leerDolares, '45,00', 4500); pasa(N.leerDolares, '15,900', 1590000); no(N.leerDolares, '45,50', /dólares enteros/);
+pasa(D, '0.75', 75, N.LIM_NUM.carta); pasa(D, '1000', 100000, N.LIM_NUM.carta); no(D, '1000,01', /\$0\.01 a \$1,000/, N.LIM_NUM.carta); no(D, '0', /./, N.LIM_NUM.carta); pasa(D, '0', 0, N.LIM_NUM.cartaOpcion);
 // Enteros y cantidades
 pasa(E, '1,500', 1500); pasa(E, '1.250.000', 1250000); pasa(E, '30', 30); pasa(E, 8, 8); no(E, '1,5', /número entero/); no(E, '90.5', /número entero/); no(E, '5.', /número entero/); no(E, '1.5', /número entero/); no(E, '-5', /sin signo/); no(E, '$5', /solo el número/); no(E, '101', /de 1 a 100/, { min: 1, max: 100 });
 pasa(N.leerDecimal, '1,5', 1.5); pasa(C3, '2.375', 2.375); pasa(C3, '1.250', 1.25); pasa(C3, '0,250', 0.25); pasa(C3, '6,75', 6.75); pasa(C3, '1,250.5', 1250.5); no(N.leerDecimal, '1,25', /un decimal/, { decimales: 1 }); pasa(N.leerDecimal, '-75.4737', -75.4737, { signo: true, decimales: 8 }); pasa(N.leerDecimal, '40,6069', 40.6069, { decimales: 8 });

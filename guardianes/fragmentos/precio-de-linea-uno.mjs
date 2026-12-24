@@ -16,6 +16,7 @@ const DEUDA = {
 };
 const OTRO_MOTOR = new Set([
   `${W}/lib/merc-opciones.ts`, `${W}/app/(app)/n/[id]/Mercado.tsx`, // Mercados
+  `${W}/lib/oficios-texto.ts`, // Auto y Hogar (H-2): masBarata, el «Desde» de un servicio con opciones; ningún plato pasa por ahí
   `${W}/lib/citas.ts`, `${W}/app/panel/acciones-servicios.ts`, `${W}/app/(app)/n/[id]/cita/Booking.tsx`, // Belleza y servicios
 ]);
 const DIN = String.raw`\.(?:cents|extra|extra_cents|p)\b`;

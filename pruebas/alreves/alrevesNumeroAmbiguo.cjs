@@ -30,6 +30,8 @@ const casos = [
   [ADM + 'acciones-confianza.ts', 'const pide = pideConfirmar(', 'const pide = noPide(', 'sin confirmar un cambio de diez veces o más'],
   [PAN + 'Menu.tsx', '@/lib/dinero-comun', '@/lib/numero-escrito', 'importa numero-escrito'],
   [PAN + 'Inmuebles.tsx', '@/lib/numero-escrito', '@/lib/dinero-comun', 'ya nadie usa el puente'],
+  [W + 'lib/combo-grupos.ts', 'max: EXTRA_MAX / 100', 'max: EXTRA_MAX', 'va en centavos y el lector lo toma en dólares'],
+  [PAN + 'CartaFoto.tsx', 'val: p.precio, ...LIM_NUM.carta,', 'val: p.precio, max: PRECIO_MAX,', 'va en centavos y el lector lo toma en dólares'],
   // el módulo
   [MOD, 'return MILES.test(a) && !a.includes(ult) ?', 'return !a.includes(ult) ?', 'quita comas sin mirar que sean de miles'],
   [MOD, 'return dec < 3 && puedeMiles ? pregunta(x, a, d) :', 'return false ? pregunta(x, a, d) :', '«1.250» se adivina'],

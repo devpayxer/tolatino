@@ -44,8 +44,8 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   sql(`insert into licenses (business_id, kind, title, status, expires_on, checked_at, city_id) values ('${G}', 'pa_dhs_childcare', '{}'::jsonb, 'valid', '${hoy(0)}', now(), 'hzl')`);
   const a = await pide(I, G, g1, hijo); ok(a.ok, `con la licencia vigente (vence hoy) recibe (${a.ok ? a.numero : a.msg.es})`);
   await I.anotarmeEspera(U, G, g1, null, banda);
-  sql(`update licenses set next_review = null, expires_on = null where business_id = '${G}'`); ok((await P.inscPublica(G)).booking === true, 'verificada y sin ninguna fecha: recibe, como siempre');
-  const casos = [["next_review = '" + hoy(-1) + "'", 'sin vencimiento escrito y la fecha de revisión ya pasó'], ["expires_on = '" + hoy(-1) + "', checked_at = now()", 'la fecha ya pasó'], ["expires_on = null, next_review = '" + hoy(90) + "', status = 'expired'", 'vencida'], ["status = 'review'", 'en trámite'], ["status = 'withdrawn'", 'sin licencia']];
+  sql(`update licenses set next_review = null, expires_on = null, sin_fecha_hasta = '${hoy(0)}' where business_id = '${G}'`); ok((await P.inscPublica(G)).booking === true, 'verificada y sin ninguna fecha: recibe hasta su plazo');
+  const casos = [["sin_fecha_hasta = '" + hoy(-1) + "'", 'sin ninguna fecha y pasado su plazo'], ["sin_fecha_hasta = '" + hoy(10) + "', next_review = '" + hoy(-1) + "'", 'sin vencimiento escrito y la fecha de revisión ya pasó'], ["expires_on = '" + hoy(-1) + "', checked_at = now()", 'la fecha ya pasó'], ["expires_on = null, next_review = '" + hoy(90) + "', status = 'expired'", 'vencida'], ["status = 'review'", 'en trámite'], ["status = 'withdrawn'", 'sin licencia']];
   for (const [set, que] of casos) {
     sql(`update licenses set ${set} where business_id = '${G}'`);
     const r = await pide(I, G, g1, hijo, D), e = await I.anotarmeEspera(D, G, g1, null, banda), f = await P.inscPublica(G), h = await N.herramientaNinos(G);
