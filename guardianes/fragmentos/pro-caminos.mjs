@@ -14,7 +14,7 @@ export function proCaminos({ archivos, existsSync, falla, sinComent }) {
   for (const f of archivos) if (f.startsWith("apps/web/") && f !== K && f !== "apps/web/lib/catalogo-kinds.ts" && /\.tsx?$/.test(f) && /['"]una_vez['"]/.test(sinComent(f)) && !(f === R && r.split('"una_vez"').length === 2 && r.includes('camino: A.una ? "una_vez" : "caso"'))) mal(f, "el camino se pregunta con lib/pro-camino.ts (UNA_VEZ_SQL, ES_UNA_SQL, esUna), no comparando el dato");
   const i = r.indexOf("pg_advisory_xact_lock"), a = r.indexOf("const A = await attrs(negocio, String(f.svc), c)");
   if (i < 0 || a < i) mal(R, "el camino y lo del gobierno se leen dentro de la transacción, con el candado");
-  if (!r.includes("A.una ? !V || V.una !== true || Number(V.fee) !== s.cents || Number(V.gov) !== A.gov : V?.una === true")) mal(R, "de una vez se reserva solo al precio que la persona vio");
+  if (!r.includes("(A.una ? !V || V.una !== true : V?.una === true) || (V && (Number(V.fee) !== s.cents || Number(V.gov) !== A.gov))")) mal(R, "de una vez se reserva solo al precio que la persona vio");
   if (!r.includes('s.k === "walk" || A.una ? s.cents : 0')) mal(R, "una cita de una vez guarda su precio completo");
   if (!t.includes('if (una && paso !== "hecha" && paso !== "sipaso") return ES_UNA;') || !/if \(!o\) return NO_ES; if \(esUna\(o\.det\)\) return ES_UNA;/.test(t.slice(t.indexOf("function mandarTotal"), t.indexOf("function decidirTotal")))) mal(T, "los pasos del caso rechazan una cita de una vez");
   if (!/if \(!o\) return NO_ES; if \(esUna\(o\.det\)\) return ES_UNA; const cambio/.test(t) || !t.includes(`o.details->>'rubro' = 'pro' and not \${ES_UNA_SQL("o")}`)) mal(T, "ni aceptar un total ni el barrido de «falta su total» tocan una cita de una vez");

@@ -55,9 +55,9 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const P = await prepararSP(c, negocio, f.svc, f.con, "NEG-PRO");
     if (!P || !P.cand.length) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
     const { x, s } = P;
-    // PR-2a D · El camino y lo del gobierno se leen aquí dentro. De una vez el precio es el acuerdo: si no es el que vio, no se reserva y se le enseña el nuevo.
+    // PR-2a D · El camino y lo del gobierno se leen aquí dentro. De una vez el precio es el acuerdo: si no es el que vio, no se reserva y se le enseña el nuevo. En los demás, igual con lo que vio (la app anterior no lo manda).
     const A = await attrs(negocio, String(f.svc), c), V = f.visto && typeof f.visto === "object" ? f.visto : null;
-    if (!A || (A.una ? !V || V.una !== true || Number(V.fee) !== s.cents || Number(V.gov) !== A.gov : V?.una === true)) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
+    if (!A || (A.una ? !V || V.una !== true : V?.una === true) || (V && (Number(V.fee) !== s.cents || Number(V.gov) !== A.gov))) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma consultas en línea por ahora: llama a la oficina.`, `${x.name} is not taking online consultations right now: call the office.`); }
