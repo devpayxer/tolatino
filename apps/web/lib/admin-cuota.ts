@@ -7,7 +7,7 @@ import type { Prestamo } from "./cuota-casa";
 export type RefTasa = { loan: Prestamo; rate: number; months: number; mi: number; desde: string; hasta: string; vencida: boolean; fuente: string; url: string | null; quien: string | null };
 export type RefCosto = { st: string; tax: number; ins: number; desde: string; hasta: string; vencida: boolean; fuente: string; url: string | null; quien: string | null };
 export type CuotaAdmin = { hoy: string; tasas: RefTasa[]; costos: RefCosto[]; estados: { st: string; ciudades: number }[]; admin: boolean };
-export const HOY_ADMIN = `(now() at time zone 'America/New_York')::date`;
+export const HOY_ADMIN = "current_date";
 export async function cuotaAdmin(admin: boolean): Promise<CuotaAdmin> {
   const quien = `nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '')`;
   const [t, c, e] = await Promise.all([

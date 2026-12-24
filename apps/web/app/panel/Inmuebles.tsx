@@ -10,6 +10,7 @@
 import { ctaPro } from "./pro-cta";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { conRed } from "@/lib/con-red";
 import { cajaCantidad, cajaDinero, centavosDe, confirmaPrecio, textoDeCentavos, type EstadoConfirma } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { DIA_FE, horaFe } from "@/lib/fe-comun";
@@ -233,13 +234,13 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
-    apply: (x: FP) => conf.con((si) => inmGuardar(c.d.id, isNew ? "new" : id, {
+    apply: (x: FP) => conf.con((si) => conRed(() => inmGuardar(c.d.id, isNew ? "new" : id, {
       deal: x.deal, kind: x.kind, name: { es: x.name, en: x.en }, desc: { es: x.desc, en: x.descEn }, fotos: x.fotos, beds: VIV(x.kind) && x.kind !== "terreno" ? x.beds : null, baths: VIV(x.kind) && x.kind !== "terreno" ? x.baths : null,
       sqft: x.sqft.trim() || null, rent: x.deal === "renta" ? x.rent : null, price: x.deal === "venta" ? x.price : null,
       dep: x.dep.trim() || "0", appFee: x.fee.trim() || "0", fees: x.otros.filter((o) => o.l.trim() || o.c.trim()).map((o) => ({ label: { es: o.l.trim(), en: o.en.trim() || o.l.trim() }, cents: o.c })), hoa: x.deal === "venta" && x.hoa.trim() ? x.hoa : null, downPct: x.deal === "venta" && conCuota(x.kind) ? x.pct : null,
       disponible: x.deal === "renta" ? x.disp : null, furnished: x.furnished, pets: x.pets, s8: x.s8, ssnReq: x.ssnReq, utilities: x.utilities, parking: x.parking, laundry: x.laundry,
       papers: { es: x.papers, en: x.papersEn }, lease: { es: x.lease, en: x.leaseEn }, mayores: x.mayores, addr: x.addr, zip: x.zip, soloZona: x.zona, visitas: x.visitas, cupo: x.cupo,
-    }, si)) } };
+    }, si))) } };
 }
 
 /* ── Tu herramienta: «Propiedades y visitas» y sus variantes (dash2-cat.js L508–533) ── */

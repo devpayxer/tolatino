@@ -1,5 +1,6 @@
 -- Unión de la 1046 (vivienda justa) y la 1123 (retención legal): las dos definen caso_partes, cada una con su rama. La última que corre manda, y el orden
 -- no es el mismo en una base nueva y en una ya servida. Esta va después de las dos y trae las dos ramas; quien la cambie, parte de aquí.
+-- compatible: la misma firma y las mismas columnas; solo suma cuentas y negocios a dos tipos de caso, y la app anterior la lee igual.
 begin;
 create or replace function caso_partes(qid bigint, out cuentas uuid[], out negocios text[], out desconocido boolean) language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare q record; x record; y record;

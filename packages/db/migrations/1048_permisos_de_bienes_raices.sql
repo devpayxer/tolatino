@@ -15,7 +15,7 @@ insert into license_kinds (key, category_id, title, can, cannot, issuer, registr
   ('pa_titulo', 'NEG-INMUEBLE', '{"es":"Agente de título de PA","en":"PA title agent"}',
    '{"es":"Revisar el título, vender el seguro de título y llevar el cierre de una compraventa.","en":"Search the title, sell title insurance and handle the closing of a sale."}',
    '{"es":"No es abogado: no da consejo legal.","en":"Not a lawyer: gives no legal advice."}',
-   '{"es":"Departamento de Seguros de Pennsylvania","en":"Pennsylvania Insurance Department"}', 'apps02.ins.pa.gov', 'https://apps02.ins.pa.gov/producer/ilist1.asp', 'LICENCIA #', 15)
+   '{"es":"Departamento de Seguros de PA","en":"PA Insurance Department"}', 'apps02.ins.pa.gov', 'https://apps02.ins.pa.gov/producer/ilist1.asp', 'LICENCIA #', 15)
 on conflict (key) do nothing;
 
 -- La clase general y la licencia que la cumple. Lo demás del país lo agrega el equipo en Super Admin › Catálogo, con motivo y auditoría.
