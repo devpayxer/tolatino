@@ -10,7 +10,7 @@ const casos = [
   [E, 'if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(', 'if (false) await alertarNoSeCobra(', SIN],
   [E, 'p.capture_target_cents is not null and not (p.capture_target_cents > 0 and ${YA_NO_SE_COBRA})`', 'p.capture_target_cents is not null`', 'otra retención de la misma cita'],
   [M, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
-  [M, "and not ((o.status = 'done'", "and ((o.status = 'done'", FIN],
+  [M, "not ((o.status = 'done'", "((o.status = 'done'", FIN],
   [M, 'if (!nadie) await alertarNoSeCobra(opId, p.id, monto, r.codigo!);', 'if (!nadie) await Promise.resolve();', SIN],
   [Y, "and not (((p.kind = 'balance'", "and (((p.kind = 'balance'", FIN],
   [Y, '${YA_NO_SE_COBRA}', 'false', FIN],

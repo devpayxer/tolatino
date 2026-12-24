@@ -1171,8 +1171,8 @@ export const negociosPorDevolver = async (): Promise<string[]> => [...(await qAc
 export async function repararMercado(negocio: string) {
   const L = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio },
     `select p.operation_id::text as op, o.status as st, o.cancel_reason as motivo from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and not o.mayoreo
-        and not ((o.status = 'done' or (o.status = 'cancelled' and o.cancel_reason = '${NADIE}')) and exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held' and ${YA_NO_SE_COBRA}))
+      where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and not o.mayoreo and
+        not ((o.status = 'done' or (o.status = 'cancelled' and o.cancel_reason = '${NADIE}')) and exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held' and ${YA_NO_SE_COBRA}))
         and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   const C = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, CANCELADOS_COBRADOS_SQL, [negocio, 20])).rows;
   const N = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, COMISION_NADIE_SQL, [negocio, null, 20])).rows; // A-1 · la comisión del viaje que falta devolverle

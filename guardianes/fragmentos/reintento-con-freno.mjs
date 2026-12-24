@@ -8,7 +8,7 @@ const L = "apps/web/lib/", CO = L + "cobros.ts", CF = L + "cobro-freno.ts";
 // [archivo, quien cobra, el barrido que lo reintenta]
 const COBRAN = [["cobros", "cobrarOperacion", "repararPagos"], ["apartados", "cobrarApartado", "repararApartados"], ["estimados", "cobrarLiquidacion", "repararEstimados"], ["mercado", "liquidarMercado", "repararMercado"], ["layaway", "liquidarCuota", "repararPlanes"], ["rentas", "liquidarDeposito", "barrerRentas"]];
 // Siempre negado: «not (… y ya no se cobra)».
-const FRENO = /and not \((?:(?!\n {6}order by)[\s\S]){0,330}?and (?:exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status = 'held' and )?\$\{YA_NO_SE_COBRA\}\)|not \(o\.status in \('confirmed', 'done'\) (?:and o\.pay_mode is distinct from 'local' )?and coalesce\(p\.failure_code, ''\) = any\(\$2::text\[\]\)\s*and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)/;
+const FRENO = /and\s+not \((?:(?!\n {6}order by)[\s\S]){0,330}?and (?:exists \(select 1 from payments p where p\.operation_id = o\.id and p\.status = 'held' and )?\$\{YA_NO_SE_COBRA\}\)|not \(o\.status in \('confirmed', 'done'\) (?:and o\.pay_mode is distinct from 'local' )?and coalesce\(p\.failure_code, ''\) = any\(\$2::text\[\]\)\s*and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)/;
 
 export function reintentoConFreno({ existsSync, falla, sinComent, archivos }) {
   const fn = (t, n) => { const i = t.search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
