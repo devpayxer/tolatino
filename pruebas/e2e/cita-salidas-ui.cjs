@@ -48,6 +48,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
       ok((await p.getByRole('button', { name: es ? /^Cancelar cita$/ : /^Cancel booking$/ }).count()) === 0, `${m}: «Cancelar cita» no sale junto a «No llegó»`);
     });
     await ir(tel, `/cita/${x1}`); await boton(tel, /^No llegó$/).click(); await boton(tel, /^Sí, no llegó$/).click(); await hay(tel, /Nadie llegó/, 'queda «Nadie llegó»');
+    for (let i = 0; i < 40 && pago(x1) !== 'refunded|2000'; i++) await tel.waitForTimeout(250); // la devolución sale después de cerrar
     ok(est(x1) === 'cancelled||no_llego' && pago(x1) === 'refunded|2000', `cancelada y devuelto (${est(x1)} ${pago(x1)})`); await foto(tel, 'cliente-no-llego-hecho-telefono-es');
 
     console.log('2 · Cancelar con el negocio en camino');
