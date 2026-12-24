@@ -6,7 +6,8 @@ import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
 import { usd } from "./dinero-comun";
-import { paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
+import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
+import { noSeCopia } from "./derechos-retencion";
 export { PROHIBIDO };
 
 /* Jobs (prototipo jobAdd / jobDetVals / jobApVals / jobStVals; panel jobBlocks / jobDet; modelo «JobPosting» y
@@ -16,7 +17,7 @@ export { PROHIBIDO };
 type Bi = { es: string; en: string };
 type Q = Pool | PoolClient;
 export type Exp = 0 | 1 | 3 | 4;
-export type EstApp = "sent" | "seen" | "contact" | "interview" | "not_selected" | "withdrawn";
+export type EstApp = "sent" | "seen" | "contact" | "interview" | "not_selected" | "withdrawn" | "cut";
 export const PAGO_MIN = 725;
 
 export type Vacante = {
@@ -31,8 +32,8 @@ export async function vacantesFicha(negocio: string, userId: string | null) {
   const r = await db().query<Vacante & { saved: boolean; mi: EstApp | null; ivOk: boolean }>(
     `select ${VAC_SQL},
             coalesce($2::uuid is not null and exists (select 1 from job_saves s where s.job_id = j.id and s.user_id = $2::uuid), false) as saved,
-            (select a.status from job_applications a where a.job_id = j.id and a.user_id = $2::uuid order by a.id desc limit 1) as mi,
-            coalesce((select a.interview_confirmed from job_applications a where a.job_id = j.id and a.user_id = $2::uuid order by a.id desc limit 1), false) as "ivOk"
+            (select a.status from job_applications a where a.job_id = j.id and a.user_id = $2::uuid and not ${CORTADA_SQL} order by a.id desc limit 1) as mi,
+            coalesce((select a.interview_confirmed from job_applications a where a.job_id = j.id and a.user_id = $2::uuid and not ${CORTADA_SQL} order by a.id desc limit 1), false) as "ivOk"
        from job_postings j where j.business_id = $1 and vacante_en_vivo(j) order by j.published_at desc nulls last limit 30`, [negocio, userId]);
   return r.rows;
 }
@@ -61,7 +62,7 @@ export async function vacanteDetalle(negocio: string, jobId: string, userId: str
   if (!j) return null;
   const app = userId ? (await db().query<{ number: string; status: EstApp; ivOk: boolean; at: string }>(
     `select a.number, a.status, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-       from job_applications a where a.job_id = $1::bigint and a.user_id = $2 order by a.id desc limit 1`, [jobId, userId])).rows[0] ?? null : null;
+       from job_applications a where a.job_id = $1::bigint and a.user_id = $2 and not ${CORTADA_SQL} order by a.id desc limit 1`, [jobId, userId])).rows[0] ?? null : null;
   return { ...j, app, sim: await parecidas(db(), jobId, negocio) };
 }
 export type VacanteDet = NonNullable<Awaited<ReturnType<typeof vacanteDetalle>>>;
@@ -81,6 +82,8 @@ export async function aplicar(userId: string, negocio: string, p: AplicarIn): Pr
   const note = String(p.note ?? "").trim().slice(0, 200) || null;
   if (!/^\d{1,18}$/.test(String(p.job))) return no("Esa vacante no existe.", "That job does not exist.");
   return tx(async (c) => {
+    // S-46 · Primero el negocio, en su propia consulta: si el equipo lo está frenando en este momento, se espera y la vacante se mira ya con el freno puesto.
+    await c.query(`select 1 from businesses where id = $1 for share`, [negocio]);
     const j = (await c.query<{ id: string; city_id: string; req: unknown[] }>(
       `select j.id::text, j.city_id, j.requirements as req from job_postings j where j.id = $1::bigint and j.business_id = $2 and vacante_en_vivo(j) for share`, [p.job, negocio])).rows[0];
     if (!j) return no("Esta vacante ya no recibe solicitudes.", "This job is no longer taking applications.");
@@ -103,14 +106,14 @@ export async function miSolicitud(numero: string, userId: string) {
     number: string; status: EstApp; ivOk: boolean; iv: string | null; name: string; phone: string; exp: Exp; days: number[]; langs: string[]; note: string | null;
     sent: string; seen: string | null; fin: string | null; job: string; biz: string; bname: string; btel: string | null; title: Bi; tz: string;
   }>(
-    `select a.number, a.status, a.interview_confirmed as "ivOk", to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.name, a.phone, a.experience as exp,
+    `select a.number, ${ESTADO_SOL} as status, a.interview_confirmed as "ivOk", to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.name, a.phone, a.experience as exp,
             a.days, a.languages as langs, a.note, to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as sent,
             to_char(a.seen_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as seen, to_char(coalesce(a.withdrawn_at, a.answered_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fin,
             a.job_id::text as job, a.business_id as biz, b.name as bname, b.phone as btel, j.title, ci.timezone as tz
        from job_applications a join job_postings j on j.id = a.job_id join businesses b on b.id = a.business_id join cities ci on ci.id = a.city_id
       where a.number = $1 and a.user_id = $2`, [numero, userId])).rows[0];
   if (!a) return null;
-  return { ...a, phone: telBonito(a.phone), sim: a.status === "not_selected" || a.status === "withdrawn" ? await parecidas(db(), a.job, a.biz) : [] };
+  return { ...a, phone: telBonito(a.phone), sim: a.status === "not_selected" || a.status === "withdrawn" || a.status === "cut" ? await parecidas(db(), a.job, a.biz) : [] };
 }
 export type MiSolicitud = NonNullable<Awaited<ReturnType<typeof miSolicitud>>>;
 
@@ -151,7 +154,7 @@ export type VacPanel = Awaited<ReturnType<typeof vacantesPanel>>;
 
 /* S-42 · name, phone y note salen por paraNegocio (lib/solicitante.ts); vencida: la solicitud ya no se puede contestar. */
 export type AppPanel = { id: string; number: string; name: string; phone: string | null; vencida: boolean; exp: Exp; days: number[]; langs: string[]; note: string | null; st: EstApp; iv: string | null; ivOk: boolean; at: string };
-const APP_SQL = `a.id::text, a.number, ${SOLICITANTE_SQL}, a.experience as exp, a.days, a.languages as langs, a.status as st,
+const APP_SQL = `a.id::text, a.number, ${SOLICITANTE_SQL}, a.experience as exp, a.days, a.languages as langs, ${ESTADO_SOL} as st,
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
@@ -182,6 +185,8 @@ export async function solicitudesNuevas(negocio: string) {
 }
 
 export type VacIn = {
+  /* «Duplicar»: de qué vacante sale (el formulario llega ya escrito). */
+  de?: string | null;
   id?: string | null; t0: string; t1?: string; kind: string; lo: number; hi?: number | null; tips: boolean; days: number[]; start: number; end: number; openings: number;
   les: string; len: string; d0?: string; d1?: string; req: [string, string][]; ben: [string, string][]; pub: boolean;
 };
@@ -207,6 +212,9 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    // Lo que oculta un aviso de derechos no se copia (lib/derechos-retencion.ts noSeCopia).
+    const der = await noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null });
+    if (der.cosa) return no(der.cosa.es, der.cosa.en);
     const vals = [JSON.stringify({ es: t0, en: t1 }), kind, lo, hi, p.tips === true, days, start, end, openings, les, len, JSON.stringify({ es: d0, en: d1 || d0 }), JSON.stringify(req.map(([a, e]) => [a, e || a])), JSON.stringify(ben.map(([a, e]) => [a, e || a]))];
     let id: string;
     if (p.id) {
@@ -244,6 +252,8 @@ export async function pasoVacante(negocio: string, id: string, paso: PasoVac, al
   return txAuditada(alGuardar, async (c) => {
     const j = (await c.query<{ status: string; hidden: boolean }>(`select status, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 for update`, [id, negocio])).rows[0];
     if (!j) return no("Esa vacante ya no está.", "That job is gone.");
+    const der = j.hidden && paso !== "quitar" ? await (await import("./derechos-retencion")).avisoPanel(c, "job", id) : null;
+    if (der) return no(der.es, der.en);
     if (j.hidden && paso !== "quitar") return no("To’Latino ocultó esta vacante.", "To’Latino hid this job.");
     const [desde, set] = Q[paso];
     if (!desde.includes(j.status)) return no("Esta vacante ya cambió. Actualiza la pantalla.", "This job already changed. Refresh the screen.");
@@ -285,8 +295,9 @@ export async function responderSolicitud(negocio: string, appId: string, paso: "
   if (!/^\d{1,18}$/.test(appId)) return no("Esa solicitud no existe.", "That application does not exist.");
   return txAuditada(alGuardar, async (c) => {
     const a = (await c.query<{ status: EstApp; tz: string; vencida: boolean; vac: string }>(
-      `select a.status, ci.timezone as tz, j.status as vac, ${VENCIDA_SQL} as vencida from job_applications a join job_postings j on j.id = a.job_id join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
+      `select ${ESTADO_SOL} as status, ci.timezone as tz, j.status as vac, ${VENCIDA_SQL} as vencida from job_applications a join job_postings j on j.id = a.job_id join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
     if (!a) return no("Esa solicitud ya no está.", "That application is gone.");
+    if (a.status === "cut") return no("To’Latino cerró esta solicitud.", "To’Latino closed this application.");
     if (a.status === "withdrawn") return no("La persona retiró su solicitud.", "The person withdrew the application.");
     if (a.vencida) return no(`Esta solicitud se cerró hace más de ${SOLICITUD_DIAS} días y ya no se puede cambiar.`, `This application closed more than ${SOLICITUD_DIAS} days ago and can no longer be changed.`);
     // Seguridad · S-74 · Con la vacante cerrada no se retoma a quien no se había contestado (volvería a verse su teléfono).
@@ -307,6 +318,18 @@ export async function responderSolicitud(negocio: string, appId: string, paso: "
     return { ok: true } as const;
   });
 }
+/* S-46 · El equipo ocultó por seguridad la vacante (o el negocio entero): se cierran sus solicitudes, el negocio deja de recibir los datos de todas (cut_at) y
+   devuelve las que seguían abiertas, para avisarle a cada persona con avisarSolicitud(id, "cut") DESPUÉS de guardar. Va en la transacción que oculta y después de
+   ocultar: así quien aplica a la vez espera y encuentra la vacante oculta. Repetirla no cambia nada. Con otro motivo no se llama: lo empezado sigue. */
+export async function cortarSolicitudes(c: PoolClient, negocio: string, vacante?: string): Promise<string[]> {
+  if (vacante !== undefined && !/^\d{1,18}$/.test(vacante)) return [];
+  const r = await c.query<{ id: string; abierta: boolean }>(
+    `with v as (select a.id, a.status in ('sent', 'seen', 'contact', 'interview') as abierta from job_applications a
+                 where a.business_id = $1 and ($2::bigint is null or a.job_id = $2::bigint) and a.cut_at is null and a.status <> 'withdrawn' order by a.id for update)
+     update job_applications a set cut_at = now(), updated_at = now(), status = case when v.abierta then 'withdrawn' else a.status end, withdrawn_at = case when v.abierta then now() else a.withdrawn_at end
+       from v where a.id = v.id returning a.id::text, v.abierta`, [negocio, vacante ?? null]);
+  return r.rows.filter((x) => x.abierta).map((x) => x.id);
+}
 export async function moduloJobs(negocio: string, on: boolean, alGuardar?: AlGuardar) {
   await tx(async (c) => {
     await c.query(on ? `update businesses set modules_on = array(select distinct x from unnest(modules_on || array['jobs']) x) where id = $1`
@@ -325,7 +348,8 @@ export async function avisarSolicitud(appId: string, paso: string) {
   const a = (await db().query<{ uid: string; num: string; negocio: string; puesto: { es: string; en: string }; lang: string }>(
     `select a.user_id::text as uid, a.number as num, b.name as negocio, j.title as puesto, u.lang from job_applications a join businesses b on b.id = a.business_id join job_postings j on j.id = a.job_id join users u on u.id = a.user_id where a.id = $1::bigint`, [appId])).rows[0];
   if (!a) return;
-  const E: Record<string, [string, string]> = { contact: ["te van a llamar", "they will call you"], interview: ["te invitan a una entrevista", "you are invited to an interview"], not_selected: ["eligieron a otra persona", "they chose someone else"] };
+  const E: Record<string, [string, string]> = { contact: ["te van a llamar", "they will call you"], interview: ["te invitan a una entrevista", "you are invited to an interview"], not_selected: ["eligieron a otra persona", "they chose someone else"],
+    cut: ["la vacante ya no está disponible; no es culpa tuya", "the job is no longer available; it is not your fault"] };
   const e = E[paso]; if (!e) return;
   await avisar(a.uid, "job_reply", { negocio: a.negocio, estado: { es: e[0], en: e[1] }, puesto: a.puesto }, { href: `/solicitud/${a.num}`, ref: ["job_application", a.num] });
 }

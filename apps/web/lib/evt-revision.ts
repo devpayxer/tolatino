@@ -1,5 +1,6 @@
 import "server-only";
 import { FALTA_CAUSA, type CausaOculto } from "./causa-oculto";
+import { calla, noVuelve, soloPorAviso } from "./derechos-retencion";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { RUTA_AVISO } from "./apelaciones";
@@ -31,6 +32,7 @@ const panel = (negocio: string, id: string) => `/panel/${negocio}/eventos?det=ev
 
 /* Avisos de lo que To'Latino oculta o bloquea: siempre con el motivo y la ruta para apelar (guardián ocultarAvisaYApela). */
 export async function avisarEvtOculto(negocio: string, id: string, evento: string, motivo: string) {
+  if (await calla("event", id, motivo)) return; // 24 dic · ya sale el del aviso de derechos de autor
   await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
 /* S-46 · Oculto por seguridad: el mismo motivo y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
@@ -102,7 +104,11 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     // Uno ya oculto por otra cosa puede pasar a seguridad; al revés no: se vuelve a mostrar.
     const antes = (await c.query<{ k: string | null }>(`select hidden_cause as k from events where id = $1::bigint`, [id])).rows[0]?.k ?? null;
-    if (ocultar ? !!e.hidden_at && (!seguridad || antes === "seguridad") : !e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    // Lo que solo oculta un aviso de derechos de autor sí se puede ocultar a mano (derechos-retencion.ts); y no vuelve a verse mientras el aviso lo retenga.
+    const igual = ocultar === !!e.hidden_at && !(seguridad && antes !== "seguridad");
+    if (igual && !(ocultar && (await soloPorAviso(c, "event", id)))) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    const dr = ocultar ? null : await noVuelve(c, "event", id, E2);
+    if (dr) return { err: dr };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3, hidden_cause = $4 where id = $1::bigint`, [id, s.id, m, causa]);
     else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
     await auditar(c as PoolClient, { actor: s.id, action: ocultar ? "evt.ocultar" : "evt.mostrar", targetKind: "event", targetId: id, city: e.city_id,

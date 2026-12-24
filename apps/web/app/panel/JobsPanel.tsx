@@ -19,7 +19,7 @@ const ST_V = (c: Ctx): Record<string, [string, string]> => ({
 });
 const ST_A = (c: Ctx, ivOk = false): Record<string, [string, string]> => ({
   sent: [c.E2("NUEVA", "NEW"), "action"], seen: [c.E2("VISTA", "SEEN"), "neutral"], contact: [c.E2("LE VAS A LLAMAR", "YOU WILL CALL"), "signal"],
-  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"],
+  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"], cut: [c.E2("CERRADA", "CLOSED"), "neutral"],
 });
 const SIEMPRE = (c: Ctx): Bloque => ({ type: "note", tone: "ink", icon: "shield", t: c.E2("Siempre igual: el pago por hora se ve completo, la gente aplica sin CV y nunca se pide estatus migratorio, SSN ni pago para aplicar.", "Always the same: hourly pay is shown in full, people apply without a resume, and immigration status, SSN or a fee to apply are never asked.") });
 const fechaL = (c: Ctx, iso: string, tz?: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { ...(tz ? { timeZone: tz } : {}), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
@@ -131,6 +131,7 @@ function solicitud(c: Ctx): Sec {
   if (j.days.length && fit < j.days.length) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Puede ${fit} de los ${j.days.length} días que pides.`, `Can work ${fit} of the ${j.days.length} days you need.`) });
   if (a.st === "interview" && a.iv) out.push({ type: "note", tone: a.ivOk ? "ok" : "info", icon: "calendar", t: `${E2("Entrevista: ", "Interview: ")}${fechaL(c, a.iv, j.tz)}${a.ivOk ? E2(`. ${fn} la confirmó.`, `. ${fn} confirmed it.`) : E2(`. Falta que ${fn} la confirme en su solicitud.`, `. Waiting for ${fn} to confirm in their application.`)}` });
   if (a.st === "withdrawn") out.push({ type: "note", tone: "info", t: E2(`${fn} retiró su solicitud.`, `${fn} withdrew the application.`) });
+  if (a.st === "cut") out.push({ type: "note", tone: "info", icon: "shield", t: E2("To’Latino cerró esta solicitud.", "To’Latino closed this application.") });
   // S-42 · Lo que ya no llega lo decide el servidor (lib/solicitante.ts): sin teléfono no hay fila ni «Llamar», y vencida no se contesta.
   if (!a.phone) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Por privacidad, su teléfono y su nota ya no salen aquí.", "For privacy, their phone and note no longer show here.") });
   const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = (a.phone ?? "").replace(/\D/g, "");
@@ -235,7 +236,7 @@ function editor(c: Ctx, v: string): Sec {
   else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
-    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
+    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
       les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }),
     toast: borrador && !x.pub ? E2("Guardada como borrador.", "Saved as a draft.") : edita && j0?.st !== "draft" ? E2("Guardado · ya se ve en la pestaña Jobs de tu página", "Saved · it shows in the Jobs tab of your page") : E2("Publicada en la pestaña Jobs de tu página.", "Posted in the Jobs tab of your page."),
     onDone: edita && j0 ? () => c.det(`vac:${j0.id}`) : () => c.go("mod", "jobs"),

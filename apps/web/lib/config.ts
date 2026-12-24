@@ -67,7 +67,7 @@ export type ClaveConfig =
   // 7g · El copiloto del equipo (0122)
   | "compa_copiloto_dia_staff"
   // 7h · WhatsApp y SMS con enlace (0123)
-  | "compa_link_min" | "compa_canal_msgs_dia" | "compa_canal_respuesta_min" | "compa_canal_retener_dias" | "compa_canal_firma_seg"
+  | "compa_link_min" | "compa_canal_msgs_dia" | "compa_canal_respuesta_min" | "compa_canal_retener_dias" | "compa_canal_firma_seg" | "compa_aviso_fijo_dias"
   // 8a · Las cuatro apps: build mínimo y de aviso por app y plataforma (0125; se cambian en Sistema › Apps)
   | "app_min_build_cliente_ios" | "app_min_build_cliente_android" | "app_min_build_negocio_ios" | "app_min_build_negocio_android"
   | "app_min_build_delivery_ios" | "app_min_build_delivery_android" | "app_min_build_checkin_ios" | "app_min_build_checkin_android"
@@ -89,7 +89,7 @@ export type ClaveConfig =
   // 8i · Cuentas de revisión y fichas de las tiendas (0132)
   | "revision_intentos_hora" | "fichas_subidas_dia"
   // 9d · Tus datos: exportar, la purga a los 30 días y las retenciones (0134; Configuración › Retención)
-  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "vivo_tope_dias"
+  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
   // 9h · Crecimiento: campañas, destacados, Fundadores y promotores (0138; Configuración › Crecimiento)
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
@@ -184,7 +184,7 @@ export type ClaveConfig =
   // 9al-6 · alcohol: minutos que vale la revisión «ok», metros de la revisión a la dirección, reposición de lo devuelto (0443; las usa la base)
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
   // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
-  | "cola_sla_alc" | "alcohol_comision_pct" | "alcohol_servicio"
+  | "cola_sla_alc" | "cola_sla_repneg" | "dmca_revisar_horas" | "dmca_volver_min_dias" | "dmca_volver_max_dias" | "dmca_contestar_dias" | "dmca_reincidencia_n" | "dmca_reincidencia_meses" | "retener_derechos_meses" | "alcohol_comision_pct" | "alcohol_servicio"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

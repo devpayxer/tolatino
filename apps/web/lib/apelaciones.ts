@@ -3,6 +3,8 @@ import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
+import { calla, noVuelve } from "./derechos-retencion";
+import { tapar } from "./compa/tapar";
 import { MOTIVO_TEXTO, type MotivoRechazo } from "./fotos-decision";
 import { APELABLE, MAX_APELACION, MIN_APELACION, type Apelable } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
@@ -25,6 +27,7 @@ const okId = (k: string, id: string) => (k === "media" ? UUID.test(id) : k === "
 
 /* ── Avisos ── */
 export async function avisarOculto(userId: string, k: Exclude<Apelable, "sanction">, id: string, motivo: string, o: { auto?: boolean } = {}) {
+  if (await calla(k, id, motivo)) return; // 24 dic · lo ocultó un aviso de derechos de autor: sale el suyo (dmca_oculto), que lleva a contestar
   const tpl = k === "com_post" ? (o.auto ? "com_autohide" : "com_hide") : k === "com_comment" ? (o.auto ? "com_cm_autohide" : "com_cm_hide") : k === "dm_message" ? "dm_hide" : "mod_foto";
   await avisar(userId, tpl, { motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO(k, id), ref: [k, id], sinSms: true }).catch(() => undefined);
 }
@@ -80,7 +83,7 @@ export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string |
 /* ── Lo que la persona ve: sus avisos de moderación ── */
 export type AvisoMod = {
   k: Apelable; id: string; que: Bi; motivo: string | null; at: string; texto: string; foto: string | null; auto: boolean; href: string | null;
-  efecto: Bi | null; hasta: string | null; vence: string; puedeApelar: boolean;
+  efecto: Bi | null; hasta: string | null; vence: string; puedeApelar: boolean; derechos: string | null; /* 24 dic · el aviso de derechos de autor que lo oculta: se contesta, no se apela */
   /* R3 · Una foto que la revisión automática no publicó: su estado y el motivo en los dos idiomas (la pantalla elige). null = lo demás. */
   fotoRev: { estado: "retenida" | "rechazada" | "oculta"; motivo: Bi | null } | null;
   apelacion: { numero: string; estado: "open" | "upheld" | "lifted"; texto: string; at: string; decision: string | null; decidida: string | null } | null;
@@ -126,23 +129,24 @@ const QUE_FOTO: Record<NonNullable<AvisoMod["fotoRev"]>["estado"], Bi> = {
 };
 async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
   if (!F.length) return [];
-  const [A, dias] = await Promise.all([
+  const [A, dias, DR] = await Promise.all([
     db().query<{ k: Apelable; id: string; numero: string; estado: "open" | "upheld" | "lifted"; texto: string; at: string; decision: string | null; decidida: string | null }>(
       `select target_kind as k, target_id as id, number as numero, status as estado, text as texto, created_at as at, decision_reason as decision, decided_at as decidida
          from appeals where user_id = $1 and (target_kind, target_id) in (select * from unnest($2::text[], $3::text[]))`, [userId, F.map((x) => x.k), F.map((x) => x.id)]),
     db().query<{ d: number }>(`select ${DIAS} as d`),
+    db().query<{ k: string; id: string; n: string }>(`select x.k, x.id, derechos_retenido(x.k, x.id) as n from unnest($1::text[], $2::text[]) as x (k, id) where derechos_retenido(x.k, x.id) is not null`, [F.map((x) => x.k), F.map((x) => x.id)]),
   ]);
   const d = dias.rows[0]!.d;
   return F.map((x) => {
     const ap = A.rows.find((a) => a.k === x.k && a.id === x.id) ?? null, vence = new Date(new Date(x.at).getTime() + d * 86_400_000).toISOString();
-    const s = x.kind ? SANCIONES[x.kind] : null;
+    const s = x.kind ? SANCIONES[x.kind] : null, der = DR.rows.find((d) => d.k === x.k && d.id === x.id)?.n ?? null;
     // fm = «status:motivo:capa» de una foto de la revisión automática: rechazada (removed), oculta por reportes (review · c3) o retenida (review).
     const [fst, fmot, fcapa] = (x.fm ?? "").split(":");
     const fotoRev: AvisoMod["fotoRev"] = fst ? { estado: fst === "removed" ? "rechazada" : fcapa === "c3" ? "oculta" : "retenida", motivo: fst === "removed" && fmot && fmot in MOTIVO_TEXTO ? MOTIVO_TEXTO[fmot as MotivoRechazo] : null } : null;
     return {
       k: x.k, id: x.id, que: x.k === "sanction" && s ? { es: s.es, en: s.en } : fotoRev ? QUE_FOTO[fotoRev.estado] : { es: APELABLE[x.k].oculto.es, en: APELABLE[x.k].oculto.en }, motivo: x.motivo, at: new Date(x.at).toISOString(),
       texto: x.texto, foto: x.foto, auto: x.auto, href: x.href, efecto: s ? s.com : null, hasta: x.hasta ? new Date(x.hasta).toISOString() : null, vence,
-      puedeApelar: !ap && Date.now() < new Date(vence).getTime(), fotoRev,
+      puedeApelar: !ap && Date.now() < new Date(vence).getTime() && !der, derechos: der, fotoRev,
       apelacion: ap ? { numero: ap.numero, estado: ap.estado, texto: ap.texto, at: new Date(ap.at).toISOString(), decision: ap.decision, decidida: ap.decidida ? new Date(ap.decidida).toISOString() : null } : null,
     };
   });
@@ -177,12 +181,13 @@ export async function avisoDe(userId: string, k: string, id: string): Promise<Av
 
 /* ── Apelar ── */
 export async function apelar(userId: string, k: string, id: string, texto: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
-  const t = String(texto ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim();
+  const t = tapar(String(texto ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim()).texto;
   if (t.length < MIN_APELACION) return no(`Cuéntanos un poco más: al menos ${MIN_APELACION} letras.`, `Tell us a bit more: at least ${MIN_APELACION} characters.`);
   if (t.length > MAX_APELACION) return no(`Máximo ${MAX_APELACION} letras.`, `${MAX_APELACION} characters at most.`);
   const a = await avisoDe(userId, k, id);
   if (!a) return no("No encontramos lo que quieres apelar.", "We could not find what you want to appeal.");
   if (a.apelacion) return no(`Ya apelaste (${a.apelacion.numero}). La revisión es una sola.`, `You already appealed (${a.apelacion.numero}). There is a single review.`);
+  if (a.derechos) return no(`Lo oculta el aviso de derechos de autor ${a.derechos}: contéstalo desde ese aviso.`, `Copyright notice ${a.derechos} keeps it hidden: answer it from that notice.`);
   if (!a.puedeApelar) return no("Ya pasaron los días para apelar.", "The time to appeal has passed.");
   const r = await tx(async (c) => {
     const ap = (await c.query<{ id: string; numero: string; ciudad: string | null }>(
@@ -258,6 +263,9 @@ export async function decidirApelacion(c: PoolClient, staffId: string, appealId:
   if (a.suya) return { err: E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.") };
   // S-47 · Lo retenido lo decide un Admin en su caso: su apelación espera ese caso.
   if (a.k === "media" && (await (await import("./retencion-legal")).fotoRetenida(a.tid, c))) return { err: E2("Esta apelación ya no se decide aquí.", "This appeal is no longer decided here.") };
+  // 24 dic · Lo que retiene un aviso de derechos de autor no vuelve por una apelación (ni la que ya estaba abierta).
+  const dr = accion === "lifted" && (a.k === "com_post" || a.k === "com_comment" || a.k === "media" || a.k === "event") ? await noVuelve(c, a.k, a.tid, E2) : null;
+  if (dr) return { err: dr };
   if (accion === "lifted") {
     if (a.k === "com_post" || a.k === "com_comment") {
       const tabla = a.k === "com_post" ? "com_posts" : "com_comments";

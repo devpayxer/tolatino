@@ -66,6 +66,7 @@ import { ViBarra, ViHoja, ViRiel, ViTab, useViaje, ViResumen } from "./Viaje";
 import { NoBarra, NoHoja, NoRiel, NoTab, useNoche, NoResumen } from "./Noche";
 import { InBarra, InHoja, InRiel, InTab, useInsc, InResumen } from "./Insc";
 import { FeBarra, FeContacto, FeHoja, FeRiel, FeTab, useFe, FeResumen } from "./Fe";
+import { ReportarContenido } from "./ReportarContenido";
 import { InmBarra, InmHoja, InmRiel, InmTab, useInm, InmResumen } from "./Inmueble";
 import { DlBarra, DlHoja, DlRiel, DlTab, useDealer, DlResumen } from "./Dealer";
 import { PuestosFicha } from "./Puestos";
@@ -197,7 +198,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     if (no) return X(no, { resumen: (d) => <NoResumen v={no} desk={d} onAll={irCat} />, tab: (d) => <NoTab v={no} desk={d} />, riel: <NoRiel v={no} onCta={irCat} />, barra: <NoBarra v={no} onCta={irCat} />, capas: <NoHoja v={no} />, pick: (id, k) => no.abrir(id, k ?? ""), hoy: deTd(no.td, no.linea || f.subsLinea) });
     if (ins) return X(ins, { resumen: (d) => <InResumen v={ins} desk={d} onAll={irCat} />, tab: (d) => <InTab v={ins} desk={d} />, riel: <InRiel v={ins} />, barra: <InBarra v={ins} />, capas: <InHoja v={ins} />, pick: (id) => ins.abrir(id), hoy: deTd(ins.td, ins.linea || f.subsLinea) });
     if (fv) return X(fv, { resumen: (d) => <FeResumen v={fv} desk={d} onAll={irCat} />, tab: (d) => <FeTab v={fv} desk={d} />, riel: <FeRiel v={fv} />, barra: <FeBarra v={fv} />, capas: <><FeHoja v={fv} /><FeContacto v={fv} /></>, pick: (id) => fv.abrir(id), hoy: deTd(fv.td, f.hoy.sub || fv.linea) });
-    if (iv) return X(iv, { resumen: (d) => <InmResumen v={iv} desk={d} onAll={irCat} />, tab: (d) => <InmTab v={iv} desk={d} />, riel: <InmRiel v={iv} />, barra: <InmBarra v={iv} />, capas: <InmHoja v={iv} />, pick: (id) => iv.abrir(id), hoy: deTd(iv.td, f.hoy.sub || iv.linea) });
+    if (iv) return X(iv, { resumen: (d) => <InmResumen v={iv} desk={d} onAll={irCat} />, tab: (d) => <InmTab v={iv} desk={d} />, riel: <InmRiel v={iv} />, barra: <InmBarra v={iv} />, capas: <InmHoja v={iv} sesion={sesion} />, pick: (id) => iv.abrir(id), hoy: deTd(iv.td, f.hoy.sub || iv.linea) });
     if (dv) return X(dv, { resumen: (d) => <DlResumen v={dv} desk={d} onAll={irCat} />, tab: (d) => <DlTab v={dv} desk={d} />, riel: <DlRiel v={dv} />, barra: <DlBarra v={dv} />, capas: <DlHoja v={dv} />, pick: (id) => dv.abrir(id), hoy: deTd(dv.td, f.hoy.sub || dv.linea) });
     if (me && !(puestos && !me.mp.prods.length && !me.may)) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
       top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0) + (me.may?.cat.productos.length ?? 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
@@ -374,6 +375,8 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
       <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
     </button>
   ) : null;
+  // 23 dic · «Reportar este negocio», discreto, al pie (Yelp).
+  const reportar = <ReportarContenido kind="business" id={f.id} es={es} conSesion={sesion} volver={`/n/${f.id}`} />;
   const resumenResenas = (desk: boolean) => !rs ? null : rs.r.n < 5 ? <ResResumen v={rs} desk={desk} onAll={verRes} /> : (
     <div className="flex flex-col gap-2.5" data-screen-label="Resumen · reseñas">
       <SectionHeader title={E2("Reseñas", "Reviews")} action={rs.r.n === 1 ? E2("Ver la reseña", "See the review") : E2(`Ver las ${rs.r.n}`, `See all ${rs.r.n}`)} onAction={verRes} />
@@ -561,6 +564,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
               ) : null}
               {resumenResenas(false)}
               {esTuyo}
+              {reportar}
             </div>
           )}
           {tab === "cat" && !sv && vende ? <div className="pb-6">{vende.tab(false)}</div> : null}
@@ -696,6 +700,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
             {!sinLocal ? seccion("hor", E2("Horario y cómo llegar", "Hours and directions"), <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4">{horario}</div>) : null}
             {f.faqs.length || dep ? seccion("faq", E2("Antes de ir", "Before you go"), <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4">{antes}</div>) : null}
             {f.relacionados.length ? seccion("rel", E2("Relacionados", "Related"), <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5">{relacionados}</div>) : null}
+            {reportar}
           </div>
           <aside className="sticky min-w-0 self-start" style={{ top: CAB_DESK + NOMBRE_DESK + 78 }}>
             {sv ? <TarjetaCita v={sv} cfg={cfg} es={es} dsk={dsk} setDsk={setDsk} pulso={pulso} staffBook={staffBook} grupos={grupos} onVer={() => ir("cat")} /> : rv && (activa === "rsv" || rv.sel != null || !vende?.riel) ? <RsvRiel v={rv} /> : vende?.riel ?? null}

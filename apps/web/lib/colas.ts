@@ -1,8 +1,8 @@
 /* Colas del Super Admin (ADM-COLAS, adm-data.js QUEUES): las de la Fase 1. Plazo en horas (SLA) y roles que ven cada
    cola; además del rol, la matriz de permisos (colas:ver / colas:aprobar) decide. */
 import type { ClaveConfig } from "./config";
-export type ClaveCola = Extract<ClaveConfig, "evt_revision_h" | `cola_sla_${string}`>;
-export type Cola = "sello" | "nuevo" | "lic" | "medios" | "rec" | "cambio" | "rep" | "sop" | "chat" | "disputa" | "renta" | "mesa" | "noid" | "cuidado" | "salir" | "grupo" | "plantones" | "estafa" | "vivienda" | "repUsr" | "apel" | "evt" | "evtcx" | "evtpago" | "ticket" | "entrega" | "firmar" | "alc" | "fcancela";
+export type ClaveCola = Extract<ClaveConfig, "evt_revision_h" | "dmca_revisar_horas" | `cola_sla_${string}`>;
+export type Cola = "sello" | "nuevo" | "lic" | "medios" | "rec" | "cambio" | "rep" | "sop" | "chat" | "disputa" | "renta" | "mesa" | "noid" | "cuidado" | "salir" | "grupo" | "plantones" | "estafa" | "vivienda" | "repUsr" | "apel" | "evt" | "evtcx" | "evtpago" | "ticket" | "entrega" | "firmar" | "alc" | "repNeg" | "dmca" | "fcancela";
 /* slaCfg: el plazo sale de Configuración (lib/config.ts); `sla` es solo el de fábrica para mostrar mientras llega. */
 /* slaSql (7b): el plazo sale de la fila misma (un caso de Soporte vence en horas HÁBILES: support_cases.sla_due_at); la lista mide la espera
    contra ese vencimiento. Va con el alias q de queue_items. */
@@ -53,13 +53,16 @@ export const COLAS: Record<Cola, { es: string; en: string; icon: string; sla: nu
   // 9al-7 · Alcohol (BQ): lo que el sistema marca solo (0444): una persona que declaró menos de 21 y vuelve a declarar, una identificación de menor o de
   // alguien tomado en la mano, o tres pedidos sin una revisión en regla en 90 días. Las licencias de licor van por «lic».
   alc: { es: "Alcohol", en: "Alcohol", icon: "drink", sla: 24, slaCfg: "cola_sla_alc", roles: ["admin", "ciudad", "verificador", "soporte", "lectura"], regla: ["Lo marcó el sistema solo. Quitar el alcohol a la cuenta avisa a la persona con el motivo y puede apelar; lo demás de su cuenta sigue igual. Nunca se guarda la fecha de nacimiento ni la identificación.", "Flagged by the system on its own. Removing alcohol from the account notifies the person with the reason and they can appeal; everything else on the account stays the same. The date of birth and the ID are never stored."] },
+  // 23 dic · Un negocio o una propiedad que reportaron los vecinos (1223; lib/reportar-negocio-comun.ts): un caso por cosa, con todos sus reportes.
+  dmca: { es: "Derechos de autor", en: "Copyright", icon: "shield", sla: 48, slaCfg: "dmca_revisar_horas", roles: ["admin"], regla: ["Se oculta solo lo señalado, nunca la página entera, y nada lo vuelve a mostrar salvo cerrar el aviso o la respuesta de quien lo publicó. A quien publicó se le pasa el nombre y la obra: nunca la dirección, el teléfono ni el correo.", "Only what was reported gets hidden, never the whole page, and nothing shows it again except closing the notice or the answer of whoever posted it. Whoever posted it gets the name and the work: never the address, phone or email."] },
+  repNeg: { es: "Negocios reportados", en: "Reported businesses", icon: "warning", sla: 48, slaCfg: "cola_sla_repneg", roles: ["admin", "moderador", "ciudad", "lectura"], regla: ["Sigue visible mientras decides: nada se oculta solo, por muchos reportes que junte. Ocultar pide además el permiso de retirar negocios; el dueño recibe tu motivo, nunca quién lo reportó ni su nota.", "It stays visible while you decide: nothing is hidden on its own, no matter how many reports it gets. Hiding also needs the permission to take down businesses; the owner gets your reason, never who reported it or their note."] },
   rec: { es: "Recomendaciones de vecinos", en: "Neighbor recommendations", icon: "like", sla: 168, slaCfg: "cola_sla_rec", roles: ["admin", "ciudad", "lectura"], regla: ["Semilla = negocio no reclamado que el dueño puede reclamar.", "Seed = unclaimed business the owner can claim."] },
 };
 /* 9n · Las reglas de una cola pueden decir un valor de Configuración entre llaves ({insc_grupos_n}): la pantalla lo pone con el valor de hoy (textoCola). */
 export const textoCola = (t: string, cfg: Record<string, number>) => t.replace(/\{([a-z0-9_]+)\}/g, (x, k: string) => (cfg[k] != null ? String(cfg[k]) : x));
 /* Título de una ayuda según la operación (Colas y su caso). */
 export const AYUDA_DE: Record<string, string> = { appointment: "Ayuda con una cita", hold: "Ayuda con una compra", market_order: "Ayuda con un pedido del mercado", party: "Ayuda con una fiesta", trip: "Ayuda con un viaje", night: "Ayuda con la noche", enrollment: "Ayuda con una inscripción", visit: "Ayuda con una visita", order: "Ayuda con un pedido", tickets: "Ayuda con una orden de boletos" };
-export const ORDEN_COLAS: Cola[] = ["cuidado", "estafa", "disputa", "firmar", "sop", "entrega", "ticket", "salir", "grupo", "plantones", "vivienda", "renta", "fcancela", "mesa", "noid", "cambio", "sello", "nuevo", "lic", "alc", "medios", "evt", "evtpago", "evtcx", "rep", "repUsr", "chat", "apel", "rec"];
+export const ORDEN_COLAS: Cola[] = ["cuidado", "estafa", "disputa", "firmar", "sop", "entrega", "ticket", "salir", "grupo", "plantones", "vivienda", "renta", "fcancela", "mesa", "noid", "cambio", "sello", "nuevo", "lic", "alc", "medios", "evt", "evtpago", "evtcx", "dmca", "repNeg", "rep", "repUsr", "chat", "apel", "rec"];
 /* La cola de una ayuda que pasa a To'Latino: «No cuidaron bien a mi niño» y «No me dejan cancelar» tienen la suya (4eg); «Me cobraron por
    ver», «Pidieron más para mudarme» y, en Iglesias, «Me pidieron dinero por la ayuda» van a «Posible estafa» (4if). */
 export const COLA_AYUDA_SQL = `(select case when h.reason in ('ver', 'mudar') or (h.reason = 'cobro' and b.category_id = 'NEG-FE') then 'estafa' when h.reason = 'cuidado' then 'cuidado' when h.reason = 'salir' then 'salir' else 'sop' end
@@ -81,8 +84,8 @@ export const uneTicket = (a: string) =>
   `left join lateral (select greatest(extract(epoch from sct.sla_due_at - q.opened_at) / 3600.0, 0.1) as h from support_cases sct where q.queue = 'ticket' and sct.id = entero_o_nulo(q.subject_id) limit 1) ${a} on true`;
 /* 9n · Los roles de fábrica de cada cola (COLAS[…].roles) solo sembraron queue_roles en 0144; quién ve qué lo decide la base (Staff.colas). */
 /* Envejecimiento contra el plazo (qCard / wait del prototipo). */
-export function espera(abierto: string | Date, sla: number, ahora = Date.now()) {
-  const ms = ahora - new Date(abierto).getTime(), h = ms / 3_600_000, r = h / sla;
+export function espera(abierto: string | Date, sla: number | null, ahora = Date.now()) {
+  const ms = ahora - new Date(abierto).getTime(), h = ms / 3_600_000, r = sla ? h / sla : 0; // sin plazo (un caso que espera a la persona): se dice cuánto lleva, nunca «vencido»
   const t = h < 1 ? `${Math.max(1, Math.round(ms / 60_000))} min` : h < 24 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d`;
   return { r, t, state: r >= 1 ? "late" : r >= 0.7 ? "soon" : "ok", label: r >= 1 ? `${t} · VENCIDO` : r >= 0.7 ? `${t} / ${sla} h` : t };
 }

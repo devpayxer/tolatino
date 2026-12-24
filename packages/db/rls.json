@@ -26,6 +26,7 @@
     "compa_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación con El Compa de la persona que declara (compa_conversations.user_id), comparación cerrada; al escribir, además, la persona a su nombre (sender 'user' con su id) o la voz de El Compa o del sistema sin persona"
   },
   "activas": {
+    "dmca_private": { "clase": "derechos", "politica": "sistema", "migracion": "1226", "motivo": "los datos de quien firma un aviso de derechos de autor o su respuesta (nombre, dirección, teléfono, correo y firma), cifrados: solo el equipo y el sistema; quien publicó recibe el nombre y la obra, por el servidor" },
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
     "driver_background_checks": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "la verificación de antecedentes (FCRA): resultado, decisión, aviso adverso" },
     "driver_background_consents": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "el consentimiento firmado para la verificación" },

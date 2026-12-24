@@ -22,10 +22,11 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Aprobar sello (marcando las 3 comprobaciones) | Cola sello | colas · aprobar | Check Verificado en la ficha; «Tienes el sello» en su panel |
 | Pedir un dato / No aprobar (con motivo) | Cola sello | colas · aprobar | «To’Latino necesita un dato más» / «No se aprobó esta vez» con el motivo, y el botón para volver a pedirlo |
 | Todo bien / Ocultar | Negocios nuevos | colas · aprobar | Ocultar: sale de búsquedas y categoría; aviso con el motivo en su panel |
-| Está bien / Quitar foto | Medios marcados | colas · aprobar | La foto sale de la ficha; «To'Latino quitó 1 foto…» con el motivo en Fotos. La única foto visible no se quita |
+| Está bien / Quitar foto | Medios marcados | colas · aprobar | La foto sale de la ficha; «To'Latino quitó 1 foto…» con el motivo en Fotos. Si era la única visible, la página queda sin fotos y el dueño recibe el aviso «Tu página quedó sin fotos» con el motivo, para que suba otra. Lo mismo al quitarla desde la ficha 360 |
 | Ya existe (cuál) / Crear semilla / Descartar | Recomendaciones | colas · aprobar | Crear semilla: sale al final de su categoría como «Sin reclamar · ¿Es tuyo?» hasta que el dueño lo publique |
 | Aplicar cambio / Rechazar (con motivo) | Cambios sensibles | colas · aprobar | Aplicar: quien reclamó queda como dueño y abre el panel; el dueño anterior sale del equipo. Si ya tenía dueño, solo un Admin y pasados 7 días del aviso en su panel (R2). Rechazar: ve el motivo |
-| Dar / Quitar sello | 360 › Resumen | neg · editar | Ficha y panel; al quitarlo, aviso en su panel |
+| Revisar el sello | 360 › Resumen | neg · editar, y ver la cola del sello | Abre su caso en Colas › Sello (o lleva al que ya está abierto). Solo negocios Pro activos sin sello. El sello se da ahí, con las 3 comprobaciones; desde el 360 no se da |
+| Quitar sello | 360 › Resumen | neg · editar | Ficha y panel; aviso en su panel |
 | Cierre temporal (1, 3, 7, 14 días) / Reabrir | 360 › Resumen | neg · editar | Ficha y listas: «Cerrado temporalmente»; panel: «To’Latino cerró tu página por unos días…»; vuelve solo |
 | Invitar a reclamar | 360 › Resumen (negocio sin dueño, con teléfono) | neg · editar | Un SMS al teléfono de la página con el enlace para reclamarla gratis; una vez cada 30 días; respeta STOP y las horas de silencio. Es un SMS de promoción: con «SMS de promoción» apagado (Configuración › Avisos y canales, de fábrica) la acción lo dice y no anota nada |
 | Destacar | 360 › Resumen | mkt · editar | Sale primero en Negocios › Destacados de su ciudad los días de Configuración y vuelve solo a la rotación (se retira en Crecimiento › Destacados) |
@@ -194,7 +195,7 @@ cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, 
 algo vivo con él abre su página y ve lo suyo; para los demás no existe. Si se va porque su dueño pidió borrar la cuenta, los demás la siguen viendo
 hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es neutro: no dice el nombre. Una mesa o un viaje que ya pasó y nadie marcó no cuenta.
 
-**Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
+**Licencias desde el 360° › Lo que vende.** **Verificar** pide hasta cuándo vale. Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
 
 Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
 
@@ -230,10 +231,11 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Approve badge (checking the 3 checks) | Badge queue | queues · approve | Verified check on the page; «You have the badge» in their dashboard |
 | Ask for a detail / Do not approve (with a reason) | Badge queue | queues · approve | «To’Latino needs one more detail» / «Not approved this time» with the reason, and the button to ask again |
 | All good / Hide | New businesses | queues · approve | Hide: it leaves search and its category; a notice with the reason in their dashboard |
-| It's fine / Remove photo | Flagged media | queues · approve | The photo leaves the page; «To'Latino removed 1 photo…» with the reason in Photos. The only visible photo is not removed |
+| It's fine / Remove photo | Flagged media | queues · approve | The photo leaves the page; «To'Latino removed 1 photo…» with the reason in Photos. If it was the only visible one, the page has no photos and the owner gets the notice "Your page has no photos" with the reason, to upload another. Same when removing it from the business 360 view |
 | Already listed (which) / Create seed / Dismiss | Recommendations | queues · approve | Create seed: it shows at the end of its category as «Unclaimed · Is this yours?» until the owner publishes it |
 | Apply change / Reject (with a reason) | Sensitive changes | queues · approve | Apply: whoever claimed becomes the owner and opens the dashboard; the previous owner leaves the team. If it already had an owner, only an Admin and after 7 days from the notice in their dashboard (R2). Reject: they see the reason |
-| Give / Remove badge | 360 › Overview | biz · edit | Page and dashboard; when it is removed, a notice in their dashboard |
+| Review the badge | 360 › Overview | biz · edit, and seeing the badge queue | Opens its case in Queues › Badge (or takes you to the one already open). Only active Pro businesses without the badge. The badge is given there, with the 3 checks; it is not given from the 360 |
+| Remove badge | 360 › Overview | biz · edit | Page and dashboard; a notice in their dashboard |
 | Temporary closure (1, 3, 7, 14 days) / Reopen | 360 › Overview | biz · edit | Page and lists: «Temporarily closed»; dashboard: «To’Latino closed your page for a few days…»; it comes back on its own |
 | Invite to claim | 360 › Overview (business without an owner, with a phone) | biz · edit | An SMS to the page's phone with the link to claim it for free; once every 30 days; it respects STOP and quiet hours. It is a promotional text: with «Promotional texts» off (Configuration › Notifications and channels, the default) the action says so and records nothing |
 | Feature | 360 › Overview | mkt · edit | It shows first in Businesses › Featured in its city for the days set in Settings and returns to the rotation on its own (it is removed in Growth › Featured) |
@@ -403,7 +405,7 @@ If you reactivate the business before that sweep, the notice does not go out; af
 something live with it opens its page and sees what is theirs; for everyone else it does not exist. If it leaves because its owner asked to delete the account, others keep seeing the page
 until it is deleted. For Doctors and private enrollments the notice is neutral: it does not say the name. A table or a trip that already passed and nobody marked does not count.
 
-**Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
+**Licenses from the 360° › What it sells.** **Verify** asks for its expiration date. Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 
 If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
 

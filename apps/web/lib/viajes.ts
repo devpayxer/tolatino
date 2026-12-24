@@ -73,7 +73,7 @@ async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null>
 async function licOk(c: Q, negocio: string) {
   const k = await kindTrans(negocio, c), req = LIC_TRANS[k?.kind ?? "taxi"] ?? [];
   if (!req.length) return true;
-  return (await c.query(`select 1 from licenses where business_id = $1 and member_id is null and status = 'valid' and kind = any($2::text[]) limit 1`, [negocio, req])).rowCount! > 0;
+  return (await c.query(`select 1 from licenses l where l.business_id = $1 and l.member_id is null and l.status = 'valid' and l.kind = any($2::text[]) and licencia_vale(l.id) limit 1`, [negocio, req])).rowCount! > 0;
 }
 async function ajustes(c: Q, negocio: string) {
   const s = (await c.query<{ bags: number; extra: number | null; nino: boolean }>(`select bags_included as bags, extra_bag_cents as extra, child_seat as nino from trans_settings where business_id = $1`, [negocio])).rows[0];

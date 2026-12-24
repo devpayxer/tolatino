@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
@@ -682,7 +683,7 @@ export const MOTIVOS = ["fake", "off", "pii", "spam", "coi", "otro"] as const;
 export async function reportarResena(userId: string, id: string, motivo: string, nota: string): Promise<Res> {
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   if (!(MOTIVOS as readonly string[]).includes(motivo)) return no("Elige qué pasa con esta reseña.", "Pick what is wrong with it.");
-  const n = String(nota ?? "").trim().slice(0, 300) || null;
+  const n = tapar(String(nota ?? "").trim()).texto.slice(0, 300) || null;
   return tx(async (c) => {
     // 29 nov (0254) · «suya»: la reseña es de su otra cuenta (la que To'Latino juntó con esta, en cadena: cuenta_que_queda de las dos es la misma).
     const r = (await c.query<{ user_id: string; business_id: string; city_id: string; suya: boolean }>(
