@@ -48,7 +48,7 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
     // 2 · «No llegaron» → «Sí fuimos» → «Sí vinieron»
     await d.goto(B + P + `/hoy?det=rsv:${Y}`); await detalle(d).getByText('No llegaron', { exact: true }).click(); await d.getByText('ya lo sabe.').waitFor();
     ok(de(Y, 'status_detail') === 'noshow' && aviso(Y, 'rsv_noshow') === 1, '«No llegaron»: el cliente recibe su aviso');
-    await m.goto(B + '/reserva/' + Y); await m.getByText('Si sí fuiste, díselo aquí.').first().waitFor(); await shot(m, 'c11-no-llegaste-tel.png'); await mpc.goto(B + '/reserva/' + Y); await mpc.getByText('Si sí fuiste, díselo aquí.').first().waitFor(); await shot(mpc, 'c11-no-llegaste-pc.png');
+    await m.goto(B + '/reserva/' + Y); await m.getByText('Si sí fuiste, díselo aquí.').first().waitFor(); await shot(m, 'c11-no-llegaste-tel.png'); await mpc.goto(B + '/reserva/' + Y); await mpc.getByText('Si sí fuiste, díselo aquí.').filter({ visible: true }).first().waitFor(); await shot(mpc, 'c11-no-llegaste-pc.png');
     await m.getByRole('button', { name: 'Sí fuimos' }).first().click(); await m.getByText('que sí fuiste.').first().waitFor();
     await m.getByText('Ya le dijimos que sí fuiste', { exact: false }).first().waitFor();
     ok((await m.getByRole('button', { name: 'Sí fuimos' }).count()) === 0, '«Sí fuimos» se dice una vez');
