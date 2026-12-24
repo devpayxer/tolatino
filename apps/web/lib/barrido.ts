@@ -366,7 +366,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 3 dic (0267) · Los eventos de Stripe que siguen sin aplicar (una entrega que falló, un proceso que murió en medio): se aplican con su reclamo; el que
         // pasa de su tope de intentos alerta al equipo de dinero (webhook_stuck). lib/stripe-eventos.ts; guardián webhookSeReprocesa.
         ["stripeEventos", async () => { await (await import("./stripe-eventos")).barrerEventos(); }],
-        ["evtCancelaciones", () => cxs.barrerCancelaciones()], ["evtLiquidar", () => liq.liquidar()], ["evtLiquidacionesReparar", () => liq.repararLiquidaciones()], ["evtAjustes", () => liq.revertirDeudas()],
+        ["evtCancelaciones", () => cxs.barrerCancelaciones()], ["evtDeudas", async () => (await import("./boletos-deuda")).barrerDeudas()], ["evtLiquidar", () => liq.liquidar()], ["evtLiquidacionesReparar", () => liq.repararLiquidaciones()], ["evtAjustes", () => liq.revertirDeudas()],
         // 9t9 · Cada negocio y cada reparación por su cuenta (lib/barrido-uno.ts): antes el error se tragaba sin rastro (.catch(() => undefined)) y la tarea
         // salía bien; ahora los demás siguen igual y la tarea sale fallida diciendo cuáles.
         ["dinero", async () => {

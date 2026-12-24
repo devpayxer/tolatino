@@ -14,6 +14,17 @@ const casos = [
   [A + '(puerta)/puerta/Inicio.tsx', 'puertaAbrir(sel.fecha, puertaClave(pn), sel.staff)', 'puertaAbrir(sel.fecha, pn, sel.staff)', 'la pantalla abre la puerta por su clave'],
   [L + 'puerta.ts', 'const p = puertaClave(nombrePuerta);', 'const p = String(nombrePuerta ?? "");', 'abrirPuerta guarda la clave'],
   [L + 'puerta-equipo.ts', 'const p = puertaClave(r.cap.puerta)', 'const p = String(r.cap.puerta)', 'el aforo de una puerta se guarda por su clave'],
+  // (4) 24 dic · el conteo sin señal
+  [L + 'puerta-sync.ts', 'from (select puerta_conteo_cola(', 'from (select * from puerta_contar(', 'sube por la cola'],
+  [MG + '0823_conteo_sin_senal.sql', 's := puerta_sesion_cola(p_session, p_user);', 'select * into s from door_sessions where id = p_session;', 'una revocada no sube'],
+  [MG + '0823_conteo_sin_senal.sql', 'tarde := eff > coalesce(', 'tarde := now() > coalesce(', 'no con la de subir'], // el fallo real: contado a tiempo y subido tarde, no contaba
+  [MG + '0823_conteo_sin_senal.sql', "  else k := asked; r := 'count';", "  elsif puerta_aforo(d.id) < d.inside_n + asked then r := 'over_capacity';\n  else k := asked; r := 'count';", 'se queda adentro'],
+  [A + '(puerta)/puerta/sin-conexion/usePuertaLocal.ts', '        acum.noContaron.push(...noContados(lote, hechos));\n', '', 'uno por uno'],
+  [A + 'panel/PuertaPestanas.tsx', 'const deMas = m.aforo > 0 ? m.adentro - m.aforo : 0', 'const deMas = 0', 'se pasó el aforo'],
+  // (5) 24 dic · en su idioma
+  [A + '(puerta)/puerta/Escanear.tsx', '${puertaNombre(puerta ?? "", es).toUpperCase()}`', '${(puerta ?? "").toUpperCase()}`', 'en el idioma de quien mira'], // el fallo real (EVT-33)
+  [A + '(puerta)/puerta/Escanear.tsx', '${puertaNombre(puerta, es).toUpperCase()} · `', '${puerta.toUpperCase()} · `', 'en el idioma de quien mira'],
+  [L + 'puerta-sync.ts', 'en: puertaNombre(inc.puerta, false)', 'en: inc.puerta', 'en los dos idiomas'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

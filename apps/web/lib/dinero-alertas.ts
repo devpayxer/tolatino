@@ -364,7 +364,11 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
                  and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
                  and (select coalesce(sum(x.amount_cents), 0) from refunds x where x.payment_id = p.id and x.status in ('pending', 'done')) + f.amount_cents <= p.amount_cents) end as "otraVez",
             -- 0266 · «Devuelta por fuera» (refund_failed de boletos): la misma regla que refunds_por_fuera.
-            case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then (
+            -- S-123 · Y si el banco ya dio una parte de una de cancelación o cambio de fecha, por fuera no se paga más de lo que falta (lo que falta lo manda solo el sistema).
+            case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$'
+                  and not exists (select 1 from refunds z where z.id = case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end and z.initiated_by in ('event_cancelled', 'event_moved') and z.amount_cents > cobro_tras_banco(z.payment_id)
+                                    and exists (select 1 from disputes d where d.payment_id = z.payment_id and d.status in ('lost', 'accepted'))
+                                    and exists (select 1 from disputes d where d.payment_id = z.payment_id and d.status in ('won', 'lost', 'accepted') and d.closed_at >= z.created_at)) then (
               select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)
                  and not exists (select 1 from disputes d where d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review'))) end as "porFuera",
             -- (Revisión de Fable de d46aac2, M1) «Devuelta por fuera» espera mientras el cobro tenga una disputa abierta (la base también).
@@ -547,6 +551,8 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
   }).catch((e: unknown) => {
     // 0209 · Ya se devolvió otra vez (o ya no está pendiente): la base no deja marcarla a mano; se dice, sin cambiar nada.
     if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(String((e as Error)?.message ?? ""))) return E2("Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró. No se cambió nada.", "It’s no longer pending: it was refunded again from its alert or Stripe closed it. Nothing was changed.");
+    // 24 dic (0822) · Stripe dice que volvió más de lo cerrado y puede ser esta: marcarla a mano la contaría dos veces.
+    if (/dinero_a_mano_en_duda/.test(String((e as Error)?.message ?? ""))) return E2("Stripe dice que a esta compra ya le volvió más dinero del que tenemos cerrado, y puede ser esta devolución. Pregúntale a Stripe desde la alerta: si la hizo, se cierra sola. No se cambió nada.", "Stripe says more money has already gone back on this purchase than we have closed, and it may be this refund. Ask Stripe from the alert: if it made it, it closes by itself. Nothing was changed.");
     if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? ""))) return E2(`Se mandó a Stripe hace menos de ${MINUTOS_ENVIO_MANO} minutos y puede no verse todavía: espera y vuelve a intentarlo. No se cambió nada.`, `It was sent to Stripe less than ${MINUTOS_ENVIO_MANO} minutes ago and may not show yet: wait and try again. Nothing was changed.`);
     // 9w-12p2 (0307) · Entre la pregunta de arriba y la nota, la reversión volvió a quedar pendiente o fallida: la base no deja la nota.
     if (/dinero_alerta_retiene/.test(String((e as Error)?.message ?? ""))) return RETIENE(E2);
@@ -830,6 +836,7 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
     const m = String((e as Error)?.message ?? "");
     if (/por_banco:/.test(m)) return { ok: false, msg: E2("El banco ya le devolvió ese dinero a la persona (disputa sobre el cobro): no se devuelve otra vez ni se marca por fuera.", "The bank already returned that money to the person (a dispute on the charge): it isn’t refunded again or marked outside.") };
     if (/por_fuera: el cobro tiene una disputa abierta/.test(m)) return { ok: false, msg: E2("El cobro tiene una disputa abierta con el banco: si se pierde, el banco ya le devuelve a la persona. Espera a que se cierre.", "The charge has an open dispute with the bank: if it’s lost, the bank already refunds the person. Wait until it closes.") };
+    if (/por_fuera: el banco ya devolvió una parte/.test(m)) return { ok: false, msg: E2("El banco ya le devolvió una parte a la persona: por fuera se pagaría de más. Lo que falta vuelve solo.", "The bank already returned part of it to the person: paying outside would be too much. What is left goes back on its own.") };
     if (/por_fuera: ya se devolvió otra vez/.test(m)) return { ok: false, msg: E2("Ya se devolvió otra vez desde esta alerta: resuelve la de la última devolución.", "It was already refunded again from this alert: resolve the latest refund’s alert.") };
     if (/por_fuera:/.test(m)) return { ok: false, msg: E2("Esta devolución ya no se puede marcar devuelta por fuera. Actualiza la pantalla.", "This refund can no longer be marked refunded outside. Refresh the screen.") };
     throw e;

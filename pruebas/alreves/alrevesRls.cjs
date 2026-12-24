@@ -75,7 +75,7 @@ const casos = [
   [M71, '  using ((select acceso_ve_todo()) or coalesce(user_id', '  using (acceso_ve_todo() or coalesce(user_id'],
   [J, '"payments": { "clase": "pago", "politica": "pago"', '"payments": { "clase": "pago", "politica": "persona"'],
   [M71, 'acceso_usuario() is not distinct from p.user_id or', 'acceso_usuario() is not null or'],
-  [M71, "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_al_banco'), "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
   ['packages/db/migrations/0617_devolver_con_disputa.sql', 'function refunds_tope() returns trigger language plpgsql security definer set search_path = public, pg_temp as', 'function refunds_tope() returns trigger language plpgsql as'], // la 0617 la define entera
   // La última que la define (hoy 1267) ya la hace correr como su dueño en su cabecera: el caso la rompe ahí (la línea de la 0471 ya no decide).
