@@ -241,6 +241,11 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
   const v = typeof valor === "string" ? valor.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "";
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     let antes: unknown, despues: unknown;
+    if (campo === "name" || campo === "about") { // Br-2 · Bienes Raíces: vivienda justa también cuando lo escribe el equipo
+      const cat = (await c.query<{ k: string | null }>(`select category_id as k from businesses where id = $1`, [b.id])).rows[0]?.k;
+      const vj = await (await import("@/lib/vivienda-textos")).frenoViviendaDe(cat, [v]);
+      if (vj) return E2(vj.es, vj.en);
+    }
     if (campo === "name") {
       if (v.length < 2 || v.length > 80) return E2("El nombre va de 2 a 80 letras.", "The name has 2 to 80 letters.");
       antes = b.name; despues = v;

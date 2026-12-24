@@ -292,6 +292,8 @@ export type Entrada = Borrador;
 export async function publicar(userId: string, ciudad: string, p: Entrada, extra: { fuente?: { url: string; medio: string } } = {}): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
   const f = revisarPublicacion(p, diasEncuesta(await valor("com_encuesta_dias_max")));
   if (f) return { ok: false, msg: f.msg, campo: f.campo };
+  const vj = await (await import("./vivienda-textos")).frenoViviendaCom(p.body); // Br-2 · Un cuarto o una casa no se ofrece excluyendo a nadie
+  if (vj) return { ok: false, msg: vj, campo: "texto" };
   // 5h · El idioma del texto (para «Ver traducción»): el traductor propio lo detecta antes de abrir la transacción; si no, el de la app.
   const det = await detectarIdioma(p.body);
   const r = await tx(async (c) => {
@@ -339,6 +341,8 @@ class FotosAjenas extends Error {}
 /* Editar: solo quien la escribió, en sus primeros minutos (Configuración · com_editar_min); el tipo, el negocio y las opciones no cambian. */
 export async function editar(userId: string, id: string, p: Pick<Entrada, "body" | "topic" | "para" | "fotos">): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
   if (!ID.test(id)) return no("Esa publicación ya no está.", "That post is gone.");
+  const vj = await (await import("./vivienda-textos")).frenoViviendaCom(p.body); // Br-2 · Vivienda justa: también al editar
+  if (vj) return { ok: false, msg: vj, campo: "texto" };
   const det = await detectarIdioma(p.body); // 5h: si cambia el texto, su idioma se vuelve a detectar (y la traducción, por el hash)
   const r = await tx(async (c) => {
     const x = (await c.query<{ kind: Entrada["kind"]; body: string; business_id: string | null; poll_options: string[] | null; topic: string | null; a_tiempo: boolean; city_id: string }>(

@@ -30,7 +30,7 @@ export type ClaveConfig =
   | "ayuda_negocio_h" | "cita_noatendio_min" | "sp_nollego_veces" | "sp_nollego_meses"
   | "noche_aclarar_h" | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
-  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
+  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "vivienda_senal_min" | "vivienda_senal_pct" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
   | "evt_revision_h" | "evt_fechas_max" | "evt_dias_adelante" | "evt_fotos_max" | "evt_dias_seguidos_max"
   // 6b · RSVP (0107)

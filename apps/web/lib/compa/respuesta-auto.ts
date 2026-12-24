@@ -124,6 +124,8 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
   if (x.nota) {
     nota = { es: limpia(x.nota.es), en: limpia(x.nota.en) };
     if (nota.es.length > 400 || nota.en.length > 400) return no("La nota es de 400 letras como máximo.", "The note is 400 characters at most.");
+    const vj = await (await import("../vivienda-textos")).frenoVivienda(negocio, { es: [nota.es], en: [nota.en], donde: "Lo que El Compa debe saber", actor: userId }); // Br-2 · Bienes Raíces: vivienda justa
+    if (vj) return no(vj.es, vj.en);
     if (/(\d[\s.\-()]*){10}/.test(`${nota.es} ${nota.en}`)) return no("Sin teléfonos en la nota: El Compa no comparte teléfonos.", "No phone numbers in the note: El Compa does not share phones.");
   }
   try {

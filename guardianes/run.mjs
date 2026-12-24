@@ -20888,7 +20888,7 @@ const guardianes = {
          Soporte y las alertas del dinero sin las acciones sobre lo suyo.
      (30 nov · «Fusión 0260: lo que queda», (2); la DECISIÓN TOMADA de REVISION «Soporte de lo tuyo») Soporte sin dinero: cada acción sobre un caso (tomar,
          responder, la nota, resolver, pasar, unir, reabrir, ligar, ocultar un mensaje) lo abre con abrirAjeno (su persona: quien lo abrió o la clienta de la
-         operación ligada; un negocio suyo: el del panel, el de la operación o el de la ayuda; PARTES_SOP en un solo lugar) antes de escribir; ligar mira
+         operación ligada; un negocio suyo: el del panel, el de la operación, el de la ayuda o el del reporte de vivienda; PARTES_SOP en un solo lugar) antes de escribir; ligar mira
          también lo que se liga; «Tomar el siguiente caso» lo salta; «Soltar» (soltar) es lo único que se hace con lo suyo. La lista y la ficha lo dicen.
      (2 dic · revisión de Fable de 326c626, S1-S3) «Resolver y devolver» también con las partes enteras (después de sus dos reglas del dinero); caso_partes
          (0265) con la rama 'support_case' de las mismas partes (Colas, «Tomar», «Asignar a…», equipoDeCola); «Sugerir respuesta con El Compa» con la regla.
@@ -20927,7 +20927,7 @@ const guardianes = {
       ["media de un mensaje (su conversación)", /if x\.owner_kind = 'chat' then select t\.user_id, t\.business_id into y from chat_messages m join chat_threads t on t\.id = m\.thread_id where m\.media_id = x\.id/],
       ["lo que no conoce (falla cerrado)", /else desconocido := true;/],
       // (2 dic · S2, 0265) El caso de Soporte con las mismas partes que lib/soporte-equipo.ts › PARTES_SOP.
-      ["support_case (las partes de Soporte)", /when 'support_case' then select k\.user_id, o\.user_id as cliente, k\.business_id, o\.business_id as negocio_op, h\.business_id as negocio_ayuda into x from support_cases k left join operations o on o\.id = k\.operation_id left join help_requests h on h\.id = k\.help_request_id where k\.id = entero_o_nulo\(q\.subject_id\); cuentas := cuentas \|\| x\.user_id \|\| x\.cliente; negocios := negocios \|\| x\.business_id \|\| x\.negocio_op \|\| x\.negocio_ayuda;/]])
+      ["support_case (las partes de Soporte)", /when 'support_case' then select k\.user_id, o\.user_id as cliente, k\.business_id, o\.business_id as negocio_op, h\.business_id as negocio_ayuda into x from support_cases k left join operations o on o\.id = k\.operation_id left join help_requests h on h\.id = k\.help_request_id where k\.id = entero_o_nulo\(q\.subject_id\); cuentas := cuentas \|\| x\.user_id \|\| x\.cliente; negocios := negocios \|\| x\.business_id \|\| x\.negocio_op \|\| x\.negocio_ayuda \|\| vivienda_reportado\(entero_o_nulo\(q\.subject_id\)\);/]])
       if (!re.test(cp)) falla(G, DM, 0, `caso_partes: falta lo de «${k}» (de quién es el caso: sus cuentas y sus negocios)`);
     if (!/select staff is not null and \(p\.desconocido or cuenta_que_queda\(staff\) = any \(array\(select cuenta_que_queda\(x\) from unnest\(p\.cuentas\) x\)\) or es_su_negocio\(staff, p\.negocios\)\) from caso_partes\(qid\) p/.test(sp(ultimaFn("caso_es_de"))))
       falla(G, DM, 0, "caso_es_de(qid, staff): su persona (cuenta_que_queda, como esSuPersona) o un negocio suyo (es_su_negocio), con caso_partes");
@@ -21148,7 +21148,7 @@ const guardianes = {
     {
       const se = sinComent(SE), W = /\.query(?:<[^>]*>)?\(\s*`\s*(?:insert into|update \w+ set|delete from)/i;
       if (!se.includes("const PARTES_SOP = `left join operations o on o.id = c.operation_id left join help_requests h on h.id = c.help_request_id`;")
-        || !se.includes("const CUENTAS_SOP = `array_remove(array[c.user_id::text, o.user_id::text], null)`;") || !se.includes("const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id], null)`;"))
+        || !se.includes("const CUENTAS_SOP = `array_remove(array[c.user_id::text, o.user_id::text], null)`;") || !se.includes("const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id, vivienda_reportado(c.id)], null)`;"))
         falla(G, SE, 0, "Soporte: de quién es un caso en un solo lugar (PARTES_SOP, CUENTAS_SOP, NEGOCIOS_SOP): quien lo abrió y la clienta de la operación ligada; el negocio del panel, el de la operación y el de la ayuda ligada");
       for (const [fn, join] of [["abrir", "${PARTES_SOP}"], ["listaSoporte", "${PARTES_SOP}"], ["partesSop", "${PARTES_SOP}"], ["casoEquipo", "left join operations o on o.id = c.operation_id"]]) {
         const b = cuerpoFn(se, fn);
@@ -21227,7 +21227,7 @@ const guardianes = {
       // 9al-13 (revisión de seguridad, M1/M2) · La constancia RAMP: ver el archivo, aprobar, rechazar y revocar preguntan antes si es lo suyo (rampEsSuya: su negocio o su persona).
       [A + "acciones-ramp.ts"]: { rampEnlace: ["rampEsSuya", "enlaceRamp"], rampRevisar: ["rampEsSuya"], rampRevocar: ["rampEsSuya"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
-        ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
+        ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda", "decidirTextoVivienda",
           "decidirMedios", "decidirVideo", "retenerPorMenores", "decidirRetencion", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
         decidirSop: [], reponerSop: [], verNinoCaso: [] },
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
@@ -21240,6 +21240,8 @@ const guardianes = {
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       ["apps/web/app/admin/acciones-sistema.ts", ["formaLugarGuardar"], "DI (0787): abre o cierra una forma de vender en un estado o una ciudad enteros (formas_por_lugar): no recibe ni cambia un negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
+      ["apps/web/app/admin/acciones-vivienda-estado.ts", ["reglaViviendaPoner"], "Br-2: lo que un estado o una ciudad pide a quien renta (de toda la plataforma): no recibe ni cambia un negocio"],
+      ["apps/web/app/admin/acciones-cuota.ts", ["cuotaPoner"], "Br-1: la tasa de referencia y el impuesto y seguro de un estado entero (de toda la plataforma): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "grupoEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero, los sugeridos que piden un permiso y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],
       ["apps/web/app/admin/acciones-catalogo-sub.ts", ["perfilGuardar", "plantillaAgregar", "plantillaEditar", "plantillaEstado", "plantillaControl", "plantillaMover"], "el catálogo por subcategoría (perfil y servicios sugeridos de toda la plataforma, 0484): no recibe ni cambia un negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "impuestoClaseProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],

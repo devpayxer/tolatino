@@ -19,6 +19,10 @@ import { CatalogoAlcohol } from "./CatalogoAlcohol";
 import type { SeguroAdmin } from "@/lib/admin-catalogo";
 import { CatalogoPermisos } from "./CatalogoPermisos";
 import { CatalogoSeguros } from "./CatalogoSeguros";
+import { CatalogoCuota } from "./CatalogoCuota";
+import { CatalogoReglasVivienda } from "./CatalogoReglasVivienda";
+import type { CuotaAdmin } from "@/lib/admin-cuota";
+import type { ReglasAdmin } from "@/lib/admin-vivienda-estado";
 import type { PermisosAdmin } from "@/lib/admin-permisos";
 import { controlTag, dondeSeComprueba, permisoL, SubFicha, type Edicion, type SubExp } from "./CatalogoSub";
 import type { AlcCatalogo } from "@/lib/admin-alcohol";
@@ -58,6 +62,8 @@ export type DatosCatalogo = {
   dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
   perm?: PermisosAdmin & { historial: Hist }; // CA-7a · Permisos por estado (license_rules)
+  reglasviv?: ReglasAdmin & { historial: Hist }; // Br-2 · Reglas de vivienda por estado (housing_rules)
+  cuota?: CuotaAdmin & { historial: Hist }; // Br-1 · Cuota de una casa (mortgage_references, home_cost_references)
   vj?: { filas: { id: string; phrase: string; lang: "es" | "en"; active: boolean; base: boolean; quien: string | null }[]; frenadas: number; historial: Hist; admin: boolean };
 };
 type EF = (es: string, en: string) => string;
@@ -334,7 +340,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
       </div>);
   }
 
-  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")], ["perm", E2("Permisos por estado", "Permits by state")]] as [string, string, string?][])
+  const tabs: Bloque = { type: "tabs", items: ([["cats", E2("Categorías", "Categories"), String(d.cats?.length ?? 17)], ["syn", E2("Sinónimos", "Synonyms")], ["nosup", E2("Búsquedas sin oferta", "Searches with no listings")], ["filt", E2("Familias de filtros", "Filter families")], ["mod", E2("Módulos y Free/Pro", "Modules and Free/Pro")], ["seg", E2("Seguros", "Insurance")], ["vj", E2("Vivienda justa", "Fair housing")], ["cuota", E2("Cuota de una casa", "Home payment")], ["reglasviv", E2("Reglas de vivienda", "Housing rules")], ["dealer", E2("Cargo del dealer", "Dealer fee")], ["etq", E2("Etiquetas de Auto", "Auto tags")], ["alc", E2("Alcohol", "Alcohol")], ["perm", E2("Permisos por estado", "Permits by state")]] as [string, string, string?][])
     .map(([k, l, n]) => ({ l, n, on: d.tab === k, onClick: () => router.push(k === "cats" ? path : `${path}?tab=${k}`, { scroll: false }) })) };
   let cuerpo: ReactNode = null;
   if (d.tab === "cats" && d.cats) {
@@ -431,6 +437,10 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     cuerpo = <CatalogoAlcohol d={d.alc} puede={d.puede} desk={desk} setConf={setConf} run={run} historial={historial(d.alc.historial)} />;
   } else if (d.tab === "perm" && d.perm) {
     cuerpo = <CatalogoPermisos d={d.perm} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.perm.historial)} />;
+  } else if (d.tab === "reglasviv" && d.reglasviv) {
+    cuerpo = <CatalogoReglasVivienda d={d.reglasviv} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.reglasviv.historial)} />;
+  } else if (d.tab === "cuota" && d.cuota) {
+    cuerpo = <CatalogoCuota d={d.cuota} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.cuota.historial)} />;
   } else if (d.tab === "mod" && d.mods) {
     // 9n · Cada módulo abre su detalle (activo por ciudad); la matriz dice qué ve Free y qué ve Pro con las cifras de los límites del plan,
     // que un Admin cambia aquí mismo (son valores de Configuración: lib/config.ts).

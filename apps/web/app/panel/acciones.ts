@@ -237,6 +237,8 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
   if (n >= 50) return no("Tienes muchos días especiales por delante. Quita alguno.", "You have many special days ahead. Remove some.");
   if (kind === "season" && (await db().query(`select 1 from special_hours where business_id = $1 and status = 'active' and kind = 'season'`, [a.negocio.id])).rowCount)
     return no("Ya tienes una temporada: quítala para poner otra.", "You already have a season: remove it to set another.");
+  const vj = nombre ? await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [nombre], donde: "Un día especial", actor: a.yo.id }) : null; // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no(vj.es, vj.en);
   const label = nombre ? { es: nombre, en: nombre } : null;
   await tx(async (c) => {
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
@@ -278,6 +280,8 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
   const t = (s: unknown) => (typeof s === "string" ? s.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "");
   const es = t(x?.es), en = t(x?.en);
   if (es.length > 300 || en.length > 300) return no("Máximo 300 letras.", "300 characters max.");
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [es], en: [en], donde: "Quiénes somos", actor: a.yo.id }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no(vj.es, vj.en);
   const pedidas = Array.isArray(x?.amen) ? [...new Set(x.amen.filter((k) => typeof k === "string").map(claveAmenidad))].slice(0, 30) : [];
   const validas = (await db().query<{ key: string }>(
     `select key from amenities where key = any($2::text[]) and (categories = '{}' or $1 = any(categories))`, [a.negocio.category_id, pedidas])).rows.map((r) => r.key);

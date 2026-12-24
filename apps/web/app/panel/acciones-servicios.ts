@@ -37,10 +37,13 @@ class SinGuardar extends Error { constructor(readonly res: Res) { super("sin gua
 const fuera = (v: unknown, min: number, max: number) => { const n = Math.round(Number(v) * 100); return v != null && Number.isFinite(n) && (n < min || n > max); };
 const PRECIO_MAX = 1_000_000, OP_MIN = -20_000, OP_MAX = 50_000, RENTA_MAX = 500_000;
 
-async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>): Promise<Res & { id?: string }> {
+/* `antes`: lo que se mira con el acceso ya comprobado y fuera de la transacción (vivienda justa deja su registro aunque no se guarde nada). */
+async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>, antes?: (a: Acceso) => Promise<{ es: string; en: string } | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
+  const alto = await antes?.(a);
+  if (alto) return no(alto.es, alto.en);
   const r = await tx(async (c) => {
     await c.query(`select 1 from businesses where id = $1 for no key update`, [a.negocio.id]); // el negocio antes que el servicio, como todos (los filtros de abajo lo escriben)
     const x = await fn(c, a);
@@ -55,6 +58,8 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
 }
 
+/* Br-2 · El nombre de cada grupo de opciones y de cada opción, para la revisión de vivienda justa. */
+const opcionesDe = (p: ServicioIn, g: "t" | "tEn", n: "n" | "nEn"): string[] => (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).flatMap((x) => [txt(x?.[g], 60), ...(Array.isArray(x?.o) ? x.o : []).slice(0, 5).map((o) => txt(o?.[n], 60))]);
 /* ── Servicio: crear o guardar ── */
 export type ServicioIn = {
   name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; price: number; desde: boolean; dur: number; buf: number;
@@ -196,7 +201,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       [k, id, !sillas2 || v == null ? null : ent(Number(v) * 100, 0, PRECIO_MAX, 0), gratis || (sillas2 && v != null)]);
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
-  });
+  }, async (a) => (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [txt(p?.name, 50), txt(p?.desc, 120), txt(p?.newSec, 40), ...opcionesDe(p, "t", "n")], en: [txt(p?.en, 50), txt(p?.descEn, 120), ...opcionesDe(p, "tEn", "nEn")], donde: txt(p?.name, 50) || "Servicio", actor: a.yo.id })); // Br-2 · Bienes Raíces: vivienda justa
   return { ...r, id: nuevoId };
 }
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<Res> {

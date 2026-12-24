@@ -74,7 +74,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     id: string; queue: Cola; opened_at: string; priority: string; assigned_to: string | null; assignee: string | null;
     bname: string | null; cover: string | null; rname: string | null; rcat: string | null; mnote: string | null; mreason: string | null; nrep: number; ltitle: string | null;
     subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
-    lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
+    lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
     tk: string | null; dinc: string | null; fsig: string | null; alck: string | null;
   };
@@ -104,6 +104,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select l.next_review::text from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lnext,
             (select count(*)::int from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id and a.at > now() - interval '30 days') as vjn,
             (select a.after->>'frase' from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id order by a.at desc limit 1) as vjf,
+            (select count(*)::int from fair_housing_texts f where q.queue = 'vivienda' and q.subject_kind = 'business' and f.business_id = q.subject_id and f.result in ('sure', 'doubt') and f.checked_at is not null) as vjp,
             (select i.name->>'es' from items i where q.queue = 'vivienda' and q.subject_kind = 'listing' and i.id = entero_o_nulo(q.subject_id)) as vji,
             case when q.subject_kind = 'com_post' then (select left(p.body, 90) from com_posts p where p.id = entero_o_nulo(q.subject_id))
                  when q.subject_kind = 'com_comment' then (select left(c.body, 90) from com_comments c where c.id = entero_o_nulo(q.subject_id)) end as ctext,
@@ -128,6 +129,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
               select q.id from queue_items q ${UNE_TICKET}
                where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
                  and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)} and ${NO_RESERVADO("$5")}
+                 -- Br-2 (1046) · un reporte de vivienda contra un negocio suyo, y el caso de Vivienda justa de ese negocio, no salen para esa persona
+                 and not (q.queue = 'ticket' and vivienda_oculta_a(entero_o_nulo(q.subject_id), $5::uuid)) and not (q.queue = 'vivienda' and q.business_id = any (coalesce((select vivienda_sus_negocios($5::uuid)), '{}'::text[])))
                order by (q.queue = 'cuidado') desc, (q.queue = 'velorio' and q.priority = 'alta') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, (q.subject_kind = 'retencion_legal') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
                limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA})) with ordinality as pg(id, orden)
        join queue_items q on q.id = pg.id ${UNE_TICKET}
@@ -156,7 +159,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
       : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji ?? "Propiedad"}»` }
-      : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · nada se publicó` }
+      : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · ${x.vjp ? `${x.vjp} publicado${x.vjp === 1 ? "" : "s"} por revisar` : "nada se publicó"}` }
       : x.queue === "cambio" && x.subject_kind === "sensitive_change" ? { title: `${CAMBIO_L[x.sctype ?? ""] ?? "Cambio sensible"} · ${x.sname ?? b}`, sub: "Cambio sensible · lo aprueba otra persona" }
       : x.queue === "cambio" ? { title: `Reclamo · ${b}`, sub: "Cambio sensible · lo aprueba una persona" }
       : x.queue === "cuidado" ? { title: `Cuidado de niños · ${b}`, sub: "No cuidaron bien a su niño · directo a To'Latino" }
@@ -250,7 +253,7 @@ export async function caso(s: Staff, id: string) {
   const negocio = q.business_id ? await negocioCorto(q.business_id) : null;
   // 7b · Un caso de Soporte se trabaja en Super Admin › Soporte (su ficha con el hilo, macros y notas).
   if (q.queue === "ticket") {
-    const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id = $1::bigint`, [enteroONulo(q.subject_id)])).rows[0]?.num ?? null;
+    const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id = $1::bigint and not vivienda_oculta_a(id, $2::uuid)`, [enteroONulo(q.subject_id), s.id])).rows[0]?.num ?? null;
     return { ...base, negocio, tk };
   }
   // Ig-7 · Aviso de velorio: se lee declarando a la persona del equipo; cerrado, null. El de su propio negocio, tampoco.
@@ -423,7 +426,7 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "vivienda" && q.business_id) {
     // 4ig · Vivienda justa: las frases frenadas de 30 días (qué frase, en qué propiedad, cuándo, quién del negocio) o la propiedad que se
     // declara vivienda para mayores. Nunca quién vive ni datos de quien pidió una visita.
-    const v = await (await import("./vivienda-cola")).datosCasoVivienda(db(), q.subject_kind, q.subject_id, q.business_id);
+    const v = await (await import("./vivienda-cola")).datosCasoVivienda(db(), q.subject_kind, q.subject_id, q.business_id, suyoN || !!(await db().query<{ x: boolean }>(`select $1 = any (vivienda_sus_negocios($2::uuid)) as x`, [q.business_id, s.id])).rows[0]?.x);
     // La dirección, solo a quien decide.
     if (v.propiedad && !base.puedeDecidir) v.propiedad.addr = null;
     return { ...base, negocio, vivienda: v };

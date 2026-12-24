@@ -1,6 +1,6 @@
--- 1322 · 24 dic · caso_partes la definían dos carriles: el velorio de Iglesias (1031) y la retención legal (1123, ya servida). Al aplicarse por número, la 1123 borraba la rama del
---   velorio y sus casos quedaban «desconocidos»: nadie del equipo los podía decidir. Aquí van las dos. Es la 1123 más esa rama, y nada más.
--- compatible: solo agrega una rama. Vuelta atrás: la función de la 1123.
+-- 1322 · 24 dic · caso_partes la definían tres carriles: el velorio de Iglesias (1031), la vivienda justa (1046, unida en la 1320) y la retención legal (1123, ya servida). Al aplicarse por
+--   número, la 1320 borraba la rama del velorio y sus casos quedaban «desconocidos»: nadie del equipo los podía decidir. Aquí van las tres: es la 1320 más esa rama, y nada más.
+-- compatible: solo agrega una rama. Vuelta atrás: la función de la 1320.
 begin;
 set local lock_timeout = '5s';
 
@@ -86,7 +86,7 @@ begin
       select k.user_id, o.user_id as cliente, k.business_id, o.business_id as negocio_op, h.business_id as negocio_ayuda into x
         from support_cases k left join operations o on o.id = k.operation_id left join help_requests h on h.id = k.help_request_id
        where k.id = entero_o_nulo(q.subject_id);
-      cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op || x.negocio_ayuda;
+      cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op || x.negocio_ayuda || vivienda_reportado(entero_o_nulo(q.subject_id)); -- (1046) y el del que habla un reporte de vivienda
     when 'delivery_incident' then
       select i.driver_user, i.business_id into x from delivery_incidents i where i.id = entero_o_nulo(q.subject_id);
       cuentas := cuentas || x.driver_user; negocios := negocios || x.business_id;

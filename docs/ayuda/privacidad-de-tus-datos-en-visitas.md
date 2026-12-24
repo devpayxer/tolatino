@@ -18,7 +18,7 @@ Los papeles que pide un dueño o un dealer **se llevan en persona**; la página 
 pago o carta del trabajo»).
 
 ## Cómo se usa
-- **La nota** (opcional, 200 letras) es para lo práctico («llego en bus», «¿hay parqueo?»). No escribas números: si escribes 9 cifras
+- **La nota** (opcional, 200 letras; en Bienes Raíces no hay, para que nadie cuente ahí quién va a vivir en la casa) es para lo práctico («llego en bus», «¿hay parqueo?»). No escribas números: si escribes 9 cifras
   (seguro social o ITIN) o 13 a 19 (tarjeta o cuenta), **se tapan antes de guardarse** y los teléfonos no se aceptan.
 - **Prueba de manejo:** solo marcas «Sí, tengo licencia vigente».
 - **Prueba en tu casa:** escribes calle y código postal; van cifrados.
@@ -56,7 +56,7 @@ To ask for a visit, a test drive or a date at a church, To'Latino only uses your
 The papers that an owner or a dealer asks for **are brought in person**; the page only says which ones («Any country ID», «2 pay stubs or a letter from work»).
 
 ### How to use it
-- **The note** (optional, 200 characters) is for practical things («I'm coming by bus», «is there parking?»). Do not write numbers: if you write 9 digits (social
+- **The note** (optional, 200 characters; Real Estate has none, so nobody has to say there who will live in the home) is for practical things («I'm coming by bus», «is there parking?»). Do not write numbers: if you write 9 digits (social
   security or ITIN) or 13 to 19 (card or account), **they are covered before they are saved** and phone numbers are not accepted.
 - **Test drive:** you only check «Yes, I have a valid license».
 - **Test drive at your home:** you write street and ZIP code; they are encrypted.

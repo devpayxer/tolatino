@@ -81,7 +81,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     await m.goto(`${B}/n/realty-bilingue-hzl?tab=svc`); await m.waitForLoadState('networkidle');
     ok(await ve(m.getByText(/CUOTA ESTIMADA \$[\d,]+ AL MES/).first()), 'Venta: la fila dice «CUOTA ESTIMADA … AL MES»');
     await clic(m.getByRole('button', { name: 'Pedir visita' }).first());
-    ok(await ve(m.getByText(/^Cuota estimada \$[\d,]+ al mes con \d+ % de enganche$/)), 'Venta: la hoja dice «Cuota estimada $X al mes con N % de enganche»');
+    ok(await ve(m.getByText('CUOTA ESTIMADA AL MES', { exact: true })) && await ve(m.getByText(/^\$[\d,]+ estimada$/)) && await ve(m.getByText(/Es un cálculo, no una oferta de préstamo/)), 'Venta: la hoja dice la cuota «estimada», de dónde sale y que no es una oferta');
     await m.screenshot({ path: OUT + 'f4id-venta-hoja-m.png' });
 
     // ── Dealer: en la puerta = otd_cents; pago con APR, meses y enganche; la línea del salvage. ──

@@ -21,9 +21,10 @@ const PRED = /\$\{(CONTROL_OK|PLATO_VIVO|PRODUCTO_MERCADO_VIVO|ARTICULO_TIENDA_V
 const PANEL = "herramienta o pantalla del dueño", EQUIPO = "pantalla del equipo", OP = "de algo ya pedido o confirmado";
 // archivo → [lecturas de items sin el control, por qué]
 export const SIN_CONTROL = {
+  "vivienda-reporte.ts": [2, "Br-2: de qué propiedad habla un reporte de discriminación (vale aunque ya no se vea) y la lista del equipo"], "vivienda-textos.ts": [1, `Br-2: ${EQUIPO}: el repaso de vivienda justa lee el texto de lo publicado, no lo enseña`],
   "admin-alcohol.ts": [1, EQUIPO], "admin-analitica.ts": [4, EQUIPO], "admin-catalogo.ts": [1, EQUIPO], "admin-colas.ts": [4, EQUIPO], "admin-especialidades.ts": [1, EQUIPO], "admin-impuestos.ts": [1, `${EQUIPO}: lo que un negocio de otro estado no vende por no tener su tasa`], "admin-negocios.ts": [1, EQUIPO], "admin-permisos.ts": [2, `${EQUIPO}: cuántos negocios ofrecen lo que pide cada permiso, y los servicios que cambiaron de tipo`],
   "alcohol-entrega.ts": [3, OP], "alcohol-venta.ts": [1, "clasifica lo que ya pasó por pedir o por el mercado"], "apartados.ts": [3, `la tasa de lo que ya se eligió, y dos ${OP}`],
-  "autos.ts": [6, PANEL], "ayuda-estafa.ts": [4, `${EQUIPO}: la pausa por estafa`], "buscar-platos.ts": [2, "los candidatos por texto de porQue: la consulta los filtra después con REGLA"],
+  "autos.ts": [5, PANEL], "ayuda-estafa.ts": [4, `${EQUIPO}: la pausa por estafa`], "buscar-platos.ts": [2, "los candidatos por texto de porQue: la consulta los filtra después con REGLA"],
   "catalogo-sub.ts": [3, "lo que se le pregunta al cliente, la edad mínima de lo que pide (S-1) y la especialidad para el ejemplo de la nota (S-1b, solo un texto); reservar pasa por su motor"], "chofer.ts": [2, OP], "citas-flujo.ts": [1, OP], "citas-negocio.ts": [1, `${OP}: quién del equipo hace ese servicio`], "citas-pro.ts": [1, "los datos de la consulta; enviarCitaPro reserva por citas-salud, que lo mira"],
   "citas.ts": [2, "precios por persona y el margen de un servicio ya filtrado"], "crecimiento/campanas.ts": [1, `${EQUIPO}: cuántos artículos tiene`], "datos/exportar.ts": [1, "la copia de los datos del dueño"],
   "combos.ts": [7, `${PANEL}: armar un combo; leerCombos, que alimenta la ficha, sí lo lleva`], "deporte.ts": [1, PANEL], "edu.ts": [4, PANEL], "encargos.ts": [1, `las existencias que vuelven ${OP}`], "mayoreo.ts": [1, PANEL], "estimados.ts": [1, OP], "fe.ts": [1, PANEL], "fiestas.ts": [1, PANEL], "fotos-catalogo.ts": [1, PANEL],
@@ -33,7 +34,7 @@ export const SIN_CONTROL = {
   "platos-guardados.ts": [1, "qué tiene guardado la persona; si sale hoy lo dice EN_SU_PAGINA"], "recordatorios-veh.ts": [2, `el recordatorio ${OP}; abrir el servicio pasa por su ficha`], "rentas.ts": [2, `${PANEL}, y lo ya apartado`],
   "resenas.ts": [3, "nombres de lo que un cliente ya compró o recomendó"], "retail.ts": [2, PANEL], "salud-pro.ts": [3, PANEL], "servicios.ts": [2, PANEL],
   "solicitudes.ts": [6, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP], "viaje-permiso.ts": [3, "pregunta por un servicio que servicio() o el panel ya leyeron con su control: solo dice si su permiso está vigente; y articuloALaVista lee el estado de ahora de un servicio ya pedido, con su fila tomada (S-46)"],
-  "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "visitas-inm.ts": [3, `los dos candados del artículo (S-40) y si está en pausa, ${OP}`], "vivienda-cola.ts": [2, EQUIPO],
+  "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "visitas-inm.ts": [4, `los dos candados del artículo (S-40), si está en pausa y si se renta o se vende al marcarla desde una visita (Br-2, el dueño), ${OP}`], "vivienda-cola.ts": [2, EQUIPO],
 };
 /* Los textos entre comillas invertidas de un archivo, cada uno sin los de dentro (que salen aparte). */
 function plantillas(t) {

@@ -777,6 +777,8 @@ export async function editarRespuesta(negocio: string, id: string, texto: string
   if (t.length < 5) return no("Escribe al menos 5 letras.", "Write at least 5 characters.");
   if (t.length > 300) return no("Máximo 300 letras.", "300 characters max.");
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a una reseña", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   const det = await detectarIdioma(t);
   return txAuditada(alGuardar, async (c) => {
     const r = (await c.query<{ reply: string; offer: boolean; edits: number; ok: boolean }>(
@@ -798,6 +800,8 @@ export async function responderResena(negocio: string, id: string, texto: string
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   const pro = (await db().query<{ pro: boolean }>(`select coalesce(plan, 'free') = 'pro' as pro from business_stats_cache where business_id = $1`, [negocio])).rows[0]?.pro;
   if (!pro) return no("Responder reseñas es de Pro.", "Replying to reviews is a Pro feature.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a una reseña", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   const det = await detectarIdioma(t); // 5h: si no se sabe, el idioma de la app de quien responde
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query<{ id: string }>(

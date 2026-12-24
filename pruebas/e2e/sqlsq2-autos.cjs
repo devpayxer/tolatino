@@ -30,9 +30,10 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     const dueno = await H.persona('Duena'), otro = await H.persona('Otro'), sinCat = await H.persona('SinCat');
     const N = await H.negocio('NEG-DEALER', dueno, null, 'pro'), B = N.id, N2 = await H.negocio('NEG-DEALER', otro, null, 'pro'), B2 = N2.id;
     await P.equipoCon(B, sinCat, ['evt'], 'Sin catálogo');
-    const ds = async () => q1(`select doc_fee_cents, lot_total from dealer_settings where business_id = $1`, [B]);
+    const ds = async () => q1(`select doc_fee_cents, warranty_default from dealer_settings where business_id = $1`, [B]);
     const car = async (id) => q1(`select v.status, v.vin, v.price_cents, v.tax_cents, v.tags_cents, v.doc_fee_cents, v.otd_cents, v.est_payment_cents, i.price_cents as ip, i.name->>'es' as nombre, i.descr->>'es' as d, i.updated_at > now() - interval '1 minute' as fresco
       from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint`, [id]);
+    const lote = async () => (await q1(`select category_attrs->'tarjeta'->'eta'->>'es' as t from businesses where id = $1`, [B])).t;
     await P.sesion(dueno);
 
     console.log('1 · Editar un vehículo que ya está');
@@ -61,9 +62,9 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     igual((await car(c1.id)).price_cents, 1650000, 'el precio sigue igual');
     await P.sinSesion(); await P.sesion(dueno);
 
-    console.log('2 · El cargo y «Carros en el lote» se corrigen al recalcular');
+    console.log('2 · El cargo se corrige al recalcular');
     const tope = Number((await q1(`select cfg_int('dealer_doc_fee_cap_cents') as v`)).v);
-    await db.query(`update dealer_settings set doc_fee_cents = $2, lot_total = 0 where business_id = $1`, [B, tope]);
+    await db.query(`update dealer_settings set doc_fee_cents = $2 where business_id = $1`, [B, tope]);
     // El tope de PA baja (Configuración): el cargo guardado ya lo pasa. Se pone por la base y se restaura al final.
     const antes = await q1(`select value::text as v from platform_config where key = 'dealer_doc_fee_cap_cents'`);
     await db.query(`insert into platform_config (key, value) values ('dealer_doc_fee_cap_cents', to_jsonb($1::int)) on conflict (key) do update set value = excluded.value`, [tope - 10000]);
@@ -71,7 +72,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
       ok((await A.autosHerramienta(B, { trade: true })).ok, 'un toque cualquiera en Tu herramienta recalcula todo');
       const d = await ds();
       igual(d.doc_fee_cents, tope - 10000, 'el cargo del dealer que pasaba el tope de PA baja al tope nuevo');
-      igual(d.lot_total, 3, '«Carros en el lote» sube a los 3 que están a la vista (nunca menos)');
+      igual(await lote(), '3 carros en el lote', '«carros en el lote» son los 3 que se ven, contados');
       igual((await car(c1.id)).doc_fee_cents, tope - 10000, 'y cada carro lleva el cargo corregido');
     } finally {
       if (antes) await db.query(`update platform_config set value = $1::jsonb where key = 'dealer_doc_fee_cap_cents'`, [antes.v]);
@@ -80,10 +81,10 @@ const { cargar } = require('../lib/ts-servidor.cjs');
 
     console.log('3 · Estado: vender y volver al lote');
     ok((await A.autosEstado(B, c2.id, 'sold')).ok, 'marcar el segundo como vendido');
-    igual([(await car(c2.id)).status, (await ds()).lot_total], ['sold', 2], 'queda vendido y «Carros en el lote» baja a 2');
-    ok((await A.autosEstado(B, c3.id, 'sold')).ok && (await ds()).lot_total === 1, 'vender el tercero: el lote baja a 1');
+    igual([(await car(c2.id)).status, await lote()], ['sold', '2 carros en el lote'], 'queda vendido y «carros en el lote» baja a 2');
+    ok((await A.autosEstado(B, c3.id, 'sold')).ok && (await lote()) === '1 carro en el lote', 'vender el tercero: el lote baja a 1');
     ok((await A.autosEstado(B, c3.id, 'lot')).ok, 'volver el tercero al lote (no hay otro con su VIN)');
-    igual([(await car(c3.id)).status, (await ds()).lot_total], ['lot', 2], 'está en el lote y «Carros en el lote» sube a 2');
+    igual([(await car(c3.id)).status, await lote()], ['lot', '2 carros en el lote'], 'está en el lote y «Carros en el lote» sube a 2');
     // Con el mismo VIN ya en el inventario (otro carro vivo), el vendido no vuelve.
     const c4 = await A.autosGuardar(B, 'new', carro(v2, { year: 2016, model: 'Accord', price: 1700000 }));
     ok(c4.ok, 'otro vehículo con el VIN del vendido (se permite: el otro está vendido)');
@@ -107,6 +108,24 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     noOk(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 1800050 } }), 'un precio con centavos');
     noOk(await A.autosHerramienta(B, { precio: { item: '999999999', cents: 1800000 } }), 'un vehículo que no existe');
     igual((await car(c1.id)).price_cents, 1800000, 'el precio quedó en el último bueno');
+
+    const insp = async (o) => { const r = await A.autosGuardar(B, 'new', carro(vin(2013), { year: 2013, model: 'Fit', ...o })); const x = (await q1(`select pa_inspection as i from vehicle_listings where item_id = $1::bigint`, [r.id])).i; await A.autosEstado(B, r.id, 'sold'); return x; };
+    igual([await insp({ inspeccion: true }), await insp({ inspeccion: false }), await insp({ inspeccion: true, title: 'salvage', street: false })], [true, false, false], 'la inspección del estado es la que dice el dealer, y con título salvage nunca');
+
+    console.log('4b · Garantía por carro, último carro y tasa (Va-1)');
+    ok((await A.autosGuardar(B, c1.id, carro(v1, { price: 1800000, warranty: 'dealer', wMonths: 6, wMiles: 6000 }))).ok, 'el primero con 6 meses de garantía (la de su papel de la ventana)');
+    const gar = async () => (await db.query(`select item_id, warranty, warranty_months, warranty_miles from vehicle_listings where business_id = $1 order by item_id`, [B])).rows, g0 = await gar();
+    ok((await A.autosHerramienta(B, { garantia: 0 })).ok && (await ds()).warranty_default === 0, 'la herramienta: los nuevos empiezan «como está»');
+    igual(await gar(), g0, 'y ningún carro que ya estaba cambia su garantía');
+    ok((await A.autosHerramienta(B, { garantia: 3 })).ok, 'ni al poner 3 meses para los nuevos'); igual(await gar(), g0, 'los que ya estaban siguen igual (el que se vende como está, también)');
+    const fil = async () => (await q1(`select filter_values as f from businesses where id = $1`, [B])).f;
+    ok((await fil()).includes('garantia'), 'el filtro «Con garantía» sale porque un carro la tiene');
+    ok((await A.autosGuardar(B, c1.id, carro(v1, { price: 1800000 }))).ok && !(await fil()).includes('garantia'), 'sin ningún carro con garantía, el filtro se va aunque los nuevos empiecen con 3 meses');
+    ok((await A.autosHerramienta(B, { pago: null })).ok && (await car(c1.id)).est_payment_cents === null, 'sin la tasa del dealer no hay ningún pago de ejemplo');
+    const vivos = (await db.query(`select item_id::text as id from vehicle_listings where business_id = $1 and status in ('lot', 'pending')`, [B])).rows;
+    for (const x of vivos) ok((await A.autosHerramienta(B, { estado: { item: x.id, status: 'sold' } })).ok, 'vender desde la herramienta (el último también)');
+    igual(await n1(`select count(*)::int as n from vehicle_listings where business_id = $1 and status in ('lot', 'pending')`, [B]), 0, 'el lote queda vacío, como en la vida real');
+    ok((await A.autosHerramienta(B, { estado: { item: c1.id, status: 'lot' } })).ok, 'y el primero vuelve');
 
     console.log('5 · Permisos');
     const antes5 = await car(c1.id);

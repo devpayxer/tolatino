@@ -20,11 +20,12 @@ semanas) y la tasa que resulta.
    inspección, la garantía y el **precio antes de impuesto, placas y cargos**. Sube hasta 12 fotos: **tómale foto al precio del parabrisas**
    para que el precio de la app sea el mismo del carro. «Agregar» lo guarda con su total en la puerta.
 2. **El estado** se cambia con un toque: **En el lote**, **Apartado en persona**, **Vendido** y **Oculto**. Los vendidos u ocultos no salen
-   en tu página. Vender un carro baja «Carros en el lote» en uno.
+   en tu página. Antes de marcarlo vendido u oculto la app te pregunta, porque sus pruebas de manejo pedidas o confirmadas se cancelan y se le
+   avisa a cada persona. Puedes vender hasta el último.
 3. **Tu herramienta › Inventario del lote**: «Financias en el lote», «Financias con ITIN», «Financias sin historial de crédito», «Aceptas
    carros a cambio», «Prueba de manejo en casa»; **Enganche con ITIN desde** (−/+ $100, desde $500); el **pago de ejemplo** (meses 24 a 72 o
-   «Sin ejemplo», y la tasa −/+ 0.5 %); la **garantía en motor y transmisión** (se vende como está · 3 meses · 6 meses); el **cargo del dealer**
-   (−/+ $50, hasta el tope del estado); **Carros en el lote** (aunque no todos estén en la app); y por carro **En el lote / Vendido** y el **Precio**
+   «Sin ejemplo», y **tu tasa, que escribes tú**; después −/+ 0.5 %); la **garantía con la que empieza cada carro nuevo** (se vende como está ·
+   3 meses · 6 meses; no cambia los que ya están); el **cargo del dealer** (−/+ $50, hasta el tope del estado); y por carro **En el lote / Vendido** y el **Precio**
    (−/+ $100). En compre aquí pague aquí: **Enganche**, **Pago a la semana** (desde $25), **Meses** (12, 18, 24 o 36) y «Reportas los pagos al
    crédito». **Cada toque se guarda y recalcula el total en la puerta y el pago de ejemplo de todos tus carros.**
 4. **Tu página › Tus licencias**: agrega tu licencia de **dealer de PA**, la de **vendedor**, la de **venta a plazos** (si financias o vendes
@@ -38,8 +39,11 @@ semanas) y la tasa que resulta.
 - **VIN**: si el dígito verificador no cuadra, no se guarda y la app te dice que lo revises letra por letra. Si la letra 10 dice otro año,
   tampoco. Los botes, los carritos de golf y los de antes de 1981 pueden ir sin VIN. Un VIN no se repite en tu inventario.
 - **Título salvage**: siempre dice «Título salvage: no se maneja en la calle hasta pasar la inspección del estado.» y queda como «no va por la calle».
-- **La garantía** que marques tiene que ser la misma de la **Buyers Guide** de la ventana del carro. La garantía del dealer de la herramienta
-  se pone en cada carro que no trae la de fábrica o la certificada.
+- **La garantía** que marques tiene que ser la misma de la **Buyers Guide** de la ventana del carro. La de la herramienta solo es con la que
+  nace el próximo carro; la de uno que ya está se cambia en ese carro. Tu página dice «Sí, en cada carro» solo si todos los que se ven la tienen.
+- **La inspección del estado** empieza sin marcar: márcala solo si está al día. Con título salvage no se puede marcar.
+- **«Desde» en tu página** es el total en la puerta más bajo de los carros que se ven, no el precio solo.
+- **Un servicio sin precio** dice «Pregunta el precio». Dice «Gratis» solo si lo marcaste gratis.
 - **El pago de ejemplo** solo sale con tasa (APR), meses y enganche juntos, sobre el total en la puerta menos el enganche, y dice «estimado,
   sujeto a aprobación». Sin tasa no hay ejemplo. **No escribas pagos ni enganches en la descripción**: no se guarda.
 - **Compre aquí pague aquí**: si tu enganche y tu pago a la semana no cubren el total en la puerta de un carro, ese carro no muestra plan y
@@ -47,7 +51,8 @@ semanas) y la tasa que resulta.
 - **Free**: se ven **5 vehículos** a la vez (los vendidos u ocultos no cuentan). Con Pro, todos.
 - **To'Latino puede ocultar un vehículo** (precio que no coincide, posible estafa, fotos que no son del carro, salvage sin decirlo): ves el
   motivo y no lo puedes volver a encender tú.
-- **La tarjeta del buscador** sale sola: «38 carros en el lote» y «Financian con ITIN · tasa, meses y enganche por escrito» (o la garantía, o
+- **La tarjeta del buscador** sale sola: «12 carros en el lote» (los que se ven, contados) y «Financian con ITIN · tasa, meses y enganche por
+  escrito» (o «Todos con garantía por escrito», o
   «Prueba de manejo en tu casa»). Los filtros (Con ITIN, Sin crédito, Enganche bajo, Con garantía, Aceptan tu carro, Título limpio, Prueba en
   casa) también salen solos.
 - **Nada se cobra en la app**: ni la prueba de manejo, ni apartar un carro. To'Latino no consulta crédito, no da préstamos y nadie garantiza
@@ -85,11 +90,12 @@ and the resulting rate.
    warranty and the **price before tax, tags and fees**. Upload up to 12 photos: **take a photo of the windshield price** so the app's price is
    the same as the car's. "Add" saves it with its out-the-door total.
 2. **The status** changes with one tap: **On the lot**, **Held in person**, **Sold** and **Hidden**. Sold or hidden ones do not show on your page.
-   Selling a car lowers "Cars on the lot" by one.
+   Before you mark one sold or hidden the app asks you, because its requested or confirmed test drives are cancelled and each person is told. You can
+   sell down to the last one.
 3. **Your tool › Lot inventory**: "You finance in-house," "You finance with ITIN," "You finance with no credit history," "You take trade-ins,"
    "Test drive at your home"; **ITIN down payment from** (−/+ $100, from $500); the **example payment** (24 to 72 months or "No example," and
-   the rate −/+ 0.5 %); the **warranty on engine and transmission** (sold as is · 3 months · 6 months); the **dealer fee** (−/+ $50, up to the state
-   cap); **Cars on the lot** (even if not all are in the app); and per car **On the lot / Sold** and the **Price** (−/+ $100). In buy here pay
+   **your rate, which you type**; then −/+ 0.5 %); the **warranty each new car starts with** (sold as is · 3 months · 6 months; it does not change the
+   ones already there); the **dealer fee** (−/+ $50, up to the state cap); and per car **On the lot / Sold** and the **Price** (−/+ $100). In buy here pay
    here: **Down payment**, **Weekly payment** (from $25), **Months** (12, 18, 24 or 36) and "You report payments to credit." **Every tap is
    saved and recalculates the out-the-door total and the example payment of all your cars.**
 4. **Your page › Your licenses**: add your **PA dealer** license, the **salesperson** license, the **installment sales** license (if you finance
@@ -105,8 +111,11 @@ and the resulting rate.
   your inventory.
 - **Salvage title**: it always says "Salvage title: not driven on the road until it passes state inspection," and it is marked "not street
   legal."
-- **The warranty** you mark has to be the same as the **Buyers Guide** on the car's window. The dealer warranty from the tool is applied to each
-  car that does not come with the factory or certified one.
+- **The warranty** you mark has to be the same as the **Buyers Guide** on the car's window. The one in the tool is only what the
+  next car starts with; to change one already there, open that car. Your page says "Yes, on every car" only if every car shown has one.
+- **The state inspection** starts unmarked: mark it only if it is current. A salvage title cannot be marked.
+- **"From" on your page** is the lowest out-the-door total among the cars shown, not the price alone.
+- **A service with no price** says "Ask for the price." It says "Free" only if you marked it free.
 - **The example payment** only shows with rate (APR), months and down payment together, on the out-the-door total minus the down payment, and it
   says "estimated, subject to approval." Without a rate there is no example. **Do not write payments or down payments in the description**: it is
   not saved.
@@ -115,8 +124,8 @@ and the resulting rate.
 - **Free**: **5 vehicles** are shown at a time (sold or hidden ones do not count). With Pro, all of them.
 - **To'Latino can hide a vehicle** (a price that does not match, a possible scam, photos that are not of the car, salvage not stated): you see the
   reason and you cannot turn it back on yourself.
-- **The search card** shows by itself: "38 cars on the lot" and "They finance with ITIN · rate, months and down payment in writing" (or the
-  warranty, or "Test drive at your home"). The filters (With ITIN, No credit, Low down payment, With warranty, They take your car, Clean title,
+- **The search card** shows by itself: "12 cars on the lot" (the ones shown, counted) and "They finance with ITIN · rate, months and down payment in writing" (or
+  "All with a written warranty", or "Test drive at your home"). The filters (With ITIN, No credit, Low down payment, With warranty, They take your car, Clean title,
   Test drive at home) also show by themselves.
 - **Nothing is charged in the app**: not the test drive, not holding a car. To'Latino does not check credit, does not make loans and nobody
   guarantees approval. The papers (license, proof documents) are brought in person; the app never asks for them.

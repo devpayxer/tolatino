@@ -177,6 +177,8 @@ export async function guardarCupon(negocio: string, p: CuponIn, userId: string, 
   const id = p.id && /^\d{1,18}$/.test(String(p.id)) ? String(p.id) : null;
   if (!id && es.length < 3) return no("Escribe qué das: «Café con leche gratis».", "Say what you give: “Free café con leche”.");
   for (const t of [es, en, ce, cn]) if (t && revisarTexto(t)) return no("Sin teléfonos, correos ni direcciones en el cupón: salen en tu página.", "No phones, emails or addresses in the coupon: they show on your page.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [es, ce], en: [en, cn], donde: `Cupón: ${es}`, actor: userId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; pro: boolean; status: string }>(
       `select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro, b.status from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];

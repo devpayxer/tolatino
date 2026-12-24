@@ -186,6 +186,11 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   d.own = d.cat ? limpiasC1(d) : {}; // solo respuestas que la pregunta ofrece, y solo de las preguntas que se le hacen
   d.control = d.cat ? (await controlAlta([d.cat]))[d.cat] : undefined; // igual: qué sugerencias están retenidas lo dice la base, nunca la pantalla
   for (const p of SEQ) if (!okPaso(p, d)) return no(falta(p, d)!.es, falta(p, d)!.en, p);
+  // Br-2 · Bienes Raíces: el nombre y lo que escribe a mano siguen la ley de vivienda justa desde el alta; cada uno vuelve a su paso.
+  if (d.cat === "NEG-INMUEBLE") {
+    const { frenoViviendaDe } = await import("@/lib/vivienda-textos");
+    for (const [ts, paso] of [[[d.name], "B1"], [d.cust.map((x) => x.n), "D1"]] as const) { const vj = await frenoViviendaDe(d.cat, [...ts]); if (vj) return no(vj.es, vj.en, paso); }
+  }
   const op = opOf(d), dv = derive(d), o = d.own, its = itemsDe(d);
   // Fotos: tienen que ser de esta persona, subidas por ella y visibles.
   const pedidas = [...new Set([d.cover, ...(Array.isArray(d.gallery) ? d.gallery : [])].filter((x): x is string => typeof x === "string" && x !== ""))];

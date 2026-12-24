@@ -3,6 +3,7 @@
 // rutas de «Posible estafa» / Plantones / ayudas, Notificaciones con las plantillas nuevas, Analítica › Iglesias · Bienes Raíces · Autos con
 // sus cifras contra SQL, y el triángulo (Tu herramienta → ficha, tarjeta de categoría y Buscar → Super Admin lo ve y puede pausar u ocultar)
 // en las tres. Escritorio 1360 y un pase en teléfono 390. Deja todo como lo encontró.
+const { hidratado } = require('../lib/hidratado.cjs');
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
@@ -174,12 +175,17 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
 
   // 7b · Bienes Raíces: «Sin seguro social · aceptas ITIN».
   await yes.goto(`${B}/panel/${INM}/vendes/herramienta`); await yes.getByText('REGLAS · NO SE APAGAN', { exact: true }).first().waitFor();
-  await clic(yes.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  // Br-1 (D11): el requisito es de cada propiedad; se cambia una por una y el filtro del negocio se va cuando ninguna lo tiene.
+  const chips = yes.getByRole('button', { name: 'Sin seguro social', exact: true }), con = () => sql(`select count(*) from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${INM}' and i.removed_at is null and i.status = 'live' and not pl.ssn_required and pl.status in ('available', 'pending')`);
+  const unaPorUna = async (hasta) => { await chips.first().waitFor(); const n = await chips.count(); for (let i = 0; i < n; i++) { if (!(await chips.nth(i).isVisible())) continue;
+    // La que ya estaba como se quiere (otra prueba dejó una que sí lo pide) vuelve con un segundo toque.
+    for (let v = 0; v < 2; v++) { const x0 = Number(con()); await (await hidratado(chips.nth(i))).click(); if (!(await espera(() => Number(con()) !== x0))) return false; if ((Number(con()) > x0) === hasta) break; } } return espera(() => (hasta ? Number(con()) > 0 : con() === '0')); };
+  ok(await unaPorUna(false), 'cada propiedad en renta cambia con su propio toque');
   ok(await espera(() => !/sinssn/.test(fv(INM))), 'Bienes Raíces: apagar «Sin seguro social» quita el filtro');
   await pub.goto(`${B}/n/${INM}`); ok(await contiene(pub, 'Sí, o ITIN'), 'Bienes Raíces → ficha: «¿PIDEN SEGURO SOCIAL? Sí, o ITIN»');
   await pub.goto(`${B}/c/bienes-raices?f=sinssn`); await pub.waitForLoadState('networkidle'); ok(!(await texto(pub)).includes('Rentas Hazleton Latino'), 'Bienes Raíces → la categoría con «Sin seguro social» ya no la lista');
   await pub.goto(`${B}/buscar?cat=bienes-raices&f=sinssn&tab=biz`); await pub.waitForLoadState('networkidle'); ok(!(await texto(pub)).includes('Rentas Hazleton Latino'), 'Bienes Raíces → Buscar «Sin seguro social» ya no la muestra');
-  await clic(yes.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  ok(await unaPorUna(true), 'y se encienden igual, una por una');
   ok(await espera(() => /sinssn/.test(fv(INM))), 'encendido otra vez');
   await pub.goto(`${B}/c/bienes-raices?f=sinssn`); ok(await contiene(pub, 'Rentas Hazleton Latino'), 'la categoría la lista otra vez');
   await pub.goto(`${B}/buscar?cat=bienes-raices&f=sinssn&tab=biz`); ok(await contiene(pub, 'Rentas Hazleton Latino'), 'y Buscar también');
@@ -248,6 +254,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const VD = cf.url().match(/D-\d+/)[0], GD = sql(`select details->>'group_id' from operations where number = '${VD}'`);
   ok(sql(`select status || ':' || total_cents || ':' || pay_mode from operations where number = '${VD}'`) === 'pending:0:none', `visita ${VD} pedida: pendiente, $0 y sin pago`);
   await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VD}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'No se puede' }));
+  await clic(detalleOPagina(yes).getByText("No puedo ese día", { exact: true })); // Br-2 · el motivo sale de una lista cerrada
   ok(await espera(() => sql(`select status from operations where number = '${VD}'`) === 'declined'), '«No se puede» → la solicitud queda «no se puede»');
   ok(await espera(() => sql(`select count(*) from operations o where o.kind = 'visit' and o.status in ('pending','confirmed','change_proposed') and o.details->>'group_id' = '${GD}' and o.number = '${VD}'`) === '0'), 'la solicitud ya no ocupa esa hora');
   ok(await espera(() => sql(`select count(*) from notifications where ref_id = '${VD}' and tpl = 'vis_no'`) === '1'), 'le llega «No hay visita a esa hora» (ES/EN, sin cobro)');

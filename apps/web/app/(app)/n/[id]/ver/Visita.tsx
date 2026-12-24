@@ -156,7 +156,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   const bueno = (
     <div data-screen-label="Visita · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social: con ITIN, pasaporte o carta del trabajo.", "No SSN required: ITIN, passport or work letter.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
+      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social.", "They do not ask for a Social Security number.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
         it.soloZona ? E2("La dirección exacta te llega cuando confirman la visita.", "The exact address arrives once the visit is confirmed.") : ""] : []),
         E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")].filter(Boolean)
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}
@@ -181,12 +181,13 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Modelo", "Model")}</span><input value={tModel} onChange={(e) => setTModel(e.target.value.slice(0, 30))} className={campo} aria-label={E2("Modelo", "Model")} /></label>
         </div>}
       </div>}
-      <div>
+      {/* Br-2 · En Bienes Raíces no hay nota libre: ahí caben hijos, país o voucher (vivienda justa). */}
+      {b.rubro !== "inm" && <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} rows={2} aria-label={E2("Nota", "Note")} placeholder={E2(`Algo que deba saber ${nm(QUIEN[b.rubro])}…`, `Anything ${nm(QUIEN[b.rubro])} should know…`)}
           className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
         <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{nm(AVISO_NOTA)} {E2(`Solo la ve ${b.negocio.nombre}.`, `Only ${b.negocio.nombre} sees it.`)}</div>
-      </div>
+      </div>}
       {toggle(sms, setSms, E2("Avisos", "Alerts"), E2("Te avisamos en Avisos cuando confirmen y 2 horas antes de ir.", "We let you know in Alerts when they confirm and 2 hours before you go."), E2("Avisos", "Alerts"))}
     </div>
   );

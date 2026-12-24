@@ -48,7 +48,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
         ["depositoTope", async () => (await import("./deposito-tope")).barrerTopes()], // Hogar (0835) · el depósito que pasó del tope del estado al aprobar
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
+        ["viviendaTextos", async () => (await import("./vivienda-textos")).barrerTextosVivienda()],
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
+        // Br-2 · Vivienda justa: cada texto que cambió en un negocio de Bienes Raíces, o un cuarto que se ofrece en Comunidad, se revisa; y todo, con cada frase nueva.
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
         ["velorios", async () => (await import("./velorio")).barrerVelorios()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.

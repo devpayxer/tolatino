@@ -294,6 +294,9 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
   const rep = rp ? { dias: [...new Set((Array.isArray(rp.dias) ? rp.dias : []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(), m: Number(rp.m), dur: String(rp.dur), hasta: String(rp.hasta) } : null;
   if (rep && (!rep.dias.length || !Number.isInteger(rep.m) || rep.m < 0 || rep.m > 1439 || !REP_DUR.includes(rep.dur) || !(rep.hasta in REP_HASTA)))
     return { ok: false, msg: { es: "Elige al menos un día.", en: "Pick at least one day." } };
+  // Br-2 · Bienes Raíces: la novedad, la oferta y la encuesta siguen la ley de vivienda justa (lib/vivienda-textos.ts).
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [title, body, ...poll, aviso?.day, aviso?.hrsT], donde: `Novedades: ${title}`, actor: actorId });
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; tz: string; pro: boolean }>(
       `select b.city_id, ci.timezone as tz, coalesce(s.plan, 'free') = 'pro' as pro from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
@@ -437,6 +440,8 @@ export async function responderComentario(negocio: string, comentario: string, t
   if (!t) return no("Escribe tu respuesta.", "Write your reply.");
   if (t.length > 280) return no("Máximo 280 letras.", "280 characters max.");
   if (!/^\d{1,18}$/.test(comentario)) return no("Ese comentario no existe.", "That comment does not exist.");
+  const vj = await (await import("./vivienda-textos")).frenoVivienda(negocio, { es: [t], donde: "Respuesta a un comentario", actor: actorId }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return { ok: false, msg: vj };
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query(
       `update post_comments c set reply = $3, reply_at = now(), reply_by = $4 from business_posts p

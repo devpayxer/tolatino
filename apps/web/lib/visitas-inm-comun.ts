@@ -63,3 +63,9 @@ export const ESTADO_VIS: Record<string, Bi> = {
 export type Franja = "manana" | "tarde" | "noche";
 export const FRANJAS: [Franja, string, string, number][] = [["manana", "En la mañana", "Morning", 540], ["tarde", "En la tarde", "Afternoon", 840], ["noche", "En la noche", "Evening", 1080]];
 export const franjaL = (f: string | null | undefined, es: boolean) => { const x = FRANJAS.find((z) => z[0] === f); return x ? (es ? x[1] : x[2]) : ""; };
+
+/* 23 dic (Br-2; bienes-raices-completa.md §5, regla 4) · Por qué un negocio de Bienes Raíces rechaza o cancela: solo esto, nunca texto libre. «Otra hora» es su propio botón. «Ya se rentó»
+   vale para una propiedad y la saca para todos; en una cita (precalificación, oferta), solo «no puedo ese día». */
+export type MotivoInm = "rentada" | "dia";
+export const MOTIVO_INM: Record<MotivoInm, Bi> = { rentada: { es: "Ya se rentó o se vendió", en: "It’s already rented or sold" }, dia: { es: "No puedo ese día", en: "I can’t that day" } };
+export const motivoInm = (m: unknown, que: QueVis): m is MotivoInm => m === "dia" || (m === "rentada" && que === "visita");

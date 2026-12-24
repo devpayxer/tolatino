@@ -39,7 +39,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!ok && me && m.tkbiz) ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['all'])`, [m.tkbiz, me.id])).rowCount === 1;
     if (!ok) {
       const s = await staff();
-      if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity)))) {
+      // Br-2 (1046) · Un reporte de vivienda contra un negocio suyo no es para esta persona.
+      if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity))) && !(await db().query<{ x: boolean }>(`select vivienda_oculta_a(k.id, $2::uuid) as x from support_cases k where k.number = $1`, [m.tk, s.id])).rows[0]?.x) {
         ver = () => tx((c) => auditar(c, { actor: s.id, action: "soporte.foto.ver", targetKind: "support_case", targetId: m.tk, city: m.tkcity ?? undefined }));
         ok = true;
       }
