@@ -429,6 +429,7 @@
     "city_notices": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "avisos_de_apertura", "fusion": "no" } ] },
     "delivery_proofs": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "ley", "fusion": "no" } ] },
     "delivery_offers": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
+    "delivery_handoffs": { "reglas": [ { "col": "requested_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "delivery_incidents": { "equipo": [ "created_by", "resolved_by" ], "reglas": [ { "col": "driver_user", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "driver_sanctions": { "equipo": [ "by_user", "lifted_by" ], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "queue_roles": { "equipo": [ "updated_by" ] },

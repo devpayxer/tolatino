@@ -22259,6 +22259,8 @@ const guardianes = {
     if (!dc || !dn) falla(G, X, 0, "faltan datosDeCuenta o datosDeNegocio");
     else {
       if (!/order by \$\{await ordenDe\(f\.tabla, c\)\}/.test(dc)) falla(G, X, 0, "datosDeCuenta: la consulta de cada tabla del mapa lleva «order by» por su llave (ordenDe): sin él el archivo sale en el orden del plan de Postgres");
+      // 24 dic · Con la conexión de quien llama, nada pide otra desde dentro de su transacción (sin conexiones libres se quedaba esperando para siempre).
+      if (/await (?:qAcceso|db\(\)\.query)\(/.test(dc.replace(/\(c \? await c\.query[^;]*;/g, "")) || !/const leer = \(q: string, v: unknown\[\]\) => \(c \? c\.query\(q, v\) : qAcceso\(/.test(dc)) falla(G, X, 0, "datosDeCuenta: con la conexión de quien llama, no pide otra");
       for (const q of dc.match(/sql: `[^`]*`/g) ?? []) if (!/\border by\b/.test(q)) falla(G, X, 0, "datosDeCuenta: una parte sin «order by» (el archivo no sale siempre igual): " + q.slice(0, 60));
       for (const q of dn.split(/\bL\("/).slice(1)) if (!/^negocio"/.test(q) && !/\border by\b/.test(q)) falla(G, X, 0, "datosDeNegocio: la parte «" + q.slice(0, q.indexOf('"')) + "» sin «order by» (el archivo no sale siempre igual)");
     }

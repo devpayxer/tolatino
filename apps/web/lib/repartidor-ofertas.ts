@@ -42,6 +42,8 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if (sale) return { ok: false, msg: sale };
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
+    // repartidor2-6 · Lo que ya salió no se ofrece a todos: se asigna a una persona y ella confirma que lo tiene.
+    if (o.stage === "on_the_way") return no("Ese pedido ya salió: asígnalo a una persona y confirma cuando lo tenga.", "That order already left: assign it to one person, who confirms once they have it.");
     // 9dd-3 · Un solo reparto: el pedido que ya va por el respaldo (con el pedido bloqueado, como lo bloquea quien lo manda) no se ofrece al equipo.
     if (await (await import("./drive-despacho")).driveVivo(c, o.id, true)) return no("Este pedido ya lo tiene DoorDash.", "DoorDash already has this order.");
     if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and leg_id is null and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
@@ -145,7 +147,7 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
       return no("Este pedido lleva alcohol y tu constancia RAMP no está vigente.", "This order has alcohol and your RAMP certificate is not current.");
     const sale = o?.enc && o.status === "confirmed" ? await (await import("./encargo-salida")).noSaleAun(c, op, o.futuro) : null; // P-2b
     if (sale) return { ok: false, msg: sale };
-    if (!o || o.status !== "confirmed" || o.stage === "delivered" || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
+    if (!o || o.status !== "confirmed" || o.stage === "delivered" || (o.stage === "on_the_way" && !o.driver) || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
     await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);
     await c.query(`update operations set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [f.op, d.id]);
@@ -215,11 +217,12 @@ export async function escribirCliente(userId: string, numero: string, kind: stri
   });
 }
 /* El pedido del cliente: lo que le escribió su repartidor (el cliente solo ve los de SU pedido: lo filtra quien llama por user_id). */
-export async function mensajesDelPedido(opId: string, quien: Acceso): Promise<{ t: Bi; at: string }[]> {
+export async function mensajesDelPedido(opId: string, quien: Acceso): Promise<{ t: Bi; at: string; de: string | null }[]> {
   // Seguridad · S-02 · delivery_messages tiene RLS: quien llama declara al cliente del pedido o a su negocio.
-  const r = await qAcceso<{ kind: string; body: string | null; at: string }>(quien,
-    `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint and sender = 'driver' order by at`, [opId]);
-  return r.rows.map((x) => ({ t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES[x.kind as keyof typeof FRASES] ?? { es: "", en: "" }, at: x.at }));
+  const r = await qAcceso<{ kind: string; body: string | null; at: string; de: string | null }>(quien,
+    `select m.kind, m.body, to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, nullif(split_part(d.display_name, ' ', 1), '') as de
+       from delivery_messages m left join delivery_drivers d on d.id = m.driver_id where m.operation_id = $1::bigint and m.sender = 'driver' order by m.at`, [opId]);
+  return r.rows.map((x) => ({ t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES[x.kind as keyof typeof FRASES] ?? { es: "", en: "" }, at: x.at, de: x.de }));
 }
 
 /* ════════════════════ 9w-4 · El despacho por tramos (plan repartidor-envios-mandao.md §4; migración 0271) ════════════════════

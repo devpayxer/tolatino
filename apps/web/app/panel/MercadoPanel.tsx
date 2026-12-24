@@ -18,6 +18,7 @@ import { mercCancelarNegocio, mercNoEntregado, mercNoHay, mercPaso, mercPesar } 
 import { avisoTarde, noEntregaBloques, puedeCerrar } from "./NoEntrega";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, motivoCxNegTexto, OTRO_MAX, OTRO_MIN, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
+import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import type { Ctx, Editor } from "./Panel";
 import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
@@ -52,6 +53,7 @@ function repartoMerc(c: Ctx, x: MercadoVista): (Bloque | null)[] {
     const st = D === "camino" ? (k.llego ? E2("Llegó con el pedido", "Arrived with the order") : E2("Va en camino", "On the way")) : k.empezo ? E2("Va por el pedido", "Heading to pick it up") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app");
     out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: k.rep.nombre, s: st, tag: D === "camino" ? E2("EN CAMINO", "ON THE WAY") : null, tone: "signal", chev: false, compact: true,
       acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => { if (window.confirm(E2(`¿Quitarle el pedido a ${k.rep!.nombre}? Lo ofreces a otro o lo terminas tú.`, `Remove the order from ${k.rep!.nombre}? You offer it to someone else or finish it yourself.`))) c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Ofrécelo a otro o llévalo tú.", "Removed. Offer it to someone else or take it yourself.")); } }] }] });
+    if (D === "camino") out.push(...paseBloques(c, x.numero, k.rep)); // repartidor2-6 · ya lo tiene en la mano: cambia cuando la otra persona confirma
     if (k.recogida && !k.recogido && D === "listo") out.push({ type: "rows", k: E2("CÓDIGO DE RECOGIDA", "PICKUP CODE"), items: [{ icon: "lock", t: k.recogida, s: E2("Díselo al repartidor cuando le des el pedido. El cliente no lo ve.", "Tell it to the driver when you hand over the order. The customer does not see it."), chev: false, compact: true,
       acts: [{ l: E2("Ya se lo di", "Already handed over"), v: "secondary", off: c.pending, onClick: () => c.run(() => repRecogido(c.d.id, x.numero), E2("Listo: puede marcar «Recogí».", "Done: they can mark “Picked up”.")) }] }] });
     out.push({ type: "note", tone: "info", icon: "check", t: x.aprobado ? E2(`Lo entrega ${k.rep.nombre} con prueba (foto o el código del cliente). El cliente ya aprobó el cobro.`, `${k.rep.nombre} delivers it with proof (photo or the customer's code). The client already approved the charge.`)

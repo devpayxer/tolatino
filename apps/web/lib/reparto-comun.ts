@@ -39,6 +39,9 @@ export const propinaSinEntregar = `(o.status = 'cancelled' and o.cancel_reason =
    mismo), se marca otra vez. a: el alias de operations; uid: su cuenta (uuid). */
 export const llegoSql = (a: string, uid: string) => `exists (select 1 from operation_events e where e.operation_id = ${a}.id and e.kind = 'driver_arrived' and e.actor_id = ${uid}::text
   and e.at >= coalesce((select max(x.at) from operation_events x where x.operation_id = ${a}.id and x.kind = 'driver_assigned'), '-infinity'))`;
+/* repartidor2-6 · «Va por el pedido» es de quien lo lleva ahora: lo que tocó el repartidor de antes no cuenta. */
+export const empezoSql = (a: string) => `exists (select 1 from operation_events e where e.operation_id = ${a}.id and e.kind = 'driver_started'
+  and e.at >= coalesce((select max(x.at) from operation_events x where x.operation_id = ${a}.id and x.kind = 'driver_assigned'), '-infinity'))`;
 /* JW (23 dic) · El efectivo de un pedido que se cobra al entregar, con el equipo del negocio: la propina es de quien lo lleva y se la queda en el momento; al negocio
    le entrega el resto. LA cuenta, una sola: la usan la pantalla de cobro, el paso «Entregado», el corte del negocio, Ganancias y el Super Admin.
    · Lo del negocio es el total sin la propina. Si dieron menos, lo que falta sale primero de la propina; solo si no alcanza le falta al negocio (`falta`).

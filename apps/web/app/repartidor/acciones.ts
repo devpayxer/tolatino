@@ -113,6 +113,16 @@ export async function repOfertaAceptar(id: string): Promise<R> {
   if (r.ok && "aviso" in r && r.aviso) await (await import("@/lib/avisos")).avisarNegocio(r.aviso.negocio, "biz_oferta_ok", r.aviso.vars, { href: `/panel/${r.aviso.negocio}/hoy?det=${detPanel(String(r.aviso.vars.num))}`, ref: ["order", String(r.aviso.vars.num)] }).catch(() => undefined);
   return r.ok ? { ok: true, ruta: r.ruta ?? null } : r;
 }
+/* repartidor2-6 · Te pasan un pedido que ya salió: «Ya lo tengo» (cambia de manos) o «No puedo». */
+export async function repPaseResponder(id: string, tengo: boolean): Promise<R & { numero?: string }> {
+  const u = await quien();
+  if (!u) return NO;
+  const P = await import("@/lib/repartidor-pase");
+  const r = await P.responderPase(u.id, String(id ?? ""), tengo === true);
+  if (!r.ok) return r;
+  await P.avisarPase(r.avisos).catch(() => undefined);
+  return { ok: true, ruta: r.ruta, numero: r.numero };
+}
 export async function repOfertaRechazar(id: string, motivo: string): Promise<R> {
   const u = await quien();
   if (!u) return NO;

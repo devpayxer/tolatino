@@ -1,7 +1,7 @@
 # To'Latino Repartidor · Driver app
 
 _Pantallas: `/repartidor` (Inicio · Pedidos · Ganancias · Perfil y el detalle de cada entrega), Panel › Entrega › Tus repartidores y el cuadre de
-efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartidores del propio negocio (fijos) y repartidores independientes de To'Latino. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartidores del propio negocio (fijos) y repartidores independientes de To'Latino. Versión: 24 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **El negocio** (Entrega, con «Mi equipo») toca **Invitar repartidor**: nombre y teléfono → To'Latino crea un **código de
@@ -33,8 +33,27 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | Te dieron menos o más que el total | Toca «Me dieron otra cantidad» y escríbela. Si es menos, lo que falta sale primero de tu propina; si no alcanza, el negocio ve cuánto le faltó. Si es más, lo de más es propina. |
 | Pagado con tarjeta | No se cobra nada: dice «Pagado con tarjeta». |
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
+| El negocio cambia de repartidor antes de recogerlo | Pasa directo a la otra persona. Lo saben el cliente, quien lo llevaba y quien lo lleva. |
+| Ya lo recogiste y no puedes seguir | El negocio se lo pasa a otra persona. Mira «Pasar un pedido que ya salió». |
 | El repartidor sale del equipo | No puede si tiene entregas activas. |
 | El negocio entrega con una app externa | No hay despacho: se pega el enlace de seguimiento. |
+
+## Pasar un pedido que ya salió
+Cuando el pedido ya se recogió, no cambia de repartidor con un toque: alguien lo tiene en la mano.
+1. **El negocio** abre el pedido, toca **Pasar a otro repartidor** y elige quién lo recibe, por qué y **dónde se encuentran**.
+2. **Quien lo lleva** recibe el aviso: a quién dárselo y dónde. El pedido **sigue siendo suyo** hasta que la otra persona confirme.
+3. **Quien lo recibe** ve **Te pasan un pedido** en Inicio y, cuando lo tiene en la mano, toca **Ya lo tengo**. Ahí cambia de repartidor y el cliente lo sabe.
+
+| Caso | Qué pasa |
+|---|---|
+| Quien lo recibe toca **No puedo**, o no contesta en 30 minutos | El pedido sigue con el primero y el negocio lo sabe. Puede pedírselo a otra persona. |
+| Quien lo llevaba lo entrega antes | El cambio se cancela solo y se le avisa a quien esperaba. |
+| La otra persona ya lleva un viaje | No se le puede pasar hasta que termine. |
+| Lleva alcohol | Solo a alguien con su constancia RAMP vigente, que revisa la identificación al entregar. |
+| Se cobra en efectivo | Cobra quien lo entrega, y ahí sale en su cuadre. |
+| La propina y el pago por la entrega | Son de quien la termina. Si quieres reconocerle algo al primero, acuérdalo con tu equipo. |
+
+En un pedido de comida el botón todavía no sale en el panel: por ahora se hace en los pedidos del mercado.
 
 ## Si nadie abre
 En un pedido de comida o del mercado de tu negocio, después de tocar **Llegué** sale **Nadie abre**. La pantalla te enseña lo que falta:
@@ -125,10 +144,29 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 | You were given less or more than the total | Tap "I was given another amount" and type it. If it is less, what is missing comes out of your tip first; if that is not enough, the business sees how much it is short. If it is more, the extra is your tip. |
 | Paid by card | Nothing is collected: it says "Paid by card." |
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
+| The business changes drivers before pickup | It goes straight to the other person. The customer, the previous driver and the new one are told. |
+| You already picked it up and cannot continue | The business hands it to someone else. See “Passing an order that already left”. |
 | The driver leaves the team | They cannot if they have active deliveries. |
 | The business delivers with an outside app | There is no dispatch: the tracking link is pasted. |
 
-### If no one answers
+### Passing an order that already left
+When the order has been picked up, it does not change drivers with one tap: someone has it in their hands.
+1. **The business** opens the order, taps **Hand to another driver** and picks who takes it, why, and **where they meet**.
+2. **Whoever has it** gets the notice: who to give it to and where. The order **is still theirs** until the other person confirms.
+3. **Whoever takes it** sees **An order is being handed to you** on Home and, once it is in their hands, taps **I have it**. That is when the driver changes and the customer is told.
+
+| Case | What happens |
+|---|---|
+| The person taking it taps **I can't**, or does not answer in 30 minutes | The order stays with the first driver and the business is told. It can ask someone else. |
+| The first driver delivers it before that | The handover is cancelled on its own and the person waiting is told. |
+| The other person is already on a trip | It cannot be handed to them until they finish. |
+| It has alcohol | Only to someone with a current RAMP certificate, who checks the ID at delivery. |
+| It is paid in cash | Whoever delivers it collects, and it shows in their cash report. |
+| The tip and the pay for the delivery | They belong to whoever finishes it. If you want to recognize the first driver, agree on it with your team. |
+
+On a food order the button is not in the dashboard yet: for now it works on market orders.
+
+## If no one answers
 On a food or market order from your business, after you tap **I'm here** you see **No one answers**. The screen shows what is missing:
 1. **Wait 5 minutes** from when you tapped **I'm here** (you see the countdown).
 2. **Call the customer 2 times** from the app, after arriving. A call counts if it is answered (voicemail too) or rings for at least

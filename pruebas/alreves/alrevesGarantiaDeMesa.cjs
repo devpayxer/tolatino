@@ -23,7 +23,7 @@ const casos = [
   [L, '    if (!deCobros && g.st === "charged") return SOLO_COBROS;\n', '', 'es de Cobros'],
   [L, 'puedeCobrarNuevo({ negocio: g.negocio }, c)', 'puedeCobrarNuevo({ negocio: g.negocio, persona: g.uid }, c)', 'con todo tomado'],
   [L, 'await tomar(c, "negocio", [negocio, numero])', 'await tomar(c, "equipo", [numero, []])', 'perdona solo lo suyo'],
-  [L, 'tarjeta: deQuien === "cliente" ? `', 'tarjeta: deQuien ? `', 'nunca ve la tarjeta'],
+  [L, 'tarjeta: deQuien === "cliente" ? (', 'tarjeta: deQuien ? (', 'nunca ve la tarjeta'],
   [L, 'if (await esSuNegocio(c, s.id, g.negocio)) return', 'if (false) return', 'nunca sobre lo suyo'],
   [AT, 'if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'if (!s) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'decidir pide su permiso'],
   [RS, 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'el monto que el cliente leyó'],
