@@ -29,7 +29,7 @@ import { hojaEt, useE2 } from "./idioma-admin";
 import { crearSemilla,
  decidirCambio, decidirLicencia, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
 import { compaHilo } from "./acciones-compa";
-import { retirarCambio } from "./acciones-retirar";
+import { botonRetirar } from "./retirar-pedido";
 import { verFotosSalud } from "./acciones-sistema";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
@@ -728,9 +728,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         {k.queue === "sello" ? <A.AdminNote tone="ink" icon="shield">{E2("Nunca se piden documentos de identidad para el sello.", "Identity documents are never requested for the seal.")}</A.AdminNote> : null}
         {k.puedeDecidir ? <PanelBloques bloques={[{ type: "acts", items: acts.map((a) => ({ ...a, off: a.off || pend })) }]} /> : null}
         {/* ADM-20 · Quien pidió el cambio lo retira (aunque su rol no decida la cola); aplicarlo o rechazarlo sigue siendo de otra persona. */}
-        {retira ? <PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Retirar mi pedido", "Withdraw my request"), v: "secondary", icon: "close", off: pend, onClick: () => setConf({ titulo: E2("Retirar mi pedido", "Withdraw my request"), cta: E2("Retirar", "Withdraw"),
-          sub: E2("No se aplica nada y el caso se cierra como retirado. Queda en la auditoría y lo puedes volver a pedir.", "Nothing is applied and the case closes as withdrawn. It stays in the audit log and you can request it again."),
-          plantillas: [E2("Me equivoqué en un dato.", "I got a detail wrong."), E2("Ya no hace falta.", "It’s no longer needed.")], nota: "interna", hacer: (m) => retirarCambio(k.id, m) }) }] }]} /> : null}
+        {retira ? <PanelBloques bloques={[{ type: "acts", items: [botonRetirar(E2, k.id, setConf, pend)] }]} /> : null}
       </>
     );
   }

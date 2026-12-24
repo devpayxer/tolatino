@@ -30,12 +30,12 @@ const como = (staff, lang = 'es') => {
     'apps/web/lib/db.ts': D,
     'apps/web/lib/admin.ts': { staff: async () => ses.staff, auditar: AUDITAR, requerir: async () => ses.staff },
     'apps/web/lib/idioma.ts': { idioma: async () => ses.lang },
-    'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, n) => (n === 'avisarNegocio' ? async (bz, t, v, o) => { avisos.push({ bz, t, v, o }); return true; } : async () => undefined) }),
+    'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, n) => (n === 'then' ? undefined : n === 'avisarNegocio' ? async (bz, t, v, o) => { avisos.push({ bz, t, v, o }); return true; } : async () => undefined) }),
     'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
     'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
     'next/server': { after: (f) => { luego.push(f()); } },
   };
-  return { ses, retirar: cargarApp('apps/web/app/admin/acciones-retirar.ts', stubs), colas: cargarApp('apps/web/app/admin/acciones-colas.ts', stubs), planes: cargarApp('apps/web/app/admin/acciones-planes.ts', stubs), aviso: cargarApp('apps/web/lib/comision-aviso.ts', stubs), conv: cargarApp('apps/web/lib/conversion.ts', stubs), cobros: cargarApp('apps/web/lib/cobros.ts', stubs) };
+  return { ses, retirar: cargarApp('apps/web/app/admin/acciones-retirar.ts', stubs), colas: cargarApp('apps/web/app/admin/acciones-colas.ts', stubs), planes: cargarApp('apps/web/app/admin/acciones-planes.ts', stubs), aviso: cargarApp('apps/web/lib/comision-aviso.ts', stubs), conv: cargarApp('apps/web/lib/conversion.ts', stubs), cobros: cargarApp('apps/web/lib/cobros.ts', stubs), dup: cargarApp('apps/web/lib/admin-negocios-dup.ts', stubs), usr: cargarApp('apps/web/lib/admin-usuarios.ts', stubs) };
 };
 let pila = [];
 const persona = async (n) => { if (!pila.length) pila = telefonosLibres('570555', 20); return (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), $2, 'Retira', 'hzl', true) returning id::text`, ['+1' + pila.shift(), n])).id; };
@@ -90,6 +90,15 @@ const negocio = async (n, cat = 'NEG-FOOD', st = 'active') => { const id = `ra-$
       ok(r.ok === debe && e.st === (debe ? 'withdrawn' : 'pending'), `papel ${rol}, ${kind === 'user' ? 'una cuenta' : 'un negocio'}: ${debe ? 'lo retira' : 'no'}`);
       if (!debe) await a.retirar.retirarCambio(uno.caso, 'limpieza');
     }
+    // B3 · Donde se pidió: el 360° dice a quien lo pidió (o a la cuenta en que terminó) que lo puede retirar; a los demás, no.
+    const FUS = await persona('Fusionada'); await q(`update users set merged_into = $2, status = 'merged' where id = $1`, [FUS, ANA]);
+    const pn = await pedir(FUS), pu = await pedir(ANA, { kind: 'user', tipo: 'deleteUser', id: VEC, payload: {} });
+    const enNeg = async (x) => (await x.dup.cambiosPendientes(x.ses.staff, N)).find((y) => y.caso === pn.caso)?.retira, enUsr = async (x) => (await x.usr.usuario360(x.ses.staff, VEC)).cambiosSensibles.find((y) => y.caso === pu.caso)?.retira;
+    ok(await enNeg(a) === true && await enNeg(b) === false, 'el 360° del negocio: lo retira quien lo pidió (también con su cuenta fusionada), nadie más');
+    ok(await enUsr(a) === true && await enUsr(b) === false, 'el 360° de la persona: igual');
+    a.ses.staff = equipo(ANA, 'lectura'); ok(await enNeg(a) === P.has('lectura:neg:editar') && await enUsr(a) === P.has('lectura:usr:editar'), 'sin permiso de pedirlo, el 360° no lo ofrece'); a.ses.staff = equipo(ANA);
+    r = await a.retirar.retirarCambio(pn.caso, 'lo pidió mi otra cuenta'); ok(r.ok && (await est(pn)).st === 'withdrawn' && (await a.dup.cambiosPendientes(a.ses.staff, N)).length === 0, 'lo retira, y el 360° vuelve a ofrecer el botón');
+    await a.retirar.retirarCambio(pu.caso, 'limpieza');
     // La carrera: retirar y aplicar a la vez.
     let retira = 0, aplica = 0, mal = 0;
     for (let i = 0; i < 12; i++) {
@@ -125,7 +134,9 @@ const negocio = async (n, cat = 'NEG-FOOD', st = 'active') => { const id = `ra-$
     r = await a.planes.comisionAnular(id, 'x'); ok(!r.ok && !(await fila(id)).anulada, 'sin motivo no se anula');
     r = await a.planes.comisionAnular(hoy.id, 'la de hoy'); ok(!r.ok && r.mensaje.startsWith('Esa comisión ya rige') && !(await fila(hoy.id)).anulada, 'la que ya rige no se anula');
     ok(!(await db.query(`update fee_rules set voided_at = now(), voided_by = $2, void_reason = 'a mano' where id = $1`, [hoy.id, ANA]).then(() => true, () => false)), 'la base tampoco deja');
-    ok(!(await db.query(`update fee_rules set rate_bp = 1 where id = $1`, [id]).then(() => true, () => false)), 'la base no deja editar una regla');
+    const mano = (sql, v) => db.query(sql, v).then(() => true, () => false);
+    ok(!(await mano(`update fee_rules set rate_bp = 1 where id = $1`, [id])) && !(await mano(`update fee_rules set effective_from = now() + interval '2 days' where id = $1`, [id])) && !(await mano(`update fee_rules set effective_from = 'infinity', voided_from = effective_from where id = $1`, [id])), 'la base no deja editar una regla, ni mover su fecha sin anularla');
+    ok(!(await mano(`update fee_rules set voided_at = now(), voided_by = $2, void_reason = 'a mano' where id = $1`, [id, ANA])) && !(await mano(`update fee_rules set voided_at = now(), voided_by = $2, void_reason = 'a mano', voided_from = now(), effective_from = 'infinity' where id = $1`, [id, ANA])) && !(await fila(id)).anulada, 'ni anularla sin mover la fecha, o sin guardar la suya');
     // N1 recibió el aviso de la tasa; N2, no.
     await q(`insert into notif_once (key) values ($1)`, [`comision:fee:${id}:${N1}`]);
     avisos.length = 0;
@@ -141,14 +152,18 @@ const negocio = async (n, cat = 'NEG-FOOD', st = 'active') => { const id = `ra-$
     const tpl = await q1(`select title, body from notif_templates where key = 'biz_comision_anulada'`);
     ok(tpl && ['es', 'en'].every((l) => tpl.title[l] && ['{negocio}', '{tipo}', '{antes}', '{fecha}'].every((w) => tpl.body[l].includes(w))), 'la plantilla, ES/EN, con sus datos');
     const antes = avisos.length; await a.aviso.avisarCambiosDeComision({ fuente: 'fee', id }); ok(avisos.length === antes, 'una anulada ya no se anuncia');
-    // Cuando llega su fecha, la anulada no cuenta: en la app y en la base (una transacción que se deshace, con la fecha movida sin el disparador).
-    const k = await db.connect();
+    // B1 · Vuelta atrás: la versión anterior de la app no conoce voided_at. El día en que iba a regir, su consulta (sin ese filtro) da la de hoy, no la anulada.
+    const g = await q1(`select effective_from = 'infinity' as nunca, voided_from is not null and voided_from > now() + interval '29 days' as suya, to_char(voided_from at time zone 'America/New_York', 'DD/MM/YYYY') as era from fee_rules where id = $1`, [id]);
+    ok(g.nunca && g.suya && v?.fecha.es === g.era, 'anulada: su fecha pasa a nunca, la original queda guardada y es la que dice el aviso');
+    ok((await q1(`select rate_bp as bp from fee_rules where kind = 'renta' and effective_from <= now() + interval '400 days' and reason not like 'prueba pantalla%' order by effective_from desc, fee_rules.id desc limit 1`)).bp === hoy.bp, `la versión anterior, pasada la fecha, cobraría ${hoy.bp / 100} %, no 30 %`);
+    ok(await a.cobros.comision(db, 'renta', 10000) === hoy.bp, 'la app cobra la de hoy');
+    // B2 · A menos de un minuto de su fecha ya no se anula: lo dice la acción y lo exige la base. Con la misma tasa de hoy, para que no cambie nada si llega a regir.
+    const ya = (await q1(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, created_by, reason) select kind, rate_bp, fixed_cents, clock_timestamp() + interval '50 seconds', $2, 'prueba por regir' from fee_rules where id = $1 returning id::text`, [hoy.id, ANA])).id;
     try {
-      await k.query('begin'); await k.query('set local session_replication_role = replica');
-      await k.query(`insert into fee_rules (kind, rate_bp, effective_from, reason, voided_at, voided_by, void_reason) select z, 3000, now() - interval '1 second', 'prueba', now() - interval '1 day', $1::uuid, 'prueba' from unnest(array['renta', 'ped']) z`, [ANA]);
-      ok(await a.cobros.comision(k, 'renta', 10000) === Math.round(hoy.bp), `cobrar $100 de renta el día que iba a regir: ${hoy.bp / 100} %, no 30 %`);
-      ok((await k.query(`select margen_comision_hoy('ninguna') as c`)).rows[0].c !== 3000, 'la base (margen_comision_hoy) tampoco la cuenta');
-    } finally { await k.query('rollback'); k.release(); }
+      r = await a.planes.comisionAnular(ya, 'a punto de regir'); ok(!r.ok && r.mensaje.startsWith('Esa comisión empieza en menos de un minuto') && !(await fila(ya)).anulada, 'a menos de un minuto de regir no se anula, y lo dice');
+      const h = await db.query(`update fee_rules set voided_at = now(), voided_by = $2, void_reason = 'a mano', voided_from = effective_from, effective_from = 'infinity' where id = $1`, [ya, ANA]).then(() => null, (x) => x.hint);
+      ok(h === 'comision_por_regir', 'la base tampoco deja, con su propia señal');
+    } finally { await q(`delete from fee_rules where id = $1`, [ya]); }
     r = await a.planes.comisionProgramar('renta', String(hoy.bp / 100), `prueba ${RUN}: la correcta`); await Promise.all(luego); luego = [];
     ok(r.ok, 'después se programa la correcta');
     await a.planes.comisionAnular((await q1(`select max(id)::text as id from fee_rules where kind = 'renta' and created_by = $1`, [ANA])).id, 'limpieza de la prueba'); await Promise.all(luego); luego = [];
@@ -156,13 +171,13 @@ const negocio = async (n, cat = 'NEG-FOOD', st = 'active') => { const id = `ra-$
 
   if (corre('3')) {
     console.log('3 · Conversión de la ficha');
-    const N = await negocio('conv'), min = (await q1(`select cfg_int('ana_auto_min') as n`)).n, gente = [];
+    const N = await negocio('conv'), min = a.conv.MINIMO_CONVERSION, gente = [];
     const ver = (u, dev, hace) => q(`insert into app_events (name, ref, city_id, user_id, device, at, day) values ('ver_ficha', $1, 'hzl', $2, $3, now() - $4::interval, (now() - $4::interval)::date)`, [N, u, dev, hace]);
     // Citas de papel (sin los disparadores de la venta: aquí solo importa quién y cuándo pidió).
     let nOp = 0;
     const cita = async (u, hace) => { const k = await db.connect(); try { await k.query('set session_replication_role = replica'); await k.query(`insert into operations (number, client_key, kind, city_id, business_id, user_id, status, pay_mode, sent_at) values ($1, gen_random_uuid(), 'appointment', 'hzl', $2, $3, 'pending', 'local', now() - $4::interval)`, [`RA-${RUN}-${nOp++}`, N, u, hace]); } finally { await k.query('set session_replication_role = default').catch(() => undefined); k.release(); } };
     const U = await persona('Una'); await ver(U, null, '3 days'); for (let i = 0; i < 6; i++) await cita(U, '2 days');
-    let c = await a.conv.conversionFicha(N); ok(c.vieron === 1 && c.pidieron === 1 && (min > 1 ? c.conv === null : c.conv === 100), 'una vista y seis citas: una persona de una; con tan pocas, sin cifra (antes, 600 %)');
+    let c = await a.conv.conversionFicha(N); ok(c.vieron === 1 && c.pidieron === 1 && c.conv === null, 'una vista y seis citas: una persona de una; con tan pocas, sin cifra (antes, 600 %)'); ok(min === 20, 'el mínimo son 20 personas');
     for (let i = 0; i < min; i++) { const g = await persona(`G${i}`); gente.push(g); await ver(g, null, '3 days'); await ver(g, null, '1 day'); }
     await cita(gente[0], '5 days'); // pidió ANTES de verla en la ventana: no cuenta
     c = await a.conv.conversionFicha(N); ok(c.vieron === min + 1 && c.pidieron === 1 && c.conv === Math.round(1000 / (min + 1)) / 10, `quien pidió antes de verla no cuenta (${c.pidieron} de ${c.vieron}: ${c.conv} %)`);
@@ -195,6 +210,8 @@ const negocio = async (n, cat = 'NEG-FOOD', st = 'active') => { const id = `ra-$
     const N = await negocio('pantalla');
     const cs = (await q1(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, reason, requested_by) values ('changeCategory', 'business', $1, 'hzl', '{"from":"NEG-FOOD","to":"NEG-HOGAR"}', 'prueba pantalla', $2) returning id`, [N, ADM])).id;
     const caso = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, business_id) values ('cambio', 'sensitive_change', $1, 'hzl', $2) returning id::text`, [cs, N])).id;
+    await ad.goto(`${B}/admin/negocios/${N}`); ok(await contiene(ad, 'Retirar mi pedido'), 'el 360° del negocio también ofrece «Retirar mi pedido»');
+    await ad.screenshot({ path: OUT + 'ra-360-d.png', fullPage: true });
     await mov.goto(`${B}/admin/colas?cola=cambio&caso=${caso}`);
     ok(await contiene(mov, 'Retirar mi pedido') && !(await texto(mov)).includes('Aplicar cambio'), 'quien lo pidió ve «Retirar mi pedido» y no «Aplicar cambio»');
     await mov.screenshot({ path: OUT + 'ra-retirar-m.png', fullPage: true });

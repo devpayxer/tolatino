@@ -35,6 +35,7 @@ import { accionesOrg, estadoEvt } from "./ColasEventos";
 import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { botonRetirar } from "./retirar-pedido";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
@@ -133,7 +134,7 @@ const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
 export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
   alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
-  cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string; l_en?: string }[]; dups?: ParDup[] | null }) {
+  cambios?: { id: string; type: string; caso: string | null; retira?: boolean }[]; cats?: { id: string; l: string; l_en?: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const bi = (x: { es: string; en?: string } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
@@ -177,6 +178,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
   const CAMBIO_N: Record<string, string> = { mergeBiz: E2("Una fusión", "A merge"), changeCategory: E2("Un cambio de categoría", "A category change"), transferOwner: E2("Una transferencia de dueño", "An owner transfer") };
   for (const c of cambios) notasEstado.push(<A.AdminNote key={`cs-${c.id}`} tone="warn" icon="lock" cta={c.caso ? E2("Ver en Colas", "See in Queues") : undefined} onCta={() => router.push(`/admin/colas?caso=${c.caso}`)}>
     {E2(`${CAMBIO_N[c.type] ?? "Un cambio sensible"} espera en Cambios sensibles (#${c.id}): lo aplica otra persona del equipo.`, `${CAMBIO_N[c.type] ?? "A sensitive change"} is waiting in Sensitive changes (#${c.id}): someone else on the team applies it.`)}</A.AdminNote>);
+  // ADM-20 · Lo que pidió esta persona, también se retira desde aquí.
+  for (const c of cambios) if (c.retira && c.caso) notasEstado.push(<PanelBloques key={`rt-${c.id}`} bloques={[{ type: "acts", items: [botonRetirar(E2, c.caso, setConf, pend)] }]} />);
   const pendiente = (t: string) => cambios.some((c) => c.type === t);
   const LIC_ST: Record<string, [string, string, string]> = { valid: [E2("Verificada", "Verified"), E2("VERIFICADA", "VERIFIED"), "signal"], review: [E2("Pide revisión", "Needs review"), E2("EN REVISIÓN", "IN REVIEW"), "action"], expired: [E2("Vencida según el registro", "Expired per the registry"), E2("VENCIDA", "EXPIRED"), "danger"], not_found: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], revoked: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"] };
   // Lo que se decide de una licencia desde la ficha. La que da una autoridad local (0690) no se verifica aquí: la fila lleva a su caso en Colas › Licencias (la guía, la dirección y la fecha).

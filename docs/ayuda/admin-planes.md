@@ -13,7 +13,7 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 - **Comisiones:** la vigente por tipo (pedidos y mercado 10 %; citas, planes del hogar, inscripciones, fiestas, viajes y envíos y eventos privados 8 %;
   apartados y rentas 6 %; boletos y noche 5 % + $1; reservaciones $0) y las programadas. En una ciudad con Márgenes propios, la de pedidos y mercado es
   la de Márgenes. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia. **Anular la programada**
-  (permiso aprobar, con motivo): mientras no rija, no entra en vigor y sigue la de hoy.
+  (permiso aprobar, con motivo): mientras no rija, no entra en vigor y sigue la de hoy. En el último minuto antes de su fecha ya no se puede.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -95,7 +95,7 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
   or is charged, and the owner. Actions with a reason: **Extend trial** (1 to 60 days), **Courtesy** (Pro with no charge for N days),
   **Remove courtesy** (moves to Free; nothing is deleted), **Retry charge**.
 - **Fees:** the current one by type (orders and market 10 %; bookings, home plans, enrollments, parties, trips and shipping and private events 8 %; holds and rentals 6 %; tickets and nightlife 5 % + $1; reservations $0) and the scheduled ones. In a city with its own Margins, the orders and market fee is the one in Margins.
-  **Schedule change**: applies in 30 days; what was already sold does not change. **Cancel the scheduled one** (approve permission, with a reason): until it takes effect, it never does and today's stays.
+  **Schedule change**: applies in 30 days; what was already sold does not change. **Cancel the scheduled one** (approve permission, with a reason): until it takes effect, it never does and today's stays. In the last minute before its date it can no longer be canceled.
 
 ### What happens in each case
 | Case | What happens |

@@ -27,13 +27,13 @@ export function deshacerAntesDeQuePase({ existsSync, falla, sinComent, archivos 
   if (x) falla(G, CO, 0, `decidirCambio: lo decide OTRA persona y mientras siga pendiente; falta «${x.slice(0, 90)}»`);
   // (2)
   const a = fn(sinComent(AN), "anularComision");
-  x = enOrden(a, ['if (!s.puede("plan", "aprobar")) return', "if (m.length < 3 || m.length > 200) return", "from fee_rules where id = $1::bigint for update", "if (f.anulada) return", "if (f.rige) return", "update fee_rules set voided_at = now(), voided_by = $2::uuid, void_reason = $3", 'await auditar(c, { actor: s.id, action: "plan.comision_anular"']);
+  x = enOrden(a, ['if (!s.puede("plan", "aprobar")) return', "if (m.length < 3 || m.length > 200) return", "from fee_rules where id = $1::bigint for update", "if (f.anulada) return", "if (f.rige) return", "if (f.ya) return", "update fee_rules set voided_at = now(), voided_by = $2::uuid, void_reason = $3, voided_from = effective_from, effective_from = 'infinity'", 'await auditar(c, { actor: s.id, action: "plan.comision_anular"']);
   if (x) falla(G, AN, 0, `anular una comisión: falta o está fuera de orden «${x.slice(0, 90)}»`);
   // (3)
   const migs = readdirSync(DB).filter((f) => f.endsWith(".sql")).sort().map((f) => ({ f: DB + f, t: readFileSync(DB + f, "utf8").replace(/--[^\n]*/g, "") }));
   const ultima = (n) => migs.filter((m) => m.t.includes(`create or replace function ${n}(`)).map((m) => ({ f: m.f, t: fn(m.t, n) })).at(-1);
   const t = ultima("fee_rules_antes"), h = ultima("margen_comision_hoy");
-  if (!t || enOrden(t.t, ["is distinct from (to_jsonb(old)", "if old.voided_at is not null then raise exception", "if old.effective_from <= clock_timestamp() then raise exception"])) falla(G, t?.f ?? DB, 0, "la base: una comisión solo se anula una vez y antes de regir, y nada más de ella cambia");
+  if (!t || enOrden(t.t, ["is distinct from (to_jsonb(old)", "if old.voided_at is not null then raise exception", "if old.effective_from <= clock_timestamp() then raise exception", "if old.effective_from <= clock_timestamp() + interval '1 minute' then raise exception", "if new.voided_by is null or new.effective_from is distinct from 'infinity'::timestamptz or new.voided_from is distinct from old.effective_from then raise exception"]) || !migs.some((m) => u(m.t).includes("voided_from is not null and voided_at < voided_from and effective_from = 'infinity'")))  falla(G, t?.f ?? DB, 0, "la base: una comisión solo se anula una vez y antes de regir, con su fecha llevada a 'infinity' (una versión anterior de la app no la cobra), y nada más de ella cambia");
   if (!h || !h.t.includes("f.voided_at is null")) falla(G, h?.f ?? DB, 0, "margen_comision_hoy cuenta una comisión anulada");
   const quien = ultima("sensitive_changes_retiro");
   if (!quien || enOrden(quien.t, ["if old.status <> 'pending' then raise exception", "if cuenta_que_queda(new.decided_by) is distinct from cuenta_que_queda(old.requested_by) then raise exception"]) || !migs.some((m) => u(m.t).includes("create trigger sensitive_changes_retiro before update on sensitive_changes for each row when (new.status = 'withdrawn')"))) falla(G, quien?.f ?? DB, 0, "la base: solo quien pidió un cambio lo retira");
@@ -51,6 +51,7 @@ export function deshacerAntesDeQuePase({ existsSync, falla, sinComent, archivos 
   // (4)
   const v = fn(sinComent(AV), "avisarComisionesAnuladas"), p = fn(sinComent(PL), "comisionAnular");
   if (!v.includes("where r.voided_at > now() - interval") || !v.includes("exists (select 1 from notif_once n where n.key = $1::text || b.id)")) falla(G, AV, 0, "el aviso de anulada va solo a quien recibió el de la tasa");
+  if (/r\.effective_from/.test(v) || !v.includes("to_char(r.voided_from at time zone")) falla(G, AV, 0, "el aviso de anulada dice la fecha original (voided_from): la otra ya es infinity");
   if (!v.includes('"biz_comision_anulada"') || !v.includes("unaVez: `${k}${b.id}`") || !v.includes("not exists (select 1 from notif_once n where n.key = $2::text || b.id)")) falla(G, AV, 0, "el aviso de anulada sale una sola vez por negocio");
   if (!p.includes("after(() => avisarComisionesAnuladas(String(id))") || !sinComent(`${L}barrido.ts`).includes('(await import("./comision-aviso")).avisarComisionesAnuladas()')) falla(G, PL, 0, "al anular se avisa en el acto y lo que falte lo termina el barrido");
   if (!u(sinComent(AV)).includes("where r.effective_from > now() and r.voided_at is null")) falla(G, AV, 0, "una comisión anulada no se sigue anunciando");

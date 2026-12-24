@@ -55,7 +55,7 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Restablecer verificación | usr · editar | Se cierran sus sesiones, **se quitan sus llaves de acceso** y al entrar le pedimos el código otra vez (la llave no lo salta). |
 | Cambiar ciudad | usr · editar | Se salta la regla de 30 días. Si la ciudad no ha abierto, queda en su lista de espera. |
 | Quitar foto de perfil | usr · editar | Sale la foto; queda el motivo. |
-| Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. Si lo pediste por error, **Retirar mi pedido** en su caso de Colas, antes de que lo decidan. |
+| Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. Si lo pediste por error, **Retirar mi pedido**, aquí mismo o en su caso de Colas, antes de que lo decidan. |
 | Exportar sus datos | usr · exportar | Descarga el archivo (el enlace sirve una vez, 10 minutos, solo para quien lo armó). Queda en la auditoría y en «Sus archivos». |
 
 Nadie del equipo hace nada aquí sobre su propia persona: su cuenta, una cuenta que To'Latino juntó con la suya (también en cadena) o la cuenta en
@@ -169,7 +169,7 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 | Reset verification | usr · edit | Their sessions are closed, **their passkeys are removed** and when they sign in we ask for the code again (the passkey does not skip it). |
 | Change city | usr · edit | It skips the 30-day rule. If the city has not opened, they stay on its waitlist. |
 | Remove profile photo | usr · edit | The photo is removed; the reason stays. |
-| Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. If you requested it by mistake, **Withdraw my request** on its case in Queues, before it's decided. |
+| Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. If you requested it by mistake, **Withdraw my request**, right here or on its case in Queues, before it's decided. |
 | Export their data | usr · export | Downloads the file (the link works once, for 10 minutes, only for whoever built it). It is logged in the audit and in "Their files". |
 
 No team member does anything here to their own person: their account, an account To'Latino merged into theirs (also in a chain) or the account

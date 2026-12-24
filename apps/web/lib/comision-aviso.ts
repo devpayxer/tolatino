@@ -106,7 +106,7 @@ export async function avisarComisionesAnuladas(soloId?: string): Promise<number>
   const { avisarNegocio } = await import("./avisos");
   let n = 0;
   const L = (await db().query<{ id: string; kind: string; sigue: number; desde: string; desde_en: string }>(
-    `select r.id::text, r.kind, to_char(r.effective_from at time zone 'America/New_York', 'DD/MM/YYYY') as desde, to_char(r.effective_from at time zone 'America/New_York', 'MM/DD/YYYY') as desde_en,
+    `select r.id::text, r.kind, to_char(r.voided_from at time zone 'America/New_York', 'DD/MM/YYYY') as desde, to_char(r.voided_from at time zone 'America/New_York', 'MM/DD/YYYY') as desde_en,
             coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from <= now() and p.voided_at is null order by p.effective_from desc, p.id desc limit 1), 0) as sigue
        from fee_rules r where r.voided_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint) order by r.id limit 50`, [soloId ?? null])).rows;
   for (const x of L) {

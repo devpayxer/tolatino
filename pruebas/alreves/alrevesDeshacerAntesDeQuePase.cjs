@@ -27,6 +27,11 @@ const casos = [
   [A + 'acciones-planes.ts', 'after(() => avisarComisionesAnuladas(String(id))', 'void (() => avisarComisionesAnuladas(String(id))', 'se avisa en el acto'],
 ];
 casos.push([A + 'acciones-retirar.ts', 'cuenta_que_queda(requested_by) = cuenta_que_queda($2::uuid) as suya', 'true as suya', 'fuera de orden «cuenta_que_queda']);
+casos.push([L + 'comision-anular.ts', ", voided_from = effective_from, effective_from = 'infinity' where", ' where', 'fuera de orden «update fee_rules set voided_at'],
+  [L + 'comision-anular.ts', 'if (f.ya) return POR_REGIR();', '', 'fuera de orden «if (f.ya) return'],
+  [M, "or new.effective_from is distinct from 'infinity'::timestamptz ", '', 'solo se anula una vez y antes de regir'],
+  [M, "if old.effective_from <= clock_timestamp() + interval '1 minute' then", 'if false then', 'solo se anula una vez y antes de regir'],
+  [L + 'comision-aviso.ts', "to_char(r.voided_from at time zone 'America/New_York', 'DD/MM/YYYY')", "to_char(r.effective_from at time zone 'America/New_York', 'DD/MM/YYYY')", 'dice la fecha original']);
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;

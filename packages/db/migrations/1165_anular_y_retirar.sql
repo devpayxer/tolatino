@@ -1,11 +1,11 @@
 -- 1165 · 23 dic · Deshacer lo que todavía no pasó (hallazgos ADM-20 y ADM-40 de la revisión de pantallas).
---   (1) fee_rules: una comisión PROGRAMADA se anula (voided_at, voided_by, void_reason): la fila queda y deja de contar. Una que ya rige no se anula, una anulada no
+--   (1) fee_rules: una comisión PROGRAMADA se anula (voided_at, voided_by, void_reason, voided_from): la fila queda y deja de contar. Una que ya rige (o empieza en menos de un minuto) no se anula, una anulada no
 --       vuelve y nada más de la regla cambia (disparador fee_rules_antes). La comisión de hoy (margen_comision_hoy y la app) no mira las anuladas.
 --   (2) sensitive_changes.status 'withdrawn': lo retiró quien lo pidió, y solo esa persona (la base lo exige). Con eso se puede volver a pedir.
 --   (3) biz_comision_anulada: el aviso a los negocios que recibieron el de la tasa programada («biz_comision_cambio»): ya no cambia.
 --
--- compatible: columnas nuevas vacías y un estado más; la app anterior no los usa y sigue igual. Vuelta atrás: se puede dejar (una regla anulada volvería a
--- contar para la app anterior al llegar su fecha: anularla otra vez no hace falta, basta no volver atrás o programar la tasa de hoy). Repetible.
+-- compatible: columnas nuevas vacías y un estado más; la app anterior no los usa. Vuelta atrás: la app anterior no conoce voided_at, así que al anular la fecha pasa a
+-- 'infinity' y la original queda en voided_from: una anulada no llega a regir con ninguna versión. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -14,18 +14,20 @@ set local statement_timeout = '1min';
 alter table fee_rules add column if not exists voided_at timestamptz;
 alter table fee_rules add column if not exists voided_by uuid references users (id);
 alter table fee_rules add column if not exists void_reason text;
+alter table fee_rules add column if not exists voided_from timestamptz; -- la fecha en que iba a regir
 alter table fee_rules drop constraint if exists fee_rules_anulada_check;
 alter table fee_rules add constraint fee_rules_anulada_check check (
-  (voided_at is null and voided_by is null and void_reason is null)
-  or (voided_at is not null and voided_by is not null and void_reason is not null and char_length(btrim(void_reason)) between 3 and 200 and voided_at < effective_from));
+  (voided_at is null and voided_by is null and void_reason is null and voided_from is null and isfinite(effective_from))
+  or (voided_at is not null and voided_by is not null and void_reason is not null and char_length(btrim(void_reason)) between 3 and 200
+      and voided_from is not null and voided_at < voided_from and effective_from = 'infinity'));
 
 create or replace function fee_rules_antes() returns trigger language plpgsql as $$
 begin
   if tg_op = 'INSERT' then
-    new.voided_at := null; new.voided_by := null; new.void_reason := null;
+    new.voided_at := null; new.voided_by := null; new.void_reason := null; new.voided_from := null;
     return new;
   end if;
-  if (to_jsonb(new) - array['voided_at', 'voided_by', 'void_reason']) is distinct from (to_jsonb(old) - array['voided_at', 'voided_by', 'void_reason']) then
+  if (to_jsonb(new) - array['voided_at', 'voided_by', 'void_reason', 'voided_from', 'effective_from']) is distinct from (to_jsonb(old) - array['voided_at', 'voided_by', 'void_reason', 'voided_from', 'effective_from']) then
     raise exception 'comisiones: una regla no se edita; se programa otra' using errcode = '23514';
   end if;
   if old.voided_at is not null then
@@ -33,6 +35,13 @@ begin
   end if;
   if old.effective_from <= clock_timestamp() then
     raise exception 'comisiones: solo se anula un cambio que todavía no rige' using errcode = '23514', hint = 'comision_ya_rige';
+  end if;
+  if old.effective_from <= clock_timestamp() + interval '1 minute' then
+    raise exception 'comisiones: ese cambio empieza en menos de un minuto' using errcode = '23514', hint = 'comision_por_regir';
+  end if;
+  -- La fecha solo se mueve al anular: de la suya a nunca, con la suya guardada.
+  if new.voided_by is null or new.effective_from is distinct from 'infinity'::timestamptz or new.voided_from is distinct from old.effective_from then
+    raise exception 'comisiones: una regla no se edita; se programa otra' using errcode = '23514';
   end if;
   new.voided_at := clock_timestamp();
   return new;
