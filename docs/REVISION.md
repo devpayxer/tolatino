@@ -22,6 +22,18 @@ Plan: `docs/diseno/plan/hogar-2.md`, piezas 1 y 2. **Comparado:** Thumbtack (eli
 Plan: `docs/diseno/plan/hogar-2.md`, pieza 4. **Comparado:** Housecall Pro (opciones con precio que el cliente elige; por unidad cuando el servicio va por unidad) y Thumbtack (el cliente ve el total con lo que elige).
 **Qué mirar:** (1) panel de un plomero › Servicios › un servicio a precio cerrado: «Opciones», con «Igual», «Suma» y «Resta»; (2) uno por medida: el precio de la opción dice «por pie²» y abajo sale un total de ejemplo; (3) uno sugerido, sin precio: dice «Pon tu precio» y que todavía no sale, y ofrece sus opciones sugeridas sin precio; (4) la página del negocio: la hoja del servicio con cada opción y su precio, y el total.
 **Elegido mientras tanto (se puede cambiar):** en Hogar y Auto una opción va de −$2,000 a +$10,000 (en Belleza sigue de −$200 a +$500), porque cambiar un calentador por otro tipo pasa de $500; el precio de la lista dice «Desde» cuando las opciones lo cambian; la emergencia y el plan no llevan opciones; al darse de alta, las secciones salen de los sugeridos («Reparaciones», «Instalaciones»).
+## 24 dic · Paquete 6, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)
+- **Servicios · Seguridad · S-95.**
+- **Servicios · FG.** En producción, un motor que todavía no devuelve solo no crea cobros ni retenciones. Una consulta del banco ya no se guarda como disputa perdida. Con un reclamo abierto no se acepta ni se mueve nada de esa cita hasta que se resuelva. Un precio por encima del tope se rechaza con su mensaje, no se recorta.
+- **Productos · Seguridad · S-48 (Mercados).** Se cobra solo lo que la persona vio; corregir un pedido mandado pide un nuevo OK. Si se cancela antes de retener de más, ya no se retiene nada. Soltar lo de más se reintenta y avisa al equipo al tercer fallo.
+- **Productos · Seguridad · S-86 (rentas).** Los días tarde se piden, con al menos 24 h para contestar y tope; el depósito se cobra una sola vez, con todo resuelto.
+- **Comida 2.** El cupo por persona de un negocio Free rige también en Comida.
+- **Arreglos · Seguridad · S-47 y S-84.** Un video está en su dirección pública mientras se ve en la página. El equipo lo ve, lo oculta y lo restaura con motivo y registro. Sin Pro deja de verse y vuelve solo con Pro; el dueño lo lee antes de cambiar de plan. Un video retenido se conserva igual que una foto; al levantarlo vuelve a revisión, nunca directo a la página.
+- **Arreglos · COM-22.** Quien escribe una reseña recibe un aviso cuando el negocio le responde, uno por respuesta, con su interruptor en Mi cuenta › Avisos. En Doctores y en lo delicado, neutro.
+- **Arreglos · AUT-60.** Los avisos de reseña nueva, equipo, quedan pocos y alcohol abren su pantalla del panel; antes daban «No encontramos esta página». Los ya mandados también abren bien.
+- **Arreglos · AUT-73.** La ayuda de Reseñas del panel dice que la respuesta se edita hasta 3 veces en 7 días.
+- **Alta · Seguridad · S-94.** Además: Salud e Integraciones muestran la última prueba de una llave aunque haya dos en el mismo segundo (guardián ultimaPorColumna).
+- **Alta · IX.** El alta avisa si la dirección no se ubica (publicar no se detiene); un camión sin dirección nace con el delivery propio apagado.
 
 ## 24 dic · Paquete 5b, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)
 - **Pendientes · Seguridad · S-36.** Una sola lista de subcategorías delicadas; crédito, ITIN, empeño y estética quedan sin decidir (hoy no son delicadas). Con la licencia vencida, lo reservado no se cancela y no se vende lo nuevo. Además, «Cerrar sesión» sin señal ya no deja la pantalla a medias.
