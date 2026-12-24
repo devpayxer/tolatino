@@ -21269,7 +21269,7 @@ const guardianes = {
         "ciudadBarrio", "ciudadRetirarBarrio"], "las ciudades y su apertura"],
       [A + "acciones-config.ts", ["configCambiar", "configModelo"], "Configuración"],
       [A + "acciones-notif.ts", ["plantillaEditar", "plantillaProbar", "plantillaPush"], "plantillas de avisos"],
-      [A + "acciones-sistema.ts", ["flagGuardar", "mantenimientoProgramar", "mantenimientoCancelar", "verFotosSalud", "incidenteCerrar"], "Sistema: interruptores, mantenimiento y salud"],
+      [A + "acciones-sistema.ts", ["flagGuardar", "mantenimientoProgramar", "mantenimientoCancelar", "verFotosSalud", "verNotaNegocio", "incidenteCerrar"], "Sistema: interruptores, mantenimiento y salud"],
       [ADR, ["driveConciliarOtraVez", "driveReporteSubir", "driveCargaAnular"], "conciliar otra vez un día de una ciudad, cargar el reporte de DoorDash o anular un CSV con dos firmas (motivo, ciudades del rol y auditoría): comparan, no deciden sobre el dinero de un negocio; la nota de una diferencia pasa por notaDriveDif"],
       [A + "acciones-alcohol.ts", ["reglaProponer", "zonaProponer", "zonaRetirarProponer"], "proponer una regla o una zona sin alcohol de todo el estado o de una ciudad (paso 1: no es de un negocio ni de una persona; confirmarla, alcCatalogoConfirmar, exige otra persona con esSuPersona y la base)"],
       [ADR, ["driveLimitesGuardar", "driveCocinasCasa"], "los límites de DoorDash de una ciudad y su interruptor de cocinas de casa: de toda la ciudad, no de un negocio ni de una persona (con motivo, ciudad del rol y auditoría)"],

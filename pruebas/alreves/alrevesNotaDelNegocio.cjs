@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'notaDelNegocio', N = 'apps/web/lib/nota-negocio.ts', P = 'apps/web/app/panel/[id]/[[...r]]/page.tsx';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [N, 'as hay, x.delicada from (${q.sql}) x`', 'as hay, x.delicada, x.nota from (${q.sql}) x`', 'no trae su texto'],
+  [N, 'const HAY = { op: `select x.nota is not null as hay,', 'const HAY = { op: `select x.nota is not null as hay, x.nota,', 'no trae su texto'],
   [N, 'if (!x || !x.hay || x.delicada) return no;', 'if (!x || !x.hay) return no;', 'no abre lo delicado'],
   [N, 'if (m.length < 10) return', 'if (m.length < 0) return', 'pide motivo, rol y ciudad'],
   [N, '!colasVisibles(s).includes("sop") || ', '', 'pide motivo, rol y ciudad'],
