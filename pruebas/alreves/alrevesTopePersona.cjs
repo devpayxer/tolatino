@@ -19,7 +19,7 @@ const casos = [
   [L + 'mayoreo.ts', 'await topePersona(c, userId, b, "market_order"', 'await Promise.resolve(null', 'la lista declara 0'],
   [L + 'cambio-cita.ts', 'export const cambioTarde', "export const otra = (c) => c.query(`insert into operations (number) values (1)`);\nexport const cambioTarde", 'la lista declara 0'],
   [L + 'mercado.ts', 'await topePersona(c, userId, { id: b.id, name: b.name }, "market_order"', 'await Promise.resolve(null', 'la lista declara 0'],
-  [L + 'pedir.ts', 'insert into operations (', "${await topePersona(c, userId, negocio, 'order')} insert into operations (", 'ya pasa por el tope'],
+  [L + 'fiestas-reservas.ts', 'insert into operations (', "${await topePersona(c, userId, negocio, 'order')} insert into operations (", 'ya pasa por el tope'],
   [L + 'citas-tope.ts', 'topePersona(c, userId, negocio, "appointment", { conDeposito })', 'topePersona(c, userId, negocio, "appointment")', 'usa la función común'],
   [M, "  perform pg_advisory_xact_lock(hashtext('persona:' || p_user::text));\n", '', 'toma el candado de la persona antes de contar'],
   [M, "(y.espera or y.status = 'confirmed') and y.futura", 'y.espera and y.futura', 'lo confirmado que todavía no pasa'],
