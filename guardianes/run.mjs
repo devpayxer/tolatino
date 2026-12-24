@@ -31143,6 +31143,7 @@ const guardianes = {
     };
     // [archivo (o «fn:<función de la base>»), fragmento único del texto, por qué vale para fijo e independiente]
     const SITIOS = [
+      ["apps/web/lib/datos/fusion-dinero.ts", "select 1 from delivery_drivers v join delivery_legs t on t.driver_id = v.id where v.user_id = u.id", "la entrega en curso de ESA persona frena la fusión de su cuenta, sea fijo o independiente; no se lee ningún negocio"],
       ["apps/web/app/api/repartidor/foto/route.ts", "select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id", "la foto de la prueba la sube quien lleva ESE pedido (d.id = o.driver_id), sea fijo o independiente; el negocio sale del pedido, no del repartidor"],
       ["apps/web/lib/pedido-cancelar.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id)", "BX · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se canceló: vale igual para un fijo o un independiente"],
       ["apps/web/lib/encargo-no-entregado.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv", "A-1 · el repartidor que ESTE pedido tiene asignado (o.driver_id) recibe el aviso de que se cerró, fijo o independiente"],

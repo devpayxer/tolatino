@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
 import { cfgSql } from "./config";
 import { CONTROL_OK } from "./visible-publico";
@@ -217,6 +218,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    { const cb = await llaveCambiada(c, userId, p.clave, "mercado", `may:${p.negocio}`); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);
     if (!vende(r) || !tomaPedidos(b)) return alto("Este negocio no toma pedidos al por mayor en To’Latino ahora.", "This business is not taking wholesale orders on To’Latino now.");
     const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta }); // la persona, después del negocio y antes de los productos; con tarjeta va retenido el total
@@ -307,6 +309,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: est, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     for (const x of I) if (x.stk === "qty") await c.query(`update items set stock_left = greatest(0, stock_left - $2::int), updated_at = now() where id = $1::bigint`, [x.id, cajas.get(x.id) ?? 0]);
     await ev(c, op.id, "sent", "user", userId, conTarjeta ? { es: `Se retuvieron ${usd(est)}; se cobran cuando el mayorista acepte`, en: `${usd(est)} held; charged when the wholesaler accepts` } : { es: "Paga en el local al recoger", en: "Pays at the store at pickup" });
+    await cerrarLlave(c, userId, p.clave, "mercado", `may:${p.negocio}`, { numero: num }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     await avisarEncargoNuevo(num).catch(() => undefined);

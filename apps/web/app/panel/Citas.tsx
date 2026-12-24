@@ -215,23 +215,23 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
         { l: E2("No, seguir", "No, continue"), v: "secondary", icon: null, onClick: () => abrir() }] });
   }
   if (espera || p.renueva || (contratado && ab === "cambio")) {
-    const num = (v: string) => v.replace(/\D/g, "").slice(0, 6), fee = Number(z.fee || 0) * 100, gov = Number(z.gov || 0) * 100, cambia = contratado, T = totalPro(p.det, fee, gov), van = cambia && t ? t.extras.filter((_, i) => t.extrasOk.includes(i)).reduce((s, e) => s + e.cents, 0) : 0;
+    const fee = numeroDe(z.fee, LIM_TOTAL.fee, 0), gov = numeroDe(z.gov, LIM_TOTAL.gov, 0), cambia = contratado, T = totalPro(p.det, fee, gov), van = cambia && t ? t.extras.filter((_, i) => t.extrasOk.includes(i)).reduce((s, e) => s + e.cents, 0) : 0;
     const partes = [`${E2("honorario", "fee")} ${usd(fee)}`, ...(T.credit ? [`− ${E2("crédito", "credit")} ${usd(T.credit)}`] : []), ...(gov ? [`+ ${E2("gobierno", "government")} ${usd(gov)}`] : []), ...(van ? [`+ ${E2("extras que ya aceptó", "extras already accepted")} ${usd(van)}`] : [])].join(" ");
     if (p.renueva) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`${n} no contestó a tiempo. Puedes mandarle otro total sin repetir la consulta.`, `${n} did not answer in time. You can send another total without repeating the consultation.`) });
     out.push({ type: "group", k: cambia ? E2("EL TOTAL NUEVO, POR ESCRITO", "THE NEW TOTAL, IN WRITING") : p.paso === "quote" || p.renueva ? E2("MANDAR UNA VERSIÓN NUEVA", "SEND A NEW VERSION") : E2("EL TOTAL, POR ESCRITO", "THE TOTAL, IN WRITING") });
     if (cambia) out.push({ type: "chips", k: E2("¿POR QUÉ CAMBIA?", "WHY DOES IT CHANGE?"), items: (Object.keys(MOT_CAMBIO) as MotCambio[]).map((k) => ({ l: nm(MOT_CAMBIO[k]), v: z.mot === k ? "selected" : "filter", onClick: () => F.set({ mot: k }) })) });
-    out.push({ type: "field", k: E2("TU HONORARIO", "YOUR FEE"), val: z.fee, pre: "$", im: "numeric", ph: "350", onChange: (v) => F.set({ fee: num(v) }) },
-      { type: "field", k: E2("TARIFA DEL GOBIERNO · APARTE · OPCIONAL", "GOVERNMENT FEE · SEPARATE · OPTIONAL"), val: z.gov, pre: "$", im: "numeric", ph: "0", onChange: (v) => F.set({ gov: num(v) }), help: E2("La paga el cliente a la agencia. To’Latino nunca la cobra.", "The client pays it to the agency. To’Latino never charges it.") },
+    out.push(cajaDinero(E2, { k: E2("TU HONORARIO", "YOUR FEE"), val: z.fee, enteros: true, cero: false, max: 100_000, ph: "350", onChange: (v) => F.set({ fee: v }) }),
+      cajaDinero(E2, { k: E2("TARIFA DEL GOBIERNO · APARTE · OPCIONAL", "GOVERNMENT FEE · SEPARATE · OPTIONAL"), val: z.gov, enteros: true, cero: true, max: 50_000, ph: "0", onChange: (v) => F.set({ gov: v }), help: E2("La paga el cliente a la agencia. To’Latino nunca la cobra.", "The client pays it to the agency. To’Latino never charges it.") }),
       { type: "field", k: E2("HORAS ESTIMADAS · OPCIONAL", "ESTIMATED HOURS · OPTIONAL"), val: z.hrs, ph: "8–15", max: 9, onChange: (v) => F.set({ hrs: v.replace(/[^0-9–-]/g, "") }), help: E2("Si pasa, le pides su OK antes.", "If it goes over, ask for their OK first.") },
       { type: "field", k: E2("EXTRA OPCIONAL · OPCIONAL", "OPTIONAL EXTRA · OPTIONAL"), val: z.xn, ph: E2("Ej. Traducción certificada", "e.g. Certified translation"), max: 60, onChange: (v) => F.set({ xn: v }) },
-      ...(z.xn.trim() ? [{ type: "field", k: E2("PRECIO DEL EXTRA", "EXTRA PRICE"), val: z.xp, pre: "$", im: "numeric", ph: "60", onChange: (v: string) => F.set({ xp: num(v) }), help: E2("El cliente lo acepta aparte; puede traerlo él.", "The client accepts it separately; they can bring it themselves.") } as Bloque] : []),
+      ...(z.xn.trim() ? [cajaDinero(E2, { k: E2("PRECIO DEL EXTRA", "EXTRA PRICE"), val: z.xp, enteros: true, cero: false, max: 10_000, ph: "60", onChange: (v) => F.set({ xp: v }), help: E2("El cliente lo acepta aparte; puede traerlo él.", "The client accepts it separately; they can bring it themselves.") })] : []),
       { type: "note", tone: "ink", icon: "law", t: `${cambia ? E2("Total nuevo", "New total") : E2("Total por escrito", "Written total")}: ${usd(T.total + van)} (${partes}). ${E2("Vale", "Valid")} ${diasTxt(p.totalDias, es)}. ${cambia ? E2(`Hasta que ${n} lo acepte, vale el de antes.`, `Until ${n} accepts it, the earlier one stands.`) : E2("Nadie garantiza un resultado: es lo que cobras por el trabajo.", "No one guarantees a result: it is what you charge for the work.")}` });
     if (espera) out.push(...(ab === "sintotal" ? [{ type: "note", tone: "warn", icon: "warning", t: E2(`Se cierra la consulta de ${n} sin contratar${p.paso === "quote" ? " y el total que mandaste deja de valer" : ""}. ${n} lo sabe.`, `${n}’s consultation closes without hiring${p.paso === "quote" ? " and the total you sent is no longer valid" : ""}. ${n} is told.`) } as Bloque,
       { type: "acts", items: [{ l: E2("Sí, cerrar sin total", "Yes, close with no total"), v: "danger", icon: "close", off: c.pending, onClick: () => paso("sintotal", E2(`Cerrada. ${n} ya lo sabe.`, `Closed. ${n} knows.`)) }, { l: E2("No, seguir", "No, continue"), v: "secondary", icon: null, onClick: () => abrir() }] } as Bloque]
       : [{ type: "acts", items: [{ l: E2("Cerrar sin total", "Close with no total"), v: "secondary", icon: null, off: c.pending, onClick: () => abrir("sintotal") }] } as Bloque]));
     out.push(...escribirle(c, x, p, n), ...ayudaCita(c, x.numero, n));
-    return { blocks: out, ed: { F, l: cambia ? E2("Mandar el total nuevo", "Send the new total") : E2("Mandar el total por escrito", "Send the written total"), valid: fee > 0 && (!cambia || !!z.mot) && (!z.xn.trim() || Number(z.xp) > 0), always: true,
-      apply: (q: ProF) => totalMandar(id, x.numero, { fee: Number(q.fee || 0) * 100, gov: Number(q.gov || 0) * 100, hours: q.hrs || null, extras: q.xn.trim() ? [{ es: q.xn.trim(), cents: Number(q.xp || 0) * 100 }] : [], motivo: cambia ? q.mot : null }),
+    return { blocks: out, ed: { F, l: cambia ? E2("Mandar el total nuevo", "Send the new total") : E2("Mandar el total por escrito", "Send the written total"), valid: fee > 0 && !malEscrito(E2, z.gov, LIM_TOTAL.gov) && (!cambia || !!z.mot) && (!z.xn.trim() || numeroDe(z.xp, LIM_TOTAL.xp, 0) > 0), always: true,
+      apply: (q: ProF) => totalMandar(id, x.numero, { fee: numeroDe(q.fee, LIM_TOTAL.fee, 0), gov: numeroDe(q.gov, LIM_TOTAL.gov, 0), hours: q.hrs || null, extras: q.xn.trim() ? [{ es: q.xn.trim(), cents: numeroDe(q.xp, LIM_TOTAL.xp, 0) }] : [], motivo: cambia ? q.mot : null }),
       toast: cambia ? E2(`${n} ya ve el total nuevo. Falta su OK.`, `${n} now sees the new total. Their OK is pending.`) : E2(`${n} ya tiene el total por escrito.`, `${n} now has the written total.`) } };
   }
   if (x.st === "done" && p.cierre && ["sinterminar", "sintotal", "nohire"].includes(p.paso ?? "")) {
@@ -242,6 +242,8 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
   out.push(...escribirle(c, x, p, n), ...salidasCita(c, x), ...ayudaCita(c, x.numero, n));
   return { blocks: out, ed: null };
 }
+/* El total por escrito va en dólares enteros, con los topes de lib/total-escrito.ts. */
+const LIM_TOTAL = { fee: (t: unknown) => leerDolares(t, { cero: false, max: 100_000 }), gov: (t: unknown) => leerDolares(t, { max: 50_000 }), xp: (t: unknown) => leerDolares(t, { cero: false, max: 10_000 }) };
 type ProF = { fee: string; gov: string; hrs: string; xn: string; xp: string; mot: string };
 const aDolares = (cents: number) => (cents ? String(Math.round(cents / 100)) : "");
 const sumaDias = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);

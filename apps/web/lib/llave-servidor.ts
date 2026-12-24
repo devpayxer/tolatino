@@ -18,7 +18,7 @@ const VER_DIAS = 7, TOPE_DIA = 500;
 /* La clase → a dónde lleva «Ver lo que pediste» (null: se ve en la misma pantalla). */
 const VER = {
   comida: "/pedido/", mercado: "/mercado/", apartado: "/apartado/", pieza: "/apartado/", renta: "/renta/", plan: "/plan/", mandao: "/mandao?n=", viaje: "/viaje/", fiesta: "/fiesta/", cita: "/cita/", noche: "/noche/",
-  evento_privado: "/privado/", inscripcion: "/insc/", renta_dia: null, viaje_precio: null, evento_privado_ok: null,
+  evento_privado: "/privado/", puesto: "/puesto/apartado/", inscripcion: "/insc/", renta_dia: null, viaje_precio: null, evento_privado_ok: null,
   devolucion_tx: null, devolucion_pedido: null, devolucion_caso: null, devolucion_tramo: null, cancelar_envio: null, ajuste_rep: null, reclamo_rep: null, patrocinio: null, patrocinio_evento: null,
 } as const;
 export type ClaseLlave = keyof typeof VER;
@@ -35,6 +35,7 @@ async function enPie(c: Q, persona: string, x: { id: string; ref: string | null 
   const [tabla, id] = (x.ref ?? "").split(":");
   if (tabla === "refunds") return !!(await c.query(`select 1 from refunds where id = $1::bigint and status <> 'failed'`, [id])).rowCount;
   if (tabla === "leg_charge_refunds") return !!(await c.query(`select 1 from leg_charge_refunds where id = $1::bigint and status not in ('failed', 'rejected')`, [id])).rowCount;
+  if (tabla === "puesto_apartados") return !!(await c.query(`select 1 from puesto_apartados where id = $1::bigint and estado not in ('cancelado', 'vencido')`, [id])).rowCount;
   const o = (await c.query<{ st: string }>(`select status as st from operations where user_id = $1::uuid and client_key = $2::uuid`, [persona, x.id])).rows[0];
   return !o || !["cancelled", "declined", "expired"].includes(o.st);
 }

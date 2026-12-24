@@ -829,7 +829,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     const f = await fiestaDia.decidirCaso(c, q.op, cents, s.id);
     if ("mal" in f) return E2(f.mal.es, f.mal.en);
     if ("cancelada" in f) {
-      await auditar(c, { actor: s.id, action: f.devuelve ? "transacciones.devolver" : "fiestas.cerrar", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, fiesta: f.cancelada.num, deposito: `${usd(f.queda)} ${f.devuelve ? "vuelve al cliente" : "se queda con el negocio"}`, desde: "Colas › Ayuda" }, reason: m });
+      await auditar(c, { actor: s.id, action: f.devuelve ? "transacciones.devolver" : "fiestas.cerrar", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, fiesta: f.cancelada.num, deposito: `${usd(f.queda)} ${f.devuelve ? "vuelve al cliente" : "se queda con el negocio"}`, desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
       return { rf: null, estado: null, fiesta: f };
     }
     if (!(cents > 0)) return { rf: null, estado: null };

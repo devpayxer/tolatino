@@ -29,7 +29,7 @@ const PIEZA = new Set([
   // El monto lo escribe la persona (la propina de después) o es una constante del código (Pro).
   "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",
 ]);
-const SIN_PASAR = 13;
+const SIN_PASAR = 12;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
   "evento-privado.ts:cancelarEvp",

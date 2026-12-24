@@ -17,7 +17,9 @@ const BASE = [["tickets_antes", "holder_user_id"], ["ticket_transfers_antes", "f
 /* Lo que se queda en la cuenta fusionada, por su porqué (tabla.columna del mapa, rol persona o teléfono, con fusion «no»). Nada se borra: el equipo lo sigue viendo en su ficha. */
 const SE_QUEDA = {
   tarjeta: { t: { es: "La tarjeta guardada y sus verificaciones son de la cuenta que las guardó: la persona guarda su tarjeta otra vez.", en: "The saved card and its checks belong to the account that saved them: the person saves their card again." },
-    cols: ["payment_methods.user_id", "payment_actions.user_id"] },
+    cols: ["payment_methods.user_id", "payment_actions.user_id", "card_attempts.user_id"] },
+  puesto: { t: { es: "Un puesto del mercado se suelta al fusionar (la base lo hace): el mercado invita otra vez a la cuenta que queda. Los datos para comprar al por mayor se escriben de nuevo.", en: "A market stall is released on merging (the database does it): the market invites the remaining account again. Wholesale buyer details are written again." },
+    cols: ["mercado_puestos.vendedor_id", "puesto_invitaciones.telefono", "compradores.user_id"] },
   monedas: { t: { es: "Las monedas y los puntos se ganan en una cuenta y su libro no se reescribe.", en: "Coins and points are earned in one account and their ledger is not rewritten." },
     cols: ["coin_entries.user_id", "points_entries.user_id", "user_badges.user_id", "monthly_boards.user_id", "referral_codes.user_id", "referrals.promoter_user_id", "referrals.referred_user_id",
       "promo_codes.promoter_user_id", "business_referrals.promoter_user_id"] },
@@ -38,13 +40,13 @@ const SE_QUEDA = {
     cols: ["dm_threads.a_user_id", "dm_threads.b_user_id", "dm_threads.last_from", "dm_messages.sender_user_id", "chat_threads.user_id", "chat_messages.sender_user_id", "support_cases.user_id", "support_messages.user_id", "support_email_in.user_id",
       "admin_messages.user_id", "compa_conversations.user_id", "compa_messages.user_id", "compa_actions.user_id", "compa_usage.user_id", "compa_inbound.user_id", "compa_outbound.user_id", "compa_links.user_id"] },
   seguridad: { t: { es: "La seguridad y las reglas quedan con la cuenta donde pasó; los bloqueos vivos se copian a la que queda.", en: "Safety and rules stay with the account where it happened; active blocks are copied to the one that stays." },
-    cols: ["user_blocks.user_id", "user_blocks.target_user_id", "content_reports.reporter_user_id", "photo_reports.reporter_user_id", "appeals.user_id", "mod_flags.user_id", "photo_reviews.uploader_id", "blocked_devices.user_id",
+    cols: ["user_blocks.user_id", "user_blocks.target_user_id", "content_reports.reporter_user_id", "safety_reports.user_id", "photo_reports.reporter_user_id", "appeals.user_id", "mod_flags.user_id", "photo_reviews.uploader_id", "blocked_devices.user_id",
       "door_searches.user_id", "alcohol_casos.user_id", "retencion_legal.quien_subio", "com_hosts.user_id", "staff_mfa.user_id", "staff_mfa_log.user_id"] },
   ley: { t: { es: "La ley pide guardarlo como se firmó o se declaró, en la cuenta que lo hizo.", en: "The law requires keeping it as it was signed or declared, in the account that did it." },
     cols: ["legal_acceptances.user_id", "compa_canal_consent.user_id", "age_attestations.user_id", "alcohol_id_checks.customer_user_id", "alcohol_id_checks.by_user_id", "alcohol_license_events.actor_id", "business_alcohol_rules.created_by",
       "data_exports.user_id", "data_exports.requested_by", "purge_runs.user_id", "account_merges.from_user_id", "account_merges.to_user_id"] },
   negocio: { t: { es: "Es de un negocio: quien es dueña o de su equipo no se fusiona hasta transferirlo.", en: "It belongs to a business: an owner or team member is not merged until it is transferred." },
-    cols: ["claims.user_id", "claims.had_owner_id", "business_members.user_id", "businesses.owner_user_id", "subscriptions.payer_user_id", "subscription_charges.payer_user_id", "offsession_charges.payer_user_id", "business_videos.uploaded_by",
+    cols: ["claims.user_id", "claims.had_owner_id", "business_declarations.declared_by", "business_members.user_id", "businesses.owner_user_id", "subscriptions.payer_user_id", "subscription_charges.payer_user_id", "offsession_charges.payer_user_id", "business_videos.uploaded_by",
       "sponsorships.payer_user_id", "sponsorships.ended_by", "sponsorship_payments.payer_user_id", "sponsorship_entries.user_id", "event_sponsorships.payer_user_id", "event_sponsorships.ended_by", "business_notif_prefs.updated_by", "special_hours.created_by", "work_warranties.updated_by",
       "driver_terms.proposed_by", "business_drive_rules.created_by", "drive_deliveries.created_by", "drive_deliveries.cap_override_by", "order_business_cancellations.actor_id", "delivery_offers.created_by",
       "menu_readings.created_by", "menu_readings.closed_by", "menu_reading_photos.uploaded_by",
@@ -53,7 +55,7 @@ const SE_QUEDA = {
     cols: ["delivery_drivers.user_id", "driver_profiles.user_id", "delivery_quotes.driver_user", "delivery_offer_targets.user_id", "driver_stripe_accounts.user_id", "leg_charges.driver_user", "driver_payouts.user_id", "driver_payouts.requested_by",
       "driver_ledger.user_id", "driver_balances.user_id", "driver_adjust_requests.user_id", "driver_documents.user_id", "driver_background_consents.user_id", "driver_background_checks.user_id", "driver_alcohol_certs.user_id",
       "driver_alcohol_certs.created_by", "driver_alcohol_certs.ended_by", "delivery_positions.rider_user_id", "delivery_tracks.rider_user_id", "delivery_incidents.driver_user", "driver_sanctions.user_id", "delivery_location_signals.rider_user_id"] },
-  equipo: { t: { es: "Es del equipo de To'Latino: una cuenta del equipo no se fusiona.", en: "It belongs to the To'Latino team: a team account is not merged." }, cols: ["staff_members.user_id", "review_accounts.user_id", "beta_testers.user_id"] },
+  equipo: { t: { es: "Es del equipo de To'Latino: una cuenta del equipo no se fusiona.", en: "It belongs to the To'Latino team: a team account is not merged." }, cols: ["staff_members.user_id", "staff_duty.user_id", "review_accounts.user_id", "beta_testers.user_id"] },
 };
 /* Lo vivo de una cuenta: [qué es, qué hace la fusión, sus columnas]. «frena» lleva además lo que fusionar mira antes de mover. */
 const CLASES = [
