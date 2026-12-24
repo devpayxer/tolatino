@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { saludPublico } from "@/lib/salud-publico";
+import { citaVista } from "@/lib/citas";
+import { CambiarHora } from "../visita/CambiarHora";
 import { Consulta } from "./Consulta";
 import { valor } from "@/lib/config";
 import { edadMinima } from "@/lib/catalogo-sub";
@@ -12,8 +14,15 @@ export const metadata: Metadata = { title: "Booking · To'Latino" };
 
 /* APP-NEG-SALUD-BOOKING (neg-salud-flow.js): llega desde la hoja del servicio (?s=servicio&c=profesional&seg=seguro).
    Ver las horas no pide cuenta; enviar sí. Lo que no se pide en línea (sin cita, consultorio sin citas) vuelve a la ficha. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; c?: string; seg?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; c?: string; seg?: string; cambiar?: string }> }) {
   const [{ id }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
+  // DO-3 (S8) · «Cambiar la hora» desde Tu cita: solo el día y la hora de ESA cita. Va antes de leer la ficha, como en Auto y Hogar.
+  if (sp.cambiar) {
+    if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/consulta?cambiar=${sp.cambiar}`)}`);
+    const cv = await citaVista(u.id, sp.cambiar);
+    if (!cv?.salud || cv.salud.seg || cv.negocio.id !== id || (cv.st !== "pend" && cv.st !== "ok") || cv.paso || cv.chg || cv.alt) redirect(`/cita/${encodeURIComponent(sp.cambiar)}`);
+    return <CambiarHora c={cv} es={lang === "es"} />;
+  }
   const sa = await saludPublico(id, u?.id ?? null);
   if (!sa) notFound();
   const s = sa.servicios.find((x) => x.id === sp.s);

@@ -32,7 +32,11 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | El servicio es para mayores de 18 | Te pide confirmar la edad. No se puede pedir para un hijo o hija. La app no guarda la edad; al llegar pueden pedir identificación. |
 | La hora se ocupó mientras elegías | Te pide otra hora. |
 | El consultorio solo atiende a sus pacientes | Solo puedes pedir si ya tuviste una cita ahí. |
-| Cambiar la hora | Cancela gratis y pide otra: el consultorio revisa tu seguro de nuevo. |
+| Cambiar la hora | En tu cita toca **Cambiar hora**. Eliges otro día u hora con la misma persona; tu seguro, el precio y lo que escribiste siguen igual y no se cobra nada. Si todavía no te han confirmado, o el consultorio confirma al instante y no es tarde para cambiar, cambia en el momento. Si no, el consultorio responde y mientras tanto tu hora de antes sigue siendo tuya. |
+| El consultorio no puede con la hora nueva, o no contesta | Tu cita sigue a su hora de antes y te avisamos. |
+| Ya pediste un cambio, o te propusieron otra hora | Primero se contesta esa: solo hay un cambio abierto por cita. |
+| Quien te atendería ya no recibe citas en línea | La app te lo dice y te deja llamar o escribir al consultorio. |
+| Quieres cambiar el servicio, la persona o el seguro | Eso es otra cita: cancela y pide la nueva. |
 | El consultorio no acepta tu seguro | Tu hora sigue guardada **2 horas**. Eliges: **Seguir sin seguro · $85** (queda confirmada), **Cambiar de seguro** o **Buscar otro lugar** (cancelan gratis). Si no eliges, la hora se libera sola. |
 | Confirmada | La app te dice qué llevar: tu tarjeta del seguro si vas con seguro, y una identificación si el consultorio la pide. El recordatorio no lo dice (se lee en la pantalla bloqueada). Por video: escríbele al consultorio en Mensajes para acordar el enlace; la app todavía no lo manda sola. |
 
@@ -40,6 +44,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - Ves el seguro (con los últimos 4), para quién es, lo que paga en la consulta, el motivo, si pidió intérprete y la **nota
   privada** (se borra 30 días después de la cita).
 - **Confirmar · Otra hora · No puedo** y, si no aceptan ese seguro, **No aceptamos su seguro**: el paciente decide en 2 horas.
+- Si el paciente pide mover su cita, sale en **Hoy** con **PIDE CAMBIO**: **Aceptar el cambio** o **No se puede**. Si no contestas a tiempo, la cita sigue a su hora.
 - El día de la cita: **Llegó · en atención**, **Terminada** o **No llegó**.
 
 ## English
@@ -75,7 +80,11 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | The service is for people 18 or older | It asks you to confirm the age. It cannot be booked for a child. The app does not keep the age; they may ask for ID on arrival. |
 | The time was taken while you were choosing | It asks you for another time. |
 | The clinic only sees its own patients | You can only request if you already had an appointment there. |
-| Changing the time | Cancel for free and request another: the clinic checks your insurance again. |
+| Changing the time | In your appointment tap **Change time**. You pick another day or time with the same person; your insurance, the price and what you wrote stay the same and nothing is charged. If it is not confirmed yet, or the clinic confirms instantly and it is not too late to change, it moves right away. Otherwise the clinic replies and meanwhile your previous time is still yours. |
+| The clinic cannot do the new time, or does not reply | Your appointment keeps its previous time and we let you know. |
+| You already asked for a change, or were offered another time | That one is answered first: only one change can be open per appointment. |
+| The person who would see you no longer takes online bookings | The app tells you and lets you call or message the clinic. |
+| You want to change the service, the person or the insurance | That is another appointment: cancel and request the new one. |
 | The clinic does not accept your insurance | Your time stays held for **2 hours**. You choose: **Continue without insurance · $85** (it is confirmed), **Change insurance** or **Find another place** (they cancel for free). If you do not choose, the time is released automatically. |
 | Confirmed | The app tells you what to bring: your insurance card if you use insurance, and an ID if the clinic asks for one. The reminder does not say it (it shows on the lock screen). By video: message the office to agree on the link; the app does not send it by itself yet. |
 
@@ -84,4 +93,5 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
   and the **private note** (deleted 30 days after the appointment).
 - **Confirm · Another time · I can't** and, if you do not accept that insurance, **We don't accept their insurance**: the patient decides within
   2 hours.
+- If the patient asks to move the appointment, it shows in **Today** as **CHANGE ASKED**: **Accept the change** or **Can't**. If you do not reply in time, the appointment keeps its time.
 - On the day of the appointment: **Arrived · being seen**, **Finished** or **Did not show**.

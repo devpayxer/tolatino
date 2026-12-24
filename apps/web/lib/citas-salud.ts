@@ -32,7 +32,7 @@ async function servicio(c: Q, negocio: string, id: string) {
             coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who, (select b.subcategory_ids from businesses b where b.id = i.business_id) as subs
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
-async function licenciados(c: Q, negocio: string) {
+export async function licenciados(c: Q, negocio: string) {
   return new Set((await c.query<{ id: string }>(`select distinct l.member_id::text as id from licenses l where l.business_id = $1 and l.member_id is not null and l.status = 'valid'`, [negocio])).rows.map((r) => r.id));
 }
 /* El motor común de Doctores y Profesionales (4l reusa este): agenda de quien tiene licencia verificada (si el negocio tiene
