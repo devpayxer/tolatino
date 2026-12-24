@@ -13,6 +13,8 @@ del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 5 nov 2026. Audi
   salen en Tu herramienta.
 - **Para el equipo:** cada licencia nueva o con número nuevo entra a la cola «Licencias» (72 h); se busca en el registro
   oficial y se marca **Verificada**, **Vencida** o **No aparece**. También desde el 360° › Lo que vende.
+- **En Doctores,** hay licencias de una persona (médico, dentista, enfermera…) y del negocio (farmacia, laboratorio, agencia de cuidado en casa, hospicio,
+  ambulancia). La del negocio no habilita a nadie del equipo a atender citas: para eso cada profesional lleva la suya.
 
 ## Qué pasa en cada caso
 | Estado | Lo que ve el vecino | En la tarjeta de la ficha, el chip y el filtro «Licencia verificada» | En el panel |
@@ -48,6 +50,8 @@ vencida sin mirarla: el sello sigue mientras una persona la revisa en el registr
   they do not show in Your tool.
 - **For the team:** each new license, or one with a new number, enters the «Licenses» queue (72 h); it is looked up in the official registry and marked
   **Verified**, **Expired** or **Not found**. Also from the 360° › What it sells.
+- **In Doctors,** some licenses belong to a person (doctor, dentist, nurse…) and others to the business (pharmacy, lab, home care agency, hospice, ambulance). The
+  business license does not qualify anyone on the team to see patients: each provider needs their own.
 
 ### What happens in each case
 | Status | What the neighbor sees | On the listing card, the chip and the «Verified license» filter | In the panel |

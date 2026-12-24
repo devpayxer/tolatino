@@ -1,6 +1,6 @@
 # Pedir una cita con un doctor · Booking a clinic visit
 
-_Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Booking de Doctores). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+_Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Booking de Doctores). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 1. **Tu seguro** (obligatorio): eliges uno de tu cuenta o «No tengo seguro». Te decimos si lo aceptan. Si no, eliges **pagar
@@ -10,6 +10,10 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
    (por video, 30 minutos).
 3. **Revisa y envía**: hoy no pagas nada. En la consulta pagas tu copago (pregúntalo: lo sabe tu seguro, no la app) o el precio sin
    seguro que puso el consultorio. Si el profesional no habla español, puedes **pedir intérprete**: el consultorio te dice si tiene.
+
+## Farmacias, laboratorios, equipo médico y veterinarios
+- En una **farmacia**, un **laboratorio** o una tienda de **equipo médico** te preguntamos tu seguro y para quién es, pero no para qué es la cita.
+- En el **veterinario** no hay seguro de salud ni «para quién es»: la cita es para tu mascota y ves el precio que puso la veterinaria. Se paga ahí.
 
 ## Tu privacidad
 - **El motivo** lo ve solo el consultorio de esa cita; nunca sale en reseñas.
@@ -48,6 +52,10 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 3. **Review and send**: today you pay nothing. At the visit you pay your copay (ask about it: your insurer knows it, the app does not) or the
    price without insurance set by the clinic. If the provider does not speak Spanish, you can **ask for an interpreter**: the clinic tells you
    if it has one.
+
+### Pharmacies, labs, medical equipment and vets
+- At a **pharmacy**, a **lab** or a **medical equipment** store we ask for your insurance and who it is for, but not what the visit is for.
+- At the **vet** there is no health insurance or «who is it for»: the visit is for your pet and you see the price the vet set. You pay there.
 
 ### Your privacy
 - **The reason** is seen only by the clinic of that appointment; it never appears in reviews.

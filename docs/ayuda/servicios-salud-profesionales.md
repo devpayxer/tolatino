@@ -1,12 +1,13 @@
 # Servicios de consultorios y de profesionales · Clinic and professional services
 
-_Pantallas: Panel › Lo que vendes › Servicios (el mismo editor de todos los servicios) para Doctores y Profesionales. Versión: 6 nov 2026. Audiencia:
+_Pantallas: Panel › Lo que vendes › Servicios (el mismo editor de todos los servicios) para Doctores y Profesionales. Versión: 24 dic 2026. Audiencia:
 negocio. Tema: panel._
 
 ## Qué hace
 Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
 - **Doctores:** Consulta (precio sin seguro; con seguro, lo que cubra) · Por video · Sin cita · **Gratis con tu seguro**
-  (con seguro $0; sin seguro, el precio de la consulta) · Precio fijo. Puedes marcar **«Según tus ingresos»** (sale «Desde $X ·
+  (marcas **con cuáles** de los seguros que aceptas no cuesta) · Precio fijo · **Desde** · **Se cotiza** (dices el total en la consulta, antes de
+  hacer nada) · **Paquete** de sesiones (la persona aparta la primera y el paquete se paga en tu local). Puedes marcar **«Según tus ingresos»** (sale «Desde $X ·
   según tus ingresos») y una línea **IMPORTANTE** (por ejemplo, «Dolor de pecho… llama al 911»).
 - **Profesionales:** Consulta (gratis o con precio; **«se descuenta si lo contrata»**) · **Honorario fijo** (+ la **tarifa
   del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; o «por mes») · **Por hora** (con las horas
@@ -20,7 +21,8 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
 |---|---|
 | Porcentaje de más de 50 o menos de 1 | No se guarda: «El porcentaje va de 1 a 50.» |
 | Un % con tarifa del gobierno | No se permite. |
-| Gratis con tu seguro | No pide precio; sin seguro se cobra la consulta. |
+| Gratis con tu seguro | Marca al menos un seguro de los que aceptas. Con ese, tu página dice «Sin costo · normalmente, con tu seguro»; con otro, «Pregunta tu copago». El precio sin seguro lo pones tú; si no, dice «Pregunta el precio». |
+| Dejas de aceptar un seguro que tenías marcado | Ese servicio deja de decir que no cuesta con él. |
 | Honorario fijo sin honorario | «Ponle el honorario.» |
 | Horas estimadas mal escritas | «Las horas estimadas van así: 8–15.» |
 
@@ -32,8 +34,9 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
 
 ### What it does
 Each service says **how you charge for it**, and the page shows it as is:
-- **Doctors:** Visit (price without insurance; with insurance, whatever it covers) · By video · Walk-in · **Free with your insurance** (with
-  insurance $0; without insurance, the visit price) · Fixed price. You can mark **"Sliding scale"** (it shows "From $X · sliding scale") and an
+- **Doctors:** Visit (price without insurance; with insurance, whatever it covers) · By video · Walk-in · **Free with your insurance** (you
+  check **which** of the insurances you take it costs nothing with) · Fixed price · **From** · **Quoted** (you give the total at the visit, before
+  doing anything) · **Package** of sessions (the person books the first one and the package is paid in person). You can mark **"Sliding scale"** (it shows "From $X · sliding scale") and an
   **IMPORTANT** line (for example, "Chest pain… call 911").
 - **Professionals:** Consultation (free or priced; **"credited if they hire you"**) · **Flat fee** (+ the **government fee** separately: the page
   states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **% only if you win** (1 to 50 %; if
@@ -46,7 +49,8 @@ Each service says **how you charge for it**, and the page shows it as is:
 |---|---|
 | A percentage over 50 or under 1 | It is not saved: "The percentage goes from 1 to 50." |
 | A % with a government fee | Not allowed. |
-| Free with your insurance | It does not ask for a price; without insurance the visit is charged. |
+| Free with your insurance | Check at least one of the insurances you take. With that one, your page says "No cost · usually, with your insurance"; with another, "Ask your copay". You set the uninsured price; if you don't, it says "Ask the price". |
+| You stop taking an insurance you had checked | That service no longer says it costs nothing with it. |
 | Flat fee with no fee | "Enter the fee." |
 | Estimated hours written wrong | "Estimated hours go like this: 8–15." |
 
