@@ -1357,7 +1357,7 @@ const NO_FALLO = (rid: "$4" | "$6") => `not exists (select 1 from request_target
 /* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es: vale por su propia especialidad (un cambio de goma no es un remolque). Sin especialidad, solo si es el único
    de grúa que vende ese negocio; con dos o más no se adivina con el más barato: no sale hasta que el negocio marque para qué es cada uno. $4 = las especialidades del tipo pedido. */
 const GRUA_SIN_MARCAR = `coalesce(item_subcategoria(i.id) = any($4::text[]), not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc' and g.svc_kind = 'grua'
-  and g.removed_at is null and g.sell and g.status = 'live' and ${CONTROL_OK("g")}))`;
+  and g.removed_at is null and g.sell and g.status = 'live' and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")}))`;
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
 /* `de`: la solicitud que vuelve a salir. Su casa (no la que hoy sea la de siempre) y sin quien ya la tomó y no fue (request_targets.fell_at). `techo`: sale sola, y solo a quien hoy no pide más. */
 async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, de: { rid: string; casa: string | null; techo?: number | null } | null = null): Promise<CandEm[]> {

@@ -57,7 +57,7 @@ const accion = async (p, id, args) => {
     './lugar-auto': { lugarCita: async () => null, lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, entradaLugar: () => null, direccionCita: async () => null, millasCasa: () => 'null::float8' },
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
-  const M = cargar('apps/web/lib/mis-solicitudes.ts', { './db': DB, './solicitudes': S });
+  const M = cargar('apps/web/lib/mis-solicitudes.ts', { './db': DB, './solicitudes': S, './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }) });
   const pon = (k, v) => q(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, v]);
   const quita = (k) => q(`delete from platform_config where key = $1`, [k]);
 

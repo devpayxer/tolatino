@@ -18584,6 +18584,7 @@
   {"id":"NEG-PANEL-APARTADOS.e2-408573779260","es":"Ese pago ya estaba anotado.","en":"That payment was already recorded.","max_len":60,"locked":false,"n":1,"donde":["app/panel/Apartados.tsx"]},
   {"id":"NEG-PANEL-APARTADOS.e2-423db7515ac4","es":"Listo: recogido.","en":"Done: picked up.","max_len":40,"locked":false,"n":2,"donde":["app/panel/Apartados.tsx"]},
   {"id":"NEG-PANEL-APARTADOS.e2-4253a6cc1d49","es":"No lo tenías: esos artículos quedaron en 0 en tu Tienda.","en":"Not in stock: those items are now at 0 in your Shop.","max_len":90,"locked":false,"n":1,"donde":["app/panel/Apartados.tsx"]},
+  {"id":"NEG-PANEL-APARTADOS.e2-42ab8646a383","es":"Dijiste que no la tenías: se soltó el apartado.","en":"You said you didn’t have it: the hold was released.","max_len":80,"locked":false,"n":1,"donde":["app/panel/Apartados.tsx"]},
   {"id":"NEG-PANEL-APARTADOS.e2-439791da224c","es":"LO QUE APARTÓ","en":"WHAT THEY HELD","max_len":40,"locked":false,"n":1,"donde":["app/panel/Apartados.tsx"]},
   {"id":"NEG-PANEL-APARTADOS.e2-45171898af4b","es":"ENTREGADO","en":"HANDED OVER","max_len":40,"locked":false,"n":2,"donde":["app/panel/Apartados.tsx"]},
   {"id":"NEG-PANEL-APARTADOS.e2-48e112aed867","es":"Retenido ","en":"Held ","max_len":40,"locked":false,"n":1,"donde":["app/panel/Apartados.tsx"]},

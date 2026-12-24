@@ -521,7 +521,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (P && rep) { despues = async () => { await P.avisarReposicion(numero, rep, "nadie"); }; return { ok: true }; } // sin depósito propio: reclama por la Ayuda del plan («Sí estaba en casa»)
       // S-104 · La misma espera que «No llegó»: puede contestar «Sí estuve» y hasta entonces el depósito no es de nadie.
       const hasta = await abrirEspera(c, o.id, o.detail);
-      despues = async () => { if (E && aus?.ok) await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, dineroEspera(hasta, queda, "ausente"))); else await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", { dinero: dineroEspera(hasta, queda, "casa") }); };
+      despues = async () => { if (E && aus?.ok) await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, dineroEspera(hasta, queda, "ausente"))); else { const v = { dinero: dineroEspera(hasta, queda, "casa") }; await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", v); } };
       return { ok: true };
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
@@ -551,7 +551,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `No-show · ${money(queda)} deposit under review while they can reply` } : undefined);
       if (!pro) { // S-104 · puede contestar «Sí fui»; hasta entonces el depósito no es de nadie
         const hasta = await abrirEspera(c, o.id, o.detail);
-        despues = async () => { await avisarCliente(numero, bellDom(o.det) ? "cita_nadie" : "cita_noshow", { dinero: dineroEspera(hasta, queda, bellDom(o.det) ? "casa" : "local") }); }; // un aviso por cada vez que se marca: el paso solo pasa una vez
+        despues = async () => { const v = { dinero: dineroEspera(hasta, queda, bellDom(o.det) ? "casa" : "local") }; await avisarCliente(numero, bellDom(o.det) ? "cita_nadie" : "cita_noshow", v); }; // un aviso por cada vez que se marca: el paso solo pasa una vez
       }
       return { ok: true };
     }
