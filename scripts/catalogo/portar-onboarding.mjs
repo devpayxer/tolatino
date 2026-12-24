@@ -10,10 +10,16 @@ const RAIZ = new URL("../..", import.meta.url).pathname;
 const D = RAIZ + "docs/diseno/pantallas/datos/";
 // 23 nov · El prototipo trae un ayudante P(id, h) que arma una dirección de images.pexels.com y que nadie usa (el P que sí se usa lo declara otra función con otros
 // argumentos). Se quita al portar: nada que corra en producción lleva la dirección de otra empresa (guardián sinFotosAjenasEnProduccion).
-const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat"), crudo = readFileSync(D + "onb-neg-flow.js", "utf8");
+const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat");
+let flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
+// 23 dic · El prototipo trae Medicaid y Medicare ya marcados en «¿Qué seguros aceptas?»: un consultorio que no tocaba la pregunta quedaba diciendo que
+// los acepta. Nada viene marcado hasta que el consultorio lo diga.
+const MARCADOS = "def: ['medicaid', 'medicare']";
+if (!flujo.includes(MARCADOS)) throw new Error("el prototipo ya no trae los seguros marcados así: revisar este paso");
+flujo = flujo.replace(MARCADOS, "def: []");
 // 24 dic · PR-2a de Profesionales: el prototipo trae contestadas «Primera consulta gratis» y «Por video o teléfono». Nada se publica sin que la oficina lo diga: empiezan en no (guardián proDicho).
 const EN_NO = [["'First consultation free'], def: true", "'First consultation free'], def: false"], ["t: ['Por video o teléfono', 'By video or phone'], def: true", "t: ['Por video o teléfono', 'By video or phone'], def: false"]];
-const flujo = EN_NO.reduce((t, [de, a]) => { if (t.split(de).length !== 2) throw new Error("el prototipo cambió, revisar: " + de); return t.replace(de, a); }, crudo);
+flujo = EN_NO.reduce((t, [de, a]) => { if (t.split(de).length !== 2) throw new Error("el prototipo cambió, revisar: " + de); return t.replace(de, a); }, flujo);
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])
   if (/localStorage|document\.|Date\.now\(|Math\.random/.test(t.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error(`${n}: ya no es puro, revisar`);

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { accesoPanel } from "@/lib/panel";
@@ -7,9 +6,10 @@ import { estadoVecino } from "@/lib/compa/hoja";
 import { TEMAS_NEGOCIO, TEMAS_VECINO, type Tema } from "@/lib/soporte-comun";
 import { zonaDeNegocio, zonaDePersona } from "@/lib/zona-servidor";
 import { Soporte } from "./Soporte";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Soporte · To'Latino" };
+export const generateMetadata = titulo("Soporte · To'Latino", "Support · To'Latino");
 
 /* 7b · APP-SOPORTE (`To'Latino Soporte.dc.html` tal cual): Escríbenos, TO'LATINO ESTÁ REVISANDO (las ayudas escaladas), TUS CASOS, CASO NUEVO
    y el caso con su hilo. ?caso=TK-… abre un caso · ?nuevo=1&tema=…&op=…&otro=TK-… abre el formulario (con «Abrir otro caso» enlazado) ·

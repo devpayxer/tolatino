@@ -2,7 +2,7 @@
 
 _Pantallas: Mi cuenta › **Mensajes** (`/cuenta/mensajes`) y la conversación (`/cuenta/mensajes/{negocio}`); botón **Mensaje** en la página del
 negocio, **Escribir al negocio** en tu pedido y tu reservación; Panel › **Mensajes** (`/panel/{negocio}/mensajes`) y «Mensajes sin responder» en Hoy;
-Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisión). Versión: 23 nov 2026. Audiencia: vecino. Tema: cuenta._
+Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisión). Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - **Vecino:** le escribes a cualquier negocio que ya está en To'Latino (tiene dueño). Una conversación por negocio; si
@@ -14,7 +14,7 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
   «Gracias por escribir… te contestamos cuando abramos» (una vez cada 12 horas por cliente).
 - **El Compa · IA:** algunos negocios Pro encienden las respuestas automáticas de El Compa. Cuando el negocio está **cerrado**, El Compa te
   contesta con lo que dice la página del negocio (horario, dirección, lo que ofrece y sus precios, cómo pedir). La primera vez se presenta («Soy
-  El Compa, el asistente de IA de {negocio}.») y cada respuesta dice **EL COMPA · IA**: no es el dueño. Nunca confirma, no da descuentos ni
+  El Compa, el asistente de IA *del negocio*.») y cada respuesta dice **EL COMPA · IA**: no es el dueño. Nunca confirma, no da descuentos ni
   promete nada: eso se lo pasa al negocio, que lee tu mensaje y te contesta cuando abra. Mientras contesta ves «El Compa está escribiendo…».
 - **To'Latino:** no lee conversaciones. Solo cuando alguien reporta una, se abre un caso en «Mensajes reportados» y el
   equipo puede leerla mientras el caso está abierto. Puede **ocultar un mensaje** (quien lo escribió ve el motivo) y
@@ -31,7 +31,7 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
 | Avisos | Al negocio le llega un aviso con el primer mensaje sin leer (no uno por cada mensaje). A ti, cuando el negocio contesta. |
 | To'Latino oculta un mensaje | En la conversación sale «Mensaje oculto por To'Latino» y a quien lo escribió le llega el motivo. |
 | El negocio está cerrado y tiene El Compa | Te contesta El Compa con la página del negocio (marcado **EL COMPA · IA**); no sale la respuesta fija. Tu mensaje sigue llegándole al negocio. |
-| Le pides a El Compa un descuento, que te guarde algo o si hay lugar | «Eso lo decide {negocio}: le pasé tu mensaje y te contesta cuando abra.» |
+| Le pides a El Compa un descuento, que te guarde algo o si hay lugar | «Eso lo decide *el negocio*: le pasé tu mensaje y te contesta cuando abra.» |
 | Una respuesta de El Compa no está bien | **Reportar › Una respuesta de El Compa**. To'Latino la revisa y puede apagar El Compa en esa conversación. |
 
 ## Mensajes entre vecinos y reportes
@@ -101,7 +101,7 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
   when the business is closed it answers by itself "Thanks for writing… we will answer when we open" (once every 12 hours per customer).
 - **El Compa · AI:** some Pro businesses turn on El Compa's automatic replies. When the business is **closed**, El Compa answers you with what the
   business page says (hours, address, what it offers and its prices, how to order). The first time it introduces itself ("I am El Compa, the AI
-  assistant of {business}.") and every reply says **EL COMPA · AI**: it is not the owner. It never confirms, gives discounts or promises
+  assistant of *the business*.") and every reply says **EL COMPA · AI**: it is not the owner. It never confirms, gives discounts or promises
   anything: it passes that to the business, which reads your message and answers you when it opens. While it answers you see "El Compa is writing…".
 - **To'Latino:** does not read conversations. Only when someone reports one, a case is opened in "Reported messages" and the team can read it
   while the case is open. It can **hide a message** (whoever wrote it sees the reason) and close the case (**All good** or **Resolved**). Nothing
@@ -118,7 +118,7 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
 | Notices | The business gets a notice with the first unread message (not one for every message). You get one when the business replies. |
 | To'Latino hides a message | The conversation shows "Message hidden by To'Latino" and whoever wrote it gets the reason. |
 | The business is closed and has El Compa | El Compa answers you using the business page (marked **EL COMPA · AI**); the fixed reply does not show. Your message still reaches the business. |
-| You ask El Compa for a discount, to hold something for you or whether there is room | "{business} decides that: I passed on your message and they will answer you when they open." |
+| You ask El Compa for a discount, to hold something for you or whether there is room | "*the business* decides that: I passed on your message and they will answer you when they open." |
 | An El Compa reply is not right | **Report › An El Compa reply**. To'Latino reviews it and can turn El Compa off in that conversation. |
 
 ### Messages between neighbors and reports

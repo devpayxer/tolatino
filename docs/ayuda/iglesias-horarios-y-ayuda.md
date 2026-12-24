@@ -2,7 +2,7 @@
 
 _Pantallas: la página de una iglesia, parroquia, despensa, funeraria, consejería o línea de oración (`/n/…`), la categoría Iglesias (`/c/iglesias`),
 Buscar, «Pedir fecha» e «Inscribirme» (catecismo) y Tu lugar en la iglesia (`/insc/I-…`). Para el cliente. Lo del negocio está en `horarios-y-ayuda` y
-`panel-visitas`. Versión: 14 nov 2026. Audiencia: vecino. Tema: explorar._
+`panel-visitas`. Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 Te dice cuándo es la próxima misa o el próximo culto **en español**, qué ayuda dan **gratis** (despensa, ropa, transporte, jóvenes,
@@ -14,8 +14,8 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 1. **Buscar o la categoría Iglesias:** filtra por «Misa en español», «Despensa», «Transporte», «Jóvenes» o «En español». La tarjeta dice la
    próxima misa o culto y, en una despensa, «Se acabó por hoy» cuando ya no hay.
 2. **La página:** la tarjeta de Hoy (PRÓXIMA MISA · IDIOMA · AYUDA GRATIS), «¿HAY QUE INSCRIBIRSE? No: llegas al servicio» y la pestaña con
-   cada servicio («Gratis» o «Donativo sugerido · si no puedes, no se cobra»). Una funeraria dice el **precio total por escrito**, si hay
-   **plan de pagos** y en cuántos días llega la **repatriación a RD**; para hablar con ellos, «Pedir información» (llamar o escribir).
+   cada servicio («Gratis» o «Donativo sugerido · si no puedes, no se cobra»). Una funeraria dice el **precio total por escrito**, con
+   todo lo que va aparte, y en cuántos días llega la **repatriación a RD**; para hablar con ellos, «Pedir información» (llamar o escribir).
 3. **Pedir fecha:** elige la fecha que te gustaría (de pasado mañana a 60 días) y la franja (mañana, tarde o noche). La oficina confirma,
    te propone otra fecha o te dice que no hay. **Catecismo:** «Inscribirme» con el nombre y la edad de tu hijo.
 4. **Tu lugar** (`/insc/I-…`): el estado, Mensaje y Cancelar (gratis). Cuando pasa, puedes dejar tu reseña y, hasta 7 días después, pedir
@@ -23,8 +23,16 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 
 ## Qué pasa en cada caso
 - **Responden en 48 horas.** Si no, la solicitud queda sin respuesta y te avisamos; pide otra fecha cuando quieras. Si te proponen otra fecha y no contestas a tiempo, la solicitud se cancela sola y te avisamos («Venció la otra fecha»; en consejería y oración, con un aviso que no dice el lugar ni el servicio); pide otra cuando quieras.
+- **«Pregúntales»:** la página solo contesta lo que el lugar contestó (si hay que ser miembro, si piden papeles, si visitan el hospital…). Lo que no
+  ha contestado dice «No lo dice en su página. Pregúntales».
+- **La ayuda de hoy:** sale del horario del lugar: «Hoy de 9 AM a 12 PM», «Hoy ya cerró», «Hoy no abre» con la próxima fecha, o «Pregunta el horario»
+  si no lo ha puesto.
+- **Fechas especiales:** Navidad, Semana Santa o un día sin servicio salen con su fecha, y la próxima misa o culto ya las tiene en cuenta.
+- **«Horarios actualizados el…»:** es el día en que el lugar los puso o los confirmó. Si pasaron más de 90 días, la página dice «Llama antes de ir».
+- **Ver la transmisión:** abre el video del lugar en YouTube, Facebook u otro sitio; To'Latino no lo transmite.
 - **Se acabó por hoy:** la despensa lo marca y la tarjeta lo dice solo ese día; a la medianoche se vuelve a prender sola.
-- **Sin papeles:** si la despensa marca «Sin papeles ni seguro social», no te piden ID. Si piden una, la página lo dice.
+- **Sin papeles:** si la despensa marca «Sin papeles ni seguro social», no te piden ID. Si piden una, la página lo dice; si no lo ha contestado,
+  dice «Pregúntales».
 - **Consejería, capellanía, oración y recuperación:** los avisos a tu teléfono no dicen el lugar ni el servicio («Tienes una cita
   confirmada»); tu nota va cifrada y se borra a los 30 días.
 - **Te pidieron dinero por la ayuda:** en Ayuda elige «Me pidieron dinero por la ayuda» (con foto si la tienes). Va **directo a To'Latino**
@@ -45,8 +53,8 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 
 ## Si nunca dices «Me lo devolvieron»
 Cuando el lugar acepta devolverte algo fuera de la app, tu solicitud espera que digas **Me lo devolvieron** o **No me lo
-devolvieron**. Si no dices nada, a la mitad del plazo te llega **un recordatorio** y, a los **14 días** (el plazo lo pone To'Latino
-en Configuración), la solicitud **se cierra sola**. Los avisos no dicen el lugar ni el servicio. Si después resulta que no te lo
+devolvieron**. Si no dices nada, a la mitad del plazo te llega **un recordatorio** y, a los **14 días** (el plazo lo pone
+To'Latino), la solicitud **se cierra sola**. Los avisos no dicen el lugar ni el servicio. Si después resulta que no te lo
 devolvieron, escríbenos en **Soporte**: la solicitud cerrada queda con toda su historia. Vale también para Bienes Raíces y Autos.
 
 **¿Se cierra aunque no me lo hayan devuelto?** Se cierra por falta de respuesta; si no te lo devolvieron, Soporte lo retoma.
@@ -63,8 +71,8 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
 1. **Search or the Churches category:** filter by "Mass in Spanish," "Food pantry," "Transport," "Youth" or "In Spanish." The card shows the next
    mass or service and, for a food pantry, "Out for today" when there is no more.
 2. **The page:** the Today card (NEXT MASS · LANGUAGE · FREE HELP), "DO I HAVE TO SIGN UP? No: you come to the service" and the tab with each
-   service ("Free" or "Suggested donation · if you cannot, nothing is charged"). A funeral home states the **total price in writing**, whether
-   there is a **payment plan** and in how many days **repatriation to the Dominican Republic** arrives; to talk with them, "Ask for info" (call
+   service ("Free" or "Suggested donation · if you cannot, nothing is charged"). A funeral home states the **total price in writing**,
+   including anything extra, and in how many days **repatriation to the Dominican Republic** arrives; to talk with them, "Ask for info" (call
    or write).
 3. **Ask for a date:** pick the date you would like (from the day after tomorrow up to 60 days) and the time slot (morning, afternoon or night).
    The office confirms, proposes another date or tells you there is none. **Catechism:** "Sign up" with your child's name and age.
@@ -73,8 +81,16 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
 
 ### What happens in each case
 - **They reply within 48 hours.** If not, the request is left unanswered and we tell you; ask for another date whenever you want. If they propose another date and you do not answer in time, the request is cancelled on its own and we tell you («The other date expired»; for counseling and prayer, with a notice that does not name the place or the service); ask for another whenever you want.
+- **"Ask them":** the page only answers what the place answered (whether you must be a member, whether they ask for papers, whether they visit
+  hospitals…). Anything it has not answered says "Their page does not say. Ask them."
+- **Today's help:** it comes from the place's hours: "Today 9 AM to 12 PM", "Closed for today", "Not open today" with the next date, or "Ask for the
+  hours" if they have not set them.
+- **Special dates:** Christmas, Holy Week or a day with no service show with their date, and the next mass or service already counts them.
+- **"Times updated on…":** the day the place set or confirmed them. After 90 days the page says "Call before you go".
+- **Watch the livestream:** opens the place's video on YouTube, Facebook or another site; To'Latino does not stream it.
 - **Out for today:** the food pantry marks it and the card says so only that day; at midnight it turns back on by itself.
-- **No papers:** if the food pantry marks "No papers or SSN," they do not ask for ID. If they ask for one, the page says so.
+- **No papers:** if the food pantry marks "No papers or SSN," they do not ask for ID. If they ask for one, the page says so; if they have
+  not answered, it says "Ask them."
 - **Counseling, chaplaincy, prayer and recovery:** the notices to your phone do not name the place or the service ("You have a confirmed
   appointment"); your note is encrypted and is deleted after 30 days.
 - **They asked you for money for the help:** in Help choose "They asked me for money for the help" (with a photo if you have one). It goes
@@ -96,7 +112,7 @@ data is deleted) are today's: To'Latino sets them in its Configuration and the s
 
 ### If you never say "They refunded me"
 When the place agrees to refund you something outside the app, your request waits for you to say **They refunded me** or **They did not refund
-me**. If you say nothing, halfway through the period you get **a reminder** and, after **14 days** (To'Latino sets the period in Configuration),
+me**. If you say nothing, halfway through the period you get **a reminder** and, after **14 days** (To'Latino sets the period),
 the request **closes by itself**. The notices do not name the place or the service. If it later turns out they did not refund you, write to us in
 **Support**: the closed request keeps its whole history. This also applies to Real Estate and Cars.
 
