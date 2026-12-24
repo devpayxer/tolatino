@@ -162,6 +162,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     igual((await A.autosTotal(B, 1800000, { placas: null, body: 'carro', calle: true, plan: { down: 500000, months: null, aprBp: 990 } })).est, null, 'a medio escribir no enseña ningún pago');
     for (const [q, t] of [[{ down: 500000, months: 36 }, 'sin tasa'], [{ months: 36, aprBp: 990 }, 'sin enganche'], [{ down: 500000, aprBp: 990 }, 'sin meses'], [{ down: 500000, months: 37, aprBp: 990 }, '37 meses'], [{ down: 500000, months: 36, aprBp: 3010 }, 'tasa de más de 30 %'], [{ down: -100, months: 36, aprBp: 990 }, 'enganche negativo'], [{ down: 9000000, months: 36, aprBp: 990 }, 'un enganche mayor que el total'], [{ down: 500000, months: 36, week: 9500 }, 'uno semanal donde no es compre aquí']]) noOk(await guarda(q), `un plan ${t} no se guarda`);
     igual((await hoy()).p, x.p, 'y el que tenía sigue');
+    const dd = Math.floor((x.otd - 1) / 100) * 100; noOk(await guarda({ down: dd, months: 72, aprBp: 0 }), 'si queda menos de $1 por mes no hay plan: se le dice, no se cae');
     ok((await guarda({ off: true })).ok, 'sin plan'); x = await hoy(); igual([x.plan_off, x.p], [true, null], 'el carro no enseña ningún pago aunque haya general');
     let roto = false; try { await db.query(`update vehicle_listings set plan_off = false, plan_down_cents = 100000 where item_id = $1::bigint`, [c1.id]); } catch { roto = true; } ok(roto, 'la base no acepta un plan a medias');
     await db.query(`update dealer_settings set kind_override = 'bhph' where business_id = $1`, [B]);

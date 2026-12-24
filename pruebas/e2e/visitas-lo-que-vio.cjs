@@ -4,6 +4,7 @@
 //   3. El teléfono de la persona sale solo en una llamada (precalificación u oferta) y solo confirmada: ni antes, ni después, ni en una prueba, ni a otro negocio; y queda auditado.
 //   4. Un servicio con precio no dice «Gratis».
 //   5. Buscar › Carros dice el título y si el total va sin placas.
+//   Comprobaciones: ✓ / ✗.
 // Precondiciones propias (corre dos veces seguidas). Uso: node pruebas/e2e/visitas-lo-que-vio.cjs
 const { randomUUID } = require('crypto');
 const { arnes } = require('../lib/sq2-comun.cjs');
@@ -47,6 +48,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     noMsg(await V.responderVisita(B, a1.numero, 'confirmar', dueno), 'esa prueba ya no se confirma'); noMsg(await V.decidirOtraHora(u3, a2.numero, true), 'ni la otra hora se acepta');
     igual([(await op(a1.numero)).status, (await op(a2.numero)).status], ['pending', 'change_proposed'], 'siguen como estaban, y se pueden cancelar'); ok((await V.cancelarVisita({ userId: u2 }, a1.numero)).ok && (await V.cancelarVisita({ userId: u3 }, a2.numero)).ok, 'gratis');
     ok((await A.autosGuardar(B, c1, carro(v1))).ok, 'y vuelve a ir por la calle');
+    const u9 = await cliente(), b9 = await libro(c1), r9 = await pide(u9, c1, { ...b9, item: { ...b9.item, que: 'lote' } }); noMsg(r9, 'si la pantalla decía «Verlo en el lote» y ya se maneja, no pide una licencia que no se ve'); igual([r9.precio, await cuenta(u9)], [true, 0], 'se le enseña lo nuevo');
 
     console.log('2 · Se guarda lo que la persona vio, o no se guarda (AUT-49)');
     const u4 = await cliente(), b4 = await libro(c1);

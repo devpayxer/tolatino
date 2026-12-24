@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 const G = "cuentasDelCarro";
 export const NOMBRE = G;
+const N = "apps/web/app/admin/acciones-negocios.ts";
 const A = "apps/web/lib/autos.ts", C = "apps/web/lib/autos-comun.ts", P = "apps/web/lib/autos-publico.ts", U = "apps/web/app/panel/Autos.tsx", D = "apps/web/app/(app)/n/[id]/Dealer.tsx";
 const M = "packages/db/migrations/1049_placas_y_titulo_por_carro.sql", M2 = "packages/db/migrations/1050_plan_de_pago_por_carro.sql", O = "apps/web/lib/onb/datos.ts";
 
@@ -47,6 +48,10 @@ export function cuentasDelCarro({ falla, sinComent }) {
   pide(/bhph\) && V\.some\(\(x\) => \(x\.est\?\.down \?\? x\.bhph\?\.down \?\? Infinity\) <= 150000\)/.test(a) && /V\.every\(\(x\) => x\.bhph\)/.test(a), A, "«enganche bajo» y «en cada carro» salen de los planes que se ven");
   const m2 = readFileSync(M2, "utf8").replace(/--[^\n]*/g, "");
   pide(["itin_down_cents", "bhph_down_cents", "bhph_week_cents", "bhph_months"].every((k) => new RegExp(`alter column ${k} drop default, alter column ${k} drop not null`).test(m2)) && /\(plan_apr_bp is null\) <> \(plan_week_cents is null\)/.test(m2), M2, "el plan no trae valores de fábrica y la base no acepta uno a medias");
+  // Un negocio que falla no frena el recálculo de los demás, no hay cuotas de centavos, y cambiar el tipo del dealer rehace los pagos.
+  pide((a.match(/for \(const x of L\) await rehacerUno\(x\.id\);/g) ?? []).length === 2 && /async function rehacerUno[\s\S]{0,260}catch \(e\)[\s\S]{0,260}derived_on = null/.test(a), A, "un negocio que falla al rehacer sus totales no frena a los demás y se vuelve a intentar");
+  pide(/if \(pago < 100\) return null;/.test(a), A, "un pago de ejemplo de menos de $1 no sale (la base tampoco lo acepta)");
+  pide(/await A\.recalcularTotales\(c, b\.id\); await A\.recalcularFiltrosAutos\(c, b\.id\);/.test(readFileSync(N, "utf8")), N, "al cambiar el tipo del dealer se rehacen los pagos de sus carros");
   // Desde, en el lote, gratis.
   pide(!/Math\.min\([^;]*puerta\.price|minBy\([^)]*\) => x\.puerta\.price/.test(d + p), D, "«desde» es el total en la puerta más bajo, no el precio solo");
   pide(!/lot_total/.test(a + p), A, "«carros en el lote» son los que se ven, contados");

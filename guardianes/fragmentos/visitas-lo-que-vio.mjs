@@ -23,6 +23,7 @@ export function visitasLoQueVio({ falla, sinComent }) {
   // Un carro que no circula.
   pide(/que: noCircula\(v\) \? "lote" : "prueba"/.test(v) && /export const noCircula = [^\n]*=> x\.title === "salvage" \|\| !x\.street;/.test(c), V, "un carro que no va por la calle se ve en el lote, no se maneja");
   pide(/if \(it\.que === "lote" && \(f\.que === "prueba" \|\| f\.casa\)\) \{/.test(ped) && (v.match(/if \(await noSeManeja\(c, o\)\) return NO_SE_MANEJA;/g) ?? []).length === 2, V, "el servidor rechaza la prueba de un carro que no circula al pedir, al confirmar y al aceptar otra hora");
+  pide(/\(it\.que === "prueba" \|\| it\.que === "lote"\) && f\.que !== it\.que\) \{[^\n]*\{ precio: true \}/.test(ped), V, "si el carro cambió entre «prueba» y «verlo en el lote», la pantalla se refresca");
   pide((d.match(/QUE\[noCircula\(x\) \? "lote" : "prueba"\]\.pedir/g) ?? []).length === 2 && !/E2\("Prueba de manejo", "Test drive"\), icon: x/.test(d), D, "la lista y la hoja del carro dicen «Verlo en el lote»");
   // Los textos.
   pide(!/llamada \? E2\("Gratis", "Free"\) : cp\.svcCents/.test(z) && /it\.gratis \? E2\("Gratis", "Free"\)/.test(z) && /s\.gratis \? "Gratis" : "Pregunta el precio"/.test(v), Z, "«Gratis» solo si el negocio lo marcó gratis: un servicio con precio dice su precio");

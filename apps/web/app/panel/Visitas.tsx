@@ -30,7 +30,7 @@ const confirmadaL = ({ E2 }: Ctx, que: string) => (que === "precal" || que === "
 function pie(es: boolean): Bloque {
   return { type: "note", tone: "ink", icon: "home", t: `${bi(EHO, es)} · ${bi(ANIMALES_SERVICIO, es)}` };
 }
-const icono = (x: { que: string }) => (x.que === "prueba" ? "car" : x.que === "visita" ? "key" : "calendar");
+const icono = (x: { que: string }) => (x.que === "prueba" || x.que === "lote" ? "car" : x.que === "visita" ? "key" : "calendar");
 
 function fila(c: Ctx, x: FilaVis, acts = false): Fila {
   const { E2 } = c;

@@ -51,6 +51,7 @@ export function pagoEjemplo(otd: number, enganche: number | null, aprBp: number 
   const P = otd - enganche;
   if (P <= 0) return null;
   const r = aprBp / 10000 / 12, pago = Math.round(r === 0 ? P / meses : (P * r) / (1 - Math.pow(1 + r, -meses)));
+  if (pago < 100) return null; // queda casi nada por pagar: no hay cuota que anunciar
   return { down: enganche, aprBp, months: meses, pago, total: enganche + pago * meses };
 }
 /* Compre aquí pague aquí (L47, L222): semanas = meses × 52 / 12; total pagado = enganche + pago × semanas; la tasa que resulta (APR)
@@ -491,6 +492,14 @@ async function firmaTotales(): Promise<string> {
               where category_id = 'NEG-DEALER' and effective_from <= now() order by city_id, effective_from desc, id desc) v) as tax`)).rows[0]!;
   return `3:${x.tope}:${x.tax ?? "-"}`; // «3»: la cuenta con placas y título y con plan por carro (1049 y 1050); cambiar la fórmula cambia este número y todo se rehace
 }
+/* Un negocio que falla no frena a los demás: se anota y queda sin marcar, para que el barrido lo vuelva a intentar. */
+async function rehacerUno(id: string) {
+  try { await tx(async (c) => { await recalcularTotales(c, id); await recalcularFiltrosAutos(c, id); }); }
+  catch (e) {
+    console.error("autos · totales sin rehacer", id, (e as { code?: string }).code ?? (e as Error).message);
+    await db().query(`update dealer_settings set derived_on = null where business_id = $1`, [id]);
+  }
+}
 /* Por cursor (business_id), de 100 en 100, cada lote en su transacción corta: nadie queda bloqueado. Guarda dónde va en platform_config
    («autos_totales»: hecha · objetivo · cursor) para que el barrido siga donde quedó. max = cuántos negocios como mucho en esta vuelta. */
 export async function recalcularTodosPorLotes(max = Number.MAX_SAFE_INTEGER): Promise<number> {
@@ -501,7 +510,7 @@ export async function recalcularTodosPorLotes(max = Number.MAX_SAFE_INTEGER): Pr
   const guarda = (v: object) => db().query(`insert into platform_config (key, value, note) values ('autos_totales', $1::jsonb, 'Recalculo por lotes de los totales en la puerta (cursor)') on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify(v)]);
   while (n < max) {
     const L = (await db().query<{ id: string }>(`select business_id as id from dealer_settings where business_id > $1 order by business_id limit 100`, [cursor])).rows;
-    for (const x of L) await tx(async (c) => { await recalcularTotales(c, x.id); await recalcularFiltrosAutos(c, x.id); });
+    for (const x of L) await rehacerUno(x.id);
     n += L.length;
     if (L.length < 100) { await guarda({ hecha: firma, objetivo: firma, cursor: null }); return n; }
     cursor = L[L.length - 1]!.id;
@@ -517,7 +526,7 @@ export async function barrerAutos(): Promise<number> {
   const L = (await db().query<{ id: string }>(
     `select s.business_id as id from dealer_settings s join businesses b on b.id = s.business_id join cities ci on ci.id = b.city_id
       where b.status = 'active' and s.derived_on is distinct from ${HOY_SQL} order by s.derived_on nulls first limit 200`)).rows;
-  for (const x of L) await tx(async (c) => { await recalcularTotales(c, x.id); await recalcularFiltrosAutos(c, x.id); });
+  for (const x of L) await rehacerUno(x.id);
   return n + L.length;
 }
 

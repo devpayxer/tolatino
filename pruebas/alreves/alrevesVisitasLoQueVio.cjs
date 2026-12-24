@@ -15,6 +15,7 @@ const casos = [
   [V, 'que: noCircula(v) ? "lote" : "prueba"', 'que: "prueba"'],
   [C, 'x.title === "salvage" || !x.street', 'x.title === "salvage"'],
   [V, '(f.que === "prueba" || f.casa)', '(f.que === "prueba")'],
+  [V, 'f.que !== it.que) {', 'f.que === "") {'],
   [V, 'if (await noSeManeja(c, o)) return NO_SE_MANEJA;', ''],
   [D, 'l: x ? bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es)', 'l: x ? E2("Prueba de manejo", "Test drive")'],
   [Z, ': it.gratis ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price")', ': E2("Gratis", "Free")'],

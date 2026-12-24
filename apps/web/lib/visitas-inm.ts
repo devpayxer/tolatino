@@ -193,6 +193,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     if (!x || !it) { await c.query("rollback"); return no("Eso ya no se puede pedir: puede que ya no esté disponible.", "That can no longer be requested: it may no longer be available."); }
     // AUT-45 · Lo que se pide es lo que la pantalla dijo: un carro que no va por la calle no se maneja, ni en el lote ni en casa.
     if (it.que === "lote" && (f.que === "prueba" || f.casa)) { await c.query("rollback"); return no("Este vehículo no puede ir por la calle: no hay prueba de manejo. Puedes verlo en el lote.", "This vehicle is not street legal: there is no test drive. You can see it on the lot.", { precio: true }); }
+    if ((it.que === "prueba" || it.que === "lote") && f.que !== it.que) { await c.query("rollback"); return no("El dealer cambió este vehículo mientras mirabas. Revísalo y vuelve a enviar.", "The dealer changed this vehicle while you were looking. Check it and send again.", { precio: true }); }
     // AUT-49 · Se guarda lo que la persona vio, o no se guarda.
     if (f.visto !== vistoDe(it.copia)) { await c.query("rollback"); return no("El precio o las condiciones cambiaron mientras mirabas. Revísalos y vuelve a enviar.", "The price or the terms changed while you were looking. Check them and send again.", { precio: true }); }
     const notaVa = x.rubro === "inm" ? "" : nota;
