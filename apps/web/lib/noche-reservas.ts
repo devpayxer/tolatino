@@ -148,6 +148,8 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    // El mismo envío dos veces a la vez (como en viajes, TR-2): el segundo espera y recibe la reserva del primero, sin tocar su retención.
+    await c.query(`select pg_advisory_xact_lock(hashtext('noche-clave:' || $1 || ':' || $2))`, [userId, f.clave]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     // El candado de ese tipo de mesa esa noche: el cupo se cuenta y se toma dentro de él.
@@ -209,6 +211,10 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Reserva de noche ${numero} (se retuvo el depósito y no se guardó)`, en: `Night booking ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    } else {
+      // El banco ya había verificado un depósito y ahora no se pide ninguno: esa retención se suelta (si no se pudo, la suelta el barrido).
+      await ponerAcceso(c, { usuario: userId });
+      await soltarOtroMonto(c, { base: `noche-${f.clave}-`, prefijo: true, monto: 0, userId, negocio: x.id, ciudad: x.city, numero });
     }
     // El código de la puerta: 4 cifras, único entre las reservas vivas de esa noche (el índice lo garantiza).
     const usados = new Set((await c.query<{ d: string }>(`select door_code as d from operations where business_id = $1 and night_date = $2::date and kind = 'night' and door_code is not null and status = any($3::text[])`, [negocio, f.noche, VIVAS])).rows.map((z) => z.d));
