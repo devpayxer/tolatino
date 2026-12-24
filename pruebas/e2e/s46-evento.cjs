@@ -119,7 +119,8 @@ const TAG = `[s46e ${Date.now().toString(36)}]`;
     sql(`insert into rsvps (event_date_id, user_id, party, status) values (${G.F}, '${U[1]}', 1, 'going')`); sql(`begin; set local session_replication_role = replica; update rsvps set created_at = now() - interval '3 hours' where event_date_id = ${G.F}; commit;`);
     for (const x of [C, G]) { await abrir(pa, x.id, 'Ocultar del módulo'); await clic(btn(pa, 'Otra cosa: fotos, datos, repetido')); await clic(btn(pa, 'Reportes de vecinos')); await clic(confirmar(pa)); ok(await espera(() => sql(`select hidden_cause from events where id = ${x.id}`) === 'otra'), 'oculto por otra cosa'); }
     ok(sql(`select status from events where id = ${C.id}`) === 'live' && pago(OC) === 'captured|1500|0' && sql(`select pay_frozen_at is null from event_organizers where business_id = '${NEG}'`) === 't', 'nada se cancela, nada se devuelve y los pagos siguen');
-    sql(`begin; set local session_replication_role = replica; insert into platform_config (key, value, updated_by) values ('evt_recordatorio_hora', '0', '${ADMID}') on conflict (key) do update set value = excluded.value; select pg_notify('tl_config', 'evt_recordatorio_hora'); commit;`);
+    // La hora más temprana que admite la Configuración son las 6: se baja aquí (y se repone al salir) para que la prueba valga también de madrugada.
+    sql(`begin; set local session_replication_role = replica; update config_keys set min = 0 where key = 'evt_recordatorio_hora'; insert into platform_config (key, value, updated_by) values ('evt_recordatorio_hora', '0', '${ADMID}') on conflict (key) do update set value = excluded.value; select pg_notify('tl_config', 'evt_recordatorio_hora'); commit;`);
     barrido();
     ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U[1]}' and tpl = 'rsvp_recordatorio' and ref_id = '${G.id}'`) === '1'), 'quien iba gratis recibe su recordatorio igual');
     await abrir(pa, C.id, 'Es por seguridad'); ok(await contiene(pa, 'Se cancela y se devuelve $15.00 a 1 persona.'), 'un evento ya oculto puede pasar a seguridad, con la misma cuenta antes de confirmar');
@@ -142,7 +143,7 @@ const TAG = `[s46e ${Date.now().toString(36)}]`;
     ok(!err.length, `sin errores en la página${err.length ? ': ' + err[0] : ''}`);
     console.log(`\n✓ s46-evento: ${n}/${n}`);
   } catch (e) { console.error('✗ s46-evento:', e.message); process.exitCode = 1; } finally {
-    await br.close(); limpiar(); sql(`delete from platform_config where key = 'evt_recordatorio_hora'`);
+    await br.close(); limpiar(); sql(`begin; set local session_replication_role = replica; update config_keys set min = 6 where key = 'evt_recordatorio_hora'; delete from platform_config where key = 'evt_recordatorio_hora'; select pg_notify('tl_config', 'evt_recordatorio_hora'); commit;`);
     if (CLEARED !== 't') sql(`update event_organizers set payout_cleared_at = null where business_id = '${NEG}'`);
     U.forEach((u, i) => sql(PREFS[i] ? `update users set notif_prefs = '${PREFS[i]}'::jsonb where id = '${u}'` : `update users set notif_prefs = null where id = '${u}'`));
   }
