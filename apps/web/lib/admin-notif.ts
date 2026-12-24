@@ -77,6 +77,8 @@ export const MUESTRA: Record<string, string | { es: string; en: string }> = { re
   cuando: "hoy antes de las 6 PM", quien: "Dayana", horas: "8", gastado: usd(8000), tope: usd(10000), texto: "¿Abren el domingo?",
   // 0599 · Los avisos al negocio dicen hasta cuándo contesta, con su día (lib/plazo-negocio.ts › venceTxt).
   vence: { es: "las 4:30 PM del 14/11", en: "4:30 PM on 11/14" }, servicio: { es: "Corte", en: "Haircut" }, con: { es: " con Luis", en: " with Luis" }, cuantas: { es: "2 solicitudes de cita", en: "2 booking requests" },
+  // 0616 · Otra hora para una visita confirmada: la que tiene y hasta cuándo se contesta.
+  antes: { es: "vie 14 nov · 10:00 AM", en: "Fri Nov 14 · 10:00 AM" }, hasta: { es: "4:30 PM del 13/11", en: "4:30 PM on 11/13" },
   // 9l · Avisos y canales
   ultimos: "0123", enlace: "https://tolatino.com/soporte", ciudad: "Hazleton", vistas: "120", ops: "14", resenas: "3", n: "2", item: "Flan de leche", estrellas: "5", rol: "barbero",
   // 9v · Lo que pasó con el dinero (0219, 0220): la prueba no sale con «{dinero}» escrito; en el idioma de quien la recibe.
