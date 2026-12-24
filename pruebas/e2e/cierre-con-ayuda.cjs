@@ -18,7 +18,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       [n.id, cli, n.miembro, o.dias ?? 3, JSON.stringify({ rubro, k: 'visita', svc: { es: 'Servicio CA', en: 'Service CA' }, ...(rubro === 'auto' ? { dom: true, w: 'dom', veh: { t: '2016 honda CR-V', size: 's' } } : { casa: { dir: '112 W Oak St, 18201', tenure: 'dueno' }, win: 0 }) })]);
     await db.query(`insert into operation_events (operation_id, kind, actor, at) values ($1::bigint, 'ready', 'member', now() - make_interval(days => $2))`, [x.id, o.dias ?? 3]);
     const e = (await q1(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, answered_at) values ($1::bigint, 'hzl', 1, 'answered', 9000, 0, 0, 8900, 8900, now()) returning id::text`, [x.id])).id;
-    await db.query(`insert into estimate_lines (estimate_id, operation_id, sort, urgency, title, why, parts_cents, labor_hours, decision, decided_at) values ($1::bigint, $2::bigint, 0, 'soon', '{"es":"Línea CA","en":"Line CA"}', '{"es":"Lo pide la revisión","en":"Found in the check"}', 20000, 0, 'ok', now())`, [e, x.id]);
+    await db.query(`insert into estimate_lines (estimate_id, operation_id, sort, urgency, title, why, parts_cents, labor_hours, decision, decided_at) values ($1::bigint, $2::bigint, 0, 'soon', '{"es":"Línea CA","en":"Line CA"}', '{"es":"Lo pide la revisión","en":"Found in the check"}', 20000, 0, $3, now())`, [e, x.id, o.sinAprobar ? 'no' : 'ok']);
     for (const [kind, cents, st] of [['deposit', 5000, 'captured'], ...(o.persona ? [] : [['estimate', 15000, 'held']])]) {
       const pi = `pi_sim_ca_${kind}_${x.id}`;
       await db.query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ($1, $2, 0, $3, $4, $5, 'pm_sim_visa_4242')`, [pi, cents, `acct_sim_${n.id}`, st === 'held' ? 'requires_capture' : 'succeeded', st === 'held' ? 0 : cents]);
@@ -50,6 +50,10 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       for (const st of ['open', 'escalated']) { x = await visita(n, cli, rubro); await ayuda(n, cli, x, st, st === 'open' ? {} : { dec: 'no', hace: 200, aviso: 100 }); await sola(x);
         igual([await est(x), await plata(x), (await avisos(x, 'cita_cierra_ayuda')).length, await cierre(cli, x)], ['confirmed|ready', SIN, 0, 'ayuda'], `${st}: no se cierra, no cobra ni avisa, y la página no promete que se cierra sola`); }
       x = await visita(n, cli, rubro); igual(await cierre(cli, x), 'horas', 'sin Ayuda, la página dice las horas de siempre'); await sola(x); igual([await est(x), await plata(x), (await avisos(x, 'cita_cerrada_sola')).length], ['done|done', TODO, 1], 'y se cierra como siempre');
+      // S-112 · Con el cobro en disputa: ni se cierra, ni cobra lo aprobado, ni la página dice que se cierra sola. Cuando el banco contesta, sí.
+      x = await visita(n, cli, rubro); await db.query(`insert into disputes (payment_id, stripe_dispute_id, amount_cents, status) select id, 'dp_ca_' || id, amount_cents, 'needs_response' from payments where operation_id = $1::bigint and kind = 'deposit'`, [x.id]); await sola(x);
+      igual([await est(x), await plata(x), await cierre(cli, x)], ['confirmed|ready', SIN, null], 'con una disputa abierta: no se cierra ni cobra, y la página no promete que se cierra sola');
+      await db.query(`update disputes set status = 'won' where payment_id in (select id from payments where operation_id = $1::bigint)`, [x.id]); await sola(x); igual([await est(x), await plata(x)], ['done|done', TODO], 'el banco le dio la razón al negocio: se cierra como siempre');
 
       console.log(`${rubro} · 2 y 3 · Contestada: aviso, 48 horas y cierre`);
       for (const [dec, oferta, hace] of [['no', null, 1], ['no', null, 400], ['ok', null, 60], ['alt', 8000, 60]]) {
@@ -99,8 +103,10 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
         const A = await avisos(x, tpl), p = (await q1(`select status as s from payments where operation_id = $1::bigint`, [x.id])).s;
         ok(A.length === 1 && p === 'released' && A[0].endsWith(es ? ' No se cobró nada: la retención de $50 se suelta de tu tarjeta.' : ' Nothing was charged: the $50 hold comes off your card.'), `${tpl}: «${A[0]}»`);
       }
-      x = await visita(n, cli, rubro, { persona: true }); await db.query(`update operations set status_detail = null, pay_status = 'held' where id = $1::bigint`, [x.id]); await db.query(`update payments set status = 'held', captured_at = null where operation_id = $1::bigint`, [x.id]); await db.query(`update sim_intents set status = 'requires_capture', captured_cents = 0 where id = 'pi_sim_ca_deposit_' || $1`, [x.id]);
-      await sola(x); const Z = (await avisos(x, 'cita_sinmarcar'))[0]; ok(/Se soltó la retención de \$50 de tu tarjeta/.test(Z), `nadie la marcó: dice lo que se soltó («${Z}»)`);
+      x = await visita(n, cli, rubro, { persona: true, sinAprobar: true }); await db.query(`update operations set status_detail = null, pay_status = 'held' where id = $1::bigint`, [x.id]); await db.query(`update payments set status = 'held', captured_at = null where operation_id = $1::bigint`, [x.id]); await db.query(`update sim_intents set status = 'requires_capture', captured_cents = 0 where id = 'pi_sim_ca_deposit_' || $1`, [x.id]);
+      // KC · Se cierra «sin marcar» solo si no hay nada aprobado, ya se preguntó dos veces y pasó el plazo dicho.
+      await db.query(`update operations set details = details || jsonb_build_object('sm', jsonb_build_object('p1', now() - interval '2 days', 'p2', now() - interval '1 day', 'hasta', now() - interval '1 hour', 'v', 1)) where id = $1::bigint`, [x.id]);
+      await sola(x); const Z = (await avisos(x, 'cita_sinmarcar'))[0]; ok(/La retención de \$50 se suelta de tu tarjeta/.test(Z), `nadie la marcó: dice lo que se soltó («${Z}»)`);
       x = await visita(n, eng, rubro); await ayuda(n, eng, x, 'answered', { dec: 'alt', oferta: 8000, hace: 60 }); await sola(x); const E = (await avisos(x, 'cita_cierra_ayuda'))[0];
       ok(/closes on its own\. They offered \$80 off/.test(E) && /charges \$150 to your card/.test(E) && !/ se | tu /.test(E), `en inglés («${E}»)`);
     }

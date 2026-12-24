@@ -163,8 +163,8 @@ const casos = [
   [P, 'apps/web/app/admin/acciones-negocios.ts', 'if (casa) return E2(', 'if (false) return E2('], // H-3 · el equipo escribe la calle de su casa
   [P, AD, "category_id in ('NEG-AUTO', 'NEG-HOGAR')", "category_id = 'NEG-AUTO'"], // H-3 · Hogar guarda la calle de su casa
   [P, AD, 'const address = b.casa ? null : `${calle}, ${zip}`;', 'const address = `${calle}, ${zip}`;'], // «Dirección y mapa» guarda su casa
-  [P, AD, "(category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa')) as casa", "false as casa"], // no distingue al taller a domicilio
-  [P, AD, 'works_from_home = works_from_home or $5::boolean, ', ''], // no lo deja «desde casa»
+  [P, AD, "(category_id in ('NEG-AUTO', 'NEG-HOGAR') and works_from_home or operation = 'casa') as casa", "false as casa"], // no distingue al taller a domicilio
+  [P, AD, "works_from_home = works_from_home or ($5::boolean and category_id <> 'NEG-FOOD'), ", ''], // no lo deja «desde casa»
   [A, AA, 'export const _no = 1;', 'export const _no = 1;', false], // (relleno, se reemplaza abajo)
 ];
 casos[casos.length - 1] = [A, AA, 'import "server-only";', 'import "server-only";\n// un comentario', false]; // control: un comentario no cae

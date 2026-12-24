@@ -28,6 +28,12 @@ const casos = [
   [S, "    const ayuda = !!(await c.query(`select 1 from help_requests where operation_id = $1::bigint and status <> 'resolved' for update`, [x.id])).rowCount;", '    const ayuda = false;', 'como los demás cierres'],
   [L + 'ayuda-acuerdo.ts', "    if (!h.rowCount) return null;\n    if (persona", '    if (persona', 'vale una sola vez'],
   [S, '    await planLiquidar(c, x.id, "system", null);\n    await (await', '    await (await', 'como los demás cierres'],
+  // Seguridad · S-112
+  [S, 'and not ${AYUDA_FRENA} and not ${DISPUTA_ABIERTA}`;', 'and not ${AYUDA_FRENA}`;', 'con una disputa abierta'],
+  [S, '${VENCIO_SIN_MARCAR} and not ${DISPUTA_ABIERTA} and not exists', '${VENCIO_SIN_MARCAR} and not exists', 'con una disputa abierta'],
+  [S, "(d.operation_id = o.id or d.payment_id in (select pd.id from payments pd where pd.operation_id = o.id))", 'd.operation_id = o.id', 'con una disputa abierta'],
+  [S, "(h.reason = 'noatendio' or o.status_detail = 'live')", "h.reason = 'noatendio'", 'cualquier Ayuda sin contestar'],
+  [L + 'ayuda-cita.ts', 'hogar: ["win", ', 'hogar: ["win", "inseguro", ', 'el negocio lo notaría'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

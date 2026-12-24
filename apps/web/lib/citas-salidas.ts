@@ -270,7 +270,10 @@ async function avisarEspera(a: Avisos, numero: string | null) {
    - «En atención» (Belleza, Doctores) → se cierra con el total que tiene, sin decir cómo pagó, como siempre.
    El carro en el taller y la visita empezada no se cierran. Tampoco la que tiene su «No me atendieron» sin resolver (lo cierra lib/citas-no-atendida.ts), ni la que tiene una devolución en
    camino. Con el «No me atendieron» ya contestado o resuelto se cierra sin devolver: ahí nadie calló, y lo que se decidió no se deshace. */
-const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio'
+/* Seguridad · S-112 · El banco está decidiendo sobre un cobro de esta cita: nada se cierra ni se cobra solo hasta que conteste. */
+const DISPUTA_ABIERTA = `exists (select 1 from disputes d where (d.operation_id = o.id or d.payment_id in (select pd.id from payments pd where pd.operation_id = o.id)) and d.status in ('needs_response', 'under_review'))`;
+/* En una cita «En atención» frena cualquier Ayuda sin contestar, no solo «No me atendieron»: cerrarla sola cobraría lo que se está reclamando. */
+const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation_id = o.id and (h.reason = 'noatendio' or o.status_detail = 'live')
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
 const RECLAMO_CONTESTADO = `exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio' and h.status in ('answered', 'resolved'))`;
 /* Con esto nunca se devuelve sola. Una Ayuda cuenta en cualquier estado, también contestada o cerrada: de esa visita ya se habló, y nadie deshace solo lo que se dijo o se decidió ahí. La rebaja ya
@@ -278,7 +281,7 @@ const RECLAMO_CONTESTADO = `exists (select 1 from help_requests h where h.operat
 export const DECIDE_EQUIPO = `(exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok')
           or exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('held', 'captured', 'partially_refunded'))
           or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')
-          or exists (select 1 from disputes d where d.operation_id = o.id and d.status in ('needs_response', 'under_review')))`;
+          or ${DISPUTA_ABIERTA})`;
 /* Lo que se DICE en la pregunta: si nadie contesta, la revisa el equipo. Es lo de arriba, lo que ya tiene el equipo, y la rebaja acordada si el cliente no dijo que sí (si lo dijo, se cierra con ella). */
 export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is not null
           or (o.details #>> '{sm,si}' is null and exists (select 1 from help_requests h where h.operation_id = o.id and h.agreed_state = 'agreed')))`;
@@ -320,7 +323,7 @@ export async function negocioDiceQueNo(c: Q, opId: string): Promise<boolean> {
 
 const VENCIO_SIN_MARCAR = `(o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))`;
 const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and o.scheduled_at < now()
-        and ((o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud') and ${VENCIO_SIN_MARCAR} and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held'))
+        and ((o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud') and ${VENCIO_SIN_MARCAR} and not ${DISPUTA_ABIERTA} and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held'))
           or (${LA_TIENE_EL_EQUIPO} and ${EQUIPO_RESOLVIO})
           or (coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null
             and ((o.details #>> '{sm,p2}' is not null and (o.details #>> '{sm,hasta}')::timestamptz <= now()) or (${RECLAMO_CONTESTADO} and ${VENCIO_SIN_MARCAR}))))
@@ -413,10 +416,10 @@ const RECIENTE = `o.scheduled_at > now() - interval '60 days'`;
 /* El aviso vale si salió después de la última respuesta y de que quedara «Lista». */
 const AVISADA = `coalesce(h.close_notice_at > greatest(h.reply_at, ${LISTA_EN}), false)`;
 const AYUDA_FRENA = `exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved' and not (h.status = 'answered' and ${AVISADA} and h.close_notice_at < now() - ${ESPERA_H}))`;
-const LISTA = `${ES_LISTA} and ${RECIENTE} and o.scheduled_at < now() - ${ESPERA_H} and ${LISTA_EN} < now() - ${ESPERA_H} and not ${AYUDA_FRENA}`;
+const LISTA = `${ES_LISTA} and ${RECIENTE} and o.scheduled_at < now() - ${ESPERA_H} and ${LISTA_EN} < now() - ${ESPERA_H} and not ${AYUDA_FRENA} and not ${DISPUTA_ABIERTA}`;
 /* Lo que Tu cita dice del cierre: a las tantas horas · la fecha, si ya se le avisó · nada de «se cierra sola» mientras la Ayuda lo frena. Con «c» = cities. */
 export type { Cierre };
-export const CIERRE_SQL = `case when ${ES_LISTA} and ${RECIENTE} then coalesce(
+export const CIERRE_SQL = `case when ${ES_LISTA} and ${RECIENTE} and not ${DISPUTA_ABIERTA} then coalesce(
          (select case when h.status = 'answered' and ${AVISADA} then json_build_object('k', 'fecha', 'el', ${LIMITE_SQL(`(greatest(h.close_notice_at, o.scheduled_at) + ${ESPERA_H})`, "c.timezone")}) else json_build_object('k', 'ayuda') end
             from help_requests h where h.operation_id = o.id and h.status <> 'resolved'), json_build_object('k', 'horas', 'h', ${cfgSql("cita_sinmarcar_h")})) end as cierre`;
 /* El aviso de antes: hasta cuándo puede decir algo, qué se cobra o vuelve al cerrarse y, si hay una propuesta sin aceptar, que la puede aceptar. Se manda con su marca (una sola vez, también con
@@ -427,7 +430,7 @@ async function avisarCierre(a: Avisos, numero: string | null) {
     `select h.id::text as h, o.id::text, o.number, floor(extract(epoch from greatest(h.reply_at, ${LISTA_EN})))::bigint::text as vez, case when h.decision = 'alt' and h.agreed_state is null then h.offer_cents end as oferta,
             ${LIMITE_SQL(`(greatest(now(), o.scheduled_at) + ${ESPERA_H})`, "c.timezone")} as el
        from operations o join cities c on c.id = o.city_id join help_requests h on h.operation_id = o.id and h.status = 'answered'
-      where ${ES_LISTA} and o.scheduled_at > now() - interval '60 days' + ${ESPERA_H} and not ${AVISADA} and ($1::text is null or o.number = $1) order by o.scheduled_at limit 500`, [numero]))).rows;
+      where ${ES_LISTA} and o.scheduled_at > now() - interval '60 days' + ${ESPERA_H} and not ${AVISADA} and not ${DISPUTA_ABIERTA} and ($1::text is null or o.number = $1) order by o.scheduled_at limit 500`, [numero]))).rows;
   for (const x of L) await (async () => {
     const d = (await txAcceso({ sistema: "barrido-citas" }, (c) => estadoEstimado(c, x.id))).dinero, el = { ...x.el, dias: 9 }; // siempre con la fecha: un aviso se puede leer otro día
     const p: Bi[] = [], marca = `cita_cierra_ayuda:${x.h}:${x.vez}`;
