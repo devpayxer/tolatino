@@ -267,6 +267,17 @@ async function inscFe(p, neg, svc, o = {}) {
     `el día especial (${DE}, 10 AM a 12 PM) ofrece solo sus horas: ${horasDE.join(' · ')}`);
   sql(`update special_hours set status = 'removed', removed_at = now() where business_id = '${RB}' and status = 'active' and label->>'es' = 'prueba 0164'`);
 
+  // 10c · AUT-50 · Un servicio de carros sin precio, en la pantalla de pedir: dice «Pregunta el precio» y nunca «Gratis»; y la grúa no se pide como oferta. Con precio, dice su precio.
+  const CASH = 'cash-for-cars-pa', deCash = (n) => sql(`select id from items where business_id = '${CASH}' and module = 'svc' and name->>'es' = '${n}' and removed_at is null order by id limit 1`), GRUA = deCash('Grúa');
+  const [gCents, gGratis] = sql(`select price_cents || '|' || is_free::int from items where id = ${GRUA}`).split('|');
+  try {
+    const revisa = async () => { await pedir(d2, CASH, GRUA, { sinEnviar: true }); return (await d2.locator('body').innerText()).replace(/\s+/g, ' '); };
+    sql(`update items set price_cents = 0, is_free = false where id = ${GRUA}`);
+    const t1 = await revisa(); ok(/Pregunta el precio/.test(t1) && !/Gratis/.test(t1) && !/oferta/i.test(t1.replace(/Oferta por tu carro/g, '')), 'la grúa sin precio dice «Pregunta el precio», no «Gratis», y se pide como cita');
+    sql(`update items set price_cents = 9500 where id = ${GRUA}`);
+    const t2 = await revisa(); ok(/\$95\b/.test(t2) && !/Gratis|Pregunta el precio/.test(t2), 'con precio, dice su precio');
+  } finally { sql(`update items set price_cents = ${gCents}, is_free = ${gGratis === '1'} where id = ${GRUA}`); }
+
   // 11 · Ningún pago en todo el flujo.
   ok(pagos() === pagos0 && pagos0 === '0', 'ningún pago ni retención en visitas ni en Iglesias');
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
