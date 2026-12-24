@@ -37,7 +37,7 @@ pago o carta del trabajo»).
 ## FAQ
 - **El dueño me pide el seguro social por mensaje, ¿qué hago?** No lo mandes por la app. Si una propiedad lo pide, la página lo dice; puedes
   buscar «Sin seguro social». Si te cobran por ver, pide Ayuda («Me cobraron por ver la propiedad»): va directo a To'Latino.
-- **¿Por qué no me dejan escribir mi teléfono en la nota?** El negocio ya lo tiene por la visita; así nadie lo copia en otro lado.
+- **¿Por qué no me dejan escribir mi teléfono en la nota?** No hace falta: se hablan por Mensaje, y si pediste una llamada (precalificación u oferta) el negocio ve el teléfono de tu cuenta cuando confirma. Cada vez que lo abre queda registrado.
 - **¿Puedo borrar lo que mandé?** Tu nota y tu dirección se borran solas a los 30 días; para borrar tu cuenta, Mi cuenta › «Borrar mi cuenta».
 
 ## English
@@ -74,5 +74,5 @@ The papers that an owner or a dealer asks for **are brought in person**; the pag
 ### FAQ
 - **The owner asks me for my social security number by message, what do I do?** Do not send it through the app. If a property asks for it, the page says so; you
   can search «No SSN». If they charge you to see, ask for Help («They charged me to see the property»): it goes straight to To'Latino.
-- **Why can't I write my phone number in the note?** The business already has it through the visit; this way nobody copies it elsewhere.
+- **Why can't I write my phone number in the note?** There is no need: you talk by Message, and if you asked for a call (pre-qualification or offer) the business sees your account phone once it confirms. Every time it opens it is logged.
 - **Can I delete what I sent?** Your note and your address are deleted on their own after 30 days; to delete your account, My account › «Delete my account».

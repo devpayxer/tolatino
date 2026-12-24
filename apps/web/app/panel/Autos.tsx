@@ -64,7 +64,7 @@ export function inventarioBloques(c: Ctx): Sec {
     key: x.id, img: x.fotos[0] ? `url("${x.fotos[0]}")` : undefined, imgIni: x.fotos[0] ? undefined : x.make.slice(0, 1), imgW: "52px", t: bi(x.name, es),
     s: [millasL(x, es), TITULO(E2)[x.title], x.title === "salvage" ? bi(SALVAGE, es) : ""].filter(Boolean).join(" · "),
     m: x.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : `${puertaK(x.puerta, es)} ${usd(x.puerta.otd)}`,
-    mFg: x.adm != null ? "var(--tl-danger)" : undefined, r: usd(x.puerta.price), tag: estL(x.status, E2).toUpperCase(), tone: tone(x.status), chev: true, onClick: () => c.det(`auto:${x.id}`) })) });
+    mFg: x.adm != null ? "var(--tl-danger)" : undefined, r: usd(x.puerta.price), tag: x.adm != null ? E2("NO SE VE", "NOT SHOWING") : estL(x.status, E2).toUpperCase(), tone: x.adm != null ? "ink" : tone(x.status), chev: true, onClick: () => c.det(`auto:${x.id}`) })) });
   if (!h.pro) out.push({ type: "note", tone: "warn", t: E2(`Con Free se ven ${TOPE_CARROS_FREE} vehículos en tu página. Los vendidos u ocultos no cuentan.`, `On Free, ${TOPE_CARROS_FREE} vehicles show on your page. Sold or hidden ones do not count.`), ...ctaPro(c, "Pro") });
   out.push({ type: "note", tone: "info", icon: "info", t: bi(LINEA_AUTOS_SUB, es) });
   return { blocks: out, ed: null };

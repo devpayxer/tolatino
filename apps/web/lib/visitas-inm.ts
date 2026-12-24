@@ -11,7 +11,7 @@ import { soloLectura } from "./vista-equipo";
 import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo } from "./autos-comun";
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
-import { MOTIVO_INM, NUM_P, QUE, TEL, cuandoVis, horaVis, slotDe, taparNumeros, type Bi, motivoInm, type HoraVis, type MotivoInm, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
+import { MOTIVO_INM, NUM_P, QUE, TEL, cuandoVis, horaVis, noCircula, slotDe, soloLlamada, taparNumeros, vistoDe, type Bi, motivoInm, type HoraVis, type MotivoInm, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
 import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
 
 /* Pedir visita, prueba de manejo, cita, precalificación u oferta (Fase 4 · 4ie · fase4-iglesias-inmuebles-autos.md §2 «0094», §3 y §4ie).
@@ -31,8 +31,8 @@ import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
 type Q = Pool | PoolClient;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/, YMD = /^\d{4}-\d{2}-\d{2}$/;
 const VIVAS = ["pending", "change_proposed", "confirmed"];
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; hora?: true };
-const no = (es: string, en: string, extra?: { hora?: true }) => ({ ok: false as const, msg: { es, en }, ...extra });
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; hora?: true; precio?: true };
+const no = (es: string, en: string, extra?: { hora?: true; precio?: true }) => ({ ok: false as const, msg: { es, en }, ...extra });
 const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "");
 
 /* ── El negocio ── */
@@ -59,7 +59,7 @@ export type CopiaVis = {
   rent: number | null; dep: number; appFee: number; fees: { label: Bi; cents: number }[]; moveIn: number | null; price: number | null; cuota: number | null; downPct: number | null;
   puerta: Puerta | null; est: Pago | null; bhph: Bhph | null; titulo: Titulo | null; miles: number | null; year: number | null; svcCents: number | null;
 };
-export type ItemVis = { id: string; que: QueVis; name: Bi; foto: string | null; kind: string | null; sub: Bi; copia: CopiaVis; papers: Bi | null; ssnReq: boolean | null; soloZona: boolean; zip: string | null; groupItem: boolean };
+export type ItemVis = { id: string; que: QueVis; name: Bi; foto: string | null; kind: string | null; sub: Bi; copia: CopiaVis; papers: Bi | null; ssnReq: boolean | null; soloZona: boolean; zip: string | null; groupItem: boolean; gratis?: boolean; apartado?: boolean };
 const COPIA0: CopiaVis = { rent: null, dep: 0, appFee: 0, fees: [], moveIn: null, price: null, cuota: null, downPct: null, puerta: null, est: null, bhph: null, titulo: null, miles: null, year: null, svcCents: null };
 /* C-0a · `op`: la solicitud ya hecha a la que el negocio le propone un cambio; su artículo se lee aunque hoy su control no lo deje salir (DE_LA_OPERACION). */
 async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: string | null = null): Promise<ItemVis | null> {
@@ -79,15 +79,15 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
         papers: p.papers, ssnReq: p.pide, soloZona: p.zona || soloZona(p.kind), zip: p.zip, groupItem: true };
     }
   } else {
-    const v = (await c.query<{ id: string; name: Bi; foto: string | null; year: number; make: string; model: string; miles: number | null; title: Titulo; price: number; taxBp: number; tax: number; tags: number; fee: number; otd: number;
+    const v = (await c.query<{ id: string; name: Bi; foto: string | null; year: number; make: string; model: string; miles: number | null; title: Titulo; street: boolean; st: string; price: number; taxBp: number; tax: number; tags: number; fee: number; otd: number;
       ed: number | null; ea: number | null; em: number | null; ep: number | null; et: number | null; bd: number | null; bw: number | null; bk: number | null; bt: number | null; ba: number | null }>(
-      `select i.id::text, i.name, i.photos[1] as foto, v.year, v.make, v.model, v.miles, v.title, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as tags, v.doc_fee_cents as fee, v.otd_cents as otd,
+      `select i.id::text, i.name, i.photos[1] as foto, v.year, v.make, v.model, v.miles, v.title, v.street_legal as street, v.status as st, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as tags, v.doc_fee_cents as fee, v.otd_cents as otd,
               v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et, v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba
          from vehicle_listings v join items i on i.id = v.item_id
         where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
     if (v) {
       const mi = v.miles != null ? v.miles.toLocaleString("en-US") : null;
-      return { id: v.id, que: "prueba", name: v.name, foto: v.foto, kind: null,
+      return { id: v.id, que: noCircula(v) ? "lote" : "prueba", apartado: v.st === "pending", name: v.name, foto: v.foto, kind: null,
         sub: { es: [String(v.year), mi ? `${mi} millas` : "", { limpio: "Título limpio", reconstruido: "Título reconstruido", salvage: "Título salvage" }[v.title]].filter(Boolean).join(" · "), en: [String(v.year), mi ? `${mi} miles` : "", { limpio: "Clean title", reconstruido: "Rebuilt title", salvage: "Salvage title" }[v.title]].filter(Boolean).join(" · ") },
         copia: { ...COPIA0, price: v.price, puerta: { price: v.price, taxBp: v.taxBp, tax: v.tax, tags: v.tags, fee: v.fee, otd: v.otd },
           est: v.ep != null ? { down: v.ed!, aprBp: v.ea!, months: v.em!, pago: v.ep, total: v.et! } : null,
@@ -96,14 +96,14 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
     }
   }
   // Un servicio: precalificación, oferta en efectivo o cita (btnOf). Los que tienen precio (cotización) se piden llamando.
-  const s = (await c.query<{ id: string; name: Bi; foto: string | null; cents: number }>(
-    `select i.id::text, i.name, i.photos[1] as foto, i.price_cents as cents from items i
+  const s = (await c.query<{ id: string; name: Bi; foto: string | null; cents: number; gratis: boolean }>(
+    `select i.id::text, i.name, i.photos[1] as foto, i.price_cents as cents, i.is_free as gratis from items i
       where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})
         and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto')`, [x.id, itemId, op])).rows[0];
   if (!s) return null;
   const que = queServicio(x, s.cents);
   if (!que) return null;
-  return { id: s.id, que, name: s.name, foto: s.foto, kind: null, sub: { es: s.cents ? `Precio total ${usdI(s.cents)}` : "Gratis", en: s.cents ? `Total price ${usdI(s.cents)}` : "Free" },
+  return { id: s.id, que, name: s.name, foto: s.foto, kind: null, sub: { es: s.cents ? `Precio total ${usdI(s.cents)}` : s.gratis ? "Gratis" : "Pregunta el precio", en: s.cents ? `Total price ${usdI(s.cents)}` : s.gratis ? "Free" : "Ask for the price" }, gratis: s.gratis,
     copia: { ...COPIA0, svcCents: s.cents }, papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
 }
 /* btnOf (inm L90, dealer L106): hipotecas → precalificación; compradores en efectivo (casas) y compra de carros → oferta; financiamiento →
@@ -122,13 +122,14 @@ function queServicio(x: Ctx & { rubro: RubroVis }, cents: number): QueVis | null
 
 /* ── Las horas que se pueden pedir ── */
 async function horasDe(c: Q, x: Ctx, it: ItemVis, _quien: string | null): Promise<HoraVis[]> {
-  if (it.que === "visita" || it.que === "prueba") {
+  const lote = it.que === "prueba" || it.que === "lote"; // las mismas horas del lote: con prueba o solo para verlo
+  if (it.que === "visita" || lote) {
     const r = await c.query<{ id: string; dia: string; min: number; libres: number }>(
       `select g.id::text, g.starts_on::text as dia, g.start_min as min, greatest(0, g.seats_total - g.seats_outside - g.seats_booked)::int as libres
          from class_groups g
         where g.business_id = $1 and g.status = 'open' and g.purpose = $2 and ($2 = 'prueba' or g.item_id = $3::bigint) and ($2 = 'visita' or g.item_id is null or g.item_id = $3::bigint)
           and g.starts_on between $4::date and $4::date + 13 and ((g.starts_on + make_interval(mins => g.start_min)) at time zone $5) > now() + interval '2 hours'
-        order by g.starts_on, g.start_min limit 120`, [x.id, it.que, it.id, x.hoy, x.tz]);
+        order by g.starts_on, g.start_min limit 120`, [x.id, lote ? "prueba" : "visita", it.id, x.hoy, x.tz]);
     return r.rows;
   }
   // Cita, precalificación u oferta: una hora en punto del horario del negocio, 14 días adelante (sin cupo: el negocio confirma). Las horas de cada
@@ -162,13 +163,13 @@ export async function bookingVisita(negocio: string, itemId: string, userId: str
   const kIn = x.rubro === "inm" ? kindInmDe(x.tipo, x.ovInm) : null, kAu = x.rubro === "dealer" ? kindAutosDe(x.tipo, x.ovAutos) : null;
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, telefono: x.phone, ciudad: x.ciudad }, rubro: x.rubro, item: it, horas: await horasDe(db(), x, it, userId),
-    casa: it.que === "prueba" && x.homeTest, trade: it.que === "prueba" && x.trade, linea: kIn ? lineaInm(kIn, x.subs) : lineaAutos(kAu!, x.plan === "pro"), mia,
+    casa: it.que === "prueba" && x.homeTest, trade: (it.que === "prueba" || it.que === "lote") && x.trade, linea: kIn ? lineaInm(kIn, x.subs) : lineaAutos(kAu!, x.plan === "pro"), mia,
     tope: x.plan !== "pro" && x.usados >= x.cap, pausa: !!(x.off.svc || x.off.citas), hoy: x.hoy,
   };
 }
 
 /* ── Pedir ── */
-export type VisIn = { item: string; hora: string; nota?: string; sms?: boolean; licencia?: boolean; casa?: { calle: string; zip: string } | null; trade?: TradeIn | null; clave: string };
+export type VisIn = { item: string; hora: string; que?: string; visto?: string; nota?: string; sms?: boolean; licencia?: boolean; casa?: { calle: string; zip: string } | null; trade?: TradeIn | null; clave: string };
 export async function pedirVisita(userId: string, negocio: string, f: VisIn, entorno: string): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.item)) || typeof f?.hora !== "string" || f.hora.length > 40) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   // La nota: se tapan seguro social, ITIN, tarjetas y cuentas ANTES de guardar; sin teléfonos (por seguridad, como en todas las notas).
@@ -190,6 +191,10 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     const x = await contexto(c, negocio);
     const it = x ? await itemDe(c, x, String(f.item)) : null;
     if (!x || !it) { await c.query("rollback"); return no("Eso ya no se puede pedir: puede que ya no esté disponible.", "That can no longer be requested: it may no longer be available."); }
+    // AUT-45 · Lo que se pide es lo que la pantalla dijo: un carro que no va por la calle no se maneja, ni en el lote ni en casa.
+    if (it.que === "lote" && (f.que === "prueba" || f.casa)) { await c.query("rollback"); return no("Este vehículo no puede ir por la calle: no hay prueba de manejo. Puedes verlo en el lote.", "This vehicle is not street legal: there is no test drive. You can see it on the lot.", { precio: true }); }
+    // AUT-49 · Se guarda lo que la persona vio, o no se guarda.
+    if (f.visto !== vistoDe(it.copia)) { await c.query("rollback"); return no("El precio o las condiciones cambiaron mientras mirabas. Revísalos y vuelve a enviar.", "The price or the terms changed while you were looking. Check them and send again.", { precio: true }); }
     const notaVa = x.rubro === "inm" ? "" : nota;
     if (x.off.svc || x.off.citas) { await c.query("rollback"); return no(`${x.name} no recibe solicitudes en la app por ahora: llama al lugar.`, `${x.name} is not taking requests in the app right now: call the place.`); }
     // Free recibe solicitudes, hasta 10 al mes (§6 #6).
@@ -210,7 +215,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     const calle = enCasa ? limpio(f.casa?.calle, 120) : "", zip = enCasa ? limpio(f.casa?.zip, 5) : "";
     if (enCasa && (calle.length < 4 || !/^\d{5}$/.test(zip))) { await c.query("rollback"); return no("Escribe la calle y el código postal de donde te recogen.", "Write the street and ZIP code where they pick you up."); }
     let trade: TradeIn | null = null;
-    if (it.que === "prueba" && f.trade && x.trade) {
+    if ((it.que === "prueba" || it.que === "lote") && f.trade && x.trade) {
       const y = Math.round(Number(f.trade.year)), mk = limpio(f.trade.make, 30), md = limpio(f.trade.model, 30), mi = f.trade.miles == null || (f.trade.miles as unknown) === "" ? null : Math.round(Number(f.trade.miles));
       if (!(y >= 1950 && y <= Number(x.hoy.slice(0, 4)) + 1) || mk.length < 2 || md.length < 1 || (mi != null && !(mi >= 0 && mi <= 999999))) { await c.query("rollback"); return no("Revisa el carro que das a cambio: año, marca, modelo y millas.", "Check your trade-in: year, make, model and miles."); }
       trade = { year: y, make: mk, model: md, miles: mi };
@@ -324,6 +329,13 @@ export async function avisarVisitaNueva(numero: string) {
   await avisarNeg(o, "biz_vis", { vence: v ? { es: `${v.h} del ${v.d}`, en: `${v.h} on ${v.m}` } : "",
     extra: { es: `${o.det.at_home ? " En su casa." : ""}${t ? ` Da a cambio un ${t.year} ${t.make} ${t.model}.` : ""}`, en: `${o.det.at_home ? " At their home." : ""}${t ? ` Trading in a ${t.year} ${t.make} ${t.model}.` : ""}` } });
 }
+/* AUT-45 · Una prueba pedida antes de que el dealer dijera que el carro no va por la calle: ya no se confirma ni se acepta. */
+const NO_SE_MANEJA = { ok: false as const, msg: { es: "Este vehículo no puede ir por la calle: no se hace prueba de manejo. Cancela esta solicitud; se puede pedir verlo en el lote.", en: "This vehicle is not street legal: no test drive. Cancel this request; seeing it on the lot can be requested." } };
+async function noSeManeja(c: Q, o: Op): Promise<boolean> {
+  if (queDe(o) !== "prueba") return false;
+  const v = (await c.query<{ title: string; street: boolean }>(`select title, street_legal as street from vehicle_listings where item_id = $1::bigint and business_id = $2`, [String(o.det.item_id), o.biz])).rows[0];
+  return !!v && noCircula(v);
+}
 type ResV = { ok: true } | { ok: false; msg: Bi };
 const yaCambio = () => no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
 
@@ -377,6 +389,7 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
       despues = async () => { await avisarCliente(o, "vis_alt", { cuando: cuandoBi(h.dia, h.min) }); };
       return { ok: true };
     }
+    if (await noSeManeja(c, o)) return NO_SE_MANEJA;
     await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, "vis_ok", "member", actorId);
     const d = await direccionCliente(c, o);
@@ -410,6 +423,7 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg(); // S-40 · aceptar vuelve a mirar el anuncio
+    if (await noSeManeja(c, o)) return NO_SE_MANEJA;
     await c.query(`update operations set status = 'confirmed', confirmed_at = now(), respond_by = null, scheduled_at = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, p.v.at, JSON.stringify({ group_id: p.v.group_id, alt_group_id: null, alt: null, dia: p.v.dia, min: p.v.min })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
@@ -762,7 +776,7 @@ export async function visPanel(negocio: string): Promise<VisPanel> {
   return { esperan: F.filter((x) => x.estado !== "confirmed"), hoy: F.filter((x) => x.estado === "confirmed" && (x.hoy || x.yaPaso)), proximas: F.filter((x) => x.estado === "confirmed" && !x.hoy && !x.yaPaso), pasadas: P, porItem: I };
 }
 /* El detalle en el panel: la dirección del cliente (prueba en casa) SOLO confirmada, y cada vista queda en la auditoría. */
-export type VisDetalle = VisVista & { cliente: string; casa: { calle: string; zip: string } | null; casaOculta: boolean; historial: { at: string; kind: string; note: Bi | null }[]; otras: HoraVis[]; yaPaso: boolean };
+export type VisDetalle = VisVista & { cliente: string; casa: { calle: string; zip: string } | null; casaOculta: boolean; tel: string | null; historial: { at: string; kind: string; note: Bi | null }[]; otras: HoraVis[]; yaPaso: boolean };
 export async function visDetalle(negocio: string, numero: string, actorId: string): Promise<VisDetalle | null> {
   if (!NUM_P.test(numero)) return null;
   await barrerVisitas({ numero });
@@ -780,6 +794,12 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
       await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'vis.ver_direccion', 'operation', $2, $3, null, null)`, [actorId, o.num, o.city]);
     }
   }
+  // AUT-48 · Precalificación y oferta son una llamada: el teléfono de su cuenta sale SOLO con la solicitud confirmada, como en las citas; nunca antes, después, en espera ni en la vista del equipo.
+  let tel: string | null = null;
+  if (soloLlamada(queDe(o)) && confirmada && !o.pausa && !soloLectura()) {
+    tel = (await db().query<{ tel: string | null }>(`select u.phone as tel from operations o join users u on u.id = o.user_id where o.id = $1::bigint and o.business_id = $2 and o.kind = 'visit' and o.status = 'confirmed' and u.phone_verified_at is not null`, [o.id, negocio])).rows[0]?.tel ?? null;
+    if (tel) await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'vis.ver_telefono', 'operation', $2, $3, null, null)`, [actorId, o.num, o.city]);
+  }
   const historial = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
   let otras: HoraVis[] = [];
   if (o.status === "pending") {
@@ -787,5 +807,5 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
     otras = x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))).slice(0, 24) : [];
   }
   const yaPaso = !!(await db().query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok;
-  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
+  return { ...v, cliente: o.cliente ?? "Cliente", casa, tel, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
 }

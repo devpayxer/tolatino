@@ -12,6 +12,7 @@ import {
 import type { AutosPublica, CarroPub, SvcAutoPub } from "@/lib/autos-publico";
 import { Barra, Caja, Datos, Hoja, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type Td, type TopT } from "./Kit4i";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { QUE, noCircula } from "@/lib/visitas-inm-comun";
 
 type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
 const bi = (t: Bi, es: boolean) => (es ? t.es : t.en || t.es);
@@ -36,7 +37,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
     x.miles != null ? E2(`${x.miles.toLocaleString("en-US")} MILLAS`, `${x.miles.toLocaleString("en-US")} MILES`) : x.hours != null ? E2(`${x.hours.toLocaleString("en-US")} HORAS DE MOTOR`, `${x.hours.toLocaleString("en-US")} ENGINE HOURS`) : "",
     TITULO(E2)[x.title].toUpperCase()].filter(Boolean).join(" · ");
   const itemC = (x: CarroPub): Item => ({ id: x.id, name: nm(x.name), desc: nm(x.desc), foto: x.fotos[0] ?? null, price: usd(x.puerta.price), meta: metaC(x),
-    aviso: x.title === "salvage" ? notasCarro(x, es)[0] : undefined, btn: k === "mayor" ? (pro ? E2("Ver en la subasta", "See at auction") : "") : E2("Prueba de manejo", "Test drive") });
+    aviso: x.title === "salvage" ? notasCarro(x, es)[0] : undefined, btn: k === "mayor" ? (pro ? E2("Ver en la subasta", "See at auction") : "") : bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es) });
   // 4ie · Se pide en la app: la prueba de manejo de cada carro y los servicios (oferta, precalificación o cita). La subasta, llamando.
   const pide = k !== "mayor", pedirHref = (id: string) => `/n/${ap.negocio.id}/ver?item=${id}`;
   const btnS = (s: SvcAutoPub) => (k === "cash" ? E2("Pedir oferta", "Get an offer") : k === "fin" ? E2("Pedir precalificación", "Get pre-qualified") : E2("Pedir cita", "Book"));
@@ -96,7 +97,7 @@ export function DlHoja({ v }: { v: DlV }) {
   if (!v.hoja) return null;
   const x = ap.carros.find((c) => c.id === v.hoja), s = x ? null : ap.servicios.find((c) => c.id === v.hoja);
   if (!x && !s) return null;
-  const cta: Cta = v.pide ? { l: x ? E2("Prueba de manejo", "Test drive") : v.itemS(s!).btn, icon: x ? "car" : "calendar", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref((x ?? s)!.id)); } }
+  const cta: Cta = v.pide ? { l: x ? bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es) : v.itemS(s!).btn, icon: x ? "car" : "calendar", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref((x ?? s)!.id)); } }
     : { l: v.llamarC.l, icon: v.llamarC.icon, go: () => { v.cerrar(); v.llamarC.go(); } };
   if (s) {
     const it = v.itemS(s);

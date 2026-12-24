@@ -35,7 +35,7 @@ export function Inventario({ lang, ciudad, t, casa, carro, r }: {
   const grupo = casa?.grupo ?? "vivienda";
   const meta = (x: FilaInv) => (t === "casa"
     ? [x.d.kind ? PROP[x.d.kind][es ? "es" : "en"] : "", x.d.rec === 0 ? E2("ESTUDIO", "STUDIO") : x.d.rec != null ? `${x.d.rec} ${E2("REC", "BD")}` : "", x.d.banos ? `${x.d.banos} ${x.d.banos === 1 ? E2("BAÑO", "BA") : E2("BAÑOS", "BA")}` : "", x.d.ft2 ? `${x.d.ft2.toLocaleString("en-US")} FT²` : "", x.zona ?? ""]
-    : [x.d.anio ? String(x.d.anio) : "", x.d.millas != null ? `${x.d.millas.toLocaleString("en-US")} MI` : "", E2("EN LA PUERTA", "OUT THE DOOR")]).filter(Boolean).join(" · ");
+    : [x.d.anio ? String(x.d.anio) : "", x.d.millas != null ? `${x.d.millas.toLocaleString("en-US")} MI` : "", x.d.titulo === "salvage" ? E2("TÍTULO SALVAGE", "SALVAGE TITLE") : x.d.titulo === "reconstruido" ? E2("TÍTULO RECONSTRUIDO", "REBUILT TITLE") : "", x.d.aparte ? E2("EN LA PUERTA, SIN PLACAS", "OUT THE DOOR, TAGS SEPARATE") : E2("EN LA PUERTA", "OUT THE DOOR")]).filter(Boolean).join(" · ");
   const fila = (x: FilaInv) => (
     <div key={x.id} data-inventario={x.id} style={{ display: "grid" }}>
       <BusinessRow name={x.titulo} meta={`${meta(x)}`.toUpperCase()} slot={`${usd(x.precio)}${t === "casa" && casa?.modo === "renta" && x.d.kind ? porL(x.d.kind, es) : ""}`} image={x.foto ?? undefined}
