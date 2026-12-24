@@ -57,7 +57,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     subs: string[]; tags: string[]; attrs: Record<string, unknown>; about: Bi | null; founded: number | null; phone: string | null;
     address: string | null; radius: number | null; from_home: boolean; lat: number | null; lng: number | null; mi: number | null;
     open: boolean; ciudad: string; estado: string; dow: number; hm: string; dia: number; mes: number; logo: string | null; cerrado_hoy: boolean; cerrado_temp: boolean; chat: boolean;
-    st: string; staff_off: boolean;
+    st: string; staff_off: boolean; items_free: number;
   }>(
     `select b.id, b.category_id as cat, b.city_id as city, b.name, s.plan, s.verified, s.rating_avg::float as rating, s.review_count as reviews,
             b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
@@ -67,6 +67,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
             negocio_abierto(b.id, now() at time zone c.timezone) as open,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
             c.name as ciudad, c.state as estado,
+            ${cfgSql("free_items")} as items_free,
             extract(dow from now() at time zone c.timezone)::int as dow, to_char(now() at time zone c.timezone, 'HH24:MI') as hm,
             extract(day from now() at time zone c.timezone)::int as dia, extract(month from now() at time zone c.timezone)::int as mes,
             b.logo_url as logo, coalesce(b.closed_on = (now() at time zone c.timezone)::date, false) as cerrado_hoy, coalesce(b.temp_closed_until > now(), false) as cerrado_temp,
@@ -177,7 +178,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
 
   const enCasa = b.from_home || (b.cat === "NEG-HOGAR" && !!b.radius);
   return {
-    id: b.id, cat: b.cat, pro, nombre: b.name, verificado: b.verified, abierto: b.open, telefono: b.phone, lat: b.lat, lng: b.lng, situacion: b.st,
+    id: b.id, cat: b.cat, pro, itemsFree: b.items_free, nombre: b.name, verificado: b.verified, abierto: b.open, telefono: b.phone, lat: b.lat, lng: b.lng, situacion: b.st,
     mensajes: b.chat, // Mensajes (2p): solo negocios con dueño en To'Latino
     hero: foto(urls[0] ?? null, 650), mosaico: [urls[1] ?? urls[0] ?? null, urls[2] ?? urls[0] ?? null].map((u) => foto(u, 650)),
     video: pro ? (vids as Map<string, VideoVivo>).get(b.id) ?? null : null, historia: pro ? (hist as Map<string, Historia>).get(b.id) ?? null : null,

@@ -121,7 +121,7 @@ export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tien
 }
 /* Datos de la especialidad que se cuentan como nota (marcas y tipos de vehículo ya alimentan «Trabaja con tu vehículo»). */
 const ESP_NOTA = ["espera_sala", "transporte_cortesia", "pago_plazos", "vende_piezas", "instala"];
-export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolean, tienda?: () => void, gomas = false) {
+export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolean, tienda?: () => void, gomas = false, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<Hoja | null>(null);
@@ -174,7 +174,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
     : E2("Es una solicitud: el negocio la confirma. Antes de enviar ves hasta cuándo contesta.", "This is a request: the business confirms it. Before sending you see when they reply by.");
   return {
-    op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, 4).map(item), desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
+    op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, tope).map(item), total: op.servicios.length, desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
     veh, casa, vehs, casas, setVehs, setCasas, cp, sheet, setSheet: (x: null | "veh" | "casa") => { if (x && !sesion) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); return; } setSheet(x); },
     llamar: () => { if (op.negocio.telefono) location.href = `tel:${op.negocio.telefono}`; }, pre, tienda, gomas: gomas && !!tienda, accion: (s: OficioPub) => accionDe(op, s, !!tienda),
   };

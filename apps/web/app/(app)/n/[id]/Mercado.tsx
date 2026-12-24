@@ -47,7 +47,7 @@ export function lineaMerc(p: ConOpciones, l: LineaMerc) {
   return { E, unit: p.cents + (E.ok ? E.extra : 0) };
 }
 
-export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
+export function useMerc(mp: MercPublico | null, es: boolean, sesion = false, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   // 9t · Productos guardados (./Corazon): sin sesión, a entrar y de vuelta a la hoja de ese producto (?tab=svc&producto=).
@@ -91,7 +91,7 @@ export function useMerc(mp: MercPublico | null, es: boolean, sesion = false) {
   const llamar = () => { if (mp.negocio.telefono) location.href = `tel:${mp.negocio.telefono}`; };
   const guardar = (id: string) => { void gd.cambiar(id).then((x) => { if (x) { setAvisoG(x); setTimeout(() => setAvisoG(null), 2600); } }); };
   return { may, mp, es, E2, nm, h, ord, secs, guardado: gd.guardado, guardar, avisoG, notes, riel, precio, antes, meta, pod, tot, mio, hoja, aviso, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), agregar, quitar, verPedido, llegar, llamar, linea,
-    otroMercado: !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0, top: mp.prods.filter((p) => !p.ago).slice(0, 4),
+    otroMercado: !!cart && cart.biz !== mp.negocio.id && cart.lines.length > 0, top: mp.prods.filter((p) => !p.ago).slice(0, tope), total: mp.prods.filter((p) => !p.ago).length,
     // C-008 · «Lo más pedido» de verdad: lo que el mercado fija y lo más pedido en 30 días (lib/merc-publico).
     pop: mp.pop.map((id) => mp.prods.find((p) => p.id === id)).filter((p): p is ProdMerc => !!p) };
 }

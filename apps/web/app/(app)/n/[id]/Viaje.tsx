@@ -19,7 +19,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const SALE = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { sab: E2("Sábado", "Saturday"), mie: E2("Miércoles", "Wednesday"), "15d": E2("Cada 15 días", "Every 2 weeks") }; };
 
-export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
+export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
     : [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("DISPONIBLE", "AVAILABLE"), v: disp }, h?.rampa ? { k: E2("RAMPA", "RAMP"), v: E2("Sí", "Yes") } : { k: E2("CRUZA ESTADOS", "CROSSES STATES"), v: tp.tags.includes("estados") ? E2("Sí", "Yes") : E2("No", "No") }];
   const llamar = () => { if (tp.negocio.telefono) location.href = `tel:${tp.negocio.telefono}`; };
   return { tp, es, E2, nm, pro, secs, notes, riel, desde, linea, hoja, router, llamar,
-    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: tp.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: tp.servicios.slice(0, tope).map(item), total: tp.servicios.length };
 }
 export type Vi = NonNullable<ReturnType<typeof useViaje>>;
 

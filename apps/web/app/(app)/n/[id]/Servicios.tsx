@@ -55,7 +55,7 @@ export function citaUrl(negocio: string, h: Hoja) {
   return `/n/${negocio}/cita?${q.toString()}`;
 }
 
-export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string | null = null) {
+export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string | null = null, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [modo, setModo] = useState<"svc" | "pro">("svc");
@@ -147,7 +147,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
     porPersona: (id: string) => { setFijo(id); setModo("svc"); window.scrollTo({ top: 0 }); },
     verSilla: (n: number) => router.push(`/n/${cp.negocio.id}/silla/${n}`),
     secs, notes, pros, mia, abrir, hoja, setHoja, cerrar: () => setHoja(null), prx, nxL, nm, g,
-    top: lista.slice(0, 4).map(item), desde, riel, nota,
+    top: lista.slice(0, tope).map(item), total: lista.length, desde, riel, nota,
   };
 }
 export type Svc = NonNullable<ReturnType<typeof useSvc>>;
