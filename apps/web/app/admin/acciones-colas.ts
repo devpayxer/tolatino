@@ -13,7 +13,7 @@ import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
-import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona, partesDelCaso, vendioEsosBoletos } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
@@ -490,6 +490,7 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
               next_review = case when $2 = 'valid' then least((now() + interval '3 months')::date, coalesce($6::date, expires_on)) else next_review end
         where id = $1::bigint`, [q.subject_id, accion, m, s.id, razon, vence]);
     if (q.business_id && l.status !== accion) avisa = { negocio: q.business_id, nombre: l.nombre, titulo: l.ti, licencia: q.subject_id, local: l.local };
+    if (q.business_id) await (await import("@/lib/escrito-a-mano")).revisarAbiertos(c, q.business_id); // 1146 · lo escrito a mano que la esperaba
     await c.query(`select licencias_refrescar($1)`, [q.business_id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, q.business_id ?? ""); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     if (q.business_id) await recalcularFiltrosSP(c, q.business_id); // «El médico habla español» sale de las licencias verificadas del equipo
     await cerrar(c, q, s, accion, m);
@@ -744,6 +745,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       return { rf: null, estado: null, cancelada: q.op };
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");
+    if (await vendioEsosBoletos(c, s.id, q.op)) return E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it."); // S-72
     const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.
     if (!p) return (await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.status = 'confirmed' and o.stage = 'on_the_way' and p.status = 'held' limit 1`, [q.op])).rowCount
@@ -982,6 +984,9 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
     `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
       where d.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));
+  // S-72 · Ni la de boletos que vendió cuando el negocio era suyo.
+  const vd = (await qAcceso<{ op: string | null }>({ equipo: s.id }, `select coalesce(d.operation_id, p.operation_id)::text as op from disputes d left join payments p on p.id = d.payment_id where d.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await vendioEsosBoletos(db(), s.id, vd?.op)) return no(E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it."));
   const D = await import("@/lib/disputas");
   // 20 nov · La auditoría entra con el cambio de la disputa, en su transacción (alGuardar): antes se escribía aparte, al cerrar el caso, y se saltaba
   // en silencio si el caso ya no estaba abierto (dinero aceptado para el cliente sin renglón). Cerrar el caso de la cola sigue después.
@@ -1189,3 +1194,29 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
     : accion === "advertir" ? E2("Advertencia al negocio. Recibe el aviso.", "Warning sent to the business. They get the notice.") : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
+/* 1146 (IX) · «Escrito a mano»: dejar salir lo que el negocio escribió, o dejarlo oculto con el motivo. */
+export async function decidirMano(id: string, mostrar: boolean, texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const m = motivoOk(texto);
+  if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
+  let avisa: { negocio: string; nombre: string } | null = null;
+  const r = await tx(async (c) => {
+    // Primero el artículo y después su caso, como al guardar en el panel (si no, se cruzan los candados).
+    if (/^\d{1,18}$/.test(String(id))) await c.query(`select 1 from items where id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.queue = 'mano' and q.subject_id ~ '^[0-9]{1,18}$') for update`, [id]);
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    if (q.queue !== "mano" || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    const x = await (await import("@/lib/escrito-a-mano")).decidirEscrito(c, { negocio: q.business_id, item: q.subject_id, ok: mostrar === true, motivo: m, staff: s.id });
+    await cerrar(c, q, s, mostrar === true ? "mostrar" : "ocultar", m);
+    await auditar(c, { actor: s.id, action: mostrar === true ? "escrito.mostrar" : "escrito.no_mostrar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { articulo: x?.nombre ?? "ya no está", estado: x?.estabaOculto ? "oculto" : "publicado" }, after: { estado: mostrar === true ? "sale" : "oculto" }, reason: m });
+    if (x && (mostrar !== true || x.estabaOculto)) avisa = { negocio: q.business_id, nombre: x.nombre }; // lo que ya salía y sigue saliendo no avisa
+    return "ok";
+  });
+  if (r !== "ok") return no(r);
+  const av = avisa as { negocio: string; nombre: string } | null;
+  if (av) await avisarNegocio(av.negocio, mostrar === true ? "biz_mano_ok" : "biz_mano_no", { item: `«${av.nombre}»`, ...(mostrar === true ? {} : { motivo: /[.!?]$/.test(m) ? m : `${m}.` }) }, { href: `/panel/${encodeURIComponent(av.negocio)}/vendes` }).catch(() => undefined);
+  listo();
+  return { ok: true, mensaje: mostrar === true ? E2("Listo: ya no está oculto.", "Done: it is no longer hidden.") : E2("Queda oculto con el motivo. El dueño recibe el aviso.", "It stays hidden with the reason. The owner is notified.") };
+}

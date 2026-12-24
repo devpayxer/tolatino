@@ -249,7 +249,7 @@ export type Actividad360 = NonNullable<Awaited<ReturnType<typeof actividadEvento
 export async function eventos360(negocio: string) {
   const [L, C] = await Promise.all([
     db().query<{ st: string; n: number; neto: number }>(
-      `select s.status as st, count(*)::int as n, coalesce(sum(coalesce(s.net_cents, (evt_liq_calc(s.event_date_id)).base)), 0)::int as neto from event_settlements s where s.business_id = $1 group by 1`, [negocio]),
+      `select s.status as st, count(*)::int as n, coalesce(sum(coalesce(s.net_cents, (evt_tramo_calc(s.event_date_id, s.tramo)).base)), 0)::int as neto from event_settlements s where s.business_id = $1 group by 1`, [negocio]),
     db().query<{ evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }>(
       `select e.title as evento, x.scope, x.reason_key as reason, x.by_kind as by, x.orders_n as ordenes, x.refunded_cents as devuelto, to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from event_cancellations x join events e on e.id = x.event_id where x.business_id = $1 order by x.created_at desc limit 10`, [negocio]),

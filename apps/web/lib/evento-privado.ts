@@ -93,8 +93,7 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
   if (!menus.length) return no("Agrega al menos un menú (o «Que me propongan»).", "Add at least one menu (or “Let them suggest”).");
   const on = p.on === undefined ? a0.on : p.on === true;
   if (on) {
-    const t = await (await import("./cobros")).tarjetaDe(negocio);
-    if (!t.cuenta) return no("Para encender Evento privado, conecta Cobros con tarjeta: el depósito se cobra en la app.", "To turn on Private event, connect Card payouts: the deposit is charged in the app.");
+    if (!(await (await import("./cuenta-activa")).cuentaActiva(negocio))) return no("Para encender Evento privado, conecta Cobros con tarjeta: el depósito se cobra en la app.", "To turn on Private event, connect Card payouts: the deposit is charged in the app.");
   }
   return tx(async (c): Promise<Res> => {
     const b = (await c.query<{ city: string; cat: string }>(`select city_id as city, category_id as cat from businesses where id = $1 for update`, [negocio])).rows[0];
@@ -121,7 +120,7 @@ export async function paginaEvp(negocio: string, userId: string | null): Promise
   const x = await contexto(db(), negocio, ["NEG-FOOD"]);
   if (!x) return null;
   const aj = await ajustesEvp(negocio);
-  if (!aj.on) return null;
+  if (!aj.on || !x.cuenta) return null; // sin cuenta activa no se podría aceptar ninguno
   const cfg = await valores("evp_anticipacion_dias", "evp_dias_adelante", "evp_pendientes_max");
   const ciudad = (await db().query<{ n: string }>(`select name as n from cities where id = $1`, [x.city])).rows[0]?.n ?? "";
   const u = userId ? (await db().query<{ nombre: string; tel4: string; n: number }>(
@@ -154,7 +153,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
     const aj = await ajustesEvp(negocio, c);
-    if (!aj.on) return no(`${x.name} no recibe eventos privados en la app por ahora: llámalo.`, `${x.name} is not taking private events in the app right now: call them.`);
+    if (!aj.on || !x.cuenta) return no(`${x.name} no recibe eventos privados en la app por ahora: llámalo.`, `${x.name} is not taking private events in the app right now: call them.`);
     if (p < aj.minParty || p > aj.capacity) return no(`Desde ${aj.minParty} hasta ${aj.capacity} personas.`, `From ${aj.minParty} to ${aj.capacity} guests.`);
     const desde = masDias(x.hoy, Math.max(aj.leadDays, cfg.evp_anticipacion_dias)), hasta = masDias(x.hoy, cfg.evp_dias_adelante);
     if (f.fecha < desde || f.fecha > hasta) return no(`Pídelo con ${Math.max(aj.leadDays, cfg.evp_anticipacion_dias)} días o más, para que preparen la comida.`, `Request it at least ${Math.max(aj.leadDays, cfg.evp_anticipacion_dias)} days ahead, so they can prepare the food.`, { fecha: true });

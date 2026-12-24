@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { EST_TX, type EstTx } from "./admin-tx";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { citasSinTope } from "./plan";
 
 /* 9n-18 · Negocio 360° › Operación (Super Admin.dc.html, tab 'oper'): cómo trabaja el negocio con lo que le piden. Arriba, 90 días: operaciones,
    cuánto acepta de lo que le piden, en cuánto responde (promedio) y cuántas se cancelaron o no se dieron; 30 días: vistas, contactos (toques en
@@ -11,7 +12,7 @@ export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: s
 export type Oper360 = {
   k90: { ops: number; acepta: number | null; resp: number | null; canc: number };
   k30: { vistas: number; contactos: number; ops: number; conv: number | null };
-  dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number } | null;
+  dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360;
 };
@@ -54,8 +55,8 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
       `select g::date::text as d, coalesce(v.n, 0)::int as n from generate_series((now() at time zone 'America/New_York')::date - 6, (now() at time zone 'America/New_York')::date, interval '1 day') g
          left join business_views_daily v on v.business_id = $1 and v.day = g::date order by g`, [id]),
     db().query<{ k: string; n: number }>(`select kind as k, count(*)::int as n from contact_taps where business_id = $1 and at > now() - interval '30 days' group by kind order by n desc limit 6`, [id]),
-    db().query<{ plan: string; cap: number; usados: number }>(
-      `select coalesce(s.plan, 'free') as plan, cfg_int('free_ops_cap') as cap,
+    db().query<{ plan: string; cap: number; usados: number; cat: string | null; pedidos: boolean }>(
+      `select coalesce(s.plan, 'free') as plan, b.category_id as cat, 'pedidos' = any(b.modules_on) as pedidos, cfg_int('free_ops_cap') as cap,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone c.timezone, 'YYYY-MM')) as usados
          from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [id]),
     db().query<{ k: string; n: number }>(
@@ -76,7 +77,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
-    dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap } : null,
+    dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
     cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X,
   };
 }

@@ -26,8 +26,9 @@ export async function GET(req: NextRequest) {
     const a = await (await import("@/lib/repartidor-dinero")).simAltaRepartidor(u.id, cuenta);
     return a ? new NextResponse(null, { status: 303, headers: { location: a } }) : new NextResponse("Enlace no válido", { status: 400 });
   }
-  const m = /^acct_sim_([a-z0-9-]{1,80})$/.exec(cuenta);
-  if (!m || !/^\/panel\/[a-z0-9-]{1,80}\/cobros\?vuelta=1$/.test(volver)) return new NextResponse("Enlace no válido", { status: 400 });
+  // El negocio sale del panel al que vuelve, no del nombre de la cuenta (la del segundo dueño lleva otra clave); abajo se exige que la cuenta sea la de ESE negocio.
+  const m = /^\/panel\/([a-z0-9-]{1,80})\/cobros\?vuelta=1$/.exec(volver);
+  if (!m || !/^acct_sim_[a-z0-9-]{1,100}$/.test(cuenta)) return new NextResponse("Enlace no válido", { status: 400 });
   const a = await accesoPanel(m[1]!, "pay");
   if (!a || a.kind !== "owner") return new NextResponse("Sin acceso", { status: 403 }); // JT · la cuenta del banco, solo el dueño
   // 9n · La cuenta habilitada y su auditoría, en la misma transacción (guardián auditoriaEnLaTransaccion).
@@ -38,6 +39,6 @@ export async function GET(req: NextRequest) {
     if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'cobros.activos', 'business', $2, $3, '{"modo":"simulador"}'::jsonb)`, [a.yo.id, a.negocio.id, a.negocio.city_id]);
     return u;
   });
-  if (u.rowCount) await (await import("@/lib/avisos")).avisarNegocio(a.negocio.id, "biz_stripe_on", {}, { href: `/panel/${a.negocio.id}/vendes/pedidos` });
+  if (u.rowCount) await (await import("@/lib/avisos")).avisarNegocio(a.negocio.id, "biz_stripe_on", {}, { href: `/panel/${a.negocio.id}/cobros` });
   return new NextResponse(null, { status: 303, headers: { location: volver } }); // relativa: sirve detrás del proxy
 }

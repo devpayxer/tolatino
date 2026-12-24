@@ -10,6 +10,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { DIAS_INSC, dowDe, etiquetaGrupo, fechaCorta, FORMA, horaInsc, planTexto, PLANES, resumenEdu, sumarDiasI, tituloEdu, usdI, type CursoH, type GrupoH } from "@/lib/inscripciones-comun";
 import { eduAbrirGrupo, eduGuardar, eduQuitarGrupo } from "./acciones-edu";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera, esperaCobro } from "./cobro-espera";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
 
@@ -54,8 +55,8 @@ export function cursoBloques(c: Ctx, x: CursoH, save: (p: Parameters<typeof eduG
     n: x.cents, fmt: (n) => n || !nik ? usdI(n) : E2("Gratis", "Free"), sig: (n, d) => d < 0 ? Math.max(x.k === "curso" ? x.mat + 100 : nik ? 0 : 100, n - stp) : Math.min(5000000, n + stp), save: (n) => save({ item: x.id, precio: n }) }));
   if (x.k === "curso") {
     out.push(pasoSrv({ t: nik ? E2("Inscripción · aparta el cupo", "Signup fee · holds the spot") : E2("Matrícula · aparta el cupo", "Registration · holds the seat"),
-      s: x.mat ? E2(`Hoy se retienen ${usdI(x.mat)} · se descuenta del total; si el grupo no abre, se devuelve`, `${usdI(x.mat)} held today · comes off the total; refunded if the group does not open`) : E2("Sin matrícula: pagan el primer día", "No registration: they pay on day one"),
-      n: x.mat, fmt: usdI, sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(x.cents - 100, n + 500), save: (n) => save({ item: x.id, mat: n }) }));
+      s: x.mat && enEspera(c, x.mat, true) ? E2("Guardada, en espera: todavía no se cobra", "Saved, waiting: not charged yet") : x.mat ? E2(`Hoy se retienen ${usdI(x.mat)} · se descuenta del total; si el grupo no abre, se devuelve`, `${usdI(x.mat)} held today · comes off the total; refunded if the group does not open`) : E2("Sin matrícula: pagan el primer día", "No registration: they pay on day one"),
+      n: x.mat, fmt: usdI, sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(x.cents - 100, n + 500), save: (n) => save({ item: x.id, mat: n }) }), ...esperaCobro(c, x.mat, true));
     if (!nik) out.push({ type: "chips", k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), help: planTexto(x.cents, x.mat, x.plan, es),
       items: PLANES.map((n) => ({ l: n ? String(n) : E2("Sin plan", "None"), v: x.plan === n ? "selected" : "filter", onClick: () => save({ item: x.id, plan: n }) })) });
   } else out.push({ type: "rows", items: [{ icon: "star", t: E2("Primera clase gratis", "First class free"), s: x.g1 ? E2("Sin tarjeta y sin compromiso.", "No card and no commitment.") : E2("Apagado", "Off"), tgOn: x.g1, compact: true, onTg: () => save({ item: x.id, g1: !x.g1 }) }] });

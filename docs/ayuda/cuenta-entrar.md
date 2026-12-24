@@ -23,6 +23,7 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Pide otro código antes de 30 segundos | «Espera unos segundos para pedir otro código.» | Esperar y tocar Reenviar. |
 | Código equivocado | «Ese código no es. Revísalo e inténtalo otra vez.» | Revisar el texto recibido. |
 | 5 códigos equivocados, o más de 5 códigos pedidos en una hora | «Demasiados intentos. Prueba otra vez en una hora.» | Esperar una hora. Es para proteger tu cuenta. |
+| Pidió otro código y escribe el primero | «Ese código no es. Revísalo e inténtalo otra vez.» | Usar el último que llegó: al pedir otro, los anteriores dejan de servir. Cada código sirve una sola vez. |
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
 | Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
 | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
@@ -64,6 +65,7 @@ straight in; if it is new, we ask for your name.
 | Asks for another code before 30 seconds | «Wait a few seconds to ask for another code.» | Wait and tap Resend. |
 | Wrong code | «That code is not right. Check it and try again.» | Check the text you received. |
 | 5 wrong codes, or more than 5 codes asked in an hour | «Too many attempts. Try again in an hour.» | Wait an hour. It is to protect your account. |
+| Asked for another code and types the first one | «That code is not right. Check it and try again.» | Use the last one received: asking for another one turns off the earlier ones. Each code works only once. |
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
 | Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
 | Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |

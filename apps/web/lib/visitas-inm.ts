@@ -483,6 +483,10 @@ export async function retirarAnuncio(c: PoolClient, negocio: string, itemId: str
   for (const x of L) await retirarUna(c, x.id, x.g, por);
   return L.length;
 }
+/* Lo que pasa con las visitas vivas de un anuncio que el equipo saca de la vista (o vuelve a mostrar): ocultar las cancela; solo pausar las deja en espera. */
+export async function visitasDelAnuncio(c: PoolClient, negocio: string, itemId: string, ocultar: boolean, soloPausar: boolean): Promise<number> {
+  return !ocultar ? seguirVisitas(c, negocio, itemId) : soloPausar ? pausarVisitas(c, negocio, itemId) : retirarAnuncio(c, negocio, itemId, "equipo");
+}
 async function retirarUna(c: PoolClient, id: string, grupo: unknown, por: "rented" | "sold" | "hidden" | "equipo") {
   const equipo = por === "equipo";
   await c.query(`update operations set status = 'cancelled', cancelled_by = $3, cancelled_at = now(), cancel_reason = 'retirado', status_detail = $2, respond_by = null, updated_at = now() where id = $1::bigint`,

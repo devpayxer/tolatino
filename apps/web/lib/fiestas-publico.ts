@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { enPausa } from "./modulo-pausa";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { diasOcupados } from "./fiestas";
@@ -27,6 +28,8 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   if (!b || b.cat !== "NEG-FIESTA" || (b.off ?? {}).svc) return null;
   const s = (await db().query<{ dep: number; guests: number | null; ahead: number; cancel: number }>(
     `select deposit_cents as dep, guests_max as guests, book_ahead_days as ahead, cancel_full_days as cancel from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  // IV (POR-6) · Sin cuenta de cobro activa no se cobra depósito: la página no lo anuncia.
+  const activa = await cuentaActiva(negocio);
   const ahead = s?.ahead ?? 180, hasta = sumarDias(b.hoy, ahead);
   const [S, I, D, F] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
@@ -48,7 +51,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
-    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: s?.dep ?? 0, zone: b.zone, cancel: s?.cancel ?? 30, tags,
+    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: depositoVisible(s?.dep ?? 0, activa), zone: b.zone, cancel: s?.cancel ?? 30, tags,
     sinLocal: b.casa, soloTienda, booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, cotOff: enPausa(b.off, "cot"), esp: tags.includes("esp") || (b.langs ?? []).includes("es"),
     fecha: fila ? { e: fila.e, day: fila.day, g: fila.g, w: fila.w } : null, sesion: !!userId,
   };

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { TIPO_SQL } from "./tipo-negocio";
 import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
@@ -22,7 +23,7 @@ export type InscPublica = {
   how: { presencial: boolean; linea: boolean; hibrido: boolean; esp: boolean };
   ninos: { cuidado: boolean; edad: [number, number] | null; lic: LicNinos; libres: number; semana: number | null; ccis: boolean; comidas: boolean; ext: boolean; noche: boolean;
     transporte: boolean; medicaid: boolean; espera: number | null; recibe: boolean; casa: boolean } | null;
-  dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
+  dep: { memb: boolean; liga: boolean; contrato: number; salir: number; inscripcion: number | null; guarderia: boolean; hasta: string | null; sueltos: boolean } | null;
   booking: boolean; // inscribirse en la app (4ee): solo Pro
 };
 
@@ -50,7 +51,8 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   const G = I.length ? (await db().query<GrupoPub & { item: string }>(
     `select g.id::text, g.item_id::text as item, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.start_min as min, g.dows
        from class_groups g where g.item_id = any($1::bigint[]) and g.status = 'open' and (g.ends_on is null or g.ends_on >= $2::date) order by g.starts_on, g.start_min nulls first, g.id`, [I.map((x) => x.id), b.hoy])).rows : [];
-  const cursos: CursoPub[] = I.map((x) => ({ ...x, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
+  const activa = b.plan === "pro" && await cuentaActiva(negocio); // IV (POR-6) · sin cuenta de cobro no se retiene matrícula ni depósito: la página no los anuncia (el precio ya los incluye)
+  const cursos: CursoPub[] = I.map((x) => ({ ...x, mat: depositoVisible(x.mat, activa), grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
   let tipo = "", ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
   if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");
@@ -68,6 +70,6 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, foto: b.foto }, rubro, tipo, secciones: S.rows.filter((x) => usados.has(x.id)), cursos, tags: fv, hoy: b.hoy,
     how: { presencial: b.p ?? (fv.includes("presencial") || !fv.includes("linea")), linea: b.l ?? fv.includes("linea"), hibrido: b.h ?? fv.includes("hibrido"), esp: b.esp ?? fv.includes("esp") },
-    ninos, dep, booking: b.plan === "pro" && !(b.off ?? {}).svc,
+    ninos, dep, booking: b.plan === "pro" && !(b.off ?? {}).svc && ninos?.recibe !== false,
   };
 }

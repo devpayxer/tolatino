@@ -563,14 +563,16 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   try {
     hecho = await tx(async (c) => {
       await ponerAcceso(c, { negocio });
-      const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string | null; pst: string | null; fee: number }>(
-        `select o.id::text, o.city_id as city, o.details->>'event_date_id' as fid, o.user_id::text as uid, e.title, b.name as org, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
+      const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string | null; pst: string | null; fee: number; hoy: boolean }>(
+        `select o.id::text, evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy, o.city_id as city, o.details->>'event_date_id' as fid, o.user_id::text as uid, e.title, b.name as org, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
            from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id join businesses b on b.id = o.business_id
            left join payments p on p.operation_id = o.id and p.kind = 'full'
           where o.number = $1 and o.kind = 'tickets' and o.business_id = $2 and o.pay_mode = 'app' and o.status = 'confirmed' for update of o`, [numero, negocio])).rows[0];
       if (!o) throw no("Esa orden no existe.", "That order does not exist.");
       const ya = (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where idem_key = $1`, [idem])).rows[0];
       if (ya) return { rf: "", fid: o.fid, title: o.title, n: 0, total: ya.amt, uid: o.uid, org: o.org, holders: [] };
+      // S-72 (1247) · Lo que vendió un dueño anterior sale de su pago, y el boleto devuelto volvería a la venta para el de hoy: no lo decide quien no lo cobró.
+      if (!o.hoy) throw no("Estos boletos los vendió el dueño anterior y el dinero es suyo: quien los compró puede cancelarlos o pedir ayuda desde su orden, y lo decide To'Latino.", "The previous owner sold these tickets and the money is theirs: the buyer can cancel them or ask for help from their order, and To'Latino decides.");
       if (!o.pid || !["captured", "partially_refunded"].includes(o.pst ?? "")) throw no("Esta orden no tiene un cobro que devolver.", "This order has no charge to refund.");
       const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.code = any($2::text[]) order by t.id for update of t`, [o.id, codes])).rows;
       if (sel.length !== codes.length) throw no("Uno de esos boletos no es de esta orden.", "One of those tickets is not in this order.");
@@ -705,7 +707,7 @@ export async function despuesPanel(negocio: string, eventoId: string): Promise<D
       `select /* pantalla */ o.number as num, ${QUIEN("u")} as quien, r.amount_cents as monto, (select count(*)::int from ticket_refund_lines l where l.refund_id = r.id and l.ticket_id is not null) as boletos,
               r.initiated_by as por, r.status as estado, ${ISO("r.created_at")} as at
          from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id join users u on u.id = o.user_id
-        where o.kind = 'tickets' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint order by r.id desc limit 60`, [eventoId, negocio]),
+        where o.kind = 'tickets' and o.business_id = $2 and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and (o.details->>'event_id')::bigint = $1::bigint order by r.id desc limit 60`, [eventoId, negocio]),
     db().query<{ hechas: number; pend: number }>(
       `select count(*) filter (where x.status = 'claimed')::int as hechas, count(*) filter (where x.status = 'pending')::int as pend from ticket_transfers x join tickets t on t.id = x.ticket_id
         where x.kind = 'transfer' and t.event_id = $1::bigint`, [eventoId]),
@@ -726,5 +728,5 @@ export async function boletosOrdenPanel(negocio: string, numero: string): Promis
   return (await db().query<{ code: string; tipo: string; precio: number; estado: string; quien: string }>(
     `select /* pantalla */ t.code, coalesce(tt.name->>'es', et.zone->>'es', '') as tipo, t.price_cents as precio, t.status as estado, ${QUIEN("u")} as quien
        from tickets t join operations o on o.id = t.operation_id left join users u on u.id = t.holder_user_id left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
-      where o.number = $1 and o.business_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app' and t.status <> 'replaced' order by t.table_id nulls first, t.id`, [numero, negocio])).rows;
+      where o.number = $1 and o.business_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app' and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and t.status <> 'replaced' order by t.table_id nulls first, t.id`, [numero, negocio])).rows;
 }

@@ -6,11 +6,13 @@ import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { db } from "./db";
+import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
 import { TLOnbNeg } from "./onb/datos";
 import { aPanel, fuerza, prueba, seDuerme, type DiaPanel } from "./panel-reglas";
 import { topeFreeDe } from "./pedir";
+import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
 import { clienteReservado } from "./equipo-partes";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
@@ -272,6 +274,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
     trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, reservado: clienteReservado(b.cat, b.subs),
+    // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
+    // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
+    cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today, cerro }, yo: acc.soloVer ? null : acc.yo.first_name,
@@ -289,7 +294,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     precio: pag ? b.precio : null, precioSug: pag ? sugerirPrecio(b.precio_prom, moduloPrecio(b.cat)) : null, fundado: pag ? b.fundado : null,
     // C-019 · «Para quién atiendes» (solo Belleza): category_attrs.who; null = este negocio no lo tiene (no se muestra el control).
     quien: pag && b.cat === "NEG-BELL" ? (quienValido(b.attrs?.who) ?? []) : null, precioAdm: !!b.admin_edits?.price_level, quienAdm: !!b.admin_edits?.quien, amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
-    owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados,
+    owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados, citasSinTope: citasSinTope(b.cat), sinTope: citasSinTope(b.cat) && !b.mods.includes("pedidos"),
     hoy: { fecha: b.hoy, tz: b.tz, dow: b.dow, hm: b.hm, saludo: ahoraHora < 12 ? (es ? "Buenos días" : "Good morning") : ahoraHora < 19 ? (es ? "Buenas tardes" : "Good afternoon") : es ? "Buenas noches" : "Good evening" },
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !esAlcohol(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !esAlcohol(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,

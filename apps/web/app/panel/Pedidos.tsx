@@ -84,7 +84,9 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
     { k: E2("VENDIDO HOY", "SOLD TODAY"), v: `$${((H?.vendido ?? 0) / 100).toFixed(0)}` },
     { k: E2("VISTAS HOY", "VIEWS TODAY"), v: String(d.kpis.viewsToday) },
   ] }];
-  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
+  // DO-1 (GL-1) · Un consultorio no tiene tope de citas: solo se cuenta lo que vende (si recibe pedidos).
+  if (!d.pro && d.citasSinTope) { if (!d.sinTope) out.push({ type: "note", tone: d.usadosMes >= d.tope ? "warn" : "info", icon: "star", t: E2(`Free: ${Math.min(d.usadosMes, d.tope)} de ${d.tope} pedidos en línea este mes. Tus citas no tienen límite.`, `Free: ${Math.min(d.usadosMes, d.tope)} of ${d.tope} online orders this month. Your visits have no limit.`) }); }
+  else if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
     ? E2(`Free: llegaste a ${d.tope} de ${d.tope} pedidos o citas en línea este mes. Hasta el día 1, los vecinos te llaman o te escriben. Con Pro no hay límite.`, `Free: you reached ${d.tope} of ${d.tope} online orders or bookings this month. Until the 1st, neighbors call or message you. Pro has no limit.`)
     : E2(`Free: ${d.usadosMes} de ${d.tope} pedidos o citas en línea este mes. Al llegar a ${d.tope}, te contactan por teléfono.`, `Free: ${d.usadosMes} of ${d.tope} online orders or bookings this month. After ${d.tope}, clients call you.`) });
   // BZ · Aviso (no pausa nada): cancelaste varios pedidos ya aceptados y la tasa de 30 días pasó del umbral. Lo decide el servidor (cancelaciones-aviso).

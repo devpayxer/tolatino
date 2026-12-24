@@ -24,6 +24,9 @@ export function anuncioOcultoCortaVisitas({ existsSync, falla, sinComent, codigo
   }
   if (vistas < 5) falla(G, V, 0, `solo se hallaron ${vistas} funciones que ocultan un artículo (se esperaban 5 o más): el guardián dejó de verlas`);
 
+  const em = "apps/web/lib/escrito-a-mano.ts";
+  if (existsSync(em) && !(new Map(funciones(em)).get("revisarEscritos") ?? "").includes("if (!suyo) await visitasDelAnuncio(c, negocio, f.id, true, true);")) falla(G, em, 0, "revisarEscritos: lo que espera al equipo deja sus visitas en espera");
+
   // (2) y (3)
   const F = new Map(funciones(V)), t = una(sinComent(V)), pide = (n, trozo, msg) => { if (!(F.get(n) ?? "").includes(trozo)) falla(G, V, 0, `${n}: ${msg}`); };
   if (!t.includes("ip.business_id = o.business_id and ip.status = 'hidden'))`")) falla(G, V, 0, "EN_PAUSA: una visita viva cuyo artículo está oculto");

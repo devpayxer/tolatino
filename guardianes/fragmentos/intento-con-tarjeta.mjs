@@ -1,0 +1,51 @@
+// 24 dic (ADM-50, VII) · Guardián intentoConTarjeta: tras un «no» del banco el siguiente intento estrena llave (Stripe repite el «no» a la misma), y un doble toque, un corte de red o la
+// verificación del banco es el mismo intento, con la suya. Una sola función para todos los motores (lib/pagos/intento-tarjeta.ts, dentro de la pasarela). Lo carga cargarFragmentos.
+// Al revés: pruebas/alreves/alrevesIntentoConTarjeta.cjs. De punta a punta: pruebas/e2e/intento-nuevo.cjs.
+const G = "intentoConTarjeta";
+export const NOMBRE = G;
+
+export function intentoConTarjeta({ falla, sinComent, codigo }) {
+  const L = "apps/web/lib/", I = `${L}pagos/intento-tarjeta.ts`, P = `${L}pagos/pasarela.ts`;
+  const lee = (f) => sinComent(f).replace(/\s+/g, " "), pide = (f, t, re, m) => { if (!re.test(t)) falla(G, f, 0, m); };
+  const i = lee(I), p = lee(P);
+  pide(I, i, /if \(!f \|\| CERRADO\.has\(f\.st\)\) \{ await db\(\)\.query\(`insert into card_attempts/, "tras un intento cerrado no nace otro");
+  pide(I, i, /const CERRADO = new Set\(\["no", "soltado"\]\)/, "solo un «no» o lo soltado cierra un intento: lo que no contestó sigue siendo el mismo");
+  pide(I, i, /idem: f\.n \? `\$\{llave\}-r\$\{f\.n\}` : llave,/, "el intento nuevo no lleva su propia llave");
+  pide(I, i, /on conflict \(base_idem, n\) do nothing/, "dos toques a la vez abren dos intentos");
+  pide(I, i, /else if \(r\.definitivo \|\| NADA_SALIO\.has\(r\.codigo\)\) await cerrar\(i\.id, "no", null\);/, "un intento se cierra sin un «no» definitivo");
+  pide(I, i, /for \(const o of abiertos\) if \(!\(await resolver\(o, x\.usuario!\.id, m\)\)\) return espera;.*insert into card_attempts/, "se abre otro intento sin preguntar qué pasó con el que nadie contestó");
+  pide(I, i, /if \(!q\.ok\) return false;/, "si la pasarela no contesta la pregunta, se da por no cobrado");
+  pide(I, i, /if \(!\(await m\.soltar\(h\.id, \{ monto: h\.centavos, persona \}\)\)\) return false;/, "lo retenido por el intento anterior no se suelta antes del siguiente");
+  pide(I, i, /const HORAS_LLAVE = 23;/, "una llave que Stripe ya olvidó se vuelve a mandar sin preguntar");
+  pide(I, i, /meta: \{ \.\.\.f\.meta, tl_intencion: `card_attempts:\$\{f\.id\}` \}/, "el reintento no manda los mismos datos, o va sin el dato con que se le pregunta a Stripe");
+  pide(P, p, /\(e\.tipo === "card_error" \|\| e\.tipo === "invalid_request_error"\) && !\[401, 403, 409, 429\]\.includes\(e\.estado\) \? \{ definitivo: true \}/, "un corte, una llave de acceso mala o una llave en uso cuenta como un «no» del banco");
+  pide(P, p, /e\.tipo === "idempotency_error" \|\| e\.estado >= 500\) \? \{ otraLlave: true \}/, "una caída de Stripe deja la tarjeta atascada en la misma llave");
+  pide(P, p, /qAcceso\(\{ sistema: "cobros" \}, `select 1 from payments where stripe_payment_intent = \$1::text union all select 1 from sponsorship_payments where pi = \$1::text limit 1`, \[pi\]\)\)\.rowCount\) return false/, "se puede soltar lo que respalda una compra guardada");
+  pide(P, p, /=> soltarIntento\(pi, x\), simulada/, "el intento suelta sin mirar si hay una compra guardada");
+  pide(P, p, /a\.monto === centavos \|\| .{0,90}return true; return soltarIntento\(a\.pi, \{ monto: a\.monto, persona \}, true\);/, "una verificación del banco por un monto sirve para otro");
+  if ((p.match(/if \(x\.usuario && !x\.fuera && !\(await soltarOtroMonto\(x\.idem, x\.centavos, x\.usuario\.id\)\)\) return/g) ?? []).length + (p.match(/if \(x\.usuario && !\(await soltarOtroMonto/g) ?? []).length !== 2) falla(G, P, 0, "retener y retenerPlataforma no miran si la verificación era por otro monto");
+  pide(I, i, /if \(!st\) return espera;/, "una retención que no se pudo mirar se da por buena");
+  pide(I, i, /if \(f && f\.uid !== x\.usuario!\.id\) return espera;/, "se usa el intento de otra persona");
+  for (const fn of ["retener", "retenerPlataforma"]) {
+    const a = p.search(new RegExp(`async ${fn}\\(x: `)), b = a < 0 ? "" : p.slice(a, p.indexOf(" async ", a + 20) + 1 || undefined), t = p.slice(a, a + 9000);
+    const e = t.indexOf("await empezarIntento("), s = t.indexOf('stripe<'), k = t.indexOf("const idem = I.i.idem; x = { ...x, meta: I.i.meta }; return cerrarIntento(I.i,");
+    if (a < 0 || !b || e < 0 || k < e || s < k) falla(G, P, 0, `${fn}: la llave del intento se decide antes de ir a Stripe y su resultado se anota (empezarIntento, cerrarIntento)`);
+  }
+  // Cada retención con la persona en la app lleva la tarjeta en su llave: sin ella no se sabe qué intentos son del mismo pago con otra tarjeta.
+  let vistos = 0;
+  for (const f of codigo.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && !x.endsWith("pagos/pasarela.ts"))) {
+    const t = lee(f);
+    for (const m of t.matchAll(/pasarela\.(?:retener|retenerPlataforma)\(\{/g)) {
+      const x = t.slice(m.index, m.index + 700), fin = x.search(/\}\)(?:;|\.)/), y = fin < 0 ? x : x.slice(0, fin);
+      if (/fuera: true/.test(y) || /tl_intencion/.test(y)) continue;
+      if (!/usuario: \{/.test(y)) { falla(G, f, 0, "una retención sin decir de quién es (usuario) no lleva la cuenta de sus intentos"); continue; }
+      vistos++;
+      const con = /idem: `[^`]*\$\{(?:\w+\.)?(?:pm|pmOk|p)\.slice\(-24\)\}[^`]*`/.test(y);
+      if (!con) falla(G, f, 0, "una retención con la persona en la app sin la tarjeta en su llave (…-${pm.slice(-24)})");
+    }
+  }
+  if (vistos < 13) falla(G, L, 0, `solo se vieron ${vistos} retenciones con la persona en la app: la búsqueda del guardián se quedó corta`);
+  for (const f of [`${L}patrocinio.ts`, `${L}patrocinio-evento.ts`]) pide(f, lee(f), /, idem = `pat-(?:negocio|evento)-\$\{\w+\}-\$\{x\.clave\}`;.{0,260}from sponsorship_payments where idem_key = \$1`, \[idem\]/, "un patrocinio ya pagado con otra tarjeta se cobraría otra vez (el libro va por la clave, sin la tarjeta)");
+  // La pantalla no estrena clave tras un «no»: la clave dice de qué pago es (si no, sin respuesta y con clave nueva, se retiene dos veces).
+  for (const f of codigo.filter((x) => /^apps\/web\/app\/.*\.tsx$/.test(x))) if (/(?:setDeclinada\([^)]*\)|setError\([^;{}]*\)|fallo\(r\)); clave\.current = uuid\(\)/.test(lee(f))) falla(G, f, 0, "la pantalla estrena clave tras un fallo del pago: los intentos los cuenta el servidor");
+}

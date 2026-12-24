@@ -8,6 +8,7 @@ import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registra
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
+import { AHORA_PIDE } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
@@ -43,14 +44,15 @@ const NIVELES: Nivel[] = ["cero", "algo", "medio"];
 const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "");
 
 /* ── El negocio y el servicio ── */
-type Ctx = { id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; hoy: string; cat: string; subs: string[]; tipo: string | null;
+type Ctx = { licDhs: boolean; id: string; name: string; city: string; tz: string; plan: string; mods: string[]; off: Record<string, unknown>; cuenta: string | null; hoy: string; cat: string; subs: string[]; tipo: string | null;
   ov: string | null; ovFe: string | null; reply: number; feReply: number; contrato: number; salir: number; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null };
-async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroInsc; neutro: boolean; kn: KindNinos | null }) | null> {
+async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroInsc; neutro: boolean; kn: KindNinos | null; llama: boolean }) | null> {
   const x = (await c.query<Ctx>(
     `select b.id, b.name, b.city_id as city, ci.timezone as tz, coalesce(st.plan, 'free') as plan, b.modules_on as mods, coalesce(b.modules_off, '{}'::jsonb) as off, b.category_id as cat,
             case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as cuenta,
             (now() at time zone ci.timezone)::date::text as hoy,
+            exists (select 1 from licenses l where l.business_id = b.id and l.kind = 'pa_dhs_childcare' and l.member_id is null and l.status = 'valid' and (l.expires_on is null or l.expires_on >= (now() at time zone ci.timezone)::date)) as "licDhs",
             ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs, s.kind_override as ov, (select f.kind_override from fe_settings f where f.business_id = b.id) as "ovFe",
             coalesce(s.reply_h, ${cfgSql("insc_responder_h")}) as reply, ${cfgSql("fe_responder_h")} as "feReply", coalesce(s.contract_m, 0) as contrato, coalesce(s.cancel_fee_cents, 0) as salir
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join insc_settings s on s.business_id = b.id
@@ -60,7 +62,9 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const kn = rubro === "ninos" ? kindNinosDe(x.tipo, x.ov) : null;
   // 4ie · Iglesias: consejería, capellanía, oración y recuperación son NEUTRAS (avisos sin el lugar ni el servicio; nota cifrada).
   const kf = rubro === "fe" ? kindFeDe(x.tipo, x.ovFe) : null;
-  return { ...x, rubro, kn, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
+  // Quién recibe por la app (fase4-edu-ninos-deporte §6 #9 y #10): guardería y cuidado en casa, solo con su licencia vigente; niñera y nana, nunca. Se llama.
+  const llama = kn === "ninera" || (!!kn && esCuidado(kn) && !x.licDhs);
+  return { ...x, cuenta: pasarela.cuentaUsable(x.cuenta), rubro, kn, llama, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
 }
 type Svc = { id: string; k: KindInsc; name: Bi; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; no: Bi[]; inc: Bi[]; foto: string | null; fe: string | null; dur: boolean };
@@ -128,7 +132,7 @@ const pideFe = (s: Svc, neutro: boolean) => s.k === "curso" || s.fe === "don" ||
 export type BookingInsc = {
   negocio: { id: string; nombre: string; foto: string | null; telefono: string | null }; rubro: RubroInsc; cuidado: boolean; neutro: boolean;
   svc: Svc; grupos: GrupoB[]; bandas: BandaB[]; necesitaGrupo: boolean; sinGrupos: boolean; mat: number; matLocal: number; plan: number; contrato: number; salir: number;
-  g1: "si" | "usada" | null; para: Para[]; espera: { id: string; pos: number; estado: string; vence: string | null } | null; mias: number; free: boolean; tarjeta: boolean; hoy: string;
+  g1: "si" | "usada" | null; para: Para[]; espera: { id: string; pos: number; estado: string; vence: string | null } | null; mias: number; free: boolean; llama: boolean; tarjeta: boolean; hoy: string;
   // 4ie · Iglesias: «Pedir fecha» (sin grupos con fecha: la fecha deseada y la franja), neutro (consejería) y el tope de Free (10 al mes).
   fecha: boolean; fechas: string[]; tope: boolean;
   // 9n-5 · Los plazos de Sistema › Configuración que la pantalla dice (la oferta de la lista, la baja de una membresía, el borrado de los datos del niño).
@@ -156,6 +160,7 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
        from waitlist_entries w where w.user_id = $1::uuid and w.item_id = $2::bigint and w.status in ('waiting', 'offered') order by w.id desc limit 1`, [userId, s.id])).rows[0] ?? null : null;
   const mias = userId ? ((await db().query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1::uuid and kind = 'enrollment' and (details->>'item_id') = $2 and status = any($3::text[])`, [userId, s.id, VIVAS])).rows[0]?.n ?? 0) : 0;
   const tarjeta = !!x.cuenta && x.plan === "pro" && x.rubro !== "fe";
+  if (!tarjeta) s.mat = 0; // IV (POR-6) · sin cuenta activa la matrícula puesta espera: ni se ve ni se cobra (el precio es el mismo)
   const mat = s.k === "curso" && s.mat > 0 && tarjeta ? s.mat : 0;
   const fecha = x.rubro === "fe" && s.k === "clase" && !tieneGrupos;
   const tope = x.rubro === "fe" && x.plan !== "pro" && await topeFe(db(), x.id);
@@ -163,7 +168,7 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
     negocio: { id: x.id, nombre: x.name, foto: x.foto, telefono: x.phone }, rubro: x.rubro, cuidado, svc: s, grupos: G, bandas: B,
     sinGrupos: !tieneGrupos, mat, matLocal: s.k === "curso" && s.mat > 0 && !mat ? s.mat : 0,
     plan: s.k === "curso" ? s.plan : 0, contrato: x.rubro === "dep" && s.k === "mes" ? x.contrato : 0, salir: x.rubro === "dep" && s.k === "mes" ? x.salir : 0,
-    g1, para: x.rubro === "ninos" ? ["hijo"] : ["yo", "hijo", "otro"], espera, mias, free: x.plan !== "pro", tarjeta, hoy: x.hoy,
+    g1, para: x.rubro === "ninos" ? ["hijo"] : ["yo", "hijo", "otro"], espera, mias, free: x.plan !== "pro", llama: x.llama, tarjeta, hoy: x.hoy,
     neutro: x.neutro || (x.rubro === "fe" && NEUTRO_FE.test(`${s.name.es} ${s.name.en}`)), necesitaGrupo: !fecha && !B.length && (tieneGrupos || s.k === "curso" || s.k === "clase" || s.k === "hora"),
     fecha, fechas: fecha ? fechasFe(x.hoy) : [], tope, plazos: await plazosInsc(),
   };
@@ -201,6 +206,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (x.off.svc) { await c.query("rollback"); return no(`${x.name} no recibe inscripciones en línea por ahora: llama al lugar.`, `${x.name} is not taking online enrollments right now: call the place.`); }
     // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
+    if (x.llama) { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
     if (x.plan !== "pro" && x.rubro !== "fe") { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
     if (x.plan !== "pro" && await topeFe(c, x.id)) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama a la oficina.`, `${x.name} already got this month's in-app requests: call the office.`); }
     if (x.rubro === "ninos" && para !== "hijo") { await c.query("rollback"); return no("Los programas de niños se piden para tu hijo o hija.", "Kids programs are requested for your child."); }
@@ -255,13 +261,14 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     const g1 = s.g1 && s.k !== "curso" && !(await c.query(`select 1 from operations o join operation_events e on e.operation_id = o.id and e.kind = 'insc_g1' where o.user_id = $1 and o.business_id = $2 and e.at > now() - interval '90 days' limit 1`, [userId, negocio])).rowCount;
     // El dinero: solo la matrícula de un curso, y solo si el lugar cobra con tarjeta.
     // Iglesias nunca cobra en la app (sinDineroEnVisitas): ni matrícula ni donativo.
+    if (!x.cuenta) s.mat = 0; // IV (POR-6) · la matrícula en espera tampoco queda en la inscripción
     const mat = x.rubro === "fe" ? 0 : s.k === "curso" && s.mat > 0 && x.cuenta ? s.mat : 0;
     const planN = f.plan === true && s.k === "curso" && s.plan > 0 && (g?.inicio ?? null) ? s.plan : 0;
     const numero = `I-${(await c.query<{ n: string }>(`select nextval('insc_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (mat > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
-      if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para la matrícula.", "Choose the card for the registration fee.", { tarjeta: true }); }
+      if (!pm) { await c.query("rollback"); return no(...AHORA_PIDE, { tarjeta: true, precio: true }); }
       fee = Math.min(await comision(c, "insc", mat), mat);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem: `insc-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
@@ -676,7 +683,7 @@ export async function anotarmeEspera(userId: string, negocio: string, svcId: str
   return tx(async (c): Promise<ResI> => {
     await lockN(c, negocio);
     const x = await contexto(c, negocio), s = x ? await servicio(c, negocio, svcId) : null;
-    if (!x || !s || x.plan !== "pro") return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
+    if (!x || !s || x.plan !== "pro" || x.llama) return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
     if (grupo && !(await c.query(`select 1 from class_groups where id = $1::bigint and item_id = $2::bigint and status in ('open', 'started')`, [grupo, s.id])).rowCount) return no("Ese grupo ya no está.", "That group is gone.");
     if (banda && !(await c.query(`select 1 from care_openings where id = $1::bigint and business_id = $2 and removed_at is null`, [banda, negocio])).rowCount) return no("Esa edad ya no está.", "That age group is gone.");
     const ok = await c.query(`insert into waitlist_entries (business_id, city_id, item_id, group_id, band_id, user_id) values ($1, $2, $3::bigint, $4::bigint, $5::bigint, $6) on conflict do nothing`, [negocio, x.city, s.id, grupo, banda, userId]);

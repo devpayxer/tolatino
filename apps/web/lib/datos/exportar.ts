@@ -134,6 +134,8 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
 export function datosDeNegocio(negocio: string): Consulta[] {
   const L = (nombre: string, sql: string, tabla?: string, fuera: string[] = []): Consulta => ({ nombre, sql, args: [negocio], fuera: new Set(fuera), tabla });
   const cliente = `nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '')`;
+  // S-72 (1247) · Los boletos que vendió un dueño anterior salen (hay que recibir a esa gente) sin sus montos: ese dinero no es del de hoy.
+  const SUYO = `(o.kind <> 'tickets' or evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)))`, si = (col: string) => `case when ${SUYO} then o.${col} end as ${col}`;
   return [
     L("negocio", `select id, name, category_id, subcategory_ids, city_id, status, operation, address, phone, whatsapp, email, instagram, facebook, languages, about, founded_year,
                          amenities, payment_modes, modules_on, created_at from businesses where id = $1`),
@@ -142,12 +144,14 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     // hidden_by: quién del equipo lo ocultó (una cuenta del equipo) no sale; el Panel tampoco lo dice.
     L("catalogo", `select i.*${banderasDeNotas("items")} from items i where i.business_id = $1 order by i.id`, "items", ["hidden_by"]),
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
-                             o.cancelled_at as cancelado, o.subtotal_cents, o.delivery_cents, o.tip_cents, o.tax_cents, o.discount_cents, o.total_cents, o.pay_mode as pago,
+                             o.cancelled_at as cancelado, ${["subtotal_cents", "delivery_cents", "tip_cents", "tax_cents", "discount_cents", "total_cents"].map(si).join(", ")}, o.pay_mode as pago,
                              o.customer_note as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
+    // 1147 · Lo cobrado con un dueño anterior es suyo: no va en el archivo del dueño de hoy.
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
-                        o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),
-    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(o.total_cents)::int as total_cents
+                        o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1
+                        and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
+    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(case when ${SUYO} then o.total_cents end)::int as total_cents
                      from operations o join users u on u.id = o.user_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),

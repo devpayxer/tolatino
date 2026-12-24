@@ -66,7 +66,7 @@ export function Liquidaciones({ d, st, q, puede }: { d: LiqAdmin; st: string | n
       {/* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Las de un negocio suyo, sin «Retener» ni «Soltar» (las dos lo exigen), y lo dice una vez. Guardián equipoNoActuaSobreSuNegocio. */}
       {puede.decidir && d.filas.some((x) => x.suyo) ? <A.AdminNote tone="warn" icon="lock">{E2("Las liquidaciones de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin «Retener» ni «Soltar»: las decide otra persona del equipo.", "Payouts for a business of yours (you’re its owner or on its team, or an account merged with yours is) show without “Hold” or “Release”: another team member decides them.")}</A.AdminNote> : null}
       {!d.filas.length ? <PanelBloques bloques={[{ type: "empty", icon: "wallet", t: E2("Nada con ese filtro", "Nothing with that filter"), s: E2("Aparecen cuando termina una fecha con boletos cobrados.", "They show up when a date with charged tickets ends.") }]} />
-        : <A.AdminList rows={d.filas.map((x) => ({ icon: x.st === "held" ? "lock" : "wallet", title: `${x.evento} · ${money(x.neto)}`, sub: `${x.negocio} · ${dia(x.dia, en)} · ${sub(x)}`, tag: stTxt[x.st]?.[0] ?? x.st, tone: stTxt[x.st]?.[1] ?? "neutral", actions: acciones(x) }))} />}
+        : <A.AdminList rows={d.filas.map((x) => ({ icon: x.st === "held" ? "lock" : "wallet", title: `${x.evento} · ${money(x.neto)}`, sub: `${x.negocio}${x.dueno ? ` · ${E2(`para ${x.dueno}, dueño anterior`, `for ${x.dueno}, previous owner`)}` : ""} · ${dia(x.dia, en)} · ${sub(x)}`, tag: stTxt[x.st]?.[0] ?? x.st, tone: stTxt[x.st]?.[1] ?? "neutral", actions: acciones(x) }))} />}
       <Toast t={toast} desk={desk} />
     </div>);
 }

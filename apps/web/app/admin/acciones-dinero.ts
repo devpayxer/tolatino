@@ -8,7 +8,7 @@ import { avisarNegocio } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import type { ResAdm } from "./acciones-colas";
-import { esSuNegocio } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -46,4 +46,35 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
   if (!igual) return { ok: true, mensaje: pausar ? E2("Pagos en pausa aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts paused here. Stripe did not respond: we will ask it again in a few minutes on our own.") : E2("Pagos reanudados aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts resumed here. Stripe did not respond: we will ask it again in a few minutes on our own.") };
   if (!hecho) return { ok: true, mensaje: E2("Listo: Stripe ya quedó igual.", "Done: Stripe now matches.") };
   return { ok: true, mensaje: pausar ? E2("Pagos en pausa. El dueño recibió el aviso.", "Payouts paused. The owner got the notice.") : E2("Pagos reanudados: salen el próximo martes.", "Payouts resumed: they go out next Tuesday.") };
+}
+
+/* 24 dic (1144) · Lo mismo con la cuenta de un dueño anterior del negocio: lo que cobró en su tiempo sigue saliendo a su banco y el equipo todavía puede pararlo.
+   Sin aviso al dueño de hoy: no es su cuenta. */
+export async function pagosPausarAnterior(cuenta: string, pausar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no pausa pagos.", "Your role does not pause payouts.") };
+  const m = String(motivo ?? "").trim().slice(0, 300), id = String(cuenta ?? "");
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
+  if (!/^\d{1,18}$/.test(id)) return { ok: false, mensaje: E2("Esa cuenta no existe.", "That account does not exist.") };
+  const a = (await qAcceso<{ biz: string; city: string; dueno: string | null }>({ equipo: s.id },
+    `select p.business_id as biz, b.city_id as city, p.owner_user_id::text as dueno from stripe_accounts_past p join businesses b on b.id = p.business_id
+      where p.id = $1::bigint and p.restored_at is null and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
+  if (!a) return { ok: false, mensaje: E2("Esa cuenta no existe en tus ciudades.", "That account does not exist in your cities.") };
+  // Ni la de su negocio de hoy ni la que fue suya (equipoNoActuaSobreSuNegocio).
+  if (await esSuNegocio(db(), s.id, a.biz)) return { ok: false, mensaje: E2("Este negocio es o fue tuyo: lo hace otra persona del equipo.", "This business is or was yours: another person on the team does it.") };
+  if (await esSuPersona(db(), s.id, a.dueno)) return { ok: false, mensaje: E2("Este negocio es o fue tuyo: lo hace otra persona del equipo.", "This business is or was yours: another person on the team does it.") };
+  const hecho = await tx(async (c) => {
+    await ponerAcceso(c, { equipo: s.id });
+    const r = await c.query(`update stripe_accounts_past set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_at = case when $2 then now() else null end,
+                                    paused_by = case when $2 then $4::uuid else null end, payouts_sync_at = now(), updated_at = now() where id = $1::bigint and restored_at is null and payouts_paused <> $2`, [id, !!pausar, m, s.id]);
+    if (!r.rowCount) return false;
+    await auditar(c, { actor: s.id, action: pausar ? "negocio.pagos.pausar" : "negocio.pagos.reanudar", targetKind: "business", targetId: a.biz, city: a.city,
+      before: { pagos: pausar ? "activos" : "en pausa", cuenta: `dueño anterior (${id})` }, after: { pagos: pausar ? "en pausa" : "activos", cuenta: `dueño anterior (${id})` }, reason: m });
+    return true;
+  });
+  const igual = await (await import("@/lib/pagos-banco")).aplicarPausaAnterior(id);
+  if (!hecho) return { ok: true, mensaje: E2("Ya estaba así.", "It was already like that.") };
+  if (!igual) return { ok: true, mensaje: E2("Guardado aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Saved here. Stripe did not respond: we will ask it again in a few minutes on our own.") };
+  return { ok: true, mensaje: pausar ? E2("Pagos de la cuenta anterior en pausa.", "Previous account payouts paused.") : E2("Pagos de la cuenta anterior reanudados.", "Previous account payouts resumed.") };
 }

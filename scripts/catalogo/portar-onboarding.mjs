@@ -15,7 +15,8 @@ let flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
 // 23 dic · El prototipo trae Medicaid y Medicare ya marcados en «¿Qué seguros aceptas?»: un consultorio que no tocaba la pregunta quedaba diciendo que
 // los acepta. Nada viene marcado hasta que el consultorio lo diga.
 const MARCADOS = "def: ['medicaid', 'medicare']";
-if (!flujo.includes(MARCADOS)) throw new Error("el prototipo ya no trae los seguros marcados así: revisar este paso");
+// (24 dic: la fuente ya viene sin marcar; este paso queda por si se vuelve a traer del prototipo.)
+if (!flujo.includes(MARCADOS) && !/k: 'ins',[^\n]*\bdef: \[\]/.test(flujo)) throw new Error("el prototipo ya no trae los seguros marcados así: revisar este paso");
 flujo = flujo.replace(MARCADOS, "def: []");
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])

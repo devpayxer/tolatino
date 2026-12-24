@@ -49,7 +49,11 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   pide(i, I, [["await partesAlAceptar(c, m.id)", "aceptar la invitación pasa por partesAlAceptar"], [/if \(bid\) await candadoEquipo\(c, bid\);[\s\S]*for update of m/, "aceptar toma el candado del equipo antes que la fila"]]);
   // (5) JT · la cuenta del banco, solo el dueño
   const K = "apps/web/app/panel/acciones-cobros.ts", k = existsSync(K) ? u(sinComent(K)) : "";
-  for (const n of ["cobrosConectar", "cobrosStripe"]) if (!fn(k, `export async function ${n}(`).includes('const a = await entrar(id); if (!a) return SIN_ACCESO; if (a.kind !== "owner") return SOLO_DUENO;')) falla(G, K, 0, `${n}: la cuenta del banco la toca solo el dueño`);
+  // Con la 1147 la regla es más estricta (esElDueno: la persona dueña, no solo el puesto) y va antes de tocar Stripe, en las tres.
+  for (const [n, antes] of [["cobrosConectar", "pasarela.modo()"], ["cobrosStripe", "gastarCodigoBanco("], ["cobrosBancoCodigo", "pedirCodigoBanco("]]) {
+    const t = fn(k, `export async function ${n}(`), i = t.indexOf("if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO };"), j = t.indexOf(antes);
+    if (!(t.includes("const a = await entrar(id); if (!a) return SIN_ACCESO;") && i > 0 && j > i)) falla(G, K, 0, `${n}: la cuenta del banco la toca solo el dueño`);
+  }
   const pag = u(sinComent("apps/web/app/panel/[id]/[[...r]]/page.tsx"));
   if (!/if \(acc\.kind === "owner" && [^{]*\) \{[^}]*cambiosDePartes\(acc\.negocio\.id,/.test(pag)) falla(G, "apps/web/app/panel/[id]/[[...r]]/page.tsx", 0, "quién cambió qué lo ve solo el dueño");
   if (!accion("equipoEnlace").includes('exige(await puedeTocar(c, a, m?.id ?? "", undefined, ["invited"]));')) falla(G, A, 0, "equipoEnlace: pasa por puedeTocar en su transacción");

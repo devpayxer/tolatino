@@ -8,9 +8,11 @@ import type { ArtPanel } from "@/lib/rentas";
 import { subirFoto } from "@/lib/subir-foto";
 import { articuloRentaGuardar, articuloRentaQuitar, articuloRentaVisible } from "./acciones-rentas";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera, esperaCobro } from "./cobro-espera";
 
 type FA = { n: string; nEn: string; d: string; dEn: string; p: string; dep: string; u: number; fotos: string[]; mpd: string; mi: string };
 import { usd as money } from "@/lib/dinero-comun";
+import { etiquetaOculto, notaMano } from "@/lib/escrito-comun";
 const num = (v: string, n: number) => v.replace(/[^0-9]/g, "").slice(0, n);
 
 /* Las filas de «Lo que rentas» (Hogar y Transporte): cada una abre su editor; «Agregar» abre uno nuevo. */
@@ -18,8 +20,8 @@ export function filasRenta(c: Ctx): Bloque[] {
   const { E2, es } = c, L = c.arts ?? [];
   if (!c.d.mods.includes("renta")) return [];
   const items: Fila[] = L.map((r) => ({ key: r.id, icon: r.veh ? "car" : "wrench", t: es ? r.n.es : r.n.en || r.n.es,
-    s: E2(`${money(r.p)} por día · depósito ${money(r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unidad" : "unidades"}`, `${money(r.p)} a day · deposit ${money(r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unit" : "units"}`),
-    tag: !r.on ? E2("APAGADO", "OFF") : r.vivas ? `${r.vivas} ${E2("FUERA", "OUT")}` : null, tone: !r.on ? "neutral" : "signal", chev: true, onClick: () => c.det(`art:${r.id}`) }));
+    s: E2(`${money(r.p)} por día · depósito ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unidad" : "unidades"}`, `${money(r.p)} a day · deposit ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unit" : "units"}`),
+    tag: r.adm != null ? E2(...etiquetaOculto(r.adm)) : !r.on ? E2("APAGADO", "OFF") : r.vivas ? `${r.vivas} ${E2("FUERA", "OUT")}` : null, tone: !r.on ? "neutral" : "signal", chev: true, onClick: () => c.det(`art:${r.id}`) }));
   return [{ type: "rows", k: E2(`LO QUE RENTAS · ${L.length}`, `WHAT YOU RENT · ${L.length}`), items: [...items,
     { key: "new", icon: "plus", t: E2("Agregar algo para rentar", "Add something to rent"), s: E2("Nombre, precio por día, depósito, unidades y foto.", "Name, daily price, deposit, units and photo."), chev: true, onClick: () => c.det("art:new") }] }];
 }
@@ -41,6 +43,9 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: isNew ? E2("LO QUE RENTAS · NUEVO", "WHAT YOU RENT · NEW") : `${E2("LO QUE RENTAS", "WHAT YOU RENT")} · ${x0!.on ? E2("EN TU PÁGINA", "ON YOUR PAGE") : E2("APAGADO", "OFF")}`,
     t: isNew ? E2("Agregar algo para rentar", "Add something to rent") : es ? x0!.n.es : x0!.n.en || x0!.n.es,
     s: E2("Sale en tu Tienda con su precio por día y su depósito. Se aparta 48 horas sin cobrar; se cobra al recogerla.", "Shows in your Shop with its daily price and deposit. Held 48 hours with no charge; charged at pickup."), onBack: c.closeDet }];
+  const mano = notaMano(x0?.adm); // 1146
+  if (mano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(mano.es, mano.en) });
+  else if (x0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este artículo: no sale en tu Tienda. Motivo: ${x0.adm}`, `To’Latino hid this item: it is not in your Shop. Reason: ${x0.adm}`) });
   if (x0) out.push({ type: "rows", items: [{ icon: "store", t: E2("Sale en tu Tienda", "Shows in your Shop"), s: x0.on ? E2("La gente la puede apartar.", "People can hold it.") : E2("Apagado: no se puede apartar. Lo ya apartado o rentado sigue.", "Off: it can’t be held. Existing holds and rentals continue."),
     tgOn: x0.on, onTg: () => c.run(() => articuloRentaVisible(c.d.id, x0.id, !x0.on), x0.on ? E2("Apagado: no sale en tu Tienda. Lo ya apartado sigue.", "Off: not in your Shop. Existing holds continue.") : E2("Ya sale en tu Tienda.", "Now shows in your Shop.")) }] });
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN TU TIENDA", "PHOTOS · THE FIRST ONE SHOWS IN YOUR SHOP"), count: `${d.fotos.length}/4`, cols: 4,
@@ -57,7 +62,7 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
     { type: "field", k: E2("QUÉ INCLUYE EN INGLÉS · OPCIONAL", "WHAT’S INCLUDED IN ENGLISH · OPTIONAL"), val: d.dEn, max: 280, area: true, onChange: (v: string) => set({ dEn: v.slice(0, 280) }) },
     { type: "group", k: E2("PRECIO", "PRICE") },
     { type: "field", k: E2("POR DÍA", "PER DAY"), val: d.p, pre: "$", im: "numeric", ph: "45", help: E2("En dólares enteros. La semana cuesta 5 días.", "In whole dollars. A week costs 5 days."), onChange: (v: string) => set({ p: num(v, 4) }) },
-    { type: "field", k: E2("DEPÓSITO · SE LIBERA AL DEVOLVER", "DEPOSIT · RELEASED ON RETURN"), val: d.dep, pre: "$", im: "numeric", ph: "100", help: E2("De 5 en 5. Se retiene en la tarjeta al recoger; los días tarde o un daño salen de aquí.", "In $5 steps. Held on the card at pickup; late days or damage come out of it."), onChange: (v: string) => set({ dep: num(v, 4) }) });
+    { type: "field", k: E2("DEPÓSITO · SE LIBERA AL DEVOLVER", "DEPOSIT · RELEASED ON RETURN"), val: d.dep, pre: "$", im: "numeric", ph: "100", help: E2("De 5 en 5. Se retiene en la tarjeta al recoger; los días tarde o un daño salen de aquí.", "In $5 steps. Held on the card at pickup; late days or damage come out of it."), onChange: (v: string) => set({ dep: num(v, 4) }) }, ...esperaCobro(c, depC));
   if (veh) out.push({ type: "group", k: E2("MILLAS", "MILES") },
     { type: "field", k: E2("INCLUIDAS POR DÍA", "INCLUDED PER DAY"), val: d.mpd, im: "numeric", suf: E2("millas", "miles"), ph: "150", onChange: (v: string) => set({ mpd: num(v, 4) }) },
     { type: "field", k: E2("LA MILLA DE MÁS", "EACH EXTRA MILE"), val: d.mi, pre: "$", im: "decimal", ph: "0.35", help: E2("0 si no cobras las millas de más.", "0 if you don’t charge extra miles."), onChange: (v: string) => set({ mi: v.replace(/[^0-9.]/g, "").slice(0, 5) }) });

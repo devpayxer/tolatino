@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { perfilesDe, perfilesEncendidosDe, plantillasDe, sinAbogado, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
 import { EMER_AUTO } from "./solicitudes";
@@ -291,7 +292,7 @@ export async function recalcularFiltros(c: PoolClient, negocio: string) {
   if (S.some((s) => s.k === "plan")) F.add("plan");
   if (S.some((s) => s.k === "grua")) F.add("grua");
   if (r.h24 || S.some((s) => s.k === "emer")) F.add("h24");
-  if (r.dep > 0 && on) F.add("deposit");
+  if (on && depositoVisible(r.dep, r.dep > 0 && await cuentaActiva(negocio, c)) > 0) F.add("deposit"); // IV (POR-6) · solo el que de verdad se cobra (como filtros_derivados, 1142)
   if (r.warr > 0) F.add("garantia");
   const fv0 = new Set([...(r.fv ?? []).filter((x) => !DERIVADAS.includes(x)), ...F]), e = r.esp && typeof r.esp === "object" && !Array.isArray(r.esp) ? r.esp : {};
   for (const [k, t] of Object.entries(ESP_FILTRO)) { if (e[k] === true) fv0.add(t); else if (e[k] === false) fv0.delete(t); }

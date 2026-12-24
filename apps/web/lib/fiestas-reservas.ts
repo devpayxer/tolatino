@@ -8,6 +8,7 @@ import { contexto, type Ctx } from "./citas";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
+import { AHORA_PIDE } from "./cuenta-activa";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 type Q = PoolClient | ReturnType<typeof db>;
 import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
@@ -100,7 +101,7 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
          from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio]) : Promise.resolve({ rows: [] }));
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone },
-    svc: s, dur: calcularFiesta(s, null, {}).dur, aj, depositoEnApp: !!x.cuenta, hoy: x.hoy, hasta, ocupadas: D.filter((d) => d.ocupada).map((d) => d.day), tomadas: tom,
+    svc: s, dur: calcularFiesta(s, null, {}).dur, aj: x.cuenta ? aj : { ...aj, dep: 0 }, depositoEnApp: !!x.cuenta, hoy: x.hoy, hasta, ocupadas: D.filter((d) => d.ocupada).map((d) => d.day), tomadas: tom,
     zone: b.zone, va, salones: S.rows, dirs: A.rows, booking: x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot),
   };
 }
@@ -179,7 +180,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
-      if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
+      if (!pm) { await c.query("rollback"); return no(...AHORA_PIDE, { tarjeta: true, precio: true }); }
       fee = Math.min(await comision(c, "fiesta", dep), dep);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `fiesta-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { party: numero, business_id: x.id } });
