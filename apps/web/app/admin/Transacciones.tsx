@@ -185,8 +185,8 @@ export function Transacciones({ cierre = null, atascados = [], encargos, d, f, p
         // 9w-12r1 · Las devoluciones de un envío que esperan la segunda firma.
         { l: E2("Devoluciones por aprobar", "Refunds to approve"), on: false, onClick: () => router.push("/admin/transacciones/devoluciones") }]) },
   ];
-  // A-1 · Los pedidos que salieron y nadie cerró: qué pasa y el salto a la operación. Los cierra el negocio desde su panel.
-  if (atascados.length) bloques.push({ type: "rows", k: E2("PEDIDOS QUE SALIERON Y NADIE CERRÓ", "ORDERS THAT LEFT AND WERE NEVER CLOSED"), items: atascados.map((x) => ({ key: `at${x.num}`, icon: "clock", tag: E2("SIN CERRAR", "NOT CLOSED"), tone: "danger", chev: true,
+  // A-1 · Los pedidos sin cerrar (salieron y nadie los cerró, o siguen en el local con su hora pasada): cuál de los dos, qué pasa y el salto a la operación. Los cierra el negocio desde su panel.
+  if (atascados.length) bloques.push({ type: "rows", k: E2("PEDIDOS SIN CERRAR", "ORDERS NOT CLOSED"), items: atascados.map((x) => ({ key: `at${x.num}`, icon: "clock", tag: x.salio ? E2("EN CAMINO", "ON THE WAY") : E2("EN EL LOCAL", "AT THE STORE"), tone: "danger", chev: true,
     t: `${x.k === "order" ? `#${x.num}` : x.num} · ${x.bname}`, s: E2(x.detalle.es, x.detalle.en), onClick: () => { setQ(x.num); ir({ q: x.num, tab: null, st: null }); } })) });
   // P-2 · Encargos: lo que ya se cobró y no se ha entregado, y los vivos de un negocio que ya no está activo. Nunca el texto ni la foto.
   if (encargos) {

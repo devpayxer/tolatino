@@ -19,6 +19,18 @@ const casos = [
   ['packages/db/migrations/0711_drive_peso_mercado.sql', "when coalesce(p_lb, 0) > cfg_int('drive_peso_max_lb') then jsonb_build_object('motivo', 'peso', 'clase', null, 'es', null, 'en', null, 'max', cfg_int('drive_peso_max_lb')) end", "when coalesce(p_lb, 0) > 500 then jsonb_build_object('motivo', 'peso') end", 'sale de Configuración'],
   ['apps/web/app/panel/acciones-pedidos.ts', 'select 1 from stripe_accounts where business_id = $1 and charges_enabled`, [a.negocio.id])).rowCount) return', 'select 1 from stripe_accounts where business_id = $1`, [a.negocio.id])).rowCount) return', 'pide la cuenta de cobro activa'],
   ['packages/db/migrations/0712_ebt_solo_comida.sql', "not in ('comida_casa', 'bebida_azucarada') then new.ebt := false; end if;", "not in ('comida_casa', 'bebida_azucarada', 'general') then new.ebt := false; end if;", 'la marca EBT se quita sola'],
+  [M, 'tarjeta: conTarjeta && !!T?.on, punto: b.lat != null });', 'tarjeta: true, punto: b.lat != null });', 'al enviar se mira la misma regla del envío'],
+  [M, 'if (falta) { await c.query("rollback"); return ', 'if (falta === "tarjeta") { await c.query("rollback"); return ', 'un mercado sin su punto en el mapa no acepta un envío'],
+  [M, 'if (!conTarjeta && modo === "delivery") return no(', 'if (!conTarjeta && modo !== "delivery" && false) return no(', 'un envío sin tarjeta se rechaza'],
+  [M, 'sinEnvioMerc({ delivery: b.delivery, tarjeta: T.on, punto: b.lat != null });', 'sinEnvioMerc({ delivery: b.delivery, tarjeta: true, punto: b.lat != null });', 'las opciones al pedir usan la misma regla'],
+  ['apps/web/lib/merc-publico.ts', 'h.env = h.env && !sinEnvioMerc({ delivery: h.env, tarjeta: T.on, punto: b.punto });', 'h.env = h.env && b.punto;', 'la ficha usa la misma regla'],
+  ['apps/web/lib/merc-publico.ts', 'return r ? sinEnvioMerc(r) : null;', 'return r && !r.punto ? "punto" : null;', 'el panel dice por qué'],
+  ['apps/web/lib/pide-en-app.ts', 'env: env && !sinEnvioMerc({', 'env: env || !sinEnvioMerc({', 'las listas usan la misma regla'],
+  [M, "(o.details->>'weighed_at')::timestamptz + ${PLAZO_OK} <= now()`;", "(o.details->>'weighed_at')::timestamptz + ${PLAZO_OK} >= now()`;", 'vence solo cuando ya pasó su plazo'],
+  [M, `const PLAZO_OK = "interval '10 minutes'";`, `const PLAZO_OK = "interval '0'";`, 'vence solo cuando ya pasó su plazo'],
+  [M, " and (o.details->>'weighed_at')::timestamptz + ${PLAZO_OK} > now()\n", '\n', 'el recordatorio no sale'],
+  [M, 'if (!p) return cerro;', 'if (!p) void cerro;', 'se cobra solo si el pedido quedó cerrado'],
+  [M, "cp.status = 'open' and cp.respond_by > now() and cp.line_id", "cp.status = 'accepted' and cp.respond_by > now() and cp.line_id", 'junto con los otros que esperan respuesta'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

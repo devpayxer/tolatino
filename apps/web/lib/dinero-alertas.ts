@@ -80,7 +80,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   dispute_unlinked: { es: "una disputa sin su cobro en el libro", en: "a dispute without its charge in the ledger" },
   drive_recon: { es: "DoorDash no cuadra con el libro", en: "DoorDash does not match the ledger" },
   encargo_stuck: { es: "un encargo salió y nadie lo cerró", en: "a special order left and nobody closed it" },
-  entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
+  entrega_stuck: { es: "un pedido sin cerrar", en: "an order not closed" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
 const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones" };

@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const lineas = await lineasMercTx(s, r.filas.filter((x) => x.k === "market_order").map((x) => x.num)); // P-1 · opciones y centavos por línea (sin la nota)
   const subs = f.tab === "auto" ? await subcategoriasAuto() : [];
   const encargos = f.tab === "enc" || f.tab === "may" ? await encargosAdmin(s, f.tab === "may") : null; // P-2 · cobrado por entregar y vivos de un negocio suspendido
-  const atascados = await pedidosSinCerrar(s); // A-1 · salieron y nadie los cerró (alerta entrega_stuck)
+  const atascados = await pedidosSinCerrar(s); // A-1 · los pedidos sin cerrar (alerta entrega_stuck)
   const cierre = await cierreDeTx(s, String((await searchParams).cierre ?? "")); // «Ver cierre» (?cierre=): solo lee, en sus ciudades
   return <Transacciones cierre={cierre} atascados={atascados} encargos={encargos} d={r} f={f} subs={subs} rutas={rutas} llamadas={llamadas} lineas={lineas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
 }

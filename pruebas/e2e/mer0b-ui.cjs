@@ -3,6 +3,7 @@
 //  2 · Al pedir: el cargo de DoorDash de este carrito y sus avisos; sin aceptarlos no se envía; lo cobrado de envío es lo que vio. Con muchas libras, «solo para recoger».
 //  3 · Sin nada por peso el pedido dice «Preparado», nunca «pesado» (cliente y panel).
 //  4 · El «OK por más»: hasta cuándo contestar y qué pasó al vencer.
+//  6 · Un Gratis que llegó a su tope del mes: la ficha lo dice y sus productos se siguen viendo. 7 · Super Admin: pedidos sin cerrar (cuál de los dos es) y, en su 360°, la tarjeta y la balanza.
 //  5 · Un mercado sin cuenta que cobre no ofrece envío ni tarjeta, y su dueño ve por qué. Una en inglés.
 // Precondiciones propias (clienta con teléfono 555 libre); los ajustes del mercado y `reparto.drive` se devuelven al terminar. Capturas: en ENT.OUT o en la carpeta MER0B_CAP.
 const ENT = require('../lib/entorno.cjs');
@@ -10,7 +11,7 @@ const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const crypto = require('crypto');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs');
-const { tarjeta, direccion, abiertoTodoElDia, medios } = require('../lib/negocio-nuevo.cjs');
+const { tarjeta, direccion, abiertoTodoElDia, medios, entrarComo } = require('../lib/negocio-nuevo.cjs');
 const money = require('../lib/usd.cjs');
 const OUT = process.env.MER0B_CAP ? process.env.MER0B_CAP.replace(/\/?$/, '/') : ENT.OUT, B = ENT.B, MERC = 'supermercado-la-cosecha', DUENO = '5705550288', FOTO = ENT.rec('fotos') + '/portada.jpg';
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
@@ -41,6 +42,7 @@ const ID = crypto.randomBytes(3).toString('hex'), PIERNA = 'Pierna de cerdo', AR
   const foto = async (p, que) => { await dormir(900); return p.screenshot({ path: `${OUT}mer0b-${que}.png`, fullPage: true }); };
   const ancho = async (p, que) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${que}: sin desborde`);
   const carrito = async (p, l) => { await p.goto(B + `/n/${MERC}`); await p.evaluate(([bz, l]) => localStorage.setItem('tl-mercado', JSON.stringify({ biz: bz, lines: l })), [MERC, l]); await p.goto(B + `/n/${MERC}/mercado`); await verV(p.getByText(/^1 · (Tu pedido|Your order)$/)); };
+  const plan0 = sql(`select plan from business_stats_cache where business_id = '${MERC}'`), quitaLleno = () => sql(`update business_stats_cache set plan = '${plan0}' where business_id = '${MERC}'; delete from operations where business_id = '${MERC}' and number like 'M-4%' and user_id = (select id from users where phone = '+1${CLI}')`);
   try {
     const c = await mk(TEL, 'cliente'), h = await mk(DESK, 'panel'); await entrar(c, CLI); await entrar(h, DUENO);
     const cd = await mk(DESK, 'cliente-1360', c), hm = await mk(TEL, 'panel-390', h), P = `/panel/${MERC}`;
@@ -95,11 +97,30 @@ const ID = crypto.randomBytes(3).toString('hex'), PIERNA = 'Pierna de cerdo', AR
     await carrito(c, [{ item: IA, q: 3, o: null }]); await verV(c.locator('[data-sin-envio]')); ok(!(await vis(c.getByRole('radio', { name: /Envío/ }))) && !(await vis(c.getByRole('radio', { name: /^Tarjeta/ }))), 'al pedir: solo recoger, y dice que no hace envíos todavía'); await foto(c, 'sin-envio-390');
     await dos(h, hm, `${P}/entrega`, 'panel-sin-cobros'); ok(/no sale en tu página: se paga con tarjeta/.test(await texto(h)), 'y su dueño ve por qué');
     sql(`update stripe_accounts set charges_enabled = ${sa0 === 't'} where business_id = '${MERC}'`);
-    await c.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await c.goto(B + `/mercado/${N[1]}`); await dormir(500); await foto(c, 'en-ok-vencido-390'); await carrito(c, [{ item: IA, q: 3, o: null }]); await clic(c.getByRole('radio', { name: /Delivery/ })); await verV(c.locator('[data-avisos-drive]')); await foto(c, 'en-pedir-doordash-390');
+
+    console.log('7 · Super Admin');
+    const ad = await mk(DESK, 'equipo'); await entrarComo(ad, '5705550199'); const am = await mk(TEL, 'equipo-390', ad), op = (x) => sql(`select id from operations where number = '${x}'`);
+    sql(`update operations set stage = 'on_the_way', status_detail = 'camino' where number = '${N[0]}'; insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail, at) values
+      ('entrega_stuck', 'entrega:${op(N[0])}', '${MERC}', 'hzl', 1500, '{"es":"El pedido ${N[0]} salió hace 3 horas y sigue en camino","en":"Order ${N[0]} left 3 hours ago and is still on its way"}', '2000-01-01'),
+      ('entrega_stuck', 'abierto:${op(N[1])}', '${MERC}', 'hzl', 2500, '{"es":"El pedido ${N[1]} debía entregarse hace 3 horas y sigue abierto","en":"Order ${N[1]} was due 3 hours ago and is still open"}', '2000-01-02')`);
+    await dos(ad, am, '/admin/transacciones', 'admin-sin-cerrar'); tx = await texto(ad); ok(/PEDIDOS SIN CERRAR/i.test(tx) && !/SALIERON Y NADIE/i.test(tx) && /EN CAMINO/.test(tx) && /EN EL LOCAL/.test(tx), 'Transacciones: «Pedidos sin cerrar», y cada fila dice cuál es');
+    await dos(ad, am, '/admin/planes?tab=ing', 'admin-alertas'); tx = await texto(ad); ok(/Pedido sin cerrar · en camino/.test(tx) && /Pedido sin cerrar · en el local/.test(tx), 'Planes › Ingresos: lo mismo');
+    const u360 = `/admin/negocios/${MERC}?tab=vende`; await dos(ad, am, u360, 'admin-360-pedidos'); tx = await texto(ad);
+    ok(/Tarjeta en la app/.test(tx) && /Encendida, con su cuenta de cobro activa/.test(tx) && /la encendió: /.test(tx) && /Quién ve la balanza/.test(tx) && /pesan delante del cliente/.test(tx), 'su 360°: si cobra con tarjeta en la app, quién la cambió y cómo pesa');
+
+    console.log('6 · Gratis con el mes lleno');
+    sql(`update business_stats_cache set plan = 'free' where business_id = '${MERC}'; insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, subtotal_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, free_quota_month)
+      select 'M-4' || lpad((${Date.now() % 1e8}::bigint * 100 + g)::text, 11, '0'), 'market_order', 'hzl', '${MERC}', (select id from users where phone = '+1${CLI}'), 'done', 'pickup', now(), 100, 100, 'local', gen_random_uuid(), true, now(), to_char(now() at time zone 'America/New_York', 'YYYY-MM') from generate_series(1, cfg_int('free_ops_cap')) g`);
+    for (const [p, d] of [[c, '390'], [cd, '1360']]) { await p.goto(B + `/n/${MERC}`); await p.evaluate(() => localStorage.removeItem('tl-mercado')); await p.goto(B + `/n/${MERC}`); const l = await verV(p.locator('[data-merc-lleno]')); await foto(p, `ficha-lleno-${d}`);
+      ok(/no toma más pedidos en línea este mes/.test(await l.innerText()) && !(await vis(p.getByRole('button', { name: 'Ordenar', exact: true }))), `${d}: la ficha dice que no toma más pedidos este mes, y no hay «Ordenar»`);
+      await p.goto(B + `/n/${MERC}?tab=svc`); await verV(p.getByText(PIERNA, { exact: true })); await verV(p.locator('[data-merc-lleno]')); ok(!(await vis(p.getByRole('button', { name: 'Agregar', exact: true }))), `${d}: sus productos se siguen viendo, sin «Agregar»`); await foto(p, `ficha-lleno-productos-${d}`); }
+    await ancho(c, 'ficha llena');
+    await c.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await c.goto(B + `/n/${MERC}`); ok(/takes no more online orders this month/.test(await (await verV(c.locator('[data-merc-lleno]'))).innerText()), 'y en inglés'); quitaLleno();
+ await c.goto(B + `/mercado/${N[1]}`); await dormir(500); await foto(c, 'en-ok-vencido-390'); await carrito(c, [{ item: IA, q: 3, o: null }]); await clic(c.getByRole('radio', { name: /Delivery/ })); await verV(c.locator('[data-avisos-drive]')); await foto(c, 'en-pedir-doordash-390');
     ok(/DOORDASH DELIVERY/.test(await texto(c)), 'en inglés, igual');
     ok(!err.length, 'sin errores en el navegador', err);
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally {
-    const d = JSON.parse(ds0), L = N.map((x) => `'${x}'`).join(',') || `''`;
+    const d = JSON.parse(ds0), L = N.map((x) => `'${x}'`).join(',') || `''`; quitaLleno(); // las alertas no se borran (solo inserción): se cierran solas al cerrar sus pedidos
     sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${L}) and status = 'pending'; update operations set status = 'done', status_detail = 'done', stage = 'picked_up', done_at = now() where number in (${L}) and status = 'confirmed';
          update delivery_settings set pay_card = ${d.pay_card}, pay_cash_delivery = ${d.pay_cash_delivery}, pay_cash_pickup = ${d.pay_cash_pickup}, delivery = ${d.delivery}, who = '${d.who}', zone_mi = ${d.zone_mi} where business_id = '${MERC}'; update retail_settings set slot_cap = ${cap0 || 'null'} where business_id = '${MERC}';
          update stripe_accounts set charges_enabled = ${sa0 === 't'} where business_id = '${MERC}'; update feature_flags set enabled = ${f0[0] === 'true'}, scope = '${f0[1]}', cities = '${f0[2]}' where key = 'reparto.drive';`);

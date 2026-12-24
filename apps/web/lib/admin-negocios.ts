@@ -11,6 +11,7 @@ import { herramientaTrans } from "./transporte";
 import { resumenTrans, tituloTrans } from "./transporte-comun";
 import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
+import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
 import { TLOnbNeg } from "./onb/datos";
@@ -142,6 +143,15 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
 }
 
 /* El 360° de un negocio: lo que ve el cliente, lo que hizo el dueño, lo que hizo el equipo. */
+/* MER-0b · Si un mercado cobra con tarjeta en la app (su ajuste y su cuenta de cobro) y quién lo cambió por última vez, para su 360°: solo se mira; lo cambia él en su panel. */
+async function tarjetaEnApp(id: string): Promise<{ tarjeta: boolean; cobra: boolean; cambio: { at: string; quien: string | null; a: boolean } | null }> {
+  const r = (await qAcceso<{ tarjeta: boolean; cobra: boolean }>({ negocio: id },
+    `select coalesce((select pay_card from delivery_settings where business_id = $1), false) as tarjeta, coalesce((select charges_enabled from stripe_accounts where business_id = $1), false) as cobra`, [id])).rows[0]!;
+  const k = (await db().query<{ at: string; quien: string | null; a: boolean }>(
+    `select to_char(e.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') as quien, e.after->>'tarjeta' = 'Sí' as a
+       from audit_entries e left join users u on u.id = uuid_o_nulo(e.actor_id) where e.target_kind = 'business' and e.target_id = $1 and e.action = 'pedidos.tarjeta' order by e.at desc, e.id desc limit 1`, [id])).rows[0] ?? null;
+  return { ...r, cambio: k };
+}
 export async function negocio360(s: Staff, id: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) return null;
   const b = (await db().query<{
@@ -237,7 +247,7 @@ export async function negocio360(s: Staff, id: string) {
     herramienta: (await db().query<{ rate: number; warrM: number | null; warrMi: number | null; cut: number | null; h24: boolean; zone: number | null }>(`select t.labor_rate_cents as rate, t.warranty_months as "warrM", t.warranty_miles as "warrMi", t.same_day_cutoff_h as cut, t.h24, b.service_radius_mi as zone from trade_settings t join businesses b on b.id = t.business_id where t.business_id = $1`, [id])).rows[0] ?? null,
     // Tu herramienta de Doctores y Profesionales (4h-2): el mismo resumen que ve el dueño, en solo lectura.
     // Mercados y Tiendas (4n): Tu herramienta en solo lectura.
-    herramientaRetail: rubroRetail(b.cat_id) ? await (async () => { const h = await herramientaRetail(id); return h ? { titulo: h.rubro === "merc" ? "Balanza y pedidos" : "Tallas y apartados", resumen: resumenRetail(h, true) } : null; })() : null,
+    herramientaRetail: rubroRetail(b.cat_id) ? await (async () => { const h = await herramientaRetail(id); return h ? { merc: h.rubro === "merc" ? { pesa: h.pesa, ...(await tarjetaEnApp(id)) } : null, titulo: h.rubro === "merc" ? "Balanza y pedidos" : "Tallas y apartados", resumen: resumenRetail(h, true) } : null; })() : null,
     herramientaTrans: b.cat_id === "NEG-TRANS" ? await (async () => { const h = await herramientaTrans(id); return h ? { titulo: tituloTrans(h.kind, true), resumen: resumenTrans(h, true), kind: h.kind, forzado: h.forzado } : null; })() : null,
     // Noche (4na · MEM 164 «Super Admin ve "Esta noche" siempre»): el resumen, el tipo y lo que publicó (historial).
     // Educación (4ea): «Grupos y cupos» siempre en solo lectura (summary L306) y cada curso con sus grupos.

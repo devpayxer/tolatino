@@ -118,6 +118,9 @@ const Nota = ({ ic, t }: { ic: string; t: string }) => (
   <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-[13px]"><span className="grid flex-none pt-px"><Icon name={ic} size={17} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{t}</span></div>
 );
 
+/* MER-0b · Un Gratis que llegó a su tope del mes: se dice aquí, con el mismo texto que al pedir; los productos se siguen viendo. */
+const MeLleno = ({ v }: { v: Me }) => (v.mp.lleno ? <div data-merc-lleno><Nota ic="info" t={v.E2(`Este mercado no toma más pedidos en línea este mes. Ve directo${v.mp.negocio.telefono ? " o llámalo" : ""}.`, `This market takes no more online orders this month. Walk in${v.mp.negocio.telefono ? " or call" : ""}.`)} /></div> : null);
+
 /* «Tu pedido»: lo que lleva el carrito de este mercado y el estimado. */
 export function MeTuPedido({ v }: { v: Me }) {
   const { E2 } = v;
@@ -138,6 +141,7 @@ export function MeTuPedido({ v }: { v: Me }) {
 export function MeTab({ v, desk }: { v: Me; desk: boolean }) {
   return (
     <div data-screen-label={desk ? "Ficha · productos · desktop" : "Ficha · productos"} className={desk ? "flex max-w-[760px] flex-col gap-4 pt-6" : "flex flex-col gap-4 px-5 pt-[18px]"}>
+      <MeLleno v={v} />
       {v.may && <MayCatalogo v={v.may} desk={desk} />}
       <MeTuPedido v={v} />
       {v.mp.prods.length > 0 && v.notes.slice(0, 4).map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}
@@ -353,7 +357,7 @@ export function MeResumen({ v, desk, onAll }: { v: Me; desk: boolean; onAll?: ()
         {onAll && <button type="button" onClick={onAll} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ver productos", "See products")}</button>}
       </div>
       <MayCondiciones cat={v.may.cat} es={v.es} />
-      <div className="flex max-w-[420px]"><Button block icon="bag" onClick={v.may.C.n ? v.may.ordenar : onAll}>{E2("Ordenar", "Order")}</Button></div>
+      {mp.lleno ? <MeLleno v={v} /> : <div className="flex max-w-[420px]"><Button block icon="bag" onClick={v.may.C.n ? v.may.ordenar : onAll}>{E2("Ordenar", "Order")}</Button></div>}
     </div>
   );
   return (
@@ -362,7 +366,7 @@ export function MeResumen({ v, desk, onAll }: { v: Me; desk: boolean; onAll?: ()
         <div className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{E2("Productos", "Products")}</div>
         {onAll && <button type="button" onClick={onAll} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ver productos", "See products")}</button>}
       </div>
-      <div className="mt-3"><MeTuPedido v={v} /></div>
+      <div className="mt-3 flex flex-col gap-3"><MeLleno v={v} /><MeTuPedido v={v} /></div>
       <div data-screen-label={desk ? "Resumen desktop · productos" : "Resumen · productos"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((p) => <Fila key={p.id} v={v} p={p} tarjeta={desk} />)}
       </div>
@@ -396,7 +400,7 @@ export function MeResumen({ v, desk, onAll }: { v: Me; desk: boolean; onAll?: ()
   );
 }
 export function MeRiel({ v, onCta }: { v: Me; onCta: () => void }) {
-  const { E2 } = v, may = v.may;
+  const { E2 } = v, may = v.mp.lleno ? null : v.may;
   if (may) return (
     <div data-screen-label="Ficha · pedido al por mayor · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
       <div className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{may.C.n ? money(may.C.sub) : E2("Pide por caja", "Order by the case")}</div>
@@ -407,6 +411,7 @@ export function MeRiel({ v, onCta }: { v: Me; onCta: () => void }) {
   return (
     <div data-screen-label="Ficha · pedido del mercado · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
       <div className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{v.mio && v.tot.n ? `${E2("Estimado ", "Estimate ")}${money(v.tot.est)}` : v.ord ? E2("Pide para recoger", "Order for pickup") : E2("Ve directo", "Walk in")}</div>
+      <MeLleno v={v} />
       <div className="grid grid-cols-3 gap-2">
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[12.5px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
@@ -418,7 +423,7 @@ export function MeRiel({ v, onCta }: { v: Me; onCta: () => void }) {
 export function MeBarra({ v, onCta }: { v: Me; onCta: () => void }) {
   const { E2 } = v;
   if (v.hoja || v.may?.hoja) return null;
-  const may = v.may;
+  const may = v.mp.lleno ? null : v.may;
   if (may) return (
     <div data-screen-label="Ficha · barra del mayorista" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[22px] pt-[13px] backdrop-blur-[14px] lg:hidden">
       <div className="min-w-0 flex-1"><div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{may.C.n ? money(may.C.sub) : E2("Al por mayor", "Wholesale")}</div>

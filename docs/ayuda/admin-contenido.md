@@ -87,8 +87,9 @@ dic 2026. Audiencia: equipo. Tema: equipo._
 - **Cancelar pedido** (permiso `tx:aprobar`, en las ciudades de tu rol): un pedido de **comida o del mercado ya aceptado que no ha salido**. Eliges el motivo, que lo ve el
   cliente: el negocio no puede hacerlo, lo pidió el cliente, no hay quien lo entregue, error nuestro u otro. Antes de confirmar ves cuánto vuelve: **siempre todo** (lo
   retenido se suelta, lo cobrado se devuelve). Avisa al cliente, al negocio y al repartidor que lo tenía, y queda en la auditoría. No cuenta en la tasa del negocio.
-- **Pedidos que salieron y nadie cerró:** la lista de arriba. Comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío más **9** (2 del aviso y 7 más).
-  Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido deja de estar en camino.
+- **Pedidos sin cerrar:** la lista de arriba. Cada fila dice cuál es: **En camino** (salió y nadie lo cerró; comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío
+  más **9**, 2 del aviso y 7 más) o **En el local** (un pedido del mercado aceptado, con su hora pasada hace **3 horas**, que nadie entregó ni recogió: que lo entregue o lo cancele).
+  Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido sale, se entrega o se cancela.
 - **Ver cierre** (en uno cancelado): quién lo cerró, cuándo, el motivo, qué pasó con cada cobro y, si fue «Nadie lo recibió», las pruebas del repartidor.
   También en una **cita o visita** cancelada. En Salud y Profesionales el motivo que escribió el negocio no sale. Cada cita dice **para cuándo es**, en la hora de su ciudad.
 
