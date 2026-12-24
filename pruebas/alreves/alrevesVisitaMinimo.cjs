@@ -31,6 +31,9 @@ const casos = [
   [X, ' · mínimo, la visita', '', 'la ficha dice que lo mínimo'],
   [AN, 'x.fin + coalesce(v.cobrado, 0)', 'x.fin', 'aprobado y cobrado cuentan lo mínimo'],
   ['packages/db/migrations/0737_subida_y_visita_aparte.sql', 'l.fin, true, e.visit_min)', 'l.fin, true, true)', 'citas_visita_aparte: la visita menos cita_descuento'],
+  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', 'l.ap, true, e.visit_min)', 'l.ap, true, true)', 'citas_visita_aparte: la visita menos cita_descuento'],
+  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', ' and m.version > e.version)', ')', 'citas_visita_aparte: la visita menos cita_descuento'],
+  [AN, 'x.ap + coalesce(v.aprobado, 0)', 'x.ap', 'aprobado y cobrado cuentan lo mínimo'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
