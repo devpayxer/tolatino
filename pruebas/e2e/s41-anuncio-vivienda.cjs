@@ -7,7 +7,7 @@ const A = require('../lib/alt-fin.cjs');
 const { db, q1, n1, ok } = A;
 const V = A.modulo('apps/web/lib/visitas-inm.ts');
 const COLA = A.modulo('apps/web/lib/vivienda-cola.ts', { './visitas-inm': V });
-const I = A.modulo('apps/web/lib/inmuebles.ts', { './visitas-inm': V, './vivienda-cola': COLA, './fotos-catalogo': { fotosDeCatalogoOk: async () => true } });
+const I = A.modulo('apps/web/lib/inmuebles.ts', { './visitas-inm': V, './vivienda-cola': COLA, './fotos-catalogo': { fotosDeCatalogoOk: async () => true, fotosPorAviso: async () => null } });
 const PUB = A.modulo('apps/web/lib/inmuebles-publico.ts');
 const { diceLaDireccion } = A.modulo('apps/web/lib/direccion-oculta.ts');
 const BUS = A.modulo('apps/web/lib/inventario-buscar.ts');

@@ -39,7 +39,7 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, est, pago, salio, aviso, av
 
     console.log('3 · El negocio contesta');
     malo(await contesta(Z, a, 'alt', '5'), /aceptar que sí fue/, 'no propone a medias'); malo(await contesta(Z, a, 'ok', '5'), /vuelve todo/, 'ni acepta a medias');
-    bien(await contesta(Z, a, 'ok'), 'le da la razón'); ok(pago(a) === 'refunded|1500' && salio(a) === '1|1500' && /^sifui\|answered/.test(ay(a)), 'le da la razón: vuelven los $15, una vez');
+    bien(await contesta(Z, a, 'ok'), 'le da la razón'); ok(pago(a) === 'refunded|1500' && salio(a) === '1|1500' && /^sifui\|answered/.test(ay(a)), 'le da la razón: vuelven los $15, una vez'); { const t = await ve(a); ok(/Quedó que sí fuiste/.test(t) && /Te devolvimos \$15/.test(t) && !/Marcaron que no llegaste|No se cobró nada/.test(t), 'su cita ya no dice «no llegaste» ni «no se cobró nada» (BEL-44)'); }
     const d = await falta(Z, { dep: 1500 }); bien(await pide(d), 'sí fui'); bien(await contesta(Z, d, 'no'), 'dice que no');
     ok(/^sifui\|escalated/.test(ay(d)) && pago(d) === 'captured|0' && sql(`select count(*) from queue_items where subject_kind = 'help_request' and status = 'open' and subject_id = (select id::text from help_requests where operation_id = ${deOp(d)})`) === '1', 'dice que no: pasa al equipo y el depósito no se mueve');
     t = await ve(d); ok(/está detenido mientras se resuelve/.test(t), 'su cita dice que sigue detenido');

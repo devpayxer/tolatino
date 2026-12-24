@@ -124,7 +124,7 @@ const staffDe = (id, permisos, cities = [], role = 'x') => ({ id, role, roleName
 
     console.log('V6 · El estado del negocio');
     for (const st of ['hidden', 'suspended', 'closed']) {
-      ok((await como(admin, () => AN.cambiarEstado(B3, st, 'motivo de prueba'))).ok && await fuera(v5) && !(await enPagina(B3)), `${st}: sale`);
+      ok((await como(admin, () => AN.cambiarEstado(B3, st, 'motivo de prueba', 'otra'))).ok && await fuera(v5) && !(await enPagina(B3)), `${st}: sale`);
       if (st === 'hidden') { h = await html(B3); ok(!h.t.includes(v5.uuid), 'la página servida no trae su portada ni su dirección'); }
       ok((await como(admin, () => AN.restaurar(B3, 'motivo de prueba'))).ok && await puesto(v5) && !!(await enPagina(B3)), 'restaurado: vuelve');
     }
@@ -223,8 +223,8 @@ const staffDe = (id, permisos, cities = [], role = 'x') => ({ id, role, roleName
     const B28 = await negocio(), v28 = await video(B28); await decidir(v28, 'aprobar');
     const B28b = await negocio(), g28 = await video(B28b, 'aprobado', { uuid: v28.uuid, mp4: v28.mp4 }); g28.jpg = v28.jpg; await VA.conciliarVideo(g28.id);
     ok(!!(await enPagina(B28b)) && !!(await enPagina(B28)), 'las dos páginas lo muestran');
-    await como(admin, () => AN.cambiarEstado(B28, 'hidden', 'motivo de prueba')); ok(await puesto(v28) && !!(await enPagina(B28b)), 'una deja de verse: sigue por la otra'); await VA.conciliarVideo(v28.id); const f28 = await fila(v28); ok(!f28.publico_at && !f28.copia_publica_at && await puesto(v28), 'la que ya no se ve deja de estar puesta; el archivo sigue por la otra');
-    await como(admin, () => AN.cambiarEstado(B28b, 'hidden', 'motivo de prueba')); ok(await fuera(v28), 'ninguna se ve: sale');
+    await como(admin, () => AN.cambiarEstado(B28, 'hidden', 'motivo de prueba', 'otra')); ok(await puesto(v28) && !!(await enPagina(B28b)), 'una deja de verse: sigue por la otra'); await VA.conciliarVideo(v28.id); const f28 = await fila(v28); ok(!f28.publico_at && !f28.copia_publica_at && await puesto(v28), 'la que ya no se ve deja de estar puesta; el archivo sigue por la otra');
+    await como(admin, () => AN.cambiarEstado(B28b, 'hidden', 'motivo de prueba', 'otra')); ok(await fuera(v28), 'ninguna se ve: sale');
 
     console.log('Al final · Dos a la vez y el original');
     const B30 = await negocio(), v30 = await video(B30); await q(`update business_videos set status = 'aprobado', reviewed_at = now() where id = $1`, [v30.id]);

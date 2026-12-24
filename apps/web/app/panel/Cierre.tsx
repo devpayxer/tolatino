@@ -1,7 +1,7 @@
 "use client";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import * as UI from "@tolatino/ui";
-import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Propuesta } from "@/lib/cierre-citas";
 import { cuantas, MOTIVO_CIERRE, MOTIVO_TIPO, SALIDA_L, totalFuera, type CuentaFuera, type FueraVista, type ListaFuera } from "@/lib/cierre-txt";
 import { usd } from "@/lib/dinero-comun";
@@ -62,7 +62,8 @@ function Resolver({ c }: { c: Ctx }) {
   useEffect(() => { void cargar(); }, [cargar]);
   const cerrar = () => c.setUi({ resolver: false });
   const filas = L?.lista ?? [];
-  const deHorario = filas.every((x) => x.tipo === "hora");
+  const general = useRef(false); if (filas.some((x) => x.tipo !== "hora")) general.current = true; // el título no cambia al resolver la última
+  const deHorario = !general.current;
   const titulo = vista ? E2("Otra hora para cada una", "Another time for each one") : deHorario ? E2("Reservas en días que cierras", "Bookings on days you close") : E2("Reservas por decidir", "Bookings to sort out");
   const sugerido = (cuales: FueraVista[]) => (cuales.every((x) => x.tipo === "hora") ? MOTIVO_CIERRE[l] : MOTIVO_GENERAL[l]);
   const abrir = (k: string | null, cuales: FueraVista[] = []) => { setAbierta(k); setPasa(null); if (k) setMotivo(sugerido(cuales)); };

@@ -51,10 +51,10 @@ export async function cayoEm(c: PoolClient, opId: string, por: PorQue): Promise<
 /* ── Después de guardar ── Los avisos de esta salida. Se pueden pedir otra vez (barrido): cada uno lleva su llave por solicitud, salida y negocio, y no se repite. true: era una urgencia (quien
    llama no manda el aviso de una cita normal). `dinero`: lo que de verdad pasó con lo pagado; vacío si no hubo nada, que es lo normal: en una urgencia no se cobra al aceptar. */
 export async function avisarCaida(cita: string, pago: Bi | "" = ""): Promise<boolean> {
-  const s = (await db().query<{ rid: string; num: string; st: string; ronda: number; uid: string; svc: Bi; por: string; biz: string; negocio: string; cliente: string | null; ultima: boolean }>(
+  const s = (await db().query<{ rid: string; num: string; st: string; ronda: number; uid: string; svc: Bi; por: string; biz: string; negocio: string; ultima: boolean }>(
     `select r.id::text as rid, r.number as num, r.status as st, r.em_round as ronda, r.user_id::text as uid, r.form->'svc' as svc,
-            t.fell_why as por, t.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, not exists (select 1 from request_targets z where z.request_id = r.id and z.fell_at > t.fell_at) as ultima
-       from operations o join request_targets t on t.fell_op = o.id join service_requests r on r.id = t.request_id join businesses b on b.id = t.business_id join users u on u.id = r.user_id where o.kind = 'appointment' and o.number = $1`, [cita])).rows[0];
+            t.fell_why as por, t.business_id as biz, b.name as negocio, not exists (select 1 from request_targets z where z.request_id = r.id and z.fell_at > t.fell_at) as ultima
+       from operations o join request_targets t on t.fell_op = o.id join service_requests r on r.id = t.request_id join businesses b on b.id = t.business_id where o.kind = 'appointment' and o.number = $1`, [cita])).rows[0];
   if (!s) return false;
   let dinero = pago;
   if (!s.ultima) return true; // ya hubo otra salida después: esa lleva los suyos
@@ -63,7 +63,7 @@ export async function avisarCaida(cita: string, pago: Bi | "" = ""): Promise<boo
   const y = (r: boolean | undefined) => { if (r === false) bien = false; };
   const solto = s.por === "cancelled" || s.por === "address"; // la dejó el negocio
   if (s.por === "address") dinero = { es: `${dinero ? dinero.es : ""} Dijo que la dirección está mal.`, en: `${dinero ? dinero.en : ""} They said the address is wrong.` };
-  if (!solto) y(await avisarNegocio(s.biz, "biz_em_cx", { cliente: s.cliente ?? { es: "El cliente", en: "The customer" }, num: s.num }, { href: `/panel/${s.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: una("biz_em_cx") }));
+  if (!solto) y(await avisarNegocio(s.biz, "biz_em_cx", { cliente: { es: "El cliente", en: "The customer" }, num: s.num }, { href: `/panel/${s.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: una("biz_em_cx") }));
   if (s.st === "sent") {
     const B = (await db().query<{ b: string }>(`select t.business_id as b from request_targets t join service_requests r on r.id = t.request_id where t.request_id = $1::bigint and t.status = 'sent' and t.notified_at >= r.reopened_at order by t.sort, t.id`, [s.rid])).rows.map((x) => x.b);
     const mi = await millasDeSolicitud(s.rid, B);
@@ -127,8 +127,7 @@ export async function urgenciaCliente(userId: string, cita: string, que: QueClie
   if (deuda && D.length) await avisarSuDinero(deuda, D); else if (deuda) await dicho(deuda);
   if (que === "nollego") await avisarCaida(cita);
   else {
-    const u = (await db().query<{ n: string | null }>(`select nullif(first_name, '') as n from users where id = $1::uuid`, [userId])).rows[0]?.n;
-    await avisarNegocio(x.biz, "biz_em_no", { cliente: u ?? { es: "El cliente", en: "The customer" }, num: String((x.det.emer as { num?: string } | undefined)?.num ?? "") }, { href: `/panel/${x.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: `biz_em_no:${cita}` });
+    await avisarNegocio(x.biz, "biz_em_no", { cliente: { es: "El cliente", en: "The customer" }, num: String((x.det.emer as { num?: string } | undefined)?.num ?? "") }, { href: `/panel/${x.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: `biz_em_no:${cita}` });
   }
   return r;
 }
@@ -161,7 +160,7 @@ export type UrgenciaVista = {
   direccion: { negocios: string[]; negada: boolean } | null;          // quienes dijeron que la dirección está mal; negada: la persona contestó que está bien
   salioA: number;                                                     // a cuántos les salió esta vez y sigue abierta
   cayo: { negocio: string; porque: "cancelled" | "late" | "not_there" | "address"; cita: string; dinero: boolean } | null; // el último que la tomó y no fue; dinero: hubo un pago en esa cita (no decir «no se cobró nada»)
-  cita: { numero: string; st: string; paso: string; negocio: string; telefono: string | null; hora: string; desde: string; pregunta: boolean; dice: boolean; nadie: boolean; reciente: boolean } | null; // nadie: el negocio marcó «No había nadie» (reciente: todavía se puede buscar a otro); pregunta: ya se puede buscar a otro; dice: marcó «Llegué» y no hay estimado
+  cita: { numero: string; st: string; por: string | null; paso: string; negocio: string; telefono: string | null; hora: string; desde: string; pregunta: boolean; dice: boolean; nadie: boolean; reciente: boolean } | null; // nadie: el negocio marcó «No había nadie» (reciente: todavía se puede buscar a otro); pregunta: ya se puede buscar a otro; dice: marcó «Llegué» y no hay estimado
 };
 export async function urgenciaVista(userId: string, numero: string): Promise<UrgenciaVista | null> {
   if (!/^[CE]-\d{1,10}$/.test(numero)) return null;
@@ -171,7 +170,7 @@ export async function urgenciaVista(userId: string, numero: string): Promise<Urg
               where t.request_id = r.id and (t.fell_why = 'address' or t.denied_at is not null) group by t.denied_at is not null order by t.denied_at is not null limit 1) as direccion,
             (select jsonb_build_object('negocio', b.name, 'porque', t.fell_why, 'cita', o.number, 'dinero', exists (select 1 from payments p where p.operation_id = o.id and p.status <> 'failed'))
                from request_targets t join businesses b on b.id = t.business_id left join operations o on o.id = t.fell_op where t.request_id = r.id and t.fell_at is not null order by t.fell_at desc limit 1) as cayo,
-            (select jsonb_build_object('numero', o.number, 'st', o.status, 'paso', coalesce(o.status_detail, ''), 'negocio', b.name, 'telefono', b.phone, 'hora', to_char(${PROMETIDA_SQL} at time zone c.timezone, 'FMHH12:MI AM'),
+            (select jsonb_build_object('numero', o.number, 'st', o.status, 'por', o.cancelled_by, 'paso', coalesce(o.status_detail, ''), 'negocio', b.name, 'telefono', b.phone, 'hora', to_char(${PROMETIDA_SQL} at time zone c.timezone, 'FMHH12:MI AM'),
                       'desde', to_char((${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM'),
                       'pregunta', o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and ${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")}) <= now(),
                       'dice', ${DICE_SQL}, 'nadie', o.status = 'done' and o.status_detail = 'noshow', 'reciente', ${RECIENTE_SQL})

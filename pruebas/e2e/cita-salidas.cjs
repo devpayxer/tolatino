@@ -69,7 +69,7 @@ async function publicar(br) {
     CLI = sql(`select id from users where phone = '+1${telC}'`); if (!CLI) CLI = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${telC}', now(), 'Ana', 'Prueba', 'hzl', true) returning id`).split('\n')[0];
     sql(`update users set first_name = 'Ana', last_name = 'Prueba', home_city_id = coalesce(home_city_id, 'hzl') where id = '${CLI}'`);
     const QUE = idDe('citaAccion', 'cita/[num]/acciones'), PASO = idDe('citaResponder', 'acciones-citas');
-    H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id;
+    H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id; require('../lib/negocio-nuevo.cjs').abiertoTodoElDia(h); // la hora del día no decide esta prueba
     const zp = await (await br.newContext(TEL)).newPage(); await entrar(zp, '5705550166'); await zp.goto(B + `/panel/${BAR}/hoy`);
     const yo = (num, que, x) => accion(c, QUE, [num, que, x ?? null, 999999]), neg = (num, p) => accion(H.p, PASO, [h, num, p, null, null]), bar = (num, p) => accion(zp, PASO, [BAR, num, p, null, null]);
     const bien = (r, m) => { if (r?.ok !== true) throw new Error(`${m}: ${JSON.stringify(r)}`); };

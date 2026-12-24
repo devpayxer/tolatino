@@ -75,10 +75,10 @@ const texto = (r) => r?.msg?.es ?? JSON.stringify(r);
     let c = await CF.citaPaso(casa.id, num, 'confirmar', due.id); ok(c.ok, `el negocio confirma${c.ok ? '' : ': ' + texto(c)}`);
     P = await panel(); ok(P.casaDom?.exacto === true && P.casaDom.dir === `${CASA}, 18201` && P.casaDom.ref === REF, 'confirmada, ve la dirección completa y la referencia');
     // Solo quien va y el dueño; y con el negocio suspendido, nadie.
-    const otra = persona('Otra'); sql(`insert into business_members (business_id, user_id, kind, display_name, status, accepts_bookings) values ('${casa.id}', '${otra.id}', 'employee', 'Otra', 'active', true)`);
-    const deOtra = () => CP.citaPanel(casa.id, num, otra.id); P = await deOtra(); ok(P.casaDom?.exacto === false && P.casaDom.millas > 0.5 && limpio(P), 'otra persona del equipo ve las millas y no la dirección');
+    const comp = persona('Otra'); sql(`insert into business_members (business_id, user_id, kind, display_name, status) values ('${casa.id}', '${comp.id}', 'staff', 'Otra', 'active')`);
+    const deOtra = () => CP.citaPanel(casa.id, num, comp.id); P = await deOtra(); ok(P.casaDom?.exacto === false && P.casaDom.millas > 0.5 && limpio(P), 'otra persona del equipo ve las millas y no la dirección');
     const era = sql(`select member_id from operations where id = ${id}`), pone = (m) => sql(`update operations set member_id = ${m} where id = ${id}`);
-    pone(`(select id from business_members where business_id = '${casa.id}' and user_id = '${otra.id}')`); P = await deOtra(); ok(P.casaDom?.exacto === true, 'si la cita es suya, sí'); pone(era ? `'${era}'` : 'null'); P = await deOtra(); ok(limpio(P), 'y al pasarla a otra persona, deja de verla');
+    pone(`(select id from business_members where business_id = '${casa.id}' and user_id = '${comp.id}')`); P = await deOtra(); ok(P.casaDom?.exacto === true, 'si la cita es suya, sí'); pone(era ? `'${era}'` : 'null'); P = await deOtra(); ok(limpio(P), 'y al pasarla a otra persona, deja de verla');
     sql(`update businesses set status = 'suspended' where id = '${casa.id}'`); P = await panel(); ok(!P || limpio(P), 'con el negocio suspendido, nadie la ve'); sql(`update businesses set status = 'active' where id = '${casa.id}'`);
     const E = await LE.direccionCita(app('db').db(), { negocio: casa.id, opId: id }); ok(E?.exacto === false && !JSON.stringify(E).includes(CASA), 'la vista de solo lectura del equipo, nunca');
     r = await pide(casa, { cambiar: num, conNota: true, nota: '', con: casa.dueno, i: 7, m: 720 }); ok(r.ok && r.cambio === 'pend', 'confirmada, pide otra hora');

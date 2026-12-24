@@ -82,6 +82,14 @@ export const centavosDeTexto = (escrito: unknown): number | null => {
 };
 export const centavosEnteros = (n: unknown): number | null => (typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= MONTO_MAX_CENTAVOS ? n : null);
 const CONTROL = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+/* 24 dic · Un importe que escribe un negocio y se pasa de su límite se DICE y no se guarda: nunca se recorta. `c` y los límites, en centavos; `que` es el nombre del importe
+   («El precio»). null = vale. La misma frase que Auto y Hogar (lib/oficios.ts limpiarOficio). Guardián importeSinRecorte. */
+export const fueraDeTope = (que: TextoBi, c: number, max: number, min = 0): TextoBi | null => {
+  const n = Math.round(c);
+  if (Number.isNaN(n)) return { es: `${que.es}: escribe solo el número, por ejemplo 15 o 15.50.`, en: `${que.en}: write only the number, for example 15 or 15.50.` };
+  if (n > max) return { es: `${que.es} llega hasta ${usd(max)}.`, en: `${que.en} goes up to ${usd(max)}.` };
+  return n < min ? { es: `${que.es} no puede ser menos de ${usd(min)}.`, en: `${que.en} can’t be less than ${usd(min)}.` } : null;
+};
 export const sinControl = (t: unknown): string => String(t ?? "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
 export const motivoDinero = (t: unknown, o: { min?: number; max?: number; etiqueta?: "motivo" | "nota" } = {}): { ok: true; m: string } | { ok: false; msg: TextoBi } => {
   const min = o.min ?? 1, max = o.max ?? 500, m = typeof t === "string" ? sinControl(t) : "", nota = o.etiqueta === "nota";
