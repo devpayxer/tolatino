@@ -5,7 +5,7 @@ Todo lo de aquí está en dos commits. No uses la punta de `claude/carril-iglesi
 | Commit | Qué trae | Migraciones | Estado el 24 dic |
 |---|---|---|---|
 | `35ad729fc` | S-109, S-103, HGR-10, 14, 20, 21, 22, 40 y 41 | 0770, 0772 | Unido por Auto |
-| `d2041b088` (sobre `76d1b9020`) | HGR-42, AUT-88 y HGR-26: el equipo devuelve cualquier cobro de una cita | 0774 | Entregado a Integración |
+| `972216460` (sobre `76d1b9020`; reemplaza a `d2041b088`) | HGR-42, AUT-88, HGR-26 y S-124: el equipo devuelve cualquier cobro de una cita | 0774 | Entregado a Integración |
 
 ## Reglas que quedan
 - **Una sola puerta** para devolver: `apps/web/lib/cobros.ts`. En una cita se reparte entre todos sus cobros, con el tope de lo que queda.
