@@ -1091,7 +1091,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 
 | Categoría | ¿Pasa? | Frena abrir | Se nota | Menor | Informe |
 |---|---|---|---|---|---|
-| Comida | No | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
+| Comida | Vistos arreglados los que frenaban; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
 | Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | No | HGR-3, HGR-42 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
@@ -1102,29 +1102,29 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 
 | Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
 |---|---|---|---|---|---|
-| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí, en copia local de 0a377b55d, que va en la unión; falta servirse |
+| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
+| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | 66ca56bdc | Con Servicios | Sí, en copia local de aed5612e6; falta servirse |
 | BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; con AUT-85, visto en 50e124936; falta servirse |
-| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en la unión e5dd659c1; falta servirse. Noche, por código |
+| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
+| POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador. Noche, por código |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
-| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
+| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
+| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
 | AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
 | AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
-| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
+| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
-| AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
+| AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
 | HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
@@ -1387,3 +1387,22 @@ Reservas hechas en la app; estimados, llegadas y cierres, desde el panel en tel�
 ### AUT-90 · A domicilio, «No había nadie» se queda con el depósito al primer toque, sin preguntar ni poder deshacerlo · se nota (nuevo)
 
 Panel › la cita, después de «Llegué» y los 15 minutos de espera. Un toque cierra la cita, el depósito de $20 se queda con el negocio y al cliente le llega «No te encontraron». Después solo queda «Escribirle». Está justo debajo de «Terminé». Debería preguntar antes, como ya hacen «No llegó» y el otro «No había nadie» desde BEL-10. Visto una vez en pantalla (C-4842) y confirmado en el código: `app/panel/Citas.tsx:458` manda el paso directo en vez de abrir la pregunta. Por el código, en Hogar sale el mismo botón; no lo he visto en pantalla. El cliente puede pedir ayuda desde su cita.
+
+## Repetido sobre lo servido, `598ddd5fa` (24 dic: los paquetes 5b y 6)
+
+**Cómo se miró.** El sandbox ya sirve este commit (lo dice `/api/salud`), pero sus páginas piden un inicio de sesión que esta sesión no tiene. Se repitió el **mismo commit en copia limpia**, en teléfono ES y computadora EN. Por decisión de la coordinación eso vale como «visto arreglado», y antes de dar por lista una categoría la mira el fundador en su teléfono.
+
+**Comida · lo que frenaba:**
+
+- **COM-19:** «12,50» y «12.50» guardan $12.50 y «9,99», $9.99. «1.250» pregunta y no guarda; un precio diez veces mayor pide confirmarlo. La página enseña $12.50.
+- **COM-20:** al vencer el plazo, a la persona le llega «no contestó a tiempo tu pedido». Visto pagando en el local (1095), en efectivo con entrega (1096) y con tarjeta: se soltaron los $8.29 retenidos (1115).
+
+**Comida · lo demás, arreglado:** COM-11 (1100), 12 y 18 (1098), 13, 14 (R-9320), 15 en «Nueva reservación» y su plazo, 16, 21 y 23 (1101), 24, el panel en inglés y «Rechazar» con motivo y confirmación (1102). COM-17 y COM-22, con sus pruebas. En el Super Admin, Transacciones enseña bien un pedido cobrado, uno rechazado con su motivo y su dinero liberado, y uno vencido. Pasan enteras `pedido-salida`, `pedido-salida-ui`, `resena-respuesta-aviso` y `fila-hoy-ui`.
+
+**No vienen en esta subida:** COM-25 y COM-26 siguen igual.
+
+**Los demás del 5b y el 6, arreglados:** AUT-1 (una pieza de «12,50» se cobra $12.50, C-4833), AUT-2 (depósito), AUT-43 (sin Cobros no se pide depósito), AUT-60 (`avisos-abren`, entera), BEL-7 (barbería nueva), POR-10 en Salud (C-4832) y FIE-1 (F-5103 ES y F-5104 EN).
+
+**Sobre una base que viene de la versión anterior.** Se sembró con `7a0d1b811` (530 migraciones) y se subió a 670, como hizo el servidor. Ninguna operación ni pago anterior cambió de estado o de monto. COM-19 y COM-20 pasan igual, y un pedido con tarjeta llega de punta a punta (1096). Se abren bien un pedido, dos mesas y cuatro eventos privados que ya existían, y también Hoy y Transacciones. Los datos son de la semilla, no de la app anterior en uso.
+
+**Lo que solo se puede ver en el sandbox:** el mapa de un pedido en camino (en la copia no hay mapas), las fotos servidas por nginx, los avisos al teléfono y la velocidad con Cloudflare delante.

@@ -2653,4 +2653,7 @@ Los dio el dueño al entregar `d2041b088`; ninguno frena y esta revisión no los
 - [ ] **→ 9b** · Las fotos de la solicitud no se ven en la disputa ni en la ayuda de una cita que no se hizo · se nota.
 - [ ] **→ 9b** · El presupuesto no se reabre si el cliente cancela, si rechaza otra hora, si la cita vence sin respuesta, ni si se cerró antes de la migración 0772 · se nota.
 - [ ] **→ 9b** · En «hasta 3» se lee «Sin cargo de visita» aunque el negocio la marcó Gratis; «Llama directo» enseña el precio de hoy · menor.
+- [ ] **→ 9b** · Transacciones, panel, DoorDash y tramos: si la primera devolución sigue en camino y se manda otro monto con la misma hoja, dice «ya se devolvieron $X» antes de tiempo · menor.
+- [ ] **→ 9b** · DoorDash: dos envíos cruzados de la misma hoja con montos distintos pueden contestar «no se devolvió nada» aunque el primero sí va · menor.
+- [ ] **→ 9b** · Devoluciones: si se repite el mismo monto tras un rechazo y se pierde la respuesta buena, al reabrir la hoja no sale «lo último sí quedó hecho» · menor.
 - [ ] **→ 9b** · Seguridad · S-124.
