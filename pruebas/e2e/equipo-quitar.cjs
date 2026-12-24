@@ -38,6 +38,7 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     x = await de(b1); ok(x.mid === null && x.st === 'confirmed' && x.rel === 1, 'la cita sigue en pie, sin nadie', x);
     ok(!(await q1(`select 1 as x from operations o join business_members z on z.id = o.member_id where o.business_id = $1 and z.status <> 'active' and o.status in ('pending', 'change_proposed', 'confirmed')`, [N])), 'nada vivo a nombre de quien se fue');
     await R.barrerRelevos(b1); ok((await leLlego(b1, 'cita_por_asignar')) === 0, 'con tiempo por delante, el aviso espera a que se asigne');
+    x = (await P.accion('lib/citas-panel').citasVivas(N)).find((z) => z.numero === b1); ok(x?.porAsignar === true && x.st === 'ok', 'Hoy la recibe marcada «por asignar», aunque sea para otro día', x);
     r = await C.citaPasar(N, b1, m.estela); ok(!r.ok, 'por asignar no se «pasa»: se asigna', r);
     r = await C.citaResponder(N, a2, 'confirmar'); ok(!r.ok && (await de(a2)).st === 'pending', 'no se confirma sin decir quién la atiende', r);
     r = await C.citaParaAsignar(N, b1); ok(r.ok && r.L.some((p) => p.id === m.estela) && !r.L.some((p) => p.id === m.ana), 'se ofrece a quien está libre, no a quien se fue', r);
