@@ -6,6 +6,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 - A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan, y Equipo.
   El dueño tiene todas, siempre.
 - **Un puesto las trae marcadas**: Recepción, Profesional o Cajero, Portero, Encargado o Sin panel. Después cambias las que quieras, una por una.
+- **Profesional abre las citas de todo el negocio**, no solo las suyas. Por eso, en Doctores, abogados y Niños todavía no se puede dar.
 - **Cobros y plan, y Equipo, van aparte**: ningún puesto los trae. Dalos solo a quien más confías. Quien lleva Cobros y plan ve tu dinero y puede cambiar el plan; **la cuenta del banco la cambia solo el dueño**.
 - Cada persona **entra directo a su primera parte**. Si solo lleva Mensajes, al abrir el panel (o la app Negocios) cae en Mensajes, no en una
   pantalla de «Sin acceso».
@@ -56,6 +57,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 - You give each team member **parts** of the dashboard: Your page, Today and orders, Messages, What you sell, Delivery, Events, Payouts and plan, and Team.
   The owner always has them all.
 - **A role comes with parts already on**: Front desk, Professional or Cashier, Door staff, Manager or No dashboard. Then change any of them, one by one.
+- **Professional opens the whole business’s appointments**, not only their own. That is why Doctors, lawyers and Kids cannot give it yet.
 - **Payouts and plan, and Team, are separate**: no role includes them. Give them only to those you trust most. Whoever has Payouts and plan sees your money and can change the plan; **only the owner changes the bank account**.
 - Each person **lands on their first part**. If they only handle Messages, opening the dashboard (or the Business app) takes them to Messages,
   not to a «No access» screen.

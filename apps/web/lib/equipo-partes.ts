@@ -25,7 +25,11 @@ export const abre = (d: { kind: string; partes: readonly string[] }, p: string) 
 export const esParte = (x: unknown): x is Parte => typeof x === "string" && (TODAS as readonly string[]).includes(x);
 
 const COMIDA = ["NEG-FOOD", "NEG-MERC", "NEG-TIENDA"];
-export type Negocio2 = { cat: string; evt: boolean; dlv: boolean };
+/* JT · «Profesional» abre hoy las citas de todo el negocio. Donde eso cuenta la salud, un caso legal o lo de un niño, no se da hasta que cada quien vea solo lo suyo (E-6). */
+const ABOGADOS = ["NEG-PRO-01", "NEG-PRO-04", "NEG-PRO-12"];
+export const clienteReservado = (cat: string, subs: readonly string[] | null) => cat === "NEG-SALUD" || cat === "NEG-NINOS" || !!subs?.some((s) => ABOGADOS.includes(s));
+export const soloProfesional = (partes: readonly string[]) => partes.length === 1 && partes[0] === "ord";
+export type Negocio2 = { cat: string; evt: boolean; dlv: boolean; reservado: boolean };
 /* Las partes que este negocio tiene: Entrega solo si reparte pedidos; Eventos si su categoría los admite (lo mismo que mira la barra del panel). */
 const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt);
 export const partesDelNegocio = (n: Negocio2, E2: EF) => partesPanel(E2).filter((p) => hayParte(n)(p.k));
@@ -41,7 +45,7 @@ export function puestos(n: Negocio2, E2: EF): Puesto[] {
     { k: "encargado", l: E2("Encargado", "Manager"), partes: ["ord", "msg", "cat", "page", "dlv", "evt"] },
     { k: "ninguno", l: E2("Sin panel", "No dashboard"), partes: [], nota: E2("Sale en tu página, pero no entra al panel ni ve a tus clientes.", "Shows on your page, but cannot open the dashboard or see your clients.") },
   ];
-  return L.filter((p) => p.k !== "portero" || hay.has("evt")).map((p) => ({ ...p, partes: p.partes.filter((x) => hay.has(x)) }));
+  return L.filter((p) => (p.k !== "portero" || hay.has("evt")) && (p.k !== "profesional" || !n.reservado)).map((p) => ({ ...p, partes: p.partes.filter((x) => hay.has(x)) }));
 }
 /* ¿Qué puesto es esto? El que tiene justo esas partes; si ninguno, null («A tu manera»). */
 export function puestoDe(partes: readonly string[], n: Negocio2, E2: EF): Puesto | null {

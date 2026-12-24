@@ -6,7 +6,7 @@ import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { dichas } from "@/lib/equipo-partes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { candadoEquipo, partesPedidas, ponerPartes, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
+import { candadoEquipo, partesPedidas, ponerPartes, profesionalEspera, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
 import { esSalida, queTiene, resolverLoSuyo, sinDevolver, soltarLoSuyo, type Hecho, type QueTiene, type Salida } from "@/lib/equipo-salida";
 import { semanaValida } from "@/lib/panel-reglas";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -74,6 +74,7 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   try {
     await tx(async (c) => {
       const falta = await puedeInvitar(c, a, partes); if (falta) throw new NoToca(falta);
+      const espera = await profesionalEspera(c, a.negocio.id, partes); if (espera) throw new NoToca(espera);
       const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and invited_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n; // con el candado puesto
       if (hoy >= 20) throw new NoToca({ es: "Mandaste muchas invitaciones hoy. Prueba mañana.", en: "You sent many invites today. Try tomorrow." });
       const r = await c.query<{ id: string }>(

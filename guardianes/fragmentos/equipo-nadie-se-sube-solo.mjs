@@ -65,4 +65,7 @@ export function equipoNadieSeSubeSolo({ existsSync, falla, sinComent }) {
   const nc = u(sinComent("apps/web/lib/negocio-cambios.ts")), qc = u(sinComent("apps/web/app/admin/acciones-colas.ts"));
   if ((nc.match(/hashtext\('cita:' \|\| \$1\)\)`, \[(?:x\.)?id\]\);(?: for \(const id of \[x\.queda, x\.dup\]\.sort\(\)\))? await candadoEquipo\(c, (?:x\.)?id\);/g) ?? []).length !== 2) falla(G, "apps/web/lib/negocio-cambios.ts", 0, "transferir y unir toman el candado del equipo antes que las filas");
   if (!/hashtext\('cita:' \|\| \$1\)\)`, \[q\.business_id\]\); await \(await import\("@\/lib\/equipo-permisos"\)\)\.candadoEquipo\(c, q\.business_id!?\);/.test(qc)) falla(G, "apps/web/app/admin/acciones-colas.ts", 0, "aprobar un reclamo toma el candado del equipo antes que las filas");
+  // (7) JT · «Profesional» espera en Doctores, abogados y Niños, al dar partes y al invitar
+  if (!u(sinComent("apps/web/lib/equipo-permisos.ts")).includes("const espera = partes ? await profesionalEspera(c, a.negocio.id, partes) : null; return espera ? { ok: false, mensaje: espera } : { ok: true, m };")) falla(G, "apps/web/lib/equipo-permisos.ts", 0, "«Profesional» espera donde el cliente es reservado, al dar partes");
+  if (!accion("equipoInvitar").includes("const espera = await profesionalEspera(c, a.negocio.id, partes); if (espera) throw new NoToca(espera);")) falla(G, A, 0, "«Profesional» espera donde el cliente es reservado, al invitar");
 }

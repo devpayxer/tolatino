@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { esParte, type Parte } from "./equipo-partes";
+import { clienteReservado, esParte, soloProfesional, type Parte } from "./equipo-partes";
 import type { Acceso } from "./panel";
 
 /* Equipo E-2 · QUIÉN PUEDE DAR QUÉ (docs/diseno/plan/carril-equipo.md, E-2 reglas 3, 4, 6 y 7). Un solo sitio, siempre dentro de la transacción que cambia algo y con la fila de quien
@@ -36,6 +36,13 @@ async function mias(c: PoolClient, negocio: string, persona: string, fija = true
 }
 const cabe = (yo: readonly string[], x: readonly string[]) => yo.includes("all") || x.every((k) => yo.includes(k));
 
+/* JT · En Doctores, abogados y Niños «Profesional» (solo Hoy y pedidos) todavía no se da: abriría las citas de los clientes de los demás. */
+export async function profesionalEspera(c: PoolClient, negocio: string, partes: readonly Parte[]): Promise<Bi | null> {
+  if (!soloProfesional(partes)) return null;
+  const b = (await c.query<{ cat: string; subs: string[] | null }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [negocio])).rows[0];
+  return b && clienteReservado(b.cat, b.subs) ? { es: "Todavía no: solo con «Hoy y pedidos» vería las citas de los clientes de todos. Déjala sin panel por ahora.", en: "Not yet: with only “Today and orders” they would see everyone’s client appointments. Leave them without the dashboard for now." } : null;
+}
+
 /* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. `estado`: en qué momento tiene que estar HOY
    (activa, invitada, pide unirse); si otra pantalla ya la aceptó o la quitó, aquí se dice y no se pisa. */
 export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, partes?: readonly Parte[], estado: readonly string[] = ["active"]): Promise<Veredicto> {
@@ -48,7 +55,8 @@ export async function puedeTocar(c: PoolClient, a: Acceso, miembro: string, part
   if (m.user_id === a.yo.id) return no("Lo tuyo lo cambia otra persona.", "Someone else has to change yours.");
   if (!cabe(yo, m.partes)) return no("Esa persona tiene partes que tú no tienes: lo suyo lo cambia el dueño.", "That person has parts you do not have: the owner changes theirs.");
   if (partes && !cabe(yo, partes)) return no("Solo puedes dar las partes que tú tienes.", "You can only give parts you have.");
-  return { ok: true, m };
+  const espera = partes ? await profesionalEspera(c, a.negocio.id, partes) : null;
+  return espera ? { ok: false, mensaje: espera } : { ok: true, m };
 }
 /* Al invitar: ¿quien invita puede dar estas partes? */
 export async function puedeInvitar(c: PoolClient, a: Acceso, partes: readonly Parte[]): Promise<Bi | null> {

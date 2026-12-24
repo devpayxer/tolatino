@@ -39,6 +39,8 @@ const casos = [
   [M, 'after update of owner_user_id on businesses', 'after update of name on businesses', 'el disparador del cambio de dueño'],
   ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id);', '', 'transferir y unir toman el candado'],
   ['apps/web/app/admin/acciones-colas.ts', '.candadoEquipo(c, q.business_id!);', '.ponerNada(c, q.business_id!);', 'aprobar un reclamo toma el candado'],
+  [R, '? await profesionalEspera(c, a.negocio.id, partes) : null;', '? null : null;', 'reservado, al dar partes'],
+  [A, 'if (espera) throw new NoToca(espera);', '', 'reservado, al invitar'],
 ];
 let bien = 0;
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: RZ, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

@@ -3,14 +3,14 @@
    al invitar (dentro de la invitación) y en la ficha de cada persona (?det=per:…). Solo compone bloques del panel; quién puede dar qué lo decide el servidor (acciones-equipo.ts). */
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { abre, dichas, esParte, partesDelNegocio, puestoDe, puestos, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
+import { abre, dichas, esParte, partesDelNegocio, puestoDe, puestos, soloProfesional, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
 import { fechaEn } from "@/lib/zona";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
 
 /* «23 dic · 8:32 PM», en la hora de la ciudad del negocio. */
 const fechaCorta = (iso: string, es: boolean, tz: string) => `${fechaEn(iso, es, tz, { day: "numeric", month: "short" })} · ${fechaEn(iso, false, tz, { hour: "numeric", minute: "2-digit" })}`;
-export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
+export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, reservado: c.d.reservado, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
 /* Lo que quien mira puede dar: lo que él mismo tiene (la dueña, todo). */
 const puedeDar = (c: Ctx, k: string) => abre(c.d, k);
 /* ¿Por qué quien mira no puede cambiar nada de esta persona? null = sí puede (o es el dueño en su propio perfil). Las mismas reglas que el servidor (puedeTocar). */
@@ -44,6 +44,7 @@ export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | n
       items: puestos(n, E2).filter((p) => p.partes.every((k) => puedeDar(c, k))).map((p) => ({ l: p.l, v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set([...p.partes, ...o.partes.filter((k) => !puedeDar(c, k))]) })) },
   ];
   if (elige) return out;
+  if (n.reservado && soloProfesional(o.partes)) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Solo con «Hoy y pedidos» no se puede guardar todavía: ${Fn} vería las citas de los clientes de todos.`, `You cannot save only “Today and orders” yet: ${Fn} would see everyone’s client appointments.`) });
   if (actual?.nota) out.push({ type: "note", tone: "info", t: actual.nota });
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
   if (o.renta && o.partes.includes("ord")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} renta su espacio, pero con «Hoy y pedidos» ve las citas y los clientes de todo tu negocio, no solo los suyos.`, `${Fn} rents a space, but with “Today and orders” they see appointments and clients for your whole business, not only their own.`) });
