@@ -63,17 +63,20 @@ export async function proponerAdelanto(c: Q, x: Marca & { detalle: Bi; actorId: 
     [x.op, x.paso, f.inicio, JSON.stringify({ es: x.detalle.es, en: x.detalle.en }), x.actorId]);
   return r.rows[0] ? { ok: true, id: r.rows[0].id } : { ok: false, msg: { es: "Ya se lo pediste. Espera su respuesta.", en: "You already asked. Wait for their answer." } };
 }
-/* Solo la persona de esa operación, y solo si la operación sigue viva a la misma hora. `viva` lo dice quien llama, con la operación bloqueada. */
-export async function contestarAdelanto(c: Q, x: { id: string; op: string; userId: string; si: boolean; viva: boolean }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+/* Solo la persona de esa operación, y solo si sigue viva y a la misma hora por la que se pidió. `viva` lo dice quien llama, con la operación bloqueada; `cuando`, el mismo que en yaEsHora. */
+export async function contestarAdelanto(c: Q, x: { id: string; op: string; userId: string; si: boolean; viva: boolean; cuando?: Cuando }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const ya = { ok: false as const, msg: { es: "Eso ya cambió. Actualiza la pantalla.", en: "That already changed. Refresh the screen." } };
   if (!/^\d{1,18}$/.test(x.id) || !x.viva) return ya;
+  const p = (await c.query<{ paso: string; at: string }>(`select step as paso, starts_at::text as at from early_requests where id = $1::bigint and operation_id = $2::bigint`, [x.id, x.op])).rows[0];
+  if (!p || (await mirar(c, { op: x.op, paso: p.paso, que: "hecho", cuando: x.cuando })).inicio !== p.at) return ya;
   const r = await c.query(`update early_requests e set status = $4, answered_at = now() from operations o
       where e.id = $1::bigint and e.operation_id = $2::bigint and e.status = 'open' and o.id = e.operation_id and o.user_id = $3::uuid`, [x.id, x.op, x.userId, x.si ? "accepted" : "declined"]);
   return r.rowCount ? { ok: true } : ya;
 }
 /* Lo que la pantalla de la persona enseña: lo que le piden y todavía no contestó. */
-export async function adelantoAbierto(op: string, userId: string): Promise<{ id: string; paso: string; detalle: Bi } | null> {
-  return (await db().query<{ id: string; paso: string; detalle: Bi }>(
-    `select e.id::text, e.step as paso, e.detail as detalle from early_requests e join operations o on o.id = e.operation_id
-      where e.operation_id = $1::bigint and o.user_id = $2::uuid and e.status = 'open' order by e.id desc limit 1`, [op, userId])).rows[0] ?? null;
+export async function adelantoAbierto(op: string, userId: string, cuando?: Cuando): Promise<{ id: string; paso: string; detalle: Bi } | null> {
+  const p = (await db().query<{ id: string; paso: string; detalle: Bi; at: string }>(
+    `select e.id::text, e.step as paso, e.detail as detalle, e.starts_at::text as at from early_requests e join operations o on o.id = e.operation_id
+      where e.operation_id = $1::bigint and o.user_id = $2::uuid and e.status = 'open' order by e.id desc limit 1`, [op, userId])).rows[0];
+  return p && (await mirar(db(), { op, paso: p.paso, que: "hecho", cuando })).inicio === p.at ? { id: p.id, paso: p.paso, detalle: p.detalle } : null;
 }
