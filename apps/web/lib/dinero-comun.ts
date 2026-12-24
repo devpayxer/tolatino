@@ -184,7 +184,7 @@ export const leerCentavos = (v: unknown, o: LimitesNumero = {}): Leido => (typeo
 /* Lo que se contesta cuando una pantalla abierta antes de una versión manda un monto en la forma vieja (otra unidad con el mismo nombre). */
 export const PANTALLA_VIEJA: FraseNumero = { es: "Hay una versión nueva de esta pantalla. Recárgala y escribe el monto otra vez.", en: "There is a new version of this screen. Reload it and type the amount again." };
 export const LIM_NUM = {
-  propina: { min: 0, max: 100 }, ayuda: { max: 10000, cero: false }, plato: { max: 10000, cero: false }, opcion: { max: 1000 }, servicio: { max: 10000 }, servicioFe: { max: 30000 },
+  propina: { min: 0, max: 100 }, ayuda: { max: 10000, cero: false }, plato: { max: 10000, cero: false }, opcion: { max: 1000 }, carta: { min: 0.01, max: 1000 }, cartaOpcion: { min: 0, max: 1000 }, servicio: { max: 10000 }, servicioFe: { max: 30000 },
   boleto: { min: 0, max: 500 }, boletoVenta: { min: 1, max: 500 }, boletos: { min: 0, max: 5000 }, mesaMin: { min: 20, max: 3000 }, mesaDep: { min: 5, max: 3000 }, extraEvt: { min: 1, max: 1000 },
 } satisfies Record<string, LimitesNumero>;
 /* Dólares enteros (precios que la plataforma guarda sin centavos) → centavos: «45» y «45.00» pasan; «45.50» se dice, no se redondea. */

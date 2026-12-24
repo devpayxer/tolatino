@@ -4,7 +4,7 @@
 const G = "intentoConTarjeta";
 export const NOMBRE = G;
 
-export function intentoConTarjeta({ falla, sinComent, codigo }) {
+export function intentoConTarjeta({ falla, sinComent, codigo, readFileSync }) {
   const L = "apps/web/lib/", I = `${L}pagos/intento-tarjeta.ts`, P = `${L}pagos/pasarela.ts`;
   const lee = (f) => sinComent(f).replace(/\s+/g, " "), pide = (f, t, re, m) => { if (!re.test(t)) falla(G, f, 0, m); };
   const i = lee(I), p = lee(P);
@@ -32,6 +32,9 @@ export function intentoConTarjeta({ falla, sinComent, codigo }) {
   pide(LL, ll, /&& !\(await conElBanco\(c, persona, como\.no\)\)\) await c\.query\(`update action_keys set status = 'no'/, "la llave se cambia sin mirar qué hay con el banco");
   pide(I, i, /if \(!st\) return espera;/, "una retención que no se pudo mirar se da por buena");
   pide(I, i, /if \(f && f\.uid !== x\.usuario!\.id\) return espera;/, "se usa el intento de otra persona");
+  // 24 dic · El contrato con Stripe compila la pasarela aparte: una pieza nueva de lib/pagos/ que no se copia lo deja sin correr.
+  const K = "scripts/contrato-stripe/correr.sh", k = readFileSync(K, "utf8");
+  for (const m of p.matchAll(/from "\.\/([\w-]+)"/g)) if (!k.includes(`"$RAIZ/apps/web/lib/pagos/${m[1]}.ts"`)) falla(G, K, 0, `el contrato de Stripe no copia lib/pagos/${m[1]}.ts, que la pasarela importa`);
   for (const fn of ["retener", "retenerPlataforma"]) {
     const a = p.search(new RegExp(`async ${fn}\\(x: `)), b = a < 0 ? "" : p.slice(a, p.indexOf(" async ", a + 20) + 1 || undefined), t = p.slice(a, a + 9000);
     const e = t.indexOf("await empezarIntento("), s = t.indexOf('stripe<'), k = t.indexOf("const idem = I.i.idem; x = { ...x, meta: I.i.meta }; return cerrarIntento(I.i,");

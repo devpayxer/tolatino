@@ -4,7 +4,7 @@
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import * as UI from "@tolatino/ui";
 import type { ComponentType, CSSProperties } from "react";
-import { cap, F, Fl, opOf, own, phDe, TILES, X, ZERO, money, type Borrador } from "./logica";
+import { pendientesC1, cap, F, Fl, opOf, own, phDe, TILES, X, ZERO, money, type Borrador } from "./logica";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -107,7 +107,7 @@ export function PasoC1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d);
   if (!f) return null;
   const setOwn = (k: string, v: unknown) => up((z) => ({ own: { ...z.own, [k]: v } }));
-  const lk = f.own.link, rento = op === "rento"; const pend: string[] = Fl.faltan(d.cat, d.own, d);
+  const lk = f.own.link, rento = op === "rento"; const pend = pendientesC1(d);
   return (
     <div data-screen-label="ONB-NEG-C1 · lo propio de tu categoría" style={{ display: "flex", flexDirection: "column", gap: 20, animation: "oFade .2s ease-out" }}>
       {f.own.qs.filter((q: { k: string }) => Fl.visible(q, o, d)).map((q: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any

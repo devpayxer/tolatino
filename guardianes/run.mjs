@@ -8804,6 +8804,11 @@ const guardianes = {
         if (ok) break;
       }
       if (!ok) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee`);
+      // Con que UNA la lea no basta si otra del mismo plazo dejó de correr: toda función de lib/ que borra o vacía con la clave tiene que correrla el barrido.
+      for (const x of libs) for (const f of funciones(sinComent(x))) {
+        if (!new RegExp(`["'\`]${k}["'\`]`).test(f.b) || !/\bdelete from\b|\bset [a-z_]+ = null\b/.test(f.b)) continue;
+        if (!corre(x, sinComent(x), (b) => b === f.b)) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee desde ${f.n} (${x}), que borra con ese plazo`);
+      }
     }
   },
 
@@ -28118,6 +28123,17 @@ const guardianes = {
       falla(G, S, 0, "cada subida revisa los tipos aquí antes de empujar (vía rápida y camino normal: locales con «tipos»)");
   },
 
+  imagenConTopeDeMemoria() {
+    // 24 dic · La imagen se construía en el CI y no en el servidor (8 GB): Node se queda sin memoria con el tope que se pone solo. El tope va escrito en la receta, uno solo.
+    const G = "imagenConTopeDeMemoria", DF = "infra/pruebas/Dockerfile", Y = ".github/workflows/ci.yml";
+    for (const f of [DF, Y]) if (!existsSync(f)) return falla(G, f, 0, "falta (donde se construye la imagen de la app)");
+    const d = readFileSync(DF, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const topes = [...d.matchAll(/max-old-space-size[=\s]*(\d+)?/g)], paso = /\n {4}NODE_OPTIONS=--max-old-space-size=(\d+) [^\n]*pnpm --filter @tolatino\/web build\n/.exec(d);
+    if (!paso || topes.length !== 1 || (d.match(/NODE_OPTIONS/g) ?? []).length !== 1) falla(G, DF, 0, "el build de la imagen lleva su tope de memoria escrito, una sola vez y en el mismo paso (NODE_OPTIONS=--max-old-space-size=…): sin él, Node se pone el suyo (unos 2 GB en el servidor) y la app no cabe");
+    else if (Number(paso[1]) < 2560 || Number(paso[1]) > 3072) falla(G, DF, 0, `el tope de memoria del build va de 2560 a 3072 MB (dice ${paso[1]}): con menos la app no se construye y con más no se ha medido que quepa en los 8 GB del servidor`);
+    if (!readFileSync(Y, "utf8").includes("\n        run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .\n")) falla(G, Y, 0, "el CI construye la imagen con la MISMA receta y sin otro tope (docker build -f infra/pruebas/Dockerfile): así un build que no cabe se ve antes de subir");
+  },
+
   subidaConHerramienta() {
     const G = "subidaConHerramienta", S = "scripts/ci/subir.mjs", A = "scripts/ci/alcance.mjs", Y = ".github/workflows/ci.yml", D = "infra/pruebas/deploy.sh", C = "infra/pruebas/docker-compose.yml";
     for (const f of [S, A, Y, D, C]) if (!existsSync(f)) return falla(G, f, 0, "falta (la herramienta de subida o lo que lee)");
@@ -35909,8 +35925,9 @@ const guardianes = {
     if (!def) return falla(G, MIG, 0, "falta evt_noche_de(fin, zona): la noche de un instante en la zona de la ciudad (0396)");
     if (!/create or replace function evt_noche_de\(fin timestamptz, tz text\) returns date language sql immutable as \$\$\s*select \(\(fin at time zone tz\) - interval '6 hours'\)::date\s*\$\$/.test(sinC(def)))
       falla(G, join(MIG, def), 0, "evt_noche_de no corta a las 6 a. m. en la zona de la ciudad ((fin at time zone tz) - interval '6 hours')::date");
-    const ult = ms.filter((f) => /new\.pay_on := evt_pago_dia\(/.test(sinC(f))).at(-1);
-    if (ult) {
+    // Desde que existe evt_noche_de, TODA migración que toca la línea de pay_on (no solo la última: otra posterior puede redefinir la función entera).
+    const desde = ms.find((f) => /create or replace function evt_noche_de\(/.test(sinC(f)));
+    for (const ult of ms.filter((f) => f >= desde && /new\.pay_on := evt_pago_dia\(/.test(sinC(f)))) {
       const t = sinC(ult);
       // La última que toca la línea de pay_on deja la de la noche (0396 la reemplaza y comprueba que quedó; una posterior la escribe directo).
       if (!/new\.pay_on := evt_pago_dia\(evt_noche_de\(d\.ends_at, tz\)\);/.test(t)) falla(G, join(MIG, ult), 0, "event_settlements_antes pone pay_on sin evt_noche_de: una fecha que termina de madrugada se paga una semana tarde");
