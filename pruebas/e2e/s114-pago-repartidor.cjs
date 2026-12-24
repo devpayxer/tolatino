@@ -86,12 +86,28 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
       const F = cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), './db': B, './admin': { auditar }, './avisos': avis, './dinero-alertas': alertas });
       await q(`set local session_replication_role = replica`); await q(`update driver_pay_holds set review_by = now() - interval '1 hour' where user_id = $1::uuid`, [u]); await q(`set local session_replication_role = origin`);
       await F.avisarRevision(u); await F.avisarRevision(u); ok(!!(await alerta(u, 'repartidor-vencida')) && (await rev(u)).n === 1, 'pasados los 7 días el equipo recibe otra alerta; nada sale solo');
+      const nv = async () => Number((await v1(`select count(*)::int as n from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.subject_id = $1`, [`repartidor-vencida:${u}`])).n), n0 = await nv();
+      await q(`set local session_replication_role = replica`); await q(`update money_alerts set created_at = now() - interval '25 hours' where subject_id = $1`, [`repartidor-vencida:${u}`]); await q(`set local session_replication_role = origin`);
+      await F.avisarRevision(u); await F.avisarRevision(u); ok(n0 === 0 && (await nv()) === 1, 'y se le recuerda una vez al día mientras nadie decida', [n0, await nv()]);
       const s2 = { ...S, id: E2 ?? E1 }; ok(!(await RD.pausarPagos({ ...s2, puede: () => false }, u, false, 'Revisado todo')).ok && (await rev(u)).n === 1, 'sin el permiso de pagos no se decide');
       const x = await RD.pausarPagos(s2, u, false, 'Revisado: todo lo trabajado le toca'); await RD.ejecutarPago(id);
       ok(x.ok && (await rev(u)).n === 0 && (await pago(id)).st === 'in_transit' && veces(id) === 'tr,po' && dichos(u, 'drv_pago_revisado') === 1, 'decidido: lo que esperaba sale una vez y la persona lo sabe', { x, m: veces(id) });
       ok((await alerta(u)).ult === 'resuelta_sola' && (await alerta(u, 'repartidor-vencida')).ult === 'resuelta_sola', 'sus dos alertas se cierran');
       ok((await crear(u)) !== null && (await saldo(u)) === 0, 'aunque siga sancionado, lo demás se le paga el lunes');
     }
+
+    console.log('5b · Lo que espera puede volver a su saldo, y nada se paga dos veces');
+    { const { u } = await con('Lola'), id = await crear(u), m = (await pago(id)).m, r0 = await RD.pagosAlSaldo(S, u, 'Revisar entero'); ok(!r0.ok && (await pago(id)).st === 'created', 'con sus pagos activos no se deshace', r0);
+      await AD.sancionar(S, u, 'suspension_grave', 30, 'Reporte de fraude confirmado', null); const r = await RD.pagosAlSaldo(S, u, 'Revisar entero');
+      ok(r.ok && r.n === 1 && (await pago(id)).st === 'failed' && (await saldo(u)) === m && (await RD.miSaldo(u)).espera === 0, 'en revisión vuelve entero a su saldo', { r, s: await saldo(u), m });
+      await RD.barrerPagos().catch((e) => ok(false, 'el barrido', String(e))); ok(dichos(u, 'drv_pago_fallido') === 0, 'y no se le dice que su banco lo rechazó');
+      await RD.pausarPagos(S, u, false, 'Revisado: le toca'); const i2 = await crear(u); await RD.ejecutarPago(id); await RD.ejecutarPago(i2); ok((await pago(i2)).m === m && veces(i2) === 'tr,po' && veces(id) === '', 'al reanudar sale una sola vez, en su próximo pago');
+      const k = await con('Mara'), i3 = await crear(k.u); mudo = true; await RD.ejecutarPago(i3); mudo = false; await RD.pausarPagos(S, k.u, true, 'Datos por confirmar');
+      ok(!(await RD.pagosAlSaldo(S, k.u, 'Revisar entero')).ok && (await pago(i3)).st === 'created', 'uno que ya se mandó a Stripe no se deshace a mano');
+      await q(`set local session_replication_role = replica`); await q(`update driver_payouts set sent_at = now() - interval '3 days', key_from = null where id = $1::bigint`, [i3]); await q(`set local session_replication_role = origin`);
+      const kn = async () => (await v1(`select key_n as n from driver_payouts where id = $1::bigint`, [i3])).n, a = await kn(); await RD.ejecutarPago(i3); ok((await kn()) === a && !(await v1(`select 1 as x from money_alerts where kind = 'transfer_stuck' and subject_id = $1`, [`driver_payouts:${i3}`])), 'en espera varios días: ni otra llave ni una alerta de que no sale'); }
+    { const u = await M.repartidor(v1, RD, 'Nico'); await q(`set local session_replication_role = replica`); await q(`delete from driver_stripe_accounts where user_id = $1::uuid`, [u]); await q(`set local session_replication_role = origin`);
+      const r = await AD.sancionar(S, u, 'baneo', 0, 'Reporte de fraude confirmado', null); ok(r.ok && (await rev(u)).n === 0 && dichos(u, 'drv_pago_revision') === 0 && !(await alerta(u)), 'quien no cobra por To’Latino no tiene nada que revisar', r); }
 
     console.log('6 · Levantar la sanción');
     { const { u } = await con('Hugo'); await AD.sancionar(S, u, 'suspension_grave', 30, 'Reporte de fraude por aclarar', null); const id = (await v1(`select id::text from driver_sanctions where user_id = $1::uuid`, [u])).id;

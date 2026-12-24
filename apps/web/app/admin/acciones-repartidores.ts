@@ -4,7 +4,7 @@
    y la ciudad del rol, en el servidor. Todo queda en la auditoría con su motivo. */
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
-import { pausarPagos } from "@/lib/repartidor-dinero";
+import { pagosAlSaldo, pausarPagos } from "@/lib/repartidor-dinero";
 import { abrirIncidencia, levantarSancion, resolverIncidencia, sancionar } from "@/lib/repartidor-admin";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
@@ -53,6 +53,16 @@ export async function dlvLevantar(id: string, motivo: string): Promise<ResAdm> {
 }
 
 /* 9w-9 · Pausar o reanudar los pagos de un repartidor: dinero, así que pide el motivo y queda en la auditoría (pausarPagos exige Transacciones › aprobar). */
+/* S-114 · Lo apartado en pagos que esperan y nunca se mandaron vuelve a su saldo, para revisarlo entero. */
+export async function dlvPagosAlSaldo(uid: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
+  const r = await pagosAlSaldo(s, String(uid ?? ""), String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true };
+}
 export async function dlvPausarPagos(uid: string, pausar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();

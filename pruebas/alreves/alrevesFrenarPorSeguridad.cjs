@@ -48,6 +48,7 @@ const casos = [
   [FN, 'idem: k(p.id)', 'idem: `${Date.now()}`', 'una devolución repetida con otra llave'],
   [FN, ' || (await pasoDevolucion(p.id, k(p.id))) !== "repite") continue;', ') continue;', 'una que falla se pide cada minuto'],
   [FN, ' rows between unbounded preceding and 1 preceding), 0)))', '), 0)))', 'lo que se queda el negocio se resta mal'],
+  [FN, 'const falta = q.queda - fuera;', 'const falta = q.queda;', 'la que se repite devuelve también lo resuelto por fuera'],
   [FN, "(f.manual_at is not null or f.outside_at is not null)), 0))::int as falta /*", "false), 0))::int as falta /*", 'lo resuelto por fuera se vuelve a pedir'],
   [FN, 'n: r.n + d.n,', 'n: r.n,', 'se reanuda sin contar lo que se debe y no se ha pedido'],
   [FN, '    await seDebe(c, deudaDe(id)); // todo', '    // todo', 'cancela sin escribir lo que se debe'],

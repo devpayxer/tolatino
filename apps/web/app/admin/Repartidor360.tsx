@@ -12,7 +12,7 @@ import type { AjustePorAprobar, Movimiento, Saldo } from "@/lib/repartidor-diner
 import type { PapelDe } from "@/lib/papeles-admin";
 import { papelEnlace, papelRevisar } from "./acciones-reparto";
 import { NOMBRE_PAPEL, cuandoVence } from "./PapelesVencen";
-import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
+import { dlvAbrir, dlvLevantar, dlvPagosAlSaldo, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
 import { repAjuste, repAjusteDecidir, repReclamo } from "./acciones-reparto";
 import { fechaCorta, retirarConf } from "./Reparto9w";
 import { uuid } from "@/lib/uuid";
@@ -87,6 +87,10 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
       { k: E2("RETENIDO", "HELD"), v: money(saldo.retenido) }, { k: E2("PAGOS", "PAYOUTS"), v: rev ? E2("EN REVISIÓN", "UNDER REVIEW") : !saldo.cuenta ? E2("SIN CUENTA", "NO ACCOUNT") : pausada ? E2("PAUSADOS", "PAUSED") : saldo.cuenta.pagos ? E2("ACTIVOS", "ACTIVE") : E2("PENDIENTE", "PENDING") },
     ] });
     if (rev) B.push({ type: "note", tone: "danger", icon: "clock", t: E2(`Sus pagos están en revisión por una sanción grave. Decídelos a más tardar el ${cuandoDlv(rev)}. Lo que trabajó se le paga siempre; si algo no le toca, anota un reclamo antes de reanudar.`, `Their payouts are under review after a serious sanction. Decide them by ${cuandoDlv(rev)}. What they worked is always paid; if something is not theirs, add a clawback before resuming.`) });
+    if (puede.pausar && pausada && saldo.espera > 0) B.push({ type: "note", tone: "info", icon: "wallet", t: E2(`${money(saldo.espera)} ya están apartados en un pago que espera: salen al reanudar. Para descontar algo de ahí, primero devuélvelos a su saldo.`, `${money(saldo.espera)} are already set aside in a payout that is waiting: they go out when you resume. To take something from it, return it to their balance first.`) },
+      { type: "acts", items: [{ l: E2("Devolver a su saldo", "Return to their balance"), v: "secondary", icon: "wallet", onClick: () => setConf({ titulo: E2("Devolver a su saldo", "Return to their balance"), cta: E2("Devolver", "Return"), peligro: false,
+        sub: E2("El pago que espera se deshace y su monto vuelve entero a su saldo, con su cargo si lo tuvo. Saldrá en su próximo pago del lunes. Queda en la auditoría.", "The waiting payout is undone and its full amount goes back to their balance, with its fee if it had one. It goes out in their next Monday payout. It stays in the audit log."),
+        plantillas: [E2("Revisión de la cuenta", "Account review")], nota: "interna", hacer: (m) => dlvPagosAlSaldo(r.id, m) }) }] });
     if (puede.pausar && (saldo.cuenta || rev)) B.push({ type: "acts", items: [{ l: pausada ? E2("Reanudar pagos", "Resume payouts") : E2("Pausar pagos", "Pause payouts"), v: pausada ? "secondary" : "danger", icon: "lock",
       onClick: () => setConf({ titulo: pausada ? E2("Reanudar los pagos", "Resume payouts") : E2("Pausar los pagos", "Pause payouts"), cta: pausada ? E2("Reanudar", "Resume") : E2("Pausar", "Pause"), peligro: !pausada,
         sub: E2("El motivo queda en la auditoría. Mientras estén pausados no sale ningún pago a su banco; su saldo no cambia.", "The reason stays in the audit log. While paused no payout goes to their bank; their balance does not change."),

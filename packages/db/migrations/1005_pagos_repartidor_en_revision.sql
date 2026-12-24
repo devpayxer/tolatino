@@ -62,6 +62,9 @@ create trigger driver_sanctions_grave before insert on driver_sanctions for each
 create or replace function driver_sanctions_revision() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform 1 from driver_stripe_accounts a where a.user_id = new.user_id for update;
+  -- Quien no cobra por To'Latino (sin cuenta de pagos, sin saldo y sin un pago por salir) no tiene nada que revisar.
+  if not exists (select 1 from driver_stripe_accounts a where a.user_id = new.user_id) and not exists (select 1 from driver_balances b where b.user_id = new.user_id and b.balance_cents > 0)
+     and not exists (select 1 from driver_payouts p where p.user_id = new.user_id and p.status = 'created') then return null; end if;
   insert into driver_pay_holds (user_id, city_id, sanction_id) values (new.user_id, new.city_id, new.id) on conflict (sanction_id) do nothing;
   return null;
 end $$;
@@ -161,7 +164,7 @@ begin
 end $$;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, title, body) values
-  ('drv_pago_revision', 'tx', null, true, 'sin_push', true, true, 'delivery', false, null, '{"es":"Revisamos tus pagos","en":"We are reviewing your payouts"}', '{"es":"Tus pagos esperan mientras el equipo los revisa, como máximo hasta el {fecha}. Lo que trabajaste se te paga siempre: tu saldo sigue ahí. ¿Dudas? Escríbenos desde Ayuda.","en":"Your payouts are on hold while the team reviews them, until {fecha_en} at the latest. What you worked is always paid: your balance is still there. Questions? Write to us from Help."}'),
+  ('drv_pago_revision', 'tx', null, true, 'sin_push', true, true, 'delivery', false, null, '{"es":"Revisamos tus pagos","en":"We are reviewing your payouts"}', '{"es":"Tus pagos esperan mientras el equipo los revisa, como máximo hasta el {fecha}. Lo que trabajaste se te paga siempre: nada se pierde. ¿Dudas? Escríbenos desde Ayuda.","en":"Your payouts are on hold while the team reviews them, until {fecha_en} at the latest. What you worked is always paid: nothing is lost. Questions? Write to us from Help."}'),
   ('drv_pago_revisado', 'tx', null, true, 'sin_push', true, true, 'delivery', false, null, '{"es":"Tus pagos siguen","en":"Your payouts are back on"}', '{"es":"Terminamos de revisar tus pagos. Lo que esperaba sale ahora y lo demás, en tu próximo pago.","en":"We finished reviewing your payouts. What was waiting goes out now and the rest goes in your next payout."}')
 on conflict (key) do nothing;
 select tolatino_privilegios();

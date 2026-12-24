@@ -169,6 +169,19 @@ export async function alertarOReabrir(kind: TipoAlerta, sujeto: string, x: { mon
   return re;
 }
 
+/* S-114 · Lo que tiene fecha y ya pasó se vuelve a avisar al equipo una vez al día mientras siga abierto: con su nota, bajo el candado de la alerta. */
+export async function recordarCadaDia(kind: TipoAlerta, sujeto: string, x: { monto: number; detalle: Bi; ciudad?: string | null }): Promise<boolean> {
+  if (await alertarOReabrir(kind, sujeto, x)) return true;
+  const re = await tx(async (c) => {
+    const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = $1 and a.subject_id = $2 for update`, [kind, sujeto])).rows[0];
+    if (!a || (await c.query(`select 1 from money_alerts m where m.id = $1::bigint and greatest(m.created_at, (select max(n.at) from money_alert_notes n where n.alert_id = m.id and n.action = 'reabierta_sola')) > now() - interval '1 day'`, [a.id])).rowCount) return false;
+    await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta_sola', null, $2)`, [a.id, `${x.detalle.es} · ${x.detalle.en}`.slice(0, 500)]);
+    return true;
+  });
+  if (re) await avisarEquipo(kind, x);
+  return re;
+}
+
 /* 25 nov (revisión de 621f214) · Stripe capturó OTRO monto que el pedido: el intento ya estaba capturado (un reintento o una respuesta perdida) y la pasarela
    devuelve lo capturado (cobrado). El libro anota lo capturado; el equipo de dinero lo sabe, una vez por cobro: gateway_review («lo que dijo Stripe no se
    cierra solo») con sujeto capturado:<tabla>:<id>, que no se cierra sola (no tiene «Elegir cuál vale»: alguien mira en Stripe y con la persona si cuadra y
@@ -514,7 +527,7 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
     return { ok: false, msg: E2("Esta alerta se cierra con «Devolver otra vez» o «Devuelta por fuera»: si solo se marca resuelta, el pago del organizador sigue retenido.", "This alert closes with “Refund again” or “Refunded outside”: if it’s only marked resolved, the organizer’s payout stays held.") };
   // S-114 (1005) · La de los pagos de un repartidor en espera se decide en su ficha.
   if (accion === "resuelta" && a.kind === "driver_hold" && (await db().query<{ x: boolean }>(`select dinero_alerta_retiene($1, $2) as x`, [a.kind, a.sujeto])).rows[0]?.x)
-    return { ok: false, msg: E2("Se decide en la ficha del repartidor, con «Reanudar pagos». La alerta se cierra sola cuando sus pagos siguen.", "Decide it on the driver’s page, with “Resume payouts”. The alert closes by itself when their payouts are back on.") };
+    return { ok: false, msg: E2("Se decide en la ficha del repartidor, con «Reanudar pagos». Si es por un cobro en disputa, no hay nada que pulsar: el pago sale solo cuando el banco decida. La alerta se cierra sola cuando sus pagos siguen.", "Decide it on the driver’s page, with “Resume payouts”. If it is a disputed charge there is nothing to press: the payout goes out by itself when the bank decides. The alert closes by itself when their payouts are back on.") };
   // 9w-12p2 (0307) · Una alerta que todavía retiene dinero (la reversión de un pago de repartidor pendiente o fallida) no se marca «resuelta» a secas: el dinero
   // del repartidor quedaría retenido para siempre y nadie la vería. Se cierra sola por la consulta o con «Resolver a mano». La base lo vuelve a imponer
   // (money_alert_notes_resuelta_retiene). Guardián resueltaNoSueltaLoRetenido.

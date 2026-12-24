@@ -283,7 +283,9 @@ export async function cerrarDinero(id: string): Promise<boolean> {
       await ponerAcceso(c, { sistema: "cobros" });
       await c.query(`select 1 from payments where id = $1::bigint for update`, [p.id]);
       const q = await quedaDe(c, p.id); // con el cobro tomado: lo que queda ahora
-      return q.duda || q.queda <= 0 ? null : cob.anotarDevolucionPago(c, { paymentId: p.id, centavos: q.queda, por: "policy", actorId: null, motivo: "La canceló To'Latino", idem: k(p.id), nadieMira: true });
+      const fuera = (await c.query<{ n: number }>(`select coalesce(sum(f.amount_cents), 0)::int as n from refunds f where f.payment_id = $1::bigint and f.status = 'failed' and (f.manual_at is not null or f.outside_at is not null)`, [p.id])).rows[0]!.n;
+      const falta = q.queda - fuera; // lo resuelto por fuera ya lo tiene
+      return q.duda || falta <= 0 ? null : cob.anotarDevolucionPago(c, { paymentId: p.id, centavos: falta, por: "policy", actorId: null, motivo: "La canceló To'Latino", idem: k(p.id), nadieMira: true });
     });
     if (!a) continue;
     if (!a.ok) throw new Error(`la devolución no se pudo anotar: ${a.msg.es}`);

@@ -30,7 +30,8 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **Cada pago se vuelve a mirar antes de mandarse**, también el que espera un reintento: con sus pagos en pausa, en revisión o con parte de ese dinero en disputa, espera y sale en las alertas del
   dinero como «Pagos de un repartidor por revisar» (una por persona). Sale solo cuando eso termina y la alerta se cierra sola.
 - **Revisión por sanción grave:** un baneo o una suspensión por seguridad o fraude pasa sus pagos a revisión. Decídelos en **7 días como máximo** en su 360°: si algo no le toca, anota un **reclamo**, y
-  luego **Reanudar pagos** con tu nota. Lo que trabajó se le paga siempre. Pasados los 7 días llega otra alerta; nada se paga ni se pierde solo.
+  luego **Reanudar pagos** con tu nota. Lo que trabajó se le paga siempre. Si ya había un pago apartado que espera, **Devolver a su saldo** lo
+  deshace entero para poder descontar de ahí. Pasados los 7 días llega una alerta cada día; nada se paga ni se pierde solo. Con un cobro en disputa no hay nada que pulsar: sale cuando el banco decida.
 - **Tope de ajustes y segunda firma:** cada persona del equipo puede sumar a saldos de repartidores, con ajustes positivos, hasta su **tope del día**
   (24 horas; Sistema › Configuración › Repartidor › «Ajustes al saldo · tope por persona del equipo al día», de fábrica $200; 0 = todo ajuste positivo
   pide aprobación). Lo que lo pasa **no entra al libro**: queda **por aprobar** en el 360° del repartidor («Ajustes por aprobar») y le llega un aviso al
@@ -185,7 +186,9 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **Every payout is checked again before it is sent**, also one waiting for a retry: with their payouts paused, under review or part of that money in dispute, it waits and shows in the money alerts as
   «Driver payouts to review» (one per person). It goes out by itself when that ends and the alert closes by itself.
 - **Review after a serious sanction:** a ban or a suspension for safety or fraud puts their payouts under review. Decide them within **7 days** on their 360°: if something is not theirs, add a
-  **clawback**, then **Resume payouts** with your note. What they worked is always paid. After 7 days another alert arrives; nothing is paid or lost by itself.
+  **clawback**, then **Resume payouts** with your note. What they worked is always paid. If a payout was already set aside and is waiting,
+  **Return to their balance** undoes it in full so you can take from it. After 7 days an alert arrives every day; nothing is paid or lost by itself. With a disputed charge there is nothing to press: it
+  goes out when the bank decides.
 - **Adjustment cap and second signature:** each team member can add to driver balances, with positive adjustments, up to their **daily cap** (24 hours;
   System › Settings › Driver › «Balance adjustments · cap per team member per day», $200 by default; 0 = every positive adjustment needs approval).
   Anything above it **does not go into the ledger**: it waits **for approval** in the driver's 360° («Adjustments to approve») and the money team of

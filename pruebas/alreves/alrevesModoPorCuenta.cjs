@@ -15,7 +15,7 @@ const PG = 'apps/web/app/(app)/n/[id]/pagar/page.tsx', RT = 'apps/web/app/(app)/
 const BO = 'apps/web/lib/boletos.ts', EL = 'apps/web/lib/evt-liquidacion.ts', RD = 'apps/web/lib/repartidor-dinero.ts', ES = 'apps/web/lib/estimados.ts';
 const G = 'modoPorCuenta';
 const MS = require('../lib/ultima-fn.cjs').archivoUltimaFn('event_settlements_antes'); // la última que la define (hoy la 1332)
-const MARCA = (() => { const t = fs.readFileSync(path.join(R, RD), 'utf8'), i = t.indexOf('  // S-114 · Con candado y en cada intento'); return t.slice(i, t.indexOf('  if (!marca.rowCount) {', i)); })(); // la marca de que se manda, con su candado
+const MARCA = (() => { const t = fs.readFileSync(path.join(R, RD), 'utf8'), i = t.indexOf('  // S-114 · Uno frenado cuya llave ya pasó'); return t.slice(i, t.indexOf('  if (!marca.rowCount) {', i)); })(); // la marca de que se manda, con su candado
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // (1) La regla misma.

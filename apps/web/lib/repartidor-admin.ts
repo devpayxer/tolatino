@@ -326,6 +326,6 @@ export async function levantarSancion(s: Staff, id: string, motivo: string, E2: 
     return { ok: true, mensaje: x.kind === "baneo" ? "Levantado. Para volver a repartir, el negocio lo invita otra vez." : "Levantada. Ya puede ponerse en línea.", uid: x.uid, rev };
   });
   if (r.ok && "uid" in r && r.uid) await (await import("./avisos")).avisar(r.uid, "drv_sancion", { que: "Levantamos la sanción de tu cuenta de repartidor", que_en: "We lifted the sanction on your driver account", motivo: m }, { href: "/repartidor", actor: s.id }).catch(() => undefined);
-  if (r.ok && "rev" in r && r.uid && r.rev) await pagosSiguen(r.uid, true);
+  if (r.ok && "rev" in r && r.uid && r.rev) await pagosSiguen(r.uid);
   return r.ok ? { ok: true, mensaje: r.mensaje } : r;
 }
