@@ -1,6 +1,6 @@
 # Mayoreo en el Super Admin · Wholesale in Super Admin
 
-_Pantallas: Transacciones (pestaña Mayoreo), Configuración › Negocios, Planes › Comisiones, Planes › Mayoristas por confirmar, el 360° del negocio (Dinero) y los interruptores por ciudad. Versión: 22 dic 2026. Audiencia: equipo. Tema: equipo._
+_Pantallas: Transacciones (pestaña Mayoreo), Configuración › Negocios, Planes › Comisiones, Planes › Mayoristas por confirmar, el 360° del negocio (Dinero) y los interruptores por ciudad. Versión: 24 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué es
 El control de los pedidos al por mayor (`mercados.mayoreo`, por ciudad).
@@ -8,7 +8,7 @@ El control de los pedidos al por mayor (`mercados.mayoreo`, por ciudad).
 ## Cómo se usa
 - **Transacciones › Mayoreo**: cada pedido dice «Pedido al por mayor»; arriba, lo cobrado por entregar, el cobro pendiente, lo que falta por contestar y lo atrasado.
 - **Cancelar uno aceptado**: Transacciones › el pedido › **Cancelar pedido**, con motivo. Hace falta el permiso de dinero y que sea de tus ciudades; nunca uno tuyo ni de tu negocio.
-- **Configuración › Negocios**: tope con tarjeta, horas para contestar, días hacia adelante y horas para cancelar gratis.
+- **Configuración › Negocios**: tope con tarjeta, horas para contestar, días hacia adelante, horas para cancelar gratis, y cuántos pedidos sin recoger (y en cuántos días) hacen que el mayorista reciba el aviso antes de aceptar (3 en 90).
 - **Planes › Comisiones**: la comisión «Pedidos al por mayor» (nace en 5 %). Se cambia como las demás, con 30 días de aviso. Solo la pagan los mayoristas confirmados;
   los demás pagan en esos pedidos lo mismo que en sus pedidos de Mercados.
 - **Planes › Mayoristas por confirmar**: los que ya venden por caja y esperan. La fila abre su 360° › **Dinero**, donde se confirma o se quita la confirmación, con motivo.
@@ -46,7 +46,7 @@ Controls for wholesale orders (`mercados.mayoreo`, per city).
 Transactions has a **Wholesale** tab with live numbers. To cancel an accepted order, open it there and tap **Cancel order** with a reason (it needs the money permission, in your
 cities, never your own or your business's): everything charged goes back, the cases return to stock and both sides are told. It also works when the wholesaler is suspended or gone, and
 for a delivery that left and could not be made; there is no separate “could not deliver” button. Once delivered, refund instead. A card hold that could not be released is retried on its own. An accepted order whose time passes follows the same clock as a dated
-order: notice, team list at 3 hours, automatic cancellation at 24 hours with a full refund. The times are in Settings › Notices and channels. One that is packed and never picked up (both sides are told first) is also refunded in full and the cases go back to stock. Settings › Businesses holds the card limit, reply hours, days ahead and free-cancel hours. Plans › Fees holds the
+order: notice, team list at 3 hours, automatic cancellation at 24 hours with a full refund. The times are in Settings › Notices and channels. One that is packed and never picked up (both sides are told first) is also refunded in full and the cases go back to stock. Settings › Businesses holds the card limit, reply hours, days ahead, free-cancel hours, and how many uncollected orders (and over how many days) make the wholesaler see a warning before accepting (3 in 90). Plans › Fees holds the
 «Wholesale orders» fee (starts at 5%), frozen on each order. Only confirmed wholesalers pay it; the rest pay their Market fee on those orders. Plans › **Wholesalers to
 confirm** lists those waiting; each row opens the business 360° › **Money**, where you confirm or remove the confirmation with a reason (it needs the permission to change
 fees, and never on your own business). Past orders never change. If the business leaves the Wholesaler category, the confirmation stops applying.

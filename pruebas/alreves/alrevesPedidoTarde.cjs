@@ -50,6 +50,10 @@ const casos = [
   [L + 'cobros.ts', "'no_recogido' and not o.mayoreo and", "'no_recogido' and", 'no cuenta como vendido'],
   [AC, 'cancelarTardeCliente(u.id, num)', 'cancelarTardeCliente(u.id, num), void (await import("@/lib/mayoreo-tarde")).cancelarMayoreoTardeSolo(num)', 'cancelarMayoreoTardeSolo solo se usa en'],
   [L + 'barrido.ts', 'barrerPedidosTarde()', 'nada()', 'tiene que correr'],
+  [L + 'mayoreo.ts', 'const antes = paso === "aceptar" && !sabe ?', 'const antes = paso === "listo" && !sabe ?', 'ni «Aceptar» ni «Tengo menos»'],
+  [L + 'mayoreo.ts', 'const antes = sabe ? null : await sinRecogerAntes(c, o.uid);', 'const antes = null as { veces: number; dias: number } | null;', 'ni «Aceptar» ni «Tengo menos»'],
+  [L + 'mayoreo.ts', 'return x.veces >= x.tope ?', 'return x.veces > 99 ?', 'se cuentan los pedidos sin recoger'],
+  ['apps/web/app/panel/acciones-mayoreo.ts', 'if (p.on && !r.on && p.leido !== true) return', 'if (false) return', 'haber leído'],
   [M, "check (times between 0 and 2)", "", 'una tercera hora'],
   [M, " check (hold_times between 0 and 3)", "", 'más de tres esperas'],
 ];

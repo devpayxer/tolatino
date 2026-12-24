@@ -81,6 +81,12 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   if (!/if \(x\.may && !k\.startsWith\("mas"\)\) \{[\s\S]*?"biz_sin_recoger"[\s\S]*?=== false\) return;[\s\S]*?"ord_sin_recoger"/.test(de(t, "recordar"))) no(T, "antes de cerrar uno de mayoreo y devolverlo todo, se avisa al mayorista; sin ese aviso no se cierra");
   if (!/'no_recogido' and not o\.mayoreo and/.test(sinComent(CB))) no(CB, "lo de mayoreo que nadie recogió se devolvió: no cuenta como vendido");
 
+  // (g) · Quien dejó varios sin recoger (Configuración): el mayorista dice que lo sabe antes de aceptar u ofrecer menos, y nadie enciende el mayoreo sin leer que se devuelve todo.
+  const ML = `${W}/lib/mayoreo.ts`, AM = `${W}/app/panel/acciones-mayoreo.ts`, ml = sinComent(ML), am = sinComent(AM), sr = de(ml, "sinRecogerAntes");
+  if (!/o\.user_id = \$1::uuid and o\.mayoreo and o\.status = 'cancelled' and o\.cancel_reason = 'no_recogido' and o\.cancelled_at > now\(\) - make_interval\(days => z\.dias\)/.test(sr) || !/x\.veces >= x\.tope/.test(sr) || !/cfgSql\("mayoreo_no_recogido_veces"\)/.test(sr) || !/cfgSql\("mayoreo_no_recogido_dias"\)/.test(sr)) no(ML, "se cuentan los pedidos sin recoger de esa persona, en los días de Configuración");
+  if (!/const antes = paso === "aceptar" && !sabe \? await sinRecogerAntes\(c, o\.uid\) : null;\s*if \(antes\) return FALTA_SABER\(antes\);/.test(de(ml, "pasoMayoreo")) || !/const antes = sabe \? null : await sinRecogerAntes\(c, o\.uid\);\s*if \(antes\) return FALTA_SABER\(antes\);/.test(de(ml, "proponerMenos"))) no(ML, "ni «Aceptar» ni «Tengo menos» valen sin decir que se sabe lo de los pedidos sin recoger");
+  if (!/if \(p\.on && !r\.on && p\.leido !== true\) return/.test(de(am, "mayoreoGuardarAjustes"))) no(AM, "encender el mayoreo pide haber leído que lo que nadie recoge se devuelve completo");
+
   // (e) · Corre, avisa y se configura.
   if (!/barrerPedidosTarde\(\)/.test(sinComent(B))) no(B, "el barrido de los pedidos que pasan su hora tiene que correr");
   if ((t.match(/alertar\("listo_stuck"/g) ?? []).length !== 2 || !/cerrarAlertaSola\("listo_stuck"/.test(t)) no(T, "el equipo se entera, y la alerta se cierra sola");

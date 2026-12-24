@@ -70,7 +70,8 @@ const vence = (n) => mueve(n, async (c, id) => { await c.query(`insert into noti
       const r = await M.crearPedidoMayoreo(U, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: COLA, q: 10, visto: 1800 }], modo: o.envio ? 'delivery' : 'pickup', fecha: dia.fecha, hora, pago: tarj ? { tipo: 'tarjeta', pm: 'pm_tmay_visa' } : { tipo: 'local', forma: 'efectivo' },
         direccion: dir, regla: k.regla, total: s.sub + s.tax + serv + (tarj && s.sub < k.bajo ? k.pequeno : 0) + envio }, 'pruebas');
       if (!r.ok) throw new Error(`no se pidió: ${JSON.stringify(r)}`);
-      const a = await M.pasoMayoreo(B, r.numero, 'aceptar', DUENA); if (!a.ok) throw new Error(`no se aceptó: ${JSON.stringify(a)}`);
+      if (o.sinContestar) return r.numero;
+      const a = await M.pasoMayoreo(B, r.numero, 'aceptar', DUENA, undefined, true); if (!a.ok) throw new Error(`no se aceptó: ${JSON.stringify(a)}`);
       return r.numero;
     };
     const barre = () => T.barrerPedidosTarde();
@@ -132,6 +133,18 @@ const vence = (n) => mueve(n, async (c, id) => { await c.query(`insert into noti
     await mueve(n, (c, id) => c.query(`update operations set cancelled_at = now() - interval '3 minutes' where id = $1`, [id])); await barre(); x = await est(n); ok(de(n, 'ord_no_recogido').length === 1 && x.devs === 1 && x.por === 'business' && de(n, 'biz_no_recogido').length === 0, 'lo cerró el mayorista y el aviso no salió: el barrido lo manda, sin devolver otra vez', [x, de(n, 'ord_no_recogido')]);
     n = await pide(); await era(n, 61); await M.pasoMayoreo(B, n, 'listo', DUENA); await listoHace(n, 61); await barre(); await vence(n);
     const car = await Promise.all([M.pasoMayoreo(B, n, 'entregado', DUENA), T.cerrarNoRecogido({ sistema: true }, n)]); x = await est(n); ok(car.filter((r) => r.ok).length === 1 && (x.status === 'done' ? x.devs === 0 : x.ref === x.cobro), '«Lo recogió» y el cierre a la vez: gana uno', [car, x]);
+
+    console.log('7 · Tres sin recoger en 90 días: el mayorista lo sabe antes de aceptar');
+    nU = 0; const dejado = async (dias) => { const z = await pide(); await mueve(z, (c, id) => c.query(`update operations set status = 'cancelled', cancel_reason = 'no_recogido', cancelled_by = 'system', cancelled_at = now() - make_interval(days => $2::int) where id = $1`, [id, dias])); return z; };
+    await dejado(1); await dejado(2); const V = U; nU = 1; await dejado(91); nU = 1;
+    ok(U === V && (await M.catalogoMayoreo(B, U)).sinRecoger === null, 'dos en 90 días y uno de antes: no se dice nada');
+    n = await pide({ sinContestar: true }); ok((await M.vistaMayoreo(n, { negocio: B })).sinRecoger === null && (await M.pasoMayoreo(B, n, 'rechazar', DUENA)).ok, 'y el mayorista contesta como siempre'); nU = 1;
+    await dejado(3); nU = 1; const cs = (await M.catalogoMayoreo(B, U)).sinRecoger; ok(cs?.veces === 3 && cs.dias === 90, 'con el tercero, quien compra lo lee antes de enviar', cs);
+    n = await pide({ sinContestar: true }); const vm = await M.vistaMayoreo(n, { negocio: B }); ok(vm.sinRecoger?.veces === 3, 'y el mayorista lo lee en el pedido', vm.sinRecoger);
+    const sinSaber = await M.pasoMayoreo(B, n, 'aceptar', DUENA), menos = await M.proponerMenos(B, n, [{ linea: vm.lineas[0].id, q: 6 }], DUENA);
+    ok(!sinSaber.ok && /sin recoger 3/.test(sinSaber.msg.es) && !menos.ok && /sin recoger 3/.test(menos.msg.es) && (await est(n)).status === 'pending', 'sin decir que lo sabe, ni lo acepta ni le ofrece menos', [sinSaber, menos]);
+    ok((await M.pasoMayoreo(B, n, 'aceptar', DUENA, undefined, true)).ok && (await est(n)).status === 'confirmed' && (await M.vistaMayoreo(n, { negocio: B })).sinRecoger === null, 'diciendo que lo sabe, sí');
+    const W = await persona('Otra'); ok((await M.catalogoMayoreo(B, W)).sinRecoger === null && (await M.catalogoMayoreo(B, null)).sinRecoger === null, 'a otra persona no le toca');
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     await q(`update businesses set status = 'suspended' where id = any($1)`, [[B, OTRO]]).catch(() => undefined); await db.end().catch(() => undefined);

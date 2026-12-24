@@ -54,6 +54,8 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     console.log('1 · Tu herramienta: ajustes y «Vender por caja»');
     await h.goto(B + `/panel/${N}/vendes/herramienta`);
     await clic(h.getByRole('switch', { name: 'Vendo al por mayor' }));
+    ok(await espera(h.getByText(/Si nadie recoge un pedido, se le devuelve todo/)) && sql(`select coalesce((select enabled from mayoreo_settings where business_id = '${N}'), false)`) === 'f', 'antes de encender, lee qué pasa con lo que nadie recoge'); await foto(h, 'antes-de-encender-d');
+    await clic(h.getByRole('button', { name: 'Entendido, encender' }));
     for (let i = 0; i < 40 && sql(`select enabled from mayoreo_settings where business_id = '${N}'`) !== 't'; i++) await h.waitForTimeout(250);
     ok(sql(`select enabled from mayoreo_settings where business_id = '${N}'`) === 't', 'encendido desde el panel');
     await clic(h.getByText('Arroz largo')); await h.getByPlaceholder('24').fill('20'); await h.getByPlaceholder('latas').fill('libras'); await h.getByPlaceholder('cans').fill('pounds');

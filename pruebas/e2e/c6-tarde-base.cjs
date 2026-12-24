@@ -174,6 +174,10 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     // Un encargo: el mismo día y al siguiente; se guarda hasta el cierre del día siguiente.
     n = await pide({ enc: dia }); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 61); await barre(); const minHoy = (await q1(`select floor(extract(epoch from (now() at time zone '${TZ}') - date_trunc('day', now() at time zone '${TZ}')) / 60)::int as m`)).m; await recordado(n, Math.min(50, Math.max(0, minHoy - 1))) /* recordado hoy, también de madrugada */; await barre(); ok((await rec()) === 1, 'un encargo: el mismo día, un recordatorio');
     ok((await q1(`select hold_until > now() + interval '40 hours' as v from operation_delays where operation_id = $1::bigint`, [(await est(n)).id])).v, 'y se guarda hasta el día siguiente'); await recordado(n, 24 * 60); await barre(); await barre(); ok((await rec()) === 2 && (await est(n)).status === 'confirmed', 'al día siguiente, otro');
+    // Analítica del equipo: lo cobrado de un encargo que nadie recogió se queda, así que cuenta en lo vendido por encargo.
+    const ANA = L('admin-analitica'), bru = async () => (await ANA.dinero({ cities: [] }, 30)).encargos.bruto, b0 = await bru(), enc0 = await est(n);
+    ok((await CIERRA()).ok || (await vence(), (await CIERRA()).ok), 'el encargo se cierra: nadie lo recogió'); x = await est(n);
+    const tot = (await q1(`select total_cents as t from operations where number = $1`, [n])).t; ok(x.motivo === 'no_recogido' && (await bru()) === b0 - tot + (x.cobro - x.ref) && x.cobro > x.ref, 'y lo que se quedó sigue contando en lo vendido por encargo', [b0, await bru(), tot, x, enc0.status]);
     // El cierre del local: de 11 a 9 con descanso de 3 a 5, domingo cerrado (2 ene 2027 es sábado).
     await q(`update business_hours set ranges = '[["11:00","15:00"],["17:00","21:00"]]', open = weekday <> 0 where business_id = $1`, [B2]);
     const cie = async (d, k = 1) => (await q1(`select to_char(cierre_del_local($1, $2::timestamp at time zone '${TZ}', $3) at time zone '${TZ}', 'YYYY-MM-DD HH24:MI') as v`, [B2, d, k])).v;

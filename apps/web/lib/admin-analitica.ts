@@ -553,9 +553,10 @@ export async function dinero(s: Alcance, dias: number) {
   // con su acceso declarado. No lee lo personalizado (operation_line_encargo).
   const enc = (await txAcceso(quienAnalisis(s), (c) => c.query<{ n: number; aceptados: number; entregados: number; nodados: number; bruto: number; anticipacion: number }>(
     `select count(*)::int as n, count(*) filter (where o.status in ('confirmed', 'done'))::int as aceptados, count(*) filter (where o.status = 'done')::int as entregados,
-            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0)::float8 as bruto,
+            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, (coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0) + coalesce(sum(k.queda) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_recogido'), 0))::float8 as bruto,
             coalesce(round(avg(e.fecha - (o.sent_at at time zone c.timezone)::date)), 0)::int as anticipacion
        from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
+       left join lateral (select sum(p.amount_cents - p.refunded_cents) as queda from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) k on o.cancel_reason = 'no_recogido' -- lo que nadie recogió se cobró: solo vuelve el alcohol
       where o.kind in ('order', 'hold') and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]))).rows[0]!;
   return { encargos: enc, tipos: tipos.rows, antes: antes.rows[0]!, semanas: semanas.rows, pro: pro.rows[0]!, foto: foto.rows[0]!, estados: estados.rows, concil: concil ? concil.rows[0]! : null };
 }
