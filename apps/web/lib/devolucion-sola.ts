@@ -36,7 +36,7 @@ const FILA = `select d.id::text, d.operation_id::text as op, d.idem_key as idem,
        o.number as num, o.kind, o.user_id::text as uid, o.business_id as biz, o.city_id as city from refund_dues d join operations o on o.id = d.operation_id`;
 
 /* Un cobro como está AHORA. dev: lo que ya volvió o va de vuelta, y duda: todavía no se sabe con certeza (lib/cobro-queda.ts). espera: hay una que Stripe todavía puede contestar. fuera: fallidas que el equipo resolvió por fuera de Stripe.
-   perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda. */
+   perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda (una que no llegó a mandarse por una disputa no cuenta: al cerrarse la disputa se decide otra vez). */
 type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
 const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => (await qAcceso<Pago>({ sistema: "cobros" },
@@ -49,7 +49,8 @@ const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]
           m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok
      from payments p
      left join lateral (select r.status as st, r.amount_cents as amt, r.status = 'done' or r.manual_at is not null or r.outside_at is not null as bien from refunds r
-                         where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id) order by r.id desc limit 1) m on true
+                         where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id)
+                           and not (r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed' and r.manual_at is null and r.outside_at is null) order by r.id desc limit 1) m on true
     where p.operation_id = $1::bigint and (cardinality($3::text[]) = 0 or p.kind = any($3::text[])) order by p.id`, [d.op, d.idem, d.kinds])).rows;
 
 const COBRADO = new Set(["captured", "partially_refunded"]);
