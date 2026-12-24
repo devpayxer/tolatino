@@ -166,7 +166,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
       : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches` }
-      : x.queue === "renta" ? { title: `Daño de renta · ${b}`, sub: "El cliente no está de acuerdo · el depósito sigue retenido" }
+      : x.queue === "renta" ? { title: `Renta por decidir · ${b}`, sub: "Días tarde, daño o devolución · no se cobra hasta decidirlo" }
       : x.queue === "disputa" ? { title: `Disputa · pedido #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${new Date(x.dpdue).toLocaleDateString("es-US", { timeZone: "America/New_York", day: "numeric", month: "short" })}` : ""}` } /* dinero fijo: super admin */
       : x.queue === "chat" && x.subject_kind === "dm_thread" ? { title: "Mensajes entre vecinos", sub: `${x.chreason ? MOTIVO_DM[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""} · Comunidad` }
       : x.queue === "chat" ? { title: `Mensajes reportados · ${b}`, sub: `${x.chreason ? MOTIVO_CHAT[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""}${x.chbiz ? " · lo reportó el negocio" : ""}` }
@@ -474,12 +474,19 @@ export async function caso(s: Staff, id: string) {
   }
   if (q.queue === "renta") {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.
-    const r = (await db().query<{ numero: string; n: { es: string }; cents: number; nota: string | null; foto: string | null; dep: number; late: number; st: string | null; cliente: string; uid: string; dias: number; due: string; back: string | null; cliente_id: string }>(
+    const r = (await db().query<{ numero: string; n: { es: string }; cents: number; nota: string | null; foto: string | null; dep: number; late: number; st: string | null; cliente: string; uid: string; dias: number; due: string; back: string | null; cliente_id: string;
+      renta_st: string; p: number; rent: number; pick: string; salio: string | null; hoy: string; dicho: string | null; dicho_mi: number | null; dicho_foto: string | null; negado: boolean; revisa: boolean; recibida: string | null; late_d: number; late_pide: number; late_st: string | null; late_calla: boolean | null;
+      dif: number; dif_dec: number | null; dmg_calla: boolean; dmg_dec: number | null; sin_dep: boolean; fijo: number | null; dicho_at: string | null; no_volvio_at: string | null; tz: string }>(
       `select o.number as numero, r.item_name as n, r.damage_cents as cents, r.damage_note as nota, m.url as foto, r.deposit_cents as dep, r.late_cents as late, r.damage_status as st,
+              r.status as renta_st, r.price_cents as p, r.rent_cents as rent, r.pick_on::text as pick, (r.out_at at time zone ci.timezone)::date::text as salio, (now() at time zone ci.timezone)::date::text as hoy, r.said_on::text as dicho, r.said_miles as dicho_mi, ms.url as dicho_foto,
+              r.not_back_at is not null as negado, to_char(r.said_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as dicho_at, to_char(r.not_back_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as no_volvio_at, ci.timezone as tz, r.review_at is not null as revisa, r.received_on::text as recibida, r.late_days as late_d, r.late_asked_cents as late_pide, r.late_status as late_st, r.late_answer_by = 'silence' as late_calla, r.gap_cents as dif, r.gap_decided_cents as dif_dec,
+              r.damage_timeout_at is not null as dmg_calla, r.damage_decided_cents as dmg_dec, r.hold_lost_at is not null as sin_dep, r.settle_cents as fijo,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as cliente, u.id::text as uid, r.days as dias, r.due_on::text as due, r.back_at as back, o.user_id::text as cliente_id
-         from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id left join media m on m.id = r.damage_photo where r.id = $1::bigint`, [q.subject_id])).rows[0];
+         from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id join cities ci on ci.id = r.city_id left join media m on m.id = r.damage_photo left join media ms on ms.id = r.said_photo where r.id = $1::bigint`, [q.subject_id])).rows[0];
     // 30 nov (0258 · cuarta revisión de Fable, I2) · «suya»: la renta es de su propia persona; sin «Descontar» ni «No descontar» y con el candado (decidirRenta lo exige).
-    return { ...base, negocio, renta: r ?? null, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, r?.uid, r?.cliente_id) };
+    // S-86 · Una disputa del banco abierta sobre un cobro de esta renta: por eso la cuenta no se cobró sola; quien decide lo ve.
+    const disputaBanco = (await qAcceso<{ cents: number }>({ equipo: s.id }, `select d.amount_cents as cents from disputes d join payments p on p.id = d.payment_id join rentals r on r.operation_id = p.operation_id where r.id = $1::bigint and d.status in ('needs_response', 'under_review') order by d.id desc limit 1`, [q.subject_id])).rows[0]?.cents ?? null;
+    return { ...base, negocio, renta: r ?? null, disputaBanco, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, r?.uid, r?.cliente_id) };
   }
   if (q.queue === "disputa") {
     // La disputa, el cliente y la evidencia que ya tenemos del pedido (línea de tiempo).

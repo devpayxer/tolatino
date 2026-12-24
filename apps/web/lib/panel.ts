@@ -44,14 +44,14 @@ export async function accesoPanel(negocioId: string, parte?: string): Promise<Ac
 export const puedeParte = (partes: readonly string[], parte: string) => partes.includes("all") || partes.includes(parte);
 
 /* PERM · La primera sección que esta persona sí puede abrir (aterrizaje de /panel/{negocio} y de Hoy para quien no tiene esa parte), con las MISMAS
-   condiciones que la barra (Panel.tsx): Tu página; Hoy solo si el negocio vende (pedidos, citas, reservaciones o cotizaciones: d.sells) y tiene
+   condiciones que la barra (Panel.tsx): Tu página; Hoy solo si el negocio vende (pedidos, citas, reservaciones o cotizaciones: d.sells) o renta (S-86) y tiene
    «Hoy y pedidos»; Mensajes; Lo que vendes; Eventos (si su categoría lo admite); Entrega (Comida o Mercado con pedidos); Cobros y plan; si no tiene
    ninguna, Más (El Compa, Ayuda, Mi cuenta), que abre todo miembro activo. Devuelve el sufijo de la ruta («» = Tu página). */
 export async function primeraSeccion(acc: Acceso): Promise<string> {
   const p = acc.partes;
   if (puedeParte(p, "page")) return "";
   const b = (await db().query<{ vende: boolean; evt: boolean; dlv: boolean }>(
-    `select b.modules_on && $2::text[] as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
+    `select 'renta' = any(b.modules_on) or b.modules_on && $2::text[] as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
             (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
        from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
   if (puedeParte(p, "ord") && b?.vende) return "/hoy";

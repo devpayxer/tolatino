@@ -6,11 +6,11 @@ import { accesoPanel, puedeParte } from "@/lib/panel";
 import { rentaNegocio, type QueNegocio } from "@/lib/rentas";
 import type { Res } from "./acciones";
 
-/* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (se
-   libera; los días tarde salen del depósito), la devolvió con un daño (foto y monto; el cliente decide) o cancelar el
+/* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (qué día; los
+   días tarde se piden, S-86), la devolvió con un daño (foto y monto; el cliente decide), no me la han devuelto, no cobrar los días tarde, o cancelar el
    apartado. Pide «Hoy y pedidos» (ord); deshacer una entrega devuelve dinero y pide además «Cobros y plan» (pay), como devolver un pedido. Queda en la auditoría. */
 const SIN = { ok: false as const, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
-const QUE = new Set(["recogio", "devolvio", "cancelar", "dano", "proponer", "deshacer"]);
+const QUE = new Set(["recogio", "devolvio", "cancelar", "dano", "proponer", "deshacer", "no_volvio", "sin_tarde"]);
 export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio): Promise<Res & { aviso?: { es: string; en: string } }> {
   if (!(await mismoOrigen())) return SIN;
   const x = typeof id === "string" ? await accesoPanel(id, "ord") : null;
@@ -20,7 +20,7 @@ export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio
   // 9n · La auditoría entra en la misma transacción que el paso de la renta (guardián auditoriaEnLaTransaccion).
   const r = await rentaNegocio(x.negocio.id, String(numero ?? ""), a, x.yo.id, (c) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,
-    [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
+    [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...((a.que === "devolvio" || a.que === "dano") && a.dia ? { recibida: String(a.dia).slice(0, 10) } : {}), ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, ...(r.aviso ? { aviso: r.aviso } : {}) };
 }
