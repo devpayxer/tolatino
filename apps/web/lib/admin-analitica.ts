@@ -334,7 +334,7 @@ export async function feInmAutos(s: Alcance, dias: number) {
     dbAnalisis().query<{ cat: string; vigentes: number; porvencer: number; vencidas: number; revision: number }>(
       `select k.category_id as cat,
               count(*) filter (where l.status = 'valid' and licencia_vale(l.id))::int as vigentes,
-              count(*) filter (where l.status = 'valid' and licencia_vale(l.id) and coalesce(l.expires_on, l.next_review) between (now() at time zone 'America/New_York')::date and (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")})::int as porvencer,
+              count(*) filter (where l.status = 'valid' and licencia_vale(l.id) and coalesce(l.expires_on, l.sin_fecha_hasta) between (now() at time zone 'America/New_York')::date and (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")})::int as porvencer,
               count(*) filter (where l.status = 'expired' or (l.status = 'valid' and not licencia_vale(l.id)))::int as vencidas,
               count(*) filter (where l.status = 'review')::int as revision
          from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id
@@ -554,9 +554,10 @@ export async function dinero(s: Alcance, dias: number) {
   // con su acceso declarado. No lee lo personalizado (operation_line_encargo).
   const enc = (await txAcceso(quienAnalisis(s), (c) => c.query<{ n: number; aceptados: number; entregados: number; nodados: number; bruto: number; anticipacion: number }>(
     `select count(*)::int as n, count(*) filter (where o.status in ('confirmed', 'done'))::int as aceptados, count(*) filter (where o.status = 'done')::int as entregados,
-            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0)::float8 as bruto,
+            count(*) filter (where o.status in ('cancelled', 'declined', 'expired'))::int as nodados, (coalesce(sum(o.total_cents) filter (where o.status in ('confirmed', 'done')), 0) + coalesce(sum(k.queda) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_recogido'), 0))::float8 as bruto,
             coalesce(round(avg(e.fecha - (o.sent_at at time zone c.timezone)::date)), 0)::int as anticipacion
        from operation_encargos e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
+       left join lateral (select sum(p.amount_cents - p.refunded_cents) as queda from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) k on o.cancel_reason = 'no_recogido' -- lo que nadie recogió se cobró: solo vuelve el alcohol
       where o.kind in ('order', 'hold') and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]))).rows[0]!;
   return { encargos: enc, tipos: tipos.rows, antes: antes.rows[0]!, semanas: semanas.rows, pro: pro.rows[0]!, foto: foto.rows[0]!, estados: estados.rows, concil: concil ? concil.rows[0]! : null };
 }

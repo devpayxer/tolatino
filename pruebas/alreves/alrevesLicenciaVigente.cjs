@@ -2,7 +2,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', DM = 'packages/db/migrations/', G = 'licenciaVigente';
-const M7 = DM + '0807_licencia_vigente.sql', M21 = DM + '0821_servicios_de_abogado.sql', VAL = " and l.status = 'valid' and licencia_vale(l.id)";
+const M7 = DM + '0807_licencia_vigente.sql', M21 = DM + '0821_servicios_de_abogado.sql', M34 = DM + '1234_licencia_vale.sql', M39 = DM + '1239_licencia_una_sola_verdad.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', VAL = " and l.status = 'valid' and licencia_vale(l.id)";
 const FIRMA = '(p_licencia bigint, p_at timestamptz default now()) returns boolean language sql stable';
 const FIRMA_P = '(p_business text, p_class text, p_at timestamptz default now(), p_state text default null) returns boolean language sql stable';
 const CUERPO = fs.readFileSync(path.join(R, M7), 'utf8').match(/function licencia_vale[\s\S]*?\$\$([\s\S]*?)\$\$/)[1];
@@ -15,7 +15,7 @@ const casos = [
   [L + 'admin-analitica.ts', "l.status = 'valid' and licencia_vale(l.id))::int as vigentes,", "l.status = 'valid')::int as vigentes,", 'las cifras'],
   [L + 'trans-publico.ts', "(l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id)))", "l.status in ('valid', 'review')", 'escrito con una lista'],
   ['apps/web/app/panel/acciones.ts', "l.status = 'valid' and licencia_vale(l.id) as vigente", "l.status = 'valid' as vigente", 'la renovación en el panel'],
-  [L + 'fe-publico.ts', "l.status = 'valid'", "l.status = 'valid' and licencia_vale(l.id)", 'una excepción que ya no hace falta'],
+  [L + 'citas-salud.ts', "l.status = 'valid'", "l.status = 'valid' and licencia_vale(l.id)", 'una excepción que ya no hace falta'],
   [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select 1 from licenses where business_id = $1 and status = \'valid\'`, [n]);\n', 'un lector nuevo sin alias'],
   [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select 1 from tickets t join licenses zl on true where zl.business_id = $1 and zl.status <> \'valid\' and t.status = \'valid\'`, [n]);\n', 'un lector nuevo con otro alias y al revés'],
   [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`update license_rules set persona_basta = true where license_class = $1`, [n]);\n', 'la app deja que baste la de una persona'],
@@ -47,18 +47,20 @@ const casos = [
     [`create or replace function permiso_vigente${FIRMA_P} as 'select true';`, 'el permiso, con el cuerpo entre comillas simples'],
     ['drop routine permiso_vigente(text, text, timestamptz, text);', 'el permiso, quitado'],
   ].map(([s, que]) => [DM + '9999_alreves_lic.sql', null, `begin;\n${s}\ncommit;\n`, que]),
-  [M7, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on > fecha_en_ciudad(l.city_id, p_at)', 'el día del vencimiento no vale'],
-  [M7, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on >= current_date', 'el día no es el de la ciudad'],
-  [M7, 'and (k.alcohol or l.expires_on is not null or not k.local_issuer)', '', 'el permiso local sin fecha'],
-  [M7, 'and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))', '', 'el licor sin su ficha'],
+  [M39, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on > fecha_en_ciudad(l.city_id, p_at)', 'el día del vencimiento no vale'],
+  [M39, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on >= current_date', 'el día no es el de la ciudad'],
+  [M39, "\n       and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", '', 'el permiso local sin fecha'],
+  [M39, 'and (k.alcohol is not true or al.license_id is not null)', '', 'la de licor sin su ficha'],
+  [M39, ' or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at)', '', 'sin su plazo'],
+  [M60, 'and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))', '', 'el licor sin su ficha'],
   [M7, "if to_regprocedure('licencia_vale(bigint, timestamptz)') is null then", 'if true then', 'pisa la cuenta de la otra migración'],
-  [M7, "where l.id = p_licencia and l.status = 'valid'", 'where l.id = p_licencia', 'la que nadie verificó'],
-  [M7, "l.status = 'valid' and licencia_vale(l.id)), '{}')", "l.status = 'valid'), '{}')", 'el sello cuenta la vencida'],
-  [M7, "and licencia_vale(l.id) and (b.category_id = 'NEG-PRO'", "and (b.category_id = 'NEG-PRO'", 'el filtro cuenta la vencida'],
-  [L + 'licencias.ts', 'select licencias_refrescar(x.negocio) from (', 'select x.negocio from (', 'el barrido no pone al día el sello'],
+  [M39, "where l.id = p_licencia and l.status = 'valid'", 'where l.id = p_licencia', 'la que nadie verificó'],
+  [M34, "l.status = 'valid' and licencia_vale(l.id)), '{}')", "l.status = 'valid'), '{}')", 'el sello cuenta la vencida'],
+  [M34, "and licencia_vale(l.id) and (b.category_id = 'NEG-PRO'", "and (b.category_id = 'NEG-PRO'", 'el filtro cuenta la vencida'],
+  [L + 'licencias.ts', 'await c.query(`select licencias_refrescar($1)`, [x.b]);', '', 'el barrido no pone al día el sello'],
   // La de una persona del equipo.
-  [M21, ' and r.persona_basta)', ')', 'basta la de una persona en cualquier clase'],
-  [M21, "m.business_id = p_business and m.status = 'active'", 'm.business_id = p_business', 'cuenta quien salió del equipo'],
+  [M60, ' and r.persona_basta)', ')', 'basta la de una persona en cualquier clase'],
+  [M60, "m.business_id = p_business and m.status = 'active'\n", 'm.business_id = p_business\n', 'cuenta quien salió del equipo'],
   [M21, 'boolean not null default false', 'boolean not null default true', 'todas las clases nacen así'],
   [M21, "('abogado', 'PA', 'abogado')) v(", "('abogado', 'PA', 'abogado'), ('ea', 'US', 'abogado')) v(", 'una clase más'],
   [M21, "('abogado', 'PA', 'abogado')", "('abogado', 'US', 'abogado')", 'la de abogado vale en todo el país'],

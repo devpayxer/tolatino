@@ -7,7 +7,8 @@ WhatsApp» en español y en inglés (el selector de idioma del admin). Versión:
 
 ## Qué hace
 - **Plantillas:** cada aviso con su texto en español y en inglés, editable con motivo (queda en la auditoría). Solo deja usar las variables que la plantilla ya
-  tenía. En los avisos de una cita por contestar se ve y se edita el texto que sale, con hasta cuándo contesta el negocio (`{vence}`); cambiar «Push» o «Abre en» no
+  tenía. **Primer mensaje a un negocio por WhatsApp o SMS** (Doctores, Iglesias, Profesionales y los de un servicio delicado) no se guarda sin el 911 y el 988; cada cuántos días se repite está
+  en Configuración › El Compa. En los avisos de una cita por contestar se ve y se edita el texto que sale, con hasta cuándo contesta el negocio (`{vence}`); cambiar «Push» o «Abre en» no
   toca el texto. **El código para entrar** (`cuenta_codigo`) también se edita aquí, pero siempre tiene que llevar `{codigo}`; al final del SMS To'Latino agrega la línea
   que el teléfono reconoce para llenar el código solo (esa no se edita).
 - **Envíos:** cada aviso con su tipo, a quién, la hora y si salió por SMS y por push. Lo que dice el aviso no se enseña; de quien no tiene nombre, solo los
@@ -46,7 +47,8 @@ answer in the sandbox: Notifications · edit. The numbers are for the cities of 
 
 ### What it does
 - **Templates:** every notification with its text in Spanish and English, editable with a reason (it goes to the audit log). It only lets you use
-  the variables the template already had. For the notices about a booking to answer you see and edit the text that goes out, with how long the
+  the variables the template already had. **First message to a business by WhatsApp or SMS** (Doctors, Churches, Professionals and the ones with a sensitive service) is not saved without 911 and 988; how
+  many days until it repeats is in Configuration › El Compa. For the notices about a booking to answer you see and edit the text that goes out, with how long the
   business has to reply (`{vence}`); changing «Push» or «Opens in» does not touch the text. **The sign-in code** (`cuenta_codigo`) is also edited here, but it must always carry `{codigo}`; at the
   end of the SMS To'Latino adds the line the phone recognizes to fill in the code on its own (that one is not editable).
 - **Sends:** each notification with its type, who it went to, the time and whether it went out by SMS and push. What the notification says is not shown; for

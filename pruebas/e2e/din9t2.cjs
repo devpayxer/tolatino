@@ -57,7 +57,7 @@ const P = completarPasarela({
 const SE = {}; // lib/soporte-equipo (se llena abajo: cobros lo importa al cerrar una devolución de Soporte)
 // 9t7 · Lo que pasó la ventana de la llave se le pregunta a la pasarela (lib/devolucion-consulta.ts, lib/consulta-pasarela.ts): los módulos reales. Esta
 // pasarela de mentira dice que Stripe no tiene la devolución (nada se cierra solo, como antes); lo que hace con cada respuesta lo prueba din9t7.
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BOS,
@@ -65,7 +65,7 @@ Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './
 const tapar = (t) => ({ texto: String(t) });
 Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': { auditar: async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]) },
-  './compa/tapar': { tapar }, './db': D, './panel': { telefonoBonito: (x) => x }, './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null },
+  './compa/tapar': { tapar }, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': D, './panel': { telefonoBonito: (x) => x }, './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null },
   './soporte-comun': { TEMAS: {} }, './cobros': cobros }));
 
 const db = D.db();
@@ -176,7 +176,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
@@ -304,9 +304,9 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [X.u, pm]);
     const PS = completarPasarela({ ...P, intento: async () => null, liberar: async () => ({ ok: true }), cliente: async () => null,
       cobrarDirecto: async () => { await db.query(`insert into subscriptions (business_id, status, courtesy_until, courtesy_reason) values ($1, 'courtesy', now() + interval '30 days', 'prueba') on conflict (business_id) do update set status = 'courtesy', courtesy_until = now() + interval '30 days'`, [b]); return { ok: true, id: `pi_fake_pro_${b}` }; } }, D);
-    const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
+    const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
     avisados.length = 0;
-    const r = await SU.seguirConPro(b, X.u, pm, 'month');
+    const r = await SU.seguirConPro(b, X.u, pm, 'month', { total: 99999 });
     const s = await q1(`select status from subscriptions where business_id = $1`, [b]);
     const ev = await q1(`select note->>'no_aplicado' as na, idem_key as k from subscription_events where business_id = $1 and kind = 'charged'`, [b]);
     ok(s.status === 'courtesy' && ev?.na === 'courtesy', `«Volver a Pro» cobró mientras le daban cortesía: la cortesía se queda y el cobro queda en el historial sin aplicar (${s.status}, ${ev?.na}) (${r.ok})`);

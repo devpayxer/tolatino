@@ -19,7 +19,7 @@ const VER_DIAS = 7, TOPE_DIA = 500;
 const VER = {
   comida: "/pedido/", mercado: "/mercado/", apartado: "/apartado/", pieza: "/apartado/", renta: "/renta/", plan: "/plan/", mandao: "/mandao?n=", viaje: "/viaje/", fiesta: "/fiesta/", cita: "/cita/", noche: "/noche/",
   evento_privado: "/privado/", puesto: "/puesto/apartado/", inscripcion: "/insc/", renta_dia: null, viaje_precio: null, evento_privado_ok: null,
-  devolucion_tx: null, devolucion_pedido: null, devolucion_caso: null, devolucion_tramo: null, cancelar_envio: null, ajuste_rep: null, reclamo_rep: null, patrocinio: null, patrocinio_evento: null,
+  devolucion_tx: null, devolucion_pedido: null, devolucion_caso: null, devolucion_tramo: null, devolucion_drive: null, cancelar_envio: null, ajuste_rep: null, reclamo_rep: null, patrocinio: null, patrocinio_evento: null,
 } as const;
 export type ClaseLlave = keyof typeof VER;
 export type Hecho = { numero: string | null; cuando: string; ver: string | null };
@@ -109,11 +109,11 @@ export async function cerrarLlave(c: PoolClient, persona: string | null, clave: 
     [clave, persona, x.numero ?? null, x.ref ?? null, clase, sobre, x.monto ?? null]);
 }
 
-/* Las devoluciones llevan su llave dentro de la suya, y con ella su clase: «adm-» (Transacciones), «neg-» (el panel), «tk-» (Soporte), «dev-» (un tramo; con «-c», al cancelar el envío). */
+/* Las devoluciones llevan su llave dentro de la suya, y con ella su clase: «adm-» (Transacciones), «neg-» (el panel), «tk-» (Soporte), «dev-» (un tramo; con «-c», al cancelar el envío), «drive-ayuda-» (por culpa de DoorDash). */
 export function llaveDentro(idem: string): { clave: string; clase: ClaseLlave } | null {
-  const m = /^(adm|neg|tk|dev)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(-c)?/i.exec(idem);
+  const m = /^(adm|neg|tk|dev|drive-ayuda)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(-c)?/i.exec(idem);
   if (!m) return null;
-  const clase: ClaseLlave = m[1] === "adm" ? "devolucion_tx" : m[1] === "neg" ? "devolucion_pedido" : m[1] === "tk" ? "devolucion_caso" : m[3] ? "cancelar_envio" : "devolucion_tramo";
+  const clase: ClaseLlave = m[1] === "adm" ? "devolucion_tx" : m[1] === "neg" ? "devolucion_pedido" : m[1] === "tk" ? "devolucion_caso" : m[1] === "drive-ayuda" ? "devolucion_drive" : m[3] ? "cancelar_envio" : "devolucion_tramo";
   return { clave: m[2]!, clase };
 }
 

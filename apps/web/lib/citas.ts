@@ -20,13 +20,14 @@ import type { Limite } from "./plazo-txt";
 import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud, type PlazoCita } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 import { aDom, alCancelar, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, pedirAyuda, propuestaAbierta, SALIDA_SQL, YA_HAY_PROPUESTA, type PedirAyuda, type Salida } from "./citas-salidas";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { usd } from "./dinero-comun";
 import { cantidadMedidaDe } from "./oficios-texto";
 import { seDescuenta } from "./oficios-texto";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Citas (Fase 3 · 3b). Lo que el cliente ve en la ficha (pestaña Servicios, hoja del servicio) y el Booking: el motor de
@@ -332,7 +333,7 @@ export async function proximas(negocio: string, dur = 40): Promise<Record<string
 }
 
 /* ── Enviar la solicitud (o la cita, si confirma al instante) ── */
-export type CitaIn = Pedido & { vistoGratis?: boolean;
+export type CitaIn = Pedido & { vistoGratis?: boolean; visto?: Visto | null;
   m: number; para: "me" | "other" | "kid"; nombre?: string; edad?: string; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[]; cambiar?: string | null; tutor?: boolean; tutorV?: string; // tutor: Ni-1, «Soy su mamá, papá o tutor legal» y la versión que leyó
   resp?: string[]; mayor?: boolean; // S-1 · las respuestas a las preguntas del servicio, por posición, y «tiene la edad que pide el servicio»
 };
@@ -387,6 +388,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       `select id::text, number, status, member_id::text as mid, details->>'svcId' as svc, scheduled_at::text as start, floor(extract(epoch from scheduled_at - now()) / 60)::int as mins, status_detail as detail from operations
         where number = $1 and user_id = $2 and kind = 'appointment' and business_id = $3 for update`, [f.cambiar, userId, negocio])).rows[0] ?? null : null;
     if (f.cambiar && (!cam || !["pending", "confirmed"].includes(cam.status) || cam.detail || cam.svc !== f.svc)) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
+    const freno = cam ? await frenoPorReclamo(c, cam.id, "cliente") : null; if (freno) { await c.query("rollback"); return no(freno.es, freno.en); } // S-85
     const P = await preparar(c, negocio, { svc: f.svc, opts, adds, con: cam ? cam.mid : f.con, i }, cam?.id ?? null);
     if (!P) { await c.query("rollback"); return no("Ese servicio ya no está disponible.", "That service is no longer available."); }
     const cambio = precioCambio(f.vistoGratis, P.s);
@@ -427,11 +429,14 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (edadMin && f.mayor !== true) { await c.query("rollback"); return no(`Confirma que la persona tiene ${edadMin} años o más.`, `Confirm the person is ${edadMin} or older.`); }
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
     if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
-    const dep = Math.min(quien.dep, calc.cents), auto = quien.auto, ymd = fecha(P.x.hoy, i);
+    const dep = Math.min(quien.dep, calc.cents), subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
+    const auto = quien.auto, ymd = fecha(P.x.hoy, i);
     const tope = await topeSolicitudes(c, userId, P.x, dep > 0);
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Depósito: se retiene antes de guardar la cita (si el banco la rechaza, no hay cita).
+    // La llave lleva el monto: si el depósito cambió después de verificar la tarjeta (3-D Secure), no se toma la retención de antes por otro monto; esa la suelta el barrido.
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
@@ -440,7 +445,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
+      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -618,7 +623,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    fin: number; nl_min: number; nl_h: string; sola_h: number; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
+    fin: number; nl_min: number; nl_h: string; ido: boolean; sola_h: number; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean;
   }>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
@@ -652,7 +657,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
   const idx = (ymd: string) => Math.round((Date.parse(ymd) - Date.parse(r.hoy)) / 864e5);
   const BR: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" };
   const barberia = (r.subs ?? []).includes("NEG-BELL-01");
-  const S = { status: r.status, detail: r.paso, det: r.det, mins_to: r.mins, cxh: r.cxh, conf_tarde: r.conf_tarde, fin: r.fin, nl_min: r.nl_min, nl_h: r.nl_h, dep: r.dep, pay: r.pago, amount: r.cobro, refunded: r.devuelto };
+  const S = { status: r.status, detail: r.paso, det: r.det, mins_to: r.mins, cxh: r.cxh, conf_tarde: r.conf_tarde, fin: r.fin, nl_min: r.nl_min, nl_h: r.nl_h, ido: r.ido, dep: r.dep, pay: r.pago, amount: r.cobro, refunded: r.devuelto };
   return {
     cancelar: alCancelar(S), noLlego: noLlegoVista(S), sinMarcar: r.status === "expired" && r.paso === "sinmarcar", solaH: r.status === "confirmed" && r.paso === "ready" && aDom(r.det as Record<string, unknown>) ? r.sola_h : null, repuesta: (r.det as { repuesta?: string }).repuesta ?? null,
     numero: r.numero, st: ST[r.status] ?? "pend", // 24 dic · Si van a la casa del cliente, la dirección del negocio no sale: ni la ve ni la necesita.

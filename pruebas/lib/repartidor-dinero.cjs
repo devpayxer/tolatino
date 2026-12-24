@@ -18,13 +18,13 @@ function montar(B, o = {}) {
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7)`,
     [a.actor, a.action, a.targetKind ?? null, a.targetId ?? null, a.city ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
   const sinStripe = async () => { throw new Error('sin Stripe en esta prueba'); };
-  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': B, '../entorno': { ENTORNO: 'pruebas' }, './stripe': o.stripe ?? { ErrorStripe: class extends Error {}, stripe: sinStripe, stripeArchivo: sinStripe },
+  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': B, '../entorno': { ENTORNO: 'pruebas' }, './stripe': o.stripe ?? { ErrorStripe: class extends Error {}, stripe: sinStripe, stripeArchivo: sinStripe },
     '../tiendas/revision': { pagoBloqueado: async () => null }, ...(o.llaves ? { '../llaves-proveedores': o.llaves } : {}) });
   const K = {}, DC = {}, CF = {};
   const RDX = {};
   const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos, './admin': { auditar }, './consulta-pasarela': K, './devolucion-consulta': DC, './revision-pasarela': {},
     './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {}, './repartidor-dinero': RDX });
-  const cobros = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': P, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+  const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': P, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
     './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
   Object.assign(CF, { SIN_RESPUESTA: new Set(['red', 'api_error', 'error', 'rate_limit', 'rate_limit_error', 'lock_timeout', 'idempotency_key_in_use', 'idempotency_error', 'processing']) });
   // La regla «sin respuesta» es la REAL de lib/cobro-fuera.ts (se lee del archivo: si cambia allá, cambia aquí).

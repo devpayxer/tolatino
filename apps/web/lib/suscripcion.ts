@@ -2,9 +2,10 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela } from "./pagos/pasarela";
-import { PRECIO_PRO } from "./plan";
+import { AVISO_SUBIDA_DIAS, PRECIO_PRO } from "./plan";
 import { finDePeriodo } from "./periodo-pro";
 import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
+import { montoVisto } from "./monto-visto";
 
 /* Plan Pro de un negocio (prototipo pro-trial.js · «Prueba Pro y día 30»). El servidor decide y escribe el derivado
    business_stats_cache.plan; la ficha y el panel solo lo leen.
@@ -12,25 +13,40 @@ import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
      día 30 pasa a Free. Avisos: día 25 y último día. Nada se borra al pasar a Free (el contenido Pro se duerme).
    - Pro: se cobra cada mes (o año = 10 meses); «Pasar a Free» sigue con Pro hasta el fin del período pagado.
    - Cobro fallido: 3 intentos en 7 días (día 0, 3 y 7) con aviso; al tercero, Free.
-   - Volver a Pro desde Free: se cobra ese día; no hay segunda prueba. Cortesía (Super Admin): Pro sin cobro hasta una fecha. */
+   - Volver a Pro desde Free: se cobra ese día; no hay segunda prueba. Cortesía (Super Admin): Pro sin cobro hasta una fecha.
+   - 24 dic · El precio (1001; comparado con Netflix y Spotify: aviso por escrito un mes antes y salida cuando quieras): cada quien renueva al precio que
+     aceptó (price_cents). Una subida se le avisa a quien paga 30 días antes y vale desde el período siguiente; una bajada se aplica sola. */
 const D = 86_400_000;
 import { usd as money } from "./dinero-comun";
 import { qAcceso } from "./acceso-db";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 export const PRECIO_CENTAVOS = Math.round(PRECIO_PRO * 100);
 const precio = (cycle: string) => (cycle === "year" ? PRECIO_CENTAVOS * 10 : PRECIO_CENTAVOS);
+/* Lo que cuesta el período que empieza en `desde`: lo aceptado; la subida, solo si ya se avisó con su plazo; y nunca más que el precio de hoy. */
+function porCobrar(s: Pick<Fila, "cycle" | "price_cents" | "price_next_cents" | "price_next_from">, desde: number): number {
+  const hoy = precio(s.cycle), ok = s.price_cents ?? hoy;
+  if (hoy <= ok) return hoy;
+  return s.price_next_cents != null && s.price_next_from && Date.parse(s.price_next_from) <= desde ? Math.min(hoy, Math.max(ok, s.price_next_cents)) : ok;
+}
+/* Lo que aceptaría hoy al elegir ese ciclo: el precio de hoy, o el menor que ya aceptó en su prueba para ese mismo ciclo. */
+const alAceptar = (s: Pick<Fila, "status" | "cycle" | "price_cents" | "card_pm"> | undefined, cyc: string) => (s?.status === "trial" && s.card_pm && s.cycle === cyc && s.price_cents != null ? Math.min(s.price_cents, precio(cyc)) : precio(cyc));
+/* Con el período cobrado, su precio es el aceptado y la subida que ya empezó deja de estar pendiente. $4 = lo cobrado, $5 = su ciclo, $6 = su inicio. */
+const PRECIO_COBRADO = `price_cents = case when cycle = $5 then $4::int else price_cents end,
+        price_next_cents = case when price_next_from <= $6::timestamptz then null else price_next_cents end, price_next_from = case when price_next_from <= $6::timestamptz then null else price_next_from end`;
 type Bi = { es: string; en: string };
 export type ResS = { ok: true } | { ok: false; msg: Bi };
 const no = (es: string, en: string): ResS => ({ ok: false, msg: { es, en } });
 /* 9t · Un cambio del plan con su estado esperado en el `where` que no encontró ese estado: no se escribe nada (tampoco la auditoría). */
 const CAMBIO_PLAN: ResS = { ok: false, msg: { es: "El plan cambió mientras tanto. Actualiza la pantalla y decide otra vez.", en: "The plan changed meanwhile. Refresh and decide again." } };
 
-type Fila = { business_id: string; status: string; cycle: string; price_cents: number; trial_started_at: string | null; trial_ends_at: string | null; trial_choice: string;
+type Fila = { business_id: string; status: string; cycle: string; price_cents: number | null; price_next_cents: number | null; price_next_from: string | null; trial_started_at: string | null; trial_ends_at: string | null; trial_choice: string;
   payer_user_id: string | null; card_pm: string | null; current_period_end: string | null; failed_attempts: number; next_attempt_at: string | null; courtesy_until: string | null; ended_at: string | null };
 export type Plan = {
   st: "trial" | "pro" | "free" | "courtesy"; phase: "build" | "d20" | "d25" | "last" | "pro" | "past_due" | "leaving" | "ended";
   dia: number; quedan: number; fin: string | null; proximo: string | null; ciclo: "month" | "year"; cobro: number; decision: "none" | "card" | "no_continue";
   tarjeta: { pm: string; marca: string; ultimos4: string } | null; intentos: number; desde: string | null; pruebaUsada: boolean;
+  precios: { month: number; year: number }; // lo que aceptaría hoy al elegir cada ciclo
+  sube: { monto: number; dia: string } | null; // la subida ya avisada y el cobro desde el que vale
 };
 
 /* El estado del plan, para la pantalla (sin efectos: lo vencido lo procesa `procesar`). */
@@ -39,17 +55,21 @@ export async function planDe(negocio: string): Promise<Plan> {
   const stats = (await db().query<{ plan: string }>(`select plan from business_stats_cache where business_id = $1`, [negocio])).rows[0];
   const tarjeta = s?.card_pm ? (await db().query<{ pm: string; marca: string; ultimos4: string }>(
     `select $1::text as pm, marca, l4 as ultimos4 from tarjeta_resumen($1) where activa`, [s.card_pm])).rows[0] ?? null : null;
-  const base = { tarjeta, intentos: s?.failed_attempts ?? 0, ciclo: (s?.cycle ?? "month") as "month" | "year", cobro: precio(s?.cycle ?? "month"), decision: (s?.trial_choice ?? "none") as Plan["decision"],
+  const base = { tarjeta, intentos: s?.failed_attempts ?? 0, ciclo: (s?.cycle ?? "month") as "month" | "year", cobro: precio(s?.cycle ?? "month"), precios: { month: alAceptar(s, "month"), year: alAceptar(s, "year") }, sube: null as Plan["sube"], decision: (s?.trial_choice ?? "none") as Plan["decision"],
     pruebaUsada: !!s?.trial_started_at, desde: null as string | null };
   const now = Date.now();
   if (!s) return { ...base, st: stats?.plan === "pro" ? "pro" : "free", phase: stats?.plan === "pro" ? "pro" : "ended", dia: 0, quedan: 0, fin: null, proximo: null };
   if (s.status === "courtesy") return { ...base, st: "courtesy", phase: "pro", dia: 0, quedan: 0, fin: s.courtesy_until, proximo: null };
   if (s.status === "trial") {
     const ini = Date.parse(s.trial_started_at!), fin = Date.parse(s.trial_ends_at!), dia = Math.max(0, Math.floor((now - ini) / D)), quedan = Math.max(0, Math.ceil((fin - now) / D));
-    return { ...base, st: "trial", phase: quedan <= 1 ? "last" : quedan <= 5 ? "d25" : dia >= 20 ? "d20" : "build", dia, quedan, fin: s.trial_ends_at, proximo: s.trial_choice === "card" ? s.trial_ends_at : null };
+    return { ...base, st: "trial", phase: quedan <= 1 ? "last" : quedan <= 5 ? "d25" : dia >= 20 ? "d20" : "build", dia, quedan, cobro: s.trial_choice === "card" ? porCobrar(s, fin) : base.cobro, fin: s.trial_ends_at, proximo: s.trial_choice === "card" ? s.trial_ends_at : null };
   }
-  if (s.status === "active" || s.status === "canceling" || s.status === "past_due")
-    return { ...base, st: "pro", phase: s.status === "past_due" ? "past_due" : s.status === "canceling" ? "leaving" : "pro", dia: 0, quedan: 0, fin: s.current_period_end, proximo: s.status === "canceling" ? null : s.status === "past_due" ? s.next_attempt_at : s.current_period_end };
+  if (s.status === "active" || s.status === "canceling" || s.status === "past_due") {
+    const desde = Date.parse(s.current_period_end ?? s.trial_ends_at ?? new Date(now).toISOString()), cobro = porCobrar(s, desde);
+    const dia = s.price_next_from ? (Date.parse(s.price_next_from) <= desde ? new Date(desde).toISOString() : await finDelPeriodo(db(), negocio, desde, s.cycle)) : null;
+    const monto = dia ? porCobrar(s, Date.parse(dia)) : 0;
+    return { ...base, cobro, sube: dia && s.status !== "canceling" && monto > (s.price_cents ?? monto) ? { monto, dia } : null, st: "pro", phase: s.status === "past_due" ? "past_due" : s.status === "canceling" ? "leaving" : "pro", dia: 0, quedan: 0, fin: s.current_period_end, proximo: s.status === "canceling" ? null : s.status === "past_due" ? s.next_attempt_at : s.current_period_end };
+  }
   return { ...base, st: "free", phase: "ended", dia: 0, quedan: 0, fin: null, proximo: null, desde: s.ended_at };
 }
 
@@ -123,16 +143,22 @@ const SEL_INT = `id::text, idem_key as idem, amount_cents as monto, pm, payer_us
                  created_at <= now() - make_interval(hours => ${HORAS_LLAVE}) as vieja, attempts as n, last_error as err`;
 type ResCobro = { ok: true } | { ok: false; msg: Bi; verificar?: true; hoja?: import("./pagos/pasarela").Verificar; enCamino?: true; /* DE · no se cobró: falta esa parte */ fuera?: import("./partes-vivas").Parte };
 
+/* 24 dic · Las que nunca se mandaron a la pasarela (sent_at vacío: nada se cobró con ellas) y cuestan más de `masDe`, cerradas. */
+async function cerrarSinMandar(c: PoolClient, negocio: string, masDe: number, por: "precio_cambio" | "cancelado") {
+  await c.query(`update subscription_charges set status = 'failed', last_error = $3 where business_id = $1 and status = 'pending' and sent_at is null and amount_cents > $2::int`, [negocio, masDe, por]);
+}
 /* Paso 1. La intención de ESTE negocio que sigue en camino (de cualquier período) se termina primero; si no hay, la de esta llave (hecha o rechazada)
    o una nueva. Con el candado de los cobros del negocio en la transacción: dos a la vez no anotan dos. */
 async function anotarCobro(s: Fila, desde: number, alGuardar?: (c: PoolClient) => Promise<unknown>): Promise<Intencion> {
-  const monto = precio(s.cycle), base = `sub-${s.business_id}-${new Date(desde).toISOString()}-${s.card_pm!.slice(-16)}-${s.failed_attempts}`;
+  const monto = porCobrar(s, desde), base = `sub-${s.business_id}-${new Date(desde).toISOString()}-${s.card_pm!.slice(-16)}-${s.failed_attempts}`;
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('sub-cobro:' || $1))`, [s.business_id]);
+    // 24 dic · Una intención que nunca se mandó y cuesta más que lo que se cobra hoy no sale: se cierra y va otra con su llave.
+    await cerrarSinMandar(c, s.business_id, monto, "precio_cambio");
     // 9t5 · Una intención de esta llave que la consulta dio por «nunca llegó a Stripe» no cuenta como un «no» del banco (no sube el intento): la siguiente va
     // con otra llave (-r<n>), nunca con la misma (devolvería la rechazada).
     // 9t6 · Lo mismo con la que el equipo cerró con «ninguno vale» (devuelto: Stripe la había cobrado y se devuelve): la siguiente, otra llave.
-    const r = Number((await c.query<{ n: number }>(`select count(*)::int as n from subscription_charges where business_id = $1 and left(idem_key, length($2)) = $2 and status = 'failed' and last_error in ('nunca_llego', 'devuelto')`, [s.business_id, base])).rows[0]!.n);
+    const r = Number((await c.query<{ n: number }>(`select count(*)::int as n from subscription_charges where business_id = $1 and left(idem_key, length($2)) = $2 and status = 'failed' and (last_error in ('nunca_llego', 'devuelto') or last_error in ('precio_cambio', 'cancelado'))`, [s.business_id, base])).rows[0]!.n);
     const idem = r ? `${base}-r${r}` : base;
     // También el cobro ya hecho de ESE período (con otra llave: otra tarjeta, otro intento, la verificación del banco): no se anota otro.
     const ya = (await c.query<Omit<Intencion, "nueva">>(`select ${SEL_INT} from subscription_charges where business_id = $1 and (status = 'pending' or idem_key = $2 or (status = 'done' and period_start = $3::timestamptz))
@@ -255,7 +281,7 @@ async function alertaCobroViejo(negocio: string, a: Intencion, doble = false) {
    siempre). El ancla es el inicio del primer período pagado de esta racha de Pro, sacado de lo que ya guarda la base (sin columna nueva): el cobro
    hecho (subscription_charges 'done') de inicio más antiguo entre los creados después del último paso a Free (subscriptions.ended_at). Si no hay
    ninguno, este período es el primero (fin de la prueba o «Volver a Pro») y es su propia ancla. Guardián periodoProSinDesborde. */
-async function finDelPeriodo(c: PoolClient, negocio: string, desde: number, ciclo: string): Promise<string> {
+async function finDelPeriodo(c: Pick<PoolClient, "query">, negocio: string, desde: number, ciclo: string): Promise<string> {
   const r = (await c.query<{ tz: string; ancla: number | null }>(
     `select coalesce((select ci.timezone from businesses b join cities ci on ci.id = b.city_id where b.id = $1), 'America/New_York') as tz,
             (select (extract(epoch from min(z.period_start)) * 1000)::float8 from subscription_charges z
@@ -283,7 +309,7 @@ async function perdonadoPro(k: PoolClient, s: Fila, desde: number): Promise<void
     `select b.name as n, b.city_id as ciudad from businesses b join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active' and st.plan = 'pro'
         and not exists (select 1 from subscription_charges z where z.business_id = b.id and z.period_start = $2::timestamptz and z.status in ('pending', 'action', 'done'))`, [s.business_id, ini])).rows[0];
   if (!x) return;
-  const monto = precio(s.cycle), dia = ini.slice(0, 10);
+  const monto = porCobrar(s, desde), dia = ini.slice(0, 10);
   await (await import("./dinero-alertas")).alertar("served_unbilled", `pro:${s.business_id}:${ini}`, { monto, negocio: s.business_id, ciudad: x.ciudad, detalle: {
     es: `${x.n} siguió con Pro en el período que empezó el ${dia} y ese período (${money(monto)}) no se cobró: los cobros estuvieron parados y lo parado no se cobra solo. Decide si se arregla con el negocio.`,
     en: `${x.n} kept Pro during the period that started on ${dia} and that period (${money(monto)}) was not charged: charges were stopped, and stopped time is not charged automatically. Decide whether to settle it with the business.` } });
@@ -301,8 +327,8 @@ async function registrarPeriodo(s: Fila, a: Intencion, pi: string) {
     // 9t5 · El cobro que encontró la consulta a la pasarela: la auditoría lo dice (origen «consulta a la pasarela»), en esta transacción.
     if ((await c.query(`select 1 from gateway_checks where subject_kind = 'subscription_charges' and subject_id = $1::bigint and result = 'hecho' and stripe_id = $2 limit 1`, [a.id, pi])).rowCount)
       await (await import("./consulta-pasarela")).auditarCierre(c, "subscription_charges", a.id, null, { estado: "hecho", pi, negocio: s.business_id });
-    const u = await c.query(`update subscriptions set status = 'active', current_period_end = $2, failed_attempts = 0, next_attempt_at = null, trial_choice = case when status = 'trial' then 'card' else trial_choice end, updated_at = now() where business_id = $1 and status = $3`,
-      [s.business_id, hasta, s.status]);
+    const u = await c.query(`update subscriptions set status = 'active', current_period_end = $2, failed_attempts = 0, next_attempt_at = null, trial_choice = case when status = 'trial' then 'card' else trial_choice end, ${PRECIO_COBRADO}, updated_at = now() where business_id = $1 and status = $3`,
+      [s.business_id, hasta, s.status, a.monto, a.cycle, new Date(a.desde).toISOString()]);
     if (!u.rowCount) {
       const ahora = (await c.query<{ st: string | null }>(`select status as st from subscriptions where business_id = $1`, [s.business_id])).rows[0]?.st ?? "sin plan";
       await evento(s.business_id, "charged", { monto: a.monto, note: { pi, hasta, no_aplicado: ahora, esperaba: s.status }, idem: a.idem }, c);
@@ -399,8 +425,8 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
     const s = (await c.query<Fila>(`select * from subscriptions where business_id = $1 for update`, [negocio])).rows[0];
     if (!s || !["past_due", "active", "trial", "canceling", "ended"].includes(s.status) || !s.payer_user_id || !s.card_pm) return null;
     // 9n-4 · desde_free: la verificación es de un «Volver a Pro» (se pidió con el plan en Free, después de terminar): el período empieza ese minuto.
-    const a = (await c.query<{ idem: string; monto: number; creada: string; desde_free: boolean }>(
-      `select idem, amount_cents as monto, to_char(date_trunc('minute', created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
+    const a = (await c.query<{ idem: string; monto: number; creada: string; desde_free: boolean; ciclo: string | null }>(
+      `select idem, amount_cents as monto, (select z.cycle from subscription_charges z where z.idem_key = payment_actions.idem) as ciclo, to_char(date_trunc('minute', created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
               created_at > coalesce($3::timestamptz, '-infinity'::timestamptz) as desde_free
          from payment_actions where pi = $1::text and business_id = $2::text and kind = 'renovacion' and status = 'verificada'`, [pi, negocio, s.ended_at])).rows[0];
     if (!a) return null;
@@ -408,6 +434,7 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
     if (s.status === "ended" && !a.desde_free) return null;
     const vuelve = s.status === "ended" && a.desde_free;
     const desde = vuelve ? Date.parse(a.creada) : Date.parse(s.current_period_end ?? s.trial_ends_at ?? new Date().toISOString());
+    s.cycle = a.ciclo ?? s.cycle; // el ciclo que se cobró
     const hasta = await finDelPeriodo(c, negocio, desde, s.cycle);
     // La llave del cobro es la del evento: si ya se anotó, no se anota ni se avisa otra vez.
     const ev = await c.query(`insert into subscription_events (business_id, kind, amount_cents, note, actor_id, idem_key) values ($1, 'charged', $2, $3::jsonb, null, $4) on conflict (idem_key) do nothing`,
@@ -420,8 +447,8 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
     // 9t3 · La intención de ese cobro (esperaba al banco) queda hecha en la misma transacción (salvo que el período ya tenga otro cobro hecho).
     await c.query(`update subscription_charges z set status = 'done', stripe_pi = coalesce(z.stripe_pi, $2::text) where z.idem_key = $1 and z.status in ('action', 'pending')
                      and not exists (select 1 from subscription_charges y where y.business_id = z.business_id and y.period_start = z.period_start and y.status = 'done')`, [a.idem, pi]);
-    await c.query(`update subscriptions set status = 'active', current_period_end = $2, failed_attempts = 0, next_attempt_at = null, trial_choice = case when status = 'trial' then 'card' else trial_choice end, updated_at = now() where business_id = $1`,
-      [negocio, hasta]);
+    await c.query(`update subscriptions set status = 'active', current_period_end = $2, failed_attempts = 0, next_attempt_at = null, trial_choice = case when status = 'trial' then 'card' else trial_choice end, ${PRECIO_COBRADO}, updated_at = now() where business_id = $1 and status = $3`,
+      [negocio, hasta, s.status, a.monto, s.cycle, new Date(desde).toISOString()]);
     await plan(c, negocio, "pro");
     if (s.status === "ended" && a.desde_free) await c.query(`insert into subscription_events (business_id, kind, actor_id, note) values ($1, 'back_to_pro', $2, '{"verificado":true}'::jsonb)`, [negocio, s.payer_user_id]);
     return { monto: a.monto, hasta, pm: s.card_pm, payer: s.payer_user_id, idem: a.idem };
@@ -513,12 +540,54 @@ async function fallo(s: Fila, verificar = false, fuera?: import("./partes-vivas"
   if (!verificar) await avisarDueño(s.business_id, "pro_failed", { negocio: await nombre(s.business_id), n: String(n) });
 }
 
+/* 24 dic · La subida del precio, avisada a quien paga 30 días antes del primer cobro que la lleva. Barrido, una vez por cobro y precio: el aviso va primero, con su
+   llave, y solo si quedó se anota la subida (price_next_*). Sin esa anotación el cobro sigue siendo lo aceptado (porCobrar): lo que no se avisó no se cobra.
+   Sale cuando a ese cobro le quedan entre 30 y 45 días: el anual no se entera un año antes. Quien ya pidió pasar a Free no recibe nada: no se le cobra más. */
+const AVISO_MARGEN_DIAS = 15;
+type Sube = Fila & { payer_user_id: string };
+export async function avisarSubidasPro(): Promise<number> {
+  const U = await import("./barrido-uno"), B = new U.Fallos("proSube");
+  let n = 0;
+  // Un plan que paga y no tiene anotado su precio (lo dejó así una versión anterior de la app): el de su último cobro de ese ciclo.
+  await db().query(`update subscriptions s set price_cents = z.amount_cents from (select distinct on (business_id, cycle) business_id, cycle, amount_cents from subscription_charges where status = 'done' order by business_id, cycle, period_start desc) z
+                     where z.business_id = s.business_id and z.cycle = s.cycle and s.price_cents is null and s.status in ('active', 'canceling', 'past_due')`);
+  await U.porTandas(B, 100, async (vistos) => (await db().query<{ id: string }>(
+    `select business_id as id from subscriptions where status = 'active' and price_next_cents is null and payer_user_id is not null
+        and price_cents < case when cycle = 'year' then $1::int else $2::int end and current_period_end > now()
+        and ((cycle = 'month' and current_period_end <= now() + make_interval(days => $4::int)) or current_period_end between now() + make_interval(days => $3::int) and now() + make_interval(days => $3::int + $4::int))
+        and not (business_id = any($5::text[])) order by current_period_end, business_id limit 100`, [precio("year"), precio("month"), AVISO_SUBIDA_DIAS, AVISO_MARGEN_DIAS, vistos])).rows,
+  (x) => x.id, async (x) => { const h = await conCandado(x.id, (k) => avisarSubida(k, x.id)); if (h.tomado && h.r) n++; }, { clave: (x) => x.id });
+  B.fin();
+  return n;
+}
+async function avisarSubida(k: PoolClient, negocio: string): Promise<boolean> {
+  const s = (await k.query<Sube>(`select * from subscriptions where business_id = $1 and status = 'active' and price_next_cents is null and payer_user_id is not null and price_cents is not null and current_period_end > now()`, [negocio])).rows[0];
+  const hoy = s ? precio(s.cycle) : 0;
+  if (!s || hoy <= s.price_cents!) return false;
+  const plazo = Date.now() + AVISO_SUBIDA_DIAS * D, prox = Date.parse(s.current_period_end!), dia = prox >= plazo ? new Date(prox).toISOString() : await finDelPeriodo(k, negocio, prox, s.cycle);
+  if (Date.parse(dia) < plazo) return false;
+  const b = (await k.query<{ n: string; tz: string }>(`select name as n, zona_negocio(id) as tz from businesses where id = $1`, [negocio])).rows[0]!;
+  const f = (l: string) => new Date(dia).toLocaleDateString(l, { day: "numeric", month: "short", year: "numeric", timeZone: b.tz }).replace(/\./g, "");
+  const v = { negocio: b.n, antes: money(s.price_cents!), monto: money(hoy), ciclo: s.cycle === "year" ? { es: "al año", en: "a year" } : { es: "al mes", en: "a month" }, dia: { es: f("es-US"), en: f("en-US") } };
+  if (!(await (await import("./avisos")).avisar(s.payer_user_id, "pro_sube", v, { href: `/panel/${negocio}/cobros/plan`, ref: ["business", negocio], unaVez: `pro-sube:${negocio}:${s.payer_user_id}:${hoy}:${dia}` }))) return false;
+  const u = await enTxDe(k, async () => {
+    if (!(await k.query(`update subscriptions set price_next_cents = $2, price_next_from = least(now() + make_interval(days => $3::int), $6::timestamptz), updated_at = now()
+                          where business_id = $1 and status = 'active' and payer_user_id = $4::uuid and price_cents = $5 and price_next_cents is null`, [negocio, hoy, AVISO_SUBIDA_DIAS, s.payer_user_id, s.price_cents, dia])).rowCount) return CAMBIO_PLAN;
+    await evento(negocio, "price_notice", { monto: hoy, note: { antes: s.price_cents, desde: dia }, idem: `pro-sube:${negocio}:${s.payer_user_id}:${hoy}:${dia}` }, k);
+    return { ok: true };
+  });
+  if (u.ok) await (await import("./correo/recibos")).avisoSubePro(negocio, s.payer_user_id, s.price_cents!, hoy, dia, s.cycle);
+  return u.ok;
+}
+/* Si cambia quien paga, la subida que se le avisó a otra persona no cuenta para la nueva: se le avisa a ella con su plazo. */
+const SIN_AVISAR = `price_next_cents = case when payer_user_id is distinct from $3::uuid then null else price_next_cents end, price_next_from = case when payer_user_id is distinct from $3::uuid then null else price_next_from end`;
+
 /* ── Lo que hace el dueño (Cobros y plan) ── */
 async function tarjetaDelDueño(userId: string, pm: string) {
   return (await qAcceso<{ pm: string }>({ usuario: userId }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rows[0]?.pm ?? null;
 }
 /* Seguir con Pro (en prueba: el cobro es el día 30) o Volver a Pro (desde Free: se cobra hoy). También cambia la tarjeta. */
-export async function seguirConPro(negocio: string, userId: string, pm: string, ciclo: "month" | "year", alGuardar?: AlGuardar<boolean>): Promise<ResS & { cobrado?: boolean }> {
+export async function seguirConPro(negocio: string, userId: string, pm: string, ciclo: "month" | "year", visto: unknown, alGuardar?: AlGuardar<boolean>): Promise<ResS & { cobrado?: boolean }> {
   const tv = await tarjetaParaCobrar(userId, String(pm ?? ""));
   if (!tv.ok) return { ok: false, msg: tv.mensaje };
   const card = await tarjetaDelDueño(userId, String(pm ?? ""));
@@ -530,14 +599,23 @@ export async function seguirConPro(negocio: string, userId: string, pm: string, 
     const pn = await puedeCobrarNuevo({ negocio, persona: userId });
     if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, pn.parte === "negocio" ? "negocio" : "cliente") };
   }
+  // 24 dic · Lo que se le va a cobrar (hoy, o al terminar la prueba) es lo que vio en la pantalla; si ahora es más, no se guarda ni se cobra nada. Cambiar la
+  // tarjeta con Pro al día no acepta ningún precio: sigue el que tenía.
+  const cents = s?.status === "past_due" ? porCobrar(s, Date.parse(s.current_period_end ?? s.trial_ends_at!)) : alAceptar(s, cyc);
+  if (s?.status !== "active" && s?.status !== "canceling" && s?.status !== "courtesy") {
+    const v = montoVisto(visto, { total: cents });
+    if (!v.vale) return { ok: false, msg: v.msg };
+    // Un cobro que ya salió hacia Stripe por más de lo que vio no se repite ni se confirma con este toque: se termina solo y se le dice.
+    if ((await db().query(`select 1 from subscription_charges where business_id = $1 and status = 'pending' and sent_at is not null and amount_cents > $2::int limit 1`, [negocio, cents])).rowCount) return { ok: false, msg: EN_CAMINO };
+  }
   if (s?.status === "trial") {
     // 9t · Con su estado esperado en el `where` (el barrido pudo terminar la prueba entre la lectura y la escritura).
     return tx(async (c) => {
       await c.query(`select 1 from subscriptions where business_id = $1 for update`, [negocio]);
       const fj = await fijarTarjeta(c, userId, card);
       if (!fj.ok) return { ok: false as const, msg: fj.mensaje };
-      if (!(await c.query(`update subscriptions set trial_choice = 'card', card_pm = $2, payer_user_id = $3, cycle = $4, updated_at = now() where business_id = $1 and status = 'trial'`, [negocio, card, userId, cyc])).rowCount) return CAMBIO_PLAN;
-      await evento(negocio, "decided_card", { actor: userId, note: { ciclo: cyc } }, c);
+      if (!(await c.query(`update subscriptions set trial_choice = 'card', card_pm = $2, payer_user_id = $3, cycle = $4, price_cents = $5, price_next_cents = null, price_next_from = null, updated_at = now() where business_id = $1 and status = 'trial'`, [negocio, card, userId, cyc, cents])).rowCount) return CAMBIO_PLAN;
+      await evento(negocio, "decided_card", { actor: userId, note: { ciclo: cyc, precio: cents } }, c);
       await alGuardar?.(c, false);
       return { ok: true } as const;
     });
@@ -547,7 +625,7 @@ export async function seguirConPro(negocio: string, userId: string, pm: string, 
       await c.query(`select 1 from subscriptions where business_id = $1 for update`, [negocio]);
       const fj = await fijarTarjeta(c, userId, card);
       if (!fj.ok) return { ok: false, msg: fj.mensaje };
-      if (!(await c.query(`update subscriptions set card_pm = $2, payer_user_id = $3, status = case when status = 'canceling' then 'active' else status end, updated_at = now() where business_id = $1 and status = $4`, [negocio, card, userId, s.status])).rowCount) return CAMBIO_PLAN;
+      if (!(await c.query(`update subscriptions set card_pm = $2, ${SIN_AVISAR}, payer_user_id = $3, status = case when status = 'canceling' then 'active' else status end, updated_at = now() where business_id = $1 and status = $4`, [negocio, card, userId, s.status])).rowCount) return CAMBIO_PLAN;
       await evento(negocio, s.status === "canceling" ? "undo_free" : "card_changed", { actor: userId }, c);
       await alGuardar?.(c, s.status === "past_due");
       return { ok: true } as const;
@@ -573,13 +651,13 @@ export async function seguirConPro(negocio: string, userId: string, pm: string, 
   }
   if (s?.status === "courtesy") return no("Tienes Pro de cortesía: no hace falta tarjeta hasta que termine.", "You have courtesy Pro: no card needed until it ends.");
   // Free (o sin suscripción): volver a Pro se cobra hoy; no hay segunda prueba.
-  const fila: Fila = { business_id: negocio, status: "ended", cycle: cyc, price_cents: precio(cyc), trial_started_at: s?.trial_started_at ?? null, trial_ends_at: s?.trial_ends_at ?? null, trial_choice: "card",
+  const fila: Fila = { business_id: negocio, status: "ended", cycle: cyc, price_cents: cents, price_next_cents: null, price_next_from: null, trial_started_at: s?.trial_started_at ?? null, trial_ends_at: s?.trial_ends_at ?? null, trial_choice: "card",
     payer_user_id: userId, card_pm: card, current_period_end: null, failed_attempts: 0, next_attempt_at: null, courtesy_until: null, ended_at: null };
   const guardada = await tx(async (c): Promise<ResS> => {
     const fj = await fijarTarjeta(c, userId, card);
     if (!fj.ok) return { ok: false, msg: fj.mensaje };
-    await c.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, trial_choice) values ($1, 'ended', $2, $3, $4, 'card')
-                    on conflict (business_id) do update set cycle = $2, payer_user_id = $3, card_pm = $4, updated_at = now()`, [negocio, cyc, userId, card]);
+    if (!(await c.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, trial_choice, price_cents) values ($1, 'ended', $2, $3, $4, 'card', $5)
+                    on conflict (business_id) do update set cycle = $2, payer_user_id = $3, card_pm = $4, price_cents = $5, price_next_cents = null, price_next_from = null, updated_at = now() where subscriptions.status = 'ended'`, [negocio, cyc, userId, card, cents])).rowCount) return CAMBIO_PLAN;
     return { ok: true };
   });
   if (!guardada.ok) return guardada;
@@ -628,6 +706,26 @@ async function procesarYa(negocio: string) {
   await db().query(`update subscriptions set next_attempt_at = now() where business_id = $1 and status = 'past_due'`, [negocio]);
   await procesar(negocio);
 }
+/* 24 dic · Pasar a Free con el cobro fallido: hoy mismo (ese período no se pagó) y sin más intentos. Con el candado del plan; un cobro que ya salió hacia Stripe
+   se termina antes (se le dice), y si el banco ya lo había cobrado, el período es suyo y puede pasar a Free para cuando acabe. */
+async function freeConFallido(negocio: string, userId: string, alGuardar?: AlGuardar): Promise<ResS> {
+  const h = await conCandado(negocio, async (c): Promise<ResS> => {
+    if (await soltarVerificaciones(negocio)) return no("Tu banco ya había cobrado este período: sigues con todo hasta que termine. Si quieres irte, toca «Pasar a Free» otra vez.", "Your bank had already charged this period: you keep everything until it ends. If you want to leave, tap “Switch to Free” again.");
+    return enTxDe(c, async () => {
+      await c.query(`select pg_advisory_xact_lock(hashtext('sub-cobro:' || $1))`, [negocio]);
+      await cerrarSinMandar(c, negocio, -1, "cancelado");
+      if ((await c.query(`select 1 from subscription_charges where business_id = $1 and status = 'pending' limit 1`, [negocio])).rowCount) return { ok: false, msg: EN_CAMINO };
+      if (!(await c.query(`update subscriptions set status = 'ended', ended_at = now(), next_attempt_at = null, updated_at = now() where business_id = $1 and status = 'past_due'`, [negocio])).rowCount) return CAMBIO_PLAN;
+      await plan(c, negocio, "free");
+      await evento(negocio, "ended", { actor: userId, note: { por: "dueno" } }, c);
+      await alGuardar?.(c);
+      return { ok: true };
+    });
+  });
+  if (!h.tomado) return no("Tu plan se está procesando ahora mismo. Prueba en un minuto.", "Your plan is being processed right now. Try again in a minute.");
+  if (h.r.ok) { await avisarDueño(negocio, "pro_free", { negocio: await nombre(negocio) }).catch(() => undefined); await cuponesEnFree(negocio); }
+  return h.r;
+}
 /* No seguir (en prueba) o Pasar a Free (con Pro: sigue hasta el fin del período). Deshacer con seguirConPro. */
 export async function pasarAFree(negocio: string, userId: string, alGuardar?: AlGuardar): Promise<ResS> {
   const s = (await db().query<Fila>(`select * from subscriptions where business_id = $1`, [negocio])).rows[0];
@@ -635,6 +733,7 @@ export async function pasarAFree(negocio: string, userId: string, alGuardar?: Al
   // 9t · Cada cambio con su estado esperado en el `where` (el barrido o el Super Admin pudieron cambiarlo entre la lectura y la escritura).
   if (s.status === "trial") return tx(async (c) => { if (!(await c.query(`update subscriptions set trial_choice = 'no_continue', updated_at = now() where business_id = $1 and status = 'trial'`, [negocio])).rowCount) return CAMBIO_PLAN; await evento(negocio, "decided_free", { actor: userId }, c); await alGuardar?.(c); return { ok: true } as const; });
   if (s.status === "active") return tx(async (c) => { if (!(await c.query(`update subscriptions set status = 'canceling', updated_at = now() where business_id = $1 and status = 'active'`, [negocio])).rowCount) return CAMBIO_PLAN; await evento(negocio, "canceling", { actor: userId }, c); await alGuardar?.(c); return { ok: true } as const; });
+  if (s.status === "past_due") return freeConFallido(negocio, userId, alGuardar);
   return no("Ya está en Free o pasando a Free.", "It is already on Free or switching to Free.");
 }
 export async function deshacerFree(negocio: string, userId: string, alGuardar?: AlGuardar): Promise<ResS> {

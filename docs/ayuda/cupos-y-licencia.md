@@ -27,6 +27,7 @@ público y **solo ella** hace que la página y el buscador digan «con licencia�
 - **Sin licencia, en revisión o vencida** (guardería o cuidado en casa): la página lo dice («No tiene licencia del estado», «Licencia por
   verificar», «Licencia en trámite», «Licencia vencida») y **no se piden cupos por la app**: las familias te llaman o te escriben. Tu tarjeta dice «Llama para pedir
   cupo».
+- **Verificada, pero sin fecha** (una de antes): cuenta 30 días. Escribe hasta cuándo vale en Tu página › Licencias; el equipo la confirma.
 - **Una temporada o sesión con inscripción** (por ejemplo, un campamento) se crea en Servicios y su grupo con fecha se abre aquí mismo, en **Abrir un grupo**.
 - **To'Latino vence o retira una licencia**: el «con licencia» se quita en ese mismo momento, con el motivo en tu panel.
 - **Se venció con solicitudes pendientes**: no puedes confirmarlas, proponer otro grupo ni ofrecer un cupo de la lista de espera hasta que
@@ -78,6 +79,7 @@ makes the page and the search say «licensed».
 - **No license, under review or expired** (daycare or home care): the page says so («No state license», «License to be verified», «License in process»,
   «License expired») and **spots are not requested through the app**: families call you or write to you. Your card says «Call to ask for a spot».
 - **A season or session with a signup fee** (for example, a camp) is created in Services and its dated group is opened right here, in **Open a group**.
+- **Verified, but without a date** (an older one): it counts for 30 days. Enter its expiration date in Your page › Licenses; the team confirms it.
 - **To'Latino expires or withdraws a license**: the «licensed» label is removed at that same moment, with the reason in your dashboard.
 - **It expired with requests pending**: you can't confirm them, propose another group or offer a waitlist spot until the license is current
   again; you can still say there is no room. If you don't reply, they expire on their own and nothing is charged.

@@ -59,7 +59,7 @@ const DEL_SERVIDOR = [
 const HOJAS = [
   [`${A}admin/Transacciones.tsx`, "devolucion_tx", "llave.mandar((clave) => conRedAdm(() => devolverTx("], [`${A}admin/SoporteAdmin.tsx`, "devolucion_caso", "llave.mandar((clave) => conRedAdm(() => sopDevolver("],
   [`${A}admin/Repartidor360.tsx`, "ajuste_rep", "suya.mandar((llave) => conRedAdm(() => repAjuste("], [`${A}admin/Repartidor360.tsx`, "reclamo_rep", "suya.mandar((llave) => conRedAdm(() => repReclamo("],
-  [`${A}admin/Reparto9w.tsx`, "devolucion_tramo", "suya.mandar((llave) => conRedAdm(() => repDevolver("], [`${A}admin/Reparto9w.tsx`, "cancelar_envio", "suya.mandar((llave) => conRedAdm(() => envioCancelar("],
+  [`${A}admin/Reparto9w.tsx`, "devolucion_tramo", "suya.mandar((llave) => conRedAdm(() => repDevolver("], [`${A}admin/DriveAdmin.tsx`, "devolucion_drive", "llave.mandar((clave) => conRedAdm(() => driveDevolver("], [`${A}admin/Reparto9w.tsx`, "cancelar_envio", "suya.mandar((llave) => conRedAdm(() => envioCancelar("],
   [`${A}panel/Pedidos.tsx`, "devolucion_pedido", "dv.k.mandar((k) => conRed(() => pedidoDevolver("], [`${A}panel/Patrocinio.tsx`, "patrocinio", ".mandar((clave) => conRed(() => patComprar("], [`${A}panel/PatrocinioEvento.tsx`, "patrocinio_evento", ".mandar((clave) => conRed(() => pevComprar("],
 ];
 // Lo que todavía hace su propia llave en el teléfono (no cobra ni devuelve). Lista cerrada: solo baja.

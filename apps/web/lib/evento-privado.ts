@@ -1,10 +1,11 @@
 import { notaLinea } from "./nota-linea";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
-import { VE_LA_CASA } from "./lugar-pedido";
+import { VE_LA_CASA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
+import { soloLectura } from "./vista-equipo";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -12,6 +13,8 @@ import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, fal
 import { cargoVisto } from "./monto-visto";
 import { valores } from "./config";
 import { db, tx } from "./db";
+import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
+import { topePersona } from "./tope-persona";
 import { AREAS_EVP, DURACIONES, EXTRAS_FABRICA, HORAS_EVP, MENUS_FABRICA, NUM_EP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, type AjustesEvp, type Bi, type ExtraEvp, type MenuEvp } from "./evento-privado-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -183,13 +186,16 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
       if (r && r.usados >= r.cap) return no(`${x.name} no recibe más solicitudes en línea este mes. Llama.`, `${x.name} takes no more online requests this month. Call.`);
     }
+    const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "private_event");
+    if (tope) return { ok: false, msg: tope };
     const numero = `EP-${(await c.query<{ n: string }>(`select nextval('private_event_seq')::text as n`)).rows[0]!.n}`;
     // Lo pedido se copia (si el restaurante cambia sus menús después, la solicitud no cambia).
     const det = { occ: f.occ, area: f.area, menu: { k: menu.k, es: menu.es, en: menu.en, cents: menu.cents }, bud: f.bud, ext: aj.extras.filter((z) => ext.includes(z.k)).map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.cents })), horas };
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, free_quota_month, client_key, is_test)
+      `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${ABIERTO_MIN("$12")}, ($5::date + make_interval(mins => $6::int)) at time zone $7, ${PISO_RELOJ("$12")}, false))
+       insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, free_quota_month, client_key, is_test)
        values ($1, 'private_event', $2, $3, $4, 'pending', ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'app',
-               least(now() + make_interval(hours => $12::int), ($5::date + make_interval(mins => $6::int)) at time zone $7), $13, $14, $15) returning id::text`,
+               (select vence from z), (select abre from z), $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
     await cerrarLlave(c, userId, f.clave, "evento_privado", negocio, { numero }); // Seguridad · S-65
@@ -544,6 +550,7 @@ export async function cancelarEvp(userId: string, numero: string, visto: unknown
     const o = await leerEvp(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o || !["pending", "change_proposed", "confirmed"].includes(o.status) || (o.status === "confirmed" && o.past)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
     biz = o.biz; opId = o.id;
+    if (await negocioSeFue(c, o.biz)) o.h_left = Infinity; // Decisión DE · si el restaurante ya no da servicio, siempre es a tiempo: todo vuelve
     const ac = acuerdoDe(await propuestas(c, o.id)), plazo = ac?.cancelH ?? 72, aTiempo = o.h_left >= plazo;
     const cobrado = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     // 25 nov (regla 13) · Tarde, el restaurante se queda lo que queda de lo COBRADO (o lo retenido, que se cobra primero); si no hay nada cobrado ni
@@ -802,10 +809,12 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
     valores("evp_propuesta_h", "evp_cancelar_h"),
   ]);
   const d = o.det as Record<string, unknown>, acuerdo = acuerdoDe(Q);
+  // La nota y lo que escribió al pedir un cambio: solo mientras el restaurante lo necesita (lib/lugar-pedido.ts); en la vista del equipo, nunca.
+  const lee = !soloLectura() && !!(await qAcceso({ negocio }, `select 1 from operations o where o.id = $1::bigint and o.kind = 'private_event' and ${VE_LA_NOTA_FECHA("o")}`, [o.id])).rowCount;
   return {
     numero, st: o.status, detail: o.detail, who: o.cliente ?? "Cliente",
-    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
-    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: A.rows,
+    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: lee ? o.nota : null },
+    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: lee ? A.rows : A.rows.map((z) => ({ ...z, nota: "" })),
     pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
     motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null, perdio: !!d.perdio, cancelH: acuerdo?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left,
     cfg: { propuestaH: cfg.evp_propuesta_h, cancelarH: cfg.evp_cancelar_h },

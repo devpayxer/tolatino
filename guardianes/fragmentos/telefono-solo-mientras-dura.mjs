@@ -42,6 +42,7 @@ const OTROS = new Set([
   "apps/web/lib/datos/purgar.ts",
   "apps/web/lib/datos/fusionar.ts", // el de la propia cuenta que queda, para saber si un boleto enviado iba a ella
   "apps/web/lib/cuenta-suspendida.ts", // la propia persona, al entrar con su cuenta suspendida
+  "apps/web/lib/retencion-legal.ts", // S-47 · la copia cifrada de lo retenido por ley: no la ve ningún negocio
   "apps/web/lib/negocio-cambios.ts",
   "apps/web/app/admin/acciones.ts",
   "apps/web/app/admin/acciones-colas.ts",

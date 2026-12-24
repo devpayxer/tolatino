@@ -30,7 +30,7 @@ const casos = [
   [G, I, 'if (f && f.uid !== x.usuario!.id) return espera;', ''],
   [G, L + 'viajes.ts', 'usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: {', 'meta: {'],
   [G, P, 'const idem = I.i.idem; x = { ...x, meta: I.i.meta };', 'const idem = v?.idem ?? x.idem;'],
-  [G, L + 'citas.ts', 'idem: `cita-${f.clave}-${pm.slice(-24)}`', 'idem: `cita-${f.clave}`'],
+  [G, L + 'citas.ts', 'idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`', 'idem: `cita-${f.clave}-${dep}`'],
   [G, L + 'envios.ts', '-${clave}-${p.slice(-24)}`', '-${clave}`'],
   [G, L + 'envios.ts', '`precio-${numero}-${clave}', '`precio-${numero}-v${t.v}-${clave}'],
   [G, L + 'evento-privado.ts', '`evp-${numero}-', '`evp-${q.id}-'],

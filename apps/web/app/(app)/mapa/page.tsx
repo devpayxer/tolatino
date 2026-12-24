@@ -1,7 +1,7 @@
 import { yo } from "@/lib/cuenta";
 import { categorias } from "@/lib/directorio";
 import { categoriaPorSlug, conteos, filtros, mosaicos } from "@/lib/categoria";
-import { leerUrlComida, pedidoGrupos, urlComida } from "@/lib/categoria-comida";
+import { familiasComida, leerUrlComida, pedidoGrupos, urlComida } from "@/lib/categoria-comida";
 import { idioma } from "@/lib/idioma";
 import { leerCaja, MAPA_MAX, negociosMapa, type FiltroMapa } from "@/lib/mapa";
 import { ubicacion } from "@/lib/ubicacion";
@@ -12,7 +12,7 @@ import { titulo } from "@/lib/titulo";
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Mapa · To'Latino", "Map · To'Latino");
 
-type SP = { cat?: string; sub?: string; f?: string; pais?: string; tipo?: string; m?: string; ctx?: string; caja?: string };
+type SP = { cat?: string; sub?: string; f?: string; pais?: string; tipo?: string; need?: string; m?: string; ctx?: string; caja?: string };
 
 /* APP-NEG-MAPA (diseño «Mapa»): pines + lista con los filtros de donde vienes (la categoría manda ?cat, ?sub, ?f y
    ctx=1; Comida además ?pais y ?tipo) y los del propio mapa (?m = open · ver · pro; sin contexto, ?cat como chip de categoría). */
@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const ctx = !!c && sp.ctx === "1";
   // Del contexto de la categoría: mosaico y filtros, validados contra lo que la categoría ofrece. Comida se lee con la misma función que su lista
   // (antojos, país, tipo de comida, tipo de lugar, precio y distancia incluidos).
-  const comida = c && ctx && c.id === "NEG-FOOD" ? leerUrlComida(c.page, await filtros(c.id, lang), sp) : null;
+  const comida = c && ctx && c.id === "NEG-FOOD" ? leerUrlComida(c.page, await filtros(c.id, lang), await familiasComida(c.id), sp) : null;
   const reglas = c && ctx && !comida ? mosaicos(c.page) : null;
   const sub = comida ? comida.regla : reglas && typeof sp.sub === "string" && reglas.has(sp.sub) ? reglas.get(sp.sub)! : null;
   const validos = c && ctx && !comida ? new Set((await filtros(c.id, lang)).map((x) => x.key)) : new Set<string>();
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const m: FiltroMapa = (["open", "ver", "pro"] as const).find((x) => x === sp.m) ?? "all";
   // 9m · ?caja= (pines por el recuadro visible, L63): solo cuando la pantalla vio el tope; el servidor lo valida.
   const caja = leerCaja(sp.caja);
-  const [res, n] = await Promise.all([negociosMapa(loc, { cat: c?.id ?? null, sub, filtros: fs, f: m, caja, grupos: comida && c ? pedidoGrupos(c.page, { filtros: comida.f, pais: comida.pais, tipo: comida.tipo }) : undefined }, lang), ctx ? Promise.resolve(null) : conteos(loc)]);
+  const [res, n] = await Promise.all([negociosMapa(loc, { cat: c?.id ?? null, sub, filtros: fs, f: m, caja, grupos: comida && c ? pedidoGrupos(c.page, { filtros: comida.f, pais: comida.pais, tipo: comida.tipo, famSubs: comida.famSubs }) : undefined }, lang), ctx ? Promise.resolve(null) : conteos(loc)]);
   const cat = c ? cats.find((x) => x.id === c.id) ?? null : null;
   return (
     <Mapa v={{

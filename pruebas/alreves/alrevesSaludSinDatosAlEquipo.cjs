@@ -14,6 +14,7 @@ const casos = [
   [CP, '(soloLectura() && r.salud ? null : e.note) ??', 'e.note ??', 'sin sus frases'],
   [AY, '(r.cat === "NEG-SALUD" && soloLectura())', 'false', 'no se abre en la vista del equipo'],
   [AY, '{ ...x, reason: "otro" as const }', 'x', 'no dice el motivo'],
+  ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then null else o.details->'svc'->>'es' end as svc", "o.details->'svc'->>'es' as svc", 'Transacciones no dice el servicio'],
   ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then", "case when ${OPERACION_DELICADA(\"o\")} then", 'Transacciones no dice el servicio'],
   ['apps/web/lib/admin-tx.ts', "o.details->>'rubro' as rub,", "o.details->>'rubro' as rub, o.details->'seguro'->>'kind' as seg,", 'nada del seguro'],
   ['apps/web/lib/admin-colas.ts', "case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc", "coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') as svc", 'la ficha del caso'],

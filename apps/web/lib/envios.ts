@@ -1,6 +1,7 @@
 import "server-only";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { contexto } from "./citas";
+import { sinCobro } from "./encendido-pendiente";
 import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
@@ -109,7 +110,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
-    const x = await contexto(c, o.biz, ["NEG-TRANS"]);
+    const x = sinCobro("viajes", await contexto(c, o.biz, ["NEG-TRANS"]));
     if (!x) { await c.query("rollback"); return { ok: false, msg: textoParte("negocio", "cliente") }; } // Decisión DE
     let fee = 0;
     if (x.cuenta) {

@@ -54,6 +54,8 @@ export async function pausarVenta(q: Quien, eventoId: string, pausar: boolean, a
       if (!e) throw no("Ese evento no existe.", "That event does not exist.");
       if (!["live", "paused"].includes(e.st)) throw no("Solo se pausa un evento publicado.", "Only a live event can be paused.");
       if (pausar === (e.st === "paused")) { await alGuardar?.(c); return; }
+      const der = pausar ? null : await (await import("./derechos-retencion")).avisoPanel(c, "event", eventoId);
+      if (der) throw no(der.es, der.en);
       if (!pausar && e.frozen) throw no(`To'Latino congeló la venta: ${e.frozen}. Escríbenos desde tu panel › Más › Ayuda y Soporte.`, `To'Latino froze sales: ${e.frozen}. Write to us from your dashboard › More › Help and Support.`);
       // Reanudar solo vuelve a vender un evento que ya estaba publicado y aprobado (pausado); nunca publica algo sin revisión.
       if (pausar) await c.query(`update events set status = 'paused' where id = $1::bigint and status = 'live'`, [eventoId]);
@@ -506,7 +508,7 @@ export async function cambiosPanel(negocio: string, eventoId: string): Promise<C
               (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1,
               d.status as st, d.starts_at <= now() as empezo,
               (select count(distinct t.holder_user_id)::int from tickets t where t.event_date_id = d.id and t.status in ('valid', 'used')) + (select count(*)::int from rsvps r where r.event_date_id = d.id and r.status = 'going') as personas,
-              coalesce((select sum(p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))
+              coalesce((select sum(cobro_queda(p.id))
                           from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
                          where o.kind = 'tickets' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id), 0)::int as monto,
               (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id

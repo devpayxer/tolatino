@@ -170,7 +170,7 @@ const t0 = Date.now();
     let dentro = 0, maxDentro = 0;
     const RDf = { sinRepartidorDetalle: async (t) => { dentro++; maxDentro = Math.max(maxDentro, dentro);
       try { await pool.query(`select pg_sleep($1::float)`, [Number(t) >= 9290 ? 1.5 : 0.4]); return { soltados: 1, quedan: 0, deja: true }; } finally { dentro--; } } };
-    const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': { db: () => pool, tx: X.B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 },
+    const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')({ db: () => pool, tx: X.B.tx }), './db': { db: () => pool, tx: X.B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 },
       './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': RDf });
     const tA = Date.now();
     const R = await Promise.all(Array.from({ length: 12 }, (_, i) => OF.soltarTramoConCandado(String(9201 + i)).catch((e) => ({ e: String(e?.message ?? e) }))));

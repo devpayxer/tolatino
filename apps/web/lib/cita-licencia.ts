@@ -14,7 +14,7 @@ import { fechaEn } from "./zona";
 const SIN_EMPEZAR = `o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.details->>'rubro' = 'hogar'`;
 const ITEM = `entero_o_nulo(o.details->>'svcId')`;
 // Corre cada minuto: se parte de los pocos negocios del hogar con una licencia vencida, y de ahí a sus citas (operations_cita_idx). Lo ya marcado tiene su índice (0847).
-const DE = `(select distinct l.business_id from licenses l join businesses b on b.id = l.business_id and b.category_id = 'NEG-HOGAR' where l.member_id is null and (l.status = 'expired' or (l.status = 'valid' and l.expires_on <= (now() at time zone 'UTC')::date) or (l.verified_at is not null and l.status in ('revoked', 'not_found', 'withdrawn', 'review')))) n join operations o on o.business_id = n.business_id`;
+const DE = `(select distinct l.business_id from licenses l join businesses b on b.id = l.business_id and b.category_id = 'NEG-HOGAR' where l.member_id is null and (l.status = 'expired' or (l.status = 'valid' and coalesce(l.expires_on, l.sin_fecha_hasta) <= (now() at time zone 'UTC')::date and not licencia_vale(l.id)) or (l.verified_at is not null and l.status in ('revoked', 'not_found', 'withdrawn', 'review')))) n join operations o on o.business_id = n.business_id`;
 const MARCADA = `(o.details ? 'lic_vencida' or o.details ? 'lic_renovada')`;
 const dia = (ymd: string): Bi => { const d = `${ymd}T12:00:00Z`, F = { day: "numeric", month: "long" } as const; return { es: fechaEn(d, true, "UTC", F), en: fechaEn(d, false, "UTC", F) }; };
 type Aviso = { op: string; num: string; uid: string; negocio: string; svc: Bi; dia: string; tpl: "cita_lic_vencida" | "cita_lic_renovada"; marca: string };
