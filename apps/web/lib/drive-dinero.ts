@@ -242,6 +242,10 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
   if (!r.conserva) d1 = await devolver();
   const e = await ejecutarRecobrosDrive(r.op);
   if (r.conserva) d1 = await devolver();
+  // S-98 · El banco tiene una disputa: no salió nada. Nadie la repite solo, así que la ve el equipo de dinero, una vez.
+  if (!d1.ok && "disputa" in d1 && d1.disputa) await (await import("./dinero-alertas")).alertar("refund_stuck", `disputa:drive-dev-${x.entrega}`, { monto: r.refund, negocio: null, ciudad: null, detalle: {
+    es: `DoorDash cerró una entrega y al cliente le tocaban ${(r.refund / 100).toFixed(2)} USD, pero el banco tiene una disputa de ese cobro: no se le devolvió nada. Cuando el banco la cierre, mira si todavía falta algo.`,
+    en: `DoorDash closed a delivery and the customer was due ${(r.refund / 100).toFixed(2)} USD, but the bank has a dispute on that charge: nothing was refunded. Once the bank closes it, check whether anything is still owed.` } }).catch(() => undefined);
   if (!d1.ok) return { ok: false, msg: d1.msg };
   return { ok: true, plan: r.plan, pendientes: e.pendientes };
 }

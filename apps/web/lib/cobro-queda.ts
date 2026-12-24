@@ -5,15 +5,20 @@ import type { PoolClient } from "pg";
    - Suelta: quedaDe(c, pago), con el cobro ya bloqueado si vas a mover dinero.
    `duda` no nula: todavía no se sabe con certeza cuánto queda. No se fija ningún importe ni se manda nada: «camino» se resuelve sola en minutos (contesta EN_DUDA y vuelve a mirar en
    otra vuelta); «mano» la mira el equipo de dinero. `queda` es entonces lo mínimo seguro.
+   S-98 (0617) · `disputa`: el banco tiene una abierta; no sale nada hasta que la cierre. `banco`: lo que el banco ya le devolvió a quien pagó; `queda` y `equipo` ya lo descuentan.
    `equipo`: hasta cuánto puede devolver una persona del equipo (con «mano», ella ya miró Stripe). `camino`: hay alguna sin terminar.
    Guardián unaSolaCuentaDeLoDevuelto; al revés alrevesUnaSolaCuentaDeLoDevuelto; prueba devolver-lo-justo. */
 export type Duda = "camino" | "mano" | null;
-export async function quedaDe(c: Pick<PoolClient, "query">, pago: string): Promise<{ devuelto: number; queda: number; duda: Duda; equipo: number; camino: boolean }> {
-  return (await c.query<{ devuelto: number; queda: number; duda: Duda; equipo: number; camino: boolean }>(`select cobro_devuelto($1::bigint) as devuelto, cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) as duda,
-    cobro_tope_equipo($1::bigint) as equipo, exists (select 1 from refunds r where r.payment_id = $1::bigint and r.status = 'pending' and r.manual_at is null) as camino`, [pago])).rows[0]!;
+export async function quedaDe(c: Pick<PoolClient, "query">, pago: string): Promise<{ devuelto: number; queda: number; duda: Duda; equipo: number; camino: boolean; disputa: boolean; banco: number }> {
+  return (await c.query<{ devuelto: number; queda: number; duda: Duda; equipo: number; camino: boolean; disputa: boolean; banco: number }>(`select cobro_devuelto($1::bigint) as devuelto, cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) as duda,
+    cobro_tope_equipo($1::bigint) as equipo, cobro_en_disputa($1::bigint) as disputa, cobro_al_banco($1::bigint) as banco, exists (select 1 from refunds r where r.payment_id = $1::bigint and r.status = 'pending' and r.manual_at is null) as camino`, [pago])).rows[0]!;
 }
 export const EN_DUDA = { es: "Hay una devolución de este cobro en camino y Stripe todavía no la confirma. Prueba en unos minutos: así vuelve exactamente lo que falta.",
   en: "A refund for this charge is on its way and Stripe has not confirmed it yet. Try again in a few minutes, so exactly what is left goes back." };
 export const EN_DUDA_MANO = { es: "Una devolución de este cobro se resolvió a mano y hay que confirmar cuánto volvió. El equipo de To'Latino lo revisa.",
   en: "A refund for this charge was settled by hand and the amount returned must be confirmed. The To'Latino team is reviewing it." };
 export const msgDuda = (d: Duda) => (d === "mano" ? EN_DUDA_MANO : EN_DUDA);
+/* S-98 · Con una disputa: lo dice igual toda vía (Soporte, Colas, Ayuda, Transacciones, el panel). */
+export const EN_DISPUTA = { es: "El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre.",
+  en: "The bank has a dispute on this charge: nothing is refunded until it closes." };
+export const DEL_BANCO = { es: "El banco ya le devolvió este cobro a quien pagó: no queda nada por devolver.", en: "The bank already returned this charge to the payer: there is nothing left to refund." };

@@ -601,9 +601,8 @@ export async function dineroDelCancelado(opId: string, motivo: Bi): Promise<DevC
   for (const r of pend) await ejecutarDevolucionPago(r.id, { nadieMira: true });
   await soltarMercado(opId, motivo);
   await devolverCancelado(opId);
-  const L = (await qAcceso<{ id: string; st: string; held: number; falta: number; disputa: boolean; cierre: number }>({ sistema: "mercado-cancelado" },
-    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta,
-            exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA}) as disputa,
+  const L = (await qAcceso<{ id: string; st: string; held: number; falta: number; disputa: boolean; banco: number; cierre: number }>({ sistema: "mercado-cancelado" },
+    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco,
             (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done' and r.idem_key like 'drive-dev-%') as cierre
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [opId])).rows;
   const S = new Map<DevCancelar["e"], number>(), suma = (e: DevCancelar["e"], n: number) => S.set(e, (S.get(e) ?? 0) + n);
@@ -614,9 +613,11 @@ export async function dineroDelCancelado(opId: string, motivo: Bi): Promise<DevC
     const r = await devDeLaLlave(p.id, llaveCancelado(opId, p.id));
     if (r) suma(r.e, r.monto);
     else if (p.falta <= 0) suma("hecha", p.cierre); // ya había vuelto todo: el cierre de DoorDash (con su monto) o una devolución de antes (sin cifra)
-    else suma(p.disputa ? "cobrada" : "en_camino", p.falta); // otra devolución de ese cobro sigue en camino: el resto lo manda el barrido (repararMercado)
+    else if (p.disputa) suma("disputada", p.falta); // S-98 · espera al banco; ganada, el barrido lo devuelve
+    else if (p.banco > 0) suma("banco", p.banco);
+    else suma("en_camino", p.falta); // otra devolución de ese cobro sigue en camino: el resto lo manda el barrido (repararMercado)
   }
-  return (["fallida", "cobrada", "en_camino", "hecha", "retenida", "liberada"] as const).flatMap((e) => (S.has(e) ? [{ e, monto: S.get(e)! }] : []));
+  return (["fallida", "disputada", "banco", "cobrada", "en_camino", "hecha", "retenida", "liberada"] as const).flatMap((e) => (S.has(e) ? [{ e, monto: S.get(e)! }] : []));
 }
 
 /* A-1, pieza 4 · El dinero de uno que se cerró porque nadie abrió, ya con el commit: manda lo anotado, cobra de lo retenido SOLO el viaje y suelta el resto, y

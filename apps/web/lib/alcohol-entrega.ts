@@ -325,16 +325,21 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
     else await cb.cobrarOperacion(opId);
     const t = (await qAcceso<{ held: number; neto: number }>({ sistema: "alcohol-vuelta" }, 
       `select count(*) filter (where p.status = 'held')::int as held,
-              (coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0)
+              (coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.status in ('captured', 'partially_refunded')), 0) - coalesce(sum(cobro_al_banco(p.id)) filter (where p.status in ('captured', 'partially_refunded')), 0)
                + coalesce((select sum(r.amount_cents) from refunds r join payments q on q.id = r.payment_id where q.operation_id = $1::bigint and r.idem_key like 'alc-vuelta-' || $1 || '-p%'), 0))::int as neto
          from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [opId])).rows[0]!;
     if (t.held > 0) throw new Error("la vuelta del alcohol: el cobro sigue retenido");
-    const m = Math.min(n, t.neto);
+    const m = Math.max(0, Math.min(n, t.neto)); // S-98 · sin lo que ya devolvió el banco
     if (m > 0) {
       const d = await cb.devolverOperacion({ opId, centavos: m, kinds: ["full", "extra"], por: "policy", actorId: null, motivo: "Alcohol devuelto a la tienda: no se pudo revisar la identificación", idem: `alc-vuelta-${opId}` })
         .catch((e: unknown) => ({ ok: false as const, msg: { es: String((e as Error)?.message ?? e), en: String((e as Error)?.message ?? e) } }));
       // Carrera (el segundo toque y el barrido a la vez): antes de dar error se releen las llaves; si el otro ya la hizo entera, quien perdió no falla.
-      if (!d.ok && !(await yaDevuelto(opId, m))) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
+      // S-98 · En disputa con el banco: queda como deuda, con estas mismas llaves; vuelve sola cuando la cierre, si todavía falta (lib/devolucion-sola.ts).
+      if (!d.ok && "disputa" in d && d.disputa) {
+        const { seDebe, dicho } = await import("./devolucion-sola"), idem = `alc-vuelta-${opId}`;
+        await txAcceso({ sistema: "alcohol-vuelta" }, (c) => seDebe(c, { opId, idem, motivo: { es: "Alcohol devuelto a la tienda", en: "Alcohol returned to the store" }, por: "policy", actorId: null, seQueda: t.neto - m, kinds: ["full", "extra"] }));
+        await dicho(idem);
+      } else if (!d.ok && !(await yaDevuelto(opId, m))) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
     }
     await db().query(`insert into operation_events (operation_id, kind, actor, note) select $1::bigint, 'alc_dinero', 'system', $2::jsonb
                        where not exists (select 1 from operation_events e where e.operation_id = $1::bigint and e.kind = 'alc_dinero')`,

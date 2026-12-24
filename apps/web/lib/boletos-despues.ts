@@ -7,6 +7,7 @@ import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
+import { DEL_BANCO, EN_DISPUTA, quedaDe } from "./cobro-queda";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
 
@@ -306,6 +307,11 @@ export async function previoCancelar(userId: string, numero: string, es: boolean
 async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string; k: Calc; por: "buyer" | "business" | "event_cancelled" | "event_moved"; actor: string | null; idem: string; motivo: string; logKind: "cancelado" | "devuelto"; byKind: "user" | "business" | "staff" | "system";
   estados?: "valid" | "vivos" }): Promise<string> {
   const ids = x.k.boletos.map((b) => b.id);
+  // S-98 · Con el cobro tomado: con una disputa abierta no sale nada, y lo que ya devolvió el banco no vuelve a salir. (Cancelar el evento entero lo mira antes: anula los boletos.)
+  await c.query(`select 1 from payments where id = $1::bigint for update`, [x.pid]);
+  const q = await quedaDe(c as PoolClient, x.pid);
+  if (q.disputa) throw no(EN_DISPUTA.es, EN_DISPUTA.en);
+  if (q.banco > 0 && x.k.total > q.queda) throw no(DEL_BANCO.es, DEL_BANCO.en);
   const rf = (await c.query<{ id: string }>(
     `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, fee_absorbed_by) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, 'platform') returning id::text`,
     [x.pid, x.k.total, x.motivo.slice(0, 300), x.por, x.actor, x.idem])).rows[0]!.id;
