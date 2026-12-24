@@ -657,7 +657,8 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
     // «Sí, la otra talla»: la línea pasa a la talla ofrecida (mismo precio) si todavía queda y la tienda no lo marcó «Agotado»; lo demás sigue guardado.
     // Si ya no hay, la oferta se cierra: con más artículos decide si sigue sin ese; si era lo único, el apartado termina ahí y todo vuelve (como «No lo tengo»).
     const idem = llaveSalida(numero);
-    const r = await tx(async (c): Promise<Res<{ cerrado?: Bi }>> => {
+    let agotada = ""; // dos líneas de la misma talla y ya no alcanza para las dos: se deshace todo
+    const r = await tx(async (c): Promise<Res<{ cerrado?: Bi; sinTalla?: Bi }>> => {
       await tomarCobros(c, x.op);
       const o = (await c.query(`select 1 from operations where id = $1::bigint and status = 'change_proposed' for update`, [x.op])).rowCount;
       if (!o) return no("Eso ya se decidió.", "That was already decided.");
@@ -671,7 +672,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
         if (hay) { D.push({ p, qty: l.qty }); continue; }
         const por: Bi = ago === "fuera" ? { es: `«${l.n.es}» ya no está en la tienda.`, en: `“${l.n.en || l.n.es}” is no longer in the store.` } : ago ? { es: `«${l.n.es}» ya está agotado en la tienda.`, en: `“${l.n.en || l.n.es}” is now sold out at the store.` } : { es: `La talla ${p.label} ya se acabó.`, en: `Size ${p.label} just sold out.` };
         await cerrarPropuestas(c, x.op, "expired");
-        if ((await c.query(`select 1 from operation_lines where operation_id = $1::bigint and status = 'ok' limit 1`, [x.op])).rowCount) return no(`${por.es} Quítalo y sigue con lo demás, o cancela.`, `${por.en} Remove it and keep the rest, or cancel.`);
+        if ((await c.query(`select 1 from operation_lines where operation_id = $1::bigint and status = 'ok' limit 1`, [x.op])).rowCount) return { ok: true, sinTalla: por }; // la oferta queda cerrada; la respuesta («Quítalo…») se dice fuera
         await c.query(`update operations set status = 'declined', status_detail = 'sin_existencia', updated_at = now() where id = $1::bigint`, [x.op]);
         await ev(c, x.op, "declined", "system", null, { es: `Aceptó la otra talla, pero ya no había: ${por.es}`, en: `Accepted the other size, but it was gone: ${por.en}` });
         await deber(c, { opId: x.op, idem, motivo: { es: "La otra talla ya no estaba", en: "The other size was gone" }, por: "policy", actorId: null });
@@ -679,7 +680,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       }
       for (const { p, qty: q } of D) {
         const v = await c.query(`update item_variants set stock_left = stock_left - $2, updated_at = now() where id = $1::bigint and stock_left >= $2 and removed_at is null`, [p.v, q]);
-        if (!v.rowCount) return no(`La talla ${p.label} ya se acabó. Quítalo o cancela.`, `Size ${p.label} just sold out. Remove it or cancel.`);
+        if (!v.rowCount) { agotada = p.label; throw new Error("apartados: la otra talla ya no alcanza"); }
         await c.query(`update operation_lines set status = 'ok', variant_id = $2::bigint, variant_label = $3 where id = $1::bigint`, [p.line, p.v, p.label]);
         await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1::bigint`, [p.id]);
       }
@@ -688,7 +689,8 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await c.query(`update operations set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), answered_at = coalesce(answered_at, now()), stage = 'accepted', updated_at = now() where id = $1::bigint`, [x.op]);
       await ev(c, x.op, "accepted", "user", userId, { es: `Aceptó la otra talla (${P.map((p) => p.label).join(", ")})`, en: `Accepted the other size (${P.map((p) => p.label).join(", ")})` });
       return { ok: true };
-    }).catch(sinParte("cliente")); // Decisión DE
+    }).catch((e) => agotada ? no(`La talla ${agotada} ya se acabó. Quítalo o cancela.`, `Size ${agotada} just sold out. Remove it or cancel.`) : sinParte("cliente")(e)); // Decisión DE
+    if (r.ok && r.sinTalla) return no(`${r.sinTalla.es} Quítalo y sigue con lo demás, o cancela.`, `${r.sinTalla.en} Remove it and keep the rest, or cancel.`);
     if (r.ok && r.cerrado) {
       const L = await saldar(idem), din = L.length ? conEspacio(dineroCliente(L)) : { es: " No se cobró nada.", en: " Nothing was charged." };
       await avisarSuDinero(idem, L);
