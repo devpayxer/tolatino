@@ -1,7 +1,7 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { hoyEn } from "./fecha-local";
-import { ACUERDO_SQL, ANTES_SQL, FOTOS_AHORA_SQL, type AyudaAntes, type AyudaCita } from "./ayuda-cita";
+import { ACUERDO_SQL, ANTES_SQL, DE_PLAN_SQL, FOTOS_AHORA_SQL, type AyudaAntes, type AyudaCita } from "./ayuda-cita";
 import { ETAPA_SQL, type Etapa } from "./ayuda-etapa";
 const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "Ofensivo o amenaza", pii: "Pide datos o dinero", otro: "Otra cosa", compa: "Una respuesta de El Compa" };
 export const MOTIVO_DM: Record<string, string> = { acoso: "Acoso o amenazas", spam: "Spam o ventas", priv: "Pide o comparte datos privados", otro: "Otra cosa" };
@@ -22,6 +22,7 @@ import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
 import { ALC_CASO } from "./admin-alcohol-comun";
 import { MOTIVOS_NEG } from "./reportar-negocio-comun";
 import { PLAZO_SQL, SIN_FECHA_SQL, VISTO_LIC_SQL, RECOMPROBAR_TOPE_SQL } from "./licencias-comun";
+import { nombreOTel } from "./nombre-equipo";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
@@ -53,8 +54,8 @@ export type CasoLista = {
    aparte sobre TODOS los casos abiertos de la persona. */
 export const CASOS_POR_PAGINA = 50;
 /* Seguridad · S-47 · El caso de lo retenido por protección de menores existe solo para un Admin: ni en la lista, ni en las cuentas, ni al abrirlo. */
-const SOLO_ADMIN = "retencion_legal", LEGAL = (n: number) => `(q.subject_kind <> '${SOLO_ADMIN}' or $${n}::boolean)`, esAdmin = (s: Staff) => s.role === "admin";
-export const casoSoloAdmin = (s: Staff, kind: string) => kind === SOLO_ADMIN && !esAdmin(s);
+const SOLO_ADMIN = "retencion_legal", LEGAL = (n: number) => `(q.subject_kind <> '${SOLO_ADMIN}' or $${n}::boolean) and (q.subject_kind <> 'baneo_revision' or $${n}::boolean)`, esAdmin = (s: Staff) => s.role === "admin";
+export const casoSoloAdmin = (s: Staff, kind: string) => [SOLO_ADMIN, "baneo_revision"].includes(kind) && !esAdmin(s); // KR · tampoco la revisión de un número baneado
 export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boolean; sinAsignar?: boolean; vencidos?: boolean; pag?: number }) {
   const vis = colasVisibles(s);
   const colas = f.cola && vis.includes(f.cola) ? [f.cola] : vis;
@@ -76,14 +77,14 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   type FilaLista = {
     id: string; queue: Cola; opened_at: string; priority: string; assigned_to: string | null; assignee: string | null;
     bname: string | null; cover: string | null; rname: string | null; rcat: string | null; mnote: string | null; mreason: string | null; nrep: number; ltitle: string | null;
-    subject_kind: string; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
+    subject_kind: string; revnum: string | null; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
     tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: string | null; nrs: boolean; dmn: string | null; trp: string | null;
   };
   const r = await qAcceso<FilaLista>({ equipo: s.id },
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
-            coalesce(nullif(trim(coalesce(su.first_name, '') || ' ' || coalesce(su.last_name, '')), ''), su.phone) as sname,
+            ${nombreOTel("su")} as sname,
             b.name as bname,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover,
             rc.business_name as rname, c.name->>'es' as rcat,
@@ -99,7 +100,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             coalesce((select bool_or(cr.by_business) from content_reports cr where q.queue = 'chat' and cr.target_kind = 'chat' and cr.target_id = q.subject_id and cr.status = 'open'), false) as chbiz,
             (select o.number from disputes d join operations o on o.id = d.operation_id where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpnum,
             (select o.kind from help_requests h join operations o on o.id = h.operation_id where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopk,
-            (select h.reason from help_requests h where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
+            (select h.reason from help_requests h where not ${AYUDA_SALUD} and q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
             (select d.amount_cents from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpamt,
             (select d.reason from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpreason,
             (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpdue,
@@ -115,11 +116,12 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select f.rule_key || '|' || f.detail from mod_flags f where f.queue_item_id = q.id order by f.id desc limit 1) as cflag,
             (select coalesce(nullif(trim(coalesce(x.first_name, '') || ' ' || coalesce(x.last_name, '')), ''), 'Vecino') from users x where q.subject_kind = 'user' and x.id = uuid_o_nulo(q.subject_id)) as uname,
             (select coalesce(nullif(trim(coalesce(x.first_name, '') || ' ' || coalesce(x.last_name, '')), ''), 'Vecino') from support_cases sc join users x on x.id = sc.user_id where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tuname,
+            case when q.subject_kind = 'baneo_revision' then 'RN-' || q.subject_id end as revnum,
             (select a.number || '|' || a.target_kind from appeals a where q.subject_kind = 'appeal' and a.id = entero_o_nulo(q.subject_id)) as apel,
             (select m.owner_kind from media m where q.queue = 'medios' and m.id = uuid_o_nulo(q.subject_id)) as mkind,
             (select v.seconds from business_videos v where q.subject_kind = 'business_video' and v.id = entero_o_nulo(q.subject_id)) as vseg,
             (select case when e.pending_status = 'review' then 'cambio' else 'nuevo' end || '|' || (e.title->>'es') from events e where q.queue = 'evt' and e.id = entero_o_nulo(q.subject_id)) as evt,
-            (select sc.number || '|' || sc.topic || '|' || coalesce((select left(m.body, 80) from support_messages m where m.case_id = sc.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '')
+            (select sc.number || '|' || sc.topic
                from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
             ${SLA_UNIDO} as sla_h,
             (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc,
@@ -151,7 +153,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   const casos = r.rows.map((x): CasoLista => {
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
-    const tk = (x.tk ?? "||").split("|");
+    const tk = (x.tk ?? "|").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia", ubicacion: "Ubicación que no cuadra" };
     const fs = (x.fsig ?? "|").split("|");
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
@@ -162,7 +164,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "dmca" ? { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Respuesta al aviso" : "Aviso de derechos de autor"} · ${x.dmn.split("|")[0]}` : "Varios avisos de derechos de autor", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Correo sin confirmar" : x.subject_kind === "dmca_counter" ? "Contranotificación" : x.dmn ? "Por revisar" : "Reincidencia: decide un Admin" }
       : x.queue === "repNeg" ? { title: `${x.subject_kind === "property" ? `Propiedad reportada · «${x.nrp ?? "Propiedad"}»` : "Negocio reportado"} · ${b}`, sub: x.nrs ? "Es de un negocio tuyo: lo decide otra persona del equipo" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.es ?? "Otra cosa"}${x.nrn > 1 ? ` · ${x.nrn} reportes` : ""}` }
       : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
-      : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: tk.slice(2).join("|") || "Caso de Soporte" }
+      : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: "Caso de Soporte" }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Las tres comprobaciones, antes de darlo" }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
@@ -189,6 +191,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       // 5d · Comunidad: publicación o comentario reportado o marcado por una regla; una persona (repUsr); una apelación; una foto.
       : x.queue === "rep" && (x.subject_kind === "com_post" || x.subject_kind === "com_comment") ? { title: `${x.subject_kind === "com_post" ? "Publicación" : "Comentario"} de la Comunidad · «${(x.ctext ?? "").slice(0, 60)}»`, sub: subCom(x.cn, x.creason, x.cflag) }
       : x.queue === "repUsr" ? { title: `Vecino reportado · ${x.uname ?? "Vecino"}`, sub: subCom(x.cn, x.creason, x.cflag) }
+      : x.subject_kind === "baneo_revision" ? { title: `Revisión de número ${x.revnum}`, sub: "Pide usar el número de una cuenta borrada y baneada · lo decide un Admin" }
       : x.queue === "apel" ? { title: `Apelación ${(x.apel ?? "").split("|")[0]} · ${APELABLE[(x.apel ?? "|sanction").split("|")[1] as Apelable]?.es ?? "contenido"}`, sub: "Segunda revisión · la decide otra persona" }
       // 6a · Eventos a revisar: un evento nuevo o un cambio que importa (la versión anterior sigue en vivo).
       : x.queue === "evtcx" ? { title: `Organizador que cancela · ${b}`, sub: "Canceló eventos con boletos vendidos · a cada comprador se le devolvió todo" }
@@ -207,7 +210,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : { title: x.rname ?? "", sub: `Recomendado por un vecino${x.rcat ? ` · ${x.rcat}` : ""}` };
     return {
       id: x.id, queue: x.queue, ...t, priority: x.priority,
-      who: x.subject_kind === "retencion_legal" ? { name: "Equipo", initials: "E" } : x.subject_kind === "dm_thread" || x.subject_kind === "com_post" || x.subject_kind === "com_comment" || x.subject_kind === "appeal" || (x.queue === "medios" && (x.mkind === "com_post" || x.mkind === "dm")) ? { name: "Comunidad", initials: "C" }
+      who: x.subject_kind === "retencion_legal" || x.subject_kind === "baneo_revision" ? { name: "Equipo", initials: "E" } : x.subject_kind === "dm_thread" || x.subject_kind === "com_post" || x.subject_kind === "com_comment" || x.subject_kind === "appeal" || (x.queue === "medios" && (x.mkind === "com_post" || x.mkind === "dm")) ? { name: "Comunidad", initials: "C" }
         : x.queue === "medios" && x.mkind === "chat" && !b ? { name: "Mensajes", initials: "M" }
         : x.subject_kind === "user" ? { name: x.uname ?? "Vecino", initials: (x.uname ?? "V").slice(0, 1) }
         // QA6 · Un caso de Soporte sin negocio mostraba una pastilla vacía: sale quien lo abrió (la persona).
@@ -264,6 +267,12 @@ export async function casosAbiertos(s: Staff) {
     [vis, s.cities, esAdmin(s), s.id]);
   return { n: r.rows[0]?.n ?? 0, late: (r.rows[0]?.late ?? 0) > 0 };
 }
+
+/* S-73 · Una ayuda resuelta, o de un consultorio (Salud) aunque siga abierta, que esta persona ($2) no ha abierto con motivo: ni qué pasó, ni lo escrito, ni las fotos. */
+const AYUDA_SALUD = `exists (select 1 from businesses bs where bs.id = h.business_id and bs.category_id = 'NEG-SALUD')`;
+const AYUDA_TAPADA = `((h.status = 'resolved' or ${AYUDA_SALUD}) and not exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()))`;
+/* De Salud y sin motivo vigente: ni qué pasó, ni cuánto pide, ni en qué quedó. */
+const SAL_TAPADA = `(${AYUDA_SALUD} and ${AYUDA_TAPADA})`;
 
 /* Un caso con lo que necesita su decisión. null = no existe o no es para esta persona. */
 export async function caso(s: Staff, id: string) {
@@ -325,30 +334,46 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "cambio" && q.subject_kind === "sensitive_change") {
     // 9n-8 · El cambio de un NEGOCIO: fusionar (cuál queda y cuál se cierra), categoría (de → a) o dueño (el de hoy → el nuevo).
     const nb = (await db().query<{ id: string; type: string; reason: string; requested_by: string; quien: string | null; target_id: string; nombre: string; ciudad: string | null;
-      dup_id: string | null; dup: string | null; de: string | null; a: string | null; dueno: string | null; nuevo: string | null; nuevo_tel: string | null; nuevo_id: string | null; dueno_id: string | null }>(
-      `select sc.id, sc.type, sc.reason, sc.requested_by, nullif(trim(coalesce(r.first_name, '') || ' ' || coalesce(r.last_name, '')), '') as quien, sc.target_id, b.name as nombre, ci.name as ciudad,
+      dup_id: string | null; dup: string | null; de: string | null; a: string | null; dueno: string | null; nuevo: string | null; nuevo_tel: string | null; nuevo_id: string | null; dueno_id: string | null; mia: boolean }>(
+      `select sc.id, sc.type, sc.reason, sc.requested_by, cuenta_que_queda(sc.requested_by) = cuenta_que_queda($2::uuid) as mia, nullif(trim(coalesce(r.first_name, '') || ' ' || coalesce(r.last_name, '')), '') as quien, sc.target_id, b.name as nombre, ci.name as ciudad,
               d.id as dup_id, d.name as dup, (select c1.name->>'es' from categories c1 where c1.id = sc.payload->>'from') as de, (select c2.name->>'es' from categories c2 where c2.id = sc.payload->>'to') as a,
               nullif(trim(coalesce(o.first_name, '') || ' ' || coalesce(o.last_name, '')), '') as dueno,
               coalesce(nullif(trim(coalesce(t.first_name, '') || ' ' || coalesce(t.last_name, '')), ''), 'Sin nombre') as nuevo, t.phone as nuevo_tel, t.id::text as nuevo_id,
               b.owner_user_id::text as dueno_id
          from sensitive_changes sc join users r on r.id = sc.requested_by join businesses b on b.id = sc.target_id left join cities ci on ci.id = b.city_id
          left join businesses d on d.id = sc.payload->>'dup' left join users o on o.id = b.owner_user_id left join users t on t.id = uuid_o_nulo(sc.payload->>'to')
-        where sc.id = $1 and sc.target_kind = 'business'`, [q.subject_id])).rows[0];
+        where sc.id = $1 and sc.target_kind = 'business'`, [q.subject_id, s.id])).rows[0];
     // 30 nov (0258 · revisión de Fable, I1) · «suya»: transferir un negocio suyo o hacia ella (su persona: su cuenta, sus fusionadas o la cuenta en que terminó). Sin
     // botones y con el candado; decidirCambio lo vuelve a exigir. Guardián equipoNoActuaSobreSuPersona.
-    if (nb) return { ...base, negocio, cambioNeg: { ...nb, traspaso: nb.type === "transferOwner" ? await traspasoDelCambio(s.id, nb.id) : null, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id,
+    if (nb) return { ...base, negocio, cambioNeg: { ...nb, traspaso: nb.type === "transferOwner" ? await traspasoDelCambio(s.id, nb.id) : null, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id, retira: q.status === "open" && nb.mia && s.puede("neg", "editar"),
       suya: await esSuPersona(db(), s.id, ...(nb.type === "transferOwner" ? [nb.nuevo_id, nb.dueno_id] : [])) } };
     const sc = (await db().query<{ id: string; type: string; status: string; reason: string; created_at: string; requested_by: string; quien: string | null; target_id: string;
-      nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null; hacia_id: string | null }>(
-      `select sc.id, sc.type, sc.status, sc.reason, sc.created_at, sc.requested_by, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, sc.target_id,
-              (select coalesce(nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), ''), h.phone) from users h where h.id = uuid_o_nulo(sc.payload->>'into')) as hacia,
-              sc.payload->>'into' as hacia_id,
-              nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad, u.created_at as creado,
+      nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null; hacia_id: string | null; ciudad_id: string | null;
+      h_tel: string | null; h_ciudad: string | null; h_ciudad_id: string | null; h_creado: string | null; h_tz: string | null; tz: string | null; mia: boolean }>(
+      `select sc.id, sc.type, sc.status, sc.reason, sc.created_at, sc.requested_by, cuenta_que_queda(sc.requested_by) = cuenta_que_queda($2::uuid) as mia, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, sc.target_id,
+              nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), '') as hacia, sc.payload->>'into' as hacia_id, h.phone as h_tel, hc.name as h_ciudad, hc.timezone as h_tz, h.home_city_id as h_ciudad_id, h.created_at as h_creado,
+              nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad, ci.timezone as tz, u.home_city_id as ciudad_id, u.created_at as creado,
               (select count(*)::int from business_members m where m.user_id = u.id and m.status = 'active' and m.kind = 'owner') as negocios, u.status as estado
          from sensitive_changes sc join users a on a.id = sc.requested_by join users u on u.id = uuid_o_nulo(sc.target_id) left join cities ci on ci.id = u.home_city_id
-        where sc.id = $1`, [q.subject_id])).rows[0];
+         left join users h on h.id = uuid_o_nulo(sc.payload->>'into') left join cities hc on hc.id = h.home_city_id
+        where sc.id = $1`, [q.subject_id, s.id])).rows[0];
     // 30 nov (0258 · revisión de Fable, I1) · «suya»: borrar o fusionar su cuenta, o fusionar otra hacia la suya. Sin botones y con el candado.
-    return { ...base, negocio: null, cambio: sc ? { ...sc, phone: telefonoBonito(sc.phone), mio: sc.requested_by === s.id, suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } : null };
+    if (!sc) return { ...base, negocio: null, cambio: null };
+    // 23 dic (ADM-18) · Quien aprueba una fusión ve las DOS cuentas (la que se va y la que queda) y qué se mueve o se queda, contado con las listas de fusionar. El teléfono y
+    // la ficha, solo con usr:ver y si la cuenta es de sus ciudades; si no, tapado (enmascarar, como en Repartidores) y sin enlace.
+    const { h_tel, h_tz, tz, h_ciudad, h_ciudad_id, h_creado, ciudad_id, ...r } = sc;
+    const { enmascarar } = await import("./reclamos");
+    const ve = (c: string | null) => s.puede("usr", "ver") && (!s.cities.length || (!!c && s.cities.includes(c)));
+    const tel = (p: string | null, c: string | null) => (!p ? "" : ve(c) ? telefonoBonito(p) : enmascarar(p) ?? "");
+    const fusion = sc.type === "mergeUser" && sc.hacia_id ? {
+      cuentas: [{ id: sc.target_id, queda: false, nombre: sc.nombre, tel: tel(sc.phone, ciudad_id), ciudad: sc.ciudad, alta: sc.creado, tz, ve: ve(ciudad_id) },
+        { id: sc.hacia_id, queda: true, nombre: sc.hacia, tel: tel(h_tel, h_ciudad_id), ciudad: h_ciudad, alta: h_creado, tz: h_tz, ve: ve(h_ciudad_id) }],
+      // Ya decidida, no hay nada que contar: lo que pasó queda en Privacidad de las dos.
+      resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => { const x = await (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!);
+        // Qué dinero o reclamo tiene se dice a quien puede ver cuentas; a los demás, solo que falta algo.
+        return s.puede("usr", "ver") || !x.frena.length ? x : { ...x, frena: [{ es: "Esta cuenta tiene algo por resolver: lo ve quien tiene permiso de Usuarios.", en: "This account has something to resolve: whoever has the Users permission can see it." }] }; }) : null,
+    } : null;
+    return { ...base, negocio: null, cambio: { ...r, phone: tel(sc.phone, ciudad_id), fusion, mio: sc.requested_by === s.id, retira: q.status === "open" && sc.status === "pending" && sc.mia && s.puede("usr", "editar"), suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } };
   }
   if (q.queue === "cambio") {
     const cl = (await db().query<{ id: string; role: string; method: string; doc_kind: string | null; note: string | null; source: string; status: string; created_at: string;
@@ -436,11 +461,14 @@ export async function caso(s: Staff, id: string) {
   }
   if (q.queue === "evtpago" && q.subject_kind === "business") return { ...base, negocio, congelado: await (await import("./frenar")).casoCongelado(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "evtpago") return { ...base, negocio, evtpago: await (await import("./evt-liquidacion")).casoLiquidacion(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
+  if (q.subject_kind === "baneo_revision") return { ...base, negocio: null, revision: await (await import("./huella-baneo")).revisionDeCaso(s.id, q.subject_id) };
   if (q.queue === "apel") {
     const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(s.id, q.subject_id) : null;
     // 30 nov (0258) · Con toda su persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó): «mia», lo ocultó o sancionó ella; «suya», la
     // apelación es de ella. Las dos, sin botones y con su candado (decidirApelacion y la base lo vuelven a exigir). Guardián equipoNoActuaSobreSuPersona.
-    const [mia, suya] = ap ? await Promise.all([esSuPersona(db(), s.id, ap.por), esSuPersona(db(), s.id, ap.uid)]) : [false, false];
+    // Seguridad · S-66
+    const [sanciono, suya, hoy] = ap ? await Promise.all([esSuPersona(db(), s.id, ap.por), esSuPersona(db(), s.id, ap.uid), esSuPersona(db(), s.id, ap.por_hoy)]) : [false, false, false];
+    const mia = sanciono || hoy;
     return { ...base, negocio: null, apel: ap ? { ...ap, mia, suya } : null };
   }
   if (q.queue === "medios" && q.subject_kind === "business_video") {
@@ -491,17 +519,21 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "sop" || q.queue === "cuidado" || q.queue === "salir" || q.queue === "estafa") {
     // Ayuda con un pedido: la solicitud, lo que pidió, la respuesta del negocio (si hubo) y el pedido.
     // Citas (3e): también el monto que pide, la decisión del negocio, sus fotos y lo que se puede devolver a la tarjeta.
-    const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ number: string; reason: string; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number; quien: string; uid: string; cliente: string;
-      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean;
+    // 23 dic (S-73) · Abrir la ficha deja su rastro antes de leer. Una ayuda RESUELTA enseña el resumen (qué pasó, qué pidió, cómo se resolvió); lo que escribieron y sus
+    // fotos no salen de la base hasta que esta persona la reabre con motivo (break_glass, 10 minutos; lib/sistema/vidrio.ts).
+    await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "help_request", id: q.subject_id, city: q.city_id, por: `Colas · caso ${q.id}` });
+    const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string | null; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number | null; quien: string; uid: string; cliente: string;
+      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; banco: "disputa" | "devuelto" | null; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; dePlan: boolean;
       // 22 dic (S4) · Ampliada (cuándo y cómo estaba), la rebaja acordada, en qué momento está la cita y, en marcha, cuánto se le puede rebajar.
       plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null }>(
-      `select h.number, h.reason, h.items, h.wants, h.body, h.status, h.reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, case when o.details->>'rubro' = 'salud' then null else o.total_cents end as total,
-              coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien, u.id::text as uid, o.user_id::text as cliente,
-              o.kind as k, h.amount_cents as amount, h.decision, h.offer_cents as offer, case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
-              ${FOTOS_AHORA_SQL} as fotos, h.widened_at as ampliada, ${ANTES_SQL} as antes, ${ACUERDO_SQL} as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and coalesce(o.details->>'rubro', '') <> 'salud' then (select t.total from cita_total_final(o.id) t) end as tope,
-              coalesce((select p.amount_cents - p.refunded_cents from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1), 0) as pago,
+      `select ${AYUDA_TAPADA} as tapada, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) then h.resolution end as resolucion, h.number, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason, case when ${SAL_TAPADA} then '[]'::jsonb else h.items end as items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, case when o.details->>'rubro' = 'salud' or ${AYUDA_SALUD} then null else o.total_cents end as total,
+              ${nombreOTel("u")} as quien, u.id::text as uid, o.user_id::text as cliente,
+              o.kind as k, case when not ${SAL_TAPADA} then h.amount_cents end as amount, case when not ${SAL_TAPADA} then h.decision end as decision, case when not ${SAL_TAPADA} then h.offer_cents end as offer, case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
+              case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, case when not ${SAL_TAPADA} then ${ACUERDO_SQL} end as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and coalesce(o.details->>'rubro', '') <> 'salud' then (select t.total from cita_total_final(o.id) t) end as tope,
+              coalesce((select case when cobro_en_disputa(p.id) then 0 else p.amount_cents - p.refunded_cents - cobro_al_banco(p.id) end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1), 0) as pago,
+              (select case when cobro_en_disputa(p.id) then 'disputa' when cobro_al_banco(p.id) > 0 then 'devuelto' end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1) as banco,
               case when o.status = 'confirmed' and o.stage = 'on_the_way' then (select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int from payments p where p.operation_id = o.id and p.status = 'held') else 0 end as "retCamino",
-              exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo,
+              exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${DE_PLAN_SQL} and not (o.details ? 'repuesta') as "visitaPlan", o.kind = 'appointment' and o.details ? 'plan' as "dePlan",
               h.id::text as hid, coalesce((select b.category_id = 'NEG-SALUD' from businesses b where b.id = h.business_id), false) as salud,
               exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()) as vidrio
          from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [q.subject_id, s.id]))).rows[0];
@@ -521,17 +553,17 @@ export async function caso(s: Staff, id: string) {
     // Lectura barata y con .catch: apagado, al tope o con un error, la ficha es la de siempre.
     // 2 dic (revisión de Fable de b2b309d, T1) · Ni en lo suyo (de su persona o de un negocio suyo: suyoP y suyoN de caso_partes, ya leídos arriba, sin
     // otra lectura; lo que no conoce, tampoco): copilotoSugerir lo rechaza y la ficha no lo ofrece. Guardián equipoNoActuaSobreSuNegocio.
-    const copiloto = q.queue === "sop" && q.status === "open" && base.puedeDecidir && !base.suyoP && !base.suyoN && !base.desconocido && !!h && h.k !== "enrollment" && h.rub !== "salud" && h.rub !== "pro"
+    const copiloto = q.queue === "sop" && q.status === "open" && base.puedeDecidir && !base.suyoP && !base.suyoN && !base.desconocido && !!h && h.k !== "enrollment" && !h.salud && h.rub !== "salud" && h.rub !== "pro"
       ? await import("./compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: q.city_id, negocio: q.business_id })).catch(() => false) : false;
     // 30 nov (0258 · segunda revisión de Fable, I1) · «suya»: la ayuda es de su propia persona (su cuenta, una fusionada o la cuenta en que terminó). Sin
     // botones y con el candado; decidirSop, reponerSop, decidirEstafa y pausaEstafa lo vuelven a exigir. Guardián equipoNoActuaSobreSuPersona.
-    return { ...base, negocio, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
+    return { ...base, negocio, garantia: h && !h.tapada ? await (await import("./garantia-reclamo")).notaGarantia(h.num, null) : null, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
   }
   if (q.queue === "renta") {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.
     const r = (await db().query<{ numero: string; n: { es: string }; cents: number; nota: string | null; foto: string | null; dep: number; late: number; st: string | null; cliente: string; uid: string; dias: number; due: string; back: string | null; cliente_id: string }>(
       `select o.number as numero, r.item_name as n, r.damage_cents as cents, r.damage_note as nota, m.url as foto, r.deposit_cents as dep, r.late_cents as late, r.damage_status as st,
-              coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as cliente, u.id::text as uid, r.days as dias, r.due_on::text as due, r.back_at as back, o.user_id::text as cliente_id
+              ${nombreOTel("u")} as cliente, u.id::text as uid, r.days as dias, r.due_on::text as due, r.back_at as back, o.user_id::text as cliente_id
          from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id left join media m on m.id = r.damage_photo where r.id = $1::bigint`, [q.subject_id])).rows[0];
     // 30 nov (0258 · cuarta revisión de Fable, I2) · «suya»: la renta es de su propia persona; sin «Descontar» ni «No descontar» y con el candado (decidirRenta lo exige).
     return { ...base, negocio, renta: r ?? null, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, r?.uid, r?.cliente_id) };
@@ -559,11 +591,14 @@ export async function caso(s: Staff, id: string) {
     // La conversación reportada: solo se lee con el caso abierto (si ya se decidió, no se muestra el hilo).
     // 7f · Con las respuestas de El Compa marcadas (compa) y si El Compa está apagado en esta conversación (compa_off).
     const t = (await qAcceso<{ vecino: string; vecino_id: string; ctx: { es: string; en: string } | null; bloqueado: boolean; compa_off: string | null }>({ equipo: s.id }, 
-      `select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as vecino, u.id::text as vecino_id, t.context as ctx, t.blocked_at is not null as bloqueado,
+      `select ${nombreOTel("u")} as vecino, u.id::text as vecino_id, t.context as ctx, t.blocked_at is not null as bloqueado,
               t.compa_off_reason as compa_off
          from chat_threads t join users u on u.id = t.user_id where t.id = $1::bigint`, [q.subject_id])).rows[0];
     // 9t · Con su foto: la dirección privada (/api/mensajes/foto/{id} la deja pasar con este caso y el reporte abiertos, y lo audita) y su estado.
-    const msjs = q.status === "open" && t ? (await qAcceso<{ id: string; de: string; t: string; at: string; oculto: boolean; quien: string | null; compa: boolean; foto: string | null; fst: string | null }>({ equipo: s.id }, 
+    // 23 dic (S-73) · Y con un reporte abierto de ESTA conversación; el rastro va a la auditoría antes de leer el texto.
+    const conReporte = q.status === "open" && !!t && !!(await db().query(`select 1 from content_reports cr where cr.target_kind = 'chat' and cr.target_id = $1 and cr.status = 'open' limit 1`, [q.subject_id])).rowCount;
+    if (conReporte) await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "chat_thread", id: q.subject_id, city: q.city_id, por: `Colas · caso ${q.id}` });
+    const msjs = conReporte ? (await qAcceso<{ id: string; de: string; t: string; at: string; oculto: boolean; quien: string | null; compa: boolean; foto: string | null; fst: string | null }>({ equipo: s.id }, 
       `select m.id::text, m.sender as de, m.body as t, m.created_at as at, m.hidden_at is not null as oculto, m.compa,
               (select coalesce(nullif(trim(coalesce(x.first_name, '')), ''), 'Equipo') from users x where x.id = m.sender_user_id and m.sender = 'business') as quien,
               case when f.status in ('visible', 'review') and f.purged_at is null then '/api/mensajes/foto/' || f.id::text end as foto, f.status as fst

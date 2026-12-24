@@ -60,7 +60,7 @@ const casos = [
   [G, FR, "m.owner_kind = 'user' and m.uploaded_by is null)) as v", "false)) as v", 'cuenta en la confianza'],
   [G, RD, ' && !f.callada &&', ' &&', 'al levantarla se publica'],
   [G, `${API}/negocio/video/route.ts`, 'userId: a.yo.id })) return noEsVideo();', 'userId: a.yo.id })) return err(422, "", "");', 'el video contesta otra cosa'],
-  [G, AP, 'puedeApelar: !ap && Date', 'puedeApelar: !ap && !x.fm && Date', 'su aviso es distinto'],
+  [G, AP, 'puedeApelar: !ap && !x.fin && Date', 'puedeApelar: !ap && !x.fin && !x.fm && Date', 'su aviso es distinto'],
   [G, AP, "|| coalesce(m.rev_capa, '')", "|| coalesce(m.rev_capa, '') || case when retencion_de_foto(m.id) then ':x' else '' end", 'su aviso lleva una marca'],
   [G, M, 'create trigger retencion_su_cola before insert on queue_items', 'create trigger zz before insert on queue_items', 'su apelación sale en la cola general'],
   [G, M, 'create trigger retencion_al_apelar after insert on appeals', 'create trigger zz after insert on appeals', 'su apelación no llega al Admin'],
@@ -203,7 +203,7 @@ const correr = (g, f) => {
   return [!!l, l ?? nuevas[0] ?? ''];
 };
 // Los que la regla dice en otro archivo que el cambiado (el que manda la regla).
-const EN = { [MV]: [M], [require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes')]: [MV], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
+const EN = { [MV]: [M], [require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes')]: [MV, MP], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
 const NOMBRA = (x, f) => [f, ...(EN[f] ?? [])].some((y) => x.includes(y));
 for (const g of new Set(casos.map((x) => x[0]))) ANTES.set(g, new Set(lineas(g)));
 for (const [g, f, a, b, que] of casos) {

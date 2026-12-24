@@ -52,7 +52,8 @@ export async function tarjetaParaGarantia(c: PoolClient, userId: string, p: Pide
   if (!a || a.visto !== p.monto || a.cxH !== p.cxH) return falta(`Para esta mesa el restaurante pide tu tarjeta en garantía: ${money(p.monto)}. Léelo y vuelve a enviar.`, `For this table the restaurant asks for your card as a guarantee: ${money(p.monto)}. Read it and send again.`);
   if (typeof a.pm !== "string" || !/^pm_[A-Za-z0-9_]{3,200}$/.test(a.pm)) return falta("Elige la tarjeta que dejas en garantía.", "Choose the card you leave as a guarantee.");
   if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
-  const t = (await c.query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm])).rowCount;
+  // Con su fila tomada, como tarjeta-viva › fijarTarjeta: quitarla a la vez en otra pestaña espera, y entonces ya ve esta garantía.
+  const t = (await c.query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active' for share`, [userId, a.pm])).rowCount;
   if (!t) return falta("Esa tarjeta ya no está guardada. Elige otra.", "That card is no longer saved. Choose another.");
   return { ok: true, pm: a.pm };
 }
@@ -88,11 +89,6 @@ export async function cargoSiCancela(c: Q, opId: string): Promise<number | null>
     `select g.amount_cents as m from reservation_guarantees g join operations o on o.id = g.operation_id where g.operation_id = $1::bigint and g.status = 'active' and o.status = 'confirmed' and o.status_detail is null
         and now() > g.free_until and flag_en_ciudad('mesa_garantia', o.city_id) and not exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open')`, [opId])).rows[0]?.m ?? null;
 }
-/* ¿Esta tarjeta guarda alguna mesa? (No se quita de la cuenta mientras tanto.) */
-export async function tarjetaEnGarantia(userId: string, pm: string): Promise<string | null> {
-  return (await db().query<{ n: string }>(`select b.name as n from reservation_guarantees g join businesses b on b.id = g.business_id where cuenta_que_queda(g.user_id) = cuenta_que_queda($1::uuid) and g.pm = $2 and g.status in ('active', 'due', 'disputed', 'charging') limit 1`, [userId, pm])).rows[0]?.n ?? null;
-}
-
 /* ── El cliente no está de acuerdo ── Dentro de la transacción que ya tiene su reservación (rsvCliente). Frena el cobro: lo decide el equipo. */
 export async function disputarGarantia(c: PoolClient, op: string): Promise<boolean> {
   return !!(await c.query(`update reservation_guarantees set status = 'disputed', reason = 'contesto' where operation_id = $1::bigint and status = 'due'`, [op])).rowCount;

@@ -14,6 +14,7 @@ import { diasTxt } from "@/lib/plazo-txt";
 import { COLAS, type Cola } from "@/lib/colas";
 import { Toast, useAncho, useToast } from "./Colas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"HBars" | "AdminNote" | "Icon", ComponentType<any>>;
@@ -539,7 +540,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
         { k: E2("HOGAR · NO LLEGÓ EL CLIENTE", "HOME · CUSTOMER NO-SHOW"), v: String(hogar.no_llego), s: E2(`de ${hogar.visitas} visitas que ya pasaron`, `of ${hogar.visitas} visits that already happened`) },
         { k: E2("AUTO · CITAS", "AUTO · BOOKINGS"), v: String(auto.visitas), s: E2(`${auto.no_llego} no llegaron`, `${auto.no_llego} no-shows`) },
       ]), { type: "group", k: E2("ESTIMADOS: APROBADO CONTRA COBRADO", "ESTIMATES: APPROVED VS. CHARGED") }, kpis([
-        { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado`, `${est.con} finished jobs with an estimate`) },
+        { k: E2("APROBADO", "APPROVED"), v: usd(est.aprobado), s: E2(`${est.con} trabajos terminados con estimado · con la visita, si es lo mínimo`, `${est.con} finished jobs with an estimate · with the visit, if it is the minimum`) },
         { k: E2("COBRADO", "CHARGED"), v: usd(est.cobrado), s: est.aprobado ? E2(`${pct(est.cobrado, est.aprobado)} de lo aprobado · nunca más`, `${pct(est.cobrado, est.aprobado)} of what was approved · never more`) : "—", dark: true },
         { k: E2("EXTRAS CON SU OK", "EXTRAS WITH THEIR OK"), v: String(est.extra), s: E2("algo que apareció y el cliente aprobó", "something that came up and the customer approved") },
       ]), ...autoSubBloques(), { type: "note", tone: "info", icon: "lock", t: E2("Solo cifras: nunca la casa, el carro ni quién pidió.", "Figures only: never the home, the car or who asked.") }]} />);
@@ -553,7 +554,7 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
     };
     const prog = (k: string) => d.programados?.find((x) => x.tab === k && x.status === "activo");
     const cambiar = (k: string, cada: string | null) => start(async () => { const r = await conRedAdm(() => programar(k, cada), E2("", "x") === "x"); setToast(r.mensaje ?? ""); if (r.ok) refrescar(router); });
-    const cuando = (iso: string | null) => (iso ? new Intl.DateTimeFormat(d.l === "en" ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : E2("todavía no salió", "not sent yet"));
+    const cuando = (iso: string | null) => (iso ? horaAdmin(iso, d.l === "en") : E2("todavía no salió", "not sent yet"));
     const filas: Bloque[] = [{ type: "note", tone: d.exporta ? "info" : "warn", icon: d.exporta ? "calendar" : "lock", t: d.exporta ? E2("Te llegan a tu correo con las cifras de tus ciudades. Solo cifras: nunca quién.", "They arrive in your email with the figures for your cities. Figures only: never who.") : E2("Tu rol no programa reportes.", "Your role cannot schedule reports.") },
       { type: "rows", k: E2("REPORTES PROGRAMADOS", "SCHEDULED REPORTS"), items: TAB.map(([k, tt]) => { const p = prog(k); return { key: k, icon: "calendar", t: tt,
         s: p ? `${CADA[p.cada]!} · ${E2("último", "last")}: ${cuando(p.last_sent_at)}` : E2("Bajo pedido", "On demand"),

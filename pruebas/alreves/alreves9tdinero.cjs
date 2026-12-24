@@ -217,7 +217,7 @@ const casos = [
   [FA, CFU, "and status = 'pending' and sent_at is null`, [id, porque, tarjeta]", "and status = 'pending'`, [id, porque, tarjeta]"],
   [FA, CFU, "        and c.created_at > now() - make_interval(hours => $1::int) and not (c.id = any($2::bigint[]))\n", "        and not (c.id = any($2::bigint[]))\n"],
   [FA, BA, '        ["cobrosFuera", async () => (await import("./cobro-fuera")).barrerCobrosFuera()],\n', ''],
-  [FA, CFU, 'import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";', 'import { soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";\nconst HORAS_LLAVE = 72;'],
+  [FA, CFU, 'import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, rentaDeMasDicho, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";', 'import { rentaDeMasDicho, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";\nconst HORAS_LLAVE = 72;'],
   // Planes: en camino cuenta como rechazo; el período avanza aunque el plan ya no lo espere.
   [FA, PLN, "  if (r.enCamino) return false;\n  await falloPlan(a.id);\n  return false;\n}", "  await falloPlan(a.id);\n  return false;\n}"],
   [FA, PLN, "where id = $1::bigint and next_charge_on = $3::date and status = 'active'`", "where id = $1::bigint`"],

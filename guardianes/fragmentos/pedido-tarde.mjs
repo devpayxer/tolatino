@@ -49,7 +49,8 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
 
   // (c) · La otra hora.
   const p = de(t, "proponerHora"), k = de(t, "contestar");
-  if (!/for update of o/.test(p) || !/\$\{PROPONE_SQL\} as puede/.test(p) || !/horasQuePuede\(c, id, o\.enc\)\)\.find\(\(x\) => x\.min === min\)/.test(p)) no(T, "la otra hora es una de la lista del servidor, con el pedido tomado");
+  if (!/for update of o/.test(p) || !/\$\{PROPONE_SQL\} as puede/.test(p) || !/horasQuePuede\(c, id, o\.enc, vio\)\)\.find\(\(x\) => x\.min === min\)/.test(p)) no(T, "la otra hora es una de la lista del servidor, con el pedido tomado");
+  if (!/if \(h\.at\.getTime\(\) !== vio\?\.getTime\(\)\) return no\(/.test(p)) no(T, "se propone la hora que decía el botón, no otra"); // COM-26
   if (!/td\.times >= \$\{OTRA_HORA_VECES\} or td\.new_at > now\(\)/.test(val("PROPONE_SQL")) || !/not \$\{DRIVE_VIVO\}/.test(val("PROPONE_SQL"))) no(R, "se propone dos veces como mucho, una a la vez, y no con DoorDash ya pedido");
   if (!/o\.user_id = \$1::uuid and o\.number = \$2/.test(k) || !/o\.user_id = \$2::uuid and \$\{SIN_LISTO_SQL\} and \$\{acepta \?/.test(k)) no(T, "contesta solo quien pidió y con el pedido todavía sin estar listo");
   if (!/d\.new_at is not null and d\.accepted_at is null and \$\{pared\("d\.new_at"\)\} = \$3/.test(k) || !/contestar\(userId, numero, true, String\(visto \?\? ""\)\)/.test(de(t, "aceptarHora"))) no(T, "se acepta la hora que se vio en la pantalla, no otra");

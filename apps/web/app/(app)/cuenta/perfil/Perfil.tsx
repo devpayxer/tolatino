@@ -48,7 +48,7 @@ export function Perfil({ p, es, yo, drive = false }: { p: P; es: boolean; yo: Yo
     if (r?.ok) { if (r.enlacePrueba) setPrueba(r.enlacePrueba); ui.toast(E2(`Listo: revisa ${p.email}.`, `Done: check ${p.email}.`)); return; }
     ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
   };
-  const quitarFoto = async () => { const r = await perfilFoto(null).catch(() => null); if (r?.ok) { ui.toast(E2("Quitaste tu foto.", "Photo removed.")); refrescar(router); } };
+  const quitarFoto = async () => { const r = await perfilFoto(null).catch(() => null); if (r?.ok) { ui.toast(E2("Quitaste tu foto.", "Photo removed.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const B: Bloque[] = [];
   if (p.quitada) B.push({ type: "note", tone: "danger", ic: "warning", s: E2(`To'Latino quitó tu foto: ${p.quitada}. Puedes subir otra.`, `To'Latino removed your photo: ${p.quitada}. You can upload another one.`) });
   B.push({ type: "rows", rows: [{ ph: p.foto, ini: yo.ini, t: short || E2("Tu nombre", "Your name"), s: `${E2("ASÍ TE VEN LOS NEGOCIOS Y LOS VECINOS", "HOW BUSINESSES AND NEIGHBORS SEE YOU")}${f.nick ? ` · "${f.nick.toUpperCase()}"` : ""}`,

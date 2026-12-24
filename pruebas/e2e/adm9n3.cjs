@@ -85,7 +85,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await caja.fill('Sabor');
     ok(await contiene(a, 'NEGOCIOS') && await contiene(a, 'Sabor Dominicano'), 'un negocio por su nombre');
     await caja.fill('Marisol');
-    ok(await contiene(a, 'USUARIOS') && await contiene(a, '(570) 555-0122'), 'una persona por su nombre (con su teléfono)');
+    ok(await contiene(a, 'USUARIOS') && await contiene(a, '•••• 22'), 'una persona por su nombre (su teléfono, con los últimos 2)');
     await caja.fill('N-906501');
     ok(await contiene(a, 'OPERACIONES') && await contiene(a, '#N-906501'), 'un # de operación (la reserva de la semilla de Noche)');
     await caja.fill('Colas');

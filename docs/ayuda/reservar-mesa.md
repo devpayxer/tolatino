@@ -42,7 +42,7 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
 | Pasan los 5 minutos | «Se liberó la mesa»: eliges la hora otra vez. Si nadie la tomó, al enviar se reserva igual. |
 | Dos personas quieren la última mesa a la vez | Solo una la retiene; la otra ve «Esa mesa se acaba de ocupar». |
 | El restaurante confirma solo (si lo encendió) | Queda **CONFIRMADA** al instante. |
-| El restaurante te propone otra hora | **Te proponen otra hora:** Aceptar (queda confirmada), Buscar otra hora o No, gracias. Tienes 15 minutos. |
+| El restaurante te propone otra hora u otro día para tu solicitud | **Te proponen otra hora** (u **otro día**): Aceptar (queda confirmada en el día y la hora que ves), Buscar otra hora o No, gracias. Tu reservación dice hasta cuándo te la guardan: de 15 minutos a 24 horas, siempre antes de la hora que pediste. |
 | No hay mesa | «No tiene mesa a esa hora» con las horas de ese día que sí tienen, otros restaurantes con mesa y «Avísame si se libera a esa hora». |
 | Te anotas en la lista de espera | «Estás en la lista de espera». Puedes salir con «Salir de la lista» o en Mi cuenta › Avisos. |
 | Se libera una mesa a esa hora | La primera persona de la lista (por orden de llegada) recibe la mesa guardada a su nombre y un aviso. Las demás siguen esperando. |
@@ -55,14 +55,15 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
 | Cambias y el restaurante ya no tiene mesa a la hora nueva | No puede aceptarlo: tu reservación sigue como estaba. |
 | Nadie responde en 30 minutos con el restaurante abierto (o llega la hora) | **SIN RESPUESTA**: se cierra la solicitud, sin cargo. Te llega un aviso («Tu mesa no se confirmó») y el restaurante recibe el suyo, una vez cada uno. |
 | La pides cuando está cerrado | Te decimos desde cuándo te contesta: los 30 minutos empiezan cuando abre. |
-| No contestas a la otra hora que te propusieron en 15 minutos | Se cierra la solicitud, sin cargo. Te llega un aviso («Venció la otra hora») y el restaurante recibe el suyo, una vez cada uno. Puedes pedir la mesa otra vez. |
+| No contestas a tiempo a la otra hora que te propusieron | Se cierra la solicitud, sin cargo. Te llega un aviso («Venció la otra hora») y el restaurante recibe el suyo, una vez cada uno. Puedes pedir la mesa otra vez. |
 | Cancelas con menos aviso del que pide el restaurante | Se puede igual; el restaurante lo ve como cancelación tardía. No hay cargo, salvo que tu mesa tenga una **tarjeta en garantía** (mira abajo). |
 | Llegas y te sientan | **EN TU MESA**. Al irte: **TERMINADA**. Si no llegas: **NO LLEGASTE** (queda en tu historial; sin cargo, salvo que tu mesa tenga una tarjeta en garantía). |
 | El restaurante pide una **tarjeta en garantía** (solo algunos, y para los grupos que ellos digan) | Antes de enviar lees cuánto es y eliges tu tarjeta. **Hoy no se cobra ni se retiene nada.** Solo hay cargo si no llegas o si cancelas después de la hora para hacerlo gratis. |
 | Hay un cargo pendiente de tu garantía | Te avisamos cuánto es, por qué y hasta cuándo puedes contestar: tienes **48 horas**. En tu reservación, **Sí fuimos** o **No estoy de acuerdo** detienen el cobro y lo mira una persona de To’Latino. Si no contestas, se cobra una vez. |
 | Con tarjeta en garantía, el restaurante cancela, cambia la hora o quita el cargo | No se cobra nada. Si ya se había cobrado, vuelve completo a tu tarjeta. |
 | Marcaron que no llegaste, pero sí fuiste | Te avisamos al momento. En tu reservación tocas **Sí fuimos** (hasta 7 días después): el restaurante recibe el aviso y lo puede corregir; si no lo hace, **Escribir al negocio**. Cuando lo corrige te llega otro aviso y la reservación queda como **TERMINADA**. |
-| El restaurante te propone otra hora para una mesa ya confirmada | Te avisamos. Tu mesa **sigue en pie** a su hora: en tu reservación eliges **Aceptar** la nueva o **Me quedo** con la tuya. Si no contestas (tienes hasta 2 horas), se queda como está. |
+| El restaurante te propone otra hora u otro día para una mesa ya confirmada | Te avisamos. Tu mesa **sigue en pie** a su hora: en tu reservación eliges **Aceptar** la nueva o **Me quedo** con la tuya. Si no contestas (tienes hasta 2 horas para el mismo día, hasta 24 para otro, siempre antes de tu hora), se queda como está. |
+| Aceptas y el restaurante cerró ese día después de proponerlo | No se puede: te lo decimos al momento. Si tu mesa estaba confirmada, sigue a su hora; si era una solicitud, busca otra hora. |
 | El restaurante cancela tu mesa confirmada | Te avisamos al momento con el motivo. Tu reservación dice que la canceló el restaurante, sin cargo, y te enseña las horas con mesa de ese día y otros restaurantes con mesa. |
 | Grupo más grande que lo que el restaurante reserva | Se ofrece como evento privado: **Pedir evento privado** si el restaurante lo recibe en la app (nada se cobra hasta que aceptes su propuesta; ver «Evento privado»), o Llamar al restaurante. |
 | Tres solicitudes esperando respuesta | No deja enviar otra hasta que contesten. |
@@ -143,7 +144,7 @@ cuando envías la solicitud.
 | The 5 minutes pass | «The table was released»: you choose the time again. If nobody took it, it is booked anyway when you send. |
 | Two people want the last table at the same time | Only one holds it; the other sees «That table was just taken». |
 | The restaurant confirms by itself (if it turned that on) | It is **CONFIRMED** instantly. |
-| The restaurant suggests another time | **They suggest another time:** Accept (it becomes confirmed), Find another time or No, thanks. You have 15 minutes. |
+| The restaurant suggests another time or day for your request | **They suggest another time** (or **another day**): Accept (it becomes confirmed for the day and time you see), Look for another time or No, thanks. Your reservation says until when they hold it: from 15 minutes to 24 hours, always before the time you asked for. |
 | There is no table | «No table at that time» with that day's times that do have one, other restaurants with tables and «Notify me if it opens up». |
 | You join the waitlist | «You're on the waitlist». You can leave with «Leave the waitlist» or in My account › Notifications. |
 | A table opens up at that time | The first person on the list (in order of arrival) gets the table held in their name and a notification. The rest keep waiting. |
@@ -156,14 +157,15 @@ cuando envías la solicitud.
 | You change and the restaurant no longer has a table at the new time | It can't accept it: your reservation stays as it was. |
 | Nobody replies within 30 minutes of the restaurant being open (or the time arrives) | **NO ANSWER**: the request closes, with no charge. You get a notice («Your table was not confirmed») and the restaurant gets theirs, once each. |
 | You ask while it is closed | We tell you from when it replies: the 30 minutes start when it opens. |
-| You do not answer the other time they proposed within 15 minutes | The request closes, with no charge. You get a notice («The other time expired») and the restaurant gets theirs, once each. You can ask for the table again. |
+| You do not answer the other time they proposed in time | The request closes, with no charge. You get a notice («The other time expired») and the restaurant gets theirs, once each. You can ask for the table again. |
 | You cancel with less notice than the restaurant asks for | You still can; the restaurant sees it as a late cancellation. There is no charge, unless your table has a **card guarantee** (see below). |
 | You arrive and are seated | **AT YOUR TABLE**. When you leave: **DONE**. If you don't arrive: **NO-SHOW** (it stays in your history; no charge, unless your table has a card guarantee). |
 | The restaurant asks for a **card as a guarantee** (only some, and for the group sizes they choose) | Before sending you read how much it is and choose your card. **Nothing is charged or held today.** There is only a charge if you do not show up or cancel after the free cancellation time. |
 | There is a pending charge for your guarantee | We tell you how much, why and until when you can reply: you have **48 hours**. In your reservation, **We did come** or **I disagree** put the charge on hold and a person at To’Latino reviews it. If you do not reply, it is charged once. |
 | With a card guarantee, the restaurant cancels, changes the time or removes the charge | Nothing is charged. If it was already charged, it goes back to your card in full. |
 | They marked you as a no-show, but you did come | We tell you right away. In your reservation you tap **We did come** (up to 7 days later): the restaurant gets a notice and can correct it; if it does not, **Message the business**. When it is corrected you get another notice and the reservation shows as **DONE**. |
-| The restaurant suggests another time for an already confirmed table | We tell you. Your table **stands** at its time: in your reservation you choose **Accept** the new one or **Keep** yours. If you do not reply (you have up to 2 hours), it stays as it is. |
+| The restaurant suggests another time or day for an already confirmed table | We tell you. Your table **stands** at its time: in your reservation you choose **Accept** the new one or **Keep** yours. If you do not reply (you have up to 2 hours for the same day, up to 24 for another, always before your time), it stays as it is. |
+| You accept and the restaurant closed that day after suggesting it | It cannot be done: we tell you right away. If your table was confirmed, it stands at its time; if it was a request, look for another time. |
 | The restaurant cancels your confirmed table | We tell you right away with the reason. Your reservation says the restaurant cancelled it, with no charge, and shows you that day's times with tables and other restaurants with tables. |
 | A group larger than what the restaurant books | It is offered as a private event: **Request private event** if the restaurant takes them in the app (nothing is charged until you accept its proposal; see «Private event»), or Call the restaurant. |
 | Three requests waiting for a reply | It doesn't let you send another until they answer. |

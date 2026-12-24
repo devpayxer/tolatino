@@ -31,6 +31,7 @@ const casos = [
   ['enlaceUnUsoSinGet', RT, '  void id;\n', '  void id; await bajarExportacion(id, "", null);\n'],
   ['enlaceUnUsoSinGet', X, " and status = 'listo' and expires_at > now()`, [id, userId, ipHash]);", '`, [id, userId, ipHash]);'],
   ['enlaceUnUsoSinGet', RT, '  if (!(await mismoOrigen())) return new NextResponse(null, { status: 403 });\n', ''],
+  ['enlaceUnUsoSinGet', 'apps/web/app/entrar/suspendida/archivo/[id]/route.ts', 'export async function GET() { return', 'export async function GET() { await bajarExportacion("", "", null); return'],
   ['enlaceUnUsoSinGet', M, "raise exception 'el archivo se baja una sola vez'", "raise notice 'el archivo se baja una sola vez'"],
   // retencionQueCorre (ampliado): el barrido sin las retenciones, una retención que no lee su clave, una clave sin su prueba con el reloj movido
   ['retencionQueCorre', BA, '        ["retenciones", async () => (await import("./datos/retener")).barrerRetenciones()],\n', ''],

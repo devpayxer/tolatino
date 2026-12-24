@@ -39,7 +39,8 @@ Audiencia: equipo. Tema: equipo._
    Devolver). En un caso tuyo la pantalla no muestra «Resolver y devolver»: dice eso mismo con el candado; en Transacciones, tus operaciones salen sin
    «Devolver» y un aviso arriba lo explica.
 5. **Ligar a una operación** (1234, C-…, H-…) de esa persona o de su negocio; **Unir a otro caso** (mismo dueño); **Reabrir** un resuelto;
-   **Ocultar un mensaje** que trae datos que no se guardan.
+   **Ocultar un mensaje** que trae datos que no se guardan. Un caso resuelto enseña su resumen y la última respuesta del equipo; para volver a leer la
+   conversación y sus fotos, **Leer con motivo**: queda en la auditoría, vale 10 minutos y solo para ti. La lista dice el número y el tema de cada caso.
 6. **Un caso tuyo lo atiende otra persona del equipo.** Es tuyo si lo abrió tu cuenta (o una que To'Latino juntó con la tuya), si la operación
    ligada es tuya, o si es de un negocio tuyo: el del panel desde el que se abrió, el de la operación ligada o el de la ayuda ligada (eres su
    dueño o estás en su equipo con algo del panel en tus manos). En ese caso no lo tomas, no respondes, no dejas notas, no lo resuelves, no lo pasas
@@ -114,6 +115,11 @@ el Repartidor; el caso queda resuelto con tu respuesta y en la auditoría. Si el
 devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Una ayuda tuya (la pidió tu cuenta o una
 que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resuelve otra persona del equipo.
 
+**La visita de un plan del hogar que no se dio** (la persona pidió que vuelvan) tiene **Resolver y poner otra visita**: queda puesta una semana
+después de la que no se dio, sin costo, y la persona recibe la fecha y puede cambiar la hora. Una sola por visita. Si el plan está en pausa o
+cancelado, o el negocio no recibe nada nuevo, te lo dice y no pone nada: resuélvelo con un mensaje; si toca devolver el mes, hazlo desde
+Transacciones con el número del plan. Queda en la auditoría.
+
 ## English
 
 ### What it does
@@ -146,7 +152,8 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
    in Transactions › Refund). On a case of yours the screen does not show «Resolve and refund»: it says the same with a lock; in Transactions, your
    operations show no «Refund» and a notice at the top explains why.
 5. **Link to an operation** (1234, C-…, H-…) of that person or their business; **Merge into another case** (same owner); **Reopen** a resolved
-   one; **Hide a message** that carries data that is not kept.
+   one; **Hide a message** that carries data that is not kept. A resolved case shows its summary and the team's last reply; to read the conversation and its
+   photos again, **Read with a reason**: it is logged, lasts 10 minutes and only for you. The list shows each case's number and topic.
 6. **Another team member handles a case of yours.** It's yours if your account (or one To'Latino merged with yours) opened it, if the linked
    transaction is yours, or if it's about a business of yours: the one whose dashboard it was opened from, the linked transaction's or the linked
    help request's (you're its owner or on its team with part of the dashboard in your hands). Then you don't take it, reply, leave notes, resolve it,
@@ -221,3 +228,8 @@ a new **$0** order with those dishes (or the whole order if it never arrived), a
 Repartidor; the case is resolved with your reply and recorded in the audit log. If the customer paid in the app, **Resolve and refund** refunds
 their card up to what was charged (with the money permission). One replacement per request. A help request of yours (from your account or one
 To'Latino merged into yours, or the order is yours) shows no buttons: another team member resolves it.
+
+**A home plan visit that did not happen** (the person asked them to come back) has **Resolve and set another visit**: it is set for one week after the
+one that did not happen, at no cost, and the person gets the date and can change the time. Only one per visit. If the plan is paused or cancelled, or
+the business is not taking anything new, it tells you and sets nothing: resolve it with a message; if the month should be refunded, do it from
+Transactions with the plan number. It stays in the audit log.

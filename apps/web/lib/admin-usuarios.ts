@@ -6,6 +6,7 @@ import { db } from "./db";
 import { telefonoBonito } from "./panel";
 import { uuidONulo } from "./llave-sql";
 import { qAcceso } from "./acceso-db";
+import { telCompleto, telTapado } from "./nombre-equipo";
 const APP_NOMBRE: Record<string, string> = Object.fromEntries(DEF_APPS.map((a) => [a.key, a.nombre.es]));
 
 /* ADM-USR · Usuarios: lista con filtros y el 360° de una persona. Acotado a las ciudades de quien mira (Mi ciudad de la
@@ -44,9 +45,8 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
   const add = (sql: string, ...v: unknown[]) => { for (const x of v) p.push(x); w.push(sql.replace(/\$(\d)/g, (_, n) => `$${p.length - v.length + Number(n)}`)); };
   if (s.cities.length) add("u.home_city_id = any($1::text[])", s.cities);
   if (f.q) {
-    const dig = f.q.replace(/\D/g, "");
     add(`(lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like '%' || lower($1) || '%' or lower(coalesce(u.nick, '')) like '%' || lower($1) || '%'
-          or ($2 <> '' and length($2) >= 3 and u.phone like '%' || $2 || '%') or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id = $3::uuid)`, f.q, dig, uuidONulo(f.q));
+          or ($2 <> '' and u.phone = $2) or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id = $3::uuid)`, f.q, telCompleto(f.q), uuidONulo(f.q));
   }
   // 9n-9 · «Promotores» (atributo de la cuenta, no un rol) se suma a «Dueños» o «Solo clientes» si se eligen juntos.
   const quien = f.quien.filter((x) => x !== "promo");
@@ -73,7 +73,7 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
     db().query<{ id: string; nombre: string | null; phone: string; photo: string | null; zona: string | null; ciudad: string | null; estado: string; dueno: boolean; staff: string | null; creado: string; visto: string | null;
       rango: number; pedidos: number; citas: number; reportes: number; promo: boolean; posts: number; resenas: number }>(
       // nosemgrep: tolatino-sql-con-texto-interpolado — add() solo recibe condiciones fijas con $n; el orden sale de comparaciones; la página es un número
-      `select u.id, ${NOMBRE} as nombre, u.phone, u.photo_url as photo, z.name->>'es' as zona, c.name as ciudad, ${ESTADO_USR} as estado, ${DUENO} as dueno,
+      `select u.id, ${NOMBRE} as nombre, ${telTapado("u")} as phone, u.photo_url as photo, z.name->>'es' as zona, c.name as ciudad, ${ESTADO_USR} as estado, ${DUENO} as dueno,
               (select r.name->>'es' from staff_members m join staff_roles r on r.key = m.role where m.user_id = u.id and m.status = 'active') as staff,
               u.created_at as creado, u.last_seen_at as visto, coalesce(cp.rank_level, 1)::int as rango, coalesce(k.pedidos, 0) as pedidos, coalesce(k.citas, 0) as citas,
               coalesce(k.reportes, 0) as reportes, u.is_promoter as promo, coalesce(cp.posts_n, 0) as posts,
@@ -93,7 +93,7 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
                                            union select u.id from users u join sanctions x on x.target_kind = 'user' and u.id = uuid_o_nulo(x.target_id) and x.kind = 'adv' and x.lifted_at is null where ${cab}) z) as sanc`, [s.cities]),
   ]);
   if (f.q && total?.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: f.q.replace(/\D/g, ""), texto: f.q }, "usuarios.lista", { alEscribir: true }); // S-45
-  return { filas: filas.rows.map((x) => ({ ...x, phone: telefonoBonito(x.phone) })), total: (total ? total.rows[0]?.n : k.rows[0]?.n) ?? 0, cab: k.rows[0] ?? { n: 0, duenos: 0, sanc: 0 } };
+  return { filas: filas.rows, total: (total ? total.rows[0]?.n : k.rows[0]?.n) ?? 0, cab: k.rows[0] ?? { n: 0, duenos: 0, sanc: 0 } };
 }
 
 /* El 360° de una persona: su cuenta, sus negocios, lo que hizo el equipo, sus dispositivos y lo que reportó. */
@@ -132,13 +132,13 @@ export async function usuario360(s: Staff, id: string) {
               exists (select 1 from blocked_devices bd where bd.device = s.device and bd.lifted_at is null) as dev_bloq
          from sessions s where s.user_id = $1 group by coalesce(s.device::text, s.id::text), s.device order by max(s.last_seen_at) desc limit 20`, [id]),
     db().query<{ id: string; nombre: string | null; phone: string; estado: string }>(
-      `select distinct u.id, ${NOMBRE} as nombre, u.phone, ${ESTADO_USR} as estado
+      `select distinct u.id, ${NOMBRE} as nombre, ${telTapado("u")} as phone, ${ESTADO_USR} as estado
          from sessions a join sessions b on b.device = a.device and b.user_id <> a.user_id join users u on u.id = b.user_id
         where a.user_id = $1 and a.device is not null limit 10`, [id]),
     db().query<{ kind: string; de: string | null; a: string | null; by: string; at: string }>(`select kind, "from" as de, "to" as a, by, at from account_changes where user_id = $1 order by at desc limit 20`, [id]),
     // 29 nov · Con las de sus cuentas fusionadas (sus_cuentas, 0244): fusionar no reinicia la escalera; «fusionada» lo dice en la fila.
-    db().query<{ id: string; kind: string; reason: string; starts_at: string; ends_at: string | null; lifted_at: string | null; lift_reason: string | null; quien: string | null; quien_levanto: string | null; fusionada: boolean }>(
-      `select x.id::text, x.kind, x.reason, x.starts_at, x.ends_at, x.lifted_at, x.lift_reason,
+    db().query<{ id: string; kind: string; reason: string; starts_at: string; ends_at: string | null; lifted_at: string | null; lift_reason: string | null; quien: string | null; quien_levanto: string | null; fusionada: boolean; ban_class: string | null }>(
+      `select x.id::text, x.kind, x.ban_class, x.reason, x.starts_at, x.ends_at, x.lifted_at, x.lift_reason,
               nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, nullif(trim(coalesce(l.first_name, '') || ' ' || coalesce(l.last_name, '')), '') as quien_levanto,
               x.target_id <> $1::text as fusionada
          from sanctions x left join users a on a.id = x.by_staff left join users l on l.id = x.lifted_by
@@ -154,10 +154,11 @@ export async function usuario360(s: Staff, id: string) {
       `select cl.id, cl.status, cl.created_at as at, b.name as negocio, b.id as bid,
               (select q.id::text from queue_items q where q.subject_kind = 'claim' and q.subject_id = cl.id order by q.opened_at desc limit 1) as caso
          from claims cl join businesses b on b.id = cl.business_id where cl.user_id = $1 order by cl.created_at desc limit 10`, [id]),
-    db().query<{ id: string; type: string; status: string; reason: string; at: string; quien: string | null; caso: string | null; decision_reason: string | null }>(
+    db().query<{ id: string; type: string; status: string; reason: string; at: string; quien: string | null; caso: string | null; decision_reason: string | null; retira: boolean }>(
       `select c.id, c.type, c.status, c.reason, c.created_at as at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien,
-              (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = c.id order by q.opened_at desc limit 1) as caso, c.decision_reason
-         from sensitive_changes c left join users a on a.id = c.requested_by where c.target_kind = 'user' and c.target_id = $1 order by c.created_at desc limit 10`, [id]),
+              (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = c.id order by q.opened_at desc limit 1) as caso, c.decision_reason,
+              c.status = 'pending' and $2::boolean and cuenta_que_queda(c.requested_by) = cuenta_que_queda($3::uuid) as retira
+         from sensitive_changes c left join users a on a.id = c.requested_by where c.target_kind = 'user' and c.target_id = $1 order by c.created_at desc limit 10`, [id, s.puede("usr", "editar"), s.id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }>(
       `select e.action, e.before, e.after, e.reason, e.at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien
          from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
@@ -182,7 +183,7 @@ export async function usuario360(s: Staff, id: string) {
     push: await (await import("./push/admin")).dispositivosDe(id),
     // 8d · Llaves de acceso (Face ID / huella): dispositivo, cuándo se agregó, la última vez y cuántas entradas; revocar con motivo.
     llaves: await (await import("./llaves/llaves")).llavesDe360(id),
-    compartidos: compartidos.rows.map((x) => ({ ...x, phone: telefonoBonito(x.phone) })),
+    compartidos: compartidos.rows,
     lecturas, cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows, ciudades: ciudades.rows,
   };
 }

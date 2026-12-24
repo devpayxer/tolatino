@@ -15,7 +15,10 @@ const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), m
 const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); },
   // 0432 · cobros llama a estas dos al devolver tras un reverso de Drive: sin reverso no hay parte que anotar ni que mandar.
   anotarParteDevolucion: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para devolver tras un recobro de DoorDash'); }, mandarPartesDevolucion: async () => undefined };
-const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
+const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), fijarTarjeta: async () => ({ ok: true }), TARJETA_QUITADA: { es: 'Esa tarjeta ya no está guardada: elige otra.', en: 'That card is no longer saved: choose another.' }, noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
+// Seguridad · S-65 · La llave de un cobro (lib/llave-servidor.ts) pregunta a la base: sin stub, este doble dice «no es de aquí» (lo que contesta para una app anterior). La de verdad
+// corre con cargarApp y en el servidor (pruebas/e2e/llave-del-servidor.cjs).
+const DOBLE_LLAVE = { llaveCambiada: async () => null, cerrarLlave: async () => undefined, llaveHecha: async () => null, otroMonto: (c) => ({ es: `Ya se devolvieron ${c}`, en: `Already refunded ${c}` }), llaveDentro: () => null, purgarLlaves: async () => 0 };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
@@ -44,11 +47,15 @@ function cargar(rel, stubs = {}) {
     // 23 nov · LA regla de las direcciones de simulador (lib/origen-pruebas.ts) no tiene importaciones: se carga la real, sin stub (un doble podría
     // dejar pasar una dirección que en el servidor se ignora).
     if (/(^|\/)origen-pruebas$/.test(m)) return cargar('apps/web/lib/origen-pruebas.ts');
+    // H-2 · «¿Alguien recibe citas?» (lib/recibe-citas.ts): solo importa visible-publico, que no importa nada; se cargan los reales.
+    if (/(^|\/)recibe-citas$/.test(m)) return cargar('apps/web/lib/recibe-citas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts') });
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
     // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
     if (/(^|\/)pedido-cancelar-comun$/.test(m)) return cargarApp('apps/web/lib/pedido-cancelar-comun.ts'); // la lista de motivos de Comida y Mercados: pura, con sus piezas puras
     if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
+    // 23 dic (ADM-32) · LA comprobación de una fecha escrita a mano (lib/fecha-real.ts) no tiene importaciones: se carga la real, sin stub.
+    if (/(^|\/)fecha-real$/.test(m)) return cargar('apps/web/lib/fecha-real.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
     // 30 nov (0258) · «Su propia persona» (lib/su-persona.ts: solo llave-sql) y la fábrica de los textos ES/EN (lib/dos-idiomas.ts: sin importaciones):
@@ -85,6 +92,7 @@ function cargar(rel, stubs = {}) {
       ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
+    if (/(^|\/)llave-servidor$/.test(m)) return DOBLE_LLAVE;
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
     // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
@@ -138,6 +146,8 @@ function cargar(rel, stubs = {}) {
       return cargar('apps/web/lib/archivo-publico.ts', b); }
     // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
     if (/(^|\/)negocio-cambios$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
+    // 24 dic (KR) · La purga guarda la huella del teléfono con lib/huella-baneo.ts: el real, con la base de la prueba.
+    if (/(^|\/)huella-baneo$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/huella-baneo.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
     // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
     // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
     if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
@@ -147,8 +157,15 @@ function cargar(rel, stubs = {}) {
     // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
+    // 23 dic (Hogar H-2) · El registro de solicitudes por rubro (lib/solicitudes-comun.ts, sin importaciones) y la regla de la zona (lib/zona-llega.ts: fragmentos de SQL): los reales.
+    if (/(^|\/)solicitudes-comun$/.test(m)) return cargar('apps/web/lib/solicitudes-comun.ts');
+    if (/(^|\/)zona-llega$/.test(m)) return cargar('apps/web/lib/zona-llega.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? {} });
+    // 23 dic (Hogar H-2) · Las opciones de un servicio (lib/opciones-svc.ts): reglas y textos, sin base; las reales, con los textos de oficios reales.
+    if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
+    // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales.
+    { const x = /(?:^|\/)(dinero-silla|operacion-delicada)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
     // Los papeles y constancias (lib/retencion-papel.ts): la real, con sus importaciones de verdad y la base, el almacén y el equipo de la prueba. Sin base en los
     // stubs (quien solo usa pdfActivo) también se carga: nada la llama.
     if (/(^|\/)retencion-papel$/.test(m)) { const s = {}; for (const [k, v] of Object.entries(stubs)) if (/^(?:\.{1,2}|@\/lib)\/(?:db|medios|admin|acceso-db|avisos)$/.test(k)) s[`apps/web/lib/${k.split('/').pop()}.ts`] = v;

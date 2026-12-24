@@ -8,6 +8,7 @@
    y COMPRADORES con nombre + inicial y «Reenviar boletos»), y la barra de venta de cada evento en la lista. Series y varios días llegan en
    6f; la puerta, en 6g. El servidor decide todo (lib/evt.ts, lib/boletos.ts). */
 import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
+import { enGuardado } from "@/lib/dos-idiomas";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { juntas, subirFoto } from "@/lib/subir-foto";
 import {
@@ -233,7 +234,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   // Compradores (nombre + inicial; nunca teléfono ni correo).
   // 6d · «Devolver» (total o por boleto, 100 %; pide la parte de Cobros): se cargan los boletos de la orden y se confirma lo que vuelve.
   const puedeDev = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
-  const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => []); const vivos = L.filter((x) => x.estado === "valid");
+  const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => null); if (!L) { c.toast(E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.")); return; } const vivos = L.filter((x) => x.estado === "valid");
     c.setUi({ evDev: { num, L, sel: vivos.map((x) => x.code), k: uuid() } }); };
   const fil = (c.ui.evBuy as string) ?? "all", q = String(c.ui.evBuyQ ?? "").toLowerCase();
   const L = V.compradores.filter((b) => (fil === "mesa" ? b.mesa : fil === "extras" ? b.extras : true) && (!q || b.quien.toLowerCase().includes(q) || b.num.toLowerCase().includes(q)));
@@ -305,7 +306,7 @@ function despuesBloques(c: Ctx, e: EvtPanel): Bloque[] {
   out.push({ type: "step", t: E2("Cuántas entradas", "How many"), v: String(Fc.d.q), onM: () => Fc.set({ q: Math.max(1, Fc.d.q - 1) }), onP: () => Fc.set({ q: Math.min(10, Fc.d.q + 1) }) });
   if (V.tipos.length > 1) out.push({ type: "chips", k: E2("DE QUÉ BOLETO", "WHICH TICKET"), items: V.tipos.map((t, i) => ({ l: `${t.n}${t.quedan ? "" : E2(" · agotado", " · sold out")}`, v: (Fc.d.tipo || (i === 0 ? t.id : "")) === t.id ? "selected" : "filter", onClick: () => Fc.set({ tipo: t.id }) })) });
   out.push({ type: "acts", items: [{ l: E2("Dar cortesía", "Give comp"), icon: "plus", v: "primary", off: c.pending || Fc.d.n.trim().length < 2,
-    onClick: () => c.run(() => evtCortesia(c.d.id, e.id, { nombre: Fc.d.n, tel: Fc.d.tel, q: Fc.d.q, tipo: Fc.d.tipo || null }), Fc.d.tel ? E2("Cortesía lista. Le avisamos a su teléfono para que la reciba en To'Latino.", "Comp ready. We notify their phone so they receive it on To'Latino.") : E2("Cortesía lista. En la puerta la buscan por nombre.", "Comp ready. At the door they find it by name."), () => Fc.set({ n: "", tel: "", q: 1 })) }] } as Bloque);
+    onClick: () => c.run(() => evtCortesia(c.d.id, e.id, { nombre: Fc.d.n, tel: Fc.d.tel, q: Fc.d.q, tipo: Fc.d.tipo || null }), (r: { numero?: string; ya?: true }) => r.ya ? E2(`Esa cortesía ya estaba dada (${r.numero}). Si es otra, cambia el nombre.`, `That comp was already given (${r.numero}). If it is another one, change the name.`) : Fc.d.tel ? E2("Cortesía lista. Le avisamos a su teléfono para que la reciba en To'Latino.", "Comp ready. We notify their phone so they receive it on To'Latino.") : E2("Cortesía lista. En la puerta la buscan por nombre.", "Comp ready. At the door they find it by name."), () => Fc.set({ n: "", tel: "", q: 1 })) }] } as Bloque);
   // DEVOLUCIONES (cancelaciones del comprador y las tuyas) y TRANSFERENCIAS.
   out.push({ type: "group", k: E2(`DEVOLUCIONES · ${D.devoluciones.length}`, `REFUNDS · ${D.devoluciones.length}`) });
   out.push(D.devoluciones.length ? { type: "rows", items: D.devoluciones.map((x, i) => ({ key: `d${i}`, icon: "dollar", t: `${x.quien} · ${x.num}`, s: `${x.por === "buyer" ? E2("Canceló", "Cancelled") : E2("Devolviste", "You refunded")} ${x.boletos} ${x.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")} · ${cuando2(x.at)}`,
@@ -346,6 +347,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   const F0 = fmtDe(c, e0 ? e0.d.fmt : fmt0 && Fs.some((f) => f.key === fmt0) ? fmt0 : Fs[0]!.key);
   const vivo = !!e0 && (e0.st === "live" || e0.st === "paused"), puedeEnviar = !e0 || e0.st === "draft" || e0.st === "changes";
   const base: FormEvt = { ...(e0 ? e0.d : nuevoBorrador(F0, X.hoy)), enviar: puedeEnviar };
+  // GUA-1 · Boletos, extras, vestimenta, línea de tiempo y «antes de ir» no enseñan su inglés: vale mientras el español sea el mismo (lib/dos-idiomas enGuardado).
+  const conSuEn = (v: string, antes: ({ es: string; en: string } | undefined)[]) => ({ es: v, en: enGuardado(v, antes) });
   const Fm = c.form<FormEvt>(`det:ev:${e0 ? e0.id : `new:${F0.key}`}`, base), d = Fm.d, F = fmtDe(c, d.fmt), tix = d.entrada === "tickets";
   const set = (p: Partial<FormEvt>) => Fm.set(p);
   const upA = <K extends "boletos" | "mesas" | "extras" | "lu" | "antes">(k: K, i: number, p: Partial<FormEvt[K][number]>) => set({ [k]: (d[k] as any[]).map((x, j) => (j === i ? (typeof x === "object" && !Array.isArray(x) ? { ...x, ...p } : p) : x)) } as Partial<FormEvt>);
@@ -441,8 +444,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     out.push(crearPorDia(c, Fm, F));
     d.boletos.forEach((t, i) => out.push(
       { type: "group", k: `${bi(F.f.tk1, es).toUpperCase()} ${i + 1}`, link: d.boletos.length > 1 ? E2("Quitar", "Remove") : undefined, onLink: () => delA("boletos", i) },
-      txt(E2("NOMBRE", "NAME"), t.n.es, (v) => upA("boletos", i, { n: { ...t.n, es: v } }), LIM.boletoN, { ph: `${E2("Ej. ", "e.g. ")}${bi(F.f.tk0, es)}` }),
-      txt(E2("QUÉ INCLUYE · OPCIONAL", "WHAT IT INCLUDES · OPTIONAL"), t.s.es, (v) => upA("boletos", i, { s: { ...t.s, es: v } }), LIM.boletoS, { ph: F.dark ? E2("Ej. Antes de las 11 PM", "e.g. Before 11 PM") : E2("Ej. Incluye almuerzo", "e.g. Lunch included") }),
+      txt(E2("NOMBRE", "NAME"), t.n.es, (v) => upA("boletos", i, { n: conSuEn(v, [...base.boletos.map((z) => z.n), F.f.tk0]) }), LIM.boletoN, { ph: `${E2("Ej. ", "e.g. ")}${bi(F.f.tk0, es)}` }),
+      txt(E2("QUÉ INCLUYE · OPCIONAL", "WHAT IT INCLUDES · OPTIONAL"), t.s.es, (v) => upA("boletos", i, { s: conSuEn(v, base.boletos.map((z) => z.s)) }), LIM.boletoS, { ph: F.dark ? E2("Ej. Antes de las 11 PM", "e.g. Before 11 PM") : E2("Ej. Incluye almuerzo", "e.g. Lunch included") }),
       numC(`${t.id}:p`, E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), t.p, (p) => upA("boletos", i, { p }), { dinero: true, lim: LIM_NUM.boleto, cero: true, help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
       numC(`${t.id}:cap`, E2("CUÁNTOS", "HOW MANY"), t.cap, (cap) => upA("boletos", i, { cap }), { dinero: false, lim: LIM_NUM.boletos, cero: true }),
       valePara(c, Fm, i, (X.ventas?.tipos.find((z) => e0 && z.n === t.n.es)?.vendidos ?? 0) > 0)));
@@ -471,7 +474,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
       out.push({ type: "note", tone: "ink", icon: "ban", t: E2("La app no vende alcohol, botellas ni hookah. Un extra es un detalle (cumpleaños, decoración), un material o un servicio.", "The app does not sell alcohol, bottles or hookah. An extra is a special touch (birthday, decoration), materials or a service.") });
       d.extras.forEach((a, i) => { out.push(
         { type: "group", k: `EXTRA ${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("extras", i) },
-        txt(E2("NOMBRE", "NAME"), a.n.es, (v) => upA("extras", i, { n: { ...a.n, es: v } }), LIM.extraN, { ph: F.f.mesas ? E2("Ej. Detalle de cumpleaños", "e.g. Birthday setup") : d.fmt === "clase" ? E2("Ej. Materiales", "e.g. Materials") : E2("Ej. Delantal", "e.g. Apron") }),
+        txt(E2("NOMBRE", "NAME"), a.n.es, (v) => upA("extras", i, { n: conSuEn(v, base.extras.map((z) => z.n)) }), LIM.extraN, { ph: F.f.mesas ? E2("Ej. Detalle de cumpleaños", "e.g. Birthday setup") : d.fmt === "clase" ? E2("Ej. Materiales", "e.g. Materials") : E2("Ej. Delantal", "e.g. Apron") }),
         { type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: EXTRA_KINDS.map((k) => ({ l: bi(EXTRA_KIND_L[k], es), v: a.kind === k ? "selected" : "filter", onClick: () => upA("extras", i, { kind: k }) })) },
         numC(`${a.id ?? i}:p`, E2("PRECIO", "PRICE"), a.p, (p) => upA("extras", i, { p }), { dinero: true, lim: LIM_NUM.extraEvt, cero: false }));
         if (esAlcohol(a)) out.push({ type: "note", tone: "danger", icon: "ban", t: E2("Este extra no se puede guardar: To’Latino no vende alcohol, botellas ni hookah.", "This extra cannot be saved: To’Latino does not sell alcohol, bottles or hookah.") });
@@ -484,21 +487,21 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   d.lu.forEach((l, i) => out.push(...(d.span > 1 ? [{ type: "chips", k: E2("QUÉ DÍA", "WHICH DAY"), items: Array.from({ length: d.span }, (_, j) => ({ l: diaCorto(sumarDias(d.dia, j), es), v: (l.dy ?? 0) === j ? "selected" : "filter", onClick: () => upA("lu", i, { dy: j }) })) } as Bloque] : []),
     hstp(`${E2("Hora · ", "Time · ")}${l.who.trim() || bi(F.f.luWho, es)}`, l.h, (v) => upA("lu", i, { h: v }), Math.max(0, d.h0 - 60), Math.max(d.h1, ...(d.dh ?? []).map((x) => x.h1))),
     txt(bi(F.f.luWho, es).toUpperCase(), l.who, (v) => upA("lu", i, { who: v }), LIM.quien),
-    txt(E2("DETALLE · OPCIONAL", "DETAIL · OPTIONAL"), l.role.es, (v) => upA("lu", i, { role: { ...l.role, es: v } }), LIM.rol, { ph: bi(F.f.luRole, es) }),
+    txt(E2("DETALLE · OPCIONAL", "DETAIL · OPTIONAL"), l.role.es, (v) => upA("lu", i, { role: conSuEn(v, base.lu.map((z) => z.role)) }), LIM.rol, { ph: bi(F.f.luRole, es) }),
     { type: "acts", items: [{ l: E2("Quitar", "Remove"), icon: "trash", v: "soft", onClick: () => delA("lu", i) }] }));
 
   // Lo de este formato.
   const ex: Bloque[] = [];
   if (F.f.gen) ex.push({ type: "chips", k: E2("MÚSICA · HASTA 3", "MUSIC · UP TO 3"), items: X.generos.map((g) => { const on = d.gen.includes(g.key); return { l: bi(g.label, es), v: on ? "selected" : "filter", onClick: () => set({ gen: on ? d.gen.filter((x) => x !== g.key) : [...d.gen, g.key].slice(0, 3) }) }; }) });
   if (F.ages.length > 1) ex.push({ type: "chips", k: E2("EDAD MÍNIMA", "MINIMUM AGE"), help: d.edad ? E2("EL PORTERO PIDE ID", "DOOR STAFF CHECK ID") : E2("PUEDEN IR NIÑOS Y FAMILIAS", "KIDS AND FAMILIES CAN GO"), items: F.ages.map((a) => ({ l: a ? `${a}+` : E2("No · todas las edades", "No · all ages"), v: d.edad === a ? "selected" : "filter", onClick: () => set({ edad: a, pideId: a > 0 }) })) });
-  if (F.f.dress) ex.push(txt(E2("VESTIMENTA · OPCIONAL", "DRESS CODE · OPTIONAL"), d.vest.es, (v) => set({ vest: { ...d.vest, es: v } }), LIM.vest, { ph: E2("Ej. Casual elegante: sin gorras ni chancletas", "e.g. Smart casual: no caps, no flip flops") }));
+  if (F.f.dress) ex.push(txt(E2("VESTIMENTA · OPCIONAL", "DRESS CODE · OPTIONAL"), d.vest.es, (v) => set({ vest: conSuEn(v, [base.vest]) }), LIM.vest, { ph: E2("Ej. Casual elegante: sin gorras ni chancletas", "e.g. Smart casual: no caps, no flip flops") }));
   if (F.f.kids) ex.push(tog(F.f.kids === "care" ? "heart" : "users", F.f.kids === "care" ? E2("Hay cuidado de niños", "Childcare available") : E2("Para toda la familia", "For the whole family"), E2("Sale como etiqueta en el evento.", "Shows as a tag on the event."), d.ninos, () => set({ ninos: !d.ninos })));
   if (F.f.payAt && !tix) ex.push(tog("restaurant", E2("La comida se paga en el local", "Food is paid at the venue"), E2("La entrada es libre; el cliente lo ve claro antes de ir.", "Entry is free; the client sees it clearly before going."), d.comidaLocal, () => set({ comidaLocal: !d.comidaLocal })));
   if (ex.length) out.push({ type: "group", k: E2("PARA ESTE TIPO DE EVENTO", "FOR THIS KIND OF EVENT") }, ...ex);
 
   // Antes de ir.
   out.push({ type: "group", k: E2("ANTES DE IR · OPCIONAL", "BEFORE YOU GO · OPTIONAL"), link: d.antes.length < LIM.antesN ? E2("+ Agregar", "+ Add") : undefined, onLink: () => set({ antes: [...d.antes, { es: "", en: "" }] }) });
-  d.antes.forEach((b, i) => out.push(txt(`${E2("LÍNEA ", "LINE ")}${i + 1}${E2(" · VACÍA NO SALE", " · EMPTY IS HIDDEN")}`, b.es, (v) => set({ antes: d.antes.map((x, j) => (j === i ? { ...x, es: v } : x)) }), LIM.antes, { ph: i === 0 ? E2("Ej. Estacionamiento gratis detrás del local.", "e.g. Free parking behind the venue.") : undefined })));
+  d.antes.forEach((b, i) => out.push(txt(`${E2("LÍNEA ", "LINE ")}${i + 1}${E2(" · VACÍA NO SALE", " · EMPTY IS HIDDEN")}`, b.es, (v) => set({ antes: d.antes.map((x, j) => (j === i ? conSuEn(v, base.antes) : x)) }), LIM.antes, { ph: i === 0 ? E2("Ej. Estacionamiento gratis detrás del local.", "e.g. Free parking behind the venue.") : undefined })));
 
   // C-016 · Especiales (como en los flyers: «alitas 2×1 hasta las 10», «tacos a $1 toda la noche»): hasta 6, cada uno con su hora límite o sin ella.
   // Se aplican al guardar, sin esperar revisión; el servidor los valida y les pasa la revisión de texto. Vacío no sale.

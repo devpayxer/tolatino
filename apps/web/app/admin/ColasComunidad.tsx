@@ -7,8 +7,9 @@ import { fechaCasa } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import { APELABLE, MOTIVO_REP, REP } from "@/lib/moderacion-comun";
-import { SANCIONES, type Sancion } from "@/lib/sanciones";
-import { decidirApel, decidirFotoCom, decidirRepCom, decidirRepUsr } from "./acciones-confianza";
+import { PLANT_COM } from "@/lib/motivos-plantilla";
+import { opcionesSancion, SANCIONES, type Sancion } from "@/lib/sanciones";
+import { decidirApel, decidirNumero, decidirFotoCom, decidirRepCom, decidirRepUsr } from "./acciones-confianza";
 import type { Confirmar } from "./Colas";
 import { decidirRetencion, retenerPorMenores, type ResAdm } from "./acciones-colas";
 
@@ -20,14 +21,6 @@ type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () =>
 type Ctx = { setConf: (c: Confirmar) => void; run: (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => void; fuera: () => void; abrir: (h: string) => void; mirar: (id: string, tipo: "mp4" | "jpg") => Promise<ResAdm>; usuario: (id: string) => void; apelarDias: number; ahora: number; E2?: EF };
 const fecha = (d: string, en = false) => fechaCasa(d, !en, { day: "numeric", month: "short" });
 const hace = (d: string, ahora: number, E2: EF = ES) => { const h = (ahora - new Date(d).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
-export const PLANT_COM = (E2: EF): Record<"ocultar" | "queda" | "usr" | "levantar" | "mantener" | "foto", string[]> => ({
-  ocultar: [E2("Venta, spam o cadena", "Sales, spam or chain message"), E2("Datos de otra persona", "Someone else's personal info"), E2("Insulto o acoso", "Insult or harassment"), E2("Lenguaje discriminatorio", "Discriminatory language"), E2("Información falsa", "False information"), E2("Se recomienda a sí mismo", "Self-promotion")],
-  queda: [E2("No rompe las reglas del barrio", "Doesn't break the neighborhood rules"), E2("Es una opinión", "It's an opinion"), E2("El reporte no trae evidencia", "The report has no evidence")],
-  usr: [E2("Reincidente", "Repeat offender"), E2("Primera vez", "First time"), E2("Cuentas vinculadas al mismo dispositivo", "Accounts linked to the same device"), E2("El contexto justifica la acción", "The context justifies the action")],
-  levantar: [E2("Tenía razón: no rompe las reglas", "They were right: it doesn't break the rules"), E2("El contexto lo justifica", "The context justifies it"), E2("Primera vez: basta con la advertencia", "First time: a warning is enough")],
-  mantener: [E2("Rompe las reglas del barrio", "Breaks the neighborhood rules"), E2("Reincidente", "Repeat offender"), E2("La evidencia lo sostiene", "The evidence supports it")],
-  foto: [E2("Desnudez", "Nudity"), E2("Violencia", "Violence"), E2("Muestra a otra persona sin permiso", "Shows another person without permission"), E2("Es publicidad", "It's advertising")]
-});
 export const plantCom = (E2: EF = ES) => PLANT_COM(E2);
 /* REGLA_L de lib/moderacion-comun.ts (el servidor la usa en español) con su inglés: el mismo español, por E2. */
 const REGLA_T = (E2: EF): Record<string, string> => ({
@@ -40,7 +33,7 @@ const REGLA_T = (E2: EF): Record<string, string> => ({
 });
 const MOTIVO_REP_EN: Record<string, string> = Object.fromEntries(REP.map(([k, l]) => [k, l.en]));
 const sanciones = (admin: boolean, ninguna: boolean, E2: EF = ES) => { const en = esEn(E2); return [...(ninguna ? [{ k: "ninguna", l: E2("Sin sanción", "No sanction") }] : []),
-  ...(["adv", "mute7", "nopub", "susp14", ...(admin ? ["ban"] : [])] as Sancion[]).map((k) => ({ k, l: en ? `${SANCIONES[k].en} · ${SANCIONES[k].com.en}` : `${SANCIONES[k].es} · ${SANCIONES[k].com.es}` }))]; };
+  ...opcionesSancion(["adv", "mute7", "nopub", "susp14", ...(admin ? ["ban"] : [])] as Sancion[], (k) => (en ? { t: SANCIONES[k].en, s: SANCIONES[k].com.en } : { t: SANCIONES[k].es, s: SANCIONES[k].com.es }), en)]; };
 
 /* Seguridad · S-47 · «Retener por protección de menores», para quien ya decide ese caso; confirma con motivo. */
 const retenerConf = (video: boolean, E2: EF, mandar: (m: string) => Promise<ResAdm>): Confirmar => ({ titulo: E2("Retener por protección de menores", "Hold for child protection"),
@@ -57,6 +50,7 @@ export function tituloComunidad(k: Caso, E2: EF = ES): string | null {
   if (k.queue === "medios" && "legal" in k) return E2("Protección de menores", "Child protection");
   if (k.queue === "rep" && "com" in k && k.com) return k.com.kind === "com_post" ? E2(`Publicación de ${k.com.quien}`, `Post by ${k.com.quien}`) : E2(`Comentario de ${k.com.quien}`, `Comment by ${k.com.quien}`);
   if (k.queue === "repUsr" && "persona" in k) return E2(`Vecino reportado · ${k.persona?.quien ?? ""}`, `Reported neighbor · ${k.persona?.quien ?? ""}`);
+  if ("revision" in k) return k.revision ? E2(`Revisión de número ${k.revision.numero}`, `Number review ${k.revision.numero}`) : E2("Revisión de número", "Number review");
   if (k.queue === "apel" && "apel" in k) return k.apel ? E2(`Apelación ${k.apel.numero} · ${APELABLE[k.apel.k].es}`, `Appeal ${k.apel.numero} · ${APELABLE[k.apel.k].en}`) : E2("Apelación", "Appeal");
   if (k.queue === "medios" && "fotoCom" in k) return E2("Foto de la Comunidad", "Community photo");
   if (k.queue === "medios" && "fotoChat" in k) return E2(`Foto de Mensajes · ${k.fotoChat.negocioN ?? ""}`, `Messages photo · ${k.fotoChat.negocioN ?? ""}`);
@@ -104,12 +98,29 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
         elegir: { label: E2("SANCIÓN", "SANCTION"), items: sanciones("banea" in k && !!k.banea, false, E2) }, nota: "persona", hacer: (m, e) => decidirRepUsr(k.id, "sancionar", m, e) }) },
     ] };
   }
+  if ("revision" in k) {
+    const r = k.revision;
+    if (!r) return { bloques: [{ type: "empty", icon: "check", t: E2("Ya se decidió", "Already decided"), s: E2("Lo que escribió la persona se borra al decidir.", "What the person wrote is deleted once decided.") }], acts: [] };
+    if (r.mia) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Tú pusiste el baneo, o la cuenta era tuya: lo decide otro Admin.", "You issued the ban, or the account was yours: another Admin decides.") });
+    B.push({ type: "note", tone: "info", icon: "lock", t: E2("Alguien probó con su código que tiene el número de una cuenta que se borró estando baneada. No guardamos el número: solo su huella. Los números cambian de dueño.", "Someone proved with a code that they have the number of an account that was deleted while banned. We don’t keep the number, only its fingerprint. Numbers change owners.") });
+    B.push({ type: "kv", cols: 2, items: [{ k: E2("PETICIÓN", "REQUEST"), v: r.numero }, { k: E2("BANEO POR", "BANNED FOR"), v: r.clase === "fraude" ? E2("Fraude", "Fraud") : E2("Seguridad", "Safety") }, { k: E2("LO DECIDIÓ", "DECIDED BY"), v: r.por ?? E2("Equipo", "Team") }, { k: E2("DESDE", "SINCE"), v: fecha(r.desde, en) },
+      { k: E2("ENVIADA", "SENT"), v: `${fecha(r.at, en)} · ${hace(r.at, x.ahora, E2)}` }, { k: E2("YA LO PIDIÓ", "ASKED BEFORE"), v: r.veces ? String(r.veces) : E2("No", "No") }] });
+    B.push({ type: "rows", items: [{ icon: "users", t: E2("Cuenta borrada", "Deleted account"), s: E2("La que estaba baneada · ver su 360°", "The banned one · see its 360°"), chev: true, onClick: () => x.usuario(r.uid) }] });
+    B.push({ type: "note", tone: "info", icon: "shield", t: E2(`MOTIVO DEL BANEO · ${r.motivo}`, `BAN REASON · ${r.motivo}`) }, { type: "note", tone: "ink", icon: "quote", t: E2(`LO QUE ESCRIBIÓ · «${r.texto}»`, `WHAT THEY WROTE · “${r.texto}”`) });
+    return { bloques: B, acts: r.mia ? [] : [
+      { l: E2("Dejar entrar", "Let them in"), v: "action", icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué puede entrar?", "Why can they get in?"), sub: E2("La huella de ese número se borra y puede abrir una cuenta nueva. La cuenta baneada sigue borrada.", "That number’s fingerprint is deleted and it can open a new account. The banned account stays deleted."), cta: E2("Dejar entrar", "Let them in"), plantillas: [E2("El número cambió de dueño", "The number changed owners"), E2("No es la misma persona", "Not the same person")], nota: "interna", hacer: (m) => decidirNumero(k.id, true, m) }) },
+      { l: E2("Mantener", "Uphold"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: E2("¿Por qué se mantiene?", "Why is it upheld?"), sub: E2("El número sigue sin poder usarse. Puede volver a pedirlo en 30 días.", "The number still can’t be used. They can ask again in 30 days."), peligro: true, cta: E2("Mantener", "Uphold"), plantillas: [E2("Todo indica que es la misma persona", "Everything points to the same person"), E2("No explica desde cuándo es suyo", "Doesn’t explain since when it’s theirs")], nota: "interna", hacer: (m) => decidirNumero(k.id, false, m) }) },
+    ] };
+  }
   if (k.queue === "apel" && "apel" in k) {
     const a = k.apel;
     if (!a) return { bloques: [{ type: "empty", icon: "check", t: E2("Ya se decidió", "Already decided"), s: E2("Lo apelado solo se ve con la apelación abierta.", "The appealed item is only visible while the appeal is open.") }], acts: [] };
     if (a.mia) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.") });
     // 30 nov (0258) · La apelación de su propia persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó): sin botones; decidirApelacion y la base lo vuelven a exigir.
     else if (a.suya) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.") });
+    // ADM-4 · Lo apelado ya volvió (se levantó, terminó o ya se ve): no se «mantiene» (decidirApelacion y la base lo rechazan); solo queda cerrarla a su favor.
+    if (a.volvio) B.push({ type: "note", tone: "warn", icon: "warning", t: a.k === "sanction" ? E2("Esta sanción ya se levantó o ya terminó: no se puede mantener. Ciérrala con «Levantar» para que la persona reciba su respuesta.", "This sanction was already lifted or has ended: it can't be upheld. Close it with “Lift” so the person gets an answer.")
+      : E2("Lo apelado ya se ve otra vez: no se puede mantener. Ciérrala con «Levantar» para que la persona reciba su respuesta.", "The appealed item is already visible again: it can't be upheld. Close it with “Lift” so the person gets an answer.") });
     B.push({ type: "kv", cols: 2, items: [{ k: E2("APELACIÓN", "APPEAL"), v: a.numero }, { k: E2("QUÉ APELA", "APPEALING"), v: a.sancion ? (en ? SANCIONES[a.sancion].en : SANCIONES[a.sancion].es) : en ? APELABLE[a.k].en : APELABLE[a.k].es }, { k: E2("LO DECIDIÓ", "DECIDED BY"), v: a.por ? a.por_nombre ?? E2("Equipo", "Team") : E2("Las reglas (auto-ocultar)", "The rules (auto-hide)") },
       { k: E2("ENVIADA", "SENT"), v: `${fecha(a.at, en)} · ${hace(a.at, x.ahora, E2)}` }, ...(a.hasta ? [{ k: E2("TERMINA", "ENDS"), v: fecha(a.hasta, en) }] : [])] });
     B.push({ type: "rows", items: [{ icon: "users", t: a.quien, s: E2("Quien apela · ver su 360°", "Appellant · see their 360°"), chev: true, onClick: () => x.usuario(a.uid) }] });
@@ -123,7 +134,7 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
       ...(a.contenido.href ? [{ l: E2("Ver dónde estaba", "See where it was"), icon: "search", onClick: () => x.abrir(a.contenido.href!) }] : []),
       { l: E2("Levantar", "Lift"), v: "action", icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se levanta?", "Why is it lifted?"), sub: a.k === "sanction" ? E2("La sanción termina y la cuenta vuelve a la normalidad. La persona recibe el motivo.", "The sanction ends and the account goes back to normal. The person gets the reason.") : E2("El contenido vuelve a verse y los casos abiertos se cierran. La persona recibe el motivo.", "The content is shown again and open cases are closed. The person gets the reason."), cta: E2("Levantar", "Lift"), plantillas: P.levantar, nota: "persona", hacer: (m) => decidirApel(k.id, "lifted", m) }) },
       ...(a.k === "media" ? [retenerAcc(k.id, x)] : []),
-      { l: E2("Mantener", "Uphold"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: E2("¿Por qué se mantiene?", "Why is it upheld?"), sub: E2("Esta revisión es final. La persona recibe el motivo.", "This review is final. The person gets the reason."), peligro: true, cta: E2("Mantener", "Uphold"), plantillas: P.mantener, nota: "persona", hacer: (m) => decidirApel(k.id, "upheld", m) }) },
+      ...(a.volvio ? [] : [{ l: E2("Mantener", "Uphold"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: E2("¿Por qué se mantiene?", "Why is it upheld?"), sub: E2("Esta revisión es final. La persona recibe el motivo.", "This review is final. The person gets the reason."), peligro: true, cta: E2("Mantener", "Uphold"), plantillas: P.mantener, nota: "persona", hacer: (m) => decidirApel(k.id, "upheld", m) }) }]),
     ] };
   }
   // S-47 · Lo retenido por protección de menores (solo un Admin): sin miniatura; verla es un paso aparte.

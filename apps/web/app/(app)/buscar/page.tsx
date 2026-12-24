@@ -6,6 +6,7 @@ import { categorias } from "@/lib/directorio";
 import { nombresSub } from "@/lib/categoria";
 import { armarTarjetas } from "@/lib/tarjetas";
 import { conCorrecciones, dominante, ejemplos, entender, negocios, N, registrar, resaltar, sugerirCatalogo, tendencias, tsq, type Entendido } from "@/lib/buscar";
+import { mandaProblema, problema } from "@/lib/buscar-problema";
 import { buscarVecinos } from "@/lib/comunidad-portada";
 import { filaVecino } from "./vecinos";
 import { platos, porQue } from "@/lib/buscar-platos";
@@ -99,15 +100,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   // En este orden (como Amazon o DoorDash): la palabra exacta; si nada, completar la última; si nada, corregir las faltas («aroz» → arroz), exacta y
   // completando. Gana el primer intento que trae algo.
   let E = E0, completada = false;
+  // H-2 · Del problema al oficio («se me tapó el fregadero» → Destape de drenajes): a la par, una consulta. Solo manda si lo escrito no es de otra categoría.
+  const probP = problema(q, CIUDAD, catSel?.id ?? null);
   let [r, C, V, EV, PL] = await buscarTodo(E, false);
+  const PB = await probP, prob = mandaProblema(PB, r, PL) ? PB : null;
+  if (prob) r = prob.oficio ? await negocios(E, { punto: loc, orden, pagina: tab === "biz" ? pagina : 0, limite, oficio: prob.oficio.id }) : { items: [], total: 0, parcial: false };
   const vacio = () => r.total === 0 && PL.hay === 0;
   const Ec = conCorrecciones(E0);
   const intentos: [Entendido, boolean][] = [[E0, true], ...(Ec.grupos.some((g, i) => g !== E0.grupos[i]) ? [[Ec, false], [Ec, true]] as [Entendido, boolean][] : [])];
   for (const [Ei, vivo] of intentos) {
+    if (prob) break;
     if (!E0.grupos.length || !vacio()) break;
     const x = await buscarTodo(Ei, vivo);
     if (x[0].total || x[4].hay) { [r, C, V, EV, PL] = x; E = Ei; completada = vivo; }
   }
+  if (prob) C = { subs: prob.oficio ? [{ ...prob.oficio, score: 0 }] : [], vacias: prob.falta ? [{ ...prob.falta, score: 1 }] : [], cats: [] };
   const vaciaPrimero = !!C.vacias[0] && (!C.subs[0] || C.vacias[0].score > C.subs[0].score);
   const dom = catSel?.id ?? dominante(r.items, C.subs, C.vacias, C.cats, vaciaPrimero);
   // 9t · Un plato o servicio también es un resultado: «mofongo» no está en el nombre de ningún negocio, pero sí en su menú.
@@ -153,7 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   });
   const filas = r.items.slice(0, 5).map((b) => ({
     id: b.id, pro: b.pro, parts: resaltar(b.name, E.grupos), image: b.photo,
-    meta: `${(nom.get(b.subs[0] ?? "") ?? "").toUpperCase()}${b.mi != null ? ` · ${b.mi} MI` : ""}`,
+    meta: [(nom.get(b.subs[0] ?? "") ?? "").toUpperCase(), b.mi != null ? `${b.mi} MI` : ""].filter(Boolean).join(" · "),
     status: b.open ? L("Abierto", "Open") : L("Cerrado", "Closed"), statusColor: b.open ? "var(--tl-open-text)" : "var(--tl-danger)",
     why: (() => { const w = razon.get(b.id); return w ? resaltar(w, E.grupos) : null; })(),
   }));
@@ -166,13 +173,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         tab, total: r.total, parcial: r.parcial, nada, pagina, paginas: Math.max(1, Math.ceil(r.total / 10)), orden: orden ?? "rel",
         titulo: E.grupos.length ? `«${q}»` : intenciones.map((i) => i.label).join(" · ") || catSel?.name || q,
         eb: `${L("BÚSQUEDA · ", "SEARCH · ")}${nomCiudad.toUpperCase()}${catSel ? ` · ${catSel.label.toUpperCase()}` : ""}`,
-        palabras: E.grupos.map((g) => resaltar(q, [{ w: g.w, a: [g.w] }])[1] || g.w), mostrarEntendido: intenciones.length > 0 || E.grupos.some((g) => g.a.length > 1),
+        palabras: prob ? [es ? (prob.falta ?? prob.oficio)!.es : (prob.falta ?? prob.oficio)!.en] : E.grupos.map((g) => resaltar(q, [{ w: g.w, a: [g.w] }])[1] || g.w), mostrarEntendido: !!prob || intenciones.length > 0 || E.grupos.some((g) => g.a.length > 1),
         intenciones, rapidos,
         top, notYet: v0 && !nada ? { t: L(`${v0.es} en ${nomCiudad}`, `${v0.en} in ${nomCiudad}`), primero: vaciaPrimero } : null,
-        nadaT: v0 ? L(`Aún no hay ${v0.es} en ${nomCiudad}`, `No ${v0.en} in ${nomCiudad} yet`) : L(`No encontramos «${q}» en ${nomCiudad}`, `We found nothing for “${q}” in ${nomCiudad}`),
-        dym, tarjetas, filas,
+        nadaT: v0 ? L(`Aún no hay ${v0.es} en ${nomCiudad}`, `No ${v0.en} in ${nomCiudad} yet`) : prob?.oficio ? L(`No encontramos ${prob.oficio.es} en ${nomCiudad} con esos filtros`, `No ${prob.oficio.en} in ${nomCiudad} with those filters`) : L(`No encontramos «${q}» en ${nomCiudad}`, `We found nothing for “${q}” in ${nomCiudad}`),
+        dym: prob ? null : dym, tarjetas, filas,
+        // H-2 · Lo peligroso (gas, chispas, humo, monóxido) va primero, con su urgencia; y «Avísame» de un oficio que falta guarda el oficio, no la frase.
+        peligro: PB?.peligro ? { linea: es ? PB.peligro.linea.es : PB.peligro.linea.en, href: PB.peligro.href } : null,
+        falta: prob?.falta ? { t: es ? prob.falta.es : prob.falta.en, slug: catDe(prob.falta.cat)?.slug ?? null } : null,
         subsLado: C.subs.slice(0, 6).map((s) => ({ l: es ? s.es : s.en, m: `${(es ? s.catCorto : s.catCortoEn).toUpperCase()} · ${s.n}`, href: tileHref(es ? s.es : s.en, s.cat) })),
-        probar: cats.slice(0, 8).map((c) => ({ l: c.label, slug: c.slug })),
+        probar: (prob ? [...cats].sort((a, b) => Number(b.id === dom) - Number(a.id === dom)) : cats).slice(0, 8).map((c) => ({ l: c.label, slug: c.slug })),
         catDominante: dom,
         vecinos: V ? { total: V.total, mas: V.mas, items: V.items.map((x) => filaVecino(x, E, es)) } : null,
         eventos: EV && EV.total ? { total: EV.total, f: ef, items: EV.items } : null,

@@ -48,7 +48,7 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
       if (r?.ok) { cerrar(); ui.toast(E2("Millaje al día.", "Mileage updated.")); refrescar(router); } else setErr(E2("Revisa el millaje.", "Check the mileage."));
     });
   };
-  const usar = (v: Vehiculo) => start(async () => { const r = await vehElegir(v.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu vehículo principal.", "Now your main vehicle.")); refrescar(router); } });
+  const usar = (v: Vehiculo) => start(async () => { const r = await vehElegir(v.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu vehículo principal.", "Now your main vehicle.")); refrescar(router); } else ui.toast(r ? E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); });
   const quitar = (v: Vehiculo) => ui.setHoja({ title: E2(`¿Quitar el ${vehName(v, true)}?`, `Remove the ${vehName(v, false)}?`),
     sub: E2("Deja de salir al reservar y se apagan sus recordatorios. Las citas que ya tuviste no cambian.", "It no longer shows when you book and its reminders turn off. Your past visits do not change."), yes: E2("Quitar", "Remove"), peligro: true,
     onYes: () => start(async () => { const r = await vehQuitar(v.id).catch(() => null); if (r?.ok) { ui.toast(E2("Vehículo quitado.", "Vehicle removed.")); refrescar(router); } else ui.toast(E2("No se pudo quitar. Recarga la página.", "Could not remove it. Reload the page.")); }) });

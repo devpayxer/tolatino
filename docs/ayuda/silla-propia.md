@@ -1,7 +1,7 @@
 # Silla propia (quien renta una silla) · Renting a chair
 
 _Pantallas: la página de cada silla (`/n/{negocio}/silla/{n}`), **Por barbero › Ver su página**, Panel › Lo que vendes › **Sillas** (cuenta de cobro
-de cada barbero) y **Tu cuenta de cobro** del barbero (`/cuenta/silla/{id}`). Versión: 6 nov 2026. Audiencia: vecino. Tema: citas._
+de cada barbero) y **Tu cuenta de cobro** del barbero (`/cuenta/silla/{id}`). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **La página de la silla:** el barbero como su propio negocio dentro del local: «Barbero · Silla 2 en Barbería El
@@ -21,6 +21,10 @@ de cada barbero) y **Tu cuenta de cobro** del barbero (`/cuenta/silla/{id}`). Ve
 | El barbero no tiene cuenta en To'Latino | El panel dice que lo invites primero desde Tu página › Equipo con su teléfono. |
 | Empezó a conectarla y no terminó | Panel: «falta terminar en Stripe»; su página: «Terminar de conectar». |
 | Otra persona abre el enlace de cobro | No lo ve: solo el barbero de esa silla. |
+| La cita tiene depósito | El dueño ve en su panel que el depósito es de quien renta la silla. Quien la renta lo lee como suyo. |
+| El dueño abre Cobros | Ese depósito no suma en su semana ni en lo que le llega. Su fila dice de quién es, sin la comisión, la tarjeta ni la disputa, y abre la cita. |
+| El cliente no llega | El depósito se queda con quien renta la silla. |
+| El cliente disputa el depósito con su banco | El aviso y el resultado le llegan a quien renta la silla. Si tiene «Hoy y pedidos» en el panel, abre la cita; si no, su cuenta de cobro. |
 | La silla no hace un servicio | No sale en su página ni en su lista. |
 
 ## Preguntas frecuentes
@@ -45,6 +49,10 @@ de cada barbero) y **Tu cuenta de cobro** del barbero (`/cuenta/silla/{id}`). Ve
 | The barber does not have an account on To'Latino | The panel says to invite them first from Your page › Team with their phone. |
 | They started connecting it and did not finish | Panel: «still needs to finish in Stripe»; their page: «Finish connecting». |
 | Someone else opens the payout link | They do not see it: only the barber of that chair. |
+| The booking has a deposit | The owner sees in their panel that the deposit belongs to whoever rents the chair. The person renting it reads it as theirs. |
+| The owner opens Payouts | That deposit does not count in their week or in what they get. Its row says whose it is, without the fee, card or dispute, and opens the booking. |
+| The client does not show | The deposit stays with whoever rents the chair. |
+| The client disputes the deposit with their bank | The notice and the result go to whoever rents the chair. If they have “Today and orders” in the panel, it opens the booking; if not, their payout account. |
 | The chair does not do a service | It does not show on their page or in their list. |
 
 ### FAQ

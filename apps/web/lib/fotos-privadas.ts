@@ -146,6 +146,7 @@ const LADOS = `
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id
+    union all select null::uuid, t.business_id, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
       where ${DESTINO_VIVO})`;
@@ -175,6 +176,11 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
       where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`, [id])).rows[0];
   if (S) return !e.ciudades.length || e.ciudades.includes(S.ciudad)
     ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: S.ciudad, kind: "service_request", ref: S.ref, salud: false }, staff: e.id }
+    : { ok: false };
+  // 24 dic · La foto del lugar con la que un negocio contesta «no había nadie» (request_targets.reply_photo): la ve el equipo de Colas de esa ciudad.
+  const P = (await q.query<{ ref: string; ciudad: string }>(`select r.id::text as ref, r.city_id as ciudad from request_targets t join service_requests r on r.id = t.request_id where t.reply_photo = $1::uuid`, [id])).rows[0];
+  if (P) return !e.ciudades.length || e.ciudades.includes(P.ciudad)
+    ? { ok: true, por: "equipo", ...base, caso: { cola: "cot", ciudad: P.ciudad, kind: "service_request", ref: P.ref, salud: false }, staff: e.id }
     : { ok: false };
   const C = (await q.query<CasoFoto>(
     `with ${LADOS}

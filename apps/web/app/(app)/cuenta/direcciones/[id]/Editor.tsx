@@ -3,7 +3,7 @@
    usar por defecto; fuera de la zona avisa. Al guardar, el servidor la ubica en el mapa.
    9m · La calle y el código postal son la dirección como DoorDash (DireccionCampo): sugerencias reales mientras se escribe, «Usar mi ubicación» y el
    pin ajustable («la puerta está aquí»); el pin viaja al servidor, que lo acepta solo cerca de la dirección. Todo EE. UU. */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -37,7 +37,7 @@ export function Editor({ es, yo, cur, primera, zona, volver, centro }: { es: boo
       refrescar(router);
     });
   };
-  const borrar = () => ui.setHoja({ title: E2("¿Borrar esta dirección?", "Delete this address?"), yes: E2("Borrar", "Delete"), onYes: () => start(async () => { const r = await conRed(() => borrarDir(cur!.id)); if (r.ok) { router.push("/cuenta/direcciones"); refrescar(router); } }) });
+  const borrar = () => ui.setHoja({ title: E2("¿Borrar esta dirección?", "Delete this address?"), yes: E2("Borrar", "Delete"), onYes: () => start(async () => { const r = await conRed(() => borrarDir(cur!.id)); if (r.ok) { router.push("/cuenta/direcciones"); refrescar(router); } else ui.toast(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }) });
   const blocks: (Bloque | false)[] = [
     !!err && !err.campo && { type: "note", tone: "danger", ic: "warning", s: err.msg, fallo: true },
     { type: "form", fields: [

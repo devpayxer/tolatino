@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/guardados")}`);
-  const [d, me, ev] = await Promise.all([misGuardados(u.id), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es")]);
+  const [d, me, ev] = await Promise.all([misGuardados(u.id, lang), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es")]);
   const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" || sp.f === "pub" ? sp.f : "biz";
   return <Guardados d={d} ev={ev} f={f} es={lang === "es"} yo={me} />;
 }

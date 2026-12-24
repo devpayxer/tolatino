@@ -5,6 +5,7 @@ import { cfgSql } from "./config";
 import { db } from "./db";
 import { telefonoBonito } from "./panel";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { nombreOTel } from "./nombre-equipo";
 
 /* A-1, pieza 8 · Lo que el Super Admin (Transacciones) ve de los pedidos con salida: los que salieron y nadie cerró (alerta entrega_stuck) y, de uno cerrado,
    quién lo cerró, por qué, qué pasó con el dinero y las pruebas de «nadie abre». Solo lee, en las ciudades del rol de quien mira. */
@@ -55,7 +56,7 @@ export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | n
       where o.number = $1 and o.status = 'cancelled' and o.kind in ('order', 'market_order', 'hold') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0];
   if (!o) return null;
   const ev = (await db().query<{ nota: Bi | null; quien: string | null }>(
-    `select e.note as nota, (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) from users u where u.id = uuid_o_nulo(e.actor_id)) as quien
+    `select e.note as nota, (select ${nombreOTel("u")} from users u where u.id = uuid_o_nulo(e.actor_id)) as quien
        from operation_events e where e.operation_id = $1::bigint and e.kind in ('not_delivered', 'cancelled', 'not_collected') order by e.at desc, e.id desc limit 1`, [o.id])).rows[0] ?? null;
   const a = (await db().query<{ x: { pruebas?: { llego: string | null; llamadas: number; foto: string | null }; repartidor?: { rep: string } | null } }>(
     `select after as x from audit_entries where action = 'pedido.no_entregado' and target_kind = 'operation' and target_id = $1 order by id desc limit 1`, [o.id])).rows[0]?.x;

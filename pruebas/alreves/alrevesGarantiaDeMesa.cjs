@@ -6,9 +6,10 @@ const L = 'apps/web/lib/mesa-garantia.ts', RS = 'apps/web/lib/reservas.ts', Q = 
 const casos = [
   [Q, "'mesa_garantia', false, true,", "'mesa_garantia', true, true,", 'nace apagada'],
   [L, 'if (!g.on || !(await garantiaEncendida(c, negocio))) return null;', 'if (!g.on) return null;', 'una sola función dice'],
+  [L, "status = 'active' for share`", "status = 'active'`", 'se guarda sin tomarla'],
   [L, 'GARANTIA_TOPE = 2500;', 'GARANTIA_TOPE = 10000;', 'el tope es de $25'],
   [L, 'if (!a || a.visto !== p.monto || a.cxH !== p.cxH) return falta(', 'if (!a || a.visto !== p.monto) return falta(', 'el monto y el plazo que se leyeron'],
-  [L, "where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", "where $1::uuid is not null and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", 'una tarjeta activa de esa persona'],
+  [L, "where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active' for share`, [userId, a.pm]", "where $1::uuid is not null and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", 'una tarjeta activa de esa persona'],
   [RS, '      if (tarjeta && !tarjeta.ok) return tarjeta;\n', '', 'antes de guardar la mesa'],
   [Q, "interval '48 hours' then", "interval '30 days' then", 'solo debe quien no llegó'],
   [Q, 'if new.amount_cents > old.amount_cents then raise exception', 'if false then raise exception', 'el monto nunca sube'],
@@ -27,7 +28,7 @@ const casos = [
   [L, 'if (await esSuNegocio(c, s.id, g.negocio)) return', 'if (false) return', 'nunca sobre lo suyo'],
   [AT, 'if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'if (!s) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'decidir pide su permiso'],
   [RS, 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'el monto que el cliente leyó'],
-  ['apps/web/app/(app)/pago/acciones.ts', 'tarjetaEnGarantia(u.id, pm);', 'tarjetaEnGarantia(u.id, "");', 'no se quita mientras tanto'],
+  ['apps/web/lib/tarjeta-depende.ts', "m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging')", "m.pm = $2 and m.status in ('active')", 'no se quita mientras tanto'],
   [L, '  n += await alertasDeDisputa(B);\n', '', 'avisa al equipo antes'],
 ];
 let bien = 0;

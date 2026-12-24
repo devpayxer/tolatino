@@ -54,7 +54,7 @@ const casos = [
   // La devolución del negocio deja de alertar: sin nadieMira.
   ['cancelación sin nadieMira', 'apps/web/lib/cobros.ts', 'idem: x.idem, nadieMira: true });', 'idem: x.idem });'],
   // ejecutarDevolucionPago vuelve a alertar solo por política o barrido.
-  ['el «no» sin alerta', 'apps/web/lib/cobros.ts', 'o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null', 'o.barrido || r.por === "policy" ? "stuck" : null'],
+  ['el «no» sin alerta', 'apps/web/lib/cobros.ts', 'codigo, o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null', 'codigo, o.barrido || r.por === "policy" ? "stuck" : null'],
   // La que va en camino se da por hecha.
   ['en camino como hecha', 'apps/web/lib/cobros.ts', 'if (f?.st === "pending") return { e: "en_camino"', 'if (f?.st === "pending") return { e: "hecha"'],
   // La que ni siquiera se anotó no alerta a nadie.
@@ -131,9 +131,9 @@ const casos = [
   ['etiqueta hold_stuck renovada', 'apps/web/lib/dinero-alertas.ts', 'hold_stuck: { es: "una retención atascada (no se soltó o no se renovó)", en: "a stuck hold (not released or not renewed)" },', 'hold_stuck: { es: "una retención renovada sin respuesta", en: "a renewed hold with no answer" },'],
   // 25 nov (sexta tanda) · La cita que cancela el cliente, y las pantallas del mercado, del apartado y del pedido que no se dio (0223).
   // La cita vuelve a devolver con devolverPago tirando el resultado.
-  ['cita cancela con devolverPago', 'apps/web/lib/citas-flujo.ts', '? await devolverAlCancelar(o, { actorId: userId, motivo: o.pay === "held"', '? await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "x", idem: `cx-${numero}` }).then(() => null) ?? await devolverAlCancelar(o, { actorId: userId, motivo: o.pay === "held"'],
+  ['cita cancela con devolverPago', 'apps/web/lib/citas-flujo.ts', 'const L = deuda ? await saldar(deuda) : [];', 'const L = deuda ? await saldar(deuda) : []; await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "x", idem: `cx-${numero}` });'],
   // Cancelar la cita deja de decir que la retención no se soltó.
-  ['cita sin soltada', 'apps/web/lib/citas-flujo.ts', 'soltada = vistaSoltada(d);', 'soltada = undefined;'],
+  ['cita sin soltada', 'apps/web/lib/citas-flujo.ts', 'soltada = vistaSoltada(L[0]);\n        if (deuda)', 'soltada = undefined;\n        if (deuda)'],
   // Al negocio, otra vez el depósito entero aunque ya hubo una devolución parcial.
   ['cita se queda el depósito entero', 'apps/web/lib/citas-flujo.ts', 'const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));', 'const queda = o.dep;'],
   // biz_cita_cx vuelve a {dep} con lo decidido.
@@ -193,7 +193,7 @@ const casos = [
   ['pagado sin cobrado', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '      if (cobrado) plata.push(["check", E2("Depósito pagado"', '      if (c.pago !== "failed") plata.push(["check", E2("Depósito pagado"'],
   ['confirmada retenida sin fila', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '`${tarjeta}${E2(" · todavía no se cobró", " · not charged yet")}`', '`${tarjeta}${E2(" · se cobra al confirmar", " · charged on confirmation")}`'],
   ['se descontó sin cobrado', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '${c.dep && cobrado ? E2(` El depósito de ${dinero(c.dep)} se descontó del total.`', '${c.dep && c.pago !== "failed" ? E2(` El depósito de ${dinero(c.dep)} se descontó del total.`'],
-  ['no había nadie con el depósito entero', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '${c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio.`', '${c.dep && c.pago !== "failed" ? E2(`El depósito de ${dinero(c.dep)} se queda con el negocio.`'],
+  ['no había nadie con el depósito entero', 'apps/web/app/(app)/cita/[num]/Estado.tsx', ' : c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio.`', ' : c.dep && c.pago !== "failed" ? E2(`El depósito de ${dinero(c.dep)} se queda con el negocio.`'],
   ['cobrado mientras espera sin mirar', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '      else if (cobrado) plata.push(["card", E2("Depósito cobrado"', '      else plata.push(["card", E2("Depósito cobrado"'],
   // Con «otra hora», lo retenido vuelve a «se cobra solo si confirman».
   ['otra hora se cobra si confirman', 'apps/web/app/(app)/cita/[num]/Estado.tsx', '${alt ? E2(" · se cobra solo si aceptas la otra hora", " · charged only if you accept the new time") : E2(" · se cobra solo si confirman", " · charged only if they confirm")}', '${E2(" · se cobra solo si confirman", " · charged only if they confirm")}'],

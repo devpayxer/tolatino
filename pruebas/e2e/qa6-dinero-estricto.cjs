@@ -75,7 +75,7 @@ const LARGO = ('<b>Devolución</b> <script>alert(1)</script> por el pedido que l
 
   // ── 1 · devolverTx ──
   console.log('1 · Transacciones › Devolver: el servidor exige el motivo y un monto estricto (ES/EN), antes de tocar nada');
-  const dev = (monto, motivo) => ATX.devolverTx(NUM, monto, motivo, crypto.randomUUID());
+  const dev = (monto, motivo) => ATX.devolverTx(NUM, monto, motivo, crypto.randomUUID(), 0); // 0 = lo devuelto que ve la pantalla
   SESION.lang = 'es';
   for (const [nom, mot] of [['vacío', ''], ['de espacios', '    '], ['solo caracteres de control', '\u0001\u0002​‮']]) {
     const r = await dev('5.00', mot);
@@ -143,7 +143,7 @@ const LARGO = ('<b>Devolución</b> <script>alert(1)</script> por el pedido que l
   PANEL.acceso = { negocio: { id: BIZ, city_id: 'hzl' }, yo: { id: F } };
   for (const [nom, cents, mot, msg] of [['centavos negativos', -500, 'Llegó frío', MONTO_ES], ['cero', 0, 'Llegó frío', MONTO_ES], ['centavos con decimales', 500.5, 'Llegó frío', MONTO_ES],
     ['NaN', Number.NaN, 'Llegó frío', MONTO_ES], ['motivo vacío', 500, '  ', 'Escribe el motivo (3 letras o más).'], ['motivo de 800', 500, LARGO, 'El motivo va hasta 300 letras.']]) {
-    const r = await APE.pedidoDevolver(BIZ, NUM, cents, mot, crypto.randomUUID());
+    const r = await APE.pedidoDevolver(BIZ, NUM, cents, mot, crypto.randomUUID(), 100);
     ok(r.ok === false && r.mensaje?.es === msg && !!r.mensaje?.en, `panel › Devolver (pedidoDevolver) con ${nom} → «${r.mensaje?.es}» / «${r.mensaje?.en}»`);
   }
   for (const [nom, nota, msg] of [['vacía', '   ', 'Escribe la nota (mínimo 4 letras).'], ['de 800', LARGO, 'La nota va hasta 300 letras.']]) {

@@ -25,7 +25,7 @@ const t0 = Date.now(); let tParte = Date.now();
 const parte = (m) => { const s = ((Date.now() - tParte) / 1000).toFixed(1); if (checks) console.log(`  (${s} s)`); tParte = Date.now(); console.log(`\n${m}`); };
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true } });
+const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true } });
 
 (async () => {
   let X = null, Y = null;
@@ -36,7 +36,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
 
     parte('1. Un «no» después de escribir deshace lo escrito');
     {
-      const RS = cargar('apps/web/lib/reservas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './punto': cargar('apps/web/lib/punto.ts'), './mesa-garantia': {}, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './directorio': { foto: (u) => u }, './vista-equipo': { soloLectura: () => false } });
+      const RS = cargar('apps/web/lib/reservas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './vista-equipo': { soloLectura: () => false }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './punto': cargar('apps/web/lib/punto.ts'), './mesa-garantia': {}, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './directorio': { foto: (u) => u }, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './plazo-negocio': { LIMITE_SQL: () => 'null' }, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts') });
       const u = await X.usuario('Mesa');
       // Una retención buena (la primera hora que cabe para 2, mañana o pasado).
       let bien = null;

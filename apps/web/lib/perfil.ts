@@ -8,7 +8,7 @@ import { dentroDelTope } from "./topes";
 /* Mi cuenta · Perfil, Teléfono, Avisos, Mi ciudad, Privacidad y Borrar (diseño profV, phoneV, notifV, cityV, privV, delV).
    Todo lo decide el servidor; cada cambio sensible queda en account_changes. */
 type Bi = { es: string; en: string };
-export type ResP = { ok: true; codigoPrueba?: string } | { ok: false; msg: Bi; campo?: string };
+export type ResP = { ok: true; codigoPrueba?: string } | { ok: false; msg: Bi; campo?: string; revision?: import("./moderacion-comun").RevisionVista };
 const no = (es: string, en: string, campo?: string): ResP => ({ ok: false, msg: { es, en }, campo });
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const ERR: Record<string, [string, string]> = {
@@ -91,16 +91,22 @@ export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
 export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): Promise<ResP> {
   const tel = normalizarTelefono(String(entrada ?? ""));
   if (!tel) return no("Escribe los 10 números.", "Enter all 10 digits.", "ph");
+  const H = await import("./huella-baneo");
   const r = await tx(async (c) => {
     const v = await consumirCodigo(c, tel, "phone_change", String(codigo ?? ""));
     if (v !== "ok") return v;
+    await c.query("savepoint cambio");
     const x = await c.query(`update users set phone = $2, phone_verified_at = now() where id = $1 and not exists (select 1 from users where phone = $2) returning 1`, [u.id, tel]);
     if (!x.rowCount) return "usado";
+    // KR · El número de un baneo grave de antes: se deshace el cambio, nunca el código gastado.
+    const h = await H.mirarHuella(c, tel);
+    if (h) { await c.query("rollback to savepoint cambio"); return h; }
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'phone', $2, $3, 'user')`, [u.id, u.phone, tel]);
     // S-94 · Con el número nuevo, un aparato del que ya se había salido no conserva el trato de conocido.
     await c.query(`update sessions set salio_solo = false where user_id = $1 and salio_solo and device is distinct from $2::uuid`, [u.id, await dispositivo(false)]);
     return "ok";
   }).catch((e) => { if ((e as { code?: string })?.code === "23505") return "usado" as const; throw e; }); // otra cuenta lo confirmó a la vez (la columna es única)
+  if (typeof r === "object") return { ...no(H.TEXTO_NUMERO.es, H.TEXTO_NUMERO.en, "code"), revision: H.vistaDe(r, await dispositivo(false)) } as ResP;
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
@@ -182,18 +188,19 @@ export async function cerrarSesionOtra(userId: string, id: string, actual: strin
 
 /* ── Borrar la cuenta: código a tu teléfono, 30 días para arrepentirte ── */
 const POR = new Set(["uso", "avisos", "priv", "ciudad", "otra"]);
-export async function codigoBorrar(u: Yo): Promise<ResP> {
+export async function codigoBorrar(u: Pick<Yo, "phone">): Promise<ResP> {
   try { const r = await pedirCodigo(u.phone, "account_delete"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }
 /* 9t · Se confirma con el código por SMS (account_delete) o con la llave de acceso: una prueba de lib/llaves/llaves.ts confirmarConLlave
    de ESTE propósito, que se gasta aquí dentro (usarConfirmacionEn; la del archivo no sirve). Guardián confirmarConLlave. */
-export async function borrarCuenta(u: Yo, codigo: string | PruebaLlave, por: string): Promise<ResP> {
+export async function borrarCuenta(u: Pick<Yo, "id" | "phone">, codigo: string | PruebaLlave, por: string): Promise<ResP> {
   const r = await tx(async (c) => {
     const v = typeof codigo === "string" ? await consumirCodigo(c, u.phone, "account_delete", codigo)
       : await (await import("./llaves/llaves")).usarConfirmacionEn(c, u, codigo, "account_delete");
     if (v !== "ok") return v;
-    await c.query(`update users set delete_at = now() + interval '30 days', delete_reason = $2 where id = $1 and delete_at is null`, [u.id, POR.has(por) ? por : null]);
-    await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'delete', null, $2, 'user')`, [u.id, POR.has(por) ? por : null]);
+    // Si ya había un borrado en marcha, no se anota otro.
+    const n = await c.query(`update users set delete_at = now() + interval '30 days', delete_reason = $2 where id = $1 and delete_at is null`, [u.id, POR.has(por) ? por : null]);
+    if (n.rowCount) await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'delete', null, $2, 'user')`, [u.id, POR.has(por) ? por : null]);
     return "ok";
   });
   if (r === "ok") {
@@ -205,8 +212,9 @@ export async function borrarCuenta(u: Yo, codigo: string | PruebaLlave, por: str
   if (m) return no(m[0], m[1], "code");
   const x = (await import("./llaves/llaves")).mensajeConfirmar(r); return no(x.es, x.en, "code");
 }
+/* S-92 · También con la cuenta silenciada o suspendida: arrepentirse no es usar la app. Nunca el borrado que programó To'Latino. */
 export async function cancelarBorrado(userId: string): Promise<ResP> {
-  const r = await db().query(`update users set delete_at = null, delete_reason = null where id = $1 and delete_at > now() and coalesce(delete_reason, '') <> 'admin' and status = 'active'`, [userId]);
+  const r = await db().query(`update users set delete_at = null, delete_reason = null where id = $1 and delete_at > now() and coalesce(delete_reason, '') <> 'admin' and status in ('active', 'muted', 'suspended', 'banned')`, [userId]);
   if (r.rowCount) await db().query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'undelete', null, null, 'user')`, [userId]);
   return r.rowCount ? { ok: true } : no("No hay un borrado que cancelar.", "There is no deletion to cancel.");
 }

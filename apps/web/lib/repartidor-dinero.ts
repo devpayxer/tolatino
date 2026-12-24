@@ -1,4 +1,6 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada, llaveDentro, otroMonto } from "./llave-servidor"; // Seguridad · S-65
+import { DEL_BANCO, EN_DISPUTA } from "./cobro-queda";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
@@ -7,7 +9,7 @@ import { SIN_RESPUESTA, VIEJO } from "./cobro-fuera";
 import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
 import { esSuNegocio, esSuPersona } from "./su-persona";
-import { ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import { terminarRevisiones, cerrarRevision, mirarPago, pagoEnEspera, pagosSiguen } from "./repartidor-freno";
 
@@ -419,7 +421,7 @@ export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "ca
    negocio con la parte «Entrega» del panel, y el interruptor reparto.envios de la ciudad está encendido. Guardianes cancelarDevuelveMismoCamino y
    cancelarEnvioNegocioDevuelve. */
 export type DevuelveNegocio = { readonly devuelveNegocio: string; readonly id: string; readonly tramos: readonly string[] };
-export async function intencionDevolucionTramo(c: PoolClient, s: Staff | DevuelveNegocio, cobro: string, centavos: number | "resto", m: string, idem: string): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
+export async function intencionDevolucionTramo(c: PoolClient, s: Staff | DevuelveNegocio, cobro: string, centavos: number | "resto", m: string, idem: string, visto?: number): Promise<{ id: string; pi: string; estado: string; ciudad: string; monto: number } | No | null> {
   if ("devuelveNegocio" in s) { if (centavos !== "resto") return no("Lo que se devuelve lo decide el servidor.", "The server decides what is refunded."); }
   else if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
   // 11 dic (l3fix) · El cobro se toma PRIMERO, en su propia sentencia. Con «for update of c» en la misma consulta que suma lo devuelto, quien esperaba el
@@ -427,9 +429,10 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   // la base rechaza (más de lo cobrado) y «Cancelar y devolver» contestaba «Lo cobrado cambió» en vez de cancelar sin nada que devolver. Ya con el candado,
   // la consulta de abajo empieza con foto nueva y ve lo que la otra confirmó.
   await c.query(`select 1 from leg_charges where id = $1::bigint for update`, [cobro]);
-  const t = (await c.query<{ ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number; servicio: string | null; paso: string | null; clase: string; tramo: string | null }>(
+  const t = (await c.query<{ disputa: boolean; banco: number; ciudad: string; pide: string | null; usuario: string | null; cobra: string | null; negocio: string | null; estado: string; resto: number; servicio: string | null; paso: string | null; clase: string; tramo: string | null }>(
     `select c.city_id as ciudad, sh.requested_by::text as pide, dr.user_id::text as usuario, c.driver_user::text as cobra, sh.business_id as negocio, c.status as estado,
             c.amount_cents - coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)::int as resto,
+            tramo_en_disputa(c.id) as disputa, tramo_al_banco(c.id) as banco,
             sh.service as servicio, l.status as paso, c.kind as clase, c.leg_id::text as tramo
        from leg_charges c left join delivery_legs l on l.id = c.leg_id left join shipments sh on sh.operation_id = l.operation_id
        left join delivery_drivers dr on dr.id = l.driver_id and (dr.business_id is not null or dr.kind = 'independent')
@@ -447,12 +450,22 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   }
   const ya = (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
     `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0];
-  if (ya) return ya;
+  // Seguridad · S-65 · la misma llave con otro monto no es la misma devolución
+  if (ya) return centavos !== "resto" && centavos !== Number(ya.monto) ? { ok: false, msg: otroMonto(Number(ya.monto)) } : ya;
+  const lla = llaveDentro(idem), de = lla?.clase === "devolucion_tramo" ? cobro : null; // al cancelar el envío, su número lo mira cancelarEnvioEquipo
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
+  if (lla) { const cb = await llaveCambiada(c, s.id, lla.clave, lla.clase, de); if (cb) return { ok: false, msg: cb }; }
+  // S-98 · Con el cobro tomado: con una disputa abierta no sale nada; lo que ya devolvió el banco no vuelve a salir (la base lo exige: leg_charge_refunds_disputa).
+  if (t?.disputa) return { ok: false, msg: EN_DISPUTA };
+  if (t) t.resto = Math.max(0, t.resto - t.banco);
+  // Seguridad · S-65 · se compara con lo que enseña la lista: lo que queda después del banco
+  if (visto !== undefined && visto !== Number(t.resto)) return { ok: false, msg: (await import("./cobros")).yaDevuelto(visto - Number(t.resto)) };
   const monto = centavos === "resto" ? Number(t.resto) : centavos;
   if (centavos === "resto" && (monto < 1 || !["captured", "partially_refunded"].includes(t.estado))) return null;
   const ins = (await c.query<{ id: string; ciudad: string }>(
     `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
      on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, monto, m, idem, s.id])).rows[0];
+  if (ins && lla?.clase === "devolucion_tramo") await cerrarLlave(c, s.id, lla.clave, lla.clase, de, { ref: `leg_charge_refunds:${ins.id}`, monto }); // Seguridad · S-65
   // La auditoría, en la transacción de quien llama: el equipo como «staff» (auditar); el negocio como «user», con su negocio.
   if ("devuelveNegocio" in s) {
     if (ins) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'repartidor.devolver_tramo', 'leg_charge', $2, $3, null, $4::jsonb, $5)`,
@@ -481,7 +494,7 @@ export async function devolucionDelNegocio(c: PoolClient, quien: { userId: strin
    5 dic (9w-12d; revisión de Opus a 9w-9b) · La ciudad del rol y «lo suyo» los mira la función POR SÍ MISMA (antes solo la acción repDevolver): con el
    cobro bloqueado (for update), el cobro tiene que ser de una ciudad del rol, y quien devuelve no puede ser quien pidió el viaje o quien lo lleva
    (esSuPersona) ni del negocio del viaje (esSuNegocio). Cualquier otra entrada que la llame queda igual de cubierta. Al revés: alreves9w12d. */
-export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true; porAprobar?: boolean } | No> {
+export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string, visto?: number): Promise<{ ok: true; porAprobar?: boolean } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
   const m = sinControl(String(motivo ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
@@ -489,12 +502,12 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
   let d: { id: string; pi: string; estado: string; ciudad: string; monto: number } | No;
   try {
     d = await tx(async (c) => {
-      const x = await intencionDevolucionTramo(c, s, cobro, centavos, m, `dev-${llave}`);
+      const x = await intencionDevolucionTramo(c, s, cobro, centavos, m, `dev-${llave}`, visto);
       return x ?? no("Ese cobro ya no tiene nada que devolver.", "That charge has nothing left to refund.");
     });
   } catch (e) {
     const t = String((e as Error)?.message);
-    return { ok: false, msg: /más de lo cobrado/.test(t) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." }
+    return { ok: false, msg: /devolucion_en_disputa/.test(t) ? EN_DISPUTA : /devolucion_del_banco/.test(t) ? DEL_BANCO : /más de lo cobrado/.test(t) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." }
       : /no está cobrado/.test(t) ? { es: "Ese cobro ya no tiene nada que devolver.", en: "That charge has nothing left to refund." } : enPalabras(e) };
   }
   if ("ok" in d) return d;
@@ -532,6 +545,9 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
     // 9w-12 · La consulta por su dato (tl_intencion), una vez cada CADA_MIN.
     return (await resolverDevolucionTramo(r.id, { origen: "barrido" })).st;
   }
+  // S-98 · Si el banco abrió una disputa (o ya devolvió el cobro) antes de mandarla, no se manda: queda fallida y el equipo de dinero lo sabe.
+  if ((await db().query(`select 1 from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint and r.sent_at is null and (tramo_en_disputa(c.id)
+      or (tramo_al_banco(c.id) > 0 and (select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')) > c.amount_cents - tramo_al_banco(c.id)))`, [r.id])).rowCount) return fallarDevolucionTramo(r, "charge_disputed", true);
   const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return ((await leerDv(r.id))?.st ?? "failed");
   const { llaveDe } = await import("./cobros");
@@ -548,10 +564,11 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
   return fallarDevolucionTramo(r, codigo);
 }
 /* Stripe dijo que no (al mandarla, o la consulta la halló fallida): fallida, con su alerta (una vez). */
-async function fallarDevolucionTramo(r: Dv, codigo: string): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
-  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+async function fallarDevolucionTramo(r: Dv, codigo: string, sinMandar = false): Promise<"done" | "pending" | "failed" | "awaiting" | "rejected"> {
+  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null and (not $3::boolean or sent_at is null)`, [r.id, codigo, sinMandar]); // lo que otro ya mandó no se da por fallido
   if (f.rowCount) await (await import("./dinero-alertas")).alertar("refund_failed", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
-    es: `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`, en: `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);
+    es: codigo === "charge_disputed" ? `La devolución ${r.id} de un envío (tramo ${r.tramo}) no se mandó: el banco tiene, o ya resolvió, una disputa de ese cobro. Cuando la cierre, mira si todavía falta algo.` : `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`,
+    en: codigo === "charge_disputed" ? `Delivery refund ${r.id} (leg ${r.tramo}) was not sent: the bank has, or already closed, a dispute on that charge. Once it closes, check whether anything is still due.` : `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);
   return f.rowCount ? "failed" : ((await leerDv(r.id))?.st ?? "pending");
 }
 
@@ -690,7 +707,19 @@ export async function movimientos(quien: { yo: string } | { staff: Staff }, user
    pasa NO entra al libro: queda como pedido (driver_adjust_requests) que aprueba OTRA persona del equipo (aprobarAjuste), con su aviso al equipo de dinero.
    La base lo impone igual (0292 › driver_ledger_ajuste_tope). Guardián ajusteConSegundaFirma. */
 export const LLAVE_AJUSTE_EQUIPO = (persona: string) => `ajuste-equipo:${persona}`;
-export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true; porAprobar?: boolean; ya?: "pending" | "approved" } | No> {
+/* Seguridad · S-65 */
+async function cambioLibro(c: PoolClient, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; llave: string; tramo?: string | number | null; visto?: number }, nota: string): Promise<No["msg"] | null> {
+  if (x.visto === undefined) return null;
+  const t = (await c.query<{ mia: boolean; igual: boolean; saldo: string }>(
+    `select exists (select 1 from driver_ledger l where l.idempotency_key = $6) as mia, driver_saldo($1::uuid) as saldo,
+            exists (select 1 from driver_ledger l where l.user_id = $1::uuid and l.kind = $2 and l.amount_cents = $3 and l.leg_id is not distinct from $4::bigint and l.note = $5 and l.created_at > now() - interval '10 minutes')
+            or ($2 = 'adjustment' and exists (select 1 from driver_adjust_requests r where r.user_id = $1::uuid and r.amount_cents = $3 and r.note = $5 and r.created_at > now() - interval '10 minutes')) as igual`,
+    [x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), nota, `equipo:${x.llave}`])).rows[0]!;
+  if (t.mia) return null;
+  if (t.igual) return { es: `Ya hay uno igual de ${usd(x.centavos)}, con la misma nota, hecho hace un momento. Si de verdad es otro, escribe una nota distinta.`, en: `There is already an identical one for ${usd(x.centavos)}, with the same note, made a moment ago. If it really is another one, write a different note.` };
+  return Number(t.saldo) === x.visto ? null : { es: `El saldo cambió: ahora es ${usd(Number(t.saldo))}. Revisa el libro antes de anotar otro.`, en: `The balance changed: it is now ${usd(Number(t.saldo))}. Review the ledger before adding another.` };
+}
+export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null; visto?: number }): Promise<{ ok: true; porAprobar?: boolean; ya?: "pending" | "approved" } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
   const m = sinControl(String(x.nota ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
@@ -701,9 +730,14 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
   // reclamos a la vez no suman de más). Un reintento con la misma llave sigue siendo el mismo asiento (on conflict) y no vuelve a contar. «reclamado» es lo
   // reclamado de ESE tramo (los asientos clawback, en positivo), no un saldo: el saldo sigue saliendo de la base (guardián saldoEsElLibro).
   if (!(await esDeSuCiudad(s, x.repartidor))) return no("Ese repartidor no es de una ciudad tuya.", "That driver isn't in one of your cities.");
+  const suya = x.llave.replace(/^adm-/, ""), clase = x.clase === "clawback" ? "reclamo_rep" as const : "ajuste_rep" as const; // Seguridad · S-65 · la acción le pone «adm-» delante
   try {
     const r = await tx(async (c) => {
       if (await esSuPersona(c, s.id, x.repartidor)) return "suyo" as const;
+      // Seguridad · S-65
+      if (x.visto !== undefined) await c.query(`select pg_advisory_xact_lock(hashtext('asiento-equipo:' || $1::text))`, [x.repartidor]);
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, s.id, suya, clase, x.repartidor); if (cb) return { cambio: cb }; }
       if (x.clase === "clawback") {
         await c.query(`select pg_advisory_xact_lock(hashtext('reclamo:' || $1::text))`, [String(x.tramo)]);
         const t = (await c.query<{ ganado: number; reclamado: number; repetido: boolean }>(
@@ -713,6 +747,7 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
         if (!t.repetido && t.ganado <= 0) return "tramo" as const;
         if (!t.repetido && -x.centavos > t.ganado - t.reclamado) return { tope: Math.max(0, t.ganado - t.reclamado) };
       }
+      if (x.clase === "clawback" || x.centavos < 0) { const k = await cambioLibro(c, x, m); if (k) return { cambio: k }; }
       if (x.clase === "adjustment" && x.centavos > 0) {
         await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [LLAVE_AJUSTE_EQUIPO(s.id)]);
         // 9w-12j3 (LAUNCH «Repetir la llave de un pedido de ajuste ya cerrado») · Repetir la llave de un pedido dice lo que de verdad pasó con él: por
@@ -728,6 +763,8 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
           [s.id, `equipo:${x.llave}`, x.repartidor, x.centavos])).rows[0]!;
         if (t.pedido && t.mismo !== true) return "otraLlave" as const;
         if (t.pedido) return { pedido: t.pedido };
+        const k = await cambioLibro(c, x, m);
+        if (k) return { cambio: k };
         if (!t.repetido && t.usado + x.centavos > t.tope) {
           const p = (await c.query<{ id: string; ciudad: string }>(
             `insert into driver_adjust_requests (user_id, city_id, amount_cents, note, idempotency_key, requested_by)
@@ -736,6 +773,7 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
           if (!p) return "noRep" as const;
           await auditar(c, { actor: s.id, action: "repartidor.ajuste_pedido", targetKind: "user", targetId: x.repartidor, city: p.ciudad,
             after: { monto: usd(x.centavos), pedido: p.id, tope: usd(t.tope), usado: usd(t.usado) }, reason: m });
+          await cerrarLlave(c, s.id, suya, clase, x.repartidor, { monto: Math.abs(x.centavos) }); // Seguridad · S-65
           return { porAprobar: true as const, nuevo: { id: p.id, ciudad: p.ciudad } };
         }
       }
@@ -751,12 +789,14 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
       else if (!(await c.query(
         `select 1 from driver_ledger l where l.idempotency_key = $1 and l.user_id = $2::uuid and l.kind = $3 and l.amount_cents = $4 and l.leg_id is not distinct from $5::bigint and l.created_by = $6::uuid`,
         [`equipo:${x.llave}`, x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), s.id])).rowCount) return "otraLlave" as const;
+      await cerrarLlave(c, s.id, suya, clase, x.repartidor, { monto: Math.abs(x.centavos) }); // Seguridad · S-65
       return "ok" as const;
     });
     if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
     if (r === "tramo") return no("Ese tramo no lo cobró este repartidor: elige uno suyo.", "This driver wasn't paid for that leg: choose one of theirs.");
     if (r === "noRep") return no("No encontramos esa cuenta de repartidor.", "We could not find that driver account.");
     if (r === "otraLlave") return no("Esa llave ya se usó para otro pedido: no se escribió nada. Recarga la página e inténtalo otra vez.", "That key was already used for another request: nothing was written. Reload the page and try again.");
+    if (typeof r === "object" && "cambio" in r && r.cambio) return { ok: false, msg: r.cambio };
     if (typeof r === "object" && "porAprobar" in r) {
       if (r.nuevo) await avisarAjustePorAprobar(s.id, x.repartidor, r.nuevo.ciudad, x.centavos);
       return { ok: true, porAprobar: true };

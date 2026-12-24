@@ -8,7 +8,8 @@ import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
-import { FRANJA_MIN, horaTexto, esFecha, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { diaReal } from "./fecha-real";
 import { uuidONulo } from "./llave-sql";
 import { PLAZO_HORAS } from "./plazo-negocio";
 import { esSuPersona } from "./su-persona";
@@ -154,7 +155,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const r = await reglasCarrito(c, x.negocio, x.lineas, ent);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
-  if (typeof x.fecha !== "string" || !esFecha(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
+  if (typeof x.fecha !== "string" || !diaReal(x.fecha) || typeof x.hora !== "string" || !HM.test(x.hora)) return no("Elige el día y la hora.", "Pick the day and time.", { fecha: true });
   const campos: CampoLimpio[][] = [];
   for (const l of x.lineas) {
     const a = r.articulos.get(String(l.item))!, v = leerCampos(a.campos, l.campos);
@@ -363,7 +364,7 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
         and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done')
-        and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
+        and not cobro_en_disputa(p.id) and cobro_queda(p.id) > 0
         and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
         and (o.mayoreo or coalesce(o.cancel_reason, '') <> 'no_recogido') -- S-89 · se preparó y nadie lo recogió; en mayoreo las cajas vuelven y el dinero también
       order by o.updated_at, o.id limit 50`)).rows;

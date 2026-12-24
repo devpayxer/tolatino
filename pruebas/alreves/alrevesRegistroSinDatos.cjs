@@ -15,6 +15,8 @@ const casos = [
     [f, '(?:envio|e|eventos/+recibir|', '(?:e|eventos/+recibir|', 'un enlace de un uso con su código'],
     [f, '    "~*^/+teselas/" "/teselas/-";\n', '', 'el cuadro del mapa'],
     [f, '|cuenta/+boletos|', '|', 'un código de boleto'],
+    [f, '|api/+pases/+v1/+passes)/+)[^/?#]" "$tl_enlace-"', ')/+)[^/?#]" "$tl_enlace-"', 'el pase al día'],
+    [f, '|api/+pases/+v1/+passes)/+)[^/?#]" "$tl_venlace-"', ')/+)[^/?#]" "$tl_venlace-"', '… y en el referer'],
     [f, '(?<tl_enlace>/+(?:', '(?<tl_enlace>/(?:', 'una ruta con más de una barra'],
     [f, '    "~*^[^?#]*(?:%(?:2[5def]|[3-7][0-9a-f])|\\x5c|/\\.\\.?(?:[/?#]|$))" "/-";\n', '', 'una ruta escrita de otra forma'],
     [f, '    "~*^[^?#]*(?:%(?:2[5def]|[3-7][0-9a-f])|\\x5c|/\\.\\.?(?:[/?#]|$))" "-";\n', '', '… y en el referer'],
@@ -25,6 +27,8 @@ const casos = [
   [P, '    deny all;\n    access_log off;\n', '    deny all;\n', 'un server de la red privada con el heredado'],
   [P, "'$msec $status $request_time $upstream_addr'", "'$msec $status $request_time $upstream_addr $request_uri'", 'el registro del azul/verde'],
   [P, 'location / { return 404; }', 'location / { access_log /var/log/nginx/otro.log main; return 404; }', 'una ubicación con otro formato'],
+  // La lista de la app y la de nginx, la misma.
+  [S, '|cuenta/+boletos|', '|cuenta/+boletos|zz|', 'nginx con una ruta que la app no tiene'],
   [K, 'bash pruebas/infra/registro-nginx.test.sh || mal=1', 'true', 'la prueba no corre'],
   [T, 'armar "$c" control && peticiones', 'true', 'la prueba sin su control'],
 ];

@@ -7,6 +7,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { REVISION_DONDE } from "@/lib/moderacion-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { AuthSheet } = UI as unknown as Record<"AuthSheet", ComponentType<any>>;
@@ -21,7 +22,7 @@ export function HojaEntrar({ es, destino, titulo, sub, onClose }: { es: boolean;
   useEffect(() => { const f = () => setDesk(window.innerWidth >= 1024); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const fmt = (d: string) => { d = d.replace(/\D/g, "").slice(0, 10); return d.length < 4 ? d : d.length < 7 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; };
-  const msg = (r: R) => setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("Algo falló. Prueba de nuevo.", "Something failed. Try again."));
+  const msg = (r: R) => setError("revision" in r ? (es ? REVISION_DONDE.es : REVISION_DONDE.en) : r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("Algo falló. Prueba de nuevo.", "Something failed. Try again."));
   const pedir = async () => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await enviar("/api/cuenta/codigo", { telefono: tel.replace(/\D/g, "") }).catch(() => ({ ok: false } as R));

@@ -12,7 +12,7 @@ import type { DatosBienvenida } from "@/lib/vecinos";
 import { entrarConLlave, llaveDisponible } from "@/lib/nativo/llave";
 import { bvDatos, bvPaso } from "./acciones";
 import { HojaLlave } from "./HojaLlave";
-import { MAX_APELACION, MIN_APELACION } from "@/lib/moderacion-comun";
+import { MAX_APELACION, MIN_APELACION, REVISION_ESPERA, revisionNo, type RevisionVista } from "@/lib/moderacion-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { enviarJson } from "@/lib/enviar-json";
 import { fotoFondo } from "@tolatino/ui";
@@ -66,7 +66,9 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
   /* 9n-7 · Suspendida o baneada: con el código ya verificado, apelar aquí mismo (ficha firmada de 30 min; /api/cuenta/apelar). */
   const [apel, setApel] = useState<{ ficha: string | null; vence: string; apelacion: { numero: string; estado: "open" | "upheld" | "lifted" } | null } | null>(null);
   const [apelTxt, setApelTxt] = useState("");
+  const [susp, setSusp] = useState(false); // S-92 · la cuenta suspendida puede ver lo suyo: /entrar/suspendida
   const [apelNum, setApelNum] = useState<string | null>(null);
+  const [rev, setRev] = useState<RevisionVista | null>(null); // KR · el número es de una cuenta borrada y baneada: texto neutral y «Pedir que lo revisen»
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
   const [apodo, setApodo] = useState("");
@@ -106,7 +108,7 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
   const msg = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => setError(r.mensaje ? r.mensaje[lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed."));
 
   async function pedir(reenvio = false) {
-    setOcupado(true); setError(null); setApel(null); setApelNum(null);
+    setOcupado(true); setError(null); setApel(null); setApelNum(null); setRev(null);
     const r = await enviar("/api/cuenta/codigo", { telefono: tel });
     setOcupado(false);
     if (!r.ok) return msg(r);
@@ -122,11 +124,19 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
     if (!r.ok) return msg(r);
     setError(null); setApelNum(String(r.numero ?? ""));
   }
+  async function revisarAqui() {
+    if (!rev?.ficha) return;
+    setOcupado(true);
+    const r = await enviar("/api/cuenta/revisar", { ficha: rev.ficha, texto: apelTxt });
+    setOcupado(false);
+    if (!r.ok) return msg(r);
+    setError(null); setRev({ ficha: null, numero: String(r.numero ?? ""), estado: "open", otra: null });
+  }
   async function verificar() {
     setOcupado(true); setError(null);
     const r = await enviar("/api/cuenta/verificar", { telefono: tel, codigo });
     setOcupado(false);
-    if (!r.ok) { setApel((r.apelar as typeof apel) ?? null); return msg(r); }
+    if (!r.ok) { setApel((r.apelar as typeof apel) ?? null); setRev((r.revision as RevisionVista) ?? null); setSusp(r.suspendida === true); return msg(r); }
     if (r.nombre) return despues(() => router.replace(destino)); // ya tenía cuenta: entra directo
     setPaso(2);
   }
@@ -187,7 +197,11 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
           };
   const go =
     paso === 1
-      ? apel?.ficha && !apelNum
+      ? rev
+        ? rev.ficha
+          ? { label: E2("Pedir que lo revisen", "Ask for a review"), disabled: ocupado || apelTxt.trim().length < MIN_APELACION, onClick: () => apelTxt.trim().length >= MIN_APELACION && revisarAqui() }
+          : { label: E2("Volver al inicio", "Back to home"), disabled: false, onClick: () => router.push("/") }
+      : apel?.ficha && !apelNum
         ? { label: E2("Enviar apelación", "Send appeal"), disabled: ocupado || apelTxt.trim().length < MIN_APELACION, onClick: () => apelTxt.trim().length >= MIN_APELACION && apelarAqui() }
         : apel
           ? { label: E2("Volver al inicio", "Back to home"), disabled: false, onClick: () => router.push("/") }
@@ -207,10 +221,11 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
               : paso === 6
                 ? { label: aCom ? E2("Entrar a Comunidad", "Go to Community") : E2("Ir a Mi cuenta", "Go to My account"), disabled: false, onClick: () => router.replace(destino) }
                 : { label: E2("Ir a Mi cuenta", "Go to My account"), disabled: false, onClick: () => router.replace("/cuenta") };
-  const alt = paso === 3 && fueraOn ? { label: E2("Seguir con ", "Continue with ") + (d?.ciudad?.name ?? ""), onClick: () => setFueraOn(false) }
+  const alt = paso === 1 && susp ? { label: E2("Ver mi cuenta", "My account"), onClick: () => router.push("/entrar/suspendida") }
+    : paso === 3 && fueraOn ? { label: E2("Seguir con ", "Continue with ") + (d?.ciudad?.name ?? ""), onClick: () => setFueraOn(false) }
     : paso === 3 || paso === 4 ? { label: E2("Saltar por ahora", "Skip for now"), onClick: () => setPaso((paso + 1) as Paso) } : undefined;
   const atras = () => {
-    if (paso === 1 && enviado) return (setEnviado(false), setCodigo(""), setApel(null), setApelTxt(""), setApelNum(null));
+    if (paso === 1 && enviado) return (setEnviado(false), setCodigo(""), setApel(null), setRev(null), setApelTxt(""), setApelNum(null), setSusp(false));
     if (paso === 3 && fueraOn) return setFueraOn(false);
     if (paso === 4 || paso === 5) return setPaso((paso - 1) as Paso);
     if (paso === 3 && desde3) return router.push("/");
@@ -510,6 +525,28 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
           <p role="alert" ref={verAviso} data-error className="mt-4 rounded-sm bg-danger-tint px-3 py-2.5 text-[13px] font-semibold text-danger">
             {error}
           </p>
+        )}
+        {paso === 1 && rev && (
+          <div data-pantalla="ONB-USR-1 · revisar" className="mt-4 flex flex-col gap-2.5">
+            {rev.ficha ? (
+              <label className="flex flex-col gap-[7px]">
+                <Clave>{E2("PEDIR QUE LO REVISEN", "ASK FOR A REVIEW")}</Clave>
+                <span className="text-[13px] font-medium leading-[1.45] text-text-2">{E2("Los números cambian de dueño. Cuéntanos desde cuándo es tuyo. Una persona del equipo lo revisa en 72 h; vuelve a entrar con este número para ver la respuesta.", "Numbers change owners. Tell us since when it has been yours. A person on the team reviews it within 72 h; sign in again with this number to see the answer.")}</span>
+                <textarea
+                  value={apelTxt}
+                  onChange={(e) => setApelTxt(e.target.value.slice(0, MAX_APELACION))}
+                  rows={5}
+                  className="w-full rounded-input border-[1.5px] border-line-strong bg-white px-3.5 py-3 text-[16px] font-medium text-ink outline-none focus:border-ink"
+                />
+                <span className="text-right font-mono text-[10px] font-bold tracking-[0.14em] text-text-muted">{`${apelTxt.trim().length}/${MAX_APELACION}`}</span>
+              </label>
+            ) : (
+              <div className="flex flex-col gap-1.5 rounded-[14px] bg-paper p-3">
+                <span className="flex items-center gap-2"><Icon name="clock" size={15} /><Clave>{E2(`TU PETICIÓN${rev.numero ? ` · ${rev.numero}` : ""}`, `YOUR REQUEST${rev.numero ? ` · ${rev.numero}` : ""}`)}</Clave></span>
+                <span role="status" className="text-[13.5px] font-semibold leading-[1.45]">{(rev.estado === "kept" ? revisionNo(rev.otra) : REVISION_ESPERA)[lang]}</span>
+              </div>
+            )}
+          </div>
         )}
         {paso === 1 && apel && (
           <div data-pantalla="ONB-USR-1 · apelar" className="mt-4 flex flex-col gap-2.5">

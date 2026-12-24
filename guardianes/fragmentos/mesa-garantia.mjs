@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 export const NOMBRE = "garantiaDeMesa";
 
 export function garantiaDeMesa({ existsSync, falla, sinComent }) {
-  const G = NOMBRE, W = "apps/web", L = `${W}/lib/mesa-garantia.ts`, R = `${W}/lib/reservas.ts`, AP = `${W}/app/panel/acciones-reservas.ts`, AT = `${W}/app/admin/acciones-tx.ts`, PT = `${W}/app/(app)/pago/acciones.ts`,
+  const G = NOMBRE, W = "apps/web", L = `${W}/lib/mesa-garantia.ts`, R = `${W}/lib/reservas.ts`, AP = `${W}/app/panel/acciones-reservas.ts`, AT = `${W}/app/admin/acciones-tx.ts`, PT = `${W}/lib/tarjeta-depende.ts`,
     CF = `${W}/lib/cobro-fuera.ts`, BA = `${W}/lib/barrido.ts`, Q = "packages/db/migrations/1281_mesa_garantia.sql";
   for (const f of [L, R, AP, AT, PT, CF, BA, Q]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la garantía de una mesa");
   const no = (f, t) => falla(G, f, 0, t), de = (s, n) => { const i = s.search(new RegExp(`\\bfunction ${n}\\(`)); if (i < 0) return ""; const j = s.slice(i + 1).search(/\n(?:export )?(?:async )?(?:function|const|type) /); return j < 0 ? s.slice(i) : s.slice(i, i + 1 + j); };
@@ -24,6 +24,7 @@ export function garantiaDeMesa({ existsSync, falla, sinComent }) {
 
   // (b)
   if (!/a\.visto !== p\.monto \|\| a\.cxH !== p\.cxH\) return falta\(/.test(toma) || !/where user_id = \$1::uuid and stripe_pm_id = \$2 and status = 'active'/.test(toma)) no(L, "se acepta el monto y el plazo que se leyeron, con una tarjeta activa de esa persona");
+  if (!/stripe_pm_id = \$2 and status = 'active' for share`/.test(toma)) no(L, "la tarjeta de la garantía se guarda sin tomarla: quitarla a la vez deja una garantía sin tarjeta");
   const iT = envia.indexOf("await tarjetaParaGarantia(c, userId, pide, f.garantia)"), iN = envia.indexOf("if (tarjeta && !tarjeta.ok) return tarjeta;"), iI = envia.indexOf("insert into operations ("), iG = envia.indexOf("await guardarGarantia(c, ");
   if (iT < 0 || iN < iT || iI < iN || iG < iI) no(R, "la garantía se acepta antes de guardar la mesa y se escribe en la misma transacción");
   if (/pasarela|cobrarFuera|retener/.test(toma + guarda)) no(L, "al reservar no se cobra ni se retiene nada");
@@ -51,5 +52,5 @@ export function garantiaDeMesa({ existsSync, falla, sinComent }) {
   const dt = de(at, "decidirGarantiaTx");
   if (!/s\.puede\("tx", "aprobar"\)/.test(dt) || !/motivoDinero\(motivo, \{ min: 4 \}\)/.test(dt) || !/auditar\(c, /.test(dt)) no(AT, "decidir pide su permiso, un motivo y queda en la auditoría");
   if (!/if \(cargo !== null && visto !== cargo\) return no\(/.test(cliente)) no(R, "cancelar con cargo pide el monto que el cliente leyó");
-  if (!/tarjetaEnGarantia\(u\.id, pm\);/.test(sinComent(PT))) no(PT, "la tarjeta que guarda una mesa no se quita mientras tanto");
+  if (!/from reservation_guarantees m join operations o [^`]*m\.pm = \$2 and m\.status in \('active', 'due', 'disputed', 'charging'\)/.test(sinComent(PT).replace(/\s+/g, " "))) no(PT, "la tarjeta que guarda una mesa no se quita mientras tanto");
 }

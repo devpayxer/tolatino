@@ -12,12 +12,14 @@ import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
 import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
-import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
-import { aplicarSancion, avisarSancion, textoSiNoAplica } from "@/lib/apelaciones";
+import { leerSancion, SANCIONES } from "@/lib/sanciones";
+import { aplicarSancion, avisarLevantada, avisarSancion, cerrarApelacionesDe, levantarSanciones, ponerCuentaAlDia, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
 import { esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import type { ParteVista } from "@/lib/ver-como";
+import { nombreOTel } from "@/lib/nombre-equipo";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -28,7 +30,7 @@ type T = (a: string, b: string) => string;
 async function persona(c: PoolClient, s: Staff, id: string): Promise<U | null> {
   return (await c.query<U>(
     `select u.id, u.home_city_id as city_id, u.status, cuenta_estado(u.status, u.status_until) as estado, u.delete_at, u.photo_url as photo, u.phone_verified_at as phone_ok,
-            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as nombre,
+            ${nombreOTel("u")} as nombre,
             exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff,
             cuenta_que_queda(u.id) = cuenta_que_queda($3::uuid) as suya
        from users u where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[])) for update of u`, [id, s.cities, s.id])).rows[0] ?? null;
@@ -38,10 +40,7 @@ const BORRADA = ["deleted_pending", "deleted", "merged"];
 const EST: Record<string, string> = { active: "activa", muted: "silenciada", suspended: "suspendida", banned: "baneada", deleted_pending: "borrándose", deleted: "borrada", merged: "fusionada" };
 const listo = (id: string) => { revalidatePath(`/admin/usuarios/${id}`); revalidatePath("/admin/usuarios"); };
 
-/* 28 nov · `sinRevalidar`: la respuesta de la acción no trae la pantalla nueva (sin revalidatePath). Solo «Exportar sus datos»: la pantalla baja el archivo
-   en cuanto vuelve la acción, y en Safari esa descarga corta lo que siga llegando de la respuesta; refresca ella cuando la descarga ya arrancó
-   (lib/bajar-post.ts; guardián bajarSinCarrera). */
-async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean; sinRevalidar?: boolean } = {}): Promise<ResAdm> {
+async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean } = {}): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !permisos.some((a) => s.puede("usr", a))) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
@@ -59,7 +58,7 @@ async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: P
     return fn(c, s, u, m, E2);
   }).catch(textoSiNoAplica); // 29 nov · aplicarSancion sobre una cuenta fusionada: el texto claro y la transacción entera se deshace.
   if (r) return no(r);
-  if (!opc.sinRevalidar) listo(id);
+  listo(id);
   return { ok: true, mensaje: ok };
 }
 /* Seguridad · S-94 · También los aparatos de los que la persona ya había salido: dejan de ser conocidos y pasan por los topes de uno nuevo. */
@@ -79,18 +78,19 @@ export async function notaUsuario(id: string, texto: string): Promise<ResAdm> {
 }
 
 /* Sancionar (usr:retirar; banear solo un Admin). El efecto lo aplica el servidor. */
-export async function sancionar(id: string, kind: Sancion, motivo: string): Promise<ResAdm> {
+export async function sancionar(id: string, sancion: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (!ORDEN_SANCIONES.includes(kind)) return no(E2("Elige la sanción.", "Pick the sanction."));
-  const k = SANCIONES[kind];
+  const x = leerSancion(sancion);
+  if (!x) return no(E2("Elige la sanción.", "Pick the sanction."));
+  const { kind, clase } = x, k = SANCIONES[kind];
   if (k.admin) { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin banea una cuenta.", "Only an Admin bans an account.")); }
   let hecha: { sid: string; m: string } | null = null;
   const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
     if (u.estado === "banned") return E2("La cuenta ya está baneada.", "The account is already banned.");
     // 5d · Una sola forma de sancionar (lib/apelaciones.ts aplicarSancion: sanción, estado de la cuenta, sesiones) y el aviso con «Apelar».
-    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, motivo: m, staffId: s.id, E2 }), m };
-    await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es }, reason: m });
+    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, clase, motivo: m, staffId: s.id, E2 }), m };
+    await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es, ...(clase ? { clase } : {}) }, reason: m });
     return null;
   }, kind === "susp14" || kind === "ban" ? E2("Sanción aplicada. Sus sesiones se cerraron; ve el motivo al intentar entrar.", "Sanction applied. Their sessions were closed; they see the reason when they try to sign in.") : E2("Sanción aplicada. La ve con su motivo en su cuenta y puede apelar.", "Sanction applied. They see it with its reason in their account and can appeal."));
   const h = hecha as { sid: string; m: string } | null;
@@ -98,17 +98,25 @@ export async function sancionar(id: string, kind: Sancion, motivo: string): Prom
   return r;
 }
 
-/* Levantar: termina las sanciones vigentes y la cuenta vuelve a activa. */
+/* Levantar: termina las sanciones vigentes y la cuenta vuelve a activa.
+   23 dic (ADM-4) · En la misma transacción (la cuenta ya está bloqueada: persona()) se cierran a su favor las apelaciones abiertas de esas sanciones, con su caso, y después sale UN aviso. */
 export async function levantar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
-    const n = (await c.query(`update sanctions set lifted_at = now(), lifted_by = $2, lift_reason = $3
-                               where target_kind = 'user' and target_id = $1::text and lifted_at is null and (ends_at is null or ends_at > now())`, [u.id, s.id, m])).rowCount ?? 0;
-    if (!n && u.estado === "active") return E2("No tiene sanciones vigentes.", "They have no current sanctions.");
-    await c.query(`update users set status = 'active', status_until = null, status_reason = null where id = $1 and status in ('muted', 'suspended', 'banned')`, [u.id]);
+  let hecho: Parameters<typeof avisarLevantada>[0] | null = null;
+  const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
+    // KR · En una cuenta ya borrada solo se levanta su baneo vigente (borra la huella de su teléfono); la cuenta sigue borrada.
+    const fuera = BORRADA.includes(u.status);
+    if (fuera && (u.status !== "deleted" || !(await c.query(`select 1 from sanctions where target_kind = 'user' and target_id = $1::text and kind = 'ban' and lifted_at is null`, [u.id])).rowCount)) return E2("Esta cuenta está borrada.", "This account is deleted.");
+    if (fuera && s.role !== "admin") return E2("Lo levanta un Admin.", "An Admin lifts it.");
+    const L = await levantarSanciones(c, { userId: u.id, staffId: s.id, motivo: m });
+    if (!L.length && u.estado === "active") return E2("No tiene sanciones vigentes.", "They have no current sanctions.");
+    const apeladas = await cerrarApelacionesDe(c, "sanction", L.map((x) => x.id), s.id, m);
+    if (!fuera) hecho = { userId: u.id, sanciones: L, estado: u.estado, apeladas, motivo: m };
     await auditar(c, { actor: s.id, action: "usuario.levantar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { estado: "sin sanción" }, reason: m });
     return null;
-  }, E2("Sanción levantada.", "Sanction lifted."));
+  }, E2("Sanción levantada. Si su cuenta sigue abierta, recibe el aviso con el motivo.", "Sanction lifted. If their account is still open, they get the notice with the reason."), { borrada: true });
+  if (r.ok && hecho) await avisarLevantada(hecho);
+  return r;
 }
 
 /* Quitar la foto de perfil (usr:editar o retirar). */
@@ -224,52 +232,39 @@ export async function restaurarCuenta(id: string, motivo: string): Promise<ResAd
   return hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
     if (u.status !== "deleted_pending" || !u.delete_at || new Date(u.delete_at).getTime() < Date.now()) return E2("Esta cuenta ya no se puede restaurar.", "This account can no longer be restored.");
     await c.query(`update users set status = 'active', delete_at = null, status_until = null, status_reason = null where id = $1`, [u.id]);
+    await ponerCuentaAlDia(c, u.id); // vuelve con la sanción que siga viva, si la hay
     await auditar(c, { actor: s.id, action: "usuario.restaurar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: "borrada" }, after: { estado: "activa" }, reason: m });
     return null;
   }, E2("Cuenta restaurada.", "Account restored."), { borrada: true });
 }
 
-/* Exportar sus datos (pedido de privacidad): 9d · el MISMO archivo que la persona pide en Mi cuenta (por el mapa de datos: JSON + CSV + LEEME en un
-   ZIP), para un pedido que llega por Soporte. Queda en la auditoría.
-   26 nov · Por el mismo camino que el de la persona (antes: el ZIP entero en memoria y en base64 en esta respuesta): con el permiso, la ciudad y el
-   motivo revisados (hacer), se aparta la fila; se arma a disco y sube al almacén privado (lib/datos/exportar.ts armarParaEquipo); al quedar
-   «listo», en la misma transacción, la auditoría de siempre. Lo que vuelve es solo el id del enlace: la pantalla lo baja con un POST a
-   /api/admin/usuarios/archivo/<id> (un uso, EQUIPO_VENCE_MIN minutos, solo quien lo armó, con su permiso revisado otra vez). Guardián
-   exportacionEnFlujo. */
-export async function exportarDatos(id: string, motivo: string): Promise<ResAdm & { enlace?: string }> {
+/* Exportar sus datos (pedido de privacidad que llega por Soporte). 23 dic (S-73) · Con el permiso, la ciudad, el motivo y un caso ABIERTO de esa persona sobre su
+   cuenta (lib/datos/pedido-equipo.ts). El archivo le llega a ELLA, por el camino de «Descargar mis datos»: aquí no se arma ni se baja nada, y la acción no devuelve
+   ningún enlace. Guardianes verComoTapado y exportacionEnFlujo. */
+export async function exportarDatos(id: string, motivo: string, caso: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const { apartarParaEquipo, armarParaEquipo } = await import("@/lib/datos/exportar");
-  let ap: { enlace: string; s: Staff; u: U; m: string } | null = null;
-  const r = await hacer(id, ["exportar"], motivo, async (c, s, u, m) => {
-    ap = { enlace: await apartarParaEquipo(c, u.id, s.id), s, u, m };
+  const { pedirParaLaPersona } = await import("@/lib/datos/pedido-equipo");
+  return hacer(id, ["exportar"], motivo, async (c, s, u, m) => {
+    const r = await pedirParaLaPersona(c, { persona: u.id, caso });
+    if (!r.ok) return E2(r.es, r.en);
+    await auditar(c, { actor: s.id, action: "usuario.exportar", targetKind: "user", targetId: u.id, city: u.city_id, after: { caso: r.caso, para: "la persona" }, reason: m });
     return null;
-  }, E2("Datos exportados. Quedó en la auditoría.", "Data exported. It is in the audit log."), { borrada: true, sinRevalidar: true });
-  const a = ap as { enlace: string; s: Staff; u: U; m: string } | null;
-  if (!r.ok || !a) return r;
-  try {
-    await armarParaEquipo(a.enlace, a.u.id, (c, secciones) =>
-      auditar(c, { actor: a.s.id, action: "usuario.exportar", targetKind: "user", targetId: a.u.id, city: a.u.city_id, after: { archivo: `ZIP por el mapa de datos (${secciones.size} partes)` }, reason: a.m }));
-  } catch {
-    listo(id); // sin archivo no hay descarga: la pantalla ya puede traer la fila que no salió
-    return no(E2("No pudimos armar el archivo. Prueba otra vez.", "We could not build the file. Try again."));
-  }
-  // 28 nov · Sin listo(id): la respuesta lleva solo el enlace; la pantalla refresca cuando la descarga ya arrancó (U360 › hecho).
-  return { ...r, enlace: a.enlace };
+  }, E2("Pedido. Le avisamos a la persona cuando esté listo; lo baja en Mi cuenta. Quedó en la auditoría.", "Requested. We tell the person when it’s ready; they download it in My account. It’s in the audit log."));
 }
 
-/* 9d · «Ver como» (L189): lo que To'Latino guarda de la persona, tal como lo tiene, en SOLO LECTURA (las mismas partes de su archivo, las
-   primeras filas de cada una). Nada se cambia; el motivo queda en la auditoría ANTES de ver. */
-export async function verComo(id: string, motivo: string): Promise<ResAdm & { partes?: { k: string; n: number; filas: Record<string, unknown>[] }[] }> {
+/* 9d · «Ver como» (L189): qué guarda To'Latino de la persona, en SOLO LECTURA: de cada parte, cuántos hay, con quién y la fecha (lib/ver-como.ts:
+   solo las columnas de ver-como.json y según el permiso de quien mira; nunca lo que alguien escribió; S-73). El motivo queda en la auditoría ANTES de ver. */
+export async function verComo(id: string, motivo: string): Promise<ResAdm & { partes?: ParteVista[] }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  let partes: { k: string; n: number; filas: Record<string, unknown>[] }[] = [];
+  let partes: ParteVista[] = [];
   const r = await hacer(id, ["ver"], motivo, async (c, s, u, m) => {
     await auditar(c, { actor: s.id, action: "usuario.ver_como", targetKind: "user", targetId: u.id, city: u.city_id, after: { vista: "solo lectura" }, reason: m });
-    const { datosDeCuenta, paraElEquipo, vistaPrevia } = await import("@/lib/datos/exportar");
+    const { datosDeCuenta, paraElEquipo } = await import("@/lib/datos/exportar"), { vistaPrevia } = await import("@/lib/ver-como");
     await ponerAcceso(c, { equipo: s.id }); // E5 · las partes con RLS (papeles del repartidor) las lee el equipo, declarado
-    partes = await vistaPrevia(paraElEquipo(await datosDeCuenta(u.id, c)), c);
+    partes = await vistaPrevia(paraElEquipo(await datosDeCuenta(u.id, c)), c, s);
     // D-4 (cambio 10) · «Ver como» nunca lleva la placa ni el VIN (ni los últimos 4).
     const { sinPlacaNiVin } = await import("@/lib/vehiculos");
-    partes = partes.map((p) => ({ ...p, filas: p.filas.map(sinPlacaNiVin) }));
+    partes = partes.map((p) => ({ ...p, filas: p.filas.map((f) => sinPlacaNiVin(f)) }));
     return null;
   }, E2("Solo lectura. Quedó en la auditoría.", "Read only. It is in the audit log."), { borrada: true });
   return r.ok ? { ...r, partes } : r;

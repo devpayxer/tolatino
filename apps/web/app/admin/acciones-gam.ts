@@ -152,6 +152,8 @@ export async function gamCerrarMes(ciudad: string, mes: string, motivo: string):
 }
 
 /* Usuarios 360° › Comunidad › Puntos · ajustar ± con motivo y tope por rol. La persona ve el ajuste y el motivo. */
+/* Seguridad · S-65 */
+const YA_AJUSTE = (E2: (a: string, b: string) => string) => E2("Ese ajuste ya quedó hecho hace un momento. Si de verdad es otro, escribe un motivo distinto.", "That adjustment was already made a moment ago. If it really is another one, write a different reason.");
 export async function usrAjustarPuntos(uid: string, signo: string | null, cantidad: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff(); if (!s || !s.puede("usr", "editar")) return no(E2("Tu rol no ajusta puntos.", "Your role does not adjust points."));
@@ -169,10 +171,12 @@ export async function usrAjustarPuntos(uid: string, signo: string | null, cantid
     const u = (await c.query<{ ciudad: string | null; antes: number }>(`select u.home_city_id as ciudad, coalesce(cp.points_total, 0) as antes from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return E2("Esa persona no existe.", "That person does not exist.");
     if (!enSusCiudades(s, u.ciudad)) return E2("Esa persona no es de tus ciudades.", "That person is not in your cities.");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('pts:' || $1::uuid::text, 0))`, [uid]);
+    if ((await c.query(`select 1 from points_entries e join users u on u.id = e.user_id where e.user_id = $1::uuid and e.delta = $2 and e.by_staff is not null and e.reason = left($3, 500) and e.created_at > now() - interval '10 minutes' limit 1`, [uid, d, m])).rowCount) return YA_AJUSTE(E2);
     await c.query(`select pts_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.puntos.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { puntos: u.antes }, after: { puntos: u.antes + d }, reason: m });
     return null;
-  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? E2("El ajuste deja los puntos en negativo.", "The adjustment leaves the points negative.") : /propios puntos/.test(String(e?.message)) ? PROPIOS : E2("No se pudo ajustar.", "It could not be adjusted.")));
+  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? E2("El ajuste deja los puntos en negativo.", "The adjustment leaves the points negative.") : /ciudad/.test(String(e?.message)) ? E2("La persona no tiene ciudad.", "The person has no city.") : /propios puntos/.test(String(e?.message)) ? PROPIOS : E2("No se pudo ajustar.", "It could not be adjusted.")));
   if (r) return no(r);
   await avisar(uid, "gam_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/rango", ref: ["gam_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   await recalcularRango(uid).catch(() => undefined);
@@ -247,6 +251,8 @@ export async function usrAjustarMonedas(uid: string, signo: string | null, canti
     const u = (await c.query<{ ciudad: string | null; antes: number }>(`select u.home_city_id as ciudad, coalesce(cp.coins, 0) as antes from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return E2("Esa persona no existe.", "That person does not exist.");
     if (!enSusCiudades(s, u.ciudad)) return E2("Esa persona no es de tus ciudades.", "That person is not in your cities.");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('mon:' || $1::uuid::text, 0))`, [uid]);
+    if ((await c.query(`select 1 from coin_entries where user_id = $1::uuid and delta = $2 and by_staff is not null and reason = left($3, 500) and created_at > now() - interval '10 minutes' limit 1`, [uid, d, m])).rowCount) return YA_AJUSTE(E2);
     await c.query(`select mon_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.monedas.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { monedas: u.antes }, after: { monedas: u.antes + d }, reason: m });
     return null;

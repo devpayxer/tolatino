@@ -146,6 +146,11 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 - **Iglesias, Bienes Raíces y Autos › «Me lo devolvieron» se cierra sola si nadie contesta en** (`ayuda_devuelto_dias`, 14 días; 7–60).
 
 ## Hogar y Auto, y el techo de Free
+- **Urgencias que se caen (Hogar y Auto)**: **Urgencias · minutos de espera después de la hora prometida** (`em_nollego_min`, 15; 10–60: al pasar, se le
+  pregunta a la persona y puede buscar a otro), **Urgencias · hasta cuándo se manda sola a otros** (`em_sola_h`, 6 h; 1–24: si el negocio cancela más tarde, la
+  persona decide) y **Urgencias · cuántas puede dejar un negocio antes de no recibir más** (`em_suelta_n`, 3 en 24 horas; 0–10; 0 = sin límite).
+  En **Colas › Urgencias de Auto** sale además **Para revisar** (Hogar y grúa): los negocios en pausa o que piden revisión, que se quita con un motivo que queda en el registro (permiso de
+  Colas › aprobar), y los «no ha llegado nadie» con la foto del negocio. Nunca la persona ni su dirección.
 - **Hogar y Auto** (sección nueva): **Pre-estimado con fotos · horas para responder** (`sol_pre_h`, 24 h; 2–72), **Presupuesto a hasta 3 ·
   horas para responder** (`sol_pq_h`, 48 h; 12–120), **Emergencia 24/7 · minutos para que alguien acepte** (`sol_em_min`, 15 min; 5–60) y
   **Apartado en Auto y Hogar · horas que se guarda** (`apartado_h`, 48 h; 12–168; las Tiendas eligen las suyas en su herramienta). Cada
@@ -315,6 +320,11 @@ notices show the value from here.
 - **Churches, Real Estate and Cars › «They refunded me» closes by itself if nobody answers within** (`ayuda_devuelto_dias`, 14 days; 7–60).
 
 ### Home and Auto, and the Free ceiling
+- **Emergencies that fall through (Home and Auto)**: **Emergencies · minutes to wait after the promised time** (`em_nollego_min`, 15; 10–60: after that the
+  person is asked and can find someone else), **Emergencies · how long it goes to others on its own** (`em_sola_h`, 6 hours; 1–24: if the business cancels
+  later, the person decides) and **Emergencies · how many a business can drop before getting no more** (`em_suelta_n`, 3 in 24 hours; 0–10; 0 = no limit).
+  **Queues › Auto emergencies** also shows **To review** (home and tow): businesses that are paused or ask for a review, lifted with a reason that goes in the log (Queues › approve permission),
+  and the «nobody has arrived» reports with the business photo. Never the person or their address.
 - **Home and Auto** (new section): **Pre-estimate with photos · hours to reply** (`sol_pre_h`, 24 hours; 2–72), **Quote from up to 3 · hours
   to reply** (`sol_pq_h`, 48 hours; 12–120), **24/7 emergency · minutes for someone to accept** (`sol_em_min`, 15 minutes; 5–60) and **Hold in
   Auto and Home · hours it is held** (`apartado_h`, 48 hours; 12–168; Stores choose their own in their tool). Each request and each hold keep

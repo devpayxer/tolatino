@@ -31,11 +31,23 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Pidió el código en un aparato y lo escribe en otro | «El código venció. Pide uno nuevo.» | Pedir el código en el mismo navegador o aparato donde lo va a escribir. |
 | Pidió otro código y escribe el primero | «Ese código no es. Revísalo e inténtalo otra vez.» | Usar el último que llegó: al pedir otro desde el mismo aparato, el anterior deja de servir. Cada código sirve una sola vez. |
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
-| Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
-| Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
+| Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Apelar ahí mismo o tocar **Ver mi cuenta** (abajo: «Con la cuenta suspendida»). A la fecha se levanta sola. |
+| El número fue de una cuenta que se borró estando baneada | «No pudimos usar este número. Si es tuyo, pide que lo revisemos.» | Los números cambian de dueño: escribe desde cuándo es tuyo y toca **Pedir que lo revisen**. Una persona del equipo lo revisa en 72 h; vuelve a entrar con ese número para ver la respuesta. Si dice que no, puedes pedirlo otra vez a los 30 días. Pasa igual al cambiar tu número en Mi cuenta: tu cuenta sigue con el de antes. |
+| Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Baneada: apelar ahí mismo o tocar **Ver mi cuenta**. Cerrada o fusionada: pasar a una persona de Soporte. |
 | Tú pediste borrar tu cuenta y entras antes de los 30 días | Entras como siempre y el borrado se cancela. | Si todavía quieres borrarla, pídelo otra vez. |
 | El equipo está borrando la cuenta (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
+
+## Con la cuenta suspendida
+Después de escribir tu código, **Ver mi cuenta** abre una página con lo tuyo. Ahí puedes:
+- ver **por qué** está suspendida y hasta cuándo, y **apelar** una vez (o ver cómo va tu apelación);
+- **mirar** lo que tienes con dinero en curso: pedidos, citas, boletos y reembolsos. Es solo para mirar;
+- **bajar tus datos** (te mandamos otro código; el archivo tarda unos minutos y se baja una vez);
+- **borrar tu cuenta** (con otro código) y, durante 30 días, arrepentirte ahí mismo. Una cuenta cerrada por To'Latino (baneada) no se borra sola: se pide a Soporte.
+
+Lo demás está cerrado: no se puede pedir, publicar, escribir ni entrar al panel de un negocio. La página dura 60 minutos en ese teléfono; después
+se entra otra vez con el código. Con la llave de acceso no se abre: hace falta el código por texto. Cuando la suspensión termina, entras como siempre; si
+habías pedido borrar la cuenta, al entrar se cancela el borrado.
 
 ## Preguntas frecuentes
 - **¿Me piden mi estatus, ITIN o seguro social?** Nunca. Solo tu teléfono y tu nombre.
@@ -80,11 +92,23 @@ straight in; if it is new, we ask for your name.
 | Asked for the code on one device and types it on another | «The code expired. Ask for a new one.» | Ask for the code in the same browser or device where you will type it. |
 | Asked for another code and types the first one | «That code is not right. Check it and try again.» | Use the last one received: asking for another one from the same device turns off the earlier one. Each code works only once. |
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
-| Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
-| Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
+| Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Appeal right there or tap **My account** (below: «With a suspended account»). It lifts on its own on that date. |
+| The number belonged to an account that was deleted while banned | "We couldn't use this number. If it's yours, ask us to review it." | Numbers change owners: write since when it has been yours and tap **Ask for a review**. A person on the team reviews it within 72 h; sign in again with that number to see the answer. If the answer is no, you can ask again after 30 days. The same happens when you change your number in My account: your account keeps the old one. |
+| Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Banned: appeal right there or tap **My account**. Closed or merged: pass to a Support person. |
 | You asked to delete your account and you sign in within 30 days | You sign in as usual and the deletion is cancelled. | If you still want to delete it, ask again. |
 | The team is deleting the account (30 days of grace) | «This account is being deleted: it is fully erased on *the date*. If this is a mistake, contact Support before then.» | Support can ask an Admin to restore it before the date. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
+
+### With a suspended account
+After you type your code, **My account** opens a page with what is yours. There you can:
+- see **why** it is suspended and until when, and **appeal** once (or see how your appeal is going);
+- **look at** what you have with money in progress: orders, appointments, tickets and refunds. It is view only;
+- **download your data** (we text you another code; the file takes a few minutes and downloads once);
+- **delete your account** (with another code) and, for 30 days, change your mind right there. An account closed by To'Latino (banned) is not deleted this way: ask Support.
+
+Everything else is closed: you cannot order, post, write or open a business panel. The page lasts 60 minutes on that phone; after that, sign in
+again with the code. A passkey does not open it: the text code is needed. When the suspension ends you sign in as usual; if you had asked to delete
+the account, signing in cancels the deletion.
 
 ### FAQ
 - **Do you ask for my status, ITIN or social security number?** Never. Only your phone and your name.

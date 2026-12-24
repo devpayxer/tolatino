@@ -11,7 +11,7 @@ import { posix } from "node:path";
 const G = "accionProtegida", W = "apps/web/", LISTA = "guardianes/fragmentos/accion-protegida.json";
 export const NOMBRE = G;
 // Las llamadas que protegen lo que reciben, y las propiedades cuya función solo se llama desde un corredor protegido (3).
-const SEGURAS = new Set(["conRed", "conRedAdm"]), DE_CORREDOR = /^(c|x|ctx|o)\.run$/, PROPIEDADES = new Set(["hacer", "apply"]);
+const SEGURAS = new Set(["conRed", "conRedAdm"]), DE_CORREDOR = /^(c|x|ctx|o)\.(run|guardaHorario)$/, PROPIEDADES = new Set(["hacer", "apply"]);
 // Piezas compartidas que reciben la función de la pantalla y atrapan su fallo (se comprueba en (3)): nombre → [archivo, cómo la llama].
 const PIEZAS = { noEntregaBloques: ["panel/NoEntrega.tsx", "c.run(() => o.accion("], renovBanco: ["panel/Patrocinio.tsx", "c.run(noRenovar"], abrirReporte: ["(app)/comunidad/Reportar.tsx", "await r.enviar(m, nota).catch("], comprobar: ["_dir/LugarCarro.tsx", "void z.comprobar("] };
 
@@ -101,7 +101,9 @@ export function accionProtegida({ existsSync, readFileSync: lee, falla, sinComen
   if (!/await conRedAdm\(\(\) => c\.hacer\(/.test(t(COLAS))) falla(G, COLAS, 0, "la hoja de confirmar (ConfirmarMotivo) llama con conRedAdm");
   if (!/const run = \(f: \(\) => Promise<ResAdm>.*?await conRedAdm\(f, /.test(t(COLAS))) falla(G, COLAS, 0, "run de Colas llama con conRedAdm");
   if (!/const r = await conRed\(f\);/.test(t(PANEL))) falla(G, PANEL, 0, "run del panel llama con conRed");
-  for (const f of archivos.filter((x) => /^apps\/web\/app\/.*\.tsx$/.test(x) && existsSync(x))) for (const m of t(f).matchAll(/(.{0,60})\b\w+\.(hacer|apply)\(/g)) if (!/(conRedAdm\(\(\) => |run\(\(\) => |run\(async \(\) => )$/.test(m[1])) falla(G, f, 0, `.${m[2]}( fuera de un corredor que atrapa el fallo`);
+  // CIT-3 · Guardar un horario va por guardaHorario, que llama a lo que recibe dentro del run del panel.
+  if (!/useCallback<AlGuardar>\(\(f, ok, after\) => run\(async \(\) => \(await f\(\)\) as Res, /.test(t(`${W}app/panel/Cierre.tsx`)) || !/guardaHorario = useGuardaHorario\(run, setUi\)/.test(t(PANEL))) falla(G, `${W}app/panel/Cierre.tsx`, 0, "guardaHorario llama a la acción dentro del run del panel");
+  for (const f of archivos.filter((x) => /^apps\/web\/app\/.*\.tsx$/.test(x) && existsSync(x))) for (const m of t(f).matchAll(/(.{0,60})\b\w+\.(hacer|apply)\(/g)) if (!/(conRedAdm\(\(\) => |run\(\(\) => |run\(async \(\) => |\bguardaHorario\((?:async )?\(\) => )$/.test(m[1])) falla(G, f, 0, `.${m[2]}( fuera de un corredor que atrapa el fallo`);
   // Un formulario con useActionState recibe la acción entera (a veces como prop): también se envuelve.
   for (const f of archivos.filter((x) => /^apps\/web\/app\/.*\.tsx$/.test(x) && existsSync(x))) for (const m of t(f).matchAll(/useActionState\((.{0,90})/g)) if (!/^\(.*?\) => conRed(Adm)?\(/.test(m[1])) falla(G, f, 0, "useActionState sin conRed: el formulario tumba la pantalla si la acción falla");
   for (const [k, [f, q]] of Object.entries(PIEZAS)) if (!t(`${W}app/${f}`).includes(q)) falla(G, `${W}app/${f}`, 0, `${k} ya no atrapa el fallo de la función que recibe`);

@@ -153,7 +153,7 @@ const hace = (num, h) => sql(`set session_replication_role = replica; update ope
     ok(op(w1, 'status_detail') === 'work' && avisos(w1, 'biz_cita_trabajo') === 1, '«Trabajando»: no se cierra; se le pregunta al negocio, una vez');
 
     console.log('7 · Lo que no cambia');
-    const n1 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000, paso: 'road', hace: 90 }); bien(await paso(H, n1, 'nadie'), 'nadie'); await barrido('depositoSobra');
+    const n1 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000, paso: 'road', hace: 90 }); bien(await paso(H, n1, 'llegue'), 'llegué'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${n1}')`); bien(await paso(H, n1, 'nadie'), 'nadie'); await barrido('depositoSobra');
     ok(sobra(n1) === '-' && salio(n1) === '0|0' && libro(n1) === '5000|0', '«No había nadie»: el depósito sigue su regla');
     const n2 = cita(H.id, 'hogar', gratis, 0, { k: 'pres', dep: 5000, paso: 'ready' }); sql(`update payments set status = 'held', captured_at = null, failure_code = 'charge_expired_for_capture' where operation_id = ${deOp(n2)}; update sim_intents set status = 'canceled', captured_cents = 0 where id = (select stripe_payment_intent from payments where operation_id = ${deOp(n2)} and kind = 'deposit')`);
     const rn = await paso(H, n2, 'entregado'); ok(!rn?.ok || (sobra(n2) === '0' && salio(n2) === '0|0'), `lo retenido que nunca se cobró no se devuelve (${op(n2, 'status_detail')})`);
