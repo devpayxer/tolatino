@@ -1,7 +1,7 @@
 // Seguridad · S-83 (24 dic) · Noche, por la pantalla y hasta el dinero: nadie marcó la mesa con depósito, el local dice después «No llegaron» desde su panel y al cliente se le avisa de
 // verdad (avisos.ts), con su monto y su plazo entero. Los casos finos y las carreras: pruebas/e2e/noche-cuentas.cjs. Precondiciones propias (corre dos veces seguidas): sus reservas.
 // Uso: node pruebas/e2e/noche-no-llegaron.cjs   (la base y el servidor de pruebas arriba).
-const ENT = require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs'), { detalle } = require('../lib/detalle.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, L = 'la-terraza-night', CLI = '5705550422', NEG = '5705550366';
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
@@ -35,7 +35,7 @@ const vence = (n) => sql(`update operations set details = details || jsonb_build
   try {
     const cli = await pag(390, 844), cliD = await pag(1360, 900, 'en'), neg = await pag(390, 844), negD = await pag(1360, 900);
     await entrar(cli, CLI); await entrar(cliD, CLI); await entrar(neg, NEG); await entrar(negD, NEG);
-    const dice = async (p, n, que) => { await p.goto(`${B}/panel/${L}/hoy?det=noche:${n}`); await p.getByRole('button', { name: que, exact: true }).click(); };
+    const dice = async (p, n, que) => { await p.goto(`${B}/panel/${L}/hoy?det=noche:${n}`); await detalle(p).getByRole('button', { name: que, exact: true }).click(); };
 
     console.log('1 · Nadie marcó; el local dice «No llegaron»');
     const a = mesa(); ok(uno(a, 'status_detail') === 'por_aclarar', 'queda por aclarar');
@@ -59,7 +59,7 @@ const vence = (n) => sql(`update operations set details = details || jsonb_build
     ok(cobro(c) === 'captured|0' && sql(`select count(*) from help_requests h join operations o on o.id = h.operation_id where o.number = '${c}' and h.status = 'escalated'`) === '1', 'el caso queda abierto y el depósito no se mueve');
 
     console.log('3 · El local contesta tarde');
-    const d = mesa(); await neg.goto(`${B}/panel/${L}/hoy?det=noche:${d}`); const bt = neg.getByRole('button', { name: 'No llegaron', exact: true }); await bt.waitFor(); vence(d); await bt.click();
+    const d = mesa(); await neg.goto(`${B}/panel/${L}/hoy?det=noche:${d}`); const bt = detalle(neg).getByRole('button', { name: 'No llegaron', exact: true }); await bt.waitFor(); vence(d); await bt.click();
     ok(await espera(() => uno(d, 'status_detail') === 'nadie_dijo') && uno(d, `details ? 'fue_neg'`) === 'f' && avisos(d) === '', 'con la pantalla abierta de antes: no cuenta');
     barrer(); ok(await espera(() => { barrer(); return cobro(d) === 'refunded|5000'; }), `y el depósito vuelve al cliente (${cobro(d)})`);
     ok(!err.length, 'sin errores en la página' + (err[0] ? `: ${err[0]}` : ''));

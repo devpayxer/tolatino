@@ -18,7 +18,7 @@ const casos = [
   // la que nadie marcó se cierra sola
   [N, "when ${DUDA_SQL} then 'por_aclarar' else", 'else'],
   // con una Ayuda abierta se mueve solo
-  [N, ', true, !!x?.ayuda)', ', true)'],
+  [N, ', true, x.ayuda, ', ', true, false, '],
   // una Ayuda ya resuelta detiene la devolución
   [N, "h.status in ('open', 'answered', 'escalated')", 'true'],
   // la devolución no vuelve a mirar
