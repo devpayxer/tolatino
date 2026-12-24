@@ -59,7 +59,10 @@ const persona = async (nom) => { const tel = await require('../lib/telefono-libr
       const x = await L('pedido-cancelar').cancelarAceptadoNegocio({ negocio: B, numero: r.numero, userId: dueno, motivo: 'cierre', texto: '', puedeDrive: true }); ok(x.ok, 'el negocio cancela', x.msg);
       const e = await est(r.numero), usd = L('dinero-comun').usd(TOTAL), frase = `Te devolvimos ${usd}${parte ? ' en total' : ''} a tu tarjeta`; ok(e.pago === 'refunded' && e.vuelto === TOTAL && e.salio === TOTAL && e.devs === (parte ? 2 : 1), 'vuelve justo lo cobrado, ni un centavo más', e);
       const av = (await q1(`select body as t from notifications where user_id = $1::uuid and ref_id = $2 and tpl = 'ord_cx_neg'`, [u, r.numero]))?.t ?? '', pg = await L('cierre-cliente').cierreDelCliente(u, r.numero);
-      ok(av.includes(frase), `el aviso: «${frase}»`, av); ok(pg?.dinero.es.includes(frase) && pg.dinero.en.includes(`We refunded ${usd}${parte ? ' in total' : ''} to your card`), 'su página dice lo mismo, en los dos idiomas', pg); }
+      ok(av.includes(frase), `el aviso: «${frase}»`, av); ok(pg?.dinero.es.includes(frase) && pg.dinero.en.includes(`We refunded ${usd}${parte ? ' in total' : ''} to your card`), 'su página dice lo mismo, en los dos idiomas', pg);
+      // Lo que el equipo resolvió a mano no entra en refunded_cents, pero también salió: cuenta en el total.
+      if (parte) { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(`update refunds set status = 'pending', manual_at = now() where payment_id = $1::bigint and amount_cents = $2::int`, [p.id, TOTAL - parte]); await c.query(`update payments set refunded_cents = $2::int, status = 'partially_refunded' where id = $1::bigint`, [p.id, parte]); await c.query('commit'); } finally { c.release(); }
+        const m = await L('devuelto-total').conLoYaDevuelto(e.id, [{ e: 'hecha', monto: TOTAL - parte }]); ok(m[0].total === TOTAL, 'con una resuelta a mano, el total también la cuenta', m); } }
 
     console.log('\nCOM-24 · la tarjeta que el banco rechazó');
     const u = await persona('Tarjeta'), guarda = (pm, l4, def) => q(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', $3, '12/30', $4, true)`, [u, pm, l4, def]);
