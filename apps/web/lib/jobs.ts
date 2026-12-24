@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
 import { usd } from "./dinero-comun";
-import { ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
+import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
 export { PROHIBIDO };
 
 /* Jobs (prototipo jobAdd / jobDetVals / jobApVals / jobStVals; panel jobBlocks / jobDet; modelo «JobPosting» y
@@ -30,8 +30,8 @@ export async function vacantesFicha(negocio: string, userId: string | null) {
   const r = await db().query<Vacante & { saved: boolean; mi: EstApp | null; ivOk: boolean }>(
     `select ${VAC_SQL},
             coalesce($2::uuid is not null and exists (select 1 from job_saves s where s.job_id = j.id and s.user_id = $2::uuid), false) as saved,
-            (select a.status from job_applications a where a.job_id = j.id and a.user_id = $2::uuid order by a.id desc limit 1) as mi,
-            coalesce((select a.interview_confirmed from job_applications a where a.job_id = j.id and a.user_id = $2::uuid order by a.id desc limit 1), false) as "ivOk"
+            (select a.status from job_applications a where a.job_id = j.id and a.user_id = $2::uuid and not ${CORTADA_SQL} order by a.id desc limit 1) as mi,
+            coalesce((select a.interview_confirmed from job_applications a where a.job_id = j.id and a.user_id = $2::uuid and not ${CORTADA_SQL} order by a.id desc limit 1), false) as "ivOk"
        from job_postings j where j.business_id = $1 and vacante_en_vivo(j) order by j.published_at desc nulls last limit 30`, [negocio, userId]);
   return r.rows;
 }
@@ -60,7 +60,7 @@ export async function vacanteDetalle(negocio: string, jobId: string, userId: str
   if (!j) return null;
   const app = userId ? (await db().query<{ number: string; status: EstApp; ivOk: boolean; at: string }>(
     `select a.number, a.status, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-       from job_applications a where a.job_id = $1::bigint and a.user_id = $2 order by a.id desc limit 1`, [jobId, userId])).rows[0] ?? null : null;
+       from job_applications a where a.job_id = $1::bigint and a.user_id = $2 and not ${CORTADA_SQL} order by a.id desc limit 1`, [jobId, userId])).rows[0] ?? null : null;
   return { ...j, app, sim: await parecidas(db(), jobId, negocio) };
 }
 export type VacanteDet = NonNullable<Awaited<ReturnType<typeof vacanteDetalle>>>;
@@ -80,6 +80,8 @@ export async function aplicar(userId: string, negocio: string, p: AplicarIn): Pr
   const note = String(p.note ?? "").trim().slice(0, 200) || null;
   if (!/^\d{1,18}$/.test(String(p.job))) return no("Esa vacante no existe.", "That job does not exist.");
   return tx(async (c) => {
+    // S-46 · Primero el negocio, en su propia consulta: si el equipo lo está frenando en este momento, se espera y la vacante se mira ya con el freno puesto.
+    await c.query(`select 1 from businesses where id = $1 for share`, [negocio]);
     const j = (await c.query<{ id: string; city_id: string; req: unknown[] }>(
       `select j.id::text, j.city_id, j.requirements as req from job_postings j where j.id = $1::bigint and j.business_id = $2 and vacante_en_vivo(j) for share`, [p.job, negocio])).rows[0];
     if (!j) return no("Esta vacante ya no recibe solicitudes.", "This job is no longer taking applications.");

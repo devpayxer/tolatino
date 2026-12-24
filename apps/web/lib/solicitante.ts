@@ -23,7 +23,8 @@ export const SOLICITANTE_SQL = `a.name, a.phone, a.note, ${VENCIDA_SQL} as venci
   (a.cut_at is null and a.status in ('contact', 'interview') and count(*) filter (where a.status in ('contact', 'interview')) over (partition by a.job_id, a.created_at < j.published_at) <= j.openings) as contratada`;
 
 /* S-46 · Lo que se lee de una solicitud que cerró el equipo («cut»); en la base queda retirada, para que la persona pueda volver a aplicar. */
-export const ESTADO_SOL = "case when a.status = 'withdrawn' and a.cut_at is not null then 'cut' else a.status end";
+export const CORTADA_SQL = "(a.status = 'withdrawn' and a.cut_at is not null)"; // si la vacante vuelve, en su página es como si no hubiera aplicado: puede aplicar otra vez
+export const ESTADO_SOL = `case when ${CORTADA_SQL} then 'cut' else a.status end`;
 
 type Crudo = { name: string; phone: string | null; note: string | null; vencida: boolean; contratada: boolean };
 const inicial = (n: string) => (n === "Cuenta borrada" ? n : nombreCorto(n.replace(/[^\p{L}\s'’-]/gu, "").split(/\s+/).filter((x) => /\p{L}/u.test(x)).join(" ")));

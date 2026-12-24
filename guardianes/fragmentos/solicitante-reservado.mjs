@@ -71,6 +71,8 @@ export function solicitanteReservado({ readFileSync, existsSync, archivos, falla
     ["a.status in ('sent', 'seen', 'contact', 'interview') as abierta", "abiertas son las cuatro que esperan algo"],
     ["`select ${ESTADO_SOL} as status, ci.timezone as tz", "contestar distingue la que cerró el equipo"],
     ['if (a.status === "cut") return no(', "una solicitud que cerró el equipo no se contesta"],
+    ["await c.query(`select 1 from businesses where id = $1 for share`, [negocio]); const j = (await c.query", "quien aplica espera a que termine de frenarse el negocio"],
+    ["where a.job_id = $1::bigint and a.user_id = $2 and not ${CORTADA_SQL} order by", "en la vacante que vuelve, la cerrada por el equipo no sale como retirada"],
     ["`select a.number, ${ESTADO_SOL} as status,", "la persona lee que ya no está disponible, no que la retiró"],
   ]);
   pide(`${L}mi-cuenta.ts`, [["j.title, ${ESTADO_SOL} as st,", "la lista de Empleos dice cerrada, no retirada"]]);

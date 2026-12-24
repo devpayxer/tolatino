@@ -41,6 +41,17 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const corta = (x) => x.name === 'Nora Q.' && x.phone === null && x.note === null && !/5550199|0199|Quintana|lunes/.test(JSON.stringify(x));
     const soloNombre = (x) => x.name === 'Nora Isabel Quintana' && x.phone === null && x.note === null && !/0199|lunes/.test(JSON.stringify(x));
 
+    console.log('0 · Aplicar mientras el equipo frena el negocio (S-46)');
+    const freno = new Client({ connectionString: ENT.DBURL }), otroB = (await cli.query(`select j.id::text as id, j.business_id as b from job_postings j where vacante_en_vivo(j) and j.business_id <> $1 order by j.id limit 1`, [B])).rows[0], quien = await persona(); await freno.connect();
+    try {
+      await freno.query('begin'); await freno.query(`set local lock_timeout = '5s'`); await freno.query('update businesses set updated_at = updated_at where id = $1', [otroB.b]);
+      const pid = (await freno.query('select pg_backend_pid() as p')).rows[0].p, yo = (await cli.query('select pg_backend_pid() as p')).rows[0].p;
+      const va = J.aplicar(quien, otroB.b, { job: otroB.id, name: 'Nora Isabel Quintana', phone: '5705550199', exp: 1, days: [1], langs: ['es'], reqs: true });
+      let espera = false; for (let k = 0; k < 40 && !espera; k++) { espera = (await freno.query('select $1::int = any(pg_blocking_pids($2::int)) as e', [pid, yo])).rows[0].e; if (!espera) await new Promise((r) => setTimeout(r, 50)); }
+      await freno.query('rollback'); const r = await va;
+      ok(espera && r.ok === true, `quien aplica espera a que termine${r.ok ? '' : ` (${r.msg.es})`}`);
+    } finally { await freno.end(); }
+
     console.log('1 · La solicitud');
     const vj = await vacante(), T = {};
     for (const st of ['sent', 'seen', 'contact', 'interview']) { T[st] = await sol(vj, st); ok(entera(await ve(T[st])), `viva (${st}), aplicó hace 120 días: entera`); }
@@ -94,6 +105,9 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     avisosP.length = 0; await J.avisarSolicitud(C.interview.id, 'cut');
     ok(avisosP.length === 1 && avisosP[0][1] === 'job_reply' && /no es culpa tuya/.test(JSON.stringify(avisosP)) && !/estafa|fraude|seguridad|denuncia|scam|fraud|safety/i.test(JSON.stringify(avisosP)), 'el aviso no acusa a nadie');
     ok(await q1(`insert into job_applications (number, job_id, business_id, city_id, user_id, name, phone, experience, days, languages) values ('J-' || nextval('job_app_number_seq'), $1::bigint, $2, 'hzl', $3, 'Nora Isabel Quintana', '+15705550199', 1, '{1}', '{es}') returning true`, [vs, B, C.sent.u]) === true, 'si la vacante vuelve, la persona puede aplicar otra vez');
+    await cli.query('savepoint vuelve'); await cli.query(`delete from job_applications where job_id = $1::bigint and user_id = $2 and cut_at is null`, [vs, C.sent.u]);
+    ok((await J.vacanteDetalle(B, vs, C.sent.u))?.app === null && (await J.vacantesFicha(B, C.sent.u)).find((x) => x.id === vs)?.mi == null, 'y su página no le dice que se retiró');
+    await cli.query('rollback to savepoint vuelve');
     const fil = await sol(await vacante('filled', 5), 'interview'); ok((await J.cortarSolicitudes(cxt, B)).includes(otra.id) && corta(await ve(fil)), 'el negocio entero: se cierran todas, también la de quien contrató');
 
     console.log('3 · El carro a cambio');

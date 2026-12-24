@@ -12,6 +12,8 @@ const casos = [
   [PG, 'select job_id::text as j from job_applications where id', 'select * from job_applications where id', 'todas las columnas'],
   [PG, 'select job_id::text as j from job_applications where id', 'select to_jsonb(z)::text as j from job_applications z where id', 'la fila entera en un json'],
   [AN, '(select count(*)::int from job_applications a where a.job_id = j.id) as apps', "(select string_agg(a.phone, ',') from job_applications a where a.job_id = j.id) as apps", 'otro archivo, dentro de una subconsulta'],
+  [J, "    await c.query(`select 1 from businesses where id = $1 for share`, [negocio]);\n", '', 'espera a que termine de frenarse'],
+  [J, 'a.user_id = $2 and not ${CORTADA_SQL} order by', 'a.user_id = $2 order by', 'no sale como retirada'],
   [L + 'novedades.ts', 'export async function ', 'export const zzPrueba = (n: string) => db().query(`select ja.note from job_applications as ja where ja.business_id = $1`, [n]);\nexport async function ', 'un lector nuevo en otro archivo'],
   // La regla.
   [S, 'SOLICITUD_DIAS = 30', 'SOLICITUD_DIAS = 300', 'otro plazo'],
