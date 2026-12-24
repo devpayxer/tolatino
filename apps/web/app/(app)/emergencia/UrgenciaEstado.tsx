@@ -36,6 +36,11 @@ function cayo(u: UrgenciaVista, es: boolean, hayLista: boolean): Cabeza | null {
     `${E2(`${n} ya no va.`, `${n} is no longer coming.`)} ${pago} ${hayLista ? E2("Llama directo a uno de estos.", "Call one of these directly.") : E2("No tenemos otro negocio que llegue ahora a donde estás. Si hay peligro, llama al 911.", "We have no other business that can reach you right now. If there is danger, call 911.")}`];
   return null;
 }
+/* Quién canceló la urgencia. Sin una visita (la canceló mientras se buscaba), la persona. */
+export function quienCancelo(u: UrgenciaVista | null, es: boolean): string {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), c = u?.cita, por = c?.st === "cancelled" ? c.por : "user";
+  return por === "user" ? E2("La cancelaste", "You cancelled it") : por === "business" ? E2(`${c!.negocio} la canceló`, `${c!.negocio} cancelled it`) : E2("Se canceló", "It was cancelled");
+}
 /* La solicitud E-…: null = la pantalla de siempre. */
 export function cabezaSolicitud(u: UrgenciaVista | null, es: boolean, hayLista: boolean): Cabeza | null {
   if (!u) return null;
@@ -46,6 +51,7 @@ export function cabezaSolicitud(u: UrgenciaVista | null, es: boolean, hayLista: 
   const n = c.negocio;
   if (c.nadie) return ["info", ...ROJO, E2("DIJERON QUE NO HABÍA NADIE", "THEY SAID NOBODY WAS THERE"), E2(`${n} dice que no había nadie`, `${n} says nobody was there`), c.reciente ? E2("Si no fue así, busca a otro: sale a los demás negocios y no te cuesta nada.", "If that is not right, find someone else: it goes to the other businesses at no cost.") : E2("Si todavía necesitas ayuda, pide otra urgencia.", "If you still need help, ask for another emergency.")];
   if (c.st === "done") return ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("TERMINADA", "DONE"), n, E2("La visita ya terminó. Mira cómo quedó en tu visita.", "The visit is over. See how it ended in your visit.")];
+  if (c.st === "cancelled") return ["close", ...GRIS, E2("CANCELADA", "CANCELLED"), quienCancelo(u, es), E2("Ya no va nadie. Si todavía necesitas ayuda, pide otra.", "Nobody is coming. If you still need help, ask for another.")];
   if (c.st !== "confirmed") return ["info", ...GRIS, E2("CERRADA", "CLOSED"), n, E2("Esa visita quedó cerrada. Mira cómo terminó en tu visita.", "That visit was closed. See how it ended in your visit.")];
   if (c.pregunta) return ["clock", ...ROJO, E2("¿YA LLEGÓ?", "ARE THEY THERE?"), E2(`¿Ya llegó ${n}?`, `Has ${n} arrived?`), E2(`Prometió llegar cerca de las ${c.hora}. Buscar a otro cancela con ${n} y no te cuesta nada.`, `They promised to arrive around ${c.hora}. Finding someone else cancels with ${n} at no cost.`)];
   if (c.dice) return ["info", ...AZUL, E2("MARCÓ QUE LLEGÓ", "MARKED AS ARRIVED"), E2(`${n} dice que ya llegó. ¿No hay nadie?`, `${n} says they arrived. Is nobody there?`), E2(`Si no hay nadie, busca a otro: cancela con ${n} y no te cuesta nada.`, `If nobody is there, find someone else: it cancels with ${n} at no cost.`)];

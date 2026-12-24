@@ -28,6 +28,7 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
 |---|---|
 | «Agotado hoy» | Vuelve solo a las 6 AM del día siguiente. «Hasta el viernes»: el viernes a las 6 AM. «Hasta que lo actives»: hasta que lo actives. |
 | Cuenta del día llega a 0 | Se agota solo; a las 6 AM vuelve a su número. |
+| Lo que suma una opción pasa de $1,000 o es menos de $0 | No se guarda y te dice el límite. |
 | Quitar un plato o una categoría | No se borra: deja de salir. Los pedidos ya hechos conservan su copia. |
 | To’Latino oculta un plato o pausa el Menú o los pedidos | El dueño ve el aviso con el motivo arriba del menú y la etiqueta «OCULTO POR TO’LATINO» en el plato. |
 | Free | Se ven 5 platos en la página y hasta 10 pedidos en línea al mes. |
@@ -91,6 +92,7 @@ The owner (or whoever has access to «What you sell») builds their menu:
 |---|---|
 | «Sold out today» | It comes back by itself at 6 AM the next day. «Until Friday»: Friday at 6 AM. «Until you turn it on»: until you turn it on. |
 | The daily count reaches 0 | It sells out by itself; at 6 AM it goes back to its number. |
+| What an option adds is over $1,000 or under $0 | It is not saved and tells you the limit. |
 | Remove an item or a category | It isn't deleted: it stops showing. Orders already placed keep their copy. |
 | To'Latino hides an item or pauses the Menu or orders | The owner sees the notice with the reason above the menu and the label «HIDDEN BY TO'LATINO» on the item. |
 | Free | 5 items show on the page and up to 10 online orders a month. |

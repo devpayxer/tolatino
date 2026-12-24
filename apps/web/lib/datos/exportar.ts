@@ -10,6 +10,7 @@ import { db, tx } from "../db";
 import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
 import { VE_LA_NOTA } from "../lugar-pedido";
+import { AVISO_CERRADO } from "../solicitud-cerrada";
 import { zipPorPartes } from "../pases/zip";
 import { OPERACION_DELICADA } from "../operacion-delicada";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
@@ -75,6 +76,7 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     if (tabla && !columnaSale(tabla, k)) continue;
     if (tabla && columnaInterna(tabla, k)) continue; // 22 nov · «internas» del mapa de datos (el nombre de búsqueda de la puerta, la ruta de la copia de revisión)
     if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }
+    if (f.__cerrado__ === true && k === "body") { o[k] = null; continue; } // S-103 · el aviso de una solicitud que ya no es de su negocio: sin lo de la persona
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
@@ -149,6 +151,7 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
       const fuera = new Set([...(refs.get(f.tabla) ?? [])].filter((x) => x !== f.columna));
       if (f.tabla === "users") fuera.add("merged_into");
       out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
+      if (f.tabla === "notifications") { const p = out[out.length - 1]!; p.sql = p.sql.replace("select *", `select *, ${AVISO_CERRADO("notifications")} as "__cerrado__"`); } // S-103 · cuáles ya no son de su negocio
     }
     out.push(privadaDe(pre, k));
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.

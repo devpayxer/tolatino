@@ -27,6 +27,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 |---|---|
 | El negocio confirma | Se cobra y se descuenta del total. |
 | No puede, o vence sin respuesta | Se libera: no se cobra. |
+| No puede, y la cita salió de un presupuesto a hasta 3 | No se cobra. En la cita toca **Elegir otro presupuesto** para reservar con otro de los que te respondieron, si su precio todavía vale. Si no, **Ver tu presupuesto** te deja mandarlo otra vez. |
 | Pediste una cita, el negocio te propone otra hora y no la aceptas (o pasa el tiempo para contestar) | No hay cita; se libera. Tienes 24 horas para contestar, y nunca más allá de la hora que te propone. Tu cita y el aviso dicen hasta cuándo. |
 | Mientras lo piensas, el negocio dice que ya no puede | No hay cita: se suelta el depósito, sin cobro, y te avisamos. |
 | Cancelas una solicitud | Gratis; se libera. |
@@ -43,6 +44,9 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
 | Tu cita de Auto o de Hogar terminó | **Tu dinero** dice cuánto **pagaste en total** (depósito, lo cobrado a tu tarjeta y lo pagado en persona, menos lo que volvió) y, si falta algo, cuánto queda **por pagar**. |
+| Te devuelven parte del depósito antes de terminar | Esa parte se paga en persona. Ejemplo: total de $186, depósito de $50 y $20 devueltos: en persona pagas $156. Tú y el negocio leen el mismo número: «En la app se cobraron $50 y volvieron $20 a la tarjeta. En persona: $156 de un total de $186.» |
+| Te devuelven algo después de terminar | No cambia lo que se paga en persona. Con el mismo ejemplo, siguen siendo $136, y tu cita dice cuánto volvió. |
+| La visita cuesta $0 | «Gratis» es la que el negocio marcó así: no lleva depósito. Si dice «Sin cargo de visita» y pide depósito, dice cuánto es, y vuelve entero si no apruebas nada. |
 | El depósito fue más que el total | Pagaste el total, no el depósito. Ejemplo: $50 de depósito y $31.80 de total: «Pagaste en total $31.80. De tu depósito de $50, volvieron $18.20 a tu tarjeta». Mientras la devolución no sale, dice «vuelven». |
 | El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
 | El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
@@ -125,6 +129,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 |---|---|
 | The business confirms | It is charged and deducted from the total. |
 | They can't, or it expires with no answer | It is released: not charged. |
+| They can't, and the appointment came from an estimate sent to up to 3 | Not charged. On the booking, tap **Choose another estimate** to book with another of the ones that replied, if its price is still good. If not, **See your estimate request** lets you send it again. |
 | You asked for an appointment, the business proposes another time and you do not accept (or the time to answer passes) | There is no appointment; it is released. You have 24 hours to answer, and never past the time it proposes. Your appointment and the notice say until when. |
 | While you think about it, the business says it can no longer do it | There is no appointment: the deposit is released, nothing is charged, and we let you know. |
 | You cancel a request | Free; it is released. |
@@ -144,6 +149,9 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
 | Your Auto or Home booking is over | **Your money** says how much **you paid in total** (deposit, what was charged to your card and what you paid in person, minus what went back) and, if something is missing, how much is **left to pay**. |
+| Part of the deposit is refunded before the work is finished | That part is paid in person. Example: $186 total, $50 deposit and $20 refunded: you pay $156 in person. You and the business read the same number: “$50 was charged in the app and $20 went back to the card. In person: $156 of a $186 total.” |
+| Something is refunded after the work is finished | It does not change what is paid in person. In the same example it is still $136, and your booking says how much went back. |
+| The visit costs $0 | “Free” is one the business marked that way: it has no deposit. If it says “No visit charge” and asks for a deposit, it says how much, and it is fully refunded if you approve nothing. |
 | The deposit was more than the total | You paid the total, not the deposit. Example: $50 deposit and a $31.80 total: «You paid in total $31.80. Of your $50 deposit, $18.20 went back to your card». Until the refund goes out, it says «is going back». |
 | The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
 | The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |

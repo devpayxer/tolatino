@@ -11,7 +11,7 @@ const casos = [
   [OS, 'if (v.length > L.grupos) return no(', 'if (v.length > 99) return no(', 'rechaza lo que no vale'],
   [AO, 'const o = opcionesDeOficio(p.opts);', 'const o = { ok: true as const, v: p.opts as unknown as OpcionSvc[], es: "", en: "" };', 'pasaron por sus reglas'],
   [AO, 'gratisCobra(v.v.a, opts)', 'gratisCobra(v.v.a, antes?.opts)', 'pasaron por sus reglas'],
-  [AO, '    if (pide) return pide;\n    if (rub === "hogar"', '    if (rub === "hogar"', 'pasaron por sus reglas'],
+  [AO, 'confirmado ?? p?.confirma);\n    if (pide) return pide;\n', 'confirmado ?? p?.confirma);\n', 'pasaron por sus reglas'],
   [AO, '      suben.push(...cambiosDeOpciones(opts, o.v));\n', '', 'pasaron por sus reglas'],
   [AO, 'let opts: OpcionSvc[] = antes?.opts ?? [];', 'let opts: OpcionSvc[] = [];', 'las conserva si no se mandan'],
   [AO, 'peorCombinacion(v.v.a.sz ?? [v.v.cents], opts)', 'peorCombinacion(v.v.a.sz ?? [v.v.cents], antes?.opts)', 'cuya peor combinación queda en $0', 'servicioSinPrecioOculto'],

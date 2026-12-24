@@ -74,8 +74,16 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   // La cerró el equipo de To'Latino (no la persona): lo dice, con el motivo de la lista cerrada.
   const mc = s.cierre?.motivo && Object.hasOwn(MOTIVOS_CIERRE, s.cierre.motivo) ? MOTIVOS_CIERRE[s.cierre.motivo]! : null;
   if (s.cierre) H.cx = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CERRADA", "CLOSED"), E2("La cerró el equipo de To'Latino", "Closed by the To'Latino team"), mc ? E2(`Motivo: ${mc.es}. No se cobró nada.`, `Reason: ${mc.en}. Nothing was charged.`) : E2("No se cobró nada.", "Nothing was charged.")];
+  // HGR-20 · El elegido dijo que no podía: se dice quién, y se elige a otro si su precio vale o se manda otra vez.
+  const solto = s.destinos.filter((x) => x.solto).map((x) => x.negocio.nombre), nadie = solto.length ? (solto.length === 1 ? E2(`${solto[0]} no puede`, `${solto[0]} can’t do it`) : E2(`${solto.join(" y ")} no pueden`, `${solto.join(" and ")} can’t do it`)) : null;
+  const hayAQuien = s.destinos.some((x) => x.st === "expired" && !x.fue);
+  if (nadie && !pz) {
+    H.all![3] = E2("ELIGE OTRO", "PICK ANOTHER"); H.all![5] = E2(`${nadie}. Estos precios valen hasta el ${s.valida?.es ?? ""}: reserva con otro.`, `${nadie}. These prices are good until ${s.valida?.en ?? ""}: book with another.`);
+    H.exp = ["info", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN OTRO PRECIO", "NO OTHER PRICE"), nadie, hayAQuien ? E2("Nadie más te dio un precio. Mándala otra vez a los demás.", "Nobody else gave you a price. Send it again to the others.") : E2("Nadie más te dio un precio. Pídela a otro negocio.", "Nobody else gave you a price. Ask another business.")];
+    H.ven![5] = E2(`${nadie} y los demás precios valían hasta el ${s.valida?.es ?? ""}. Pídela otra vez y te contestan con el precio de hoy.`, `${nadie} and the other prices were good until ${s.valida?.en ?? ""}. Ask again and they reply with today’s prices.`);
+  }
   const h = H[cerrada]!;
-  const steps = [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => !["sent", "expired"].includes(x.st)).length}/${n}`, time: got.at(-1)?.at ?? "", state: cerrada === "fue" ? "next" : ["all", "used", "ven"].includes(cerrada) ? "done" : "current" },
+  const steps = [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => x.at && !["sent", "expired"].includes(x.st)).length}/${n}`, time: got.at(-1)?.at ?? "", state: cerrada === "fue" ? "next" : ["all", "used", "ven"].includes(cerrada) ? "done" : "current" },
     { label: pz ? E2("Apartas la pieza", "You hold the part") : E2("Reservas", "You book"), time: "", state: cerrada === "used" ? "done" : ["all", "part"].includes(cerrada) ? "current" : "next" }];
   const abierta = !["used", "cx", "exp", "fue", "ven"].includes(cerrada);
   const reservar = (x: Destino) => router.push(`/n/${x.negocio.id}?tab=svc&of=${x.st === "see" && x.diag ? x.diag.id : (x.item ?? "")}&pre=${s.numero}`);
@@ -102,6 +110,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   ];
   const otro: [string, string, () => void] = ["search", E2("Buscar otro negocio", "Find another business"), () => router.push(`/c/${s.categoria}`)];
   const acts: [string, string, () => void][] = cerrada === "fue" ? (s.st === "expired" ? [otro] : [otro, ["close", E2("Ya no la necesito", "No longer needed"), () => void hacer("cancelar")]]) : abierta ? [["close", pz ? E2("Ya no la necesito", "No longer needed") : E2("Ya no las necesito", "No longer needed"), () => void hacer("cancelar")]]
+    : cerrada === "exp" && nadie && !hayAQuien ? [otro]
     : cerrada === "exp" ? [["image", E2("Mandarla otra vez", "Send again"), () => void hacer("reenviar")]]
     : cerrada === "ven" ? [["image", E2("Pedirla otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no la necesito", "No longer needed"), () => void hacer("cancelar")]]
       : cerrada === "used" && s.cita ? [[pz ? "bag" : "calendar", pz ? E2("Ver tu apartado", "See your hold") : E2("Ver tu cita", "See your booking"), () => router.push(pz ? `/apartado/${s.cita}` : `/cita/${s.cita}`)]] : [];
@@ -113,8 +122,8 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
       {esBajo && <span className="flex-none rounded-[9px] bg-signal/20 px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] text-open-text">{E2("EL MÁS BAJO", "LOWEST")}</span>}
       {elegida && <span className="flex-none rounded-[9px] bg-ink px-2 py-1 font-mono text-[9px] font-bold tracking-[0.1em] text-white">{E2("ELEGIDO", "CHOSEN")}</span>}</div>);
     if (!ok) {
-      const t = x.fue ? E2("Ya no está disponible", "No longer available") : x.st === "sent" ? E2("Esperando respuesta", "Waiting for a reply") : x.st === "no" ? (pz ? E2("No la tiene", "Does not have it") : tr ? E2("No hace este traslado", "Does not do this transport") : E2("No hace este trabajo", "Does not do this job")) : x.st === "expired" ? (x.reply ? E2("Venció", "Expired") : E2("No respondió a tiempo", "Did not reply in time")) : x.st === "used" ? E2("Elegido", "Chosen") : E2("Cerrado", "Closed");
-      return <div key={x.negocio.id} className={`${caja} flex flex-col gap-2 p-3.5 ${x.fue || ["no", "expired", "closed"].includes(x.st) ? "opacity-70" : ""}`}>{quien}<div className="text-[12.5px] font-semibold text-ink/60">{t}</div>{r.nota && <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{r.nota}</p>}</div>;
+      const t = x.fue ? E2("Ya no está disponible", "No longer available") : x.st === "sent" ? E2("Esperando respuesta", "Waiting for a reply") : x.st === "no" ? (pz ? E2("No la tiene", "Does not have it") : tr ? E2("No hace este traslado", "Does not do this transport") : E2("No hace este trabajo", "Does not do this job")) : x.st === "expired" ? (x.reply ? E2("Venció", "Expired") : E2("No respondió a tiempo", "Did not reply in time")) : x.st === "used" ? E2("Elegido", "Chosen") : x.st === "cancelled" && !x.at ? E2("Cancelado sin respuesta", "Cancelled, no reply") : x.solto ? E2("No puede tomarlo", "Can’t take it") : E2("Cerrado", "Closed");
+      return <div key={x.negocio.id} className={`${caja} flex flex-col gap-2 p-3.5 ${x.fue || ["no", "expired", "closed", "cancelled"].includes(x.st) ? "opacity-70" : ""}`}>{quien}<div className="text-[12.5px] font-semibold text-ink/60">{t}</div>{r.nota && <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{r.nota}</p>}</div>;
     }
     if (pz && p) return (
       <div key={x.negocio.id} className={`${caja} flex flex-col gap-3 p-3.5 ${elegida ? "border-[1.5px] border-ink" : ""}`}>{quien}

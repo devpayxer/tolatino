@@ -27,6 +27,16 @@ export const siNoDe = (s: { k: string; a: Attrs | null; gratis?: boolean }, visi
 export const gratisSiL = (auto: boolean, siNo: number, E2: (es: string, en: string) => string): string => auto
   ? E2(`Gratis si apruebas el arreglo; si no, el diagnóstico cuesta ${money(siNo)}.`, `Free if you approve the repair; otherwise the diagnosis costs ${money(siNo)}.`)
   : E2(`Gratis si apruebas el arreglo; si no, la visita cuesta ${money(siNo)}.`, `Free if you approve the work; otherwise the visit costs ${money(siNo)}.`);
+/* 24 dic (HGR-40, sobre la decisión DS) · Cómo se dice una visita que cuesta $0, igual en la ficha, la reserva, el presupuesto, la cita y el panel. «Gratis» es solo lo que el negocio marcó
+   (items.is_free), que va sin depósito. A $0 sin esa marca es «Sin cargo de visita» y, si lleva depósito, se dice cuánto y que vuelve. `dep` es el que se cobra (depositoDe), nunca otra cuenta;
+   `siNo`, lo que se paga si no aprueba nada (siNoDe): eso es gratis solo con el arreglo. corto = el precio; largo = la frase entera. Guardián gratisSinDeposito. */
+export function visitaCero(v: { gratis?: boolean; dep?: number; siNo?: number }, es: unknown): { corto: string; largo: string; gratis: boolean } {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dep = v.dep ?? 0;
+  if (v.siNo) { const t = E2("Gratis con el arreglo", "Free with the repair"); return { corto: t, largo: dep ? `${t} · ${E2(`depósito de ${money(dep)}`, `${money(dep)} deposit`)}` : t, gratis: false }; }
+  if (v.gratis && !dep) { const t = E2("Gratis", "Free"); return { corto: t, largo: t, gratis: true }; }
+  const corto = E2("Sin cargo de visita", "No visit charge");
+  return { corto, largo: dep ? `${corto} · ${E2(`depósito de ${money(dep)}, vuelve si no apruebas nada`, `${money(dep)} deposit, refunded if you approve nothing`)}` : corto, gratis: false };
+}
 const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 /* Las unidades de «por medida» como van junto al precio («$6/pie²», «$450/cuadro»), en el orden en que se ofrecen: la ficha y el editor del panel. */
 export type Medida = (typeof HOGAR.unidades)[number];
@@ -42,11 +52,11 @@ export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, 
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), a = s.a ?? {};
   if (s.k === "cotiza") return E2("Se cotiza", "Quoted");
   if (s.k === "lav" && a.sz) return `${E2("Desde ", "From ")}${money(a.sz[0])}`;
-  if (s.gratis) return E2("Gratis", "Free");
+  if (s.gratis) return visitaCero({ gratis: true }, es).corto;
   if (s.k === "hora") return `${money(s.cents)}/h`;
   if (s.k === "area") return `${money(s.cents)}${medidaDe(a.u) ? `/${unidadL(es)[medidaDe(a.u)!]}` : ""}`;
   if (s.k === "plan") return `${money(s.cents)}${{ mes: E2("/mes", "/mo"), temp: E2("/temporada", "/season"), semana: "", quincena: "", nevada: "" }[a.fr ?? "mes"]}`;
-  if (!s.cents) return E2("Gratis", "Free");
+  if (!s.cents) return visitaCero({ siNo: siNoDe({ k: s.k, a }, 0) }, es).corto;
   return `${s.k === "desde" ? E2("Desde ", "From ") : ""}${money(s.cents)}`;
 }
 export const cuandoL = (s: Pick<S, "dur" | "a">, es: boolean) => { const d = s.a?.days, E2 = (x: string, y: string) => dosIdiomas(es, x, y); if (d) return d[0] === d[1] ? `${d[0]}${d[0] === 1 ? E2(" día", " day") : E2(" días", " days")}` : `${d[0]}–${d[1]}${E2(" días", " days")}`; const m = s.dur ?? 0; return m ? (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`) : ""; };

@@ -311,6 +311,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     rep = typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, "negocio") : null;
     await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
     await (await import("./urgencia-otra")).cayoEm(c, o.id, "cancelled"); // una urgencia sale en el momento a los demás
+    await (await import("./solicitudes")).reabrirPresupuesto(c, o.id, negocio); // HGR-20 · y un presupuesto se puede dar a otro
     await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : o.det?.rubro === "pro" ? bi("Canceló la oficina", "Cancelled by the office") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
     cita = o;
     return { ok: true };
