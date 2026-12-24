@@ -354,7 +354,7 @@ export async function caso(s: Staff, id: string) {
   // 9t · La foto de un mensaje (privada): se ve por /api/mensajes/foto/{id}, que la deja pasar con este caso abierto y lo anota en la auditoría.
   // Solo la foto y su conversación por nombre: el hilo no se lee desde aquí (eso es con un reporte, cola «chat»).
   // S-47 · Lo retenido por protección de menores: sin miniatura; abrir la foto es un paso aparte, y queda en la auditoría.
-  if (q.queue === "medios" && q.subject_kind === SOLO_ADMIN) return { ...base, negocio: null, legal: await (await import("./retencion-decidir")).casoLegal(s.id, q.subject_id) };
+  if (q.queue === "medios" && q.subject_kind === SOLO_ADMIN) return { ...base, negocio: null, legal: suyoP || suyoN ? null : await (await import("./retencion-decidir")).casoLegal(s.id, q.subject_id) };
   if (q.queue === "medios" && q.subject_kind === "media") {
     const fc = (await qAcceso<{ status: string; de: string; negocio: string | null; vecino: string | null; texto: boolean }>({ equipo: s.id }, 
       `select x.status, m.sender as de, b.name as negocio, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as vecino, m.body <> '' as texto

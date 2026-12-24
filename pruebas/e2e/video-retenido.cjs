@@ -206,6 +206,29 @@ const lisa = () => sharp({ create: { width: 64, height: 48, channels: 3, backgro
     await q(`update video_pasadas set termino_at = coalesce(termino_at, now()), empezo_at = now() - interval '2 hours', aviso_at = coalesce(aviso_at, now())`); await VA.barrerVideos({ ahora: Date.now() + 2 * 3600_000, presupuestoMs: 60_000 });
     ok(!(await qs(`select 1 from video_sin_explicar where resuelto_at is null and (clave like $1 or clave like $2)`, [`%${vl.uuid}%`, `%${vp.uuid}%`])).length, 'la revisión del almacén los da por explicados');
 
+    console.log('Lo que lee el dueño, según cómo estaba');
+    const panel = async (b) => { const p = await VN.videoPanel(b); return JSON.stringify([p.aprobado, p.revision, p.rechazado?.motivo ?? null, p.oculto?.motivo ?? null]); };
+    const deUno = async (b, id) => como(lector, () => AN.videoRetener(b, id, 'Motivo de prueba'));
+    const A1 = await video(await negocio()), A2 = await video(await negocio()); await decidir(A1, 'aprobar'); await decidir(A2, 'aprobar');
+    await deUno(A1.b, A1.id); await como(lector, () => AN.videoOcultar(A2.b, A2.id, true, "Tiene contenido que no se permite en To'Latino."));
+    ok((await fila(A1)).status === 'rechazado' && (await fila(A2)).status === 'oculto' && (await panel(A1.b)) === (await panel(A2.b)) && !!(await VN.videoPanel(A1.b)).oculto, `uno publicado: su panel dice lo mismo que con uno oculto (${await panel(A1.b)})`);
+    await q(`update business_videos set reviewed_at = now() - interval '40 days', oculto_at = now() - interval '40 days' where id in ($1, $2)`, [A1.id, A2.id]); ok((await panel(A1.b)) === (await panel(A2.b)), 'y pasados 30 días, también');
+    const A3 = await video(await negocio(), 'oculto'); await q(`update business_videos set oculto_motivo = 'Tiene música de otros artistas.', motivo_codigo = 'otro' where id = $1`, [A3.id]);
+    const a3 = JSON.stringify(await VN.videoPanel(A3.b)), av3 = AVISOS.length; await deUno(A3.b, A3.id); ok((await rv(A3)).copiada && JSON.stringify(await VN.videoPanel(A3.b)) === a3 && !AVISOS.slice(av3).some((x) => x.b === A3.b), 'uno que ya estaba oculto: su panel no cambia y no recibe nada');
+    for (const st of ['quitado', 'reemplazado', 'rechazado']) {
+      const x = await video(await negocio()); if (st === 'rechazado') await decidir(x, 'rechazar', 'Tiene música de otros artistas.'); else await q(`update business_videos set status = $2, ended_at = now() where id = $1`, [x.id, st]);
+      const a = JSON.stringify(await VN.videoPanel(x.b)), n = AVISOS.length, m = await deUno(x.b, x.id), r = await rv(x), f = await fila(x);
+      ok(m.ok && f.status === st && r?.copiada && (await abierta(r.id))?.equals(x.mp4) && (await casoLegal(r.sha256)).length === 1 && JSON.stringify(await VN.videoPanel(x.b)) === a && !AVISOS.slice(n).some((y) => y.b === x.b), `uno ${st} también se retiene, y su panel no cambia (${JSON.stringify(m)})`);
+      const otra = await deUno(x.b, x.id); ok(JSON.stringify(otra) === JSON.stringify(m) && (await rets(x.id)).length === 1 && (await casoLegal(r.sha256)).length === 1, 'otra vez: lo mismo, sin otra retención ni otro caso');
+    }
+
+    console.log('Lo que se retuvo por una foto, y lo que ya no está retenido');
+    const foto = async (dueno, h) => { const id = crypto.randomUUID(), u = `/medios/n/${id}.jpg`; await MR.guardarObjeto(`n/${id}.jpg`, h.b, 'image/jpeg'); await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256) values ($1, 'business', $2, $3, 64, 48, $4, 'visible', $5, $6)`, [id, dueno, u, duena, h.b.length, sha(h.b)]);
+      const cid = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id) values ('medios', 'media', $1, 'hzl') returning id::text`, [id])).id, r = await como(lector, () => AC.retenerPorMenores(cid, 'Motivo interno de prueba')); if (!r.ok) throw new Error(`foto: ${r.mensaje}`); return (await casoLegal(sha(h.b)))[0]; };
+    const vf = await video(await negocio()); await decidir(vf, 'aprobar'); await foto(await negocio(), { b: vf.jpg }); await barrer(); ok((await fila(vf)).status === 'rechazado' && (await rv(vf))?.copiada && await fuera(vf), 'un video con la misma imagen que una foto retenida: el barrido lo retiene');
+    const vs = await video(await negocio()); ok(!(await ACC.txAcceso(S, (c) => RV.retenerVideo(c, null, { video: vs.id }))).length && (await fila(vs)).status === 'revision' && !(await rv(vs)), 'el sistema no retiene por su cuenta algo que ya no está retenido');
+    const cBeto = await foto(await negocio({ owner_user_id: BETO }), { b: await dibujo() });
+
     console.log('V20 · V21 · V23 · Quién lo ve');
     const cuerpo = async (r) => ({ s: r.status, cc: r.headers.get('cache-control'), b: Buffer.from(await r.arrayBuffer()) }), base404 = await cuerpo(await pedir({ id: '999999999' }));
     for (const [w, o] of [['quien lo subió', { yo: P1.u }], ['anónimo', {}], ['el equipo', { st: lector }], ['un Admin, por la ruta de siempre', { st: admin }]]) for (const e of ['mp4', 'jpg']) { const x = await cuerpo(await pedir(v1, e, o)); ok(x.s === 404 && x.b.equals(base404.b) && x.cc === 'private, no-store', `${w} · ${e}: el 404 de siempre`); }
@@ -216,6 +239,10 @@ const lisa = () => sharp({ create: { width: 64, height: 48, channels: 3, backgro
     const dan = await hay(`privado/legal/${r0.id}.jpg`), mal = Buffer.from(dan); mal[mal.length - 9] ^= 1; const tmp = path.join(ENT.S, `vre-${suf}.bin`); fs.writeFileSync(tmp, mal); await MR.guardarCopiaAparteArchivo(r0.id, tmp); AUD.length = 0;
     ok((await cuerpo(await legal(r0.id, admin))).s === 404 && !AUD.length, 'una copia dañada no sale'); fs.writeFileSync(tmp, dan); await MR.guardarCopiaAparteArchivo(r0.id, tmp); fs.unlinkSync(tmp); ok((await cuerpo(await legal(r0.id, admin))).s === 200, 'la buena, sí');
     const lista = async (st) => JSON.stringify(await como(st, () => CO.caso(st, (c13.id)))).includes('"legal":{'); ok(await lista(admin) && !(await lista(lector).catch(() => false)), 'el caso lo ve solo un Admin');
+    for (const [cual, idc] of [['un video', c13.id], ['una foto', cBeto.id]]) {
+      const K = await como(suyo, () => CO.caso(suyo, idc)), T = await como(suyo, () => AC.tomarCaso(idc)), K2 = await como(admin, () => CO.caso(admin, idc));
+      ok(K?.suyoN === true && K.legal === null && !T.ok && !(await q1(`select assigned_to from queue_items where id = $1`, [idc])).assigned_to, `${cual} de su negocio: el caso no le dice nada y no lo toma`); ok(K2.suyoN === false && !!K2.legal, 'otro Admin, sí');
+    }
 
     console.log('V24 · 200 MB');
     const v24 = await video(await negocio()), G = path.join(ENT.S, `vre-${suf}-200.bin`), fdw = fs.openSync(G, 'w'), H = crypto.createHash('sha256');

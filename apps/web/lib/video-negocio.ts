@@ -148,11 +148,13 @@ export type VideoPanel = {
 export async function videoPanel(negocio: string): Promise<VideoPanel> {
   const r = await db().query<{ id: string; status: string; seconds: number; reject_reason: string | null; motivo_codigo: string | null; oculto_motivo: string | null; created_at: string; reviewed_at: string | null; oculto_at: string | null }>(
     `select id::text, status, seconds, reject_reason, motivo_codigo, oculto_motivo, created_at::text, reviewed_at::text, oculto_at::text from business_videos
-      where business_id = $1 and (status in ('aprobado', 'revision', 'oculto') or (status = 'rechazado' and reviewed_at > now() - interval '30 days'))
+      where business_id = $1 and (status in ('aprobado', 'revision', 'oculto') or (status = 'rechazado' and (oculto_at is not null or reviewed_at > now() - interval '30 days')))
       order by business_videos.created_at desc limit 10`, [negocio]).catch(() => ({ rows: [] as never[] }));
   const ap = r.rows.find((x) => x.status === "aprobado"), rv = r.rows.find((x) => x.status === "revision");
   // El no aprobado y el oculto solo cuentan si son más nuevos que lo que hay (si después subió otro, ese manda).
-  const ultimo = (st: string) => { const x = r.rows.find((y) => y.status === st); return x && !r.rows.some((y) => (y.status === "aprobado" || y.status === "revision") && y.created_at > x.created_at) ? x : null; };
+  // S-47 · Uno que estuvo oculto y ya no vuelve sigue saliendo como oculto.
+  const est = (y: { status: string; oculto_at: string | null }) => (y.status === "rechazado" && y.oculto_at ? "oculto" : y.status);
+  const ultimo = (st: string) => { const x = r.rows.find((y) => est(y) === st); return x && !r.rows.some((y) => (y.status === "aprobado" || y.status === "revision") && y.created_at > x.created_at) ? x : null; };
   const rc = ultimo("rechazado"), oc = ultimo("oculto");
   return {
     aprobado: ap ? { ...verVideo(ap.id), segundos: Number(ap.seconds) } : null,

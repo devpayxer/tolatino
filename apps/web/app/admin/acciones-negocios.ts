@@ -426,7 +426,7 @@ export async function videoOcultar(id: string, video: string, ocultar: boolean, 
   return res;
 }
 
-/* Seguridad · S-47 · Retener por protección de menores un video que está en su página, oculto o en revisión (neg:retirar): lo mismo que desde Colas. La auditoría no
+/* Seguridad · S-47 · Retener por protección de menores cualquier video de su lista, también uno que el dueño quitó o cambió o que ya se rechazó (neg:retirar): lo mismo que desde Colas. La auditoría no
    dice qué video ni por qué (queda en el caso del Admin). */
 export async function videoRetener(id: string, video: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -437,7 +437,6 @@ export async function videoRetener(id: string, video: string, motivo: string): P
     const v = (await c.query<{ status: string; uid: string }>(`select status, uploaded_by::text as uid from business_videos where id = $1::bigint and business_id = $2`, [video, b.id])).rows[0];
     if (!v) return E2("Ese video no existe.", "That video does not exist.");
     if (await esSuPersona(c, s.id, v.uid)) return E2("Es tu video: lo decide otra persona del equipo.", "It’s your video: someone else on the team decides.");
-    if (!["aprobado", "oculto", "revision"].includes(v.status)) return E2("Ese video ya no está.", "That video is gone.");
     await ponerAcceso(c, { equipo: s.id });
     R = await L.retenerVideo(c, s.id, { video: String(video) });
     if (!R.length) return E2("Ese video ya no está.", "That video is gone.");

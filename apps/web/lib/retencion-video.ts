@@ -19,7 +19,8 @@ import { claveOriginal, conciliarVideo, uuidDeVideo } from "./video-archivo";
      videos que no tienen que ver.
    - Retener uno retiene todas las filas con ese contenido, sean del negocio que sean, y los archivos guardados al lado de cada original (lib/video-archivo.ts).
    - Todo pasa por archivos del disco, por partes: un video nunca está entero en memoria.
-   - Lo que lee el dueño es el texto de cualquier video que no cumple las reglas; el motivo y el estado que tenía viven solo en la retención.
+   - Lo que lee el dueño es lo de cualquier video: uno publicado sale como oculto, uno en revisión como no aprobado, uno ya oculto no cambia (oculto_at, oculto_motivo;
+     lib/video-negocio.ts › videoPanel). El motivo de verdad vive solo en la retención.
    El original en privado/v/ no se borra ni se mueve. Orden de los candados: caso → huellas (ordenadas) → purga de cada cuenta → filas de video por id.
    Guardián retenidoSeConserva; al revés alrevesRetenido; prueba video-retenido. */
 type Q = Pick<PoolClient, "query">;
@@ -109,6 +110,7 @@ export async function retenerVideo(c: PoolClient, staff: string | null, o: { vid
     if (H.length === antes) break;
   }
   await candadosVideo(c, H);
+  if (!staff && "video" in o && !(await grupoDe(c, H)).sha) return []; // mientras se esperaba, un Admin lo levantó
   for (const u of unicos((await buscar()).map((f) => f.cuenta))) await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${u}`]);
   const F = (await c.query<Fila>(`${IGUALES} for update of v`, [H, elegido])).rows, out: RetenidaVideo[] = [];
   for (const f of F) {
@@ -123,7 +125,8 @@ export async function retenerVideo(c: PoolClient, staff: string | null, o: { vid
     for (const a of lado) await retenerArchivo(c, a, { ...comun, exigir: true });
     const seVeia = VIVOS.includes(f.status);
     if (seVeia) {
-      await c.query(`update business_videos set status = 'rechazado', reject_reason = $3, motivo_codigo = 'reglas', reviewed_by = $2::uuid, reviewed_at = now(), ended_at = now(), oculto_por = null, oculto_at = null, oculto_motivo = null,
+      await c.query(`update business_videos set status = 'rechazado', reject_reason = $3, motivo_codigo = case when status = 'oculto' then motivo_codigo else 'reglas' end, reviewed_by = $2::uuid, reviewed_at = now(), ended_at = now(),
+                            oculto_at = case when status = 'aprobado' then now() else oculto_at end, oculto_motivo = case when status = 'aprobado' then $3 else oculto_motivo end,
                             conciliar_desde = now() where id = $1::bigint`, [f.id, staff, MOTIVO_TEXTO.reglas.es]);
       await c.query(`update queue_items set status = 'decided', decision = 'rechazar', reason = $2, decided_by = $3::uuid, decided_at = now() where queue = 'medios' and subject_kind = 'business_video' and subject_id = $1 and status = 'open'`, [f.id, NOTA, staff]);
     }
@@ -180,7 +183,7 @@ export async function levantarVideo(c: PoolClient, staffId: string, retencion: s
     `select v.status, v.business_id as negocio, v.city_id as ciudad, not video_retenido(v.id, array_remove(array[v.sha_origen, v.sha_mp4, v.sha_portada], null))
             and not exists (select 1 from business_videos o where o.business_id = v.business_id and o.status = 'revision') as libre from business_videos v where v.id = $1::bigint for update of v`, [r.dueno])).rows[0];
   if (!v || v.status !== "rechazado" || !v.libre) return;
-  await c.query(`update business_videos set status = 'revision', reject_reason = null, motivo_codigo = null, reviewed_by = null, reviewed_at = null, ended_at = null where id = $1::bigint`, [r.dueno]);
+  await c.query(`update business_videos set status = 'revision', reject_reason = null, motivo_codigo = null, reviewed_by = null, reviewed_at = null, ended_at = null, oculto_por = null, oculto_at = null, oculto_motivo = null where id = $1::bigint`, [r.dueno]);
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('medios', 'business_video', $1, $2, $3) on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [r.dueno, v.negocio, v.ciudad]);
 }
 

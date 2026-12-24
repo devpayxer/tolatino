@@ -46,6 +46,11 @@ export async function abrirCopiaEnDisco(id: string, sha: string | null, dir: str
   const cifrada = join(dir, "aparte"), claro = join(dir, "claro");
   return sha && (await bajarAArchivo(copiaAparte(id), cifrada)) && (await descifrarAparteArchivo(cifrada, id, claro)) === sha ? claro : null;
 }
+/* ¿La copia abre y es la misma? Sin escribirla abierta en ningún sitio. */
+async function copiaEntera(id: string, sha: string | null, dir: string): Promise<boolean> {
+  const cifrada = join(dir, "aparte");
+  return !!sha && (await bajarAArchivo(copiaAparte(id), cifrada)) !== null && (await descifrarAparteArchivo(cifrada, id)) === sha;
+}
 const enCarpeta = async <T>(f: (dir: string) => Promise<T>): Promise<T> => {
   const { borrarCarpetaSubida, carpetaSubida } = await import("./video-negocio"), dir = await carpetaSubida();
   try { return await f(dir); } finally { await borrarCarpetaSubida(dir); }
@@ -141,7 +146,7 @@ export async function barrerRetenciones(): Promise<{ copiadas: number; publicas:
       where estado <> 'levantada' and copiada_at is not null and (vista_at is null or vista_at < now() - interval '1 day' or falta_at is not null and vista_at < now() - interval '10 minutes')
       order by vista_at nulls first limit ${TANDA}`)).rows;
   for (const x of C) await B.uno(`vista ${++n}`, async () => {
-    const igual = x.video ? await enCarpeta(async (dir) => (await abrirCopiaEnDisco(x.id, x.sha, dir)) !== null) : abrirCopia(await leerObjeto(copiaAparte(x.id)).catch((e) => { if (/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) return Buffer.alloc(0); throw e; }), x.id, x.sha) !== null;
+    const igual = x.video ? await enCarpeta((dir) => copiaEntera(x.id, x.sha, dir)) : abrirCopia(await leerObjeto(copiaAparte(x.id)).catch((e) => { if (/^almacenamiento 404\b/.test(String((e as Error)?.message ?? e))) return Buffer.alloc(0); throw e; }), x.id, x.sha) !== null;
     await txAcceso(S, (c) => c.query(`select retencion_anotar_vista($1::uuid, $2::boolean)`, [x.id, igual]));
     out.vistas++;
   });

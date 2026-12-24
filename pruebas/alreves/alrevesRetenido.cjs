@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'retenidoSeConserva', L = 'apps/web/lib', API = 'apps/web/app/api';
 const M = 'packages/db/migrations/1123_retencion_legal.sql', RL = `${L}/retencion-legal.ts`, RD = `${L}/retencion-decidir.ts`, FR = `${L}/fotos-revision.ts`, FC = `${L}/fotos-revision-copia.ts`, MED = `${L}/medios.ts`, AP = `${L}/apelaciones.ts`, LEG = `${API}/medios/legal/[id]/route.ts`,
   ACC = 'apps/web/app/admin/acciones-colas.ts', RESP = 'infra/comun/respaldos/respaldar.sh';
-const MV = 'packages/db/migrations/1129_video_retenido.sql', RV = `${L}/retencion-video.ts`, SUB = `${API}/negocio/video/route.ts`, AN = 'apps/web/app/admin/acciones-negocios.ts';
+const VNEG = `${L}/video-negocio.ts`, MV = 'packages/db/migrations/1129_video_retenido.sql', RV = `${L}/retencion-video.ts`, SUB = `${API}/negocio/video/route.ts`, AN = 'apps/web/app/admin/acciones-negocios.ts';
 const casos = [
   [G, M, "when (new.decision = 'rechazar' and new.motivo = 'menores')", "when (new.decision = 'rechazar' and new.motivo = 'otro')", 'la retención no entra sola'],
   [G, MV, "if tg_op = 'DELETE' then raise exception", "if false then raise exception", 'la tabla se puede borrar'],
@@ -115,12 +115,22 @@ const casos = [
   [G, MV, "r.huellas @> array[p_sha]", 'false', 'vale una sola huella'],
   [G, MV, 'where x is not null order by x loop', 'where x is not null loop', 'los candados sin orden'],
   [G, MV, "status = 'removed' and private and uploaded_by is null", 'private', 'su fila lleva a quien lo subió'],
-  [G, RV, "await candadosVideo(c, H);\n  for", 'for', 'retener sin los candados'],
+  [G, RV, "await candadosVideo(c, H);\n  if (!staff", 'if (!staff', 'retener sin los candados'],
   [G, RV, 'for (const a of lado) await retenerArchivo(c, a, { ...comun, exigir: true });', '', 'lo guardado al lado no se conserva'],
   [G, RV, 'exigir: hay }', 'exigir: false }', 'retener sin exigir la copia'],
   [G, RV, ' or v.sha_portada = any ($1::text[])', '', 'la portada no cuenta'],
   [G, RV, 'await conservar(c, id, { archivo: o.archivo, exigir: o.exigir });', '', 'sin su copia aparte'],
-  [G, RV, "motivo_codigo = 'reglas'", "motivo_codigo = 'menores'", 'el video dice el motivo'],
+  [G, RV, "else 'reglas' end", "else 'menores' end", 'el video dice el motivo'],
+  [G, RV, "oculto_at = case when status = 'aprobado' then now() else oculto_at end", 'oculto_at = null', 'uno publicado sale distinto que uno oculto'],
+  [G, VNEG, "y.status === \"rechazado\" && y.oculto_at ? \"oculto\" : y.status", 'y.status', 'el panel lo dice distinto'],
+  [G, VNEG, 'oculto_at is not null or reviewed_at', 'reviewed_at', 'a los 30 días el panel cambia'],
+  [G, MV, ' negocios := negocios || retencion_negocios(uuid_o_nulo(q.subject_id));', '', 'el caso de su negocio se toma y se lee'],
+  [G, MV, "      when 'business' then o.owner_id\n", '', 'la foto de su negocio no cuenta'],
+  [G, `${L}/admin-colas.ts`, 'legal: suyoP || suyoN ? null : await', 'legal: await', 'el caso se le cuenta a quien es del negocio'],
+  [G, MV, "unnest(array_append(coalesce(r.huellas, '{}'), r.sha256)) h", 'unnest(r.huellas) h', 'el barrido no busca lo de una foto'],
+  [G, RV, 'if (!staff && "video" in o && !(await grupoDe(c, H)).sha) return [];', '', 'el sistema retiene lo que se acaba de levantar'],
+  [G, RL, 'copiaEntera(x.id, x.sha, dir)', 'abrirCopiaEnDisco(x.id, x.sha, dir).then(Boolean)', 'la revisión diaria escribe la copia abierta'],
+  [G, AN, 'if (await esSuPersona(c, s.id, v.uid))', 'if (!["aprobado"].includes(v.status)) return "no"; if (await esSuPersona(c, s.id, v.uid))', 'uno quitado no se puede retener'],
   [G, RV, "set status = 'revision', reject_reason = null", "set status = 'aprobado', reject_reason = null", 'al levantarlo se publica'],
   [G, RL, 'await cifrarAparteArchivo(claro, join(dir, "aparte"), id)', 'id', 'la copia del video sin cifrar'],
   [G, RL, '=== sha ? claro : null', '? claro : null', 'se abre sin mirar su huella'],
@@ -144,7 +154,7 @@ const correr = (g, f) => {
   return [!!l, l ?? nuevas[0] ?? ''];
 };
 // Los que la regla dice en otro archivo que el cambiado (el que manda la regla).
-const EN = { [MV]: [M], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
+const EN = { [MV]: [M], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
 const NOMBRA = (x, f) => [f, ...(EN[f] ?? [])].some((y) => x.includes(y));
 for (const g of new Set(casos.map((x) => x[0]))) ANTES.set(g, new Set(lineas(g)));
 for (const [g, f, a, b, que] of casos) {
