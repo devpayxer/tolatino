@@ -33,7 +33,7 @@ import { guardarNegocio } from "../../acciones";
 import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { horasDeCita } from "./acciones-cita";
-import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, SvcHoja, useSvc, type Svc } from "./Servicios";
+import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, precioFila, SvcHoja, totalAhora, useSvc, type Svc } from "./Servicios";
 import { aspectos, ResCapas, ResResumen, ResTab, useResenas, type CtlResenas } from "./Resenas";
 import { NovTab } from "./Novedades";
 import { JobsTab } from "./Jobs";
@@ -73,8 +73,6 @@ import { MeBarra, MeHoja, MeRiel, useMerc, MeResumen, MeMenu, MeOrderBar } from 
 import { TiendaTab } from "./Tienda";
 import { HojaEntrar } from "../../HojaEntrar";
 import { VideoPortada } from "../../VideoNegocio";
-import { masBarata } from "@/lib/oficios-texto";
-import { desdeOpciones } from "@/lib/opciones-svc";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
@@ -765,12 +763,11 @@ function Elegir({ v, b, up, cfg, es, staffBook, corto }: { v: Svc; b: Bk; up: (o
       <Eyebrow style={{ marginTop: 8 }}>{L(cfg.tab)}</Eyebrow>
       {secs.length > 1 && !corto ? <div className="hs -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">{[{ id: "all", name: E2("Todos", "All") }, ...secs].map((c) => <Chip key={c.id} variant={catF === c.id ? "selected" : "filter"} onClick={() => setCatF(c.id)}>{c.name}</Chip>)}</div> : null}
       {ver.map((x) => {
-        const P = precio(x, cp.extras, { opts: {}, adds: [] }, own);
-        return <div key={x.id} className="grid"><ServiceRow name={nm(x.name)} meta={durL(x.dur).toUpperCase()} price={`${desdeOpciones(x.cents, x.opts) !== null || x.desde ? E2("Desde ", "From ") : ""}${dinero(P.cents + masBarata(x.opts))}`} selected={b.svc === x.id} onClick={() => up({ svc: x.id, opts: {}, h: null })} /></div>;
+        return <div key={x.id} className="grid"><ServiceRow name={nm(x.name)} meta={durL(x.dur).toUpperCase()} price={precioFila(x, v.silla, own, es)} selected={b.svc === x.id} onClick={() => up({ svc: x.id, opts: {}, h: null })} /></div>;
       })}
       {s ? s.opts.map((g, gi) => (
         <div key={gi} className="mt-2 grid"><OptionGroup title={nm(g.t)} meta={E2("ELIGE 1", "CHOOSE 1")} required done={b.opts[String(gi)] != null} reqLabel={E2("OBLIGATORIO", "REQUIRED")} doneLabel={E2("LISTO", "DONE")}
-          options={g.o.map((o, oi) => ({ label: nm(o.n), price: o.p ? `+${dinero(o.p)}` : "", selected: b.opts[String(gi)] === oi }))} onToggle={(oi: number) => up({ opts: { ...b.opts, [String(gi)]: oi }, h: null })} /></div>
+          options={g.o.map((o, oi) => ({ label: nm(o.n), price: o.p ? `${o.p > 0 ? "+" : "−"}${dinero(Math.abs(o.p))}` : "", selected: b.opts[String(gi)] === oi }))} onToggle={(oi: number) => up({ opts: { ...b.opts, [String(gi)]: oi }, h: null })} /></div>
       )) : null}
     </>
   );
@@ -827,7 +824,7 @@ function HojaCita({ v, bk, setBk, cfg, es }: { v: Svc; bk: Bk; setBk: (b: Bk | n
           {bk.step === 1 ? <Elegir v={v} b={bk} up={up} cfg={cfg} es={es} staffBook={staffBook} /> : <DiaHora v={v} b={bk} up={up} H={H} cargando={cargando} es={es} />}
           {bk.step === 2 && P ? <div className="mt-1 grid"><DepositNote>{depositoTexto(v, own, es)}</DepositNote></div> : null}
         </div></div>
-        <TotalBar label="TOTAL" total={P ? dinero(P.cents) : "—"} cta={cta} onCta={seguir} />
+        <TotalBar label="TOTAL" total={s ? totalAhora(s, v.cp.extras, { opts: bk.opts, adds: [] }, v.silla, own, es) : "—"} cta={cta} onCta={seguir} />
         <div className="h-[calc(10px+env(safe-area-inset-bottom))] bg-white" />
       </div>
     </div>
@@ -876,7 +873,7 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
       </div>
       {s && listo && !conExtras ? <div className="flex flex-col gap-2.5 px-5 pt-[18px]"><DiaHora v={v} b={dsk} up={up} H={H} cargando={cargando} es={es} /><div className="grid"><DepositNote>{depositoTexto(v, own, es)}</DepositNote></div></div> : null}
       <div className="sticky bottom-0 mt-[18px] flex flex-col gap-3 border-t border-ink/[.08] bg-white px-5 pb-5 pt-4">
-        <div className="flex items-end justify-between gap-3"><div><div className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">TOTAL</div><div className="mt-1 font-display text-[24px] font-extrabold leading-none tracking-[-0.03em]">{P ? dinero(P.cents) : "—"}</div></div>
+        <div className="flex items-end justify-between gap-3"><div><div className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">TOTAL</div><div className="mt-1 font-display text-[24px] font-extrabold leading-none tracking-[-0.03em]">{s ? totalAhora(s, v.cp.extras, { opts: dsk.opts, adds: [] }, v.silla, own, es) : "—"}</div></div>
           {dsk.h != null && H ? <div className="text-right text-[12.5px] font-bold text-ink/70">{diaS(v.cp.hoy, dsk.i, es)} · {horaL(dsk.h)}</div> : null}</div>
         <div className="grid"><Button variant="primary" size="lg" block disabled={!!falta && !(conExtras && s && listo)} onClick={enviar}>{conExtras && s && listo ? E2("Elegir extras, día y hora", "Choose extras, day and time") : E2("Continuar", "Continue")}</Button></div>
         {falta && !(conExtras && s && listo) ? <div className="-mt-1 text-center text-[12px] font-semibold text-ink/60">{falta}</div> : null}

@@ -50,6 +50,21 @@ export function precio(s: ServicioPub, extras: ServicioPub[], h: Pick<Hoja, "opt
   for (const id of h.adds) { const a = extras.find((z) => z.id === id); if (a) { cents += persona ? a.hacen.find((x) => x.id === persona)?.cents ?? a.cents : a.cents; dur += a.dur; } }
   return { cents, dur: Math.max(5, dur), ok: vale && (base != null || !persona) };
 }
+/* 24 dic (H-2) · Lo que dice la fila de un servicio: UNA regla para la lista de la página y para el Booking. Con opciones, la combinación más barata (el mismo «Desde» de la
+   tarjeta de la categoría); si cada quien pone su precio y todavía no se eligió a nadie, de cuánto a cuánto. */
+const deA = (ps: number[]) => { const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`; };
+export function precioFila(s: ServicioPub, silla: boolean, persona: string | null, es: boolean): string {
+  if (s.gratis) return dosIdiomas(es, "Gratis", "Free");
+  const mb = masBarata(s.opts), desde = desdeOpciones(s.cents, s.opts) !== null;
+  if (silla && !persona && s.hacen.length) return deA(s.hacen.map((h) => h.cents + mb));
+  return `${desde || (!persona && s.desde) ? dosIdiomas(es, "Desde ", "From ") : ""}${dinero((s.hacen.find((h) => h.id === persona)?.cents ?? s.cents) + mb)}`;
+}
+/* El total mientras se elige: sin nadie elegido donde cada quien pone su precio, de cuánto a cuánto con las opciones puestas; con alguien, el suyo. */
+export function totalAhora(s: ServicioPub, extras: ServicioPub[], h: Pick<Hoja, "opts" | "adds">, silla: boolean, persona: string | null, es: boolean): string {
+  if (!s.gratis && silla && !persona && s.hacen.length) return deA(s.hacen.map((x) => precio({ ...s, cents: x.cents }, extras, h, null).cents));
+  const c = precio(s, extras, h, persona).cents;
+  return s.gratis && !c ? dosIdiomas(es, "Gratis", "Free") : dinero(c);
+}
 export function citaUrl(negocio: string, h: Hoja) {
   const q = new URLSearchParams({ s: h.svc });
   const o = Object.entries(h.opts).map(([g, k]) => `${g}-${k}`).join(","); if (o) q.set("o", o);
@@ -79,20 +94,12 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const persona = fijo ? g.get(fijo) ?? null : null;
   const lista = cp.servicios.filter((s) => !persona || s.hacen.some((h) => h.id === persona.id));
   const item = (s: ServicioPub) => {
-    const meta = [durL(s.dur).toUpperCase()], mb = masBarata(s.opts); // con opciones, la combinación más barata: el mismo «Desde» de la tarjeta de la categoría
-    if (s.gratis) return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: E2("Gratis", "Free") };
-    let p: string;
-    if (persona) p = `${desdeOpciones(s.cents, s.opts) !== null ? E2("Desde ", "From ") : ""}${dinero((s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents) + mb)}`;
-    else if (silla) {
-      const ps = s.hacen.map((h) => h.cents + mb), lo = Math.min(...ps), hi = Math.max(...ps);
-      p = lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`;
+    const meta = [durL(s.dur).toUpperCase()];
+    if (!s.gratis && !persona && silla) {
       const n = s.hacen.filter((h) => h.id).length; // H-2 · sin nadie que reciba (cp.off "nadie") no se cuenta a nadie
       if (n) meta.push(`${n} ${n === 1 ? w.uno : w.varios}`.toUpperCase());
-    } else {
-      p = `${s.desde || desdeOpciones(s.cents, s.opts) !== null ? E2("Desde ", "From ") : ""}${dinero(s.cents + mb)}`;
-      if (depNeg) meta.push(`${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(depNeg)}`);
-    }
-    return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: p };
+    } else if (!s.gratis && !persona && depNeg) meta.push(`${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(depNeg)}`);
+    return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: precioFila(s, silla, persona?.id ?? null, es) };
   };
   const secs = [...cp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: lista.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: lista.filter((s) => !cp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
