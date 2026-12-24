@@ -21,10 +21,10 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
   equipo(BETO);
   const ADMID = uid(ADM), V = telLibre(), Q = telLibre();
   sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${V}', now(), '${NOM}', 'Atrás', 'hzl', true), ('+1${Q}', now(), 'Rosa', 'Nueva', 'hzl', true)`);
-  const U = uid(V), H = uid(Q), OP = sql(`select id from operations order by id limit 1`), NEG = sql(`select id from businesses where status <> 'merged' order by id limit 1`), LEG = sql(`select coalesce((select id from delivery_legs order by id limit 1), 1)`);
+  const U = uid(V), H = uid(Q), OP = sql(`select id from operations order by id limit 1`), NEG = sql(`select id from businesses where status <> 'merged' order by id limit 1`);
   // [lo que dice la hoja, cómo se pone, cómo se quita]
   const cobro = (id, st, quien) => `insert into leg_charges (id, leg_id, kind, city_id, payer_user, driver_user, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, status, quote_id, pi, captured_at) overriding system value
-    values (${id}, ${LEG}, 'leg', 'hzl', ${quien === 'paga' ? `'${U}', '${ADMID}'` : `'${ADMID}', '${U}'`}, 900, 700, 200, 'leg-${LEG}', 'fusd-${RUN}-${id}', '${st}', 1, 'pi_fusd_${RUN}_${id}', now())`;
+    values (${id}, ${id}, 'leg', 'hzl', ${quien === 'paga' ? `'${U}', '${ADMID}'` : `'${ADMID}', '${U}'`}, 900, 700, 200, 'leg-${id}', 'fusd-${RUN}-${id}', '${st}', 1, 'pi_fusd_${RUN}_${id}', now())`;
   const C = [
     ['Saldo de repartidor sin pagar', `insert into driver_balances (user_id, city_id, balance_cents) values ('${U}', 'hzl', 2500)`, `delete from driver_balances where user_id = '${U}'`],
     ['Saldo de repartidor sin pagar', cobro(NUM, 'captured', 'reparte'), `delete from leg_charges where id = ${NUM}`],
@@ -42,6 +42,7 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     const tel = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), pt = await tel.newPage(); await entrarComo(pt, BETO);
     const esc = await b.newContext({ viewport: { width: 1360, height: 900 } }), pe = await esc.newPage(); await entrarComo(pe, BETO);
     sql(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, requested_by, reason) values ('mergeUser', 'user', '${U}', 'hzl', jsonb_build_object('into', '${H}'), '${ADMID}', 'Prueba ${TAG}')`);
+    sql(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) select 'cambio', 'sensitive_change', id::text, 'hzl', 'normal' from sensitive_changes where target_id = '${U}'`);
     await pt.goto(B + '/admin/colas?cola=cambio'); await pt.locator(`text=/Fusionar cuentas · ${NOM}/`).first().click(); await pt.waitForURL(/caso=/); const URLC = pt.url();
 
     console.log('1 · La hoja dice qué falta, cada cosa por separado');
@@ -87,5 +88,8 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     } else throw new Error('no hay otra ciudad con la que probar el rol');
     limpiar(); await pe.goto(B + '/admin/colas?cola=cambio'); await contiene(pe, 'Colas'); ok(!(await texto(pe)).includes(`${NOM} Atrás`), 'al resolverlo deja de salir');
     console.log(`\n${n} comprobaciones en verde`);
-  } finally { limpiar(); await b.close(); }
+  } finally {
+    limpiar(); await b.close();
+    sinDisp(`update queue_items set status = 'decided' where queue = 'cambio' and status = 'open' and subject_id in (select id::text from sensitive_changes where target_id = '${U}')`);
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

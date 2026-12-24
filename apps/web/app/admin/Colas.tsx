@@ -758,11 +758,11 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       {lote ? <PanelBloques bloques={[lote]} /> : null}
       {desk && !sel ? <A.AdminNote tone="ink" icon="info">{E2("Atajos: J siguiente · K anterior · A aprobar · R rechazar.", "Shortcuts: J next · K previous · A approve · R reject.")}</A.AdminNote> : null}
       {regla ? <A.AdminNote tone="ink" icon={regla.icon}>{`${E2("Plazo de esta cola", "Deadline for this queue")}: ${(cola && slas[cola]) ?? regla.sla} h${regla.regla ? ` · ${textoCola(regla.regla[en ? 1 : 0], cfgTxt).replace("{horas}", horasTxt(ayudaH, !en))}` : ""}`}</A.AdminNote> : null}
-      {fusiones.length ? <FusionesConDinero L={fusiones} en={en} abrir={(h) => router.push(h)} /> : null}
       {casos.length ? <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{tarjetas}</div>
         : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Nada por aquí", "Nothing here"), s: E2("Esta cola está al día con los filtros que elegiste.", "This queue is up to date with the filters you chose.") }]} />}
       {/* 9n-3 · De a 50 casos por página (antes se cortaba en 200 sin avisar): el contador y las pestañas cuentan TODOS. */}
       {hay > porPagina ? <A.Pager label={`${(pag - 1) * porPagina + 1}–${Math.min(hay, pag * porPagina)} · ${hay}`} hasPrev={pag > 1} hasNext={pag * porPagina < hay} onPrev={() => ir({ pag: String(pag - 1), caso: null })} onNext={() => ir({ pag: String(pag + 1), caso: null })} /> : null}
+      {fusiones.length ? <FusionesConDinero L={fusiones} en={en} abrir={(h) => router.push(h)} /> : null}
     </div>
   );
   if (conf && !caso) return (
