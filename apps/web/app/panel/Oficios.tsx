@@ -353,7 +353,7 @@ export function citasOficioBloques(c: Ctx): Sec {
   const malo = "mal" in D ? D.campo : falta ? (montoDe(cts(d.bigOver), DEP_DESDE_MAX, 500) ? "big" : "bigOver") : null;
   const porQue = (k: NonNullable<typeof malo>) => (malo === k ? avisoCampo(k, "mal" in D ? E2(D.mal.es, D.mal.en) : k === "big" ? E2("Falta el depósito del trabajo grande, de 5 en 5 dólares.", "Add the big job deposit, in steps of $5.") : E2("Falta desde qué precio es un trabajo grande, de 5 en 5 dólares.", "Add the price a big job starts at, in steps of $5.")) : null);
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
-    cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, cero: true, enteros: true, ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v }) }, porQue("dep")));
+    cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, cero: true, enteros: true, ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v }) }), porQue("dep"));
   if (cts(d.dep)) {
     out.push(...esperaCobro(c, cts(d.dep)));
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
@@ -363,8 +363,8 @@ export function citasOficioBloques(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("SOLO EN · VACÍO = EN TODOS", "ONLY ON · EMPTY = ALL"), items: KS.map(([k, l]) => ({ l, v: d.kinds.includes(k) ? "selected" : "filter", onClick: () => F.set({ kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }) })) },
       { type: "rows", items: [{ icon: "dollar", t: E2("Más depósito en trabajos grandes", "Bigger deposit on big jobs"), s: d.big ? E2("Desde el precio que pongas, el depósito es otro.", "From the price you set, the deposit is different.") : E2("Apagado.", "Off."), tgOn: d.big, onTg: () => F.set({ big: !d.big }) }] });
     if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }), porQue("bigOver"),
-      cajaDinero(E2, { k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, cero: false, enteros: true, ph: "150", onChange: (v) => F.set({ bigAmt: v }) }, porQue("big")));
-    out.push(cajaDinero(E2, { k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, cero: true, enteros: true, ph: "0", onChange: (v) => F.set({ min: v }) }, porQue("min")));
+      cajaDinero(E2, { k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, cero: false, enteros: true, ph: "150", onChange: (v) => F.set({ bigAmt: v }) }), porQue("big"));
+    out.push(cajaDinero(E2, { k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, cero: true, enteros: true, ph: "0", onChange: (v) => F.set({ min: v }) }), porQue("min"));
   }
   out.push({ type: "chips", k: E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO ESTÁN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR ARE NOT THERE, YOU KEEP THE DEPOSIT"),
     items: ([[2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [12, E2("12 h antes", "12 h before")], [24, E2("24 h antes", "24 h before")], [72, E2("3 días antes", "3 days before")]] as [number, string][]).map(([n, l]) => ({ l, v: d.cxh === n ? "selected" : "filter", onClick: () => F.set({ cxh: n }) })) });
