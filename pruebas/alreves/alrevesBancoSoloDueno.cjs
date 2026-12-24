@@ -10,6 +10,8 @@ const casos = [
   [G, A, "  if (mal) return { ok: false, mensaje: mal };\n", ""],
   [G, A, "  await avisarBancoAbierto(a);\n", ""],
   [G, A, "    await actualizarCuenta(a.negocio.id);\n    if (await", "    if (await"],
+  [G, A, "    if (!(await cuentaSigueSinBanco(a.negocio.id, acct))) return SIN_ACCESO;\n", ""],
+  [G, A, " and (owner_user_id is null or cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))", ""],
   [G, C, "(protegida ? pedirCodigo : conectar)()", "pedirCodigo()"],
   [G, C, "onClick: protegida ? pedirCodigo : conectar", "onClick: conectar"],
   [G, A, "if (await cuentaProtegida(a.negocio.id)) return no(", "if (false) return no("],

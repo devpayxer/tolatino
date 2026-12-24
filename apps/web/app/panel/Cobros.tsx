@@ -41,6 +41,7 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
     t: done ? E2("Tu cuenta de cobros", "Your payout account") : st === "pending" ? E2("Revisando tu cuenta", "Reviewing your account") : E2("Cobra con tarjeta en la app", "Take cards in the app"),
     s: E2("Solo hace falta para cobrar con tarjeta. Vender, agendar y cobrar en persona funciona sin esto.", "Only needed to take cards. Selling, booking and in-person payments work without it.") }];
   const protegida = x.cuenta.protegida === true;
+  const soloDueno: Bloque = { type: "note", tone: "info", icon: "lock", t: E2("Solo el dueño puede cambiar el banco, con un código que le llega a su teléfono.", "Only the owner can change the bank, with a code sent to their phone.") };
   const conectar = () => c.run(() => cobrosConectar(d.id), undefined, (r) => ir(r?.url));
   const codigoBanco = () => {
     if (!F.d.abierto) return;
@@ -77,7 +78,7 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
       // Comida enciende la tarjeta en Pedidos, junto a su efectivo; mercados y tiendas, aquí mismo (abajo); los demás cobran sin interruptor.
       ...(d.cat === "NEG-FOOD" && d.mods.includes("pedidos") ? [{ l: E2("Encender la tarjeta en Pedidos", "Turn on cards in Orders"), v: "secondary" as const, icon: "bag" as const, onClick: () => c.go("mod", "pedidos") }] : []),
     ] });
-    if (!dueno) out.push({ type: "note", tone: "info", icon: "lock", t: E2("Solo el dueño puede cambiar el banco, con un código que le llega a su teléfono.", "Only the owner can change the bank, with a code sent to their phone.") });
+    if (!dueno) out.push(soloDueno);
     else codigoBanco();
     if (d.cobro.tarjeta !== null) { const on = d.cobro.tarjeta; out.push({ type: "rows", items: [{ icon: "card", chev: false, t: E2("Tarjeta en la app", "Card in the app"), tgOn: on, lock: !d.cobro.activa,
       s: on ? E2("Encendida: tus clientes pagan con tarjeta al pedir o apartar.", "On: your clients pay by card when they order or hold.") : E2("Apagada: tus clientes solo pagan en tu tienda y no hay envíos.", "Off: your clients only pay at your store and there is no shipping."),
@@ -122,7 +123,7 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
       { l: E2("Seguir en Stripe", "Continue in Stripe"), v: "primary", icon: "card", off: c.pending || (protegida && (!dueno || F.d.abierto)), onClick: protegida ? pedirCodigo : conectar },
       { l: E2("Ver si ya está", "Check if it is ready"), v: "secondary", off: c.pending, onClick: () => c.run(() => cobrosActualizar(d.id), E2("Actualizado.", "Updated.")) },
     ] });
-    if (protegida) codigoBanco();
+    if (protegida && !dueno) out.push(soloDueno); else if (protegida) codigoBanco();
   } else {
     out.push({ type: "acts", items: [
       { l: E2("Conectar con Stripe", "Connect with Stripe"), v: "primary", icon: "card", off: c.pending, onClick: conectar },

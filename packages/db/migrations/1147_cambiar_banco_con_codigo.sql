@@ -34,7 +34,11 @@ create or replace function operacion_de_dueno_anterior(p_negocio text, p_op bigi
               else coalesce(negocio_dueno_al(p_negocio, x.at) <> (select cuenta_que_queda(b.owner_user_id) from businesses b where b.id = p_negocio), false) end
     from (select operacion_cuenta_cobro(o.id) as cta, o.sent_at as at from operations o where o.id = p_op and o.business_id = p_negocio) x
 $$;
-revoke execute on function negocio_dueno_al(text, timestamptz), operacion_de_dueno_anterior(text, bigint) from public;
-grant execute on function negocio_dueno_al(text, timestamptz), operacion_de_dueno_anterior(text, bigint) to tolatino_app;
+-- ¿Hubo otro dueño, o queda guardada una cuenta de otro? Si no, no hace falta mirar operación por operación.
+create or replace function negocio_tuvo_otro_dueno(p_negocio text) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from business_owner_changes o where o.business_id = p_negocio) or exists (select 1 from stripe_accounts_past p where p.business_id = p_negocio and p.restored_at is null)
+$$;
+revoke execute on function negocio_tuvo_otro_dueno(text), negocio_dueno_al(text, timestamptz), operacion_de_dueno_anterior(text, bigint) from public;
+grant execute on function negocio_tuvo_otro_dueno(text), negocio_dueno_al(text, timestamptz), operacion_de_dueno_anterior(text, bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;
