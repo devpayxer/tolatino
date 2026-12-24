@@ -902,3 +902,19 @@ Dónde: `/eventos/orden/B-…`. Pasos: el equipo da una cortesía y después el 
 Causa: `Escanear.tsx:177` (y `:125`) pinta el nombre guardado sin traducir.
 
 **Comprobación:** Visto dos veces. Cierto.
+
+## S-82 en citas, repetido (24 dic, copia local limpia de `62d1c578e`)
+
+Pasa en la barbería (depósito de $10): solicitud vencida, «No puedo», otra hora no aceptada y otra hora vencida. Lo cobrado vuelve completo y una vez, lo retenido se suelta, y con una disputa abierta se espera. CIT-2 y CIT-4 quedan arreglados ahí. No se probó: Auto, Hogar, Doctores, varios cobros ni que Stripe rechace la devolución.
+
+### CIT-5 · Con una disputa, la cita manda a Soporte aunque el dinero vuelve solo · se nota
+
+El aviso dice «cuando la cierre, te devolvemos solos lo que falte»; la página dice «El depósito de $10 sigue cobrado: escríbenos en Soporte». Si el banco ya le devolvió el dinero, la página sigue diciendo lo mismo. Causa: `citaVista` (`lib/citas.ts:574-600`) no mira disputas; `Estado.tsx:80`, `:234` y `:382`.
+
+**Comprobación:** Con la disputa abierta, visto dos veces (ES y EN); ya cerrada, una. Otro modelo intentó refutarlo: cierto.
+
+### CIT-6 · La misma devolución dice «3 a 5 días hábiles» y «1 a 5 días hábiles» en la misma página · menor
+
+Causa: `Estado.tsx:79` y `:231`. La ayuda dice 3 a 5.
+
+**Comprobación:** Visto en cuatro citas. Cierto.
