@@ -15,5 +15,5 @@ export function proRespuestas({ existsSync, readFileSync, codigo, falla, sinCome
   for (const x of ["packages/db/mapa-de-datos.json", "packages/db/seeds/mapa_datos.sql"]) if (!existsSync(x) || !readFileSync(x, "utf8").includes('"answers_enc"')) mal(x, "al borrar la cuenta se borran las respuestas");
   const DE = [`${L}citas-pro.ts`, `${L}citas-panel.ts`, `${L}citas-flujo.ts`];
   for (const x of codigo) if (/^apps\/web\/.*\.tsx?$/.test(x) && !DE.includes(x) && /answers_enc/.test(readFileSync(x, "utf8"))) mal(x, "las respuestas del trámite no se leen desde aquí");
-  if (!lee(`${L}total-escrito.ts`).includes("const aparte = !gov && llevaGob(o.det);") || !lee(`${L}resenas.ts`).includes("!o.conGob && llevaGob(o.det) ? { sinGob: true } : {}")) mal(`${L}total-escrito.ts`, "el aviso y la reseña dicen si ese total no incluye la tarifa del gobierno");
+  if (!lee(`${L}total-escrito.ts`).includes("const aparte = !gov && llevaGob(o.det);") || !lee(`${L}resenas.ts`).includes("!o.conGob && llevaGob(o.det) ? { sinGob: true } : {}") || !["resena/Escribir.tsx", "Resenas.tsx"].every((x) => lee(`apps/web/app/(app)/n/[id]/${x}`).includes("sinGob ?"))) mal(`${L}total-escrito.ts`, "el aviso y la reseña dicen si ese total no incluye la tarifa del gobierno");
 }
