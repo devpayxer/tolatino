@@ -54,8 +54,8 @@ Todo está en `claude/carril-cursos`, que trae S-36 (carril Pendientes) y FI-1a 
 
 - **Hecho:** Cu-1a filas 1 a 4b, 6, 7, 10 y 12, y Seguridad S-50, S-62, S-48 (solo Inscripciones) y S-46 (Inscripciones, primera mitad).
 - **Falta de Cu-1a:** filas 5, 8 y 9. Y un texto: al cancelar un curso mensual, la hoja y el botón dicen «membresía»; en una escuela es «inscripción» (`InscEstado.tsx`).
-- **Falta de S-46:** cancelar lo pendiente cuando se oculta por seguridad. Espera la pieza común de Planes (`lib/frenar.ts`).
-- **Falta juntar:** S-51 (Niños y Deporte) y S-42 en Inscripciones; S-70, con la función común de Servicios (`lib/ya-es-hora.ts` y 0607, commit 0270b61d5 de `claude/carril-servicios`, con su revisión pendiente): engancharla en `marcarInsc` y `marcarGrupo`, que hoy solo miran el día de inicio, y sumarlas a `MARCA` en su guardián.
+- **Falta de S-46:** cancelar lo pendiente cuando se oculta por seguridad. La escribe Planes, también en `inscripciones.ts`; aquí no se toca.
+- **Falta juntar:** S-51 (Niños y Deporte) y S-42 en Inscripciones; S-70, con la función común de Servicios (`lib/ya-es-hora.ts` y 0607, `claude/carril-servicios`: 0270b61d5 y el ajuste que le sigue tras su revisión): engancharla en `marcarInsc` y `marcarGrupo`, que hoy solo miran el día de inicio, y sumarlas a `MARCA` en su guardián como «archivo:función:paso:hecho» o «:falto». `contestarAdelanto` y `adelantoAbierto` llevan el mismo `cuando` que `yaEsHora`.
 - **Sin correr:** la verificación completa del CI y los 9 dispositivos.
 - **Rojos conocidos:** `repartoAsignado` y `dirigidaEnPartes` (los regenera Integración) y `loQueCuelgaClasificado` (`fiesta_dia`, de Fiestas). Por esos tres, las suites «al revés» terminan con «limpios después: NO», aunque cazan todos sus casos.
 - **Orden de subida:** detrás de S-36.

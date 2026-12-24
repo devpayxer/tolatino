@@ -11,6 +11,9 @@ import type { PoolClient } from "pg";
    razón, o hay otra revisión abierta sobre lo mismo, sigue oculto). AQUÍ NO HAY DINERO: este archivo no importa cobros ni la pasarela
    (guardián sinDineroEnAyuda): lo que se cobró fuera de la app lo devuelve el negocio fuera de la app. */
 export const MARCA_PAUSA = "Pausa por revisión de To'Latino";
+const MARCA_RETIRO = "Retirado por To'Latino";
+/* S-46 · ¿Esta pausa es por posible estafa (en revisión o ya sancionada)? Las demás pausas dejan que lo ya pedido siga su camino (lib/modulo-pausa.ts). */
+export const pausaPorEstafa = (motivo: string | null | undefined): boolean => !!motivo && (motivo.startsWith(MARCA_PAUSA) || motivo.startsWith(MARCA_RETIRO));
 export const esEstafa = (reason: string, rubro: string) => reason === "ver" || reason === "mudar" || (rubro === "fe" && reason === "cobro");
 
 type H = { id: string; number: string; business_id: string; city_id: string; user_id: string };
@@ -81,7 +84,7 @@ export async function sancionarPorAyuda(c: PoolClient, helpId: string, staffId: 
             case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) when h.paused_kind = 'svc' then 'Pedir fecha e inscripciones' end as nombre
        from help_requests h where h.id = $1::bigint for update`, [helpId])).rows[0];
   if (!h) return null;
-  const razon = `Retirado por To'Latino (${h.number}): ${motivo}`.slice(0, 300);
+  const razon = `${MARCA_RETIRO} (${h.number}): ${motivo}`.slice(0, 300);
   if (h.kind === "item" && h.ref) await c.query(`update items set hidden_reason = $3, hidden_by = $4, hidden_cause = 'seguridad', updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $5`, [h.ref, h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   if (h.kind === "svc") await c.query(`update businesses set modules_off = jsonb_set(modules_off, '{svc}', jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and modules_off->'svc'->>'reason' like $4`, [h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [h.business_id, h.city_id, razon.slice(0, 500), staffId]);

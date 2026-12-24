@@ -6,6 +6,7 @@ import { condicionesVistas, type CondDep } from "./deporte-comun";
 import { puertaInsc } from "./puerta-insc";
 import type { Cierre } from "./puerta-insc-comun";
 import { edadNoCabe } from "./ninos-edad";
+import { pausaPorEstafa } from "./ayuda-estafa";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
@@ -376,12 +377,12 @@ async function leerInscComo(a: Acceso, where: string, args: unknown[]): Promise<
   return txAcceso(a, (c) => leerInsc(c, where, args));
 }
 export const lockN = (c: PoolClient, negocio: string) => c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
-/* Seguridad · S-46 · Lo que el equipo tiene oculto (el servicio o el lugar) no se confirma ni se acepta. Se toma ANTES que la inscripción y en el orden de todos: negocio, artículo,
+/* Seguridad · S-46 · Lo que el equipo tiene oculto (el servicio, el lugar o, en Iglesias, «Pedir fecha e inscripciones» por posible estafa) no se confirma ni se acepta. Se toma ANTES que la inscripción y en el orden de todos: negocio, artículo,
    reserva; si lo están ocultando ahora mismo, se espera y se mira ya cambiado. */
 async function ocultoPorElEquipo(c: PoolClient, negocio: string, numero: string): Promise<"negocio" | "servicio" | null> {
-  const b = (await c.query<{ st: string }>(`select status as st from businesses where id = $1 for share`, [negocio])).rows[0];
+  const b = (await c.query<{ st: string; pausa: string | null }>(`select status as st, modules_off->'svc'->>'reason' as pausa from businesses where id = $1 for share`, [negocio])).rows[0];
   const i = (await c.query<{ st: string }>(`select i.status as st from items i where i.business_id = $1 and i.id = (select entero_o_nulo(o.details->>'item_id') from operations o where o.business_id = $1 and o.number = $2) for share of i`, [negocio, numero])).rows[0];
-  return !b || ["hidden", "suspended", "closed"].includes(b.st) ? "negocio" : i?.st === "hidden" ? "servicio" : null;
+  return !b || ["hidden", "suspended", "closed"].includes(b.st) ? "negocio" : i?.st === "hidden" || pausaPorEstafa(b.pausa) ? "servicio" : null;
 }
 /* Cuándo empieza, para los avisos y la pantalla: « · Lun y Mié 7 PM · empieza el 5 oct». */
 export function cuandoInsc(det: Record<string, unknown>, es: boolean) {
@@ -806,7 +807,7 @@ export async function ofrecerCupo(negocio: string, entrada: string, actorId: str
     if (!w || w.status !== "waiting") return no("Esa persona ya no está esperando.", "That person is no longer waiting.");
     const x = await contexto(c, negocio), cerrado = x?.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
     if (cerrado) return no(cerrado.neg.es, cerrado.neg.en);
-    if (!x || !(await servicio(c, negocio, w.item))) return no("Este servicio no está a la vista ahora: no se puede ofrecer el cupo.", "This service is not showing right now: the spot cannot be offered."); // S-46
+    if (!x || x.off.svc || !(await servicio(c, negocio, w.item))) return no("Este servicio no está a la vista ahora: no se puede ofrecer el cupo.", "This service is not showing right now: the spot cannot be offered."); // S-46
     const s = await servicio(c, negocio, w.item);
     const cierre = s && await puertaInsc(negocio, s, c); if (cierre) return no(cierre.neg.es, cierre.neg.en);
     const libres = w.grupo
