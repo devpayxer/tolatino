@@ -368,6 +368,7 @@ const PUENTE = (token) => `if (window === window.top) {
 
     console.log('12 · La hoja previa en el momento útil (el primer pedido) y la cola sin duplicados');
     // La web INSTALADA en la pantalla de inicio (display-mode standalone; en una pestaña no se interrumpe con la hoja).
+    require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // ya van ocho pedidos hoy, solo en esta prueba
     const pt = await ctx(390, IOS, { k: 'pestaña' }); await entrar(pt, MARI); await pedir(pt); await dormir(2500);
     ok(!(await texto(pt)).includes('¿Te avisamos cuando tu pedido'), 'en una pestaña del navegador, la hoja no interrumpe (se encienden en Mi cuenta › Avisos)');
     const pf = await ctx(390, IOS, { k: 'momento' });
