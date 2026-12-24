@@ -54,10 +54,10 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace('.00', '')}`;
     ok(!(await t.getByText('Averigua con el soporte').count()), 'resuelto: el aviso ya no pide resolverlo');
     await foto(t, 'tel-3-resuelto');
     await boton(t, 'Anotar crédito de DoorDash').click();
-    const campos = t.locator('input:visible');
-    await campos.nth(0).fill('12.50'); await campos.nth(1).fill('dd-ui 1'); await t.getByText('Crédito confirmado por su soporte', { exact: true }).locator('visible=true').first().click();
+    const monto = t.locator('input[inputmode="decimal"]:visible').first(), ref = t.locator('input:visible:not([inputmode="decimal"])').first();
+    await monto.fill('12.50'); await ref.fill('dd-ui 1'); await t.getByText('Crédito confirmado por su soporte', { exact: true }).locator('visible=true').first().click();
     await boton(t, 'Anotar').click(); await t.getByText(/letras, números y guiones/).waitFor();
-    const REF = `dd-ui-${Date.now()}`; await campos.nth(1).fill(REF); await foto(t, 'tel-4-credito');
+    const REF = `dd-ui-${Date.now()}`; await ref.fill(REF); await foto(t, 'tel-4-credito');
     await boton(t, 'Anotar').click(); await t.getByText(/Crédito anotado/).waitFor();
     ok(Number((await F.q1(`select amount_cents as n from drive_ledger where idem_key = $1`, [`drive-dd-credit-${REF.toUpperCase()}`]))?.n) === 1250, 'el crédito queda en el libro con su referencia');
 
