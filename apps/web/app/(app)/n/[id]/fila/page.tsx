@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // DO-4 · «Voy para allá»: apartar un lugar (?s=servicio) y seguir cómo va. Sin fila encendida y sin lugar propio, vuelve a la ficha.
   const mio = u ? await miLugar(u.id, id) : null, vivo = mio && mio.st !== "gone" && mio.st !== "done";
   if (!sa.fila?.on && !mio) redirect(`/n/${id}?tab=svc`);
-  const servicios = sa.servicios.filter((s) => s.k === "walk").map((s) => ({ id: s.id, name: s.name }));
+  const servicios = sa.servicios.filter((s) => s.k === "walk").map((s) => ({ id: s.id, name: s.name, trae: s.trae }));
   return <FilaSalud es={es} negocio={{ id: sa.negocio.id, nombre: sa.negocio.nombre, telefono: sa.negocio.telefono, direccion: sa.negocio.direccion }} on={!!sa.fila?.on} n={sa.fila?.n ?? 0} espera={sa.espera} servicios={servicios}
     svc0={servicios.some((s) => s.id === sp.s) ? sp.s! : servicios[0]?.id ?? null} mio={mio} vivo={!!vivo} yo={!!u?.first_name} />;
 }

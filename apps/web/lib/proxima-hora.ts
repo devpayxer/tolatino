@@ -2,6 +2,7 @@ import "server-only";
 import { fecha, horaL, huecos, ocupadas } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
 import { mesLleno } from "./citas-tope";
+import { citasSinTope } from "./plan";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 
@@ -10,7 +11,8 @@ import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
    category_attrs.prox = { at, dia, calc }: a qué hora deja de valer la etiqueta, el día en que se escribió y cuándo se calculó. Quien tiene una etiqueta y no tiene
    «prox» la puso el negocio (o la semilla: «Sin cita», «Tarjetas listas en 24 h») y no se toca. */
 type Bi = { es: string; en: string };
-export const CATS_PROXIMA = ["NEG-PRO"];
+type CatProxima = "NEG-PRO" | "NEG-SALUD";
+export const CATS_PROXIMA: CatProxima[] = ["NEG-PRO", "NEG-SALUD"];
 const DOW: [string, string][] = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
 const MES: [string, string][] = [["ene", "Jan"], ["feb", "Feb"], ["mar", "Mar"], ["abr", "Apr"], ["may", "May"], ["jun", "Jun"], ["jul", "Jul"], ["ago", "Aug"], ["sep", "Sep"], ["oct", "Oct"], ["nov", "Nov"], ["dic", "Dec"]];
 export function etiquetaProxima(ymd: string, i: number, m: number, consulta: boolean): Bi {
@@ -20,16 +22,20 @@ export function etiquetaProxima(ymd: string, i: number, m: number, consulta: boo
 }
 
 /* La próxima hora libre de su consulta (o, si no tiene, de su primer servicio con cita). Si a ese nadie lo puede tomar, el siguiente: lo mismo que ofrece la ficha. */
-export async function proximaHora(negocio: string, cat: "NEG-PRO" = "NEG-PRO"): Promise<{ i: number; ymd: string; m: number; consulta: boolean; vence: number } | null> {
+export async function proximaHora(negocio: string, cat: CatProxima = "NEG-PRO"): Promise<{ i: number; ymd: string; m: number; consulta: boolean; vence: number } | null> {
   const c = db();
   const S = (await c.query<{ id: string; k: string }>(
     `select i.id::text, coalesce(i.svc_kind, 'cons') as k from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
         and coalesce(i.svc_kind, 'cons') <> 'walk' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
       order by (coalesce(i.svc_kind, 'cons') = 'cons') desc, i.sort, i.id limit 12`, [negocio])).rows;
   let s = S[0], P: Awaited<ReturnType<typeof prepararSP>> = null;
+  if (cat === "NEG-SALUD") { // DO-4 · un consultorio que no toma pacientes nuevos o no puede recibir citas no promete una hora en la tarjeta
+    const h = (await c.query<{ v: boolean }>(`select new_patients as v from health_settings where business_id = $1`, [negocio])).rows[0];
+    if (h?.v === false || !(await (await import("./partes-vivas")).puedeEmpezarNuevo({ negocio })).ok) return null;
+  }
   for (const z of S) { s = z; P = await prepararSP(c, negocio, z.id, "any", cat); if (P?.cand.length) break; }
   if (!s || !P || !P.cand.length || !P.x.mods.includes("citas") || P.x.off.citas || P.x.off.svc) return null;
-  if (P.x.plan !== "pro" && (await mesLleno(negocio, P.x.mes))) return null; // el mismo tope del mes que aplica al pedirla
+  if (P.x.plan !== "pro" && !citasSinTope(cat) && (await mesLleno(negocio, P.x.mes))) return null; // el mismo tope del mes que aplica al pedirla
   const dur = Math.max(15, P.s.dur), occ = await ocupadas(c, P.x);
   for (let i = 0; i < DIAS_S; i++) {
     const h = huecos(P.x, P.cand, i, dur, 0, occ).filter(filtroHoy(P.x, i, false)).find((z) => z.free);
@@ -39,13 +45,15 @@ export async function proximaHora(negocio: string, cat: "NEG-PRO" = "NEG-PRO"): 
 }
 
 export async function recalcularProxima(negocio: string) {
-  const p = await proximaHora(negocio), t = p ? etiquetaProxima(p.ymd, p.i, p.m, p.consulta) : null;
+  const cat = (await db().query<{ c: CatProxima }>(`select category_id as c from businesses where id = $1`, [negocio])).rows[0]?.c ?? "NEG-PRO";
+  const p = await proximaHora(negocio, cat), t = p ? etiquetaProxima(p.ymd, p.i, p.m, p.consulta) : null;
   await db().query(
     `update businesses b set category_attrs = coalesce(b.category_attrs, '{}'::jsonb)
         || jsonb_build_object('tarjeta', (coalesce(b.category_attrs->'tarjeta', '{}'::jsonb) - 'eta') || case when $2::jsonb is null then '{}'::jsonb else jsonb_build_object('eta', $2::jsonb) end)
-        || jsonb_build_object('prox', jsonb_build_object('calc', now(), 'dia', (now() at time zone ci.timezone)::date, 'at', case when $3::date is null then null else ($3::date + make_interval(mins => $4::int)) at time zone ci.timezone end))
+        || jsonb_build_object('prox', jsonb_build_object('calc', now(), 'dia', (now() at time zone ci.timezone)::date, 'at', case when $3::date is null then null else ($3::date + make_interval(mins => $4::int)) at time zone ci.timezone end)),
+        filter_values = array_remove(coalesce(b.filter_values, '{}'), 'hoy') || case when $5::boolean then array['hoy'] else '{}'::text[] end
        from cities ci where ci.id = b.city_id and b.id = $1 and (b.category_attrs->'tarjeta'->'eta' is null or b.category_attrs ? 'prox')`,
-    [negocio, t ? JSON.stringify(t) : null, p?.ymd ?? null, p?.vence ?? 0]);
+    [negocio, t ? JSON.stringify(t) : null, p?.ymd ?? null, p?.vence ?? 0, p?.i === 0]); // el filtro «Cita hoy» dice lo mismo que la tarjeta
 }
 
 /* El barrido (cada minuto): quien nunca se calculó, quien cambió de día o ya no llega a esa hora, quien tuvo un movimiento en su agenda, y todos cada hora (horario,
@@ -62,7 +70,7 @@ export async function barrerProximaHora(): Promise<number> {
     try { await recalcularProxima(x.id); }
     catch (e) { // uno que falla no frena a los demás: pierde su etiqueta (nunca una hora vieja) y vuelve a la cola en una hora
       console.error("proximaHora", x.id, e);
-      await db().query(`update businesses set category_attrs = category_attrs || jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) - 'eta', 'prox', jsonb_build_object('calc', now(), 'dia', category_attrs->'prox'->'dia', 'at', null))
+      await db().query(`update businesses set category_attrs = category_attrs || jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) - 'eta', 'prox', jsonb_build_object('calc', now(), 'dia', category_attrs->'prox'->'dia', 'at', null)), filter_values = array_remove(filter_values, 'hoy')
         where id = $1 and (category_attrs->'tarjeta'->'eta' is null or category_attrs ? 'prox')`, [x.id]);
     }
   }
