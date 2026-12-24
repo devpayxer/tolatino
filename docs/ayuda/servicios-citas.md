@@ -15,14 +15,14 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
   iglesias (no en productos ni platos, ni en lo que se cobra por hora de trabajo, por unidad o se cotiza). Solo lo enciendes tú: ni el alta ni la lista
   sugerida lo ponen. No es lo mismo que un donativo ni que «se cotiza».
   En belleza, si el cliente le suma a un servicio gratis **Extras** que cobran, tu depósito puede pedirse, y nunca pasa de lo que suman esos extras.
-- **Cómo trabaja tu negocio:** con **empleados** (precio del local), **a comisión** (precio del local, tú pones el %) o
-  **rentan silla** (cada silla pone su precio y su agenda; tú cobras la renta). Si rentan silla, el editor pide el
+- **Cómo trabaja tu negocio:** con **empleados** (precio del local), **a comisión** (precio del local; el % queda anotado y el pago lo haces tú) o
+  **rentan silla** (cada persona tiene su precio, su depósito y su confirmación; la renta la arreglan entre ustedes: To'Latino no la cobra). Si rentan silla, el editor pide el
   precio de cada silla; vacío = esa silla no lo hace.
 - **Citas (reglas):** confirmar al instante o revisar cada solicitud, cuánto tardas en contestar (15 min, 30 min, 1 h,
   3 h), depósito ($0, $5, $10, $20, $50), hasta cuándo se cancela gratis (2, 4, 24 o 72 h antes), tolerancia de
   llegada, si el cliente elige con quién y **cuándo termina la última cita**: al cerrar, o 15 min, 30 min o 1 h antes
   (tu página no ofrece horas que terminen después; sirve para recoger y cerrar a tiempo).
-- **Sillas:** con sillas rentadas, cada barbero decide sus reglas (al instante o no, cuánto tarda, depósito) y si recibe
+- **Sillas:** con sillas rentadas, cada silla tiene sus reglas y las ajustas tú (al instante o no, cuánto tarda, depósito) y si recibe
   citas en línea.
 - **To'Latino:** en Negocio 360° › Lo que vende puede **pausar Servicios** o **pausar Citas** y **ocultar un servicio**,
   siempre con motivo; el dueño ve el motivo en su panel. Todo queda en la auditoría.
@@ -76,12 +76,12 @@ belleza). Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
   classes, kids, sports and churches (not on products or dishes, nor on what is charged by the hour of work, per unit or quoted). Only you turn it on:
   neither sign-up nor the suggested list does. It is not the same as a donation or “quoted”.
   In beauty, if the client adds priced **Extras** to a free service, your deposit may be requested, and it never exceeds what those extras add up to.
-- **How your business works:** with **employees** (the business's price), **on commission** (the business's price, you set the %) or **chair rental** (each
-  chair sets its own price and schedule; you collect the rent). If chairs are rented, the editor asks for each chair's price; empty = that chair does not do it.
+- **How your business works:** with **employees** (the business's price), **on commission** (the business's price; the % is on record and you make the payment) or **chair rental** (each
+  chair has its own price, deposit and approval; you settle the rent between yourselves: To'Latino does not collect it). If chairs are rented, the editor asks for each chair's price; empty = that chair does not do it.
 - **Appointments (rules):** confirm instantly or review each request, how long you take to reply (15 min, 30 min, 1 h, 3 h), deposit ($0, $5, $10, $20, $50),
   until when you can cancel for free (2, 4, 24 or 72 h before), arrival grace period, whether the client chooses who with and **when the last appointment ends**:
   at closing, or 15 min, 30 min or 1 h before (your page does not offer times that end later; it helps you tidy up and close on time).
-- **Chairs:** with rented chairs, each barber decides their own rules (instant or not, how long they take, deposit) and whether they receive online appointments.
+- **Chairs:** with rented chairs, each chair has its own rules, set by you (instant or not, how long they take, deposit) and whether they receive online appointments.
 - **To'Latino:** in Business 360° › What it sells it can **pause Services** or **pause Appointments** and **hide a service**, always with a reason; the owner
   sees the reason in their panel. Everything goes in the audit log.
 

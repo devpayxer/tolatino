@@ -91,9 +91,9 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
-    // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
+    // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
-    if (/(^|\/)(plazo-negocio|citas-tope)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
+    if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);

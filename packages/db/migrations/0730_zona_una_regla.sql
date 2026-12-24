@@ -1,4 +1,4 @@
--- 0730 · 23 dic · La regla única de la zona: ¿ese negocio llega a ese punto? La app la pregunta solo por apps/web/lib/zona.ts.
+-- 0730 · 23 dic · La regla única de la zona: ¿ese negocio llega a ese punto? La app la pregunta solo por apps/web/lib/zona-llega.ts.
 --   · negocio_llega: falta un punto = no. Radio vacío = 20 millas. «Sin límite» se pide aparte (p_sin_limite), nunca por dejar el radio vacío; también pide los dos puntos.
 --   · punto_de_casa: el punto de la casa; si falta, el centro de su código postal (geo_zips); si tampoco, nulo.
 --

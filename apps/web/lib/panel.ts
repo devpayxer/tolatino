@@ -12,7 +12,7 @@ import { TLOnbNeg } from "./onb/datos";
 import { aPanel, fuerza, prueba, seDuerme, type DiaPanel } from "./panel-reglas";
 import { topeFreeDe } from "./pedir";
 import { estado } from "./tarjeta";
-import { licenciasDe, licenciasEquipo } from "./licencias";
+import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 
@@ -175,7 +175,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     !pag ? nada : db().query<{ key: string; icon: string; label: Bi }>(`select key, icon, label from amenities where categories = '{}' or $1 = any(categories) order by (categories = '{}'), sort`, [b.cat]),
     // 9n-23 · En la vista del equipo, «Tus negocios» es solo este (los de la persona del equipo no tienen nada que hacer aquí).
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
-    pag ? licenciasDe(id) : Promise.resolve([]),
+    pag ? licenciasPanel(id) : Promise.resolve([]),
     !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
   ]);

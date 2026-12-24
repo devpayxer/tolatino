@@ -56,7 +56,7 @@ const avisos = { avisar: async (u, tpl, vars, o) => {
 const deLic = (lic) => avisados.filter((a) => String(a.unaVez).startsWith(`alc_lic:${lic}:`));
 const barrer = async () => { try { return { r: await BARRIDO.barrerLicenciasAlcohol(), err: null }; } catch (e) { return { r: null, err: String(e.message) }; } };
 const fechaLarga = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const BARRIDO = cargar('apps/web/lib/licencias.ts', { './db': D, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': avisos });
+const BARRIDO = cargar('apps/web/lib/licencias.ts', { './db': D, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': avisos, './licencias-comun': cargar('apps/web/lib/licencias-comun.ts') });
 
 const vigente = async (b, en) => (await q1(`select alcohol_licencia_vigente($1, coalesce($2::timestamptz, now()))::text as id`, [b, en ?? null])).id;
 const okDe = async (b) => (await q1(`select alcohol_ok from business_stats_cache where business_id = $1`, [b]))?.alcohol_ok;

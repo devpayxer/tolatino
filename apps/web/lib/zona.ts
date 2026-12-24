@@ -1,30 +1,74 @@
-import "server-only";
-import { db } from "./db";
-import { uuidONulo } from "./llave-sql";
+/* Carril PAÍS (DG; docs/diseno/plan/todo-el-pais.md) · De quién es la hora. ÚNICO sitio que nombra la zona de la casa y que da formato a una fecha con hora.
+   Todo cae en uno de cuatro dueños:
+     · un LUGAR (cita, evento, horario, plazo, licencia, turno): cities.timezone de su ciudad. En la base, zona_ciudad() y zona_negocio().
+     · una PERSONA (fechas de su cuenta, horas de silencio, topes por día): la de su ciudad. En la base, zona_persona().
+     · la CASA (tareas globales, reporte diario, conciliación, certificados): ZONA_CASA.
+     · una fecha sin hora («YYYY-MM-DD», una columna date): ninguna; se muestra tal cual (fechaEn lo hace sola).
+   La zona la manda el servidor con los datos; ninguna pantalla la adivina del teléfono. Pura: sirve en el servidor y en el teléfono. */
+import { deParedAInstante } from "./periodo-pro";
 
-/* La regla única de la zona: ¿ese negocio llega a ese punto? Vive en la base (negocio_llega y punto_de_casa, 0730) y esta es su única puerta en la app: ninguna otra
-   consulta mide el radio ni da por buena una dirección sin punto (guardián zonaUnaSolaRegla).
-   - Falta el punto del negocio o el de la casa: no se promete. Son respuestas propias, para que la pantalla diga cuál falta.
-   - Se mide desde el punto público del negocio (geo_publico), nunca desde el exacto. Radio vacío = 20 millas.
-   - Una casa que no se ubicó vale por el centro de su código postal.
-   - «Sin límite» se pide con sinLimite (expresión SQL de sí o no); nunca por dejar el radio vacío. */
-export type Zona = "dentro" | "fuera" | "sin_punto_negocio" | "sin_punto_destino";
+export const ZONA_CASA = "America/New_York";
 
-/** El punto de una casa guardada. `a` = alias de user_addresses. */
-export const PUNTO_CASA = (a: string) => `punto_de_casa(${a}.geo, ${a}.zip)`;
-/** Sí o no, para filtrar. `b` = alias de businesses; `destino` = expresión geography. */
-export const LLEGA = (b: string, destino: string, sinLimite = "false") => `negocio_llega(${b}.geo_publico, ${b}.service_radius_mi, ${destino}, ${sinLimite})`;
-/** Cuál de las cuatro, para decirlo en la pantalla. */
-export const ZONA = (b: string, destino: string, sinLimite = "false") =>
-  `case when ${b}.geo_publico is null then 'sin_punto_negocio' when ${destino} is null then 'sin_punto_destino' when ${LLEGA(b, destino, sinLimite)} then 'dentro' else 'fuera' end`;
+const formatos = new Map<string, Intl.DateTimeFormat>();
+function formato(loc: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const k = loc + JSON.stringify(o);
+  let f = formatos.get(k);
+  if (!f) { f = new Intl.DateTimeFormat(loc, o); if (formatos.size < 300) formatos.set(k, f); }
+  return f;
+}
 
-type Q = Pick<ReturnType<typeof db>, "query">;
-/** La de un negocio para una casa guardada de esa persona o para un punto. Nulo: ese negocio no existe, o esa casa no es suya. */
-export async function zonaPara(c: Q, negocio: string, destino: { casa: string; usuario: string } | { lat: number; lng: number }): Promise<Zona | null> {
-  if ("casa" in destino)
-    return (await c.query<{ z: Zona }>(`select ${ZONA("b", PUNTO_CASA("a"))} as z from businesses b, user_addresses a where b.id = $1 and a.id = $2::uuid and a.user_id = $3::uuid and a.removed_at is null`,
-      [negocio, uuidONulo(destino.casa), uuidONulo(destino.usuario)])).rows[0]?.z ?? null;
-  const hay = Number.isFinite(destino.lat) && Number.isFinite(destino.lng) && Math.abs(destino.lat) <= 90 && Math.abs(destino.lng) <= 180;
-  return (await c.query<{ z: Zona }>(`select ${ZONA("b", "p.g")} as z from businesses b, (select st_setsrid(st_point($2::float8, $3::float8), 4326)::geography as g) p where b.id = $1`,
-    [negocio, hay ? destino.lng : null, hay ? destino.lat : null])).rows[0]?.z ?? null;
+/* ¿La conoce este equipo? Una zona vacía o mal escrita no puede tumbar una pantalla: se usa la de la casa. */
+const buenas = new Map<string, boolean>();
+export function zonaBuena(tz: string | null | undefined): string {
+  if (!tz) return ZONA_CASA;
+  let b = buenas.get(tz);
+  if (b === undefined) { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); b = true; } catch { b = false; } if (buenas.size < 300) buenas.set(tz, b); }
+  return b ? tz : ZONA_CASA;
+}
+
+/* Para calcular (no para mostrar) la zona es obligatoria: agendar o vencer en la zona equivocada es peor que fallar. */
+export function zonaExacta(tz: string): string {
+  if (!tz || (tz !== ZONA_CASA && zonaBuena(tz) !== tz)) throw new RangeError("Falta la zona horaria del lugar o no existe");
+  return tz;
+}
+
+const SOLO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+/* Un instante, escrito en la zona de su dueño. `o` son las opciones de Intl, sin timeZone. Una fecha sin hora sale con su día, sin convertir. */
+export function fechaEn(t: string | number | Date, es: boolean, tz: string | null | undefined, o: Intl.DateTimeFormatOptions): string {
+  const dia = typeof t === "string" && SOLO_FECHA.test(t), d = dia ? new Date(`${t}T12:00:00Z`) : new Date(t);
+  if (Number.isNaN(d.getTime())) return ""; // una fecha rota no tumba la pantalla
+  return formato(es ? "es-US" : "en-US", { ...o, timeZone: dia ? "UTC" : zonaBuena(tz) }).format(d);
+}
+
+/* Minutos de una zona respecto a UTC en un instante (Hazleton en invierno: -300). */
+export function desfaseMin(t: string | number | Date, tz: string | null | undefined): number {
+  const d = new Date(t), p: Record<string, number> = {};
+  for (const x of formato("en-US", { timeZone: zonaBuena(tz), hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(d))
+    if (x.type !== "literal") p[x.type] = Number(x.value);
+  return Math.round((Date.UTC(p.year!, p.month! - 1, p.day!, p.hour! % 24, p.minute!) - Math.floor(d.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+/* La sigla («PST», «MST»), solo si a esa hora los relojes de las dos zonas no marcan lo mismo; si no, "". Entre dos sitios con la misma hora no se añade nada. */
+export function sigla(t: string | number | Date, tz: string | null | undefined, respectoA: string = ZONA_CASA): string {
+  if ((typeof t === "string" && SOLO_FECHA.test(t)) || Number.isNaN(new Date(t).getTime())) return "";
+  if (desfaseMin(t, tz) === desfaseMin(t, respectoA)) return "";
+  return formato("en-US", { timeZone: zonaBuena(tz), timeZoneName: "short" }).formatToParts(new Date(t)).find((x) => x.type === "timeZoneName")?.value ?? "";
+}
+/* fechaEn con su sigla detrás cuando hace falta: «3:00 PM PST». Para el Super Admin, que ve sitios de varias zonas. */
+export function fechaConSigla(t: string | number | Date, es: boolean, tz: string | null | undefined, o: Intl.DateTimeFormatOptions, respectoA: string = ZONA_CASA): string {
+  const s = sigla(t, tz, respectoA);
+  return fechaEn(t, es, tz, o) + (s ? ` ${s}` : "");
+}
+
+/* «2027-03-14» y minutos desde la medianoche, en la hora de un lugar → el instante. La hora que se salta en marzo cae después del salto; la que se repite en
+   noviembre, en la primera. 1440 es la medianoche del día siguiente. */
+export function instanteEn(ymd: string, min: number, tz: string): Date {
+  if (!SOLO_FECHA.test(ymd) || !Number.isFinite(min)) throw new RangeError("instanteEn: la fecha va como AAAA-MM-DD y la hora en minutos");
+  const w = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8), 0, Math.trunc(min)));
+  return new Date(deParedAInstante({ y: w.getUTCFullYear(), m: w.getUTCMonth() + 1, d: w.getUTCDate(), h: w.getUTCHours(), mi: w.getUTCMinutes(), s: 0, ms: 0 }, zonaExacta(tz)));
+}
+/* Los minutos que lleva el día en un lugar (0 a 1439). */
+export function minutoEn(t: string | number | Date, tz: string): number {
+  const p = formato("en-US", { timeZone: zonaExacta(tz), hourCycle: "h23", hour: "numeric", minute: "numeric" }).formatToParts(new Date(t)), n = (k: string) => Number(p.find((x) => x.type === k)?.value ?? 0);
+  return (n("hour") % 24) * 60 + n("minute");
 }

@@ -1,12 +1,12 @@
 // 23 dic (fallos de Hogar y Auto, zona) · Guardián zonaUnaSolaRegla: si un negocio llega o no a una casa lo dice una sola regla, en la base (negocio_llega y punto_de_casa, 0730), y la app
-// la pregunta solo por apps/web/lib/zona.ts. El fallo real: cada consulta medía el radio por su cuenta y varias daban por buena una dirección o un negocio sin punto.
+// la pregunta solo por apps/web/lib/zona-llega.ts. El fallo real: cada consulta medía el radio por su cuenta y varias daban por buena una dirección o un negocio sin punto.
 //   (1) la función: falta un punto = no; radio vacío = 20 millas; «sin límite» solo si se pide; la casa sin punto vale por el centro de su código postal;
-//   (2) lib/zona.ts contesta las cuatro respuestas y no mide nada por su cuenta;
+//   (2) lib/zona-llega.ts contesta las cuatro respuestas y no mide nada por su cuenta;
 //   (3) nadie más mide el radio de un negocio ni acepta «sin punto». Lo de antes está en LISTA con su cuenta exacta: solo puede encoger (más = cae; menos = hay que bajar el número aquí).
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesZonaUnaRegla.cjs. Lo que pasa de verdad: pruebas/e2e/zona-una-regla.cjs.
 const G = "zonaUnaSolaRegla";
 export const NOMBRE = G;
-const Z = "apps/web/lib/zona.ts", M = "packages/db/migrations/0730_zona_una_regla.sql", L = "apps/web/lib/";
+const Z = "apps/web/lib/zona-llega.ts", M = "packages/db/migrations/0730_zona_una_regla.sql", L = "apps/web/lib/";
 const TRAMO = "pendiente: la conecta el siguiente tramo de esta entrega", OTRA = "pendiente: la conecta la sesión de esa categoría (en Transporte, radio vacío = sin límite, pedido con sinLimite)", BUSCA = "solo busca y ordena en el directorio: salir en una lista no promete que llega";
 // archivo → [cuántas veces mide, cuántas veces acepta «sin punto», por qué sigue]
 const LISTA = new Map([
@@ -50,7 +50,7 @@ export function zonaUnaSolaRegla({ existsSync, falla, sinComent, archivos, readF
   // (2)
   const z = sinComent(Z);
   if (!/case when \$\{b\}\.geo_publico is null then 'sin_punto_negocio' when \$\{destino\} is null then 'sin_punto_destino' when \$\{LLEGA\(b, destino, sinLimite\)\} then 'dentro' else 'fuera' end/.test(z)) falla(G, Z, 0, "las cuatro respuestas: dentro, fuera, sin_punto_negocio y sin_punto_destino");
-  if (!/negocio_llega\(\$\{b\}\.geo_publico, \$\{b\}\.service_radius_mi, /.test(z) || /st_dwithin|st_distance|1609/i.test(z)) falla(G, Z, 0, "lib/zona.ts pregunta a negocio_llega con el punto público y no mide por su cuenta");
+  if (!/negocio_llega\(\$\{b\}\.geo_publico, \$\{b\}\.service_radius_mi, /.test(z) || /st_dwithin|st_distance|1609/i.test(z)) falla(G, Z, 0, "lib/zona-llega.ts pregunta a negocio_llega con el punto público y no mide por su cuenta");
   if (!/punto_de_casa\(\$\{a\}\.geo, \$\{a\}\.zip\)/.test(z)) falla(G, Z, 0, "el punto de la casa sale de punto_de_casa");
   // (3)
   const deApp = archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && x !== Z && existsSync(x)), vistos = new Set();
@@ -59,8 +59,8 @@ export function zonaUnaSolaRegla({ existsSync, falla, sinComent, archivos, readF
     if (!/geo_publico|service_radius_mi|\b(?:geo|g) is null/i.test(s)) return;
     const [mide, vacio] = cuentas(s), [mx, vx] = LISTA.get(f) ?? [0, 0];
     suma += mide; if (LISTA.has(f)) vistos.add(f);
-    if (mide > mx) falla(G, f, 0, `mide la zona de un negocio por su cuenta (${mide}; en la lista, ${mx}): pregúntala por lib/zona.ts (LLEGA o ZONA)`);
-    if (vacio > vx) falla(G, f, 0, `da por buena una dirección o un negocio sin punto (${vacio}; en la lista, ${vx}): sin punto no se promete, lo dice lib/zona.ts`);
+    if (mide > mx) falla(G, f, 0, `mide la zona de un negocio por su cuenta (${mide}; en la lista, ${mx}): pregúntala por lib/zona-llega.ts (LLEGA o ZONA)`);
+    if (vacio > vx) falla(G, f, 0, `da por buena una dirección o un negocio sin punto (${vacio}; en la lista, ${vx}): sin punto no se promete, lo dice lib/zona-llega.ts`);
     if (mide < mx || vacio < vx) falla(G, f, 0, `ahora son ${mide} y ${vacio}, y la lista dice ${mx} y ${vx}: baja el número en LISTA (solo puede encoger)`);
   };
   for (const f of deApp) mirar(f, sinComent(f));

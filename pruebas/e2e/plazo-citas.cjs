@@ -2,7 +2,7 @@
 // Doctores, Profesionales, Auto y Hogar:
 //   1. Pedir con el local cerrado: sigue viva pasadas las 2 horas de reloj y vence dos horas después de abrir.   2. Mover la solicitud: el plazo se calcula otra vez, el tope sale del envío y la
 //   vencida no vuelve.   3. «Otra hora» en la hora 143: el cliente nunca acepta con la retención muerta.   4. Confirmada tarde y cancelada: gratis si la pidió antes; con costo si no.
-//   5. El negocio cierra por hoy o cambia su horario: se alarga; la vencida no vuelve.   6. Dos por negocio y tres en total, también con dos envíos a la vez.
+//   5. El negocio cierra por hoy o cambia su horario: se alarga; la vencida no vuelve.   6. Cuatro por negocio y seis en total, también con dos envíos a la vez.
 // Uso: node pruebas/e2e/plazo-citas.cjs (base y app arriba). Los negocios y las personas son de esta prueba.
 const { chromium } = require('playwright'); const { randomUUID } = require('crypto');
 const X = require('../lib/citas-negocio-base.cjs');
@@ -44,7 +44,7 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
       r = await accion(Q[k].p, PLAZO, [N[k].id, 3, 600]); // lo que se le dice antes de enviar
       ok(r && r.abierto === false && r.abre?.dias === 1 && r.abre?.h === '8:00 AM' && r.hasta.dias === 1 && r.hasta.h === '10:00 AM' && !r.poco, `${k}: antes de enviar ya se sabe que abre mañana a las 8 y contesta hasta las 10`);
       const c = C[k] = await pedida(k, Q[k], 3, 600);
-      ok(vence(c) === '1|10:00' && rec(c) === '1|08:00', `${k}: vence mañana a las 10 (${vence(c)}) y el tiempo de respuesta cuenta desde las 8`);
+      ok(vence(c) === '1|10:00' && rec(c) === '1|08:00', `${k}: vence mañana a las 10 (${vence(c)}) y el tiempo de respuesta cuenta desde las 8`); ok(op(c, 'answer_h') === '2', `${k}: guarda con cuántas horas se envió`);
     }
     // Pasan 2 horas y 5 minutos de reloj: todo lo de la cita, dos horas antes.
     for (const c of Object.values(C)) pone(c, `sent_at = sent_at - interval '125 minutes', respond_by = respond_by - interval '125 minutes', answer_from = answer_from - interval '125 minutes', scheduled_at = scheduled_at - interval '125 minutes'`);
@@ -60,17 +60,22 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     console.log('2 · Mover la solicitud');
     const HOG = N.hogar; abre(HOG, [0, 1, 2, 3, 4, 5, 6], ['00:00', '23:59']);
     const mv = await pedida('hogar', Leo, 9, 600);
-    const cuadra = (num) => sql(`select abs(extract(epoch from o.respond_by - z.vence)) < 30 and abs(extract(epoch from o.answer_from - z.abre)) < 30 and o.respond_by <= cita_tope_envio(o.sent_at) from operations o cross join lateral plazo_cita(o.business_id, o.scheduled_at, o.sent_at) z where o.number = '${num}'`) === 't';
+    // El tiempo de respuesta que ya corría sigue corriendo; solo pasa a la apertura si ahora está cerrado o si todavía no empezaba (de noche, la prueba cae ahí).
+    const desde = (num) => op(num, 'answer_from');
+    const cuadra = (num, antes) => sql(`select abs(extract(epoch from o.respond_by - z.vence)) < 30 and case when z.abre > now() or '${antes}'::timestamptz > now() then abs(extract(epoch from o.answer_from - z.abre)) < 30 else o.answer_from = '${antes}'::timestamptz end and o.respond_by <= cita_tope_envio(o.sent_at) from operations o cross join lateral plazo_cita(o.business_id, o.scheduled_at, o.sent_at) z where o.number = '${num}'`) === 't';
     for (const [k, h, d] of [[1, 5, 10], [2, 100, 11], [3, 143, 12]]) {
-      pone(mv, `sent_at = now() - interval '${h} hours', respond_by = now() + interval '3 minutes'`); bien(await accion(Leo.p, VIS, [HOG.id, mv, d, 840]), `mover ${k}`);
-      ok(dia(mv) === `${d}|14:00` && op(mv, 'status') === 'pending' && cuadra(mv), `se mueve ${k === 1 ? 'una vez' : `${k} veces`} (a las ${h} horas de enviada): plazo nuevo, con el tope desde el envío`);
+      pone(mv, `sent_at = now() - interval '${h} hours', respond_by = now() + interval '3 minutes'`); const a0 = desde(mv); bien(await accion(Leo.p, VIS, [HOG.id, mv, d, 840]), `mover ${k}`);
+      ok(dia(mv) === `${d}|14:00` && op(mv, 'status') === 'pending' && cuadra(mv, a0), `se mueve ${k === 1 ? 'una vez' : `${k} veces`} (a las ${h} horas de enviada): plazo nuevo, con el tope desde el envío`);
     }
     pone(mv, `sent_at = now() - interval '143 hours 45 minutes', respond_by = now() + interval '3 minutes'`); const antes = op(mv, 'respond_by::text || scheduled_at::text');
     malo(await accion(Leo.p, VIS, [HOG.id, mv, 13, 840]), /casi 6 días/, 'a 15 minutos de las 144 horas ya no se mueve, y se explica'); ok(op(mv, 'respond_by::text || scheduled_at::text') === antes, 'y nada cambia');
     pone(mv, `sent_at = now() - interval '5 hours', respond_by = now() - interval '1 minute'`); r = await accion(Leo.p, VIS, [HOG.id, mv, 13, 840]); ok(r?.ok === false && dia(mv) === '12|14:00' && op(mv, 'respond_by < now()') === 't', `la vencida no vuelve al moverla («${msg(r)}»)`);
+    // Regla 8 · Pedida con el local abierto y movida a los 5 minutos: no es «lo que pidieron mientras no contaba».
+    const m5 = await pedida('hogar', Mia, 6, 600); pone(m5, `sent_at = now() - interval '5 minutes', answer_from = now() - interval '5 minutes'`); bien(await accion(Mia.p, VIS, [HOG.id, m5, 7, 840]), 'mover a los 5 minutos'); await barrido('citasAlAbrir');
+    ok(sql(`select count(*) from notif_once where key like 'biz_cita_abrir:${HOG.id}:%'`) === '0', 'movida con el local abierto: no sale el aviso «al abrir»');
     // Belleza, por su propia acción.
-    abre(N.bell, [0, 1, 2, 3, 4, 5, 6], ['00:00', '23:59']); const mb = await pedida('bell', Ana, 9, 600); pone(mb, `sent_at = now() - interval '100 hours', respond_by = now() + interval '3 minutes'`);
-    bien(await pide('bell', Ana, 10, 840, { cambiar: mb }), 'mover en Belleza'); ok(dia(mb) === '10|14:00' && cuadra(mb), 'Belleza: igual');
+    abre(N.bell, [0, 1, 2, 3, 4, 5, 6], ['00:00', '23:59']); const mb = await pedida('bell', Ana, 9, 600); pone(mb, `sent_at = now() - interval '100 hours', respond_by = now() + interval '3 minutes'`); const b0 = desde(mb);
+    bien(await pide('bell', Ana, 10, 840, { cambiar: mb }), 'mover en Belleza'); ok(dia(mb) === '10|14:00' && cuadra(mb, b0), 'Belleza: igual');
     pone(mb, `sent_at = now() - interval '143 hours 45 minutes', respond_by = now() + interval '3 minutes'`); malo(await pide('bell', Ana, 11, 840, { cambiar: mb }), /casi 6 días/, 'Belleza: tampoco se mueve cerca del tope');
     // El cambio que pide el cliente en una confirmada: el plazo del negocio, con el local abierto.
     abre(HOG, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); const cc = cita(HOG.id, Leo, 'hogar', { d: 9, h: 10 }); bien(await accion(Leo.p, VIS, [HOG.id, cc, 10, 840]), 'pedir el cambio');
@@ -103,16 +108,16 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     ok(op(mu, 'respond_by < now()') === 't', 'la vencida no vuelve'); r = await paso(N.auto, mu, 'confirmar'); ok(r?.ok === false && op(mu, "status <> 'confirmed'") === 't', `ni se puede confirmar («${msg(r)}»)`);
     bien(await accion(Dora.p, CERRAR, [N.auto.id, false]), 'abrir otra vez'); ok(vence(vv) === '1|09:00', 'y al volver a abrir no se acorta');
 
-    console.log('6 · Dos por negocio, tres en total');
+    console.log('6 · Cuatro por negocio, seis en total');
     abre(N.auto, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); abre(N.bell, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']);
     const p2 = await Noe.p.context().newPage(); await p2.goto(B + '/'); const Noe2 = { ...Noe, p: p2 };
     const vivas = (n) => sql(`select count(*) from operations where user_id = '${Noe.id}' and status = 'pending' ${n ? `and business_id = '${n.id}'` : ''}`);
-    await pedida('auto', Noe, 3, 540); r = await Promise.all([pide('auto', Noe, 3, 660), pide('auto', Noe2, 3, 780)]);
-    ok(r.filter((x) => x?.ok).length === 1 && vivas(N.auto) === '2', 'la segunda y la tercera al mismo negocio a la vez: entra una'); malo(r.find((x) => !x?.ok), /Ya tienes 2 solicitudes esperando respuesta de Negocio pauto/, 'y la otra lo explica');
-    malo(await pide('auto', Noe, 4, 660), /Ya tienes 2 solicitudes/, 'una tercera después, tampoco');
-    abre(N.pro, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); r = await Promise.all([pide('bell', Noe, 3, 660), pide('pro', Noe2, 3, 660)]);
-    ok(r.filter((x) => x?.ok).length === 1 && vivas() === '3', 'a dos negocios distintos a la vez, con dos ya puestas: entra una sola'); malo(r.find((x) => !x?.ok), /Tienes 3 solicitudes de cita/, 'y la otra lo explica');
-    sql(`update operations set respond_by = now() - interval '1 second' where user_id = '${Noe.id}' and business_id = '${N.auto.id}' and status = 'pending'`); bien(await pide('auto', Noe, 5, 540), 'pedir'); ok(true, 'las que ya vencieron no cuentan');
+    for (const h of [8, 9, 14]) await pedida('auto', Noe, 3, h * 60); r = await Promise.all([pide('auto', Noe, 3, 660), pide('auto', Noe2, 3, 780)]);
+    ok(r.filter((x) => x?.ok).length === 1 && vivas(N.auto) === '4', 'la cuarta y la quinta al mismo negocio a la vez: entra una'); malo(r.find((x) => !x?.ok), /hasta 4 citas esperando respuesta de Negocio pauto/, 'y la otra lo explica');
+    malo(await pide('auto', Noe, 4, 660), /hasta 4 citas/, 'una quinta después, tampoco');
+    abre(N.pro, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']); await pedida('bell', Noe, 4, 540); r = await Promise.all([pide('bell', Noe, 3, 660), pide('pro', Noe2, 3, 660)]);
+    ok(r.filter((x) => x?.ok).length === 1 && vivas() === '6', 'a dos negocios distintos a la vez, con cinco ya puestas: entra una sola'); malo(r.find((x) => !x?.ok), /hasta 6 citas esperando respuesta a la vez/, 'y la otra lo explica');
+    sql(`update operations set respond_by = now() - interval '1 second' where user_id = '${Noe.id}' and business_id = '${N.auto.id}' and status = 'pending'`); bien(await pide('auto', Noe, 5, 540), 'pedir'); ok(true, 'las que ya vencieron no cuentan como en espera');
     if (errores.length) throw new Error('errores de página: ' + errores.slice(0, 3).join(' · '));
     console.log('  ✓ sin errores en las páginas'); console.log('LISTO');
   } finally {

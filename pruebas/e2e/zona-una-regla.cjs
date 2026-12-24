@@ -1,4 +1,4 @@
-// 23 dic (fallos de Hogar y Auto, Z-1, R10 y R12) · La regla única de la zona, con lib/zona.ts real contra la base (sin servidor):
+// 23 dic (fallos de Hogar y Auto, Z-1, R10 y R12) · La regla única de la zona, con lib/zona-llega.ts real contra la base (sin servidor):
 //   1. Las cuatro respuestas: dentro, fuera, falta el punto del negocio y falta el de la casa.   2. Radio vacío = 20 millas; el borde exacto del radio.
 //   3. Una casa sin punto vale por el centro de su código postal; con un código que no está en el mapa, no se promete.   4. Se mide desde el punto público, no desde el exacto.
 //   5. «Sin límite» solo si se pide, y también pide los dos puntos.   6. La casa de otra persona, la quitada y un negocio que no existe: nada.   7. Las cinco ciudades tienen su mapa.
@@ -8,7 +8,7 @@ let checks = 0, fallas = 0;
 const igual = (a, b, m) => { const si = JSON.stringify(a) === JSON.stringify(b); checks++; if (!si) fallas++; console.log(`  ${si ? '✓' : '✗'} ${m}${si ? '' : ` → ${JSON.stringify(a)} y se esperaba ${JSON.stringify(b)}`}`); };
 const MI = 1609.344, HZ = { lat: 40.951974, lng: -75.953925 };
 (async () => {
-  const P = panelAcciones(), { D, db, q1 } = P, Z = cargarApp('apps/web/lib/zona.ts', { 'apps/web/lib/db.ts': D }), negocios = [], casas = [];
+  const P = panelAcciones(), { D, db, q1 } = P, Z = cargarApp('apps/web/lib/zona-llega.ts', { 'apps/web/lib/db.ts': D }), negocios = [], casas = [];
   const u = await P.persona('Ana'), otra = await P.persona('Eva'), duena = await P.persona('Dueña');
   // Un punto a tantas millas al norte (azimut 0) de Hazleton, medido por la base.
   const aMillas = async (mi) => q1(`select st_y(g::geometry) as lat, st_x(g::geometry) as lng from (select st_project(st_setsrid(st_point($1, $2), 4326)::geography, $3::float8, 0) as g) x`, [HZ.lng, HZ.lat, mi * MI]);

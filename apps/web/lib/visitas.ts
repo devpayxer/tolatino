@@ -197,7 +197,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const A = await askServicio(negocio, s.id, c), pideVeh = A?.ask.veh ?? "req";
     const R = respuestasDe(f.resp, A?.preguntas ?? []);
     if (!R.ok) { await c.query("rollback"); return { ok: false, msg: R.msg }; }
-    if (A?.ask.fotos === "req" && !fotos.length) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
+    // 23 dic · Con una cotización o un pre-estimado, el negocio ya vio lo que la persona mandó al pedirlo (usarPre lo confirma más abajo y sus fotos van en la cita): no se piden otra vez.
+    if (A?.ask.fotos === "req" && !fotos.length && !f.pre) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
     let veh: { id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
     if (rubro === "auto" && pideVeh !== "no") {
@@ -239,13 +240,13 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const enFranja = aDomicilio(rubro, s) || trPre, L = huecos(x, P.G, i, dur, 0, P.occ), h = (enFranja ? franjas(L) : L).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no(enFranja ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", enFranja ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }); }
     const quien: Persona = P.G.find((p) => p.id === h.who)!;
-    const tope = await topeSolicitudes(c, userId, x);
-    if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const pol = await politica(c, negocio);
     // DG · El tope del depósito en el estado del negocio y en el de la casa (deposit_rules): la misma cuenta que vio el cliente.
     const topes = await topesDeposito(c, negocio, casa?.id ?? null);
     if (quien.cuenta && !warr && faltaZip(pol, s, calc.cents, topes)) { await c.query("rollback"); return no(REVISA_ZIP.es, REVISA_ZIP.en); }
     const dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents, topes) : 0;
+    const tope = warr ? null : await topeSolicitudes(c, userId, x, dep > 0); // la visita de garantía es el mismo trabajo: no cuenta
+    if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // H-1a · Se reserva lo que la persona vio: otro total, o más depósito, y no se reserva (la pantalla enseña el nuevo). Por medida o por hora, una pantalla que no lo manda es vieja.
     const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null;
     if (visto ? visto.total !== monto || dep > visto.dep : puedeNoSaber(calc.u) && !warr) {
@@ -300,10 +301,10 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
        insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers, customer_plate, customer_vin,
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, answer_h, confirmed_at, answered_at, free_quota_month, client_key, is_test, customer_answers, customer_plate, customer_vin,
                                address_text, address_ref, address_geom, tow_dest, dest_geom)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, nullif($11, ''), $12::jsonb,
-               $13, $13, $14, $15, case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end,
+               $13, $13, $14, $15, case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $16, $17, $18, $19::jsonb, $20, $21,
                $22, $23, case when $24::float8 is not null then st_setsrid(st_point($24::float8, $25::float8), 4326)::geography end,
                $26, case when $27::float8 is not null then st_setsrid(st_point($27::float8, $28::float8), 4326)::geography end) returning id::text`,

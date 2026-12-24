@@ -2,7 +2,7 @@
 // Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/zona-una-regla.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'zonaUnaSolaRegla', L = 'apps/web/lib/', Z = L + 'zona.ts', M = 'packages/db/migrations/0730_zona_una_regla.sql', M2 = 'packages/db/migrations/0732_aviso_de_rebaja.sql', F = 'guardianes/fragmentos/zona-una-sola-regla.mjs';
+const R = ENT.RAIZ, G = 'zonaUnaSolaRegla', L = 'apps/web/lib/', Z = L + 'zona-llega.ts', M = 'packages/db/migrations/0730_zona_una_regla.sql', M2 = 'packages/db/migrations/0732_aviso_de_rebaja.sql', F = 'guardianes/fragmentos/zona-una-sola-regla.mjs';
 const CI = L + 'cita-cierre.ts', ANC = 'import "server-only";\n', con = (q) => `${ANC}export const _sembrado = \`${q}\`;\n`;
 const MIDE = 'mide la zona de un negocio por su cuenta', VACIO = 'da por buena una dirección o un negocio sin punto';
 // [archivo, texto (una vez), cambio, mensaje que tiene que salir (null = control), guardián]

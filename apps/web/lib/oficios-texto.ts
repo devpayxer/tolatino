@@ -157,3 +157,5 @@ export function desdeDe(s: Pick<S, "k" | "cents" | "a">): number | null {
   const c = s.k === "lav" && Array.isArray(s.a?.sz) ? Number(s.a.sz[0] ?? 0) : s.cents;
   return c > 0 ? Math.max(c, cobroMinimo(s)) : null; // por medida, nadie paga menos que el mínimo
 }
+/* 23 dic · Lo cotizado, como se dice en la reserva y en la cita: «$300–$400», o «$300» si es uno solo. */
+export const rangoCot = (lo: number, hi: number): string => (hi > lo ? `${usd(lo)}–${usd(hi)}` : usd(lo));

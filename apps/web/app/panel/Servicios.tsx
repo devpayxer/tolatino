@@ -34,10 +34,10 @@ import { usd as fp } from "@/lib/dinero-comun";
 const durL = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 const minPositivo = (L: number[]) => { const P = L.filter((v) => v > 0); return P.length ? Math.min(...P) : 0; };
 const first = (n: string) => n.split(" ")[0] ?? n;
-const S = (c: Ctx): SvcPanel => c.svc ?? { rubro: null, sp: null, fiesta: null, trans: null, noche: null, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null, model: "emp", rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 }, on: false, off: { svc: null, citas: null } };
+const S = (c: Ctx): SvcPanel => c.svc ?? { rubro: null, sp: null, fiesta: null, trans: null, noche: null, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null, model: "emp", rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 }, plazoMin: 4, on: false, off: { svc: null, citas: null } };
 const MODEL = (c: Ctx): Record<SvcPanel["model"], [string, string]> => ({
-  chair: [c.E2("Rentan silla", "Rent chairs"), c.E2("Cada barbero pone su precio y su agenda. Tú cobras la renta.", "Each barber sets their price and schedule. You collect rent.")],
-  comm: [c.E2("A comisión", "On commission"), c.E2("Un precio para todos; a cada uno le toca su porcentaje.", "One price for everyone; each gets their percentage.")],
+  chair: [c.E2("Rentan silla", "Rent chairs"), c.E2("Precio, depósito y confirmación propios de cada persona. La renta la arreglan entre ustedes.", "Each person has their own price, deposit and approval. You settle the rent between you.")],
+  comm: [c.E2("A comisión", "On commission"), c.E2("Un precio para todos. El porcentaje queda anotado; el pago lo haces tú.", "One price for everyone. The percentage is on record; you make the payment.")],
   emp: [c.E2("Empleados", "Employees"), c.E2("Un precio para todos; tú manejas la agenda.", "One price for everyone; you run the schedule.")],
 });
 const resL = (c: Ctx, m: number) => (m >= 60 ? c.E2(`${m / 60} h`, `${m / 60} h`) : `${m} min`);
@@ -75,7 +75,7 @@ function citasLine(c: Ctx) {
 /* ── Servicios: la lista ── */
 export function serviciosBloques(c: Ctx): Sec {
   const { E2, ui } = c, X = S(c), chair = X.model === "chair", v = ui.svT || "svc";
-  const W = X.gente.length === 1 ? null : E2("Barberos", "Barbers");
+  const W = X.gente.length === 1 ? null : E2("Equipo", "Team");
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Servicios", "Services"), onBack: () => c.go("mod"),
     act: { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") } }];
   if (X.off.svc != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Servicios: no salen en tu página. Motivo: ${X.off.svc}`, `To’Latino paused your Services: they do not show on your page. Reason: ${X.off.svc}`) });
@@ -113,7 +113,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
     : s.k === "fijo" && s.a?.gov ? `${fp(s.cents + s.a.gov)}${E2(" total", " total")}` : s.k === "hora" ? `${fp(s.cents)}/h` : s.extra ? `+${fp(s.cents)}` : chair && cs.length && lo !== hi ? `${fp(lo)}–${fp(hi)}` : `${s.desde ? E2("desde ", "from ") : ""}${fp(chair && cs.length ? lo : s.cents)}`;
   return {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
-    m: `${durL(s.dur)}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN EL BARBERO", " · PRICE BY BARBER") : X.gente.length > 1 ? E2(` · LO HACEN ${s.hacen.length} DE ${X.gente.length}`, ` · ${s.hacen.length} OF ${X.gente.length} DO IT`) : ""}${s.opts.length ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
+    m: `${durL(s.dur)}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN LA PERSONA", " · PRICE BY PERSON") : X.gente.length > 1 ? E2(` · LO HACEN ${s.hacen.length} DE ${X.gente.length}`, ` · ${s.hacen.length} OF ${X.gente.length} DO IT`) : ""}${s.opts.length ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
     r: precio, tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null,
     ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
     onClick: () => c.det(`svc:${s.id}`),
@@ -178,7 +178,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
-  const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto,
+  const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
+     
       hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : String(h.cents / 100)) : null]; })),
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
     : { ...sp0, name: "", en: "", desc: "", descEn: "", sec: sec0, newSec: ex && !secEx ? "Extras" : "", price: ex ? "5" : "", desde: !ex, dur: ex ? 10 : 30, buf: 0, foto: null, visible: true, hacen: Object.fromEntries(X.gente.map((p) => [p.id, ""])), opts: [] };
@@ -349,7 +350,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   }
   if (chair && !ex && !gratis) {
     out.push({ type: "note", tone: "info", icon: "info", t: E2("Cada silla pone su precio. Déjalo vacío si esa silla no lo hace.", "Each chair sets its price. Leave it empty if that chair does not do it.") });
-    for (const p of X.gente) out.push({ type: "field", k: `${E2("SILLA", "CHAIR")} ${p.silla ?? "—"} · ${first(p.nombre).toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}`, val: d.hacen[p.id] ?? "", pre: "$", im: "decimal", ph: E2("No lo hace", "Doesn’t do it"), max: 7, onChange: (v) => setF({ hacen: { ...d.hacen, [p.id]: num(v) || null } }) });
+    for (const p of X.gente) out.push({ type: "field", k: `${E2("SILLA", "CHAIR")} ${p.silla != null ? `${p.silla} ` : ""}· ${first(p.nombre).toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}`, val: d.hacen[p.id] ?? "", pre: "$", im: "decimal", ph: E2("No lo hace", "Doesn’t do it"), max: 7, onChange: (v) => setF({ hacen: { ...d.hacen, [p.id]: num(v) || null } }) });
     filaG();
   } else {
     if (gratis) { /* sin precio que poner */ }
@@ -428,8 +429,8 @@ export function modeloDetalle(c: Ctx): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("SERVICIOS", "SERVICES"), t: E2("Cómo trabaja tu negocio", "How your business works"), s: E2("Cambia cómo se ponen los precios y quién maneja la agenda.", "Changes how prices are set and who runs the schedule."), onBack: () => c.closeDet() },
     { type: "rows", items: (["chair", "comm", "emp"] as const).map((k) => ({ icon: k === "chair" ? "users" : k === "comm" ? "dollar" : "store", t: M[k][0], s: M[k][1], tag: d.model === k ? E2("ASÍ TRABAJAS", "CURRENT") : null, tone: "signal", chev: false, onClick: () => F.set({ model: k }) })) }];
   if (d.model === "chair") out.push({ type: "field", k: E2("RENTA DE LA SILLA · POR SEMANA · OPCIONAL", "CHAIR RENT · PER WEEK · OPTIONAL"), val: d.rent, pre: "$", im: "decimal", max: 6, onChange: (v) => F.set({ rent: v.replace(/[^0-9.]/g, "").slice(0, 6) }), help: E2("Solo para tus cuentas: el cliente no lo ve.", "Only for your records: clients don’t see it.") });
-  if (d.model === "comm") out.push({ type: "step", t: E2("Le toca al barbero", "Barber gets"), s: E2("De cada servicio.", "Of each service."), v: `${d.comm} %`, onM: () => F.set({ comm: Math.max(0, d.comm - 5) }), onP: () => F.set({ comm: Math.min(100, d.comm + 5) }) });
-  if (d.model !== X.model) out.push({ type: "note", tone: "warn", icon: "info", t: d.model === "chair" ? E2("Con sillas rentadas cada uno pone su precio en cada servicio y decide si confirma al instante y su depósito.", "With rented chairs each sets their price on each service and decides instant approval and deposit.") : E2("Todos cobran el precio de la barbería; las reglas de citas son las del negocio.", "Everyone charges the shop price; booking rules are the business’s.") });
+  if (d.model === "comm") out.push({ type: "step", t: E2("Le toca a cada quien", "Each person gets"), s: E2("De cada servicio.", "Of each service."), v: `${d.comm} %`, onM: () => F.set({ comm: Math.max(0, d.comm - 5) }), onP: () => F.set({ comm: Math.min(100, d.comm + 5) }) });
+  if (d.model !== X.model) out.push({ type: "note", tone: "warn", icon: "info", t: d.model === "chair" ? E2("Con sillas rentadas cada uno pone su precio en cada servicio y decide si confirma al instante y su depósito.", "With rented chairs each sets their price on each service and decides instant approval and deposit.") : E2("Todos cobran el precio del negocio; las reglas de citas son las del negocio.", "Everyone charges the business’s price; booking rules are the business’s.") });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x: FMod) => modeloGuardar(c.d.id, x.model, x.model === "chair" && x.rent ? parseFloat(x.rent) : null, x.model === "comm" ? x.comm : null), onDone: () => c.closeDet() } };
 }
 
@@ -445,7 +446,7 @@ export function citasBloques(c: Ctx): Sec {
   if (!chair) out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });
   if (!chair && !d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS A TIEMPO, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN TIME, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
-  if (chair || !d.auto) out.push(plazoChips(E2, d.exp, (n) => F.set({ exp: n })));
+  if (chair || !d.auto) out.push(plazoChips(E2, d.exp, X.plazoMin, (n) => F.set({ exp: n })));
   if (!chair) out.push({ type: "chips", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING"), help: E2("SE RETIENE AL ENVIAR LA SOLICITUD Y SE COBRA CUANDO CONFIRMAS · SE DESCUENTA DEL TOTAL · SI NO CONFIRMAS, SE LIBERA", "HELD WHEN THE REQUEST IS SENT AND CHARGED WHEN YOU CONFIRM · TAKEN OFF THE TOTAL · RELEASED IF YOU DON’T CONFIRM"),
     items: ([[0, E2("Sin depósito", "No deposit")], [500, "$5"], [1000, "$10"], [2000, "$20"], [5000, "$50"]] as [number, string][]).map(([n, l]) => ({ l, v: d.dep === n ? "selected" : "filter", onClick: () => F.set({ dep: n }) })) });
   out.push({ type: "chips", k: chair ? E2("TU SILLA · CANCELAR GRATIS HASTA", "YOUR CHAIR · FREE CANCELLATION UP TO") : E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO LLEGAN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR DON’T SHOW, YOU KEEP THE DEPOSIT"),
@@ -456,7 +457,7 @@ export function citasBloques(c: Ctx): Sec {
   if (!chair && !solo) out.push({ type: "rows", items: [{ icon: "users", t: E2("El cliente elige con quién", "Client picks the person"), s: E2("Si lo apagas, se asigna a quien esté libre.", "If off, whoever is free is assigned."), tgOn: d.pick, onTg: () => F.set({ pick: !d.pick }) },
     { icon: "users", t: E2("Quién recibe citas", "Who takes bookings"), s: X.gente.filter((p) => p.recibe).map((p) => first(p.nombre)).join(" · ") || "—", chev: true, onClick: () => c.go("pag", "equipo") }] });
   if (!chair) {
-    const prev = d.auto ? E2("Confirmas al instante: si ven la hora libre, es suya.", "You confirm instantly: if the time is open, it is theirs.") : E2(`Booking es una solicitud: el negocio confirma · responde en ~${resL(c, d.resp)}.`, `Booking is a request: the business confirms · replies in ~${resL(c, d.resp)}.`);
+    const prev = d.auto ? E2("Confirmas al instante: si ven la hora libre, es suya.", "You confirm instantly: if the time is open, it is theirs.") : E2("Es una solicitud que tú confirmas. Antes de enviarla ven hasta cuándo contestas.", "This is a request you confirm. Before sending it they see when you reply by.");
     out.push({ type: "note", tone: "info", icon: "info", t: `${E2("Así lo ve el cliente: ", "What clients see: ")}${prev}${d.dep ? E2(` Depósito ${fp(d.dep)}.`, ` ${fp(d.dep)} deposit.`) : ""}${E2(` Cancela gratis hasta ${d.cxh >= 24 ? `${d.cxh / 24} ${d.cxh === 24 ? "día" : "días"}` : `${d.cxh} h`} antes.`, ` Free cancellation up to ${d.cxh >= 24 ? `${d.cxh / 24} day(s)` : `${d.cxh} h`} before.`)}` });
   }
   if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
@@ -466,11 +467,11 @@ export function citasBloques(c: Ctx): Sec {
 /* ── Sillas y agenda (dash2-cat): cada silla decide ── */
 export function sillasBloques(c: Ctx): Sec {
   const { E2 } = c, X = S(c), G = X.gente;
-  const out: (Bloque | null)[] = [{ type: "head", eye: E2("CITAS", "BOOKINGS"), t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Quien renta silla maneja su agenda; tú ves sus citas pero no las cambias.", "Chair renters run their schedule; you see their bookings but don’t change them."), onBack: () => c.go("mod", "citas") },
+  const out: (Bloque | null)[] = [{ type: "head", eye: E2("CITAS", "BOOKINGS"), t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Cada silla tiene su precio, su depósito y su forma de confirmar. Por ahora las ajustas tú aquí.", "Each chair has its own price, deposit and approval. For now, you set them here."), onBack: () => c.go("mod", "citas") },
     { type: "kpis", cols: c.desk ? "repeat(3,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))", items: [{ k: E2("SILLAS", "CHAIRS"), v: String(G.length) }, { k: E2("AL INSTANTE", "INSTANT"), v: String(G.filter((p) => p.auto).length) }, { k: E2("CON DEPÓSITO", "WITH DEPOSIT"), v: String(G.filter((p) => (p.dep ?? 0) > 0).length) }] }];
   const guardar = (p: Persona, o: Partial<{ auto: boolean; resp: number; dep: number; recibe: boolean }>) => c.run(() => sillaGuardar(c.d.id, p.id, { auto: p.auto, resp: p.resp ?? 30, dep: p.dep ?? 0, recibe: p.recibe, ...o }), E2("Guardado.", "Saved."));
   for (const p of G) {
-    out.push({ type: "group", k: `${E2("SILLA", "CHAIR")} ${p.silla ?? "—"} · ${p.nombre.toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}` },
+    out.push({ type: "group", k: `${E2("SILLA", "CHAIR")} ${p.silla != null ? `${p.silla} ` : ""}· ${p.nombre.toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}` },
       { type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: p.auto ? E2("Si ven la hora libre, es suya.", "If the time is open, it is theirs.") : E2("Confirma cada una.", "Confirms each one."), tgOn: p.auto, onTg: () => guardar(p, { auto: !p.auto }) },
         { icon: "calendar", t: E2("Recibe citas en línea", "Takes online bookings"), s: p.recibe ? E2("Sale en el Booking del local.", "Shows in the shop’s Booking.") : E2("No sale en el Booking.", "Not in Booking."), tgOn: p.recibe, onTg: () => guardar(p, { recibe: !p.recibe }) }] });
     if (!p.auto) out.push({ type: "chips", k: E2("RESPONDE EN", "REPLIES IN"), items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"]] as [number, string][]).map(([n, l]) => ({ l, v: (p.resp ?? 30) === n ? "selected" : "filter", onClick: () => guardar(p, { resp: n }) })) });
@@ -489,6 +490,6 @@ export function sillasBloques(c: Ctx): Sec {
     }
     if (p.silla) out.push({ type: "acts", items: [{ l: E2("Ver su página", "See their page"), v: "ghost", icon: "store", onClick: () => window.open(`/n/${c.d.id}/silla/${p.silla}`, "_blank", "noopener") }] });
   }
-  if (!G.length) out.push({ type: "empty", icon: "users", t: E2("Sin sillas", "No chairs"), s: E2("Invita a tus barberos en Tu página › Equipo.", "Invite your barbers in Your page › Team."), cta: E2("Equipo", "Team"), onCta: () => c.go("pag", "equipo") });
+  if (!G.length) out.push({ type: "empty", icon: "users", t: E2("Sin sillas", "No chairs"), s: E2("Invita a tu equipo en Tu página › Equipo.", "Invite your team in Your page › Team."), cta: E2("Equipo", "Team"), onCta: () => c.go("pag", "equipo") });
   return { blocks: out, ed: null };
 }

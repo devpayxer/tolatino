@@ -21,11 +21,11 @@ medida. Nuestro añadido: hay un límite, para que el cliente no espere sin fin,
 | 6 | Con menos de 30 minutos abiertos antes de la cita, la hora se ofrece y se avisa ANTES de enviar que quizá no alcancen a confirmar | cita de las 8 AM pedida a las 9 PM |
 | 7 | El cliente lee cuándo abre y hasta cuándo le contestan, con el día. Nada de «en 2 horas» | cuatro momentos, ES y EN |
 | 8 | Al empezar a contar (`answer_from`, nunca antes de las 7:00), un solo aviso al negocio con lo que tiene por contestar de lo pedido mientras no contaba. Llave: negocio + ese instante. Neutro en Doctores | dos solicitudes, un aviso; no se repite al volver de comer |
-| 9 | Si el negocio cambia su horario o cierra con solicitudes vivas, el plazo solo puede alargarse, con el mismo tope. Lo hace la base al confirmar la transacción (así cubre a todos los que escriben el horario), solo en lo que sigue `pending` y sin vencer: nunca revive una vencida | cerrar por hoy alarga; abrir más horas no acorta; una vencida no vuelve |
+| 9 | Si el negocio cambia su horario o cierra con solicitudes vivas, el plazo solo puede alargarse, con el mismo tope. Lo hace la base al confirmar la transacción (así cubre a todos los que escriben el horario), solo en lo que sigue `pending` y sin vencer: nunca revive una vencida. Se cuenta con las horas con que se envió (`operations.answer_h`), aunque el negocio haya cambiado su plazo | cerrar por hoy alarga; abrir más horas no acorta; una vencida no vuelve |
 | 10 | «No me atendieron» y la Ayuda guardan su plazo al crearse (`help_requests.respond_by`) y usan B: no se devuelve contra un negocio que estaba cerrado todo ese tiempo. Tope duro: 7 días, para que siempre se resuelva. Un cambio de horario posterior NO lo alarga: nadie aplaza su propia devolución. Quien lo lee usa las 24 h de antes si la columna está vacía | sábado cerrado hasta el martes; vacaciones de un mes: 7 días |
 | 11 | Varias solicitudes a la vez (hasta 3 negocios): el plazo más largo de los elegidos | tres horarios distintos |
 | 12 | El tiempo de respuesta se mide desde que abre (`operations.answer_from`) | pedida a las 9 PM y contestada a las 8:20 = 20 minutos; contestada de madrugada = 0, nunca negativo |
-| 13 | Hasta 2 solicitudes de cita pendientes por persona en el mismo negocio (y 3 en total, como hoy, contadas con candado por persona) | la tercera al mismo negocio se niega; dos envíos a la vez no pasan el tope |
+| 13 | Cuántas citas puede tener una persona (`tope_persona`, 0720; valores en Configuración › Negocios): esperando respuesta, 4 en un negocio y 6 en total; por delante, 8 y 12 (las de depósito no cuentan); enviadas en 24 horas, en cualquier estado, 8 y 15; del cupo del mes de un negocio Free, la mitad. No cuentan las visitas de plan, las urgencias ni la garantía; cambiar una cita propia no se frena. Con candado por persona | cuatro citas de una familia pasan y la quinta se niega; dos envíos a la vez, al mismo negocio y a dos distintos, no pasan el tope |
 
 **No cambian:** urgencias (van a quien marca 24 h; no pueden esperar a mañana), repartidor, visitas de inmuebles (ya lo hacen; pasan a la función común),
 apartado para recoger, baja de membresía, rentas, y todo plazo que contesta el cliente. Las sillas con horario propio empiezan con el del local.
@@ -43,6 +43,6 @@ Prueba: la suma siempre da el total final, en los casos sin depósito, depósito
 **Segunda subida:** mesas y noche · fiestas, inscripciones, apartados, encargos y viajes · pre-estimados, presupuestos y evento privado. Comida programada y Mercado
 con el local cerrado vencen a los 10 minutos: es el mismo fallo; los lleva Productos con esta misma función.
 
-**Migraciones:** 0596 función, `answer_from` y topes de una cita · 0597 alargar · 0598 Ayuda · 0599 avisos. Lo ya enviado conserva su plazo, salvo Ayuda, que se rellena.
+**Migraciones:** 0596 función, `answer_from`, `answer_h` y topes de una cita · 0597 alargar · 0598 Ayuda · 0599 avisos. Lo ya enviado conserva su plazo, salvo Ayuda, que se rellena.
 
 Para lo que siga (segunda subida): 0720–0749. Las cifras públicas del tiempo de respuesta (`panel-actividad.ts`, `svc_resp_ciudad_rehacer`) miden presupuestos: van con la segunda.
