@@ -18,8 +18,8 @@ const casos = [
   [FI, 'enApp = ip.booking && !s.cerrado', 'enApp = ip.booking', 'la ficha ofrece inscribirse'],
   ['apps/web/app/(app)/n/[id]/inscribirme/page.tsx', 'if (b.cerrado) redirect(', 'if (false) redirect(', 'se abre para un servicio cerrado'],
   [L + 'puerta-insc.ts', "l.status = 'valid'", "l.status <> 'x'", 'no exige la licencia vigente'],
-  [L + 'puerta-insc.ts', " and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))", '', 'no exige la licencia vigente'],
-  [L + 'ninos.ts', "and expires_on < fecha_en_ciudad(city_id, now()) then 'expired'", "and false then 'expired'", 'enseña vigente una licencia con su fecha pasada'],
+  [L + 'puerta-insc.ts', " and licencia_vale(l.id)", '', 'no exige la licencia vigente'],
+  [L + 'ninos.ts', "and not licencia_vale(id) then case", "and false then case", 'enseña vigente una licencia con su fecha pasada'],
   ...['anotarmeEspera', 'ofrecerCupo', 'responderInsc', 'inscCliente'].map((f) => [IN, { fn: f }, 'puertaLibre(', `${f} no pregunta`]),
 ];
 let bien = 0;

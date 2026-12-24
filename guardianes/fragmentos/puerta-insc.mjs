@@ -49,6 +49,6 @@ export function puertaInsc({ readFileSync, existsSync, falla, sinComent }) {
   const fi = u(sinComent(FI));
   if (!fi.includes("enApp = ip.booking && !s.cerrado") || !fi.includes("(s.cerrado ? null :") || !fi.includes("s.grupos.length > 0 && !s.cerrado &&")) falla(G, FI, 0, "la ficha ofrece inscribirse o enseña cupos en un servicio cerrado");
   if (!u(sinComent(PG)).includes("if (b.cerrado) redirect(")) falla(G, PG, 0, "la página de inscribirse se abre para un servicio cerrado");
-  if (!/l\.status = 'valid' and \(l\.expires_on is null or l\.expires_on >= fecha_en_ciudad\(b\.city_id, now\(\)\)\)/.test(sinComent(RS))) falla(G, RS, 0, "la puerta no exige la licencia vigente (estado y fecha)");
-  if (!sinComent(`${L}ninos.ts`).includes("status = 'valid' and expires_on < fecha_en_ciudad(city_id, now()) then 'expired'")) falla(G, `${L}ninos.ts`, 0, "la herramienta enseña vigente una licencia con su fecha pasada");
+  if (!/l\.status = 'valid' and licencia_vale\(l\.id\)\)/.test(sinComent(RS))) falla(G, RS, 0, "la puerta no exige la licencia vigente (estado y fecha)");
+  if (!sinComent(`${L}ninos.ts`).includes("status = 'valid' and not licencia_vale(id) then case when recomprobar then 'review' else 'expired' end")) falla(G, `${L}ninos.ts`, 0, "la herramienta enseña vigente una licencia con su fecha pasada");
 }
