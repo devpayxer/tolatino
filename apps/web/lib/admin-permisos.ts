@@ -14,7 +14,7 @@ export type ClasePermiso = { clase: string; t: Bi; licor: boolean; sugeridos: nu
 export type CambioDeTipo = { id: string; biz: string; negocio: string; servicio: Bi; faltan: Bi[] };
 export type PermisosAdmin = { clases: ClasePermiso[]; estados: { st: string; ciudades: number }[] /* donde hay ciudades abiertas en la base */; kinds: { key: string; t: Bi; registro: string }[]; encender: boolean; cambios: CambioDeTipo[] };
 
-export async function permisosAdmin(encender: boolean): Promise<PermisosAdmin> {
+export async function permisosAdmin(encender: boolean, ciudades: string[]): Promise<PermisosAdmin> {
   const [R, U, E, K, G, V] = await Promise.all([
     db().query<ReglaPermiso & { clase: string }>(`select r.license_class as clase, r.scope, r.kind, k.title as t, k.registry_site as registro, r.status = 'on' as on, r.updated_at as cuando, nullif(concat_ws(' ', u.first_name, u.last_name), '') as quien
       from license_rules r join license_kinds k on k.key = r.kind left join users u on u.id = r.updated_by order by r.license_class, (r.scope = 'US') desc, r.scope, k.sort, r.kind`),
@@ -30,7 +30,7 @@ export async function permisosAdmin(encender: boolean): Promise<PermisosAdmin> {
     db().query<GrupoPermiso & { clase: string }>(`select t.license_need as clase, k.id as cat, k.name as t, count(*) filter (where t.status = 'on')::int as on, count(*) filter (where t.status = 'off')::int as off, k.catalog_on as abierta
       from service_templates t join subcategories s on s.id = t.subcategory_id join categories k on k.id = s.category_id where t.control = 'permiso' group by t.license_need, k.id order by k.sort, k.id`),
     db().query<Omit<CambioDeTipo, "faltan"> & { k: string[] }>(`select i.id::text, b.id as biz, b.name as negocio, i.name as servicio, array(select x from viaje_clases_antes(i.id) x where x not in (select viaje_clases_hoy(i.id)) order by x) as k
-      from items i join businesses b on b.id = i.business_id where i.kinds_before <> '{}' and i.removed_at is null and b.category_id = 'NEG-TRANS' and viaje_por_revisar(i.id) order by b.name, i.id limit 50`),
+      from items i join businesses b on b.id = i.business_id where i.kinds_before <> '{}' and i.removed_at is null and b.category_id = 'NEG-TRANS' and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[])) and viaje_por_revisar(i.id) order by b.name, i.id limit 50`, [ciudades]),
   ]);
   const usos = new Map(U.rows.map((x) => [x.clase, x]));
   const claves = [...new Set([...Object.keys(PERMISO_ETIQ), ...U.rows.map((x) => x.clase), ...R.rows.map((x) => x.clase)])];

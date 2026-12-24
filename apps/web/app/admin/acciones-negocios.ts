@@ -511,14 +511,15 @@ export async function tipoForzado(id: string, kind: string | null, motivo: strin
 }
 /* Seguridad · S-56 · Dar por revisado el cambio de tipo de un servicio de Transporte: desde ahí se le pide solo lo de su tipo de hoy. Lo hace quien puede encender categorías (el mismo que
    cambia las reglas de permisos), nunca sobre su propio negocio (hacer), con motivo y auditoría. */
-export async function tipoServicioRevisado(id: string, itemId: string, motivo: string): Promise<ResAdm> {
+export async function tipoServicioRevisado(id: string, itemId: string, vistos: string[], motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (typeof itemId !== "string" || !/^\d{1,18}$/.test(itemId)) return no(E2("Ese servicio no existe.", "That service does not exist."));
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (!s.puede("cat", "encender")) return E2("Tu rol no decide qué permiso se pide.", "Your role can’t decide which permit is needed.");
-    const x = (await c.query<{ es: string; tipos: string[]; revisar: boolean }>(`select name->>'es' as es, kinds_before as tipos, viaje_por_revisar(id) as revisar from items where id = $1::bigint and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, b.id])).rows[0];
+    const x = (await c.query<{ es: string; tipos: string[]; revisar: boolean; faltan: string[] }>(`select name->>'es' as es, kinds_before as tipos, viaje_por_revisar(id) as revisar, array(select k from viaje_clases_antes(items.id) k where k not in (select viaje_clases_hoy(items.id)) order by k) as faltan from items where id = $1::bigint and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, b.id])).rows[0];
     if (!x) return E2("Ese servicio no existe.", "That service does not exist.");
     if (!x.revisar) return E2("Ese servicio no tiene un cambio por revisar.", "That service has no change to review.");
+    if (!Array.isArray(vistos) || [...vistos].sort().join() !== [...x.faltan].sort().join()) return E2("Lo que pedía cambió mientras lo mirabas. Vuelve a abrir la ficha.", "What it needed changed while you were looking. Open the page again.");
     const antes = (await c.query<{ k: string }>(`select viaje_clases(items.id) as k from items where items.id = $1::bigint order by 1`, [itemId])).rows.map((r) => r.k);
     await c.query(`update items set kinds_before = '{}', updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id]);
     const ahora = (await c.query<{ k: string }>(`select viaje_clases(items.id) as k from items where items.id = $1::bigint order by 1`, [itemId])).rows.map((r) => r.k);

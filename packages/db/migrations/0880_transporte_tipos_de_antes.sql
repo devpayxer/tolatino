@@ -1,7 +1,7 @@
 -- 0880 · 24 dic · Seguridad · S-56 (Transporte, decisión GN; permisos). El permiso lo deciden el servicio y la ruta: cuando un servicio cambia de tipo (el suyo o el de su negocio),
 --   lo que ya se le pedía se le sigue pidiendo hasta que el equipo revise el cambio.
 --   · items.kinds_before: los tipos que ya tuvo un servicio de Transporte. Los anotan tres disparadores (nadie más los escribe, salvo el equipo al dar un cambio por revisado).
---   · viaje_tipos(subcategoría, subcategorías del negocio, tipo forzado): los tipos que cuentan para un servicio.
+--   · viaje_tipos(subcategoría, subcategorías del negocio, tipo forzado): los tipos que cuentan para un servicio ('*' = sin tipo, como en viaje_clases_hoy).
 --   · viaje_clases_hoy: lo que pide por sus tipos de hoy (el mismo cuerpo que tenía viaje_clases en 0870). viaje_clases_antes: lo que pide por los de antes, con la forma de cobrar y la
 --     ruta de HOY; si un tipo de antes no vende esa forma, no pide nada. viaje_clases = las dos.
 --   · viaje_por_revisar(artículo): le falta un permiso que solo pide un tipo de antes. Es la lista que ve el equipo.
@@ -18,19 +18,21 @@ create index if not exists items_kinds_before on items (business_id) where kinds
 
 create or replace function viaje_tipos(p_sub text, p_subs text[], p_forzado text) returns text[] language sql stable as $$
   select case when p_sub = any (p_subs) and exists (select 1 from subcategories s where s.id = p_sub and s.category_id = 'NEG-TRANS')
-              then array(select s.business_type from subcategories s where s.id = p_sub and s.business_type is not null)
-              else array(select s.business_type from subcategories s where s.id = any (p_subs) and s.category_id = 'NEG-TRANS' and s.business_type is not null
-                         union select p_forzado where p_forzado is not null) end
+              then array(select coalesce(s.business_type, '*') from subcategories s where s.id = p_sub)
+              else array(select coalesce(s.business_type, '*') from subcategories s where s.id = any (p_subs) and s.category_id = 'NEG-TRANS'
+                         union select p_forzado where p_forzado is not null
+                         union select '*' where not exists (select 1 from subcategories s where s.id = any (p_subs) and s.category_id = 'NEG-TRANS')) end
 $$;
 
 create or replace function tipos_juntos(a text[], b text[]) returns text[] language sql immutable as $$
   select array(select distinct x from unnest(a || b) x where x is not null order by x)
 $$;
 
--- El servicio cambia de subcategoría.
+-- El servicio cambia de subcategoría. Con la suya puesta cuenta solo ese tipo (al fusionar o separar, 0484, el negocio ya cambió antes); sin ninguna, los de su negocio.
 create or replace function items_tipos_de_antes() returns trigger language plpgsql as $$
 begin
-  select tipos_juntos(new.kinds_before, viaje_tipos(old.subcategory_id, b.subcategory_ids, t.kind_override)) into new.kinds_before
+  select tipos_juntos(new.kinds_before, case when old.subcategory_id is not null
+           then viaje_tipos(old.subcategory_id, array[old.subcategory_id], null) else viaje_tipos(old.subcategory_id, b.subcategory_ids, t.kind_override) end) into new.kinds_before
     from businesses b left join trans_settings t on t.business_id = b.id where b.id = old.business_id and b.category_id = 'NEG-TRANS';
   new.kinds_before := coalesce(new.kinds_before, old.kinds_before);
   return new;
@@ -101,9 +103,14 @@ create or replace function viaje_clases_antes(p_item bigint, p_from text default
   select distinct coalesce(license_class, 'sin_regla') from pide where license_class is null or license_class not in ('ninguna', 'por_telefono')
 $$;
 
-create or replace function viaje_clases(p_item bigint, p_from text default null, p_to text default null) returns setof text language sql stable as $$
-  select viaje_clases_hoy(p_item, p_from, p_to) union select viaje_clases_antes(p_item, p_from, p_to)
-$$;
+create or replace function viaje_clases(p_item bigint, p_from text default null, p_to text default null) returns setof text language plpgsql stable as $$
+begin
+  return query select h.k from viaje_clases_hoy(p_item, p_from, p_to) h(k);
+  -- Casi ningún servicio ha cambiado de tipo: los demás no pagan la segunda consulta.
+  if exists (select 1 from items i where i.id = p_item and i.kinds_before <> '{}') then
+    return query select a.k from viaje_clases_antes(p_item, p_from, p_to) a(k) where a.k not in (select viaje_clases_hoy(p_item, p_from, p_to));
+  end if;
+end $$;
 
 create or replace function viaje_por_revisar(p_item bigint) returns boolean language sql stable as $$
   select exists (select 1 from items i cross join lateral viaje_clases_antes(i.id) k(clase)

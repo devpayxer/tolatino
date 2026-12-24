@@ -56,10 +56,10 @@ const casos = [
   [DV, V, 'to: s.to, run, pickup, sms:', 'to: s.to, run, ...(pickup ? { pickup } : {}), sms:', 'un viaje sin su marca', 'todo viaje nace con details.pickup'],
 ];
 casos.push(
-  [PV, M6, " union select viaje_clases_antes(p_item, p_from, p_to)", "", 'lo de antes deja de pedirse', 'lo que pide el tipo de hoy y lo que pedían los de antes'],
+  [PV, M6, "return query select a.k from viaje_clases_antes(p_item, p_from, p_to) a(k)", "return query select a.k from viaje_clases_hoy(p_item, p_from, p_to) a(k)", 'lo de antes deja de pedirse', 'lo que pide el tipo de hoy y lo que pedían los de antes'],
   [PV, M6, "unnest(i.antes) t(kind)", "unnest(i.antes[1:1]) t(kind)", 'solo cuenta uno de los de antes', 'todos los tipos de antes'],
   [PV, M6, "not in ('ninguna', 'por_telefono')", "in ('ninguna', 'por_telefono')", 'lo de antes no pide su permiso', 'todos los tipos de antes'],
-  [PV, M6, "viaje_tipos(old.subcategory_id, b.subcategory_ids", "viaje_tipos(new.subcategory_id, b.subcategory_ids", 'se anota el tipo nuevo del servicio', 'items_tipos_de_antes: anota'],
+  [PV, M6, "else viaje_tipos(old.subcategory_id, b.subcategory_ids", "else viaje_tipos(new.subcategory_id, b.subcategory_ids", 'se anota el tipo nuevo del servicio', 'items_tipos_de_antes: anota'],
   [PV, M6, "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, old.subcategory_ids,", "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, new.subcategory_ids,", 'se anotan las del negocio de ahora', 'businesses_tipos_de_antes: anota'],
   [PV, M6, "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, b.subcategory_ids, old.kind_override))", "tipos_juntos(i.kinds_before, viaje_tipos(i.subcategory_id, b.subcategory_ids, new.kind_override))", 'se anota el tipo forzado de ahora', 'trans_settings_tipos_de_antes: anota'],
   [PV, M6, "after update of subcategory_ids, category_id on businesses", "after update of category_id on businesses", 'cambiar las subcategorías no se ve', 'cada cambio de tipo lo ve su disparador'],

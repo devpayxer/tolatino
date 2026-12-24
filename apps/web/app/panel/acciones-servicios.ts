@@ -35,6 +35,8 @@ async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res |
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    // Transporte · Primero el negocio y después sus servicios, el mismo orden del equipo (0880): al revés se esperarían uno al otro.
+    await c.query(`select 1 from businesses where id = $1 and category_id = 'NEG-TRANS' for no key update`, [a.negocio.id]);
     const x = await fn(c, a);
     // Doctores y Profesionales: sus filtros salen de los servicios (sin cita, consulta gratis, por video…).
     if (!x || x.ok) { await recalcularFiltrosSP(c, a.negocio.id); await recalcularFiltrosFiesta(c, a.negocio.id); await recalcularFiltrosTrans(c, a.negocio.id); await recalcularFiltrosNoche(c, a.negocio.id); await recalcularFiltrosEdu(c, a.negocio.id); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); await (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, a.negocio.id); await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); }
@@ -135,9 +137,12 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     const vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents2, dur, buf, !!p?.desde && !extra, JSON.stringify(opts), extra, foto ? [foto] : [], p?.visible !== false, k, JSON.stringify(attrs ?? {}), gratis];
     let id = itemId;
     if (itemId === "new") {
+      // S-56 · Un servicio nuevo de Transporte nace con su tipo: ponérselo después sería un cambio de tipo.
+      const nace = rub === "trans" && typeof p?.sub === "string" && p.sub ? p.sub : null;
+      if (nace && !(await c.query(`select 1 from businesses b join subcategorias_vivas s on s.id = $2 and s.category_id = 'NEG-TRANS' where b.id = $1 and $2 = any (b.subcategory_ids)`, [a.negocio.id, nace])).rowCount) return no("Elige uno de los servicios de tu negocio.", "Pick one of your business services.");
       id = (await c.query<{ id: string }>(
-        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, buffer_min, price_from, svc_opts, is_extra, photos, sell, svc_kind, svc_attrs, is_free, sort)
-         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14::jsonb, $15, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, vals)).rows[0]!.id;
+        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, buffer_min, price_from, svc_opts, is_extra, photos, sell, svc_kind, svc_attrs, is_free, subcategory_id, sort)
+         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14::jsonb, $15, $16, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, [...vals, nace])).rows[0]!.id;
       nuevoId = id;
     } else {
       if (!ID.test(itemId)) return no("Ese servicio no existe.", "That service does not exist.");
