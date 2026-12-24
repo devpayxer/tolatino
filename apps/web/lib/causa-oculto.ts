@@ -5,6 +5,6 @@ export type CausaOculto = "seguridad" | "otra";
 export const causaOculto = (x: unknown): CausaOculto | null => (x === "seguridad" || x === "otra" ? x : null);
 type EF = (es: string, en: string) => string;
 export const FALTA_CAUSA = (E2: EF) => E2("Elige si es por seguridad o por otra cosa.", "Pick whether it is for safety or for another reason.");
-export const elegirCausa = (E2: EF) => ({ label: E2("POR QUÉ SE OCULTA", "WHY IT IS HIDDEN"), items: [
+export const elegirCausa = (E2: EF) => ({ label: E2("¿ES POR SEGURIDAD?", "IS IT FOR SAFETY?"), items: [
   { k: "seguridad", l: E2("Seguridad o posible estafa", "Safety or possible scam") },
   { k: "otra", l: E2("Otra cosa: fotos, datos, repetido", "Something else: photos, details, duplicate") }] });

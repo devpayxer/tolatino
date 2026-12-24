@@ -104,14 +104,13 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
       {c.valor ? <PanelBloques bloques={[{ type: "field", k: c.valor.k, val: valor, onChange: (v: string) => setValor(c.valor!.fecha ? fechaTecleada(v) : v), ...(c.valor.fecha ? { im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY") } : {}), area: c.valor.area, rows: 4, max: c.valor.max, count: `${valor.length}/${c.valor.max}` }]} /> : null}
       <A.ReasonConfirm {...hojaEt(E2)} desk={desk} title={c.titulo} sub={c.sub ?? (c.nota === "persona" ? E2("El motivo lo ve la persona afectada y queda en la auditoría.", "The person affected sees the reason, and it stays in the audit log.") : c.nota === "banco" ? E2("Lo lee el banco junto con la evidencia.", "The bank reads it with the evidence.") : E2("Solo lo ve el equipo.", "Only the team sees it."))}
         placeholder={c.nota === "persona" ? E2("Escríbelo como se lo dirías a la persona.", "Write it the way you would say it to the person.") : c.nota === "banco" ? E2("Escríbelo para el banco, en inglés si puedes.", "Write it for the bank, in English if you can.") : E2("Queda en la auditoría con tu nombre.", "It stays in the audit log under your name.")}
+        warning={!leer || previo?.de !== elegido ? undefined : previo.mal ? E2("No se pudo leer cuánto se devuelve. Vuelve atrás y ábrelo otra vez.", "We couldn’t read how much would be refunded. Go back and open it again.") : previo.t ?? undefined}
         choices={c.elegir ? [{ label: c.elegir.label, items: c.elegir.items.map((x) => ({ label: x.l, on: c.elegir!.multi ? (elegido ?? "").split(",").includes(x.k) : elegido === x.k, onClick: () => setElegido(c.elegir!.multi ? ((elegido ?? "").split(",").filter(Boolean).includes(x.k) ? (elegido ?? "").split(",").filter((y) => y && y !== x.k) : (elegido ?? "").split(",").filter(Boolean).concat(x.k)).join(",") : x.k) })), empty: E2("No hay a quién elegir.", "No one to choose.") }] : []}
         templates={(c.plantillas ?? []).map((t) => ({ label: t, on: motivo === t, onClick: () => setMotivo(t) }))}
         reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
         onConfirm={() => { if (falta || pend) return; start(async () => { const r = await c.hacer(motivo.trim(), elegido, valor); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
         onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
-      {leer && previo?.de === elegido && previo.mal ? <A.AdminNote tone="bad">{E2("No se pudo leer cuánto se devuelve. Vuelve atrás y ábrelo otra vez.", "We couldn’t read how much would be refunded. Go back and open it again.")}</A.AdminNote>
-        : leer && previo?.de === elegido && previo.t ? <A.AdminNote tone="warn">{previo.t}</A.AdminNote> : null}
       {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
     </div>
   );
