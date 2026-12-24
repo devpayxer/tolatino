@@ -143,7 +143,7 @@ const TAG = `[s46e ${Date.now().toString(36)}]`;
     ok(!err.length, `sin errores en la página${err.length ? ': ' + err[0] : ''}`);
     console.log(`\n✓ s46-evento: ${n}/${n}`);
   } catch (e) { console.error('✗ s46-evento:', e.message); process.exitCode = 1; } finally {
-    await br.close(); limpiar(); sql(`begin; set local session_replication_role = replica; update config_keys set min = 6 where key = 'evt_recordatorio_hora'; delete from platform_config where key = 'evt_recordatorio_hora'; select pg_notify('tl_config', 'evt_recordatorio_hora'); commit;`);
+    await br.close(); limpiar(); sql(`set session_replication_role = replica; update config_keys set min = 6 where key = 'evt_recordatorio_hora'; delete from platform_config where key = 'evt_recordatorio_hora'`);
     if (CLEARED !== 't') sql(`update event_organizers set payout_cleared_at = null where business_id = '${NEG}'`);
     U.forEach((u, i) => sql(PREFS[i] ? `update users set notif_prefs = '${PREFS[i]}'::jsonb where id = '${u}'` : `update users set notif_prefs = null where id = '${u}'`));
   }
