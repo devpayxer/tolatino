@@ -11,6 +11,8 @@ const casos = [
   ...[['citas', 'cita/Booking', 'visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, '], ['citas-salud', 'consulta/Consulta', /visto: \{ total: segRef && aceptan.*?sinP \?\? 0 \}, /], ['citas-pro', 'tramite/Tramite', 'visto: { total: s0.cents, gov: s0.gov, gx: s0.gx, una, ...(O?.ol.length ? { opc: vistoDe(O) } : {}) }, ']].flatMap(([m, p, v]) => [
     [`${L}${m}.ts`, 'if (subio) {', 'if (false) {', 'no compara lo que vio'],
     [`${FI}${p}.tsx`, v, '', 'no manda el precio']]),
+  [L + 'citas-salud.ts', 'const dice = sinSeguroDe(it)', 'const dice = sinSeg', 'el precio que dice el consultorio'],
+  [L + 'citas-salud.ts', 'dice === null && visto > 0', 'false', 'calla cuando dejó de decirlo'],
   [L + 'citas.ts', '-${dep}-${pm', '-${pm', 'no lleva el monto'],
   [L + 'citas.ts', (o) => { const l = '    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }\n', z = '    const op = (await c.query'; return o.replace(l, '').replace('const dep = Math.min(quien.dep, calc.cents), subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });', 'const dep = Math.min(quien.dep, calc.cents);').replace(z, () => '    const subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });\n' + l + z); }, null, 'después de retener'],
 ];
