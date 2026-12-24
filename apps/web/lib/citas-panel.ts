@@ -81,7 +81,7 @@ const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired'
 export type CitaPanel = FilaCita & {
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   tel: string | null; telYa: boolean; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
-  total: number; desde: boolean; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; alt: { ymd: string; m: number; hasta: Limite | null } | null; cambio: { ymd: string; m: number; hasta: Limite | null } | null;
+  total: number; desde: boolean; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; alt: { ymd: string; m: number; hasta: Limite | null } | null; cambio: { ymd: string; m: number; hasta: Limite | null; con: string | null; nota: string | null; cambiaNota: boolean } | null; // BEL-3 · con: pide a otra persona; nota: cómo quedaría su nota (vacía = la quita)
   tl: { t: Bi; at: Bi }[]; auto: boolean; // la fecha de cada paso y la del pago van en los dos órdenes: 23/12 · 12/23
   eta: { ymd: string; m: number; txt: string } | null; // 21 dic (Auto D-3) · «Listo aprox.» que puso el taller (operations.ready_at, hora local del negocio)
   cant: CantMedida; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
@@ -108,7 +108,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
-    alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number } | null; chg_hasta: Limite | null;
+    alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null }>({ negocio },
     `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz,
@@ -121,7 +121,9 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
             (select q.proposed from change_proposals q where q.operation_id = o.id and q.side = 'business' and q.status = 'open' order by q.id desc limit 1) as alt,
             (select ${LIMITE_SQL("q.respond_by", "c.timezone")} from change_proposals q where q.operation_id = o.id and q.side = 'business' and q.status = 'open' order by q.id desc limit 1) as alt_hasta,
             (select q.proposed from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chgp,
-            (select ${LIMITE_SQL("q.respond_by", "c.timezone")} from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_hasta
+            (select ${LIMITE_SQL("q.respond_by", "c.timezone")} from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_hasta,
+            (select q.id::text from change_proposals q where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_id,
+            (select z.display_name from change_proposals q join business_members z on z.id = uuid_o_nulo(q.proposed->>'member') and z.business_id = o.business_id and z.id is distinct from o.member_id where q.operation_id = o.id and q.side = 'customer' and q.status = 'open' order by q.id desc limit 1) as chg_con
        ${DESDE} join businesses b on b.id = o.business_id left join booking_policies bp on bp.business_id = o.business_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.business_id = $1 and o.number = $2 and o.kind = 'appointment'`, [negocio, numero, soloLectura()])).rows[0];
   if (!r) return null;
@@ -143,6 +145,8 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const d = r.det as { opts?: CitaPanel["opts"]; adds?: CitaPanel["adds"]; para?: string; nombre?: string | null; edad?: string | null; veh?: { t: string; mi?: number | null }; casa?: { tenure: string }; w?: string; win?: number; luces?: string[]; area?: string | null; piezas?: boolean; rubro?: string; plan?: string; pre?: { num: string; lo: number; hi: number }; preFotos?: string[]; dom?: boolean };
   // Ni-1 · Los datos de un niño: solo en este detalle y solo por leerNino, que anota quién los vio (lo de antes de Ni-1 se ve cuando el barrido lo pasa a su sitio).
   const nino = d.para === "kid" ? await (await import("./ninos-privado")).leerNino(r.id, { negocio, actor: actorId }) : null;
+  // BEL-3 · La nota que pide con el cambio: la de un niño viene en lo que ya abrió leerNino; las demás, cifradas aparte.
+  const pideNota = r.chgp?.nota === true && r.chg_id ? (d.para === "kid" ? (nino?.pide?.de === r.chg_id ? nino.pide.t : null) : await (await import("./ninos-privado")).leerNotaPedida(r.id, negocio, r.chg_id)) : null;
   const oficio = d.rubro === "auto" || d.rubro === "hogar";
   const est = oficio ? await txAcceso({ negocio }, (c) => estadoEstimado(c, r.id)) : null;
   const x4d = oficio ? (await db().query<{ tax: number }>(
@@ -155,7 +159,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.rubro === "auto" && d.dom === true,
     tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, desde: (r.det as { desde?: unknown }).desde === true && !(est && (est.estimado || est.extras.length)), // con estimado, manda el estimado
     pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
-    alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta } : null,
+    alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,

@@ -27,6 +27,7 @@ import { usd } from "./dinero-comun";
 import { cantidadMedidaDe } from "./oficios-texto";
 import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { seDescuenta } from "./oficios-texto";
+import { enteroONulo } from "./llave-sql";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Citas (Fase 3 · 3b). Lo que el cliente ve en la ficha (pestaña Servicios, hoja del servicio) y el Booking: el motor de
@@ -228,12 +229,12 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocu
   // Lo que ocupa la agenda: pendientes y confirmadas en su hora; con «otra hora» del negocio, la hora propuesta (la pedida
   // quedó libre); con un cambio pedido por el cliente, su hora actual y la que pide.
   const r = await c.query<{ m: string; ymd: string; hm: string; d: number; b: number }>(
-    `select o.member_id::text as m, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
+    `select coalesce(t.mem, o.member_id::text) as m, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
        from operations o
        cross join lateral (
-         select o.scheduled_at as at where o.status in ('pending', 'confirmed')
-         union all
-         select ((p.proposed->>'ymd')::date + make_interval(mins => (p.proposed->>'m')::int)) at time zone $2 from change_proposals p
+         select o.scheduled_at as at, null::text as mem where o.status in ('pending', 'confirmed')
+         union all -- la hora pedida ocupa a la persona pedida (BEL-3), no a la de ahora
+         select ((p.proposed->>'ymd')::date + make_interval(mins => (p.proposed->>'m')::int)) at time zone $2, p.proposed->>'member' from change_proposals p
           where p.operation_id = o.id and p.status = 'open' and p.proposed ? 'm' and (p.respond_by is null or p.respond_by > now()) -- vencida, la hora queda libre ya, sin esperar al barrido
        ) t
       where o.business_id = $1 and o.kind = 'appointment' and o.member_id is not null and o.status in ('pending', 'change_proposed', 'confirmed')
@@ -296,8 +297,26 @@ export function huecos(x: Ctx, cand: Persona[], i: number, dur: number, buf: num
 export type HorasCita = {
   dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; grupos: { k: "m" | "t" | "n"; sl: Hueco[] }[];
   sig: { i: number; m: number } | null; dur: number; cents: number | null;
+  seFue?: true; // BEL-2 · la persona elegida ya no recibe citas o no hace ese servicio: no hay horas que enseñar, se elige otra
 };
 type Pedido = Eleccion & { con: string; i: number };
+/* BEL-3 · Cambiar de persona una cita ya hecha: solo si para la persona nada cambia de dinero. El total y el depósito son los de SU cita (con lo que eligió entonces), y con una silla
+   rentada de por medio no se pasa: el dinero es de quien renta. La misma cuenta dice a quién se le ofrece y a quién se le guarda. */
+export type PorQueNo = "silla" | "precio" | "deposito";
+type Vieja = { mid: string | null; kind: Persona["kind"] | null; dur: number; buf: number; total: number; dep: number; det: { cuenta?: string; sel?: Record<string, number>; adds?: { id: string }[] } };
+function noSePasa(x: Ctx, s: ServicioPub, extras: ServicioPub[], v: Vieja, p: Persona): PorQueNo | null {
+  if (p.id === v.mid) return null;
+  if ((x.model === "chair" && (v.kind === "renter" || p.kind === "renter")) || (v.dep > 0 && (v.det.cuenta ?? (v.kind === "renter" ? "silla" : "negocio")) === "silla")) return "silla";
+  const k = calcular(s, extras, { svc: s.id, opts: v.det.sel ?? {}, adds: (v.det.adds ?? []).map((a) => String(a.id)) }, p.id, true);
+  if (!k || k.cents !== v.total) return "precio";
+  return Math.min(p.dep, k.cents) !== v.dep ? "deposito" : null;
+}
+export const NO_OTRA: Record<PorQueNo, Bi> = {
+  silla: { es: "Con sillas rentadas la cita no pasa a otra persona. Para ir con otra, cancela esta y pide una nueva.", en: "With rented chairs a booking cannot move to someone else. To see someone else, cancel this one and book again." },
+  precio: { es: "El precio con esa persona es distinto al de tu cita. Elige otra.", en: "The price with that person is different from your booking. Pick someone else." },
+  deposito: { es: "El depósito con esa persona es distinto al de tu cita. Elige otra.", en: "The deposit with that person is different from your booking. Pick someone else." },
+};
+/* `sinOp`: la cita propia que se está cambiando. Su duración, su margen y su total son los que ya tiene. */
 export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string | null) {
   const x = await contexto(c, negocio, ["NEG-BELL"]);
   if (!x) return null;
@@ -305,32 +324,58 @@ export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string 
   const { servicios: S, extras } = await servicios(c, x, G, sinOp ?? null);
   const s = S.find((v) => v.id === q.svc);
   if (!s) return null;
-  const hacen = G.filter((p) => p.recibe && s.hacen.some((h) => h.id === p.id));
+  const v = sinOp ? (await c.query<Vieja>(`select o.member_id::text as mid, m.kind, coalesce(o.duration_min, 30) as dur, o.buffer_min as buf, o.total_cents as total, o.deposit_cents as dep, o.details as det
+       from operations o left join business_members m on m.id = o.member_id where o.id = $1::bigint and o.business_id = $2 and o.kind = 'appointment'`, [sinOp, negocio])).rows[0] ?? null : null;
+  const todos = G.filter((p) => p.recibe && s.hacen.some((h) => h.id === p.id));
+  const noVan = v ? todos.flatMap((p) => { const por = noSePasa(x, s, extras, v, p); return por ? [{ id: p.id, corto: p.corto, por }] : []; }) : [];
+  const hacen = todos.filter((p) => !noVan.some((n) => n.id === p.id));
+  // BEL-2 · La persona elegida, o nadie: si ya no recibe citas o no hace el servicio, no se cambia por otra.
   const elegido = q.con !== "any" ? hacen.find((p) => p.id === q.con) ?? null : null;
+  const seFue = q.con !== "any" && !todos.some((p) => p.id === q.con), porQueNo = noVan.find((n) => n.id === q.con)?.por ?? null;
   // Con sillas rentadas siempre se elige con quién; con empleados, «Cualquiera» si el negocio lo deja.
-  const cand = elegido ? [elegido] : x.model === "chair" ? [] : hacen;
-  const calc = calcular(s, extras, q, elegido?.id ?? null, !!sinOp);
+  const cand = elegido ? [elegido] : q.con !== "any" || x.model === "chair" ? [] : hacen;
+  const calc: ReturnType<typeof calcular> = v ? { cents: v.total, dur: v.dur, base: v.total, ol: [], al: [] } : calcular(s, extras, q, elegido?.id ?? null, !!sinOp);
   // El tiempo entre citas: el del servicio (no se le muestra al cliente).
-  const buf = (await c.query<{ b: number }>(`select buffer_min as b from items where id = $1::bigint`, [s.id])).rows[0]?.b ?? 0;
-  return { x, G, s, extras, cand, elegido, calc, buf, occ: await ocupadas(c, x, sinOp) };
+  const buf = v ? v.buf : (await c.query<{ b: number }>(`select buffer_min as b from items where id = $1::bigint`, [s.id])).rows[0]?.b ?? 0;
+  const occ = await ocupadas(c, x, sinOp);
+  /* Las horas de un día. Al cambiar una cita con «Cualquiera», a la hora en que quien la tiene está libre, sigue siendo suya. */
+  const horas = (i: number): Hueco[] => {
+    const L = calc ? huecos(x, cand, i, calc.dur, buf, occ) : [], yo = v && !elegido ? cand.find((p) => p.id === v.mid) : null;
+    if (!yo || !calc) return L;
+    const mias = new Set(huecos(x, [yo], i, calc.dur, buf, occ).filter((h) => h.free).map((h) => h.m));
+    return L.map((h) => (mias.has(h.m) ? { ...h, who: yo.id } : h));
+  };
+  return { x, G, s, extras, cand, elegido, calc, buf, occ, horas, seFue, porQueNo, van: hacen.map((p) => p.id), noVan };
+}
+/* Al aceptar un cambio: ¿esa persona sigue haciendo el servicio de la cita? Sin nadie marcado, lo hace cualquiera que recibe citas. */
+export async function haceServicio(c: Q, svc: unknown, persona: string): Promise<boolean> {
+  const item = enteroONulo(svc);
+  if (!item) return true;
+  return (await c.query<{ si: boolean }>(`select not exists (select 1 from staff_services where item_id = $1::bigint) or exists (select 1 from staff_services where item_id = $1::bigint and member_id = $2::uuid) as si`, [item, persona])).rows[0]!.si;
+}
+/* A quién se le puede pasar esta cita al cambiarla, y a quién no y por qué (la pantalla lo dice). */
+export async function personasAlCambiar(negocio: string, svc: string, op: string): Promise<{ van: string[]; noVan: { corto: string; por: PorQueNo }[] }> {
+  const P = await preparar(db(), negocio, { svc, opts: {}, adds: [], con: "any", i: 0 }, op);
+  return { van: P?.van ?? [], noVan: (P?.noVan ?? []).map(({ corto, por }) => ({ corto, por })) };
 }
 export async function idCita(userId: string, numero: string) {
   return (await db().query<{ id: string }>(`select id::text from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.id ?? null;
 }
 export async function horasCita(negocio: string, q: Pedido, sinOp?: string | null): Promise<HorasCita | null> {
   const c = db(), P = await preparar(c, negocio, q, sinOp);
+  if (P?.seFue) return { dias: [], grupos: [], sig: null, dur: 0, cents: null, seFue: true };
   if (!P || !P.calc || !P.cand.length) return null;
-  const { x, cand, calc, buf, occ } = P;
+  const { x, calc, horas } = P;
   const i = Math.max(0, Math.min(DIAS - 1, Math.floor(q.i) || 0));
   const dias = Array.from({ length: DIAS }, (_, k) => {
     const ymd = fecha(x.hoy, k);
-    return { i: k, ymd, dow: dowDe(ymd), num: String(Number(ymd.slice(8))), off: !huecos(x, cand, k, calc.dur, buf, occ).some((h) => h.free) };
+    return { i: k, ymd, dow: dowDe(ymd), num: String(Number(ymd.slice(8))), off: !horas(k).some((h) => h.free) };
   });
-  const sl = huecos(x, cand, i, calc.dur, buf, occ);
+  const sl = horas(i);
   const grupos = ([["m", (m: number) => m < 720], ["t", (m: number) => m >= 720 && m < 1020], ["n", (m: number) => m >= 1020]] as const)
     .map(([k, f]) => ({ k, sl: sl.filter((h) => f(h.m)).map((h) => (q.con === "any" ? h : { ...h, who: undefined })) })).filter((g) => g.sl.length);
   let sig: HorasCita["sig"] = null;
-  if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS && !sig; k++) { const h = huecos(x, cand, k, calc.dur, buf, occ).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
+  if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS && !sig; k++) { const h = horas(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
   return { dias, grupos, sig, dur: calc.dur, cents: calc.cents };
 }
 
@@ -350,10 +395,11 @@ export async function proximas(negocio: string, dur = 40): Promise<Record<string
 /* ── Enviar la solicitud (o la cita, si confirma al instante) ── */
 export type CitaIn = Pedido & { vistoGratis?: boolean; visto?: Visto | null;
   m: number; para: "me" | "other" | "kid"; nombre?: string; edad?: string; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[]; cambiar?: string | null; tutor?: boolean; tutorV?: string; // tutor: Ni-1, «Soy su mamá, papá o tutor legal» y la versión que leyó
+  conNota?: boolean; // BEL-3 · al cambiar una cita, la pantalla enseñó la nota que ya tenía: vacía quiere decir «sin nota». Una página abierta de antes no lo manda, y su nota vacía no borra nada
   resp?: string[]; mayor?: boolean; // S-1 · las respuestas a las preguntas del servicio, por posición, y «tiene la edad que pide el servicio»
 };
-type ResCita = { ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; entrar?: true; verificar?: import("./pagos/pasarela").Verificar };
-const no = (es: string, en: string, x: { tarjeta?: true; hora?: true; precio?: true } = {}): ResCita => ({ ok: false, msg: { es, en }, ...x });
+type ResCita = { ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend"; movida?: true } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; persona?: true; entrar?: true; verificar?: import("./pagos/pasarela").Verificar };
+const no = (es: string, en: string, x: { tarjeta?: true; hora?: true; precio?: true; persona?: true } = {}): ResCita => ({ ok: false, msg: { es, en }, ...x });
 
 export async function enviarCita(userId: string, negocio: string, f: CitaIn, entorno: string): Promise<ResCita> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !(f?.con === "any" || UUID.test(String(f?.con)))) return no("Revisa tu cita y vuelve a intentarlo.", "Check your booking and try again.");
@@ -387,41 +433,52 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
     // Un candado por negocio: la hora se revisa y se toma sin que otra solicitud se cruce.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
-    // Cambiar una cita propia (pendiente o confirmada): mismo servicio y misma persona; su hora actual no cuenta como ocupada.
-    const cam = typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? (await c.query<{ id: string; number: string; status: string; mid: string; svc: string; start: string; mins: number; detail: string | null }>(
-      `select id::text, number, status, member_id::text as mid, details->>'svcId' as svc, scheduled_at::text as start, floor(extract(epoch from scheduled_at - now()) / 60)::int as mins, status_detail as detail from operations
+    // Cambiar una cita propia (pendiente o confirmada): mismo servicio, mismo total y lo que eligió; su hora actual no cuenta como ocupada.
+    const cam = typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? (await c.query<{ id: string; number: string; status: string; mid: string; svc: string; start: string; mins: number; detail: string | null; nino: boolean }>(
+      `select id::text, number, status, coalesce(details->>'para' = 'kid', false) as nino, member_id::text as mid, details->>'svcId' as svc, scheduled_at::text as start, floor(extract(epoch from scheduled_at - now()) / 60)::int as mins, status_detail as detail from operations
         where number = $1 and user_id = $2 and kind = 'appointment' and business_id = $3 for update`, [f.cambiar, userId, negocio])).rows[0] ?? null : null;
     if (f.cambiar && (!cam || !["pending", "confirmed"].includes(cam.status) || cam.detail || cam.svc !== f.svc)) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
     const freno = cam ? await frenoPorReclamo(c, cam.id, "cliente") : null; if (freno) { await c.query("rollback"); return no(freno.es, freno.en); } // S-85
-    const P = await preparar(c, negocio, { svc: f.svc, opts, adds, con: cam ? cam.mid : f.con, i }, cam?.id ?? null);
+    const P = await preparar(c, negocio, { svc: f.svc, opts, adds, con: f.con, i }, cam?.id ?? null);
     if (!P) { await c.query("rollback"); return no("Ese servicio ya no está disponible.", "That service is no longer available."); }
     const cambio = precioCambio(f.vistoGratis, P.s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     const off0 = await puede(c, P.x), off = cam && off0 === "tope" ? null : off0; // cambiar la hora no gasta otra solicitud del mes: ya se contó al reservarla
     if (off) { await c.query("rollback"); return off === "tope" ? no(`${P.x.name} no recibe más citas en línea este mes. Llama para pedir tu hora.`, `${P.x.name} takes no more online bookings this month. Call for a time.`) : no(`${P.x.name} no toma citas en línea por ahora: llama o pasa por el local.`, `${P.x.name} is not taking online bookings right now: call or stop by.`); }
+    if (P.seFue) { await c.query("rollback"); return no("Esa persona ya no recibe citas. Elige otra.", "That person no longer takes bookings. Pick someone else.", { persona: true }); }
+    if (P.porQueNo) { await c.query("rollback"); return no(NO_OTRA[P.porQueNo].es, NO_OTRA[P.porQueNo].en, { persona: true }); }
     if (!P.cand.length) { await c.query("rollback"); return no("Elige con quién.", "Choose who."); }
     if (!P.calc) { await c.query("rollback"); return no("Elige las opciones del servicio.", "Choose the service options."); }
-    const h = huecos(P.x, P.cand, i, P.calc.dur, P.buf, P.occ).find((z) => z.m === m);
+    const h = P.horas(i).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const quien = P.G.find((p) => p.id === h.who)!;
     // Con «Cualquiera» el precio es el de quien queda (con empleados es el mismo del local).
-    const calc = calcular(P.s, P.extras, { svc: f.svc, opts, adds }, quien.id, !!cam);
+    const calc = cam ? P.calc : calcular(P.s, P.extras, { svc: f.svc, opts, adds }, quien.id, !!cam);
     if (!calc) { await c.query("rollback"); return no("Con esas opciones no hay precio con esa persona. Elige otra opción u otra persona.", "Those options have no price with that person. Choose another option or person."); }
     if (cam) {
       const ymd0 = fecha(P.x.hoy, i), abierta = await propuestaAbierta(c, cam.id); // una sola, de cualquiera de los dos lados
       if (abierta) { await c.query("rollback"); return { ok: false, msg: YA_HAY_PROPUESTA[abierta] }; }
+      // BEL-3 · Se guarda lo que enseñó Revisa: la hora, la persona y la nota.
+      const NP = await import("./ninos-privado"), otra = quien.id !== cam.mid;
+      const N = f.conNota === true || nota ? await NP.notaNueva(c, { usuario: userId }, cam.id, cam.nino, nota) : { ok: true as const, v: null };
+      if (!N.ok) { await c.query("rollback"); return no(N.es, N.en); }
+      const mas = { es: `${otra ? ` con ${quien.corto}` : ""}${N.v != null ? " · nota nueva" : ""}`, en: `${otra ? ` with ${quien.corto}` : ""}${N.v != null ? " · new note" : ""}` };
       if (cam.status === "pending" || (quien.auto && !cambioTarde(cam, P.x.pol.cxh))) {
         const tarde = await noCabeMover(c, cam.id);
         if (tarde) { await c.query("rollback"); return { ok: false, msg: tarde }; }
-        const movida = await moverHora(c, { id: cam.id, ymd: ymd0, m, tz: P.x.tz, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } });
+        const movida = await moverHora(c, { id: cam.id, ymd: ymd0, m, tz: P.x.tz, con: quien.id, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}${mas.es}`, en: `Moved to ${horaL(m)}${mas.en}` } } });
         if (!movida) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
+        if (N.v != null) { const g = await NP.ponerNotaCita(c, { usuario: userId }, cam.id, cam.nino, N.v); if (!g.ok) { await c.query("rollback"); return no(g.es, g.en); } }
         await c.query("commit");
-        return { ok: true, numero: cam.number, st: cam.status === "pending" ? "pend" : "ok" };
+        return { ok: true, numero: cam.number, st: cam.status === "pending" ? "pend" : "ok", movida: true };
       }
-      await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
-                     values ($1::bigint, 'time', $2::jsonb, $3, 'customer', ${PLAZO_CAMBIO("$8", "$4::timestamptz", EN("$5", "$6", "$7"))})`,
-        [cam.id, JSON.stringify({ ymd: ymd0, m, member: cam.mid }), userId, cam.start, ymd0, m, P.x.tz, P.x.id]);
-      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'change_requested', 'user', $2)`, [cam.id, userId]);
+      // La propuesta lleva a la persona y dice SI la nota cambia; el texto va cifrado aparte (ninos-privado › pedirNotaCita), nunca en ella.
+      const prop = (await c.query<{ id: string }>(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
+                     values ($1::bigint, 'time', $2::jsonb, $3, 'customer', ${PLAZO_CAMBIO("$8", "$4::timestamptz", EN("$5", "$6", "$7"))}) returning id::text`,
+        [cam.id, JSON.stringify({ ymd: ymd0, m, member: quien.id, ...(N.v != null ? { nota: true } : {}) }), userId, cam.start, ymd0, m, P.x.tz, P.x.id])).rows[0]!.id;
+      if (N.v != null) { const g = await NP.pedirNotaCita(c, { usuario: userId }, cam.id, cam.nino, { de: prop, t: N.v }); if (!g.ok) { await c.query("rollback"); return no(g.es, g.en); } }
+      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'change_requested', 'user', $2, $3::jsonb)`,
+        [cam.id, userId, mas.es ? JSON.stringify({ es: `Pidió cambiar la hora${mas.es}`, en: `Asked to change the time${mas.en}` }) : null]);
       await c.query("commit");
       return { ok: true, numero: cam.number, st: "ok", cambio: "pend" };
     }
@@ -585,7 +642,7 @@ export type CitaVista = {
   // 22 dic (salidas) · Qué pasa si cancela AHORA (se lee antes de tocar), «No llegó» a domicilio, si se cerró sin marcar y la visita del plan que repone a esta.
   cancelar: Salida; noLlego: { puede: boolean; desde: string } | null; sinMarcar: boolean; solaH: number | null; repuesta: string | null;
   svcId: string | null; optIdx: string; addIds: string[]; mid: string | null; late: number | null; perdio: boolean; cxRazon: string | null; mins: number;
-  alt: { ymd: string; i: number; m: number; hasta: Limite | null } | null; chg: { ymd: string; i: number; m: number; hasta: Limite | null } | null; resena: boolean; cxh: number; tol: number;
+  alt: { ymd: string; i: number; m: number; hasta: Limite | null } | null; chg: { ymd: string; i: number; m: number; hasta: Limite | null; con: string | null; nota: boolean } | null; resena: boolean; cxh: number; tol: number;
   plazo: PlazoCita | null; // 23 dic · la solicitud sin contestar: hasta cuándo contesta el negocio, si está abierto ahora y cuánto le queda abierto (lib/plazo-negocio.ts); null = no espera al negocio
   ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
   pedirAyuda: PedirAyuda; // 23 dic · la Ayuda con la cita abierta (lib/ayuda-etapa.ts): si ya se puede, por qué, y desde qué hora se abre «No me atendieron»
@@ -620,7 +677,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
   const r = (await qAcceso<{
     numero: string; status: string; biz: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null; model: CitasPublica["model"]; subs: string[];
     con: string | null; silla: number | null; cfoto: string | null; det: Record<string, unknown>; mid: string | null; razon: string | null; mins: number; resena: boolean;
-    alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chg: { ymd: string; m: number } | null; chg_hasta: Limite | null; ymd: string; hm: string; hoy: string; dur: number; total: number; dep: number; nota: string | null;
+    alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chg: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_con: string | null; ymd: string; hm: string; hoy: string; dur: number; total: number; dep: number; nota: string | null;
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; disputa: boolean; del_banco: number; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
@@ -635,6 +692,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             (select ${LIMITE_SQL("p.respond_by", "c.timezone")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt_hasta,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1) as chg,
             (select ${LIMITE_SQL("p.respond_by", "c.timezone")} from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1) as chg_hasta,
+            (select z.display_name from change_proposals p join business_members z on z.id = uuid_o_nulo(p.proposed->>'member') and z.business_id = o.business_id and z.id is distinct from o.member_id where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1) as chg_con,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, (now() at time zone c.timezone)::date::text as hoy,
             o.local_paid as lp, to_char(o.local_paid_at at time zone c.timezone, 'FMDD/FMMM') as lp_at, cita_en_persona(o.id) as lp_falta,
             coalesce(o.duration_min, 30) as dur, o.total_cents as total, o.deposit_cents as dep, o.customer_note as nota,
@@ -670,7 +728,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 }, banco: { abierta: r.disputa, devolvio: r.del_banco },
     svcId: d.svcId ?? null, optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(","), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
-    alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
+    alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta, con: r.chg_con?.split(" ")[0] ?? null, nota: r.chg.nota === true } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
     ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
     prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
     eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,

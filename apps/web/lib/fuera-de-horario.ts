@@ -52,7 +52,7 @@ function propuesta(f: Fila): { ymd: string; m: number; area?: string } | null {
   if (f.kind === "table") return p.at ? { ymd: p.ymd ?? f.ymd, m: hm2m(p.at), area: p.area } : null;
   return p.dia && p.min != null ? { ymd: p.dia, m: Number(p.min) } : null;
 }
-type Cabe = (f: Fila, ymd: string, m: number, area?: string) => { cabe: boolean; causa: string };
+type Cabe = (f: Fila, ymd: string, m: number, area?: string, con?: string | null) => { cabe: boolean; causa: string };
 
 async function cuentas(c: PoolClient, negocio: string, L: Fila[]): Promise<Record<Fila["kind"], Cabe>> {
   const b = (await c.query<{ hoy: string; hoyNo: boolean; temp: string | null }>(
@@ -71,9 +71,9 @@ async function cuentas(c: PoolClient, negocio: string, L: Fila[]): Promise<Recor
   const dias = [...new Set(L.filter((f) => f.kind === "visit").flatMap((f) => [f.ymd, propuesta(f)?.ymd ?? f.ymd]))];
   const V = new Map(dias.length ? (await c.query<{ d: string; cerrado: boolean; r: [string, string][] }>(`select d::text as d, negocio_dia_cerrado($1, d) as cerrado, negocio_rangos_dia($1, d) as r from unnest($2::date[]) d`, [negocio, dias])).rows.map((r) => [r.d, r]) : []);
   return {
-    appointment(f, ymd, m) {
+    appointment(f, ymd, m, _area, con) {
       if (!citas) return { cabe: true, causa: "" }; // su categoría ya no trabaja con citas: no hay horario que mirar
-      const p = (f.mid ? G.get(f.mid) : null) ?? { mismo: true, wk: null }, i = Math.round((Date.parse(ymd) - Date.parse(b.hoy)) / 864e5);
+      const mid = con ?? f.mid, p = (mid ? G.get(mid) : null) ?? { mismo: true, wk: null }, i = Math.round((Date.parse(ymd) - Date.parse(b.hoy)) / 864e5);
       return { cabe: trabaja(citas, p, i, m, f.dur ?? 30), causa: causa(ymd, p.mismo ? 0 : p.wk?.[dow(ymd)] ?? null) };
     },
     table(f, ymd, m, area) {
@@ -100,7 +100,7 @@ export async function fueraDeHorario(c: PoolClient, negocio: string): Promise<Fu
   for (const f of L) {
     const cuenta = K[f.kind], p = propuesta(f), conf = f.status === "confirmed", igual = f.det.igual as { ymd?: string; m?: number; causa?: string } | undefined;
     // Con la propuesta del negocio en una solicitud, la hora pedida ya quedó libre: solo cuenta la propuesta.
-    const suHora = f.status !== "change_proposed" && f.futura ? cuenta(f, f.ymd, f.m) : null, otra = p ? cuenta(f, p.ymd, p.m, p.area) : null;
+    const suHora = f.status !== "change_proposed" && f.futura ? cuenta(f, f.ymd, f.m) : null, otra = p ? cuenta(f, p.ymd, p.m, p.area, f.prop?.member as string | undefined) : null; // la hora pedida, con el horario de la persona pedida
     const tuya = f.side !== "customer";
     const cual = suHora && !suHora.cabe ? "hora" as const : otra && !otra.cabe ? (tuya ? "tuya" as const : "suya" as const) : null;
     if (!cual) continue;

@@ -13,7 +13,7 @@ import { montoEntrega } from "./pago-local";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
 import { aDom, abrirPropuesta, alCancelar, barrerSalidas, devolverLoCobrado, LLEGUE_ANTES_MIN, moverHora, SALIDA_SQL } from "./citas-salidas";
 import { esComoPago } from "./pago-local";
-import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q, cierraA, YA_CIERRA } from "./citas";
+import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q, cierraA, haceServicio, YA_CIERRA } from "./citas";
 
 /* La vida de una cita después de enviarla (Fase 3 · 3c; prototipo citaVals y Panel v2 reqRow/detBlocks k='cita'):
    - El negocio (o la silla) responde: Confirmar (se cobra el depósito retenido), Otra hora (el sistema propone la
@@ -507,7 +507,7 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
     await ponerAcceso(c, { negocio });
     const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed") return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
-    const p = (await c.query<{ id: string; ymd: string; m: number }>(`select id::text, proposed->>'ymd' as ymd, (proposed->>'m')::int as m from change_proposals where operation_id = $1::bigint and side = 'customer' and status = 'open' order by change_proposals.id desc limit 1`, [o.id])).rows[0];
+    const p = (await c.query<{ id: string; ymd: string; m: number; con: string | null; nota: boolean }>(`select id::text, proposed->>'ymd' as ymd, (proposed->>'m')::int as m, proposed->>'member' as con, coalesce(proposed->>'nota' = 'true', false) as nota from change_proposals where operation_id = $1::bigint and side = 'customer' and status = 'open' order by change_proposals.id desc limit 1`, [o.id])).rows[0];
     if (!p) return no("Ese cambio ya no está pendiente.", "That change is no longer pending.");
     if (que === "rechazar") {
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
@@ -517,11 +517,15 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
     if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
     const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
-    const G = await gente(c, x), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
+    const G = await gente(c, x), con = p.con ?? o.mid, per = G.find((z) => z.id === con), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
+    // BEL-3 · La persona pedida (o la misma) se vuelve a mirar: sigue, recibe citas y hace ese servicio; y otra, sin una silla rentada de por medio.
+    if (!per?.recibe || !(await haceServicio(c, o.det?.svcId, per.id)) || (con !== o.mid && x.model === "chair" && [per, G.find((z) => z.id === o.mid)].some((z) => z?.kind === "renter")))
+      return no("Quien la atendería ya no puede tomarla: no recibe citas o ya no hace ese servicio. Usa «No se puede».", "Whoever would take it no longer can: they do not take bookings or no longer do that service. Use “Can’t”.");
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
     const occ = (await ocupadas(c, x, o.id));
-    if (!per || !huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
-    if (!(await moverHora(c, { id: o.id, ymd: p.ymd, m: p.m, tz: o.tz, por: { evento: "change_accepted", actor: "member", id: actorId } }))) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+    if (!huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
+    if (p.nota && !(await (await import("./ninos-privado")).aceptarNotaCita(c, { negocio }, o.id, o.det?.para === "kid", p.id))) return no("La nota nueva ya no está. Usa «No se puede» y pídele que lo envíe otra vez.", "The new note is gone. Use “Can’t” and ask them to send it again.");
+    if (!(await moverHora(c, { id: o.id, ymd: p.ymd, m: p.m, tz: o.tz, con, por: { evento: "change_accepted", actor: "member", id: actorId } }))) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     return { ok: true };
   });
@@ -676,6 +680,12 @@ export async function avisarCambioPedido(numero: string) {
        from change_proposals p join operations o on o.id = p.operation_id where o.number = $1 and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1`, [numero])).rows[0];
   if (!p) return;
   await avisarNeg(numero, "biz_cita_chg", { dia: { es: `${Number(p.ymd.slice(8))}/${Number(p.ymd.slice(5, 7))}`, en: `${Number(p.ymd.slice(5, 7))}/${Number(p.ymd.slice(8))}` }, hora: horaL(p.m), min: p.min, ...(await venceDeAviso(numero)) });
+}
+
+/* BEL-3 · El cambio quedó guardado solo: el negocio lo sabe, con la hora y la persona que quedaron. */
+export async function avisarCitaMovida(numero: string) {
+  const con = (await db().query<{ n: string }>(`select split_part(m.display_name, ' ', 1) as n from operations o join business_members m on m.id = o.member_id where o.number = $1 and o.kind = 'appointment'`, [numero])).rows[0]?.n;
+  await avisarNeg(numero, "biz_cita_movida", { con: con ? { es: ` con ${con}`, en: ` with ${con}` } : "" });
 }
 
 /* Doctores · «No aceptan tu seguro» (neutro). */
