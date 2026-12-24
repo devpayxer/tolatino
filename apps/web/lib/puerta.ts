@@ -5,6 +5,7 @@ import { db, tx } from "./db";
 import { cfgSql } from "./config";
 import { verificarFirma } from "./boletos-qr";
 import { diaCorto } from "./evt-comun";
+import { aparatoDeAhora, estadoAparato, misAparatos, NO_ESTE, type Aparato, type MiAparato } from "./puerta-aparatos";
 import { hora12, nombreCorto, RESULTADO, type Bi, type FilaPuerta, type Pregunta, type ResEscaneo, type Resultado, type Resumen, type VistaEscaneo } from "./puerta-comun";
 
 /* 6g · To'Latino Puerta en línea (fase6-eventos.md §3 «La puerta» y «Porteros», §4 6g; apps-delivery-checkin.md §2 CHK-*; D1).
@@ -35,9 +36,11 @@ export type CtxPuerta = {
   titulo: Bi; dia: string; h0: number; puertas: string; entry: "free" | "rsvp" | "tickets"; kind: string; reentrada: boolean; edad: number; pideId: boolean; contar: boolean;
   noche: boolean; mesas: boolean; cierre: string | null; dayIndex: number;
 };
-/* ¿Sigue valiendo esta sesión para esta persona? La base decide (puerta_acceso); null = sin acceso (portero quitado, fuera de hora…). */
-export async function accesoPuerta(userId: string, sesion: string): Promise<CtxPuerta | null> {
+/* ¿Sigue valiendo esta sesión para esta persona, en ESTE aparato? La base decide (puerta_acceso y, S-67, puerta_aparato); null = sin acceso (portero quitado, fuera de hora, teléfono revocado…).
+   `ap` solo lo pasa quien vuelve a preguntar fuera de la petición (el en vivo); los demás no lo dan y se lee aquí. */
+export async function accesoPuerta(userId: string, sesion: string, ap?: Aparato): Promise<CtxPuerta | null> {
   if (!ID.test(String(sesion ?? "")) || !userId) return null;
+  const a = ap ?? (await aparatoDeAhora());
   const r = (await db().query<CtxPuerta & { h0: number }>(
     `select s.id::text as sesion, s.user_id::text as "userId", s.event_date_id::text as fecha, s.event_id::text as evento, s.business_id as negocio, b.name as "negocioNombre",
             s.city_id as city, ci.timezone as tz, s.door_name as puerta, s.door_staff_id::text as staff, e.title as titulo, d.local_date::text as dia,
@@ -46,7 +49,7 @@ export async function accesoPuerta(userId: string, sesion: string): Promise<CtxP
             e.door_count as contar, b.category_id = 'NEG-NOCHE' as noche, e.tables_cfg <> '[]'::jsonb as mesas, d.day_index as "dayIndex",
             to_char(puerta_cierre_at(d.id) at time zone ci.timezone, 'HH24:MI') as cierre
        from door_sessions s join event_dates d on d.id = s.event_date_id join events e on e.id = s.event_id join businesses b on b.id = s.business_id join cities ci on ci.id = s.city_id
-      where s.id = $1::bigint and s.user_id = $2 and puerta_acceso(s.id, $2)`, [sesion, userId])).rows[0];
+      where s.id = $1::bigint and s.user_id = $2 and puerta_acceso(s.id, $2) and puerta_aparato(s.business_id, $2, $3, $4::uuid) = 'ok'`, [sesion, userId, a.huella, a.device])).rows[0];
   return r ?? null;
 }
 /* 6h · ¿Ese id de escaneo ya es de otra puerta? (un id repetido de ESTA puerta es idempotencia; de otra, nunca se devuelve lo de allá). */
@@ -65,8 +68,9 @@ function errPuerta(e: unknown) {
 /* ── CHK-ONB · Tus puertas: lo que puedes abrir hoy y lo que viene (como portero o como miembro del negocio con «evt») ── */
 export type PuertaAsignada = { fecha: string; evento: string; titulo: Bi; negocio: string; dia: string; h0: number; puertas: string; abrible: boolean; hoy: boolean; staff: string | null; miembro: boolean };
 export type SesionAbierta = { sesion: string; titulo: Bi; puerta: string; negocio: string };
-export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsignada[]; abiertas: SesionAbierta[]; equipos: { id: string; negocio: string; cambio: boolean }[] }> {
-  const [P, A, E] = await Promise.all([
+export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsignada[]; abiertas: SesionAbierta[]; equipos: { id: string; negocio: string; cambio: boolean }[]; aparatos: MiAparato[] }> {
+  const a = await aparatoDeAhora();
+  const [P, A, E, T] = await Promise.all([
     db().query<PuertaAsignada & { h0: number }>(
       `with mias as (
          select e.id as eid, f.id as staff, false as miembro, f.owner_change_at as cambio from door_staff f join events e on e.business_id = f.business_id
@@ -76,17 +80,18 @@ export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsign
           where m.user_id = $1 and m.partes && array['all', 'evt']::text[] and e.status in ('live', 'paused', 'cancelled'))
        select distinct on (d.id) d.id::text as fecha, e.id::text as evento, e.title as titulo, b.name as negocio, d.local_date::text as dia,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
-              to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, puerta_puede(d.id, $1, x.staff) as abrible,
+              to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, puerta_puede(d.id, $1, x.staff) and puerta_aparato(e.business_id, $1, $2, $3::uuid) = 'ok' as abrible,
               d.local_date = (now() at time zone ci.timezone)::date as hoy, x.staff::text as staff, x.miembro
          from mias x join events e on e.id = x.eid join event_dates d on d.event_id = e.id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
         where puerta_sigue(d.id) and now() < portero_hasta(x.cambio, d.id) and d.status in ('scheduled', 'done') and (e.status <> 'cancelled' or d.starts_at <= now()) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
-        order by d.id, x.miembro, d.starts_at limit 40`, [userId]),
+        order by d.id, x.miembro, d.starts_at limit 40`, [userId, a.huella, a.device]),
     db().query<SesionAbierta>(
       `select s.id::text as sesion, e.title as titulo, s.door_name as puerta, b.name as negocio from door_sessions s join events e on e.id = s.event_id join businesses b on b.id = s.business_id
-        where s.user_id = $1 and s.ended_at is null and puerta_acceso(s.id, $1) order by s.started_at desc limit 5`, [userId]),
+        where s.user_id = $1 and s.ended_at is null and puerta_acceso(s.id, $1) and puerta_aparato(s.business_id, $1, $2, $3::uuid) = 'ok' order by s.started_at desc limit 5`, [userId, a.huella, a.device]),
     db().query<{ id: string; negocio: string; cambio: boolean }>(`select f.id::text, b.name as negocio, f.owner_change_at is not null as cambio from door_staff f join businesses b on b.id = f.business_id where f.user_id = $1 and f.status = 'active' order by f.accepted_at`, [userId]),
+    misAparatos(userId, a),
   ]);
-  return { puertas: P.rows.sort((a, b) => (a.dia + String(a.h0).padStart(4, "0")).localeCompare(b.dia + String(b.h0).padStart(4, "0"))), abiertas: A.rows, equipos: E.rows };
+  return { puertas: P.rows.sort((a, b) => (a.dia + String(a.h0).padStart(4, "0")).localeCompare(b.dia + String(b.h0).padStart(4, "0"))), abiertas: A.rows, equipos: E.rows, aparatos: T };
 }
 
 /* Abrir la puerta de una fecha (nombre de la puerta). Una persona tiene una puerta abierta por fecha: cambiarla cierra la anterior. */
@@ -94,8 +99,15 @@ export async function abrirPuerta(userId: string, fecha: string, nombrePuerta: s
   const p = String(nombrePuerta ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
   if (!ID.test(String(fecha ?? "")) || (staff !== null && !ID.test(String(staff)))) return no("Esa puerta no existe.", "That door does not exist.");
   if (!p) return no("Ponle nombre a tu puerta (Principal, VIP…).", "Name your door (Main, VIP…).");
+  const ap = await aparatoDeAhora();
   try {
     return await tx(async (c) => {
+      // S-67 · Primero el aparato: uno revocado, o uno que espera permiso, no abre.
+      const neg = (await c.query<{ n: string }>(`select e.business_id as n from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [fecha])).rows[0]?.n;
+      // Con el candado de «revocar» (1369): ninguna puerta nace en un teléfono mientras lo revocan.
+      if (neg) await c.query(`select pg_advisory_xact_lock(hashtextextended('puerta-aparatos:' || $1, 0))`, [neg]);
+      const est = neg ? await estadoAparato(neg, userId, { huella: ap.huella, device: device ?? ap.device }, c) : "ok";
+      if (est !== "ok") return NO_ESTE(est);
       const ok = (await c.query<{ ok: boolean }>(`select puerta_puede($1::bigint, $2, $3::bigint) as ok`, [fecha, userId, staff])).rows[0]?.ok;
       if (!ok) return no("Esta puerta todavía no abre o ya cerró. El modo puerta se activa el día del evento.", "This door is not open yet or already closed. Door mode turns on the day of the event.");
       await c.query(`update door_sessions set ended_at = now(), ended_by = 'self' where user_id = $1 and event_date_id = $2::bigint and ended_at is null`, [userId, fecha]);
@@ -106,6 +118,7 @@ export async function abrirPuerta(userId: string, fecha: string, nombrePuerta: s
       return { ok: true as const, sesion: s.id };
     });
   } catch (e) {
+    if (/puerta_aparato/.test(String((e as Error).message))) return NO_ESTE("revocado");
     if (/puerta_sin_acceso/.test(String((e as Error).message))) return no("No tienes acceso a esta puerta.", "You do not have access to this door.");
     throw e;
   }

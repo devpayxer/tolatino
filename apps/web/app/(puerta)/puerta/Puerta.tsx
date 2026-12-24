@@ -21,7 +21,7 @@ import { horaAhora } from "@/lib/puerta-veredicto";
 import type { LadoChoque } from "@/lib/puerta-comun";
 import { Cabeza, Hoja, kpiOscuro, SinAcceso } from "./Marco";
 import { avisoSinSenal, EstadoPuerta } from "./sin-conexion/Estado";
-import { soltarSesion, usePuertaLocal } from "./sin-conexion/usePuertaLocal";
+import { soltarSesion, revisarGuardadas, usePuertaLocal } from "./sin-conexion/usePuertaLocal";
 import { refrescar as refrescarRed, sinRed } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
 import { esApp, plataforma } from "@/lib/nativo/puente";
@@ -35,7 +35,8 @@ type Ctx = Omit<CtxPuerta, "userId">;
 export function PuertaCerrada({ es, sesion }: { es: boolean; sesion?: string }) {
   const router = useRouter();
   // 6h · Sin acceso a esta puerta: lo que quedó sin subir se intenta subir y nada de ella queda en el teléfono.
-  useEffect(() => { if (sesion) void soltarSesion(sesion); }, [sesion]);
+  // S-67 · Y se mira cada puerta guardada, no solo esta: el servidor dice cuál se borra y de cuál se guarda lo escaneado.
+  useEffect(() => { void (async () => { if (sesion) await soltarSesion(sesion); await revisarGuardadas(); })(); }, [sesion]);
   return <SinAcceso es={es} volver={() => router.push("/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} />;
 }
 

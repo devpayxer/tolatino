@@ -239,6 +239,8 @@
       { "col": "user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" },
       { "col": "member_user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "door_packages": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
+    "door_revoked_devices": { "equipo": ["revoked_by", "lifted_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
+    "door_device_requests": { "equipo": ["decided_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "door_searches": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "door_syncs": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "private_event_asks": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "eventos_privados", "fusion": "no", "set": { "note": "'Cuenta borrada'" } } ] },

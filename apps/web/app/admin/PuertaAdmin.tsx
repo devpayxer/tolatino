@@ -1,23 +1,27 @@
 "use client";
 /* 6g · ADM-EVT › Modo puerta (Super Admin.dc.html secEvt: «modo puerta en solo lectura para disputas de "me cobraron y no entré"»):
    las puertas abiertas ahora y las fechas recientes con escaneos; de una fecha, ADENTRO · FALTAN · RECHAZADOS · REPETIDOS, por puerta, los
-   últimos en la puerta, las sesiones de portero y las incidencias. Solo lectura; se pone al día cada 10 s. Sin teléfonos ni montos. */
+   últimos en la puerta, las sesiones de portero y las incidencias. Solo lectura; se pone al día cada 10 s. Sin teléfonos ni montos.
+   S-67 · Lo único que se decide aquí: los teléfonos de la puerta (revocados y los que esperan permiso), con motivo. */
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { diaCorto } from "@/lib/evt-comun";
-import { lineaUltimo, RESULTADO, textoIncidencia } from "@/lib/puerta-comun";
+import { APARATO, lineaUltimo, RESULTADO, textoIncidencia } from "@/lib/puerta-comun";
 import type { puertaAdmin, PuertaAdm } from "@/lib/puerta-admin";
-import { useAncho } from "./Colas";
+import type { TelefonoPuerta } from "@/lib/puerta-aparatos";
+import { puertaTelefono } from "./acciones-puerta-adm";
+import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { pestanasPuerta } from "./puerta-pestanas";
 
-export function PuertaAdmin({ lista, d }: { lista: { ahora: PuertaAdm[]; recientes: PuertaAdm[] }; d: Awaited<ReturnType<typeof puertaAdmin>> }) {
+export function PuertaAdmin({ lista, d, telefonos, aprueba }: { telefonos: TelefonoPuerta[]; aprueba: boolean; lista: { ahora: PuertaAdm[]; recientes: PuertaAdm[] }; d: Awaited<ReturnType<typeof puertaAdmin>> }) {
   const router = useRouter(), path = usePathname(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
+  const [conf, setConf] = useState<{ c: Confirmar; objeto: string } | null>(null), [toast, setToast] = useToast();
   useEffect(() => { const x = setInterval(() => refrescar(router), 10000); return () => clearInterval(x); }, [router]);
   const B: Bloque[] = [
-    { type: "head", eye: "CONTENIDO Y OFERTA · EVENTOS Y BOLETOS", t: "Modo puerta", s: "Solo lectura: lo que pasa en cada puerta, para revisar un «me cobraron y no entré». Nadie vende en la puerta.", h1: desk ? 26 : 22 },
+    { type: "head", eye: "CONTENIDO Y OFERTA · EVENTOS Y BOLETOS", t: "Modo puerta", s: "Lo que pasa en cada puerta, para revisar un «me cobraron y no entré». Nadie vende en la puerta.", h1: desk ? 26 : 22 },
     pestanasPuerta(E2, "puerta", (h) => router.push(h)),
   ];
   const fila = (x: PuertaAdm): Fila => ({ key: x.fecha, icon: "key", t: x.titulo.es, s: `${x.negocio} · ${x.ciudad} · ${diaCorto(x.dia, true)} · ${x.h0} · adentro ${x.r.adentro} · faltan ${x.r.faltan} · rechazados ${x.r.rechazados} · repetidos ${x.r.repetidos}`,
@@ -37,8 +41,23 @@ export function PuertaAdmin({ lista, d }: { lista: { ahora: PuertaAdm[]; recient
       tag: x.st === "open" ? "ABIERTA" : "CERRADA", tone: x.st === "open" ? "pro" : "neutral", compact: true, chev: false })) });
     B.push({ type: "note", tone: "info", icon: "ticket", t: "Para un boleto en particular: Buscar boleto → su ficha → ESCANEOS (quién lo escaneó, en qué puerta y a qué hora)." });
   } else {
+    // S-67 · Lo decide el negocio; aquí se decide cuando nadie allí puede: el dueño que perdió su único teléfono y no tiene llave de acceso.
+    const abrir = (x: TelefonoPuerta, que: "permitir" | "negar" | "reabrir") => setConf({ objeto: `${x.nombre} · ${x.negocioNombre}`, c: {
+      titulo: que === "negar" ? E2("¿Por qué no se permite este teléfono?", "Why is this phone not allowed?") : E2("¿Cómo comprobaste quién es?", "How did you check who they are?"), peligro: que === "negar",
+      sub: E2("Llama al teléfono del negocio, no al que te dé la persona, y pide un dato que solo sepa el dueño. Lo que escribas queda en la auditoría.", "Call the business’s phone, not one the person gives you, and ask for something only the owner knows. What you write stays in the audit log."),
+      cta: que === "negar" ? E2("No permitir", "Do not allow") : E2("Permitir", "Allow"), nota: "interna", hacer: (m) => puertaTelefono(que, x.id, m) } });
+    if (telefonos.length) B.push({ type: "rows", k: E2(`TELÉFONOS DE LA PUERTA · ${telefonos.length}`, `DOOR PHONES · ${telefonos.length}`), items: telefonos.map((x): Fila => ({ key: `${x.que}${x.id}`, icon: "phone",
+      t: `${x.nombre}${x.dueno ? E2(" · dueño", " · owner") : x.miembro ? E2(" · equipo del negocio", " · business team") : E2(" · portero", " · door staff")}`,
+      s: [x.negocioNombre, x.ciudad, E2((APARATO[x.aparato] ?? APARATO.otro!).es, (APARATO[x.aparato] ?? APARATO.otro!).en), diaCorto(x.cuando.slice(0, 10), true), x.motivo].filter(Boolean).join(" · "),
+      tag: x.que === "espera" ? E2("ESPERA PERMISO", "WAITING") : E2("REVOCADO", "REVOKED"), tone: x.que === "espera" ? "pro" : "danger", compact: true, chev: false,
+      acts: !aprueba ? undefined : x.que === "espera" ? [{ l: E2("Permitir", "Allow"), v: "primary", onClick: () => abrir(x, "permitir") }, { l: E2("No permitir", "Do not allow"), v: "secondary", onClick: () => abrir(x, "negar") }]
+        : [{ l: E2("Permitir otra vez", "Allow again"), v: "secondary", onClick: () => abrir(x, "reabrir") }] })) });
     B.push(lista.ahora.length ? { type: "rows", k: `AHORA · ${lista.ahora.length}`, items: lista.ahora.map(fila) } : { type: "empty", icon: "key", t: "Ninguna puerta abierta ahora", s: "Las puertas se abren el día del evento, 2 horas antes de las puertas." });
     if (lista.recientes.length) B.push({ type: "rows", k: "ÚLTIMOS 7 DÍAS", items: lista.recientes.map(fila) });
   }
-  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
+  if (conf) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
+      <ConfirmarMotivo desk={desk} c={conf.c} objeto={conf.objeto} onBack={() => setConf(null)} onDone={(r) => { setConf(null); setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It stays in the audit log.")); refrescar(router); }} />
+    </div>);
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
 }

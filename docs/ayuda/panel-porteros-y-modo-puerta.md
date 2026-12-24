@@ -27,6 +27,12 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
   veces (sin conexión)»** (con las dos puertas y horas) y **«Entró sin conexión con un boleto que ya no valía»** las abre To'Latino solas.
 - **Revocar este teléfono**: para un teléfono perdido o en malas manos. Se cierra su puerta, su lista se borra en la próxima señal y lo que no
   haya subido **ya no cuenta**. **Cerrar su puerta**, en cambio, deja subir lo que escaneó sin señal antes del cierre.
+- **Un teléfono revocado no vuelve a abrir tu puerta**, con ninguna cuenta, hasta que tú lo permitas. La persona sigue en otro aparato claramente distinto
+  que ya usaba desde al menos un día antes. En uno nuevo, o en uno que podría ser el mismo, tiene que **Pedir permiso** una vez.
+- **TELÉFONOS DE LA PUERTA** (arriba en Eventos y en «Porteros y reglas»): los que esperan permiso, con **Permitir** o **No es suyo**, y los revocados,
+  con **Permitir otra vez**. Llama a la persona antes de permitir: quien tenga el teléfono perdido también puede pedirlo.
+- Desde un teléfono revocado, o que espera permiso, el panel no enseña la puerta ni quién va, y no se invita a nadie (ni porteros ni equipo) ni se
+  permite o revoca ningún teléfono. Sí se puede quitar gente.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -43,6 +49,10 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 | Cancelas el evento | Las puertas abiertas de ese evento se cierran solas. |
 | Dos porteros sin señal dejaron entrar el mismo boleto | Al volver la señal entra una sola vez: gana el primero por la hora; el otro queda REPETIDO con incidencia. |
 | Un portero perdió el teléfono | **Revocar este teléfono** (en el Monitor): su lista se borra y lo que no subió no cuenta. |
+| El portero sigue en otro teléfono | Si ya lo usaba y es claramente otro, sigue sin hacer nada. Si es nuevo, toca **Pedir permiso** y tú tocas **Permitir**. |
+| Apareció el teléfono, o lo revocaste por error | **TELÉFONOS DE LA PUERTA** › **Permitir otra vez**. |
+| Eres el dueño y perdiste **tu** teléfono | Entra desde otro aparato en el que ya entrabas desde el día anterior o antes, como tu computadora (en una Mac, con Chrome, Edge o Firefox): revoca el perdido y permite el nuevo. |
+| Eres el dueño, estás solo y ese era tu único teléfono | En el nuevo, abre To'Latino Puerta y toca **Permitir con Face ID** (o tu huella), si guardaste una llave de acceso al menos un día antes. Sin llave, **Escribir a Soporte**: comprobamos quién eres y lo permitimos. El código por mensaje no basta, porque le llega a quien tenga tu teléfono. |
 
 ## Preguntas frecuentes
 - **¿Puede el portero vender boletos?** No. En la puerta no se vende: se escanea.
@@ -80,6 +90,12 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
   and times) and **«Got in offline with a ticket that was no longer valid»** are opened by To'Latino automatically.
 - **Revoke this phone**: for a lost phone or one in the wrong hands. Its door closes, its list is wiped on the next signal and whatever it hadn't
   uploaded **no longer counts**. **Close their door**, instead, lets it upload what it scanned without signal before the close.
+- **A revoked phone cannot open your door again**, with any account, until you allow it. The person keeps going on a clearly different device
+  they had already used for at least a day. On a new one, or on one that could be the same phone, they have to **Ask for permission** once.
+- **DOOR PHONES** (at the top of Events and in “Door staff and rules”): the ones waiting, with **Allow** or **Not theirs**, and the revoked ones, with
+  **Allow again**. Call the person before you allow it: whoever has the lost phone can also ask.
+- From a revoked phone, or one that is waiting, the dashboard does not show the door or who is going, nobody can be invited (door staff or team) and no
+  phone can be allowed or revoked. Removing people still works.
 
 ### What happens in each case
 | Case | What happens |
@@ -96,6 +112,10 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
 | You cancel the event | That event's open doors close by themselves. |
 | Two door staff without signal let the same ticket in | When the signal returns it gets in only once: the first wins by time; the other is marked REPEATED with an incident. |
 | A door staff member lost their phone | **Revoke this phone** (in the Monitor): its list is wiped and what wasn't uploaded doesn't count. |
+| They keep going on another phone | If they already used it and it is clearly a different one, nothing to do. If it is new, they tap **Ask for permission** and you tap **Allow**. |
+| The phone turned up, or you revoked it by mistake | **DOOR PHONES** › **Allow again**. |
+| You are the owner and lost **your** phone | Sign in from another device you had already used since the day before or earlier, such as your computer (on a Mac, with Chrome, Edge or Firefox): revoke the lost one and allow the new one. |
+| You are the owner, on your own, and that was your only phone | On the new one, open To'Latino Door and tap **Allow with Face ID** (or your fingerprint), if you saved a passkey at least a day before. Without one, **Contact Support**: we check who you are and allow it. The text code is not enough, because it reaches whoever has your phone. |
 
 ### FAQ
 - **Can door staff sell tickets?** No. Nothing is sold at the door: you scan.

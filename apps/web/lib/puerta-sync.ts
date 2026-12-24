@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { db } from "./db";
 import { valores } from "./config";
 import { verificarFirma } from "./boletos-qr";
+import { aparatoDeAhora, estadoEnSesion } from "./puerta-aparatos";
 import { hora12, nombreCorto, type Bi, type Choque, type Resultado } from "./puerta-comun";
 
 /* 6h · La cola de escaneos sin conexión (fase6-eventos.md §3 «Sin conexión y varios porteros», pasos 1–5).
@@ -87,6 +88,10 @@ export async function aplicarCola(userId: string, sesion: string, device: string
     `select s.ended_by, now() > d.ends_at + make_interval(hours => cfg_int('puerta_paquete_h')) as vence from door_sessions s join event_dates d on d.id = s.event_date_id where s.id = $1::bigint and s.user_id = $2`, [sesion, userId])).rows[0];
   if (!s) return no("Esa puerta no es tuya.", "That door is not yours.", { cerrada: true, ajena: true });
   if (s.ended_by === "revoked" || s.ended_by === "removed") return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
+  // S-67 · Un teléfono revocado no sube nada de ninguna de sus puertas en ese negocio, y lo borra. Uno que espera permiso borra la lista y guarda cifrado lo que escaneó: sube cuando se lo permitan.
+  const est = await estadoEnSesion(sesion, userId, await aparatoDeAhora());
+  if (est === "revocado") return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
+  if (est === "espera") return no("Este aparato espera permiso del negocio. Lo que escaneaste sube cuando te lo permitan.", "This device is waiting for the business’s permission. What you scanned uploads once they allow it.", { cerrada: true, ajena: true });
   if (s.vence) return no("Ya pasó el plazo para subir los escaneos de esa fecha.", "The deadline to upload scans for that date has passed.", { cerrada: true, vencida: true });
   const cfg = await valores("puerta_sync_lote", "puerta_reloj_desvio_seg");
   const todos = Array.isArray(escaneosRaw) ? escaneosRaw : [];

@@ -63,14 +63,15 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
   const sinSenal = useCallback(() => setSt((s) => (vivo.current ? { ...s, enLinea: false, desde: s.desde ?? Date.now() } : s)), []);
   const conSenal = useCallback(() => pon({ enLinea: true, desde: null }), [pon]);
   // Se cerró, se revocó o venció: nada de esta puerta queda en el teléfono.
-  const olvidar = useCallback(async (revocada: boolean) => { await L.borrarSesion(sesion).catch(() => undefined); est.current = null; pon({ listo: false, revocada, porSubir: 0 }); cerrada.current(revocada); }, [pon, sesion]);
+  // S-67 · `soloLista`: este aparato espera permiso; se va la lista y lo escaneado queda cifrado hasta que se lo permitan.
+  const olvidar = useCallback(async (revocada: boolean, soloLista = false) => { await (soloLista ? L.soloCola(sesion) : L.borrarSesion(sesion)).catch(() => undefined); est.current = null; pon({ listo: false, revocada, porSubir: 0 }); cerrada.current(revocada); }, [pon, sesion]);
 
   // Bajar el paquete completo (con la llave de la sesión).
   const completo = useCallback(async (): Promise<boolean> => {
     const r = await post("/api/puerta/paquete", { sesion, llave: true, gz: hayDS() });
     if (!r) { sinSenal(); return false; }
     conSenal();
-    if (!r.j.ok) { if (r.j.cerrada) await olvidar(false); else pon({ error: r.j.msg as Bi }); return false; }
+    if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada, !!r.j.ajena); else pon({ error: r.j.msg as Bi }); return false; }
     await L.guardarLlave(sesion, String(r.j.llave));
     reflejar(await L.recibir(sesion, { iv: String(r.j.iv), c: String(r.j.c), gz: !!r.j.gz, delta: false }, null));
     pon({ sincronizado: Date.now(), error: null });
@@ -91,7 +92,7 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
         const r = await post("/api/puerta/escanear", { tipo: "cola", sesion, ahora: Date.now(), escaneos: lote });
         if (!r) { sinSenal(); return false; }
         conSenal();
-        if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada); return false; }
+        if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada, !!r.j.ajena); return false; }
         const hechos = (r.j.hechos as { id: string; estado: string; resolucion?: string }[]) ?? [];
         const nuevos = hechos.filter((h) => h.estado === "ok");
         acum.subidos += nuevos.length; acum.aceptados += nuevos.filter((h) => h.resolucion === "accepted").length; acum.repetidos += nuevos.filter((h) => h.resolucion === "duplicate").length;
@@ -108,7 +109,7 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
       const r = await post("/api/puerta/paquete", { sesion, desde: e.cursor, gz: hayDS() });
       if (!r) { sinSenal(); return false; }
       conSenal();
-      if (!r.j.ok) { if (r.j.cerrada) { await olvidar(false); return false; } if (r.j.completo) return completo(); return false; }
+      if (!r.j.ok) { if (r.j.cerrada) { await olvidar(!!r.j.revocada, !!r.j.ajena); return false; } if (r.j.completo) return completo(); return false; }
       reflejar(await L.recibir(sesion, { iv: String(r.j.iv), c: String(r.j.c), gz: !!r.j.gz, delta: true }, e, (c) => { acum.cambios = c; }));
       pon({ sincronizado: Date.now(), error: null });
       return true;
@@ -224,4 +225,15 @@ export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
 /* /puerta (con señal): lo guardado de puertas que ya no están abiertas para esta persona se sube y se borra. */
 export async function limpiarSesiones(abiertas: string[]) {
   try { for (const x of await L.sesionesGuardadas()) if (!abiertas.includes(x.s)) await soltarSesion(x.s); for (const s of await L.sesionesEnCola()) if (!abiertas.includes(s)) await soltarSesion(s); } catch { /* sin almacenamiento */ }
+}
+/* S-67 · Una puerta se cerró: ¿las demás guardadas siguen abiertas en este teléfono? El servidor contesta de cada una (la cola vacía basta para preguntar);
+   la que ya no, se borra (o queda solo su cola cifrada si este aparato espera permiso). Sin señal no se toca nada. */
+export async function revisarGuardadas() {
+  try {
+    for (const x of await L.sesionesGuardadas()) {
+      const r = await post("/api/puerta/escanear", { tipo: "cola", sesion: x.s, ahora: Date.now(), escaneos: [] });
+      if (!r) return;
+      if (r.j.ajena) await L.soloCola(x.s); else if (r.j.cerrada) await L.borrarSesion(x.s);
+    }
+  } catch { /* sin almacenamiento */ }
 }

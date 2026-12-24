@@ -17,8 +17,8 @@ const casos = [
   // porteroSoloSuEvento
   ['porteroSoloSuEvento', A, '  const c = await puerta(sesion);\n  if (!c) return CERRADA;\n  return darMesa(', '  const c = { sesion } as unknown as CtxPuerta;\n  return darMesa('],
   ['porteroSoloSuEvento', RT, 'const ctx = await accesoPuerta(u.id, String(b.sesion ?? ""));\n  if (!ctx) return NO(', 'const ctx = (await accesoPuerta(u.id, String(b.sesion ?? ""))) ?? ({ sesion: String(b.sesion) } as never);\n  if (false) return NO('],
-  ['porteroSoloSuEvento', V, 'sigue = async () => !!(await accesoPuerta(u.id, sesion));', 'sigue = async () => true;'],
-  ['porteroSoloSuEvento', L, ' and puerta_acceso(s.id, $2)`, [sesion, userId])', '`, [sesion, userId])'],
+  ['porteroSoloSuEvento', V, 'sigue = async () => !!(await accesoPuerta(u.id, sesion, ap));', 'sigue = async () => true;'],
+  ['porteroSoloSuEvento', L, ' and puerta_acceso(s.id, $2) and puerta_aparato(', ' and puerta_aparato('],
   ['porteroSoloSuEvento', L, "        where t.event_id = $1::bigint and t.status in ('valid', 'used', 'void', 'refunded')", "        where t.status in ('valid', 'used', 'void', 'refunded')"],
   ['porteroSoloSuEvento', L, '      where t.id = $1::bigint and t.event_id = $2::bigint`, [tid, ctx.evento, ctx.fecha])', '      where t.id = $1::bigint`, [tid, ctx.evento, ctx.fecha])'],
   ['porteroSoloSuEvento', archivoUltimaFn('puerta_puede'), "       and now() between d.doors_at - make_interval(hours => cfg_int('puerta_ventana_h')) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h'))\n", ''],

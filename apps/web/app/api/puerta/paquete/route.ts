@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { accesoPuerta } from "@/lib/puerta";
+import { aparatoDeAhora, estadoEnSesion } from "@/lib/puerta-aparatos";
 import { armarPaquete } from "@/lib/puerta-paquete";
 
 /* 6h · POST /api/puerta/paquete: el paquete sin conexión de UNA puerta abierta ({ sesion }) o sus cambios desde un cursor ({ sesion, desde }).
@@ -11,6 +12,8 @@ export const dynamic = "force-dynamic";
 const H = { "cache-control": "no-store, private" };
 const NO = (es: string, en: string, status: number, extra: Record<string, unknown> = {}) => NextResponse.json({ ok: false, msg: { es, en }, ...extra }, { status, headers: H });
 
+// S-67 · Lo que hace el teléfono con lo guardado: revocado = todo fuera; esperando permiso = se va la lista y queda lo escaneado, cifrado.
+const PORQUE = { ok: {}, revocado: { revocada: true }, espera: { ajena: true } } as const;
 export async function POST(req: Request) {
   if (!(await mismoOrigen())) return NO("Petición no permitida.", "Request not allowed.", 403);
   const u = await yo();
@@ -18,7 +21,7 @@ export async function POST(req: Request) {
   let b: Record<string, unknown>;
   try { b = (await req.json()) as Record<string, unknown>; } catch { return NO("Petición mal formada.", "Malformed request.", 400); }
   const ctx = await accesoPuerta(u.id, String(b?.sesion ?? ""));
-  if (!ctx) return NO("Ya no tienes acceso a esta puerta.", "You no longer have access to this door.", 403, { cerrada: true });
+  if (!ctx) return NO("Ya no tienes acceso a esta puerta.", "You no longer have access to this door.", 403, { cerrada: true, ...PORQUE[await estadoEnSesion(String(b?.sesion ?? ""), u.id, await aparatoDeAhora())] });
   const r = await armarPaquete(ctx, await dispositivo(false), typeof b.desde === "string" ? b.desde.slice(0, 40) : null, b.llave === true, b.gz !== false);
   return NextResponse.json(r, { status: r.ok ? 200 : "cerrada" in r && r.cerrada ? 403 : 409, headers: H });
 }

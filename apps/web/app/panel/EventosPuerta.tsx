@@ -11,11 +11,11 @@ import { useEffect, useRef } from "react";
 import { bi, diaCorto, hora } from "@/lib/evt-comun";
 import type { EvtPanel } from "@/lib/evt";
 import type { PorteroPanel, ReglasCambio } from "@/lib/puerta-equipo";
-import { lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta } from "@/lib/puerta-comun";
+import { APARATO, lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta } from "@/lib/puerta-comun";
 import { accionCierre, accionHistorial, cabeceraPuerta, cierreBloques, entregasBloques, historialBloques, mesasBloques, pestanaDe, reglasAforoFilas, vivoAlerta, vivoCifras, vivoGraficos, vivoIncidencias, vivoMesas } from "./PuertaPestanas";
 import { puertaBuscar } from "../(puerta)/puerta/acciones";
 import { Escanear, mandar } from "../(puerta)/puerta/Escanear";
-import { evtIncidenciaCerrar, evtPorteroAsignar, evtPorteroDesasignar, evtPorteroDevolver, evtPorteroInvitar, evtPorteroQuitar, evtPorteroReenviar, evtPuertaAbrir, evtPuertaCerrarSesion, evtPuertaReglas, evtPuertaRevocar } from "./acciones-puerta";
+import { evtIncidenciaCerrar, evtPorteroAsignar, evtPorteroDesasignar, evtPorteroDevolver, evtPorteroInvitar, evtPorteroQuitar, evtPorteroReenviar, evtPuertaAbrir, evtPuertaCerrarSesion, evtPuertaReglas, evtPuertaRevocar, evtTelefonoDecidir, evtTelefonoReabrir } from "./acciones-puerta";
 import type { Ctx, Sec } from "./Panel";
 import { uuid } from "@/lib/uuid";
 import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
@@ -44,9 +44,28 @@ export function porterosSinPro(c: Ctx, L: PorteroPanel[]): Bloque[] {
     acts: [{ l: E2("Quitar", "Remove"), v: "secondary", icon: "trash", onClick: () => c.setUi({ pQuitar: { id: p.id, m: "" } }) }] })) }, ...quitarForm(c)];
 }
 
+/* S-67 · TELÉFONOS DE LA PUERTA: los que esperan permiso y los revocados. Sale arriba en Eventos y en «Porteros y reglas»; con o sin Pro, porque es un permiso, no una función del plan. */
+export function telefonosBloques(c: Ctx): Bloque[] {
+  const { E2, es } = c, L = c.evt?.telefonos ?? [], ap = (k: string) => bi(APARATO[k] ?? APARATO.otro!, es);
+  const out: Bloque[] = [], fuera = c.evt?.puertaFuera ?? null;
+  if (fuera) out.push({ type: "note", tone: "danger", icon: "lock", t: `${bi(fuera, es)} ${E2("Desde aquí tampoco se ve la puerta ni quién va, ni se invita a nadie.", "From here you cannot see the door or who is going, or invite anyone.")}`, cta: E2("Ver qué puedo hacer", "See my options"), onCta: () => c.nav("/puerta") });
+  if (!L.length) return out;
+  const espera = L.filter((x) => x.que === "espera");
+  if (espera.length) out.push({ type: "note", tone: "warn", icon: "phone", t: E2("Antes de permitir un teléfono, llama a esa persona o míralo tú: quien tenga el teléfono perdido también puede pedirlo.", "Before you allow a phone, call that person or see it yourself: whoever has the lost phone can also ask.") });
+  out.push({ type: "rows", k: E2("TELÉFONOS DE LA PUERTA", "DOOR PHONES"), items: L.map((x): Fila => ({ key: `${x.que}${x.id}`, icon: "phone", t: `${x.nombre}${x.dueno ? E2(" · dueño", " · owner") : x.miembro ? E2(" · equipo", " · team") : ""}`, compact: true, chev: false,
+    s: [ap(x.aparato), x.que === "espera" ? E2("pide abrir la puerta", "asks to open the door") : E2("no abre la puerta ni ve la lista", "cannot open the door or see the list"), diaCorto(x.cuando.slice(0, 10), es), x.motivo].filter(Boolean).join(" · "),
+    tag: x.que === "espera" ? E2("ESPERA PERMISO", "WAITING") : E2("REVOCADO", "REVOKED"), tone: x.que === "espera" ? "pro" : "danger",
+    acts: fuera ? undefined : x.que === "espera" ? [
+      { l: E2("Permitir", "Allow"), v: "primary", onClick: () => c.run(() => evtTelefonoDecidir(c.d.id, x.id, true), E2("Permitido. Ya puede abrir la puerta.", "Allowed. They can open the door now.")) },
+      { l: E2("No es suyo", "Not theirs"), v: "secondary", onClick: () => c.run(() => evtTelefonoDecidir(c.d.id, x.id, false), E2("Listo: ese teléfono no abre.", "Done: that phone cannot open.")) }]
+      : [{ l: E2("Permitir otra vez", "Allow again"), v: "secondary", onClick: () => { if (window.confirm(E2("¿Permitir otra vez este teléfono? Hazlo solo si ya lo tiene su dueño en la mano.", "Allow this phone again? Only if its owner has it in their hands."))) c.run(() => evtTelefonoReabrir(c.d.id, x.id), E2("Permitido otra vez.", "Allowed again.")); } }] })) });
+  return out;
+}
+
 /* En la ficha del evento: PUERTA (adentro, abrir el modo puerta), PORTEROS y REGLAS DE PUERTA. */
 export function puertaFicha(c: Ctx, e: EvtPanel): Bloque[] {
   const { E2, es, ui } = c, P = c.evt?.puerta, out: Bloque[] = [];
+  if (c.evt?.puertaFuera) return telefonosBloques(c);
   if (!P || ["draft", "cancelled", "rejected"].includes(e.st)) return out;
   const v = e.pending ? e.vivo : e.d;
   out.push({ type: "group", k: E2("PUERTA", "DOOR") });
@@ -62,7 +81,7 @@ export function puertaFicha(c: Ctx, e: EvtPanel): Bloque[] {
 /* PORTEROS · ESCANEAN EN LA PUERTA, REGLAS DE PUERTA, hora de cerrar, aforo por puerta y lo que se entrega a las mesas: la pestaña «Porteros y reglas» del
    modo puerta y, igual, en la ficha del evento (una sola función: lo que se cambia en un lado se ve en el otro). */
 export function puertaReglasBloques(c: Ctx, e: EvtPanel): Bloque[] {
-  const { E2, es, ui } = c, P = c.evt!.puerta!, out: Bloque[] = [], v = e.pending ? e.vivo : e.d;
+  const { E2, es, ui } = c, P = c.evt!.puerta!, out: Bloque[] = [...telefonosBloques(c)], v = e.pending ? e.vivo : e.d;
   // PORTEROS · ESCANEAN EN LA PUERTA (Agregar: nombre + teléfono + este evento o todos → código de 7 días).
   const nuevo = ui.pAdd as { n: string; t: string; todos: boolean } | undefined;
   // KG · Cambió el dueño: los porteros del anterior esperan a que este decida.
@@ -140,7 +159,7 @@ export function puertaDetalle(c: Ctx): Sec {
     r: String(x.entradas), tag: x.activa ? E2("ABIERTA", "OPEN") : x.cerradaPor === "revoked" ? E2("REVOCADO", "REVOKED") : E2("CERRADA", "CLOSED"), tone: x.activa ? "signal" : x.cerradaPor === "revoked" ? "danger" : "neutral", compact: true, chev: false,
     acts: x.sesion === P.miSesion ? undefined : [
       ...(x.activa ? [{ l: E2("Cerrar su puerta", "Close their door"), v: "secondary", onClick: () => c.run(() => evtPuertaCerrarSesion(c.d.id, x.sesion), E2("Puerta cerrada. Lo que escaneó sin señal todavía sube.", "Door closed. What they scanned offline can still upload.")) }] : []),
-      ...(x.revocable ? [{ l: E2("Revocar este teléfono", "Revoke this phone"), v: "danger", onClick: () => { if (window.confirm(E2("¿Revocar este teléfono? Se borra su lista en la próxima señal y lo que no haya subido ya no cuenta.", "Revoke this phone? Its list is wiped on the next signal and anything not uploaded no longer counts."))) c.run(() => evtPuertaRevocar(c.d.id, x.sesion), E2("Teléfono revocado.", "Phone revoked.")); } }] : []),
+      ...(x.revocable ? [{ l: E2("Revocar este teléfono", "Revoke this phone"), v: "danger", onClick: () => { if (window.confirm(E2("¿Revocar este teléfono? No vuelve a abrir tu puerta, con ninguna cuenta, hasta que tú lo permitas. Se borra su lista en la próxima señal y lo que no haya subido ya no cuenta.", "Revoke this phone? It cannot open your door again, with any account, until you allow it. Its list is wiped on the next signal and anything not uploaded no longer counts."))) c.run(() => evtPuertaRevocar(c.d.id, x.sesion), E2("Teléfono revocado.", "Phone revoked.")); } }] : []),
     ] })) }
     : { type: "note", tone: "info", icon: "key", t: E2("Ninguna puerta abierta todavía.", "No door open yet.") });
   out.push(...vivoIncidencias(c, P), ...vivoMesas(c, e, P));
