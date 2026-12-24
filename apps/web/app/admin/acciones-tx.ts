@@ -32,7 +32,7 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
-  if (!/^([CFVNIT]-|EP-|PL-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
+  if (!/^([ACFVNIT]-|EP-|PL-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
   // 11 dic (QA6) · El motivo y el monto, con la regla de lib/dinero-comun ANTES de mirar nada: el motivo es obligatorio (lo ve el cliente), sin caracteres de
   // control y hasta lo que guarda la devolución; el monto, estricto («-5», «0», «5.001» o texto: no). Guardián dineroEntradaEstricta.
   const mo = motivoDinero(motivo, { max: MOTIVO_DEVOLUCION_MAX });
@@ -53,8 +53,12 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un pedido de su propio negocio (el dinero sale de su negocio:
   // lo suyo, desde su panel). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  // TIE-0 · El dinero de un plan de pagos (abono y cuotas) no se devuelve por monto: vuelve al cancelar el plan, con su cargo y lo que devuelve la tienda. Se dice, nunca a medias.
+  if (o.kind === "hold" && (await db().query(`select 1 from layaway_plans where operation_id = $1::bigint`, [o.id])).rowCount) return { ok: false, mensaje: E2("Es un plan de pagos: su dinero vuelve al cancelar el plan, no por monto.", "This is a layaway: its money goes back when the plan is cancelled, not by amount.") };
   const hay = (await qAcceso({ equipo: s.id }, `select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded', 'refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
   if (!hay) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
+  // TIE-0 · Con una disputa del banco abierta o perdida, el banco ya mueve ese dinero: devolverlo además sería pagarlo dos veces. Se contesta en Disputas; ganada, se puede.
+  if ((await qAcceso({ equipo: s.id }, `select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = $1::bigint and d.status <> 'won'`, [o.id])).rowCount) return { ok: false, mensaje: E2("El banco tiene una disputa de este cobro: no se devuelve desde aquí. Mírala en Colas › Disputas con el banco.", "The bank has a dispute on this charge: it is not refunded from here. See Queues › Bank disputes.") };
   // Seguridad · S-65
   if (!Number.isInteger(visto) || visto < 0) return { ok: false, mensaje: E2("Actualiza la pantalla antes de devolver.", "Refresh the screen before refunding.") };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se

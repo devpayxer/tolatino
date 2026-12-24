@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -10,9 +9,10 @@ import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaApartado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu apartado · To'Latino" };
+export const generateMetadata = titulo("Tu apartado · To'Latino", "Your hold · To'Latino");
 
 /* APP-NEG-TIENDA-ESTADO: un apartado (A-…). Solo lo ve quien lo hizo. Al abrirlo corre su barrido (vence). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

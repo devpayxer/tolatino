@@ -12,6 +12,7 @@ import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
+import { plazoChips } from "./plazo-chips";
 import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
@@ -33,7 +34,7 @@ import { textoDeCentavos, centavosDe, enteroDe, leerDinero, leerDolares, leerEnt
 const durL = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 const minPositivo = (L: number[]) => { const P = L.filter((v) => v > 0); return P.length ? Math.min(...P) : 0; };
 const first = (n: string) => n.split(" ")[0] ?? n;
-const S = (c: Ctx): SvcPanel => c.svc ?? { rubro: null, sp: null, fiesta: null, trans: null, noche: null, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null, model: "emp", rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 }, on: false, off: { svc: null, citas: null } };
+const S = (c: Ctx): SvcPanel => c.svc ?? { rubro: null, sp: null, fiesta: null, trans: null, noche: null, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null, model: "emp", rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 }, plazoMin: 4, on: false, off: { svc: null, citas: null } };
 const MODEL = (c: Ctx): Record<SvcPanel["model"], [string, string]> => ({
   chair: [c.E2("Rentan silla", "Rent chairs"), c.E2("Precio, depósito y confirmación propios de cada persona. La renta la arreglan entre ustedes.", "Each person has their own price, deposit and approval. You settle the rent between you.")],
   comm: [c.E2("A comisión", "On commission"), c.E2("Un precio para todos. El porcentaje queda anotado; el pago lo haces tú.", "One price for everyone. The percentage is on record; you make the payment.")],
@@ -82,6 +83,9 @@ export function serviciosBloques(c: Ctx): Sec {
   const nAdm = X.servicios.filter((s) => s.adm != null).length;
   if (nAdm) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`${nAdm === 1 ? "1 servicio lo ocultó" : `${nAdm} servicios los ocultó`} To’Latino: no ${nAdm === 1 ? "sale" : "salen"} en tu página.`, `${nAdm} service${nAdm === 1 ? " was" : "s were"} hidden by To’Latino.`) });
   if (X.rubro !== "noche") out.push({ type: "rows", k: E2("CÓMO TRABAJA TU NEGOCIO", "HOW YOUR BUSINESS WORKS"), items: [{ icon: "users", t: MODEL(c)[X.model][0], s: MODEL(c)[X.model][1], r: X.model === "chair" && X.rent ? E2(`${fp(X.rent)}/semana`, `${fp(X.rent)}/week`) : X.model === "comm" && X.comm != null ? `${X.comm} %` : undefined, chev: true, onClick: () => c.det("svm") }] });
+  if (X.dijoSilla) out.push({ type: "note", tone: "info", icon: "info", t: E2("Dijiste que rentan su silla. Por ahora quedaste como «Empleados»: tú pones los precios y los depósitos llegan a tu cuenta. Todavía no se puede invitar a cada persona con su propia cuenta. Si pagas por porcentaje, elige «A comisión» arriba.",
+    "You said they rent their chairs. For now you are set up as “Employees”: you set the prices and deposits go to your account. You can’t yet invite each person with their own account. If you pay a percentage, choose “On commission” above."),
+    cta: E2("Entendido", "Got it"), onCta: () => c.run(() => modeloGuardar(c.d.id, "emp", null, null), E2("Listo: sigues como «Empleados».", "Done: you stay as “Employees”.")) });
   const svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra);
   out.push({ type: "tabs", items: [{ l: E2("Servicios", "Services"), n: String(svc.length), on: v === "svc", onClick: () => c.setUi({ svT: "svc" }) }, { l: E2("Extras", "Extras"), n: String(ex.length), on: v === "ext", onClick: () => c.setUi({ svT: "ext" }) },
     ...(W ? [{ l: W, n: String(X.gente.length), on: v === "ppl", onClick: () => c.setUi({ svT: "ppl" }) }] : [])] });
@@ -437,17 +441,18 @@ export function modeloDetalle(c: Ctx): Sec {
 }
 
 /* ── Citas: las reglas (Panel v2 · k === 'citas') ── */
-type FCit = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte: number };
+type FCit = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte: number; exp: number };
 export function citasBloques(c: Ctx): Sec {
   const { E2 } = c, X = S(c), chair = X.model === "chair", solo = X.gente.length <= 1;
-  const F = c.form<FCit>("cit", { auto: X.pol.auto, resp: X.pol.resp, dep: X.pol.dep, cxh: X.pol.cxh, pick: X.pol.pick, corte: X.pol.corte ?? 0 }), d = F.d;
+  const F = c.form<FCit>("cit", { auto: X.pol.auto, resp: X.pol.resp, dep: X.pol.dep, cxh: X.pol.cxh, pick: X.pol.pick, corte: X.pol.corte ?? 0, exp: X.pol.exp }), d = F.d;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Citas", "Bookings"), s: E2("Cómo te piden cita en tu página: si confirmas tú, el depósito y hasta cuándo se cancela gratis.", "How clients book on your page: whether you confirm, the deposit and the free cancellation window."), onBack: () => c.go("mod") }];
   if (X.off.citas != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Citas: tu página no recibe solicitudes en línea y dice «llama o pasa por el local». Motivo: ${X.off.citas}`, `To’Latino paused your Bookings: your page takes no online requests and says “call or stop by”. Reason: ${X.off.citas}`) });
   else if (!X.on) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Citas está apagado: tu página no recibe solicitudes en línea.", "Bookings is off: your page takes no online requests."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => citasModulo(c.d.id, true), E2("Citas encendido.", "Bookings on.")) });
   if (chair) out.push({ type: "rows", k: E2("CADA SILLA", "EACH CHAIR"), items: [{ icon: "users", t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Si confirma al instante, cuánto tarda en contestar y el depósito: lo decide cada silla.", "Instant approval, reply time and deposit: each chair decides."), chev: true, onClick: () => c.go("mod", "sillas") }] });
   if (!chair) out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });
-  if (!chair && !d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS EN ${X.pol.exp} HORAS, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN ${X.pol.exp} HOURS, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
+  if (!chair && !d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS A TIEMPO, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN TIME, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
+  if (chair || !d.auto) out.push(plazoChips(E2, d.exp, X.plazoMin, (n) => F.set({ exp: n })));
   if (!chair) out.push({ type: "chips", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING"), help: E2("SE RETIENE AL ENVIAR LA SOLICITUD Y SE COBRA CUANDO CONFIRMAS · SE DESCUENTA DEL TOTAL · SI NO CONFIRMAS, SE LIBERA", "HELD WHEN THE REQUEST IS SENT AND CHARGED WHEN YOU CONFIRM · TAKEN OFF THE TOTAL · RELEASED IF YOU DON’T CONFIRM"),
     items: ([[0, E2("Sin depósito", "No deposit")], [500, "$5"], [1000, "$10"], [2000, "$20"], [5000, "$50"]] as [number, string][]).map(([n, l]) => ({ l, v: d.dep === n ? "selected" : "filter", onClick: () => F.set({ dep: n }) })) });
   out.push({ type: "chips", k: chair ? E2("TU SILLA · CANCELAR GRATIS HASTA", "YOUR CHAIR · FREE CANCELLATION UP TO") : E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO LLEGAN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR DON’T SHOW, YOU KEEP THE DEPOSIT"),
@@ -458,7 +463,7 @@ export function citasBloques(c: Ctx): Sec {
   if (!chair && !solo) out.push({ type: "rows", items: [{ icon: "users", t: E2("El cliente elige con quién", "Client picks the person"), s: E2("Si lo apagas, se asigna a quien esté libre.", "If off, whoever is free is assigned."), tgOn: d.pick, onTg: () => F.set({ pick: !d.pick }) },
     { icon: "users", t: E2("Quién recibe citas", "Who takes bookings"), s: X.gente.filter((p) => p.recibe).map((p) => first(p.nombre)).join(" · ") || "—", chev: true, onClick: () => c.go("pag", "equipo") }] });
   if (!chair) {
-    const prev = d.auto ? E2("Confirmas al instante: si ven la hora libre, es suya.", "You confirm instantly: if the time is open, it is theirs.") : E2(`Booking es una solicitud: el negocio confirma · responde en ~${resL(c, d.resp)}.`, `Booking is a request: the business confirms · replies in ~${resL(c, d.resp)}.`);
+    const prev = d.auto ? E2("Confirmas al instante: si ven la hora libre, es suya.", "You confirm instantly: if the time is open, it is theirs.") : E2("Es una solicitud que tú confirmas. Antes de enviarla ven hasta cuándo contestas.", "This is a request you confirm. Before sending it they see when you reply by.");
     out.push({ type: "note", tone: "info", icon: "info", t: `${E2("Así lo ve el cliente: ", "What clients see: ")}${prev}${d.dep ? E2(` Depósito ${fp(d.dep)}.`, ` ${fp(d.dep)} deposit.`) : ""}${E2(` Cancela gratis hasta ${d.cxh >= 24 ? `${d.cxh / 24} ${d.cxh === 24 ? "día" : "días"}` : `${d.cxh} h`} antes.`, ` Free cancellation up to ${d.cxh >= 24 ? `${d.cxh / 24} day(s)` : `${d.cxh} h`} before.`)}` });
   }
   if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });

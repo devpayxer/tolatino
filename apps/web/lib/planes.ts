@@ -152,7 +152,8 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     await crearVisita(c, numero, f.fecha, entorno);
     aviso = { negocio: f.negocio, plan: x.name, dia: f.fecha, cliente: x.cl };
     return { ok: true, numero, ...(v.bajo ? { bajo: x.cents } : {}) };
-  }).catch(sinParte("cliente")); // Decisión DE
+  }).catch((e): Res<{ numero: string }> => (e as { constraint?: string } | null)?.constraint === "plan_casa_viva" // H-7 (0840) · quitó la casa mientras contrataba: no quedó nada
+    ? no("Esa casa ya no está. Elige otra.", "That home is gone. Pick another.") : sinParte("cliente")(e)); // Decisión DE
   if (r.ok && aviso) {
     const a = aviso as { negocio: string; plan: Bi; dia: string; cliente: string | null }, av = await import("./avisos"), diaL = diaMes(a.dia);
     await av.avisar(userId, "plan_activo", { plan: a.plan, negocio: "", dia: diaL }, { href: `/plan/${r.numero}`, ref: ["plan", r.numero] });

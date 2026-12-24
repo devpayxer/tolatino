@@ -1,7 +1,7 @@
 # Panel › Cobros: lo que cobras con tarjeta y tu pago al banco · Payouts: card payments and your bank payout
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan › Tu plan**; el aviso «Tu banco pide confirmar el cobro de Pro» y su página
-`/pago/verificar?pi=…`. Solo el dueño o quien maneja Cobros. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
+`/pago/verificar?pi=…`. Solo el dueño o quien maneja Cobros. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Tu dinero llega los martes.** Stripe paga a tu banco cada martes lo que cobraste con tarjeta de lunes a domingo, menos la comisión y lo devuelto. Tu
@@ -21,11 +21,16 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Otra persona abre tu enlace | No existe para ella: solo quien paga lo confirma. |
 | Un pago al banco falla (cuenta cerrada) | To'Latino recibe la alerta y te escribe; el dinero no se pierde. |
 | To'Latino pausa tus pagos al banco | Sigues vendiendo todo con tarjeta (pedidos, citas, boletos, inscripciones, noches, planes, rentas); tus clientes no notan nada. Lo cobrado se queda en tu cuenta de Stripe y te llega el primer martes después de reanudar. |
-| Sandbox | La tarjeta 4000 0027 6000 3184 siempre pide confirmar; el «banco» de pruebas contesta en la hoja. |
 
 ## Preguntas frecuentes
 **¿Por qué el martes?** Es el día fijo de pago de To'Latino para todos los negocios.
 **¿Dónde veo cuándo llega?** En Cobros, «te llega el martes».
+
+## Pruebas (equipo)
+<!-- solo-equipo -->
+| Caso | Qué pasa |
+|---|---|
+| Sandbox | La tarjeta 4000 0027 6000 3184 siempre pide confirmar; el «banco» de pruebas contesta en la hoja. |
 
 ## English
 
@@ -47,8 +52,13 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Someone else opens your link | It does not exist for them: only whoever pays confirms it. |
 | A bank payout fails (closed account) | To'Latino gets the alert and writes to you; the money is not lost. |
 | To'Latino pauses your bank payouts | You keep selling everything by card (orders, appointments, tickets, enrollments, nights, plans, rentals); your customers notice nothing. What you charge stays in your Stripe account and reaches you the first Tuesday after they resume. |
-| Sandbox | The card 4000 0027 6000 3184 always asks for confirmation; the test «bank» answers in the sheet. |
 
 ### FAQ
 **Why Tuesday?** It is To'Latino's fixed payout day for all businesses.
 **Where do I see when it arrives?** In Charges, «it reaches you on Tuesday».
+
+### Testing (team)
+<!-- solo-equipo -->
+| Case | What happens |
+|---|---|
+| Sandbox | The card 4000 0027 6000 3184 always asks for confirmation; the test «bank» answers in the sheet. |

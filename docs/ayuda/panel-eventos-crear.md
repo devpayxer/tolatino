@@ -2,7 +2,7 @@
 
 _Pantallas: **Panel › Eventos** (`/panel/{negocio}/eventos`; ficha `?det=evt:{id}`, editor «Crear» / «Editar»). Teléfono y escritorio. Plan **Pro**
 (en Free se ve el candado «Ver Pro»; la prueba de 30 días no pide tarjeta). Lo maneja el dueño o quien tenga la parte «Eventos» del equipo. En el
-teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 2026. Audiencia: negocio. Tema: panel._
+teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Duración:** en CUÁNDO eliges **Un día**, **Varios días seguidos** o **Se repite** (cada semana, cada 2 semanas o cada mes). Ver «Panel › Eventos: series y eventos de varios días».
@@ -16,7 +16,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
   siguiente»), puertas, dónde (tu local u otro lugar con dirección), la entrada (**libre sin lista**, **gratis con RSVP** con cupo y
   personas por RSVP, o **boletos** con mesas y extras), line-up o programa, música (hasta 3), edad mínima (el portero pide ID), vestimenta,
   familias o cuidado de niños, «la comida se paga en el local» y «Antes de ir». Abajo: **«Así lo ve el cliente»** y las reglas fijas.
-- **Especiales · opcional** (hasta 6, C-016): lo que ofreces esa noche, como en tu flyer («Alitas 2×1 hasta las 10», «Entrada gratis para damas hasta las 11»,
+- **Especiales · opcional** (hasta 6): lo que ofreces esa noche, como en tu flyer («Alitas 2×1 hasta las 10», «Entrada gratis para damas hasta las 11»,
   «Tacos a $1 toda la noche»). Cada uno: qué es (2 a 80 letras), en inglés (opcional; si lo dejas vacío sale el español; «Traducir» también los
   traduce) y **Toda la noche** o **Hasta una hora** (la cambias de media en media hora). Salen en la ficha del evento con su hora; el día del
   evento, los que tienen hora dicen «QUEDAN 1 H 20 MIN» y, al pasar la hora, salen apagados con «SE ACABÓ». Un especial que se acaba de
@@ -64,7 +64,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
 | Un evento destacado se oculta, se pausa o se queda sin fechas por delante | Deja de salir en Destacados solo; la ficha dice «Ahora no sale». Si vuelve a verse antes de que termine, vuelve a salir. |
 
 ## Preguntas frecuentes
-- **¿Cuánto tarda la revisión?** Hasta 24 h (lo fija To'Latino en Configuración).
+- **¿Cuánto tarda la revisión?** Hasta 24 h (lo fija To'Latino).
 - **¿Puedo cambiar el tipo de un evento publicado?** No: crea otro.
 - **¿Cómo dejo de pasar por revisión?** To'Latino marca a los organizadores verificados.
 - **¿Cuándo se venden los boletos?** En cuanto To'Latino aprueba el evento y sale publicado, hasta el corte que elegiste.
@@ -87,7 +87,7 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 19 nov 202
   or another place with an address), the entry (**free with no list**, **free with RSVP** with capacity and people per RSVP, or **tickets** with
   tables and extras), line-up or program, music (up to 3), minimum age (door staff ask for ID), dress code, families or childcare, «food is paid
   at the venue» and «Before you go». At the bottom: **«How the customer sees it»** and the fixed rules.
-- **Specials · optional** (up to 6, C-016): what you offer that night, like on your flyer («2-for-1 wings until 10», «Free entry for ladies until 11», «$1 tacos
+- **Specials · optional** (up to 6): what you offer that night, like on your flyer («2-for-1 wings until 10», «Free entry for ladies until 11», «$1 tacos
   all night»). Each one: what it is (2 to 80 characters), in English (optional; left empty, the Spanish shows; «Translate» translates them too) and
   **All night** or **Until a time** (changed half an hour at a time). They show on the event page with their time; on the day of the event, the
   ones with a time say «1 H 20 MIN LEFT» and, once the time passes, show turned off with «ENDED». A special that ends after midnight («until 2 AM»

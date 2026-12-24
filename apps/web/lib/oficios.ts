@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { valor } from "./config";
 import { db } from "./db";
 import { perfilesDe, perfilesEncendidosDe, plantillasDe, sinAbogado, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
@@ -45,7 +46,7 @@ export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number;
 /* Un sugerido de Auto u Hogar: sus datos son los de su motor (Attrs), sin los que solo lleva una plantilla de otra categoría (lib/attrs-plantilla.ts). */
 export type SugOficio = Omit<Plantilla, "a"> & { a: Attrs };
 export type OfiPanel = {
-  rubro: Rubro; secciones: { id: string; name: Bi; sort: number }[]; servicios: Oficio[]; tool: Herramienta; pol: PolOficio; on: boolean;
+  rubro: Rubro; secciones: { id: string; name: Bi; sort: number }[]; servicios: Oficio[]; tool: Herramienta; pol: PolOficio; plazoMin: number; on: boolean; // plazoMin · en un plazo de 24 h o más, las horas que siempre tiene con el local abierto (Configuración)
   off: { svc: string | null; citas: string | null }; model: string;
   rentas: { id: string; n: Bi; p: number; dep: number; on: boolean; quedan: number }[];
   /* Especialidades del negocio (en el orden de businesses.subcategory_ids), sus perfiles y sus servicios sugeridos encendidos. Solo hay algo si alguna subcategoría tiene perfil. */
@@ -111,7 +112,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
     etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
-    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null },
+    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null }, plazoMin: await valor("plazo_min_abierto_h"),
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
   };
 }

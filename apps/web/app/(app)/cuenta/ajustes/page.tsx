@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,8 +5,9 @@ import { misNegocios } from "@/lib/panel";
 import { ciudadDe } from "@/lib/perfil";
 import { yoMarco } from "../yo";
 import { Ajustes } from "./Ajustes";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Ajustes · To'Latino" };
+export const generateMetadata = titulo("Ajustes · To'Latino", "Settings · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-AJUSTES (diseño setV): idioma y letra más grande, mi ciudad, avisos, privacidad, tu negocio, cerrar sesión y borrar. */
