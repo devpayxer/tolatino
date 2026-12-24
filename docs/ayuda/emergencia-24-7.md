@@ -9,6 +9,8 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 23 dic 2026. Audi
 - Eliges **qué pasa** (fuga que no para, sin calefacción, chispas o sin luz, inodoro o drenaje desbordado, te quedaste
   afuera, daño por tormenta), tu casa, cómo entrar si no estás, y fotos si puedes (hasta 3).
   Antes de mandar ves cuántos negocios Pro 24/7 pueden ir y el **rango de sus salidas con recargo**.
+- Según lo que pasa, puede salir una pregunta o un aviso del trabajo. **Contestar es opcional** y no retrasa el envío; sin teléfonos. El negocio
+  ve tu respuesta antes de aceptar.
 - Se manda a los **negocios Pro con atención 24 h** que hacen ese trabajo y llegan hasta tu casa.
 - **El primero que acepta, va.** Ves su nombre, cuándo llega y su salida (con el recargo ya incluido), y tu emergencia se
   vuelve una visita «va en camino» que sigues como cualquier otra.
@@ -64,6 +66,8 @@ cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue, menos
 - You pick **what is happening** (a leak that won't stop, no heating, sparks or no power, an overflowing toilet or drain, you got locked out,
   storm damage), your home, how to get in if you are not there, and photos if you can (up to 3). Before sending
   you see how many Pro 24/7 businesses can come and the **range of their call-out prices with the surcharge**.
+- Depending on what is happening, a question or a notice about the job may show. **Answering is optional** and does not delay sending; no phone
+  numbers. The business sees your answer before accepting.
 - It goes to the **Pro businesses with 24-hour service** that do that job and reach your home.
 - **The first one that accepts, goes.** You see their name, when they arrive and their call-out price (with the surcharge already included), and
   your emergency becomes an «on the way» visit that you follow like any other.

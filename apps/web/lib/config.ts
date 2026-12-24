@@ -146,6 +146,8 @@ export type ClaveConfig =
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
   | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
+  // H-2 · lo mismo en Hogar («hasta 3» y pre-estimado): su interruptor y sus topes, contados aparte (0755; Configuración › Hogar y Auto)
+  | "sol_pq_hogar" | "sol_hg_n" | "sol_hg_abiertas" | "sol_hg_dia" | "sol_hg_max_neg"
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)
   | "free_items" | "free_fotos" | "pro_fotos" | "free_equipo"
   // P-2 · Encargos con fecha: piso y techo de anticipación, hasta cuántos días adelante y horas para contestar (0543; Configuración › Negocios)

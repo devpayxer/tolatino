@@ -1,8 +1,9 @@
 import "server-only";
+import { alguienRecibe } from "./recibe-citas";
 import { cadaSilla } from "./modelo-precios";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales } from "./dias-especiales";
-import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
+import { CONTROL_OK, ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
 import type { DatosNino } from "./ninos-privado";
 import { valores } from "./config";
 import { askServicio, edadMinima, respuestasDe } from "./catalogo-sub";
@@ -69,7 +70,7 @@ export type CitasPublica = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: "emp" | "comm" | "chair"; secciones: { id: string; name: Bi }[]; servicios: ServicioPub[]; extras: ServicioPub[]; gente: PersonaPub[];
   w: { uno: Bi; varios: Bi; silla: Bi }; // barbero/silla o estilista/estación (prototipo CH)
-  pol: Politica; can: boolean; off: "pausa" | "tope" | "apagado" | null; mia: MiaCita | null; hoy: string;
+  pol: Politica; can: boolean; off: "pausa" | "tope" | "apagado" | "nadie" | null; mia: MiaCita | null; hoy: string;
   abierto: boolean; // 23 dic · ahora cuenta el plazo (local abierto y no es de noche): solo entonces se dice en cuánto suele contestar
 };
 
@@ -144,18 +145,20 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
   const ok = G.filter((p) => p.recibe);
+  // Sin nadie que reciba citas la lista se sigue viendo, con el precio del local y sin persona (no se reserva: la ficha ofrece llamar).
+  const sinNadie = ok.length ? null : [{ id: "", cents: 0 }];
   const L: ServicioPub[] = I.rows.map((s) => {
     // S-1 · En lo del catálogo, una persona con su precio en $0 no lo hace: sin precio no se reserva (la misma regla que el servicio).
     const rows = H.rows.filter((h) => h.item === s.id).map((h) => ({ ...h, cents: cadaSilla(x.model) ? h.cents : null })), precio = (h: { cents: number }) => !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);
     // Sin nadie marcado: lo hace cualquiera que recibe citas, al precio del local.
     const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })).filter(precio) : ok.map((p) => ({ id: p.id, cents: s.cents }));
-    return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen };
+    return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen: sinNadie ? sinNadie.map((z) => ({ ...z, cents: s.cents })) : hacen };
   });
   return { secciones: S.rows, servicios: L.filter((s) => !s.extra && s.hacen.length), extras: L.filter((s) => s.extra) };
 }
 
 /* ¿Se puede pedir hora en línea? Módulo de citas encendido, sin pausa de To'Latino y, con Free, solicitudes del mes. */
-async function puede(c: Q, x: Ctx): Promise<CitasPublica["off"]> {
+async function puede(c: Q, x: Ctx): Promise<Exclude<CitasPublica["off"], "nadie">> {
   if (!x.mods.includes("citas")) return "apagado";
   if (x.off.citas || x.off.svc) return "pausa";
   if (x.plan === "pro") return null;
@@ -170,7 +173,9 @@ export async function citasPublica(negocio: string, userId: string | null, op: s
   const pool = db(), x = await contexto(pool, negocio, ["NEG-BELL"]); // el pool (sin transacción): se puede en paralelo
   if (!x || !(x.mods.includes("svc") || x.mods.includes("citas"))) return null;
   const G = await gente(pool, x);
-  const [{ secciones, servicios: S, extras }, off, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
+  const hay = await alguienRecibe(pool, negocio);
+  const [{ secciones, servicios: S, extras }, cerrado, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
+  const off: CitasPublica["off"] = cerrado ?? (hay ? null : "nadie");
   const ab = await pool.query<{ a: boolean }>(`select coalesce(abre <= now(), false) as a from plazo_negocio($1, now(), 1, null, null, true)`, [x.id]);
   if (!S.length) return null;
   const usados = new Set(S.flatMap((s) => s.hacen.map((h) => h.id)));
@@ -588,17 +593,25 @@ export type CitaVista = {
   est: EstadoEstimado | null; garantia: string | null;
   enPersona: import("./pago-local").EnPersona | null; // 22 dic (D5) · ya cerrada: lo que se le paga al negocio en persona y cómo dijo que le pagaron (null = no aplica)
   cant: import("./oficios-texto").CantMedida; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
-  pre: { num: string; lo: number; hi: number } | null; // 4e: el pre-estimado o presupuesto con que reservó
+  pre: { num: string; lo: number; hi: number; visita?: number } | null; // 4e: el pre-estimado o presupuesto con que reservó (visita · H-2: lo que cuesta la visita de ese presupuesto)
   cotizado: { lo: number; hi: number } | null; // 23 dic · lo que le cotizaron, con sus extras: es lo que se dice mientras el negocio no manda el estimado ni la cierra (una visita para verlo cuesta lo suyo)
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
   pro: ({ modo: string; precio: Bi; legal: boolean } & import("./total-escrito").VistaPro) | null; // Profesionales (4l): la consulta y el total por escrito
   salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | null; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean } | null;
 };
-const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; adds?: { cents: number }[] }) => {
-  if (!d.pre || seDescuenta(String(d.k))) return null;
+const cotizadoDe = (d: { pre?: { lo: number; hi: number; visita?: number } | null; k?: string; adds?: { cents: number }[] }) => {
+  if (!d.pre || d.pre.visita != null || seDescuenta(String(d.k))) return null; // H-2 · con un presupuesto de Hogar se reserva la visita: su precio es el de la visita
   const x = (d.adds ?? []).reduce((n, a) => n + (Number(a.cents) || 0), 0);
   return { lo: d.pre.lo + x, hi: d.pre.hi + x };
 };
+/* Lo elegido, para «Reservar otra vez» y «Cambiar». Viaja por posición: en Auto y Hogar, si el negocio cambió las opciones y en ese lugar hay otra (o ninguna), no se manda y la persona elige
+   de nuevo en la hoja del servicio (H-2, pieza 4). */
+async function eleccionVigente(det: Record<string, unknown>): Promise<string> {
+  const d = det as { sel?: Record<string, number>; svcId?: string; rubro?: string; opts?: { g: Bi; o: Bi }[] }, L = Object.entries(d.sel ?? {}), t = L.map(([g, k]) => `${g}-${k}`).join(",");
+  if (!L.length || !d.rubro || !/^\d{1,18}$/.test(String(d.svcId))) return t;
+  const G = (await db().query<{ o: OpcionPub[] | null }>(`select i.svc_opts as o from items i where i.id = $1::bigint and ${CONTROL_OK("i")}`, [d.svcId])).rows[0]?.o ?? [];
+  return L.length === G.length && L.every(([g, k], i) => { const x = G[Number(g)], y = d.opts?.[i]; return !!x && !!y && x.t.es === y.g.es && x.o[k]?.n.es === y.o.es; }) ? t : "";
+}
 export async function citaVista(userId: string, numero: string): Promise<CitaVista | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   const r = (await qAcceso<{
@@ -652,7 +665,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, desde: d.desde === true, precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 },
-    svcId: d.svcId ?? null, optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(","), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
+    svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
     ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,

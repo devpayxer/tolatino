@@ -10,7 +10,7 @@ import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { LugarCarro, claveLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
 import { subirFoto } from "@/lib/subir-foto";
-import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
+import { AvisoServicio, HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { pedirPreEstimado, zonaCarro } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -145,7 +145,9 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       </div>}
-      {P && (P.ask.seguro || P.preguntas.length > 0) && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
+      {/* H-2 · Hogar: el aviso del trabajo (Auto lo lleva dentro de sus preguntas). */}
+      {!auto && pide?.aviso && <AvisoServicio es={es} aviso={pide.aviso} />}
+      {P && (P.ask.seguro || P.preguntas.length > 0 || P.aviso) && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Sobre tu servicio", "About your service")}</div>
         <PreguntasServicio es={es} pide={P} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} />
       </div>}

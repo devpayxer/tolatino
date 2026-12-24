@@ -58,6 +58,16 @@ El negocio tiene sus horas para contestar **con el local abierto** (no cuenta de
 final.
 **¿Puedo cambiar o cancelar?** Desde Tu cita (ver `tu-cita.md`): gratis hasta las horas que diga el negocio.
 
+### Si no sale «Reservar»
+Si hoy nadie del equipo del negocio recibe citas, la página no abre un calendario sin horas: ofrece **Llamar**. En Doctores y Profesionales cuenta
+quien tiene licencia verificada, cuando el negocio tiene personas con ella.
+**Para el negocio:** el panel (Hoy y Servicios) lo dice y lleva a tu equipo para marcar quién recibe citas.
+
+### Los avisos y lo que se dice de un trabajo de Hogar
+Algunos trabajos de casa traen un aviso (por ejemplo, pisos o aislamiento en casas antiguas): sale al pedir la visita, el pre-estimado o los
+presupuestos. La ficha del servicio puede decir «Sobre este trabajo» (licencia, registro de contratista, permiso, gas, pesticidas). Habla del tipo
+de trabajo, **no** es una comprobación del negocio.
+
 ## English
 
 ### What it does
@@ -112,3 +122,12 @@ The business has its hours to reply **while it is open** (10 PM to 7 AM do not c
 **What does “From $80” mean?** That is the lowest price for the service. It shows that way in the summary and the total, and the business confirms the final
 price.
 **Can I change or cancel?** From Your appointment (see `tu-cita.md`): free up to the number of hours the business states.
+
+### When there is no "Book" button
+If nobody on the business team takes bookings today, the page does not open an empty calendar: it offers **Call**. For doctors and professionals,
+only people with a verified license count when the business has any. **For the business:** the panel (Today and Services) says so and links to your team.
+
+### Notices and what is said about a home job
+Some home jobs carry a notice (for example, old floors or insulation in older homes): it shows when you ask for a visit, a pre-estimate or quotes.
+The service page may say "About this job" (license, contractor registration, permit, gas, pesticides). It describes the kind of work; it is **not**
+a check of the business.

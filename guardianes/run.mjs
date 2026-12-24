@@ -3249,10 +3249,11 @@ const guardianes = {
     // C-2a (19 dic) · Las TRES puertas de la solicitud de Auto (pre-estimado, cotizar a hasta 3 y preguntar por una pieza), no alguna: cada una lee el
     // perfil del servidor, arma las respuestas con sus preguntas y copia placa y VIN solo si el perfil los pide. Toda llamada es de esa forma.
     { const n = (t) => sol.split(t).length - 1;
-      for (const [exacta, toda, que] of [["const A = await askServicio(f.negocio, s.id, c);", "askServicio(", "el perfil del servicio sale de la base"],
-        ["respuestasDe(f.resp, A?.preguntas ?? [])", "respuestasDe(", "las respuestas se arman con las preguntas que leyó el servidor"],
-        ["const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };", "pidePlacaVin(", "la placa y el VIN se copian solo si el perfil los pide"]])
-        if (n(exacta) !== 3 || n(toda) !== 3) falla(G, S, 0, `en las tres puertas de la solicitud de Auto ${que} (${n(exacta)} de 3; ${n(toda)} llamadas)`); }
+      for (const [exacta, toda, que, k] of [["const A = await askServicio(f.negocio, s.id, c);", "askServicio(", "el perfil del servicio sale de la base", 4], // 23 dic (H-2): y «hasta 3» de Hogar, la cuarta
+        ["respuestasDe(f.resp, A?.preguntas ?? [])", "respuestasDe(", "las respuestas se arman con las preguntas que leyó el servidor", 4],
+        ["const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };", "pidePlacaVin(", "la placa y el VIN se copian solo si el perfil los pide", 3]]) {
+        const em = toda === "respuestasDe(" ? n("respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)") : 0; // H-2 · la urgencia tiene su forma (solicitudHogarPorOficio)
+        if (n(exacta) !== k || n(toda) - em !== k || em > 1) falla(G, S, 0, `en las tres puertas de la solicitud de Auto${k > 3 ? " y en «hasta 3» de Hogar" : ""} ${que} (${n(exacta)} de ${k}; ${n(toda)} llamadas)`); } }
     if (!/veh: \{ id: veh\.id, t: veh\.t, size: veh\.size, mi: veh\.mileage \} \}/.test(v)) falla(G, V, 0, "la placa o el VIN van dentro de details: su sitio son las columnas que el borrado de cuenta anula");
     if (/\buser_vehicles\b/.test(cp)) falla(G, CP, 0, "el panel del negocio lee la placa y el VIN en vivo del vehículo del cliente (los ve aunque el servicio no los pida y sin plazo)");
     if (!/export const PV_DIAS = 30;/.test(cp) || !/case when not \$3::boolean and \$\{PV_VISIBLE\} then o\.customer_plate end as placa, case when not \$3::boolean and \$\{PV_VISIBLE\} then o\.customer_vin end as vin/.test(cp) || !/\[negocio, numero, soloLectura\(\)\]/.test(cp))
@@ -3432,7 +3433,7 @@ const guardianes = {
       if (RECORTA.test(mirar)) falla(G, f, 0, "recorta a $0 el total de un servicio: lo que las opciones dejan en $0 o menos se rechaza (totalSinRecorte, lib/total-servicio.ts)");
     }
     // Al guardar: la peor combinación (también al bajar el precio de uno que ya tiene opciones), y Auto y Hogar solo por su propio camino.
-    if (!/const mal = peorCombinacion\(v\.v\.a\.sz \?\? \[v\.v\.cents\], antes\?\.opts\);\s+if \(mal\) return no\(/.test(og)) falla(G, AO, 0, "oficioGuardar deja un servicio cuya peor combinación queda en $0 o menos");
+    if (!/const mal = peorCombinacion\(v\.v\.a\.sz \?\? \[v\.v\.cents\], opts\);\s+if \(mal\) return no\(/.test(og)) falla(G, AO, 0, "oficioGuardar deja un servicio cuya peor combinación queda en $0 o menos");
     if (!/const mal = peorCombinacion\(sillas\.length \? sillas : \[cents2\], opts\);\s+if \(mal\) return no\(/.test(sgG)) falla(G, AS, 0, "servicioGuardar deja un servicio cuya peor combinación queda en $0 o menos");
     if (!/if \(rubroDe\(cat\)\) return no\(/.test(sgG)) falla(G, AS, 0, "servicioGuardar escribe servicios de Auto u Hogar sin las reglas de su motor (oficioGuardar)");
     for (const [f, t] of [["noche-reservas", "case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as dep"], ["inscripciones", "case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat"]]) if (!sinComent(`apps/web/lib/${f}.ts`).includes(t)) falla(G, `apps/web/lib/${f}.ts`, 0, "un servicio «Gratis» retiene depósito");
@@ -3867,8 +3868,10 @@ const guardianes = {
     const ld = cuerpoFn(sol, "llamarDesde"), lq = cuerpoFn(sol, "paraLlamarDe"), lm = cuerpoFn(sol, "paraLlamarEm");
     if (!/b\.status = 'active' and t\.h24 and b\.subcategory_ids && \$4::text\[\] and b\.phone is not null/.test(ld) || !/and ST_DWithin\(p\.g, b\.geo_publico, coalesce\(b\.service_radius_mi, 20\) \* 1609\.344\)/.test(ld))
       falla(G, S, 0, "llamarDesde: solo negocios activos, con 24/7, que hacen ese trabajo, con teléfono y con el lugar dentro de su zona");
-    if (!/and not negocio_se_fue\(b\.id\) and not coalesce\(b\.temp_closed_until > now\(\), false\) and b\.closed_on is distinct from \(now\(\) at time zone ci\.timezone\)::date/.test(ld)) falla(G, S, 0, "llamarDesde: no sale quien dejó de dar servicio, el que el equipo cerró un tiempo ni el que cerró hoy");
-    if (!/select b\.id, b\.name as nombre, b\.logo_url as foto, b\.phone as telefono, round\(\(ST_Distance\(p\.g, b\.geo_publico\) \/ 1609\.344\)::numeric\)::int as millas\s+from p, businesses b/.test(ld)) falla(G, S, 0, "llamarDesde entrega solo id, nombre, foto, teléfono y millas enteras");
+    // H-2 · Quién atiende hoy se dice una vez (ATIENDE_HOY) y vale igual para «Llama directo» y para el despacho, en los dos rubros.
+    if (!/const SIN_CIERRE = "not negocio_se_fue\(b\.id\) and not coalesce\(b\.temp_closed_until > now\(\), false\)";/.test(sol) || !/const ATIENDE_HOY = `\$\{SIN_CIERRE\} and b\.closed_on is distinct from \(now\(\) at time zone ci\.timezone\)::date`;/.test(sol)
+        || (ld.match(/and \$\{ATIENDE_HOY\}/g) ?? []).length !== 1 || (ce.match(/and \$\{ATIENDE_HOY\}/g) ?? []).length !== 2) falla(G, S, 0, "llamarDesde y candEm: no sale quien dejó de dar servicio, el que el equipo cerró un tiempo ni el que cerró hoy");
+    if (!/select b\.id, b\.name as nombre, \$\{FOTO_NEG\} as foto, b\.phone as telefono, round\(\(ST_Distance\(p\.g, b\.geo_publico\) \/ 1609\.344\)::numeric\)::int as millas\s+from p, businesses b/.test(ld)) falla(G, S, 0, "llamarDesde entrega solo id, nombre, foto, teléfono y millas enteras");
     if (!lm || /avisar|request_targets|\binsert\b|\bupdate\b/i.test(ld + lm) || /avisar|\binsert\b|\bupdate\b/i.test(lq)) falla(G, S, 0, "«Llama directo» no le manda nada al negocio (ni solicitud ni aviso): llama la persona");
     if (!/where r\.user_id = \$1 and r\.number = \$2 and r\.mode = 'em' and r\.status = 'nobody'/.test(lq)) falla(G, S, 0, "paraLlamarDe: la lista de una urgencia es solo de la persona que la pidió, y cuando nadie aceptó");
     // (5) Los pasos de la cita según a dónde va.
@@ -4259,17 +4262,31 @@ const guardianes = {
     if (!/const abierta = await abiertaDe\(c, userId, "pz", s\.id, pieza, null\);/.test(sol)) falla(G, S, 0, "preguntar por una pieza: una abierta por servicio y por la misma pieza");
     if (!sol.includes('if ((await valor(pz ? "sol_pz" : "sol_pq_auto")) !== 1) return pz ? PZ_APAGADO : PQ_APAGADO;') || !sol.includes('if (await abiertaDe(c, userId, modo, s.origen, pz ? s.pieza ?? "" : null, s.id)) return YA_ABIERTA; const T = await valores("sol_pq_abiertas", "sol_pq_dia"), cuenta = await cuentaPq(c, userId); if (cuenta.abiertas >= T.sol_pq_abiertas) return (pz ? topePzAbiertas : topePqAbiertas)(T.sol_pq_abiertas); if (cuenta.hoy >= T.sol_pq_dia) return (pz ? topePzDia : topePqDia)(T.sol_pq_dia);'))
       falla(G, S, 0, "mandar otra vez una cotización o una pieza de Auto pasa por el interruptor, la abierta de lo mismo y los topes por persona, como pedir");
-    if (n('const n = Math.min(3, await valor("sol_pq_n"));') !== 2 || n("if (sel.length > n) return no(") !== 2 || !sol.includes('if (sel.length > 3) return no("Hasta 3 negocios.", "Up to 3 businesses.");'))
-      falla(G, S, 0, "a cuántos negocios va lo dice Configuración (sol_pq_n) y nunca son más de 3: en la cotización de Auto, en la pieza y en Hogar");
+    if (n('const n = Math.min(3, await valor("sol_pq_n"));') !== 2 || n("if (sel.length > n) return no(") !== 3 || !sol.includes('const n = Math.min(3, await valor("sol_hg_n"));'))
+      falla(G, S, 0, "a cuántos negocios va lo dice Configuración (sol_pq_n; en Hogar, sol_hg_n) y nunca son más de 3: en la cotización de Auto, en la pieza y en Hogar");
+    // 23 dic (H-2) · Hogar: el mismo trato, con sus números (sol_hg_*) y sus candados en orden: cada negocio, la persona y solo entonces lo demás.
+    const fn = (x) => { const i = sol.indexOf(`async function ${x}(`), j = sol.indexOf("async function ", i + 20); return i < 0 ? "" : sol.slice(i, j < 0 ? undefined : j); };
+    if (!/for \(const b of \[\.\.\.new Set\(negocios\)\]\.sort\(\)\) await c\.query\(`select pg_advisory_xact_lock\(hashtext\('sol:' \|\| \$1::text\)\)`, \[b\]\); await c\.query\(`select pg_advisory_xact_lock\(hashtext\('pq:'/.test(fn("candadosHogar"))) falla(G, S, 0, "candadosHogar: primero cada negocio (en orden) y después la persona");
+    if (!fn("topesHogar").includes('const T = await valores(SOL.hogar.abiertas, SOL.hogar.dia), cuenta = await cuentaPq(c, userId, "hogar"); if (cuenta.abiertas >= T.sol_hg_abiertas) return no(') || !/if \(cuenta\.hoy >= T\.sol_hg_dia\) return no\(/.test(fn("topesHogar"))) falla(G, S, 0, "topesHogar: las abiertas y las del día de la persona en Hogar salen de Configuración");
+    const orden = (t, L) => { let i = -1; return !!t && L.every((x) => { i = t.indexOf(x, i + 1); return i >= 0; }); };
+    if (!orden(fn("pedirPqHogar"), ["if ((await valor(SOL.hogar.on)) !== 1) return PQ_APAGADO_HOGAR;", "tx(async (c)", "await candadosHogar(c, userId, sel);", "const abierta = await abiertaHogar(c, userId, s.sub, s.id, null); if (abierta)", "const tope = await topesHogar(c, userId); if (tope) return tope;", "candHogar(c, userId, f.negocio, s.id)", "insert into service_requests"]))
+      falla(G, S, 0, "pedir a hasta 3 en Hogar: el interruptor y, dentro de la transacción, los candados, una abierta por tipo de trabajo, los topes de la persona y los candidatos de ese momento");
+    if (!orden(sol.slice(sol.indexOf("export async function pedirPre("), sol.indexOf("export async function vencerSolicitudes(")), ['=== "hogar") await candadosHogar(c, userId, [f.negocio]);', 'if (rubro === "hogar") { const t = await topesHogar(c, userId) ?? await recibeHogar(c, f.negocio, s.id); if (t) return t; }', "insert into service_requests"]))
+      falla(G, S, 0, "el pre-estimado de Hogar pasa por los candados, los topes de la persona y el tope del negocio antes de guardarse");
+    if (!orden(sol.slice(sol.indexOf("export async function solicitudCliente(")), ['if (h?.rubro === "hogar" && esModoHogar(h.mode)) await candadosHogar(c, userId, h.b);', "for update of r", "if (deHogar) {", "return PQ_APAGADO_HOGAR;", "return YA_ABIERTA;", "const t = await topesHogar(c, userId); if (t) return t; solo = await aptosHogar(c, s.id);", "[s.id, pqAuto || deHogar]"]))
+      falla(G, S, 0, "mandar otra vez en Hogar: los candados antes de bloquear la solicitud, el interruptor, una abierta de lo mismo, los topes y los negocios que hoy la pueden recibir; y cuenta en el día");
+    if (!sol.includes("r2.rubro = 'hogar' and r2.mode in ${SOL.hogar.modos}) < ${cfgSql(SOL.hogar.maxNeg)}")) falla(G, S, 0, "un negocio de Hogar que llegó a su tope del día (sol_hg_max_neg) no recibe más");
     // C-2b · El tope del día del negocio cuenta cotizaciones, piezas y traslados (MODOS_AUTO), y los topes por persona también.
     if (!sol.includes('and r.mode in ${MODOS_AUTO_SQL}) < ${cfgSql("sol_pq_max_neg")}')) falla(G, S, 0, "un negocio que llegó a su tope del día (sol_pq_max_neg, cotizaciones, piezas y traslados: MODOS_AUTO) no sale de candidato");
-    if (!sol.includes("from service_requests r where r.user_id = $1 and r.mode in ${MODOS_AUTO_SQL} and r.rubro = 'auto'")) falla(G, S, 0, "los topes por persona (abiertas y al día) cuentan cotizaciones, piezas y traslados (MODOS_AUTO)");
+    if (!sol.includes("from service_requests r where r.user_id = $1 and r.mode in ${SOL[rubro].modos} and r.rubro = $2") || !sol.includes('async function cuentaPq(c: Q, userId: string, rubro: RubroSol = "auto")') || !/ auto: \{ [^}]*modos: MODOS_AUTO_SQL,/.test(sinComent("apps/web/lib/solicitudes-comun.ts").replace(/\s+/g, " "))) falla(G, S, 0, "los topes por persona (abiertas y al día) cuentan cotizaciones, piezas y traslados (MODOS_AUTO)");
     if (!sinComent("apps/web/lib/solicitudes-comun.ts").includes(`export const MODOS_AUTO_SQL = "('pq', 'pz', 'tr')";`)) falla(G, "apps/web/lib/solicitudes-comun.ts", 0, "MODOS_AUTO_SQL es la lista de los modos de Auto: pq, pz y tr");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     const llave = (k) => [...todo.matchAll(new RegExp(`\\('${k}', (\\d+), (\\d+), (\\d+),`, "g"))].pop();
     const N3 = llave("sol_pq_n"); if (!N3 || N3[1] !== "1" || N3[2] !== "3") falla(G, MIG, 0, "sol_pq_n va de 1 a 3: la base no admite mandar a más de 3 negocios");
     for (const k of ["sol_pq_auto", "sol_pz"]) { const L = llave(k); if (!L || L[1] !== "0" || L[2] !== "1") falla(G, MIG, 0, `${k} es un interruptor (0 o 1)`); }
     for (const k of ["sol_pq_abiertas", "sol_pq_dia", "sol_pq_max_neg", "sol_pz_h", "sol_pz_vale_h"]) if (!llave(k)) falla(G, MIG, 0, `falta la llave de Configuración ${k}`);
+    const HN = llave("sol_hg_n"), HI = llave("sol_pq_hogar"); if (!HN || HN[1] !== "1" || HN[2] !== "3" || !HI || HI[1] !== "0" || HI[2] !== "1") falla(G, MIG, 0, "Hogar: sol_hg_n va de 1 a 3 y sol_pq_hogar es un interruptor (0 o 1)");
+    for (const k of ["sol_hg_abiertas", "sol_hg_dia", "sol_hg_max_neg"]) if (!llave(k)) falla(G, MIG, 0, `falta la llave de Configuración ${k}`);
     if (!/create unique index concurrently if not exists service_requests_clave_uidx on service_requests \(user_id, \(form->>'clave'\)\) where form \? 'clave';/.test(todo) || /drop index[^;]*service_requests_clave_uidx/.test(todo))
       falla(G, MIG, 0, "service_requests_clave_uidx: una sola solicitud por persona y clave (índice único)");
     if (!sol.includes('const claveRepetida = (e: unknown) => (e as { code?: string; constraint?: string })?.code === "23505" && (e as { constraint?: string }).constraint === "service_requests_clave_uidx";')
@@ -4286,14 +4303,24 @@ const guardianes = {
     const G = "llantaPorCantidad", OT = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts";
     const una = (t) => t.replace(/\s+/g, " ");
     const ot = una(sinComent(OT)), v = una(sinComent(V)), n = (t, x) => x.split(t).length - 1;
-    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3, pie2: 20000, cuarto: 20, salida: 60, hora: 10 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes, 20 000 pie², 20 cuartos, 60 salidas de aire, 10 horas"],
+    for (const [t, que] of [["export const TOPE_UNIDAD: Record<Unidad, number> = { goma: 6, sensor: 6, eje: 3, pie2: 20000, pie: 5000, cuarto: 20, cuadro: 200, yarda: 200, punto: 100, salida: 60, hora: 10 };", "los topes de la cantidad: 6 llantas, 6 sensores, 3 ejes, 20 000 pie², 5 000 pies lineales, 20 cuartos, 200 cuadros de techo, 200 yardas cúbicas, 100 puntos, 60 salidas de aire, 10 horas"],
       ["export const TOTAL_MAX = 2_000_000;", "ninguna reserva pasa de $20,000: es el tope del cierre de una cita (FINAL_MAX)"],
       ['export const minimoUnidad = (s: Pick<S, "k" | "a">): number => (unidadDe(s) === "hora" ? Math.max(1, Math.min(TOPE_UNIDAD.hora, Math.trunc(Number(s.a?.mh)) || 1)) : 1);', "por hora, el mínimo de horas del servicio; lo demás, 1"],
       ['export const cobroMinimo = (s: Pick<S, "k" | "a">): number => (porMedida(unidadDe(s)) ? Math.max(0, Math.trunc(Number(s.a?.min)) || 0) : 0);', "por medida, el cobro mínimo del servicio"],
       ['export const cuantasUnidades = (s: Pick<S, "k" | "a">, n: number | null | undefined): number | null => (n === undefined || (n === null && puedeNoSaber(unidadDe(s))) ? minimoUnidad(s) : n);', "sin cantidad, el mínimo; «no sé» solo por medida o por hora"],
-      ['return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s) && n <= (u ? TOPE_UNIDAD[u] : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, y 1 si el servicio no tiene unidad"],
+      ['return typeof n === "number" && Number.isInteger(n) && n >= minimoUnidad(s) && n <= (u ? TOPE_UNIDAD[u] : s.k === "area" ? 0 : 1);', "la cantidad vale solo si es un número entero dentro del tope de su unidad, 1 si el servicio no tiene unidad, y ninguna si es por medida y no dice una que exista"],
+      // 23 dic (Hogar H-2) · la unidad de «por medida» sale de la lista o no hay unidad: nunca pie² por defecto.
+      ['function medidaDe(u: unknown): Medida | null { return HOGAR.unidades.find((x) => x === u) ?? null; }', "una unidad que falta o no existe no es pie²: no hay unidad"],
+      ['if (s.k === "area") return medidaDe(s.a?.u);', "la unidad de «por medida» la dice el servicio"],
       ['return { n: u && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 1 && d.n <= TOPE_UNIDAD[u] ? d.n : 1, u };', "leer la cantidad de una cita: dentro de su tope, y 1 si falta o no vale"]])
       if (!ot.includes(t)) falla(G, OT, 0, que);
+    // 23 dic (Hogar H-2) · Una sola lista de unidades (lib/cobro/hogar.ts): la base admite las mismas, el servidor rechaza al guardar la que no está, y cada sugerido por medida dice la suya.
+    const HU = "apps/web/lib/cobro/hogar.ts", UN = [...(sinComent(HU).match(/unidades: \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((x) => x[1]);
+    const MIG = "packages/db/migrations/0750_unidades_de_hogar.sql", baseU = ["pie2", "cuarto", "salida", ...[...(una(readFileSync(MIG, "utf8")).match(/unnest\(array\[([^\]]*)\]\)/)?.[1] ?? "").matchAll(/'(\w+)'/g)].map((x) => x[1])];
+    if (UN.length < 7 || [...UN].sort().join() !== [...baseU].sort().join()) falla(G, HU, 0, `las unidades de «por medida» del código (${UN.join(", ")}) y las que admite la base (${baseU.join(", ")}) son las mismas: una nueva entra en las dos`);
+    if (!una(sinComent("apps/web/lib/oficios.ts")).includes("const u = HOGAR.unidades.find((x) => x === s.u); if (!u) return { ok: false,")) falla(G, "apps/web/lib/oficios.ts", 0, "limpiarOficio rechaza un servicio por medida sin una unidad de la lista: nunca la elige por su cuenta");
+    const CH = "packages/db/catalogo/hogar.json", sinU = JSON.parse(readFileSync(CH, "utf8")).subcategorias.flatMap((x) => (x.servicios ?? []).filter((t) => t.kind === "area" && !UN.includes(t.attrs?.u)).map((t) => `${x.id} ${t.key}`));
+    if (sinU.length) falla(G, CH, 0, `cada servicio sugerido por medida dice su unidad (attrs.u): ${sinU.slice(0, 3).join(" · ")}`);
     const i0 = v.indexOf("export function calcularVisita("), i1 = v.indexOf("if (!cantidadValida(s, n)) return null;", i0), i2 = v.indexOf("if (u === \"hora\") dur += n * 60 - (s.dur ?? 60); const base = Math.max(unit * n, cobroMinimo(s)), linea = porMedida(u) ? { n: 1, unit: base } : { n, unit }; if (al.reduce((t, x) => t + x.cents, base) > TOTAL_MAX) return null; const total = totalSinRecorte(base, al.map((x) => x.cents)); if (total === null) return null; return { cents: total, unit, n, u, nose, min: base > unit * n, linea, dur: Math.max(15, Math.min(600, dur)), ol, al };", i0);
     if (i0 < 0 || i1 < i0 || i2 < i1 || n("return { cents:", v.slice(i0, v.indexOf("return { cents: total,", i2) + 20)) !== 1)
       falla(G, V, 0, "calcularVisita valida la cantidad ADENTRO (si no vale, no calcula) y cobra (precio + opciones) × cantidad, nunca menos que el mínimo por medida, con los extras una sola vez y nunca más del tope; solo por hora la duración sigue a la cantidad");
@@ -4322,11 +4349,11 @@ const guardianes = {
       falla(G, V, 0, "la línea de la cita lleva la cantidad, el precio unitario y su total (unidad × cantidad)");
     // 23 dic (Hogar H-1a) · Por medida y por hora: con garantía, pre-estimado o presupuesto la cantidad no la pone la persona; la cita dice si no la supo o si se aplicó el mínimo; se
     // reserva solo lo que la pantalla enseñó, antes de retener la tarjeta; y sin medida no se llega a «Listo» sin un estimado contestado.
-    if (!v.includes("const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s) : s, qc, veh?.size ?? null);") || !v.includes("(ya && puedeNoSaber(unidadDe(s)) ? { ...q, n: null } : q);"))
+    if (!v.includes("const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s, q) : s, qc, veh?.size ?? null);") || !v.includes("(ya && puedeNoSaber(unidadDe(s)) ? { ...q, n: null } : q);"))
       falla(G, V, 0, "con garantía, pre-estimado o presupuesto, la medida o las horas no salen de la pantalla");
     if (!v.includes("...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}),")) falla(G, V, 0, "la cita guarda si la persona no supo la medida y si se aplicó el mínimo");
-    const iv = v.indexOf('const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null; if (visto ? visto.total !== monto || dep > visto.dep : puedeNoSaber(calc.u) && !warr) { await c.query("rollback"); return no(');
-    if (iv < 0 || iv > v.indexOf("pasarela.retener(")) falla(G, V, 0, "se reserva el total y el depósito que la pantalla enseñó: si no son los del servidor, no se reserva ni se retiene nada");
+    const iv = v.indexOf('const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null; if (visto ? visto.total !== monto || dep > visto.dep || (visto.u !== undefined && visto.u !== calc.u) : puedeNoSaber(calc.u) && !warr) { await c.query("rollback"); return no(');
+    if (iv < 0 || iv > v.indexOf("pasarela.retener(")) falla(G, V, 0, "se reserva el total, el depósito y la unidad que la pantalla enseñó: si no son los del servidor, no se reserva ni se retiene nada");
     const CF = "apps/web/lib/citas-flujo.ts";
     if (!una(sinComent(CF)).includes("if (paso === \"listo\") { if (![\"in\", \"work\"].includes(d)) return ya; if (sinMedida(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("))
       falla(G, CF, 0, "una cita reservada sin saber la medida no pasa a «Listo» sin un estimado contestado");
@@ -10713,7 +10740,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(aceptar-solo|reparto-comun|pedido-cancelar-comun|barrido-uno|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|plazo-negocio|citas-tope|tope-persona|cita-recibo|tarjeta-viva|retencion-legal|cobro\/[a-z]+)$/; // tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(recibe-citas|aceptar-solo|reparto-comun|pedido-cancelar-comun|barrido-uno|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|plazo-negocio|citas-tope|tope-persona|cita-recibo|tarjeta-viva|retencion-legal|cobro\/[a-z]+)$/; // tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -24396,8 +24423,10 @@ const guardianes = {
     // una pieza lo revisan dentro de su transacción; los candidatos de Hogar y de Auto dejan fuera al negocio en pausa; y las dos listas de candidatos
     // de Auto no ofrecen nada si el negocio de la ficha la tiene en pausa. (Antes bastaba con encontrar cada texto una vez.)
     { const SO = "apps/web/lib/solicitudes.ts", so = existsSync(SO) ? sinComent(SO) : "", n = (t) => so.split(t).length - 1;
-      for (const [t, k, que] of [["if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);", 3, "pedir (pre-estimado, cotización de Auto y pieza) revisa la pausa de «cot»"],
-        ["and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1", 2, "los candidatos (Hogar y Auto) dejan fuera al negocio con «cot» en pausa"],
+      for (const [t, k, que] of [["if (s.pausa) return no(PAUSA_COT.es, PAUSA_COT.en);", 4, "pedir (pre-estimado, «hasta 3» de Hogar y de Auto, y pieza) revisa la pausa de «cot»"],
+        ["and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1", 1, "los candidatos de Auto dejan fuera al negocio con «cot» en pausa"],
+        ["and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and solicitud_admitida(b.id, ${sub})", 1, "quien recibe en Hogar (RECIBE_HOGAR) no tiene «cot» en pausa"],
+        ["${RECIBE_HOGAR(", 3, "la lista, el pre-estimado y «Mandar otra vez» de Hogar pasan por RECIBE_HOGAR"],
         ["|| o.pausa || o.bstatus !== \"active\" ||", 2, "las listas de candidatos de Auto (cotizar y pieza) no ofrecen nada con «cot» en pausa"]])
         if (n(t) !== k) falla(G, SO, 0, `«cot» se apaga por ciudad pero no en todas las puertas: ${que} (${n(t)} de ${k})`); }
     const m = readFileSync(MIG, "utf8");
@@ -24419,7 +24448,7 @@ const guardianes = {
           svc: [R(LIB + "servicios.ts", /off\.svc/), R(LIB + "oficios.ts", /off\.svc/)],
           citas: [R(LIB + "citas.ts", /off\.citas/), R(LIB + "servicios.ts", /off\.citas/)],
           cot: [R(LIB + "solicitudes.ts", /coalesce\(b\.modules_off, '\{\}'::jsonb\) \? 'cot' as pausa/), R(LIB + "solicitudes.ts", /if \(s\.pausa\) return no\(PAUSA_COT\.es, PAUSA_COT\.en\)/),
-            R(LIB + "solicitudes.ts", /not \(coalesce\(b\.modules_off, '\{\}'::jsonb\) \? 'cot'\) and \(b\.id = \$1/), R(LIB + "solicitudes.ts", /id = any\(\$1::text\[\]\) and coalesce\(modules_off, '\{\}'::jsonb\) \? 'cot'/),
+            R(LIB + "solicitudes.ts", /not \(coalesce\(b\.modules_off, '\{\}'::jsonb\) \? 'cot'\) and \(b\.id = \$1/), R(LIB + "solicitudes.ts", /const RECIBE_HOGAR = [^;]*? \? 'cot'\) and solicitud_admitida/),
             R(LIB + "viajes.ts", /if \(s\.k === "cotiza" && x\.off\.cot\) \{ await c\.query\("rollback"\); return no\(PAUSA_COT/), R(LIB + "viajes.ts", /!\(s\.k === "cotiza" && x\.off\.cot\)/),
             R(LIB + "fiestas-reservas.ts", /if \(s\.k === "cotiza" && x\.off\.cot\) \{ await c\.query\("rollback"\); return no\(PAUSA_COT/), R(LIB + "fiestas-reservas.ts", /!\(s\.k === "cotiza" && x\.off\.cot\)/),
             R(LIB + "oficios-publico.ts", /cotOff: enPausa\(off, "cot"\)/), R(LIB + "trans-publico.ts", /cotOff: enPausa\(b\.off, "cot"\)/), R(LIB + "fiestas-publico.ts", /cotOff: enPausa\(b\.off, "cot"\)/),

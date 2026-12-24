@@ -422,9 +422,11 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
    revisan todas y solo entonces se escribe. Una línea repetida («5» y «05») o un monto que no es número: no se guarda nada. ── */
 export async function ajustarFinal(negocio: string, numero: string, actorId: string, finales: unknown, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero) || !finales || typeof finales !== "object" || Array.isArray(finales)) return no("Esa cita no existe.", "That booking does not exist.");
-  const F = Object.entries(finales as Record<string, unknown>), MAL = no("Revisa los montos.", "Check the amounts.");
-  if (!F.length || F.length > 200 || F.some(([k, v]) => !/^\d{1,18}$/.test(k) || typeof v !== "number" || !Number.isFinite(v) || v < 0)) return MAL;
-  const pide = new Map(F.map(([k, v]) => [String(BigInt(k)), Math.round(v as number)]));
+  const crudo = Object.entries(finales as Record<string, unknown>), MAL = no("Revisa los montos.", "Check the amounts.");
+  if (!crudo.length || crudo.length > 200 || crudo.some(([k, v]) => !/^\d{1,18}$/.test(k) || typeof v !== "number" || !Number.isFinite(v) || v < 0)) return MAL;
+  const F = crudo.map(([k, v]) => [k, v === null || v === "" ? NaN : Math.round(Number(v))] as const); // un monto vacío no es $0: se rechaza
+  if (F.some(([, v]) => !(v >= 0))) return no("Revisa los montos.", "Check the amounts.");
+  const pide = new Map(F.map(([k, v]) => [String(BigInt(k)), v]));
   if (pide.size !== F.length) return MAL;
   let aviso: { tpl: string; antes: number; total: number } | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {

@@ -33,7 +33,7 @@ export const SIN_CONTROL = {
   "onb/alta-auto.ts": [1, PANEL], "onb/alta-catalogo.ts": [4, PANEL], "panel-alcohol.ts": [1, PANEL], "panel.ts": [1, PANEL], "pedir.ts": [1, OP], "permisos-negocio.ts": [2, "el panel del dueño: justo lo suyo que no sale por su control, y qué sugeridos ya tiene"], "planes.ts": [3, `el plan que opcionesPlan acaba de validar, y dos ${OP}`],
   "platos-guardados.ts": [1, "qué tiene guardado la persona; si sale hoy lo dice EN_SU_PAGINA"], "recordatorios-veh.ts": [2, `el recordatorio ${OP}; abrir el servicio pasa por su ficha`], "rentas.ts": [2, `${PANEL}, y lo ya apartado`],
   "resenas.ts": [3, "nombres de lo que un cliente ya compró o recomendó"], "retail.ts": [2, PANEL], "salud-pro.ts": [3, PANEL], "servicios.ts": [2, PANEL],
-  "solicitudes.ts": [6, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
+  "solicitudes.ts": [5, `${OP}, y el nombre del servicio que candidatosPq acaba de validar`], "transporte.ts": [3, `salidas del chofer con asientos ya reservados y ${PANEL}`], "viajes.ts": [1, OP],
   "visible-publico.ts": [2, "SERVICIOS_CONTADOS: si el negocio tiene filas; las que cuenta pasan por SERVICIO_VIVO"], "visitas-inm.ts": [3, `los dos candados del artículo (S-40) y si está en pausa, ${OP}`], "vivienda-cola.ts": [2, EQUIPO],
 };
 /* Los textos entre comillas invertidas de un archivo, cada uno sin los de dentro (que salen aparte). */
@@ -217,7 +217,7 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
 const DE_LA_OP = [["noche-reservas.ts", 1, ["await servicio(c, negocio, String(o.det.item), o.id)", "await servicio(db(), negocio, String(o.det.item), o.id)"]],
   ["inscripciones.ts", 1, ["await servicio(c, negocio, String(o.det.item_id), o.id)", "await servicio(db(), negocio, String(o.det.item_id), o.id)"]],
   ["visitas-inm.ts", 3, ["await itemDe(c, x, String(o.det.item_id), o.id)", "await itemDe(db(), x, String(o.det.item_id), o.id)"]], ["transporte.ts", 1, []], ["viajes.ts", 0, ["await salidasDe(negocio, ymd, db(), o.id)"]]];
-const A_DOMICILIO = { "visitas.ts": 1, "solicitudes.ts": 4, "fiestas-reservas.ts": 1, "viajes.ts": 1 };
+const A_DOMICILIO = { "visitas.ts": 1, "solicitudes.ts": 5, "fiestas-reservas.ts": 1, "viajes.ts": 1 };
 /* Novedades: lo que es del dueño o de quien ya la vio (no enseña el artículo). Un trozo exacto de la consulta. */
 const NOV_SIN = {
   "traduccion.ts": ["from post_comments"], "hoy.ts": ["where p.business_id = $1 and p.status = 'live'"],
