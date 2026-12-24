@@ -28181,7 +28181,9 @@ const guardianes = {
     const G = "buscarCumpleLaSugerencia", P = "apps/web/app/(app)/buscar/page.tsx", A = "apps/web/app/api/buscar/route.ts";
     for (const f of [P, A]) if (!existsSync(f)) return falla(G, f, 0, "falta (la sugerencia o la página de resultados)");
     const a = sinComent(A);
-    if (!/negocios\(E, \{[^}]*vivo: true \}\)/.test(a) || !/platos\(E, \{[^}]*vivo: true[^}]*\}\)/.test(a)) falla(G, A, 0, "la sugerencia cuenta con la última palabra como inicio (vivo: true en negocios y platos)");
+    // 24 dic · En CADA consulta: desde H-2 la sugerencia pregunta dos veces por negocios y una sin «vivo» se tapaba con la otra.
+    const pide = (fn) => a.match(new RegExp(`\\b${fn}\\(E, \\{[^}]*\\}\\)`, "g")) ?? [];
+    if (["negocios", "platos"].some((fn) => !pide(fn).length || pide(fn).some((x) => !/\bvivo: true\b/.test(x)))) falla(G, A, 0, "la sugerencia cuenta con la última palabra como inicio (vivo: true en negocios y platos)");
     const p = sinComent(P);
     if (!/const buscarTodo = \(E: Entendido, vivo: boolean\) => Promise\.all\(\[/.test(p)) return falla(G, P, 0, "los resultados se buscan con una sola función buscarTodo(E, vivo) (exacta, completando la última palabra y con las faltas corregidas)");
     const cuerpo = p.slice(p.indexOf("const buscarTodo"), p.indexOf("]);", p.indexOf("const buscarTodo")));
