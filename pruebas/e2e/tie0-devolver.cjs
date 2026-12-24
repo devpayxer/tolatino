@@ -10,6 +10,8 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const db = cargar('apps/web/lib/db.ts').db(), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP');
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
+// devolverTx refresca su pantalla al terminar (revalidatePath): fuera de una petición de Next eso no existe; es lo único que se le quita.
+require(require.resolve('next/cache', { paths: [require('path').join(ENT.RAIZ, 'apps/web')] })).revalidatePath = () => {};
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d)}`); } };
 

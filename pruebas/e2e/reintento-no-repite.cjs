@@ -117,7 +117,7 @@ const persona = async (nom) => {
       fin.push(() => db.query(`update items set removed_at = now(), status = 'hidden' where id = $1::bigint`, [it]));
       const dir = (await q1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id::text`, [C.id])).id;
       const dia = (await q1(`select ((now() at time zone 'America/New_York')::date + 2)::text as d`)).d;
-      const pedir = (clave) => V.reservarViaje(C.id, VAN, { svc: it, day: dia, m: 720, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: C.pm, clave }, 'pruebas');
+      const pedir = (clave) => V.reservarViaje(C.id, VAN, { svc: it, day: dia, m: 720, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: C.pm, clave, visto: { total: 6000 } }, 'pruebas');
       const clave = id(), r = await Promise.all([pedir(clave), pedir(clave), pedir(clave)]);
       const o = (await db.query(`select o.id::text, o.status as st, p.status as pago, p.stripe_payment_intent as pi, (select s.status from sim_intents s where s.id = p.stripe_payment_intent) as sim
         from operations o left join payments p on p.operation_id = o.id where o.user_id = $1 and o.kind = 'trip'`, [C.id])).rows;

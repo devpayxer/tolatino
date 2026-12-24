@@ -2,7 +2,7 @@
 // y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/doc-no-llego.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'saludNoLlego', FA = 'apps/web/lib/salud-faltas.ts', CI = 'apps/web/lib/citas-salud.ts', PU = 'apps/web/lib/salud-publico.ts', ES = 'apps/web/app/(app)/cita/[num]/Estado.tsx', FL = 'apps/web/lib/citas-flujo.ts', M = 'packages/db/migrations/1080_doctores_no_llego.sql';
+const R = ENT.RAIZ, G = 'saludNoLlego', FA = 'apps/web/lib/salud-faltas.ts', CI = 'apps/web/lib/citas-salud.ts', PU = 'apps/web/lib/salud-publico.ts', ES = 'apps/web/app/(app)/cita/[num]/Estado.tsx', AC = 'apps/web/app/panel/acciones-citas.ts', FL = 'apps/web/lib/citas-flujo.ts', M = 'packages/db/migrations/1080_doctores_no_llego.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [FA, "and o.business_id = $2 and o.kind = 'appointment'", "and o.kind = 'appointment'", 'nunca en toda la app'],
