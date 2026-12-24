@@ -1084,3 +1084,18 @@ Dónde: /pedido/{número}/cancelar, teléfono, ES, llegando desde el pedido. Se 
 Dónde: pagar un pedido con una tarjeta nueva que se rechaza (0002). Se ve: sigue guardada y elegida para el siguiente intento. Código: `apps/web/app/(app)/pago/MetodoPago.tsx:155-156` la guarda antes de cobrar.
 
 **Comprobación:** Visto una vez. En parte según el otro modelo: solo queda predeterminada si es la primera, y se corrige cuando otra paga. Con el Stripe real quizá falle ya al guardar.
+
+## Cierre por categoría (24 dic)
+
+El detalle de cada categoría está en su informe. Aquí solo va si pasa su cierre y por qué. Los fallos de seguridad y de dinero que se pueda aprovechar van aparte.
+
+| Categoría | ¿Pasa? | Frena abrir | Se nota | Menor | Informe |
+|---|---|---|---|---|---|
+| Comida | No | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
+| Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
+| Autos | En revisión | AUT-1, 2, 3 y 43, hasta ahora | | | `revision-autos.md`, `claude/carril-transporte` |
+| Hogar | En revisión | | | | |
+
+**Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
+
+**Clases que salen de Belleza y alcanzan a otras categorías con citas:** BEL-1 (el recordatorio dice «mañana» para una cita de hoy), BEL-6 (cerrar un día no avisa a quien ya tiene cita), BEL-7 (el alta con la categoría apagada pierde sus servicios), y BEL-8, 9, 15, 17, 26 y 34.
