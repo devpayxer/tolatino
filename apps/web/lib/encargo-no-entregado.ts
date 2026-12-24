@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { EN_DUDA, quedaDe, type Duda } from "./cobro-queda";
 import { anotarDevolucionPago, cobrarOperacion, deberResto, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
-import { dicho, saldar } from "./devolucion-sola";
+import { dicho, dichoDeLaOperacion, saldar } from "./devolucion-sola";
 import { RESUELTA_SQL, yaLaResolvio, deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { db, tx } from "./db";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
@@ -283,17 +283,19 @@ async function avisarNormal(op: string, d: Queda, barrido = false): Promise<void
     `select o.user_id::text as uid, coalesce(o.stage, '') = 'on_the_way' as salio, o.business_id as biz, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}`, [op])).rows[0];
   if (!o) return;
-  const A = await import("./avisos"), l = NO_ENTREGA_L[o.m], mi = (t: string) => t.charAt(0).toLowerCase() + t.slice(1), tienda = o.kind === "hold", comida = o.kind === "order";
+  const A = await import("./avisos"), l = NO_ENTREGA_L[o.m], mi = (t: string) => t.charAt(0).toLowerCase() + t.slice(1), tienda = o.kind === "hold", comida = o.kind === "order", mercado = !tienda && !comida;
   const num = comida ? `#${o.num}` : o.num, llave = tienda || comida ? llaveSegun(op, o.kind) : llaveDeuda(op);
   const ref: [string, string] = [tienda ? "apartado" : "order", o.num];
   // Si el proceso murió y el barrido del dinero ya se lo dijo (lib/devolucion-sola.ts), aquí no se repite: solo se anota.
-  if ((await db().query(`select 1 from refund_dues where idem_key = $1 and told_at is not null`, [llave])).rowCount) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`dlv_no_entregado:${op}:${o.uid}`]);
+  const dichoYa = mercado ? await db().query(`select 1 from refund_dues where operation_id = $1::bigint and told_at is not null limit 1`, [op]) : await db().query(`select 1 from refund_dues where idem_key = $1 and told_at is not null`, [llave]);
+  if (dichoYa.rowCount) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`dlv_no_entregado:${op}:${o.uid}`]);
   else await A.avisar(o.uid, "dlv_no_entregado", { negocio: o.bname, num, motivo: { es: mi(l.es), en: mi(l.en) }, dinero: d.cliente },
     { href: tienda ? `/apartado/${o.num}` : comida ? `/pedido/${o.num}` : `/mercado/${o.num}`, ref, unaVez: `dlv_no_entregado:${op}`, ...(tienda && !o.sms ? { sinSms: true } : {}) }).catch(() => undefined);
   // repartidor2-9 · Si ya había salido, lo tiene en la mano: que lo devuelva al local.
   if (o.drv) await A.avisar(o.drv, o.salio ? "drv_devuelve" : "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
   if (barrido && !tienda && !comida && o.m === "enc_nadie") return; // el viaje se queda: no hay deuda
   if (barrido) await decirNegocio({ biz: o.biz, kind: o.kind, num: o.num }, llave, d.L); // al cerrarlo lo leyó en su pantalla; si el proceso murió, no
+  if (mercado) await dichoDeLaOperacion(op);
   await dicho(llave);
 }
 /* El barrido: si el proceso murió después de cerrar, el dinero y los avisos salen igual; y lo que la pasarela cobró después de cerrarlo vuelve. Lo retenido lo

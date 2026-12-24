@@ -29,6 +29,8 @@ export async function seDebe(c: Q, x: Deuda): Promise<void> {
 /* Para quien termina varias de una vez con un solo `update … returning o.id, o.number` (en un with llamado `v`): la deuda entra en la misma sentencia. $M = el motivo (jsonb). */
 export const SE_DEBE_SQL = (param: string) => `insert into refund_dues (operation_id, idem_key, reason, initiated_by) select v.id, 'sal-' || v.number, ${param}::jsonb, 'policy' from v on conflict (idem_key) do nothing`;
 /* Algo cambió en sus cobros (la pasarela contestó, o cobró mientras se cerraba): la deuda abierta se mira ya, sin esperar su turno. */
+/* Quien va a dar su aviso de una tanda larga: dos minutos más antes de que el barrido lo diga por él. false: ya se dijo. */
+export async function voyADecirlo(idem: string): Promise<boolean> { return !!(await db().query(`update refund_dues set created_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount; }
 export async function yaToca(c: Q, opId: string | null): Promise<void> { await c.query(`update refund_dues set next_at = now() where operation_id = $1::bigint and status = 'open' and next_at > now()`, [opId]); }
 /* La llave de una salida sin pérdida (rechazo, vencida, «otra hora» que no fue). */
 export const llaveSalida = (numero: string) => `sal-${numero}`;
@@ -42,19 +44,24 @@ const FILA = `select d.id::text, d.operation_id::text as op, d.idem_key as idem,
 type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
 /* Mercados suelta lo de más en la base antes que en la pasarela (failure_code «soltar»): mientras no conteste, sigue retenido (pudo haberse cobrado). */
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
-const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => (await qAcceso<Pago>({ sistema: "cobros" },
+/* Mercados (mcx-): un cobro que el equipo resolvió antes de abrirse la deuda (mercado › deberMercado) no vuelve; los demás, sí. */
+const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => {
+  const T = d.idem.startsWith("mcx-") ? await import("./salida-tienda") : null;
+  const equipo = T ? `p.status in ('captured', 'partially_refunded') and ${T.SUJETO_RESUELTO_SQL(T.SUJETOS_MERCADO, "(select x.created_at from refund_dues x where x.idem_key = $2)")}` : "false";
+  return (await qAcceso<Pago>({ sistema: "cobros" },
   `select p.id::text, p.kind, case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
           cobro_devuelto(p.id) as dev, cobro_en_duda(p.id) as duda,
           exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera,
-          coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int as fuera,
+          coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int + case when ${equipo} then p.amount_cents else 0 end as fuera,
           cobro_en_disputa(p.id) as disp,
           coalesce((select sum(x.amount_cents) from disputes x where x.payment_id = p.id and x.status in ('lost', 'accepted')), 0)::int as perd,
           m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok
-     from payments p
+     from payments p join operations o on o.id = p.operation_id
      left join lateral (select r.status as st, r.amount_cents as amt, r.status = 'done' or r.manual_at is not null or r.outside_at is not null as bien from refunds r
                          where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id)
                            and not (r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed' and r.manual_at is null and r.outside_at is null) order by r.id desc limit 1) m on true
     where p.operation_id = $1::bigint and (cardinality($3::text[]) = 0 or p.kind = any($3::text[])) order by p.id`, [d.op, d.idem, d.kinds])).rows;
+};
 
 const COBRADO = new Set(["captured", "partially_refunded"]);
 /* Cuánto falta por devolver de cada cobro. Lo que se queda el negocio sale del cobro más viejo (vienen en orden). */
@@ -143,6 +150,9 @@ export async function avisarSuDinero(idem: string, L: DevCancelar[]): Promise<bo
 /* Las dos partes ya saben qué pasó: el barrido no lo repite. */
 export async function dicho(idem: string): Promise<boolean> { return !!(await db().query(`update refund_dues set told_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount; }
 
+/* Lo mismo cuando quien avisa conoce la operación y no la llave con que se escribió. */
+export async function dichoDeLaOperacion(opId: string): Promise<boolean> { return !!(await db().query(`update refund_dues set told_at = now() where operation_id = $1::bigint and told_at is null`, [opId])).rowCount; }
+
 /* Las de un negocio frenado y las de quien ya no sigue: su aviso lo manda y lo repite su propio motor (barrerFrenados, barrerCierres), que sabe a quién y con qué palabras. Aquí solo se salda. */
 const DE_SU_MOTOR = /^(seg|cierre)-op-/; // la misma en la consulta de abajo
 /* Cada minuto (lib/barrido.ts): lo que falta por volver y lo que nadie llegó a decir. Dos minutos de espera: la petición que la abrió termina antes. */
@@ -157,7 +167,7 @@ export async function barrerDeudas(numero: string | null = null): Promise<void> 
 }
 /* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */
 async function decir(idem: string, L: DevCancelar[]): Promise<void> {
-  const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null`, [idem])).rows[0];
+  const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null and d.created_at < now() - interval '2 minutes'`, [idem])).rows[0]; // quien avisa pudo tomarla mientras tanto (voyADecirlo)
   if (!d) return;
   if (L.length) { // sin cobros no hay dinero del que hablar
     const R = refDe(d.kind, d.num), uno = await avisarSuDinero(idem, L);
