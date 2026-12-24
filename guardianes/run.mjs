@@ -123,7 +123,7 @@ function conVisibles(f) {
 const _sinComent = (f) => readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
 const sinComent = (f) => { if (SIN_CACHE) return _sinComent(f); let v = _SC.get(f); if (v === undefined) { v = _sinComent(f); _SC.set(f, v); } return v; };
 /* La última definición de una función de la base en las migraciones (una migración nueva puede reemplazarla). */
-const ultimaFn = (nombre) => { let b = ""; for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
+const UF = createRequire(import.meta.url)("../pruebas/lib/ultima-fn.cjs"), ultimaFn = (nombre) => UF.ultimaFn(nombre, readFileSync);
 /* Las filas del catálogo config_keys en todas las migraciones que lo amplían (0105 Comunidad, 0106 Eventos…). */
 const catalogoConfig = () => { const out = []; for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = readFileSync(`packages/db/migrations/${x}`, "utf8"); if (!/insert into config_keys/.test(t)) continue; for (const m of t.matchAll(/^\s*\('([a-z0-9_]+)', (-?\d+), (-?\d+), (-?\d+), '\{/gm)) out.push({ k: m[1], a: +m[2], b: +m[3], d: +m[4], f: `packages/db/migrations/${x}` }); } return out; };
 /* El cuerpo de un método de Java (desde su firma hasta la llave que lo cierra, contando llaves). */
@@ -7152,7 +7152,8 @@ const guardianes = {
       falla(G, M, 0, "soporte_tope_devolver: Transacciones › aprobar = sin tope del rol; Soporte › editar = soporte_devolver_max_cents; los demás 0");
     if (!/select role into rol from staff_members where user_id = new\.staff_id and status = 'active'/.test(antes) || !/tope := soporte_tope_devolver\(rol\)/.test(antes)) falla(G, M, 0, "el rol y su tope los lee la base al decidir (no los manda la app)");
     if (!/for update;\s*-- una decisión a la vez por caso/.test(antes) || !/if ya \+ new\.amount_cents > tope then raise exception 'devolucion_sobre_tope/.test(antes)) falla(G, M, 0, "el tope suma lo ya devuelto en el caso, con candado");
-    if (!/p\.operation_id <> c\.operation_id or p\.user_id <> c\.user_id/.test(antes)) falla(G, M, 0, "solo se devuelve el cobro de la operación de ese caso y de esa persona");
+    // 0819 · O, con boletos, el cobro repetido que quedó en otra orden de la MISMA persona para la MISMA fecha: esa es la única otra orden que vale, escrita entera.
+    if (!/or p\.user_id <> c\.user_id or \(p\.operation_id <> c\.operation_id and not exists \(\s*select 1 from operations a join operations b on b\.id = p\.operation_id\s+where a\.id = c\.operation_id and a\.kind = 'tickets' and b\.kind = 'tickets' and a\.user_id = b\.user_id and a\.details->>'event_date_id' = b\.details->>'event_date_id'\)\) then\s+raise exception 'devolucion_otro_cobro/.test(antes)) falla(G, M, 0, "solo se devuelve el cobro de la operación de ese caso y de esa persona");
     if (!/idem_key\s+text not null unique check \(idem_key ~ '\^tk-/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "support_refunds.idem_key único (tk-…)");
     const f = cuerpoFn(sinComent(E), "resolverYDevolver");
     // 9t2 · La fila (tope de la base) y la devolución pendiente con la misma llave y el monto de la fila, en la misma transacción; la pasarela después.

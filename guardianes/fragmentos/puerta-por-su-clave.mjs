@@ -4,12 +4,13 @@
 //   (2) la base guarda la clave la mande quien la mande: los dos triggers (sesión y aforo), y las correcciones buscan el contador por ella;
 //   (3) en la app, lo que se abre, se guarda o se filtra por puerta pasa por puertaClave (o puerta_clave en SQL): ninguna cuenta por el texto de la pantalla.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesPuertaPorSuClave.cjs. Lo que pasa de verdad: pruebas/e2e/evt-equipo-dinero.cjs (1).
+import { createRequire } from "node:module";
 const G = "puertaPorSuClave";
 export const NOMBRE = G;
 const C = "apps/web/lib/puerta-comun.ts", M = "packages/db/migrations/0817_puerta_una_sola_clave.sql";
 export function puertaPorSuClave({ existsSync, falla, sinComent, archivos, readFileSync }) {
   for (const f of [C, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la clave de las puertas");
-  const ultima = (n) => { const re = new RegExp(`create or replace function ${n}\\(`), f = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && re.test(readFileSync(x, "utf8"))).sort().at(-1) ?? M;
+  const ultima = (n) => { let f; try { f = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs").archivoUltimaFn(n); } catch { /* nadie la define */ } f ??= M;
     const q = readFileSync(f, "utf8").replace(/--[^\n]*/g, "").replace(/\s+/g, " "), i = q.indexOf(`create or replace function ${n}(`); return [f, i < 0 ? "" : q.slice(i, q.indexOf("$$;", i) < 0 ? undefined : q.indexOf("$$;", q.indexOf("$$", i) + 2))]; };
   // (1)
   const t = sinComent(C), P = [...t.matchAll(/\{ id: "([^"]+)", l: \{ es: "([^"]+)", en: "([^"]+)" \} \}/g)], [fk, k] = ultima("puerta_clave");
