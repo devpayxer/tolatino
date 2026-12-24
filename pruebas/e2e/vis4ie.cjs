@@ -158,6 +158,8 @@ async function inscFe(p, neg, svc, o = {}) {
   ok(R3.every((n) => st(n) === 'pending'), `3 visitas vivas a la misma propiedad (${R3.join(', ')})`);
   await yes.goto(`${B}/panel/${INM}/vendes/propiedades?det=inm:${P3}`); await yes.getByText('ESTADO · SE GUARDA AL TOCAR').first().waitFor();
   await clic(yes.getByText('Rentada', { exact: true }));
+  await yes.getByText(/¿Ya se rentó\?/).first().waitFor(); ok(R3.every((n) => st(n) === 'pending'), 'antes de marcarla rentada se avisa y se confirma: un toque solo no cancela nada');
+  await clic(yes.getByRole('button', { name: 'Sí, ya se rentó', exact: true }));
   ok(await espera(() => R3.every((n) => st(n) === 'cancelled:rentada')), 'se rentó → las 3 canceladas sin culpa (cancel_reason retirado · rentada)');
   ok(await espera(() => R3.every((n) => sql(`select count(*) from notifications where ref_id = '${n}' and tpl = 'vis_vendido'`) === '1')), 'y las 3 personas avisadas «Ya no está disponible»');
   await cli.goto(`${B}/vis/${R3[0]}`); await cli.getByText('Ya se rentó').first().waitFor(); await cli.screenshot({ path: OUT + 'v4ie-rentada-m.png', fullPage: true });
