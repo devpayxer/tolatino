@@ -77,6 +77,9 @@ export function vendesOficios(c: Ctx): Fila[] {
 const PLAN_FUERA = (E2: Ctx["E2"]) => E2("Un plan de cada semana, de cada dos semanas, de cada tres meses, por nevada o de varias veces por semana todavía no se ofrece en la app: no sale en tu página ni se contrata. Los clientes que ya lo tienen siguen igual.", "A weekly, biweekly, quarterly, per-snowfall or several-times-a-week plan is not offered in the app yet: it does not show on your page or get signed up. Customers who already have it keep it.");
 const hL = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
+/* 24 dic · Sin su punto en el mapa: qué pasa y dónde se pone. Auto, si va donde está el carro; Hogar, siempre (va a la casa del cliente). */
+const notaPunto = (c: Ctx, auto: boolean): Bloque => ({ type: "note", tone: "warn", icon: "pin", t: auto ? c.E2("Te falta tu punto en el mapa. Hasta que lo pongas, lo que haces donde está el carro no se reserva y tu página dice que todavía no atiendes a domicilio.", "Your point on the map is missing. Until you add it, what you do where the car is can’t be booked and your page says you don’t do home service yet.")
+  : c.E2("Te falta tu punto en el mapa. Con él sabemos quién está dentro de tu zona y te llegan las emergencias.", "Your point on the map is missing. We use it to know who is in your area and to send you emergencies."), ...(c.d.soloVer ? {} : { cta: c.E2("Dirección y mapa", "Address and map"), onCta: () => c.go("pag", "dir") }) });
 /* ── Servicios: la lista (asvBlocks) ── */
 export function oficiosBloques(c: Ctx): Sec {
   const { E2, es, ui } = c, X = O(c), ord = !!ui.ofOrd, vis = X.servicios.filter((s) => !s.oculto && s.adm == null && !c.d.sinPermiso.includes(s.id)), nMano = X.servicios.filter((s) => esMano(s.adm)).length, nA = X.servicios.filter((s) => s.adm != null).length - nMano;
@@ -86,6 +89,7 @@ export function oficiosBloques(c: Ctx): Sec {
   if (c.d.pausas.cot != null && ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"].includes(c.d.cat)) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Cotizaciones: tu página no recibe pedidos de precio nuevos (pre-estimado, presupuesto o precio por escrito); lo ya pedido sigue. Motivo: ${c.d.pausas.cot}`, `To’Latino paused your Quotes: your page takes no new price requests (pre-estimate, quote or written price); existing ones continue. Reason: ${c.d.pausas.cot}`) });
   if (nMano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(...enRevision(nMano)) });
   if (nA) out.push({ type: "note", tone: "danger", icon: "ban", t: nA === 1 ? E2("1 servicio lo ocultó To’Latino: no sale en tu página.", "1 service was hidden by To’Latino: it is not on your page.") : E2(`${nA} servicios los ocultó To’Latino: no salen en tu página.`, `${nA} services were hidden by To’Latino: they are not on your page.`) });
+  if (X.sinPunto && (X.rubro === "hogar" ? X.servicios.length > 0 : X.servicios.some((s) => s.a?.w === "dom"))) out.push(notaPunto(c, X.rubro === "auto"));
   const pc = X.servicios.length ? Math.round((vis.length / X.servicios.length) * 100) : 0;
   if (X.rubro === "auto") {
     const ps = vis.filter((s) => s.k !== "cotiza").map((s) => (s.k === "lav" && s.a.sz ? s.a.sz[0] : s.cents)).filter((p) => p > 0), dg = vis.find((s) => s.k === "diag"), nq = vis.filter((s) => s.k === "desde" || s.k === "cotiza").length;
@@ -263,6 +267,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
       out.push({ type: "chips", k: E2("EL CLIENTE", "THE CLIENT"), items: hay.map((k) => ({ l: WS[k], v: queda === k ? "selected" : "filter", onClick: () => setF({ w: k }) })) },
         ...(porQue ? [{ type: "note", tone: "info", icon: "info", t: porQue } as Bloque] : []),
         ...(seMueve ? [{ type: "note", tone: "warn", icon: "info", t: E2(`Hoy está guardado como «${WS[guardado as Donde]}». Al guardar queda «${WS[queda]}».`, `It is saved today as “${WS[guardado as Donde]}”. When you save it becomes “${WS[queda]}”.`) } as Bloque] : []),
+        ...(queda === "dom" && X.sinPunto ? [notaPunto(c, true)] : []),
         queda === "dom" ? (dejaSinCita ? { type: "note", tone: "warn", icon: "info", t: E2("Estaba en «Solo sin cita». Como vas donde está el carro, al guardar se reserva con Booking.", "It was set to “Walk-in only”. Since you go to the car, once saved it is booked with Booking.") } : null)
           : { type: "rows", items: [{ icon: "clock", t: E2("Solo sin cita", "Walk-in only"), s: d.walk ? E2("No sale el Booking: el cliente llega y espera turno.", "No Booking: the client comes in and waits.") : E2("Apagado: se reserva con Booking.", "Off: it is booked with Booking."), tgOn: d.walk, onTg: () => setF({ walk: !d.walk }) }] });
     }

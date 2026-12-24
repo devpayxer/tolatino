@@ -46,6 +46,8 @@ export type OficiosPublico = {
   secciones: { id: string; name: Bi }[]; servicios: OficioPub[]; pol: PolPub; topes: Topes; can: boolean; off: "pausa" | "tope" | "apagado" | null;
   /* 22 dic · Hay alguien del equipo que recibe visitas (la misma regla de la agenda: lib/recibe-citas.ts). Sin nadie no hay ni un día libre: la ficha no ofrece reservar, ofrece llamar. */
   atiende: boolean;
+  /* 24 dic · Auto: el negocio todavía no puso su punto en el mapa. Lo que se hace donde está el carro no se ofrece ni se reserva (lib/lugar-auto.ts zonaNegocio). */
+  sinPunto: boolean;
   /* 9n · Cotizaciones en pausa (modules_off.cot): sin «Pedir pre-estimado» ni «Pedir a hasta 3». */
   cotOff: boolean;
   /* C-2a · Los interruptores globales de Auto (sol_pq_auto: «Pedir a hasta 3»; sol_pz: «Preguntar por una pieza»): true = apagado, la ficha no ofrece la entrada. */
@@ -117,7 +119,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   return {
     rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" || s.k === "emer" ? { desp: despacha(s) } : {}) })),
     // IV (POR-6) · Sin cuenta de cobro activa no se retiene nada: el depósito puesto no viaja a la página (con dep 0, depositoDe da 0 en todas sus formas).
-    pol: P.rows[0] ? { ...P.rows[0], ...(await cuentaActiva(negocio) ? {} : { dep: depositoVisible(P.rows[0].dep, false), big: null, bigOver: null }) } : { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: await alguienRecibe(db(), negocio), cotOff: enPausa(off, "cot"), solOff: { pq: (await valor(SOL[rubro].on)) !== 1, pz: (await valor("sol_pz")) !== 1 },
+    pol: P.rows[0] ? { ...P.rows[0], ...(await cuentaActiva(negocio) ? {} : { dep: depositoVisible(P.rows[0].dep, false), big: null, bigOver: null }) } : { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: await alguienRecibe(db(), negocio), sinPunto: rubro === "auto" && !b.ubic, cotOff: enPausa(off, "cot"), solOff: { pq: (await valor(SOL[rubro].on)) !== 1, pz: (await valor("sol_pz")) !== 1 },
     tool: { ...(T.rows[0] ?? { rate: TARIFA_FABRICA, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
