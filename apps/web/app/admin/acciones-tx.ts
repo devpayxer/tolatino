@@ -2,6 +2,7 @@
 /* ADM-TX · Exportar lo filtrado a CSV. Permiso tx:exportar, acotado a las ciudades de quien exporta; queda en la auditoría. */
 import { auditar, staff } from "@/lib/admin";
 import { filasExportTx, leerFiltrosTx } from "@/lib/admin-tx";
+import { COBROS_TX as KINDS } from "@/lib/devolver-equipo";
 import { csv } from "@/lib/csv";
 import { devolverOperacion } from "@/lib/cobros";
 import { db, tx } from "@/lib/db";
@@ -44,7 +45,6 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null }>(
     `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
         and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
-  const KINDS: Record<string, string[]> = { order: ["full"], hold: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"] };
   if (!o) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
   // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: un pedido de su propia
   // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.

@@ -32,7 +32,8 @@ Audiencia: equipo. Tema: equipo._
 2. **A la persona:** elige una macro o escribe, y **Enviar** (le llega el aviso; el caso pasa a «Te respondieron»). **Nota interna:** para el
    equipo.
 3. **Resolver** con el mensaje para la persona; después ella dice si se resolvió (si dice que no en 7 días, vuelve a la cola).
-4. **Resolver y devolver:** el monto y el mensaje. Se devuelve a la tarjeta lo pagado por la operación del caso. Soporte devuelve hasta **$50
+4. **Resolver y devolver:** el monto y el mensaje. Se devuelve a la tarjeta lo pagado por la operación del caso; en una cita
+   cuenta todo lo cobrado en la app (depósito, visita, estimado y algo más), menos lo ya devuelto y lo que va en camino. Soporte devuelve hasta **$50
    por caso** (Configuración › Soporte, suma lo ya devuelto); más, **Pasar a Finanzas** o un Admin (hasta lo cobrado). La base revisa el tope
    de tu rol al decidir; tocar dos veces devuelve una sola vez. Un caso tuyo (o de una cuenta que To'Latino juntó con la tuya) no te lo devuelves:
    «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» (lo mismo en Transacciones ›
@@ -68,6 +69,7 @@ Audiencia: equipo. Tema: equipo._
 | «Soltar» un caso que no tienes tú | «Ese caso no lo tienes asignado tú.»: no cambia nada. |
 | **Tomar el siguiente caso** y los más urgentes son tuyos | Los salta y te da el siguiente que no es tuyo; si no hay otro, «No hay casos sin asignar.» |
 | Soporte devuelve más de su tope | «Tu rol devuelve hasta $50 por caso…»: no se llama a la pasarela. Pásalo a Finanzas o a un Admin. |
+| Una cita con varios cobros (depósito, estimado, algo más) | El monto se reparte entre ellos; el caso se cierra cuando salió la última parte. Si Stripe rechaza una, lo demás sale, el caso sigue abierto y te dice cuánto salió (y cuánto va en camino, si es el caso): actualiza y devuelve lo que falta. Al cerrar, la persona lee todo lo que volvió, también lo del primer intento. |
 | Se pide devolver más de lo cobrado | «Puedes devolver hasta $…»: no se mueve nada ni queda nada anotado. |
 | El monto con signo menos, cero, más de dos decimales o con letras («-5», «0», «5.001», «5 dólares») | «Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).»: no se mueve nada ni queda nada anotado. Lo mismo en Transacciones › Devolver, donde además el motivo es obligatorio (lo ve el cliente) y va hasta 300 letras: «Escribe el motivo.» o «El motivo va hasta 300 letras.». |
 | Resolver y devolver: Stripe no contesta | La devolución queda en camino y el caso sigue abierto. Cuando termina (sola, en unos minutos), el caso se cierra solo: la persona ve tu respuesta y «Te devolvimos», una vez. No la repitas. |
@@ -136,7 +138,8 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 2. **To the person:** pick a macro or write, and **Send** (they get the notice; the case moves to "They answered you"). **Internal note:** for the
    team.
 3. **Resolve** with the message for the person; afterwards they say whether it was solved (if they say no within 7 days, it goes back to the queue).
-4. **Resolve and refund:** the amount and the message. What was paid for the case's operation is refunded to the card. Support refunds up to **$50
+4. **Resolve and refund:** the amount and the message. What was paid for the case's operation is refunded to the card; for a booking
+   that means everything charged in the app (deposit, visit, estimate and extras), minus what was refunded and what is on its way. Support refunds up to **$50
    per case** (Configuration › Support, counting what was already refunded); more than that, **Escalate to Finance** or an Admin (up to what was
    charged). The database checks your role's cap when deciding; tapping twice refunds only once. You don't refund your own case (or one from an
    account To'Latino merged into yours): «That money goes to your account, or one merged with yours: another team member makes the refund.» (the same
@@ -173,6 +176,7 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 | «Release» a case that isn't assigned to you | «That case isn’t assigned to you.»: nothing changes. |
 | **Take the next case** and the most urgent ones are yours | It skips them and gives you the next one that isn't yours; if there's none, "No unassigned cases." |
 | Support refunds more than its cap | "Your role refunds up to $50 per case…": the payment gateway is not called. Pass it to Finance or an Admin. |
+| A booking with several charges (deposit, estimate, extras) | The amount is split among them; the case closes when the last part goes out. If Stripe refuses one, the rest goes out, the case stays open and it tells you how much did (and how much is on its way, if any): refresh and refund what is left. When it closes, the person reads everything that went back, including the first attempt. |
 | A refund larger than what was charged is requested | "You can refund up to $…": nothing moves and nothing is recorded. |
 | The amount has a minus sign, is zero, has more than two decimals or has letters («-5», «0», «5.001», «5 dollars») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing moves and nothing is recorded. The same in Transactions › Refund, where the reason is also required (the customer sees it) and goes up to 300 characters: «Write the reason.» or «The reason can be up to 300 characters.». |
 | Resolve and refund: Stripe does not answer | The refund stays on its way and the case stays open. When it finishes (by itself, in a few minutes), the case closes by itself: the person sees your reply and «We refunded you», once. Do not repeat it. |

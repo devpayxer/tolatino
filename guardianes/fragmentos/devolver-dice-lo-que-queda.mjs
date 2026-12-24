@@ -1,0 +1,53 @@
+// 24 dic (dinero: nace con su «al revés») · Guardián devolverDiceLoQueQueda: lo que Transacciones ofrece devolver es lo mismo que el servidor deja devolver. Afirma:
+//   (1) una sola cuenta de lo que queda por devolver de un cobro: QUEDA_COBRO (lib/devolver-equipo) es la de la base (0612 y 0617), la misma con que devolverOperacion y anotarDevolucionOperacion ponen el tope a una persona del equipo;
+//   (2) la pantalla la lee de porDevolverTx, con esa misma cuenta, los mismos cobros por tipo que devolverTx (COBROS_TX) y la misma pregunta por la disputa;
+//   (3) «Devolver» sale solo si queda algo y ninguna disputa lo frena, y el monto propuesto y el «Hasta» salen de ahí, nunca del depósito o del total de la operación;
+//   (5) Colas › Ayuda y Soporte devuelven de TODOS los cobros de una cita por anotarDevolucionOperacion, con la cuenta única en la ficha, y cada parte cierra su caso por su llave; la puerta toma los cobros por id antes de leer lo que queda;
+//   (4) todo tipo que la pantalla deja devolver tiene sus cobros en COBROS_TX.
+//   (6) tras una devolución rechazada, el intento siguiente manda a la pasarela otra llave (LLAVES_GASTADAS), siempre la misma para esa fila;
+//   (7) la hoja de Colas, con una parte ya hecha, propone el total del caso; y el mensaje de Soporte a la persona cuenta todo lo que volvió desde el anterior.
+// Al revés: pruebas/alreves/alreves9k.cjs. De punta a punta: pruebas/e2e/tx-devolver-queda.cjs.
+export const NOMBRE = "devolverDiceLoQueQueda";
+
+export function devolverDiceLoQueQueda({ existsSync, falla, sinComent }) {
+  const G = NOMBRE, W = "apps/web", C = `${W}/lib/cobros.ts`, L = `${W}/lib/admin-tx.ts`, TX = `${W}/app/admin/acciones-tx.ts`, UI = `${W}/app/admin/Transacciones.tsx`,
+    DE = `${W}/lib/devolver-equipo.ts`, AC = `${W}/lib/admin-colas.ts`, CO = `${W}/app/admin/acciones-colas.ts`, SE = `${W}/lib/soporte-equipo.ts`;
+  for (const f of [C, L, TX, UI, DE, AC, CO, SE]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «Devolver»");
+  const c = sinComent(C), l = sinComent(L), tx = sinComent(TX), ui = sinComent(UI), de = sinComent(DE), junto = (x) => x.replace(/\s+/g, " ").trim();
+  const fn = (t, n) => { const i = t.indexOf(`export async function ${n}(`); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
+  // (1)
+  const q = junto(/export const QUEDA_COBRO = `([^`]*)`;/.exec(de)?.[1] ?? "");
+  for (const n of ["devolverOperacion", "anotarDevolucionOperacion"]) if (!q || junto(/`select p\.id::text, ([\s\S]*?) as resto\b/.exec(fn(c, n))?.[1] ?? "").replace("case when $3::boolean then cobro_tope_equipo(p.id) else cobro_queda(p.id) end", "cobro_tope_equipo(p.id)") !== q) falla(G, DE, 0, `QUEDA_COBRO es la misma cuenta con que ${n} pone el tope`);
+  // (2)
+  const p = fn(l, "porDevolverTx");
+  if (!p.includes("coalesce(sum(${QUEDA_COBRO}), 0)::int as queda") || !/import \{ COBROS_TX, QUEDA_COBRO \} from "\.\/devolver-equipo";/.test(l)) falla(G, L, 0, "lo que enseña la pantalla sale de la cuenta única (QUEDA_COBRO)");
+  if (!p.includes("($2::jsonb -> o.kind) ? p.kind") || !p.includes("JSON.stringify(COBROS_TX)") || !/import \{ COBROS_TX as KINDS \} from "@\/lib\/devolver-equipo";/.test(tx) || /const KINDS\b/.test(tx) || !/devolverOperacion\(\{[^}]*kinds: KINDS\[o\.kind\]!/.test(tx)) falla(G, TX, 0, "la pantalla y la acción devuelven de los mismos cobros (COBROS_TX)");
+  if (!p.includes("exists (select 1 from payments p2 where p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena") || !/from payments p where p\.operation_id = \$1::bigint and cobro_en_disputa\(p\.id\)`/.test(tx)) falla(G, L, 0, "la disputa que frena es la misma en la pantalla y en la acción: de cualquiera de sus cobros");
+  if (!/dev: devs\.get\(x\.num\) \?\? null/.test(l)) falla(G, L, 0, "cada fila lleva lo que se puede devolver (dev)");
+  // (3)
+  const b = ui.split("\n").find((x) => x.includes("DEVUELVE.has(x.k) &&")) ?? "";
+  if (!/&& !!x\.dev && x\.dev\.queda > 0 && !x\.dev\.frena \? \[/.test(b)) falla(G, UI, 0, "«Devolver» sale si queda algo por devolver y ninguna disputa lo frena");
+  if (!/const resto = x\.dev!\.queda; setConf\(/.test(b) || !/ini: \(resto \/ 100\)\.toFixed\(2\)/.test(ui) || (ui.match(/\bconst resto = /g) ?? []).length !== 1 || !/sub: E2\(`\$\{hastaTx\(E2, x\.k, x\.dev!\)\} [^`]*`, `\$\{hastaTx\(E2, x\.k, x\.dev!\)\} /.test(ui) || !/`Hasta \$\{money\(d\.queda\)\}/.test(ui)) falla(G, UI, 0, "el monto propuesto y el «Hasta» son lo que queda según el servidor");
+  if ((ui.match(/\$\{dineroTx\(E2, x\)\}/g) ?? []).length !== 1 || !/yaTx\(x\.dev\) >= x\.dev\.cobrado \? "refunded" : yaTx\(x\.dev\) \? "partially_refunded" : "captured"/.test(ui) || !/const yaTx = \(d: DevTx\) => d\.devuelto - d\.camino;/.test(ui)) falla(G, UI, 0, "la fila dice lo cobrado, lo devuelto (sin lo que va en camino, que dice aparte) y lo que se puede devolver, contando todos los cobros");
+  // (4)
+  const tipos = [...(/const DEVUELVE = new Set\(\[([^\]]*)\]\)/.exec(ui)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((x) => x[1]), mapa = /export const COBROS_TX: Record<string, string\[\]> = \{([^}]*)\};/.exec(de)?.[1] ?? "";
+  const con = [...mapa.matchAll(/(\w+): \[/g)].map((x) => x[1]);
+  if (!tipos.length || tipos.slice().sort().join() !== con.slice().sort().join()) falla(G, DE, 0, "los tipos que la pantalla deja devolver (DEVUELVE) y los de COBROS_TX son los mismos");
+  // (5)
+  const kc = /appointment: \[([^\]]*)\]/.exec(de)?.[1]?.replace(/"/g, "'"), kq = /const DE_CITA = `from payments p where p\.operation_id = o\.id and p\.kind in \(([^)]*)\) /.exec(de)?.[1];
+  if (!kc || kc !== kq) falla(G, DE, 0, "DE_CITA suma los mismos cobros que COBROS_TX.appointment");
+  if (!sinComent(AC).includes("coalesce(case when o.kind = 'appointment' then ${QUEDA_CITA}") || !de.includes("export const QUEDA_CITA = `(select sum(${QUEDA_COBRO}) ${DE_CITA})`;")) falla(G, AC, 0, "la ficha de Colas suma lo que queda de todos los cobros de la cita");
+  if (!/libre = suma\(\(x\) => \(x\.disputa \? 0 : x\.queda\)\)/.test(sinComent(SE)) || !/queda: libre, disputa: hayDisputa && !libre/.test(sinComent(SE))) falla(G, SE, 0, "la ficha de Soporte suma lo que queda de los cobros que no están en disputa");
+  if (!/if \(q\.k === "appointment"\) \{[\s\S]{0,60}?const d = await cobros\.anotarDevolucionOperacion\(c, \{ opId: q\.op, centavos: cents, kinds: COBROS_TX\.appointment!/.test(sinComent(CO))) falla(G, CO, 0, "Colas devuelve de todos los cobros de la cita");
+  const se = sinComent(SE), ad = se.slice(se.indexOf("async function anotarDeCita("), se.indexOf("async function mandarDeCita("));
+  if (!/if \(op\?\.k === "appointment" && !previa\) return anotarDeCita\(/.test(se) || !/anotarDevolucionOperacion\(c, \{[^}]*kinds: COBROS_TX\.appointment![^}]*\}, async \(c2, x\) => \{\s*await c2\.query\(FILA, /.test(ad)) falla(G, SE, 0, "Soporte devuelve de todos los cobros de la cita, cada parte con su fila (el tope del rol, en la base)");
+  const an = fn(c, "anotarDevolucionOperacion"), toma = an.indexOf("await c.query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);");
+  if (toma < 0 || toma > an.indexOf("`select p.id::text")) falla(G, C, 0, "anotarDevolucionOperacion toma todos los cobros, por id, antes de leer lo que queda: dos a la vez esperan y no se bloquean entre sí");
+  // (6)
+  if (!c.includes("const LLAVES_GASTADAS = `(select coalesce(sum(x.key_n + 1), 0)::int from refunds x where x.payment_id = r.payment_id and x.id < r.id and x.status = 'failed' and split_part(x.idem_key, '~fallida-', 1) = left(r.idem_key, 180))`;") || !fn(c, "ejecutarDevolucionPago").includes("r.key_n + ${LLAVES_GASTADAS} as kn")) falla(G, C, 0, "tras un rechazo, la llave que va a la pasarela es otra (cuenta las que ya gastaron las fallidas de esa misma llave)");
+  // (7)
+  if (!sinComent(AC).includes("then ${YA_DEL_CASO} end as ya") || !/ini: \(totalCaso \/ 100\)\.toFixed\(2\)/.test(sinComent(`${W}/app/admin/Colas.tsx`)) || !/totalCaso = Math\.max\(salido, Math\.min\(h\.amount \?\? tope, tope\)\)/.test(sinComent(`${W}/app/admin/Colas.tsx`))) falla(G, AC, 0, "la hoja de Colas cuenta lo que ya salió por el caso: propone el total");
+  if (!/monto: money\(amt \+ sinDecir\)/.test(fn(se, "cerrarCasoDevuelto")) || !/r\.status = 'done'\s+and r\.done_at > coalesce\(\(select max\(m\.at\)[^`]*m\.sys_key = 'devuelto'\)/.test(fn(se, "cerrarCasoDevuelto"))) falla(G, SE, 0, "«Te devolvimos» cuenta todo lo que volvió desde el anterior");
+  if (!/if \(otras\.faltan\) \{[\s\S]*?return null;/.test(fn(se, "cerrarCasoDevuelto"))) falla(G, SE, 0, "el caso de Soporte se cierra con la última parte, no con la primera");
+  if (c.split("/^sop-q(\\d{1,18})(?:-p\\d{1,18})?$/").length !== 3 || c.split("/^tk-[0-9a-f-]{36}(?:-p\\d{1,18})?$/").length !== 3) falla(G, C, 0, "cada parte (…-p<cobro>) de Colas y de Soporte toca su caso al quedar hecha o fallar");
+}

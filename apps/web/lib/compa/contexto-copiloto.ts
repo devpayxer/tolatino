@@ -100,7 +100,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (pago) publico.push(`cobrado ${pago.cobrado} ya devuelto ${pago.ya_devuelto}`);
   const resumen = k.summary ? paraModelo(k.summary, 500) : null;
   if (resumen) delCaso.push(resumen);
-  const queda = k.pago ? k.pago.amount - k.pago.devuelto : 0;
+  const queda = k.pago && !k.pago.disputa ? k.pago.queda : 0;
   const puedeDevolver = k.puedeDevolver && !!pago && queda > 0;
   const dev = k.tope == null ? "hasta lo cobrado" : k.tope === 0 ? "no devuelve" : `hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya se devolvieron ${money(k.devueltoCaso)})` : ""}`;
   const macros = k.macros.filter((m) => m.on).sort((a, b) => Number(b.topic === k.tema) - Number(a.topic === k.tema)).slice(0, 12);

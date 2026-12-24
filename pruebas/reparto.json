@@ -508,7 +508,8 @@
    "qa4-gente",
    "retenido-se-conserva",
    "salir-sin-senal",
-   "titulo-en-ingles"
+   "titulo-en-ingles",
+   "tx-devolver-queda"
   ],
   [
    "c2a-pieza",
@@ -1334,6 +1335,7 @@
   "vivo-motores": 60,
   "vivo-regla": 60,
   "ya-es-hora": 60,
-  "zona-al-elegir": 60
+  "zona-al-elegir": 60,
+  "tx-devolver-queda": 90
  }
 }

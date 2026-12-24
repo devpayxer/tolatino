@@ -127,8 +127,13 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       [rf, NV, JSON.stringify({ es: `Devolución de boletos fallida ${TAG}`, en: `Failed ticket refund ${TAG}` })])).id;
     // 30 nov (cuarta revisión de Fable, I1/I2/M2) · Su disputa con el banco de ese cobro (Colas › Disputas), una renta suya con un daño en desacuerdo (Daños
     // de rentas; sin cobros: nada que liberar) y una revisión de la pasarela de su devolución («Elegir cuál vale» en las alertas del dinero).
+    // 24 dic (S-98) · La disputa, sobre OTRO cobro de la misma persona: con una abierta no se ofrece devolver, y el candado de «lo suyo» no se probaría.
+    const od = await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details, is_test)
+      values ($1, 'order', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 1200, 1200, '{}'::jsonb, true) returning id::text, number`, [String(900000000 + crypto.randomInt(0, 99999999)), NV, quien]);
+    const pd = (await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at)
+      values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 1200, 100, 'captured', now()) returning id::text`, [od.id, quien, NV, `pi_fake_eq9b_d_${RUN}_${od.number}`])).id;
     const dp = (await q1(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated)
-      values ($1, $2::bigint, $3::bigint, $4, 'hzl', 1200, 'general', 'needs_response', now() + interval '7 days', true) returning id::text`, [`dp_eq9b_${RUN}_${o.number}`, p, o.id, NV])).id;
+      values ($1, $2::bigint, $3::bigint, $4, 'hzl', 1200, 'general', 'needs_response', now() + interval '7 days', true) returning id::text`, [`dp_eq9b_${RUN}_${o.number}`, pd, od.id, NV])).id;
     const disp = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('disputa', 'dispute', $1, $2, 'hzl', 'alta') returning id::text`, [dp, NV])).id;
     const orx = await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details, is_test)
       values ($1, 'rental', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 1000, 1000, '{}'::jsonb, true) returning id::text, number`, [`T-${900000000 + crypto.randomInt(0, 99999999)}`, NV, quien]);

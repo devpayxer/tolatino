@@ -108,8 +108,8 @@ const casos = [
   // (2) Colas › Ayuda con monto: la llave vuelve a ser el toque; el caso suma lo tecleado; la pasarela antes de anotar.
   [D, CL, 'idem = `sop-q${id}`;', 'idem = `sop-${clave}`;'],
   [D, CL, "select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)", "select $2::int as amt from refunds where id = $1::bigint"],
-  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
-    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string | null; estado: \"pending\" | \"done\" | \"manual\" | null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
+  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
+    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
   // Soporte y la ayuda de la cita dan por fallida (o reabren) una devolución en camino.
   [D, SE, '    if (!d.enCamino) {\n', '    {\n'],
   [D, AY, '    if (!d.ok && d.enCamino) camino = true;\n    else if (!d.ok) rechazo = d.msg;\n', '    if (!d.ok) rechazo = d.msg;\n'],
@@ -129,7 +129,7 @@ const casos = [
   [C, CB, '    const caso = await cerrarDelCaso(c, { idem: u.idem, amt: u.amt }, !!alCerrar);\n', '    const caso = null as string | null;\n'],
   // (4) Soporte: la fila no se cierra con la devolución (o la cierra el que tocó), y un «no» no la deja fallida.
   [C, SE, "where idem_key = $1 and status = 'pending' returning id::text, case_id::text as caso", "where idem_key = $1 returning id::text, case_id::text as caso"],
-  [C, SE, '  const f = fila;\n', "  const f = fila;\n  await db().query(`update support_refunds set status = 'done' where id = $1::bigint`, [fila.id]);\n"],
+  [C, SE, '  const f = fila!;\n', "  const f = fila!;\n  await db().query(`update support_refunds set status = 'done' where id = $1::bigint`, [f.id]);\n"],
   [C, CB, "      await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem, STRIPE_NO.es]);\n", ''],
   // (5) Pausar pagos: Stripe antes de anotar; la marca se limpia aunque la decisión haya cambiado; nadie la vuelve a pedir.
   [I, AD, '  let hecho = false;\n', '  if (!(await pasarela.cuentaPagos(a.acct, !!pausar))) return { ok: false, mensaje: "Stripe no respondió." };\n  let hecho = false;\n'],

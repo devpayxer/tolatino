@@ -22,7 +22,7 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
   revisión a To'Latino»). Resuelve con un mensaje y, si hace falta, devuelve el depósito a la tarjeta (solo quien aprueba
   dinero en Transacciones).
 - **Transacciones › Citas** muestra cada cita con su servicio, total, depósito, estado del cobro, lo devuelto y la
-  comisión de To'Latino (8 % sobre el depósito).
+  comisión de To'Latino (8 % sobre lo cobrado en la app, sin el impuesto).
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -74,7 +74,7 @@ con la cita.
 - **To'Latino** reviews within 48 hours if the business did not reply in time or if the client disagrees («Ask To'Latino to review»). It resolves with
   a message and, if needed, refunds the deposit to the card (only whoever approves money in Transactions).
 - **Transactions › Appointments** shows each appointment with its service, total, deposit, charge status, what was refunded and To'Latino's commission (8 % on
-  the deposit).
+  what was charged in the app, before tax).
 
 ### What happens in each case
 | Case | What happens |
