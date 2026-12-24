@@ -34,6 +34,7 @@ import { cadenasDelCodigo, comoJson as cmsComoJson, comoJsonE2 as cmsComoJsonE2,
 // 9f-3 · Las definiciones de E2 de las pantallas: el guardián las revisa con el MISMO código que el codemod que las convierte.
 import { revisar as revisarE2, MODULO as E2_MODULO } from "../scripts/cms/e2-al-cms.mjs";
 import { contrasteLinea, GRIS_AA } from "../scripts/contraste-aa.mjs";
+import { casillasAbiertas } from "../scripts/ci/casillas.mjs";
 
 const solo = process.argv.includes("--solo") ? process.argv[process.argv.indexOf("--solo") + 1] : null;
 // 9f · Lo que el extractor saca del código (si el código no se deja leer, el guardián lo dice).
@@ -1323,7 +1324,7 @@ const guardianes = {
     const cb = existsSync("apps/web/lib/cobros.ts") ? sinComent("apps/web/lib/cobros.ts") : "";
     const exacta = /async function devolverMat[\s\S]{0,400}o\.amount - \(o\.refunded \?\? 0\)/.test(L.join("\n"))
       || (/= pierde \? null : await devolverAlCancelar\(o, \{ actorId: userId, motivo: "Cancelación antes de empezar", idem: `icx-\$\{numero\}`, por: "policy" \}\)/.test(sinComent(f))
-        && /const falta = o\.amount - \(o\.refunded \?\? 0\) - Math\.max\(0, Math\.round\(x\.seQueda \?\? 0\)\);/.test(cb));
+        && /const q = await txAcceso\(\{ sistema: "cobros" \}, \(c\) => quedaDe\(c, o\.pid!\)\), seQueda = Math\.max\(0, Math\.round\(x\.seQueda \?\? 0\)\);\s*const falta = \(q\.duda \? o\.amount - \(o\.refunded \?\? 0\) : q\.queda\) - seQueda;/.test(cb));
     if (!exacta) falla("matriculaInscripcion", f, 0, "la devolución de la matrícula tiene que ser exacta (todo lo cobrado menos lo ya devuelto)");
   },
   gruposSinSobreventa() {
@@ -10616,14 +10617,15 @@ const guardianes = {
     if (!existsSync(LC)) return falla(G, LC, 0, "falta la LAUNCH-CHECKLIST");
     const lineas = readFileSync(LC, "utf8").split("\n"), da = existsSync(DA) ? readFileSync(DA, "utf8") : "";
     const DEST = /^- \[ \] \*\*→ (?:9[b-v]|9dd(?:-(?:1[01]|\d))?|9w(?:-(?:1[0-2]|\d))?|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
-    const enLaunch = new Set();
+    const enLaunch = new Set(), abiertas = new Set(casillasAbiertas(lineas.join("\n")));
     let pend = 0;
     lineas.forEach((l, i) => {
       if (/^- \[ \]/.test(l)) {
         pend++;
         if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v, 9dd o 9dd-0…9dd-11, 9w o 9w-0…9w-12) o «- [ ] **→ Paquete N-M** · »");
         if (process.env.TOLATINO_FASE === "9") falla(G, LC, i + 1, "con TOLATINO_FASE=9 (apertura) no puede quedar ninguna línea pendiente en LAUNCH");
-      } else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
+      } else if (abiertas.has(i + 1)) falla(G, LC, i + 1, "casilla abierta en otra forma: cada pendiente es «- [ ] **→ 9x** · …» (y una mención va entre comillas invertidas)");
+      else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
       for (const m of l.matchAll(/→ después de abrir \((DA-\d{2})\)/g)) { enLaunch.add(m[1]); if (!/^- \[x\]/.test(l)) falla(G, LC, i + 1, `${m[1]}: lo que pasa a «después de abrir» se marca hecho ([x]) en LAUNCH`); }
     });
     for (const id of enLaunch) if (!new RegExp(`\\*\\*${id}\\*\\*`).test(da)) falla(G, DA, 0, `${id} está en LAUNCH como «después de abrir» y no en ${DA}`);
@@ -17346,7 +17348,7 @@ const guardianes = {
     const s = existsSync(S) ? readFileSync(S, "utf8") : "";
     // 26 nov · «Solo avanza» se mide contra lo último desplegado (last-deploy), no contra el HEAD: tras volver a clonar (o un clon inicial) el HEAD ya
     // puede ser la punta de la rama, y compararse con él aceptaría una historia reescrita (lo prueba pruebas/infra/sync.test.sh).
-    if (!/git merge-base --is-ancestor "\$DESPLEGADO" "\$REMOTE"/.test(s) || /--is-ancestor "\$LOCAL"/.test(s) || !/\nDESPLEGADO=\$\(desplegado_en "\$DIR"\)\n/.test(s)
+    if (!/\n    elif ! git merge-base --is-ancestor "\$DESPLEGADO" "\$REMOTE" 2>\/dev\/null; then RECHAZO="/.test(s) || /--is-ancestor "\$LOCAL"/.test(s) || !/\nDESPLEGADO=\$\(desplegado_en "\$DIR"\)\n/.test(s)
       || !/\ndesplegado_en\(\) \{\n[^}]*cat "\$STATE\/last-deploy-sha"[^}]*cat "\$STATE\/last-deploy"/.test(s))
       falla(G, S, 0, "el servidor no rechaza una rama que reescribe la historia (fast-forward contra lo último desplegado, last-deploy; no contra el HEAD, que tras volver a clonar ya es la punta)");
     if (!/git merge-base --is-ancestor "\$REMOTE" origin\/pruebas/.test(s)) falla(G, S, 0, "el servidor no comprueba que el commit pasó por pruebas");
@@ -17454,7 +17456,7 @@ const guardianes = {
       falla(G, S, 0, "/estado/ se escribe en cada vuelta y, si no se puede bajar la rama, lo dice (desde cuándo, cuántas vueltas y el motivo)");
     if (!/sed -E 's\/\(password\|PASSWORD\|secret\|SECRET\|token\|TOKEN\)=\[\^ \]\*\/\\1=\*\*\*\/g/.test(tap) || !/\n\s+tail -n 25 "\$LOG" \| tapar;/.test(pag) || !/\[ "\$TOLATINO_ENTORNO" = produccion \] && rm -f \/var\/www\/estado\/diag\.txt/.test(pag) || !/\n\s+if \[ "\$TOLATINO_ROL" != app \]; then\n[\s\S]*sobres-servidos\/estado/.test(pag))
       falla(G, S, 0, "escribir_estado hace lo de producción en cada vuelta: sin secretos (tapar), sin diag.txt en produccion y la copia para la base y la réplica");
-    if (!/\n\s+if ! ERR=\$\(git reset -q --hard "origin\/\$BR" 2>&1\); then\n(\s*#[^\n]*\n)*\s+if no_se_pudo_bajar "git reset --hard falló: \$ERR"; then reclonar \|\| true; fi; escribir_estado; exit 0\n/.test(crudo))
+    if (!/\n\s+if ! ERR=\$\(git reset -q --hard "\$REMOTE" 2>&1\); then\n(\s*#[^\n]*\n)*\s+if no_se_pudo_bajar "git reset --hard falló: \$ERR"; then reclonar \|\| true; fi; escribir_estado; exit 0\n/.test(crudo))
       falla(G, S, 0, "un reset --hard que falla cuenta como no poder bajar la rama (/estado/ lo dice y a las RECLONAR_TRAS se vuelve a clonar)");
     // (4) Volver a clonar.
     const rc = fn("reclonar"), br = fn("bajar_ramas");
@@ -25479,7 +25481,7 @@ const guardianes = {
     const cb = sinComent(CB);
     const an = cuerpoFn(cb, "anotarDevolucionPago"), ej = cuerpoFn(cb, "ejecutarDevolucionPago"), ce = cuerpoFn(cb, "cerrarDevolucionPago"), dp = cuerpoFn(cb, "devolverPago"), ba = cuerpoFn(cb, "barrerDevolucionesPago");
     if (!/insert into refunds \([^)]*\) values \([^)]*'pending'/.test(an) || /pasarela\./.test(an)) falla(G, CB, 0, "anotarDevolucionPago anota la devolución 'pending' (con su llave) y no llama a la pasarela");
-    if (an.indexOf("for update") < 0 || an.indexOf("from refunds where payment_id") < 0 || an.indexOf("for update") > an.indexOf("from refunds where payment_id")) falla(G, CB, 0, "anotarDevolucionPago bloquea el cobro y suma lo pendiente DESPUÉS, en otra consulta (la que espera el candado ve lo que la otra anotó)");
+    if (an.indexOf("for update`") < 0 || an.indexOf("await quedaDe(c, p0.id)") < 0 || an.indexOf("for update`") > an.indexOf("await quedaDe(c, p0.id)")) falla(G, CB, 0, "anotarDevolucionPago bloquea el cobro y suma lo pendiente DESPUÉS, en otra consulta (la que espera el candado ve lo que la otra anotó)");
     if (!/const a = await tx\(\(c\) => anotarDevolucionPago\(c, x, alGuardar\)\);[\s\S]*return ejecutarDevolucionPago\(a\.id(?:, \{ nadieMira: x\.nadieMira \})?\);/.test(dp) || /pasarela\./.test(dp)) falla(G, CB, 0, "devolverPago: primero la intención en la base (anotarDevolucionPago, en su transacción) y después la pasarela (ejecutarDevolucionPago)");
     const sr = /const SIN_RESPUESTA = new Set\(\[([^\]]*)\]\)/.exec(cb)?.[1] ?? "";
     if (!["red", "api_error", "error"].every((k) => sr.includes(`"${k}"`))) falla(G, CB, 0, "sin respuesta de Stripe (red, api_error, error) la devolución no es un «no»: sigue pendiente");
@@ -34620,7 +34622,7 @@ const guardianes = {
       || (dv.match(/devolverPago\(/g) ?? []).length !== 1 || /conservar|delCierre|-dd\b|keep_transfer/.test(dv) || !/split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[o\.pid, x\.idem\]\)/.test(dv))
       falla(G, C, 0, "devolverAlCancelar: UNA devolución por todo lo que falta, con su llave (también tras un recobro de Drive); lo que pasó se lee de esa llave");
     if (/cabeEstandarTrasDrive|\}-dd`|-dd['"]/.test(c)) falla(G, C, 0, "la devolución tras un recobro de Drive ya no se parte: ni «lo que cabe por la estándar» ni una segunda llave (-dd)");
-    if (!/const f = \(await db\(\)\.query<\{ st: string; amt: number; mano: boolean \}>\(\s*`select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = \$1::bigint and split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[pid, idem\]\)\)\.rows\[0\];\s+if \(!f\) return null;/.test(cuerpoFn(c, "devDeLaLlave")))
+    if (!/const f = \(await db\(\)\.query<\{ st: string; amt: number; mano: boolean \}>\(\s*`select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = \$1::bigint and split_part\(idem_key, '~fallida-', 1\) in \(\$2, \$2 \|\| '-p' \|\| payment_id\) order by id desc limit 1`, \[pid, idem\]\)\)\.rows\[0\];\s+if \(!f\) return null;/.test(cuerpoFn(c, "devDeLaLlave")))
       falla(G, C, 0, "devDeLaLlave: lo de una llave es su fila (la última de ese cobro con esa llave), sin sumar partes");
     // (C) La parte del negocio, en la línea de DoorDash y dicha.
     const cp = cuerpoFn(c, "cobrosPanel"), pc = sinComent(PC);
@@ -38569,7 +38571,7 @@ const guardianes = {
       function cargar(entorno, clave, A) {
         const q = async (sql, v) => { A.sql.push(String(sql)); return { rows: [], rowCount: 0 }; };
         const st = { ErrorStripe, stripe: async (...a) => { A.stripe.push(JSON.stringify(a)); throw new ErrorStripe("red", null); }, stripeArchivo: async (...a) => { A.stripe.push(JSON.stringify(a.map((x) => ({ ...x, cuerpo: null })))); throw new ErrorStripe("red", null); } };
-        const stubs = { "../db": { db: () => ({ query: q }), tx: async (fn) => fn({ query: q }) }, "../entorno": { ENTORNO: entorno }, "../llaves-proveedores": { llaveYa: () => (clave ? "sk_test_guardian" : null), llave: async () => (clave ? "sk_test_guardian" : null) },
+        const stubs = { "../db": { db: () => ({ query: q }), tx: async (fn) => fn({ query: q }) }, "../entorno": { ENTORNO: entorno }, "../encendido-pendiente": { metaSinCobro: () => false }, "../llaves-proveedores": { llaveYa: () => (clave ? "sk_test_guardian" : null), llave: async () => (clave ? "sk_test_guardian" : null) },
           "./stripe": st, "./intento-tarjeta": { ESPERA_BANCO: { es: "", en: "" }, empezarIntento: async (x, llave) => ({ ok: true, i: { id: null, idem: llave, meta: x.meta } }), cerrarIntento: async (_i, r) => r }, "../tiendas/revision": { pagoBloqueado: async () => null } };
         const mod = { exports: {} };
         delete process.env.TOLATINO_PAGOS_SIMULADOR;
@@ -38602,6 +38604,7 @@ const guardianes = {
         cuentaPanel: [false, (P, x) => P.cuentaPanel(x.acct)],
         disputaResponder: [false, (P, x) => P.disputaResponder(x.dp, { texto: "t", producto: "p", cliente: "c", fecha: "2026-12-09" })],
         disputaAceptar: [false, (P, x) => P.disputaAceptar(x.dp)],
+        disputaEstado: [false, (P, x) => P.disputaEstado(x.dp)],
         cuentaPagos: [false, (P, x) => P.cuentaPagos(x.acct, true)],
         cuentaLeer: [false, (P, x) => P.cuentaLeer(x.acct)],
         cuentaRepartidorLeer: [false, (P, x) => P.cuentaRepartidorLeer(x.acctDrv)],

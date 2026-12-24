@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { formaAbierta } from "./formas-lugar";
 import { herramientaNoche, programaSemana } from "./noche";
 import { SERVICIO_NOCHE, SERVICIO_VIVO } from "./visible-publico";
@@ -62,7 +63,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   // La noche especial sale solo con su evento en vivo (6b).
   // DI (0787) · Donde las mesas con depósito están cerradas, la que lo lleva no sale (la lista y la mesa sin depósito siguen).
   const conDep = !I.rows.some((s) => s.dep > 0 && (s.k === "mesa" || s.k === "vip")) || (await formaAbierta("mesa_deposito", negocio));
-  const servicios = I.rows.filter((s) => (conDep || !(s.dep > 0 && (s.k === "mesa" || s.k === "vip"))) && (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }))
+  const servicios = I.rows.filter((s) => (conDep || !(s.dep > 0 && (s.k === "mesa" || s.k === "vip"))) && (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }))
     // D6 · El depósito sale solo si el local puede cobrarlo (la misma regla que al reservar, noche-reservas › bookingNoche): si no, no se retiene nada y no se dice.
     .map((s) => (b.cobra && !s.gratis ? s : { ...s, dep: 0 }));
   const usados = new Set(servicios.map((x) => x.sec));

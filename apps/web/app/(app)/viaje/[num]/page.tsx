@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
+import { enLugar } from "@/lib/encendido-pendiente";
 import { viajeVista } from "@/lib/viajes";
 import { ViajeEstado } from "./ViajeEstado";
 import { llave } from "@/lib/llaves-proveedores";
@@ -20,6 +21,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!x) notFound();
   // La mudanza con su precio cerrado: la tarjeta para aceptarlo.
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
-  const pago = x.k === "cotiza" && x.precio?.st === "sent" && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
-  return <ViajeEstado bajo={sp?.bajo === "1"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaViaje(x)} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} />;
+  const pago = x.k === "cotiza" && x.precio?.st === "sent" && modo !== "apagado" && !enLugar("viajes") ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
+  return <ViajeEstado bajo={sp?.bajo === "1"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaViaje(x)} es={lang === "es"} />} x={x} es={lang === "es"} pago={pago} enLugar={enLugar("viajes")} />;
 }

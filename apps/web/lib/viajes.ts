@@ -4,6 +4,7 @@ import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
+import { sinCobro } from "./encendido-pendiente";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
@@ -87,7 +88,7 @@ export type BookingViaje = {
   aj: { bags: number; extra: number | null; nino: boolean }; enApp: boolean; booking: boolean; zone: number | null; dirs: { id: string; t: string; enZona: boolean; def: boolean }[];
 };
 export async function bookingViaje(negocio: string, svcId: string, userId: string | null): Promise<BookingViaje | null> {
-  const c = db(), x = await contexto(c, negocio, ["NEG-TRANS"]);
+  const c = db(), x = sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"]));
   if (!x) return null;
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
@@ -154,7 +155,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     await c.query(`select pg_advisory_xact_lock(hashtext('viaje-clave:' || $1 || ':' || $2))`, [userId, f.clave]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
-    const x = await contexto(c, negocio, ["NEG-TRANS"]), s = x ? await servicio(c, negocio, String(f.svc)) : null;
+    const x = sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"])), s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }

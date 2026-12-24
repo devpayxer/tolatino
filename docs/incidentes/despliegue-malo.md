@@ -14,6 +14,8 @@ _Manual interno de incidentes (9o; fase9-apertura.md §3.4). No es ayuda de El C
 - El reporte diario cuenta las vueltas atrás de ayer. Las apps de las tiendas no se pueden volver atrás: su lanzamiento por fases se pausa (9u).
 
 ## Qué hace Claude
+- Si `/estado/` dice «RECHAZADO … puerta de apertura», no es un despliegue malo: el commit tiene casillas abiertas en `docs/LAUNCH-CHECKLIST.md`. Se
+  cierran en un commit nuevo (fase9-apertura.md §3.2, «La puerta de apertura»; no hay excepción).
 - Ver el motivo en Sistema › Despliegues, reproducirlo en el sandbox, arreglarlo en un commit nuevo (nunca reescribir `produccion`) y pedir el OK otra vez.
 - Cerrar el incidente con lo que se hizo.
 

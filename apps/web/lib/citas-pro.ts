@@ -11,7 +11,7 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
 import { precioPro } from "./pro-comun";
 import { herramientaSP } from "./salud-pro";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 import { ES_UNA_SQL, GOV_APARTE_SQL, UNA_VEZ_SQL } from "./pro-camino";
@@ -24,8 +24,8 @@ type Bi = { es: string; en: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const SITUACION = ["primera", "caso", "carta", "fecha"] as const;
 export const MODOS = ["oficina", "video", "telefono"] as const;
-/* visto: lo que la persona tenía delante al enviar (honorario, gobierno y si era de una vez). */
-export type CitaProIn = { visto?: { fee: number; gov: number; gx?: boolean; una: boolean }; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
+/* visto: lo que la persona tenía delante al enviar (el precio, lo del gobierno y si era de una vez). */
+export type CitaProIn = { visto?: (Visto & { gov?: number; gx?: boolean; una?: boolean }) | null; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -59,9 +59,11 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const P = await prepararSP(c, negocio, f.svc, f.con, "NEG-PRO");
     if (!P || !P.cand.length) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
     const { x, s } = P;
-    // PR-2a D · El camino y lo del gobierno se leen aquí dentro. De una vez el precio es el acuerdo: si no es el que vio, no se reserva y se le enseña el nuevo. En los demás, igual con lo que vio (la app anterior no lo manda).
+    const subio = subioLoVisto(f.visto, { total: s.cents, pct: s.k === "pct" });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
+    // PR-2a D · El camino y lo del gobierno se leen aquí dentro. De una vez el precio es el acuerdo: si no es el que vio, no se reserva y se le enseña el nuevo. En los demás frena lo que subió (subioLoVisto) y un cambio en lo del gobierno (la app anterior no lo manda).
     const A = await attrs(negocio, String(f.svc), c), V = f.visto && typeof f.visto === "object" ? f.visto : null;
-    if (!A || (A.una ? !V || V.una !== true : V?.una === true) || (V && (Number(V.fee) !== s.cents || Number(V.gov) !== A.gov || (V.gx !== undefined && V.gx !== A.gx)))) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
+    if (!A || (A.una ? !V || V.una !== true || Number(V.total) !== s.cents : V?.una === true) || (V && ((V.gov !== undefined && Number(V.gov) !== A.gov) || (V.gx !== undefined && V.gx !== A.gx)))) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma consultas en línea por ahora: llama a la oficina.`, `${x.name} is not taking online consultations right now: call the office.`); }

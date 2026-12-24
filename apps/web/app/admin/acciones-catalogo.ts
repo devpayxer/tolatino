@@ -2,6 +2,7 @@
 /* Acciones del Catálogo (ADM-CAT). Permiso cat:editar; cada cambio queda en la auditoría con lo que afecta
    («afecta a N negocios»). Nada se borra: una subcategoría quitada, un sinónimo o un filtro apagado vuelven con un toque.
    Lo leen la página de categoría (al instante) y Buscar (en menos de un minuto: tiene 60 s de memoria). */
+import { pendientesDe } from "@/lib/encendido-pendiente";
 import { cambiarConfig } from "@/lib/config";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
@@ -522,6 +523,9 @@ export async function catExperiencia(cat: string, encender: boolean, motivo: str
       `select subcategory_id as sub from subcategory_profiles where subcategory_id = any($1::text[]) and family = any($2::text[]) order by subcategory_id for share`, [subs, fams])).rows.length : 0;
     if (encender && !fams.length) return E2("Para encenderla hace falta al menos una familia encendida.", "Turning it on needs at least one family that is on.");
     if (encender && !perfiles) return E2("Para encenderla hace falta al menos una subcategoría con su experiencia (perfil) que esté encendida.", "Turning it on needs at least one subcategory with its experience (profile) that is on.");
+    // S-82 · Con un motor que todavía no cierra su dinero con la función común, la categoría espera.
+    const faltan = encender ? pendientesDe(cat) : [];
+    if (faltan.length) return E2(`Todavía no se enciende: falta terminar el dinero de ${faltan.length} ${faltan.length === 1 ? "motor" : "motores"} (${faltan.map((x) => x.archivo).join(", ")}).`, `Not yet: the money of ${faltan.length} ${faltan.length === 1 ? "engine" : "engines"} is not finished (${faltan.map((x) => x.archivo).join(", ")}).`);
     const n = (await c.query<{ negocios: number; servicios: number }>(
       `select (select count(*)::int from businesses b where b.category_id = $1 and b.status = 'active') as negocios,
               (select count(distinct i.business_id)::int from items i join subcategories s on s.id = i.subcategory_id where s.category_id = $1 and i.removed_at is null) as servicios`, [cat])).rows[0]!;

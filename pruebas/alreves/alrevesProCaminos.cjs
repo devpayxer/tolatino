@@ -10,7 +10,7 @@ const casos = [
   [K, " and ck.catalog_on", "", 'and ck.catalog_on»'],
   ['apps/web/app/panel/Citas.tsx', 'if (p.una) {', 'if ((p as { camino?: string }).camino === "una_vez") {', 'el camino se pregunta con lib/pro-camino.ts'],
   [C, 'const A = await attrs(negocio, String(f.svc), c),', 'const A = A0,', 'se leen dentro de la transacción'],
-  [C, ' || Number(V.gov) !== A.gov', '', 'solo al precio que la persona vio'],
+  [C, ' && Number(V.gov) !== A.gov', '', 'solo al precio que la persona vio'],
   [C, 's.k === "walk" || A.una ?', 's.k === "walk" ?', 'guarda su precio completo'],
   [T, 'if (una && paso !== "hecha" && paso !== "sipaso") return ES_UNA;', '', 'los pasos del caso rechazan'],
   [T, 'if (esUna(o.det)) return ES_UNA;\n    // Contratado', '// Contratado', 'los pasos del caso rechazan'],

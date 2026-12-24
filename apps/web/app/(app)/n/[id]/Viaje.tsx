@@ -105,6 +105,7 @@ export function ViHoja({ v }: { v: Vi }) {
   const pago = s.permiso === "llama" ? E2("Se pide llamando: el negocio te dice cuándo puede.", "Request it by phone: the business tells you when it can.") : cot ? E2("Mandas fotos y te dan el precio cerrado. No se cobra nada hasta que lo aceptes.", "Send photos and get a fixed price. Nothing is charged until you accept it.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide tarjeta.", "It is free: nothing is charged and no card is needed.")
     : !tp.cobra ? E2("Le pagas directo al negocio: en la app no se cobra nada.", "You pay the business directly: nothing is charged in the app.")
+    : tp.enLugar ? E2("Al reservar no se cobra nada ni se pide tarjeta: pagas en el lugar.", "Nothing is charged when you book and no card is needed: you pay in person.")
     : E2("Se retiene en tu tarjeta al reservar y se cobra cuando confirman. Si no sale o no confirman, se libera completo.", "Held on your card when you book and charged once they confirm. If it does not run or they do not confirm, it is fully released.");
   const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";
   const go = () => { if (!enApp) return v.llamar(); v.router.push(`/n/${tp.negocio.id}/viaje?s=${s.id}`); };
@@ -152,7 +153,7 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
     ["dollar", E2("PRECIO", "PRICE"), E2("Cerrado antes de salir, con lo que dice «incluye»", "Fixed before leaving, with what “includes” lists")],
     ...lic.map((x): [string, string, string] => ["shield", E2("LICENCIA", "LICENSE"), x]),
     ...(tp.h?.bags && tp.servicios.some((x) => x.k === "asiento") ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
-    ["card", E2("PAGO", "PAYMENT"), !tp.cobra ? E2("Le pagas directo al negocio · en la app no se cobra nada", "You pay the business directly · nothing is charged in the app") : E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
+    ["card", E2("PAGO", "PAYMENT"), tp.enLugar ? E2("En el lugar · al reservar no se cobra nada", "In person · nothing is charged when you book") : !tp.cobra ? E2("Le pagas directo al negocio · en la app no se cobra nada", "You pay the business directly · nothing is charged in the app") : E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
   ];
   return (
     <div>

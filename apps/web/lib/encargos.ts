@@ -251,7 +251,7 @@ const NO_ES: No = no("Ese encargo no existe.", "That special order does not exis
 /* Lo cobrado de un encargo que todavía no vuelve (ni está en camino de volver). */
 async function porDevolver(c: Q, op: string): Promise<{ pid: string; falta: number } | undefined> {
   return (await c.query<{ pid: string; falta: number }>(
-    `select p.id::text as pid, (p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))::int as falta
+    `select p.id::text as pid, cobro_queda(p.id) as falta
        from payments p where p.operation_id = $1::bigint and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [op])).rows[0];
 }
 /* El cobro se toma antes que la operación, como todo lo que mueve dinero (cobros.ts): cancelar mientras se cobra espera su turno, no se bloquean entre sí. */
@@ -358,6 +358,7 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
        join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
+        and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done')
         and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
         and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
       order by o.updated_at, o.id limit 50`)).rows;

@@ -483,9 +483,9 @@ export async function faltoMayoreo(negocio: string, numero: string, lineaId: str
       const p = (await c.query<{ id: string; st: string }>(`select id::text, status as st from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [o.id])).rows[0];
       if (!p || p.st === "held") return { ok: false, msg: { es: "El cobro de la tarjeta sigue pendiente. Prueba de nuevo en un momento.", en: "The card charge is still pending. Try again in a moment." } };
       // Ya entregado y no llegó nada: vuelve todo lo que sigue cobrado, con el envío y los cargos (como el mercado cuando no se vendió nada).
-      if (todo) monto = (await c.query<{ n: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as n from payments p where p.id = $1::bigint`, [p.id])).rows[0]!.n;
+      if (todo) monto = (await c.query<{ n: number }>(`select cobro_queda(p.id) as n from payments p where p.id = $1::bigint`, [p.id])).rows[0]!.n;
       else {
-        const z = (await c.query<{ queda: number; aparte: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as queda, ${APARTE_SQL} as aparte from payments p where p.id = $1::bigint`, [p.id])).rows[0]!;
+        const z = (await c.query<{ queda: number; aparte: number }>(`select cobro_queda(p.id) as queda, ${APARTE_SQL} as aparte from payments p where p.id = $1::bigint`, [p.id])).rows[0]!;
         if (z.aparte !== aparte) return no(`A este pedido ya se le devolvieron ${usd(z.aparte)} aparte. Si fue por estas cajas, no las marques; si no, actualiza la pantalla y márcalas.`, `This order already got ${usd(z.aparte)} back separately. If it was for these cases, do not mark them; if not, refresh the screen and mark them.`);
         monto = Math.min(monto, z.queda);
       }
@@ -582,7 +582,7 @@ export async function vistaMayoreo(numero: string, quien: QuienVe): Promise<Mayo
     return { id: l.id, nombre: l.nombre, opciones: opcionesDeLinea(l.ops), nota: equipo ? null : l.nota, empaque: l.empaque, trae: l.trae, unidad: l.unidad, pedidas: l.pedida, propuestas: l.propuesta, faltaron: l.falta, cajas, unidades: cajas * l.trae, precio: l.unit, lista: l.lista, escalon: l.escalon, porUnidad: porUnidad(l.unit, l.trae), total, impuesto: impuestoSeguro(total, l.tax), tax: l.tax }; });
   const [P, C, E] = await Promise.all([
     qAcceso<{ st: string; monto: number; dev: number; pend: number; aparte: number; tarj: string | null }>(acc, `select p.status as st, p.amount_cents as monto, p.refunded_cents as dev, case when p.card_last4 is null then null else upper(p.card_brand) || ' ·· ' || p.card_last4 end as tarj,
-        coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as pend, ${APARTE_SQL} as aparte from payments p where p.operation_id = $1::bigint and p.kind = 'full' order by p.id desc limit 1`, [o.id]),
+        (cobro_devuelto(p.id) - p.refunded_cents)::int as pend, ${APARTE_SQL} as aparte from payments p where p.operation_id = $1::bigint and p.kind = 'full' order by p.id desc limit 1`, [o.id]),
     qAcceso<Partial<Comprador> & { ordenCompra: string | null }>(acc, `select nombre, giro, case when $4::boolean then telefono end as telefono, case when $3::boolean then calle end as calle, ciudad, estado, zip, orden_compra as "ordenCompra" from operation_comprador where operation_id = $1::bigint and not $2::boolean`,
       [o.id, equipo, "userId" in quien || o.status === "confirmed" || o.status === "done", o.veTel]) /* al mayorista: el teléfono, mientras toca (lib/lugar-pedido.ts); la calle, con el pedido aceptado y después (va en la factura) */,
     db().query<{ k: string; at: string; t: Bi }>(`select kind as k, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(note, '{"es":"","en":""}'::jsonb) as t from operation_events where operation_id = $1::bigint order by operation_events.id`, [o.id])]);

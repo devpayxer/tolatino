@@ -3,6 +3,7 @@ import { formaAbierta } from "./formas-lugar";
 import { db } from "./db";
 import { pasarela } from "./pagos/pasarela";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { diasOcupados } from "./fiestas";
@@ -58,7 +59,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
-    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: depositoVisible(dep, activa), zone: b.zone, cancel: b.cancel, tags,
+    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: enLugar("fiestas-reservas") ? 0 : depositoVisible(dep, activa), zone: b.zone, cancel: b.cancel, tags,
     sinLocal: b.casa, soloTienda, booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, cotOff: enPausa(b.off, "cot"), esp: tags.includes("esp") || (b.langs ?? []).includes("es"),
     fecha: fila ? { e: fila.e, day: fila.day, g: fila.g, w: fila.w } : null, sesion: !!userId,
   };

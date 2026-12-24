@@ -5,11 +5,12 @@ import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
+import { usd } from "./dinero-comun";
 import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, precioSinSeguro, esDesde, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
 import { edadMinima } from "./catalogo-sub";
-import { precioCambio } from "./total-servicio";
+import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { mesLleno, topeSolicitudes } from "./citas-tope";
 import { citasSinTope } from "./plan";
@@ -96,7 +97,7 @@ export async function libresSalud(negocio: string, svc: string, con: string, ymd
   return H.length ? { libres } : null;
 }
 
-export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; mayor?: boolean; clave: string };
+export type CitaSaludIn = { vistoGratis?: boolean; visto?: Visto | null; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; mayor?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true; seguro?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true; seguro?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -157,6 +158,10 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // Lo que paga sin seguro (null = el consultorio no lo dijo). Nada se cobra en la app: con seguro, o sin precio dicho, el total queda en 0 y la pantalla enseña el texto.
     const sinSeg = sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
+    const visto = f.visto?.total ?? 0, subio = !acc && sinSeg === null && visto > 0
+      ? { es: `Algo cambió mientras reservabas: el consultorio ya no dice el precio (viste ${usd(visto)}). No se envió nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: the clinic no longer lists the price (you saw ${usd(visto)}). Nothing was sent. If you agree, send it again.` }
+      : subioLoVisto(f.visto, { total });
+    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
     // Con un seguro que revisar, la cita espera al consultorio aunque confirme solo: «confirmada» no se dice de algo que nadie miró.
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;

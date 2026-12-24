@@ -1,5 +1,6 @@
 import "server-only";
 import { contexto } from "./citas";
+import { sinCobro } from "./encendido-pendiente";
 import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
@@ -120,7 +121,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     if (o.past) { await c.query("rollback"); return no("La fecha de esta mudanza ya pasó. Pide otra con su fecha nueva.", "The date of this move already passed. Ask for another with its new date."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
-    const x = await contexto(c, o.biz, ["NEG-TRANS"]);
+    const x = sinCobro("viajes", await contexto(c, o.biz, ["NEG-TRANS"]));
     if (!x) { await c.query("rollback"); return { ok: false, msg: textoParte("negocio", "cliente") }; } // Decisión DE
     const perm = await permisoDe(c, o.id);
     if (perm !== "ok") { await c.query("rollback"); const s = sinPermiso(perm, x.name); return no(s.es, s.en); }

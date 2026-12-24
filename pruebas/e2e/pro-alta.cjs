@@ -84,10 +84,10 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, configurar, primero, B, ENT
     await d.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await d.goto(B + `/n/${N.id}/tramite?s=${T}`); await ve(d, 'They tell you how much before starting.'); ok(true, 'y en inglés');
 
     console.log('── 6 · Cambió mientras miraba');
-    malo(await pide(T, { fee: 30000, gov: 0, gx: false, una: false }), /El precio cambió/, 'vio que no llevaba: no'); malo(await pide(S, { fee: 15000, gov: 0, gx: true, una: false }), /El precio cambió/, 'vio que llevaba y ya no: no');
-    const v = { fee: 30000, gov: 0, gx: true, una: false }; bien(await accion(D, GOV, [N.id, String(T), 41000]), 'la oficina pone cuánto es'); malo(await pide(T, v), /El precio cambió/, 'ya tiene cantidad: se le enseña antes');
+    malo(await pide(T, { total: 30000, gov: 0, gx: false, una: false }), /El precio cambió/, 'vio que no llevaba: no'); malo(await pide(S, { total: 15000, gov: 0, gx: true, una: false }), /El precio cambió/, 'vio que llevaba y ya no: no');
+    const v = { total: 30000, gov: 0, gx: true, una: false }; bien(await accion(D, GOV, [N.id, String(T), 41000]), 'la oficina pone cuánto es'); malo(await pide(T, v), /El precio cambió/, 'ya tiene cantidad: se le enseña antes');
     await a.goto(B + `/n/${N.id}?tab=svc`); await ve(a, /\$710/); ok(await hay(a, /HONORARIO \$300 \+ GOBIERNO \$410/) >= 1, 'con la cantidad, la ficha dice el total'); bien(await accion(D, GOV, [N.id, String(T), 0]), 'y la quita');
-    bien(await pide(S, { fee: 15000, gov: 0, una: false }), 'la app anterior, que no manda si la lleva, sigue reservando');
+    bien(await pide(S, { total: 15000, gov: 0, una: false }), 'la app anterior, que no manda si la lleva, sigue reservando');
 
     console.log('── 7 · El total por escrito');
     const r = await pide(T, v); bien(r, 'reserva'); const n = r.numero; ok(op(n, `details->>'gx'`) === 'true', 'la cita guarda que la lleva');

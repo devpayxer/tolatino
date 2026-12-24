@@ -2543,3 +2543,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · H-3 · Quitar `con-seguro` y `con-licencia` de los negocios de ejemplo que no tienen nada que lo respalde (24 dic).
 - [ ] **→ 9b** · Tope del depósito · Falta enganchar 0835–0837 al aprobar un presupuesto (Auto) y cobrar el resto al terminar (24 dic).
 - [ ] **→ 9b** · Transacciones › Cancelar pedido con uno al por mayor: probado por el motor, falta su prueba en navegador (24 dic).
+- [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
+- [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
+- [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).

@@ -12,6 +12,7 @@ import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
+import { sinCobro } from "./encendido-pendiente";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
@@ -73,7 +74,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const kf = rubro === "fe" ? kindFeDe(x.tipo, x.ovFe) : null;
   // Quién recibe por la app (fase4-edu-ninos-deporte §6 #9 y #10): guardería y cuidado en casa, solo con su licencia vigente; niñera y nana, nunca. Se llama.
   const llama = kn === "ninera" || (!!kn && esCuidado(kn) && !x.licDhs);
-  return { ...x, cuenta: pasarela.cuentaUsable(x.cuenta), rubro, kn, llama, neutro: kn === "terapia" || kn === "familia" || rubro === "fe" || x.delicado, consejo: kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
+  return { ...sinCobro("inscripciones", { ...x, cuenta: pasarela.cuentaUsable(x.cuenta) }), rubro, kn, llama, neutro: kn === "terapia" || kn === "familia" || rubro === "fe" || x.delicado, consejo: kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
 }
 type Svc = { id: string; k: KindInsc; name: Bi; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; no: Bi[]; inc: Bi[]; foto: string | null; fe: string | null; dur: boolean };

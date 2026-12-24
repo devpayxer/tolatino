@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
 import { pasarela } from "./pagos/pasarela";
 import { viajesEnLinea } from "./viajes-gratis";
@@ -15,7 +16,7 @@ import { type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transp
 export type TransPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; ciudad: string };
   secciones: { id: string; name: Bi }[]; servicios: (SvcTrans & { permiso: PermisoViaje })[]; kind: KindTrans; h: Omit<HerrTrans, "salidas"> | null;
-  lic: { kind: string; titulo: Bi; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cobra: boolean; tope: boolean; cotOff: boolean;
+  lic: { kind: string; titulo: Bi; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cobra: boolean; tope: boolean; cotOff: boolean; enLugar: boolean;
   tags: string[]; zone: number | null; sinLocal: boolean; h24: boolean;
 };
 
@@ -66,7 +67,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows.map((s) => ({ ...s, ...(EN_LA_APP.includes(s.k) ? {} : { permiso: "llama" as const }), prox: prox[s.id] ?? null })), kind, h,
     lic: L.rows, licOk, licEnRevision: I.rows.some((s) => s.permiso === "review"),
-    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), cobra, tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
+    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), cobra, tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), enLugar: enLugar("viajes"), tags, zone: b.zone,
     sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24,
   };
 }

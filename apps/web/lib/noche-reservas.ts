@@ -9,6 +9,7 @@ import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { vigilarNoche } from "./noche-vigilar";
+import { sinCobro } from "./encendido-pendiente";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
@@ -75,7 +76,7 @@ async function contexto(c: Q, negocio: string): Promise<Ctx | null> {
             coalesce(s.reply_min, ${cfgSql("noche_responder_min")}) as reply, coalesce(s.hold_min, ${cfgSql("noche_mesa_guardada_min")}) as hold, s.list_cap as "listCap"
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join noche_settings s on s.business_id = b.id
       where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-NOCHE'`, [negocio])).rows[0] ?? null;
-  return x && { ...x, cuenta: pasarela.cuentaUsable(x.cuenta) }; // la misma «cuenta activa» que ve su página
+  return sinCobro("noche-reservas", x && { ...x, cuenta: pasarela.cuentaUsable(x.cuenta) }); // la misma «cuenta activa» que ve su página
 }
 const hm = (s: string) => { const [h, m] = s.split(":").map(Number) as [number, number]; return h * 60 + m; };
 export type NocheOpcion = { fecha: string; dow: number; abre: boolean; slots: number[]; cupo: number | null; cover: number; after: { min: number; cents: number } | null; llena: boolean; cierra: number | null };
@@ -678,8 +679,7 @@ async function depositoAlCerrar(o: Op): Promise<Bi> {
   if (!(o.dep > 0)) return { es: "", en: "" };
   const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; dev: number; codigo: string | null }>(
     `select p.status as st, p.amount_cents as cents, p.failure_code as codigo,
-            greatest(p.refunded_cents, (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'done'))
-              + (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'pending') as dev
+            cobro_devuelto(p.id) as dev
        from payments p where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id])).rows[0]);
   if (p?.st === "captured" || p?.st === "partially_refunded") {
     const queda = p.cents - p.dev;
@@ -894,8 +894,7 @@ async function avisarFinDuda(numero: string, fin: FinClaro) {
 }
 /* El depósito de la mesa ya aclarada, dicho a cada parte según el cobro: lo que queda de lo cobrado, lo que sigue retenido o que no se cobró. Al cliente que fue le va a su cuenta. */
 const depositoDe = (o: Op) => txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; queda: number; codigo: string | null }>(
-    `select p.status as st, p.failure_code as codigo, p.amount_cents - greatest(p.refunded_cents, (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'done'))
-              - (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'pending') as queda
+    `select p.status as st, p.failure_code as codigo, cobro_queda(p.id) as queda
        from payments p where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id])).rows[0]);
 async function dineroDuda(o: Op, fue: boolean): Promise<{ cliente: Bi; local: Bi }> {
   const p = await depositoDe(o);
