@@ -246,7 +246,7 @@ Solo lo ve el dueño; el servicio queda sin venta. En Auto no hay dónde poner e
 - **AUT-65 ·** La ayuda del alta dice «hasta 5 especialidades» y el tope es 3 (`docs/ayuda/panel-publica-tu-taller-de-auto.md:11`). En pantalla y código.
 - **AUT-66 ·** «Otro servicio» con el nombre de uno ya marcado crea dos iguales (`lib/onb/alta-auto.ts:49-53`; igual en `lib/onb/alta-catalogo.ts:202`). En pantalla y código.
 - **AUT-67 ·** Tras una cita a domicilio, el aviso dice «te entregó tu carro» (`lib/citas-flujo.ts:146`, `lib/estimados.ts:475`). En pantalla y código.
-- **AUT-68 ·** El cliente no recibe aviso cuando el negocio contesta su reseña; es algo que falta, en todas las categorías (`lib/resenas.ts:788-802`). En pantalla y código.
+- **AUT-68 ·** El cliente no recibe aviso cuando el negocio contesta su reseña; en todas las categorías (`lib/resenas.ts:788-802`). Repetido de COM-22, ya hecho en `claude/carril-arreglos` 5a11fb62b, sin integrar. En pantalla y código.
 - **AUT-69 ·** En el alta en inglés salen «23 ENE» y «EN TO'LATINO» (`app/(app)/publica/acciones.ts:152`, `:212`; `vista.ts:39`). En pantalla y código.
 - **AUT-70 ·** El dueño no recibe aviso cuando el equipo le verifica o le quita ASE, inspector o seguros. En pantalla (ASE) y código.
 
