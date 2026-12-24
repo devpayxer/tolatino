@@ -21,7 +21,8 @@ export const MOTIVO: Record<string, Bi> = {
   subscription_canceled: { es: "Dice que canceló", en: "Says they cancelled" },
   general: { es: "Otro motivo del banco", en: "Other bank reason" },
 };
-const ESTADO_STRIPE: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "lost", charge_refunded: "accepted" };
+/* 24 dic · warning_closed: el banco cerró la consulta sin contracargo, el dinero se queda como estaba (won); como «lost», lo que se debía devolver parecía ya devuelto por el banco. */
+const ESTADO_STRIPE: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "won", charge_refunded: "accepted" };
 
 async function abrirCaso(c: PoolClient, disputa: string, negocio: string | null, ciudad: string | null) {
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('disputa', 'dispute', $1, $2, $3, 'alta')
@@ -274,7 +275,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   const entrega = pdfTexto(`Delivery and timeline / Entrega y línea de tiempo · #${o.num}`, [...e.lineas, ...(e.envio ? ["", `Delivered to / Entregado en: ${e.envio}`] : [])]);
   // 9n · La foto de la entrega (L1690): la misma imagen privada que tomó el repartidor (sin metadatos), si todavía está en el almacén.
   const foto: Archivo[] = [];
-  const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
+  const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null and not retencion_viva(m.id)`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
   if (fm) { try { foto.push({ kind: "foto_entrega", cuerpo: await (await import("./medios")).leerObjeto(fm.url), nombre: `foto-entrega-${o.num}.jpg`, mime: "image/jpeg" }); } catch { /* sin almacén: va la constancia */ } }
   return [{ kind: "recibo", cuerpo: recibo, nombre: `recibo-${o.num}.pdf` }, { kind: "conversacion", cuerpo: conversacion, nombre: `conversacion-${o.num}.pdf` }, { kind: "entrega", cuerpo: entrega, nombre: `entrega-${o.num}.pdf` }, ...foto];
 }

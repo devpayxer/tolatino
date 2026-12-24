@@ -1,13 +1,15 @@
 import "server-only";
 import { cadaSilla } from "./modelo-precios";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { AVISOS, citaDelNegocio, ev, horaLibre, sigueLibre, vencerCitas, type Op } from "./citas-flujo";
-import { abrirPropuesta, aDom, cambiarPersona, cerrarDebidas, deberDevolucion, devolverTodo, LIMITE_SQL, llegadaPuede, LLEGUE_ANTES_MIN, llaveNegocio, negocioCancela, propuestaAbierta } from "./citas-salidas";
+import { abrirPropuesta, aDom, cambiarPersona, deberDevolucion, LIMITE_SQL, llegadaPuede, LLEGUE_ANTES_MIN, negocioCancela, propuestaAbierta } from "./citas-salidas";
 import { repararEstimados } from "./estimados";
 import { txAuditada, type AlGuardar } from "./db";
-import { contar, dineroAlCancelar, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
+import { contar, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
+import { dicho, dineroCliente, saldar } from "./devolucion-sola";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
 import { notaLinea } from "./nota-linea";
@@ -23,7 +25,7 @@ import { soloLectura } from "./vista-equipo";
      citas-flujo › citaCliente (aceptar / nogracias): al aceptar se vuelven a mirar la persona y la hora, y se mueve con moverHora. El plazo: citas-salidas › abrirPropuesta.
      A domicilio, también desde que termina la franja si nadie llegó (Seguridad · S-87); mientras tanto el cliente conserva su «No llegó».
    - retirarHora: el negocio la retira mientras el cliente no contesta; la cita sigue igual y la hora propuesta queda libre. Si el aviso de la propuesta ya le llegó, se le avisa.
-   - cancelarCitaNegocio: con motivo; vuelve todo lo pagado aunque sea tarde (devolverTodo), la hora queda libre, y la visita de un plan se repone. También con el
+   - cancelarCitaNegocio: con motivo; vuelve todo lo pagado aunque sea tarde (deberDevolucion), la hora queda libre, y la visita de un plan se repone. También con el
      negocio ya en camino o ya en la casa, mientras el cliente no aprobó nada (citas-salidas › negocioCancela): si no se da, el cliente no pierde nada.
    Cada una, dentro del candado del negocio y con la cita bloqueada; el dinero y los avisos, después. Guardián citaDelNegocioConfirmada. Prueba: pruebas/e2e/cita-negocio-salidas.cjs. */
 type Bi = { es: string; en: string };
@@ -100,6 +102,7 @@ export async function pasarCita(negocio: string, numero: string, miembro: string
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o) || o.mid === a) return YA;
+    const freno = await frenoPorReclamo(c, o.id, "pasar"); if (freno) return { ok: false, msg: freno }; // S-85
     if (await yaVarias(c, o.id, "reassigned")) return no(`Ya cambiaste ${VECES} veces a quien atiende esta cita. Llama al cliente o cancélala.`, `You already changed who takes this booking ${VECES} times. Call the client or cancel it.`);
     const q = await aQuien(c, o);
     if (q.no) return { ok: false, msg: q.no };
@@ -216,7 +219,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   const limpio = notaLinea(mot, 200);
   if (!limpio.ok) return limpio;
   await vencerCitas({ negocio, numero });
-  let cita = null as Op | null;
+  let cita = null as Op | null, deuda = null as string | null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResN> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
@@ -226,7 +229,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     if (conDinero(o) && pagar !== true) return SIN_COBROS;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
-    await deberDevolucion(c, { opId: o.id, razon: "negocio" }); // lo que se debe, en la misma transacción
+    deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId }); // lo que se debe, en la misma transacción
     // La visita de su plan se repone una semana después.
     if (typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
     await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
@@ -236,13 +239,13 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   });
   if (!r.ok) return r;
   // Lo que de verdad pasó con el dinero, en el aviso y en lo que ve el panel; nunca «te devolvimos» sin mirar.
-  const o = cita!, d = await devolverTodo(o, { actorId, motivo: "El negocio canceló la cita", idem: llaveNegocio(numero), por: "business" }), t = dineroAlCancelar(d);
-  await cerrarDebidas(o.id);
+  const o = cita!, D = await saldar(deuda!), t = dineroCliente(D);
   // Nada aprobado, nada que cobrar: si el estimado dejó algo retenido se suelta ya; si no, en el barrido (estimados › repararEstimados).
   if (o.detail === "in" || o.detail === "est") await repararEstimados(negocio).catch((e) => console.error(`[estimado] ${numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
-  await AVISOS.cliente(numero, "cita_biz_cx", { dinero: d.e === "nada" ? "" : { es: ` ${t.es}`, en: ` ${t.en}` } });
+  await AVISOS.cliente(numero, "cita_biz_cx", { dinero: D.length ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" });
+  await dicho(deuda!);
   if (o.mins_to > 0) await horaLibre(numero);
-  return { ok: true, devolucion: contar(sinDevoluciones(), d) };
+  return { ok: true, devolucion: D.reduce(contar, sinDevoluciones()) };
 }
 const APROBADA = no("El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", "The client already approved work on this visit: finish it or settle it with them in Help.");
 const SIN_COBROS = no("Esta cita tiene un depósito que hay que devolver. Pídele a quien tiene el permiso de Cobros que la cancele.", "This booking has a deposit to refund. Ask someone with the Payments permission to cancel it.");

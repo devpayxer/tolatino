@@ -1,4 +1,5 @@
 import "server-only";
+import { soloLectura } from "./vista-equipo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -17,6 +18,7 @@ import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { precioCambio } from "./total-servicio";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* La lista de la noche y la mesa / VIP (Fase 4 · 4nc · fase4-noche.md §3 y §4nc · neg-noche-flow.js).
    - Una lista o una mesa es una operación `night` (N-7101…). La noche es la fecha de la tarde en que abre (corte 6 AM).
@@ -171,6 +173,8 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
       if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
       fee = Math.min(await comision(c, "noche", dep), dep);
+      const tv = await tarjetaParaCobrar(userId, pm);
+      if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `noche-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
@@ -634,7 +638,8 @@ export async function nocheHoy(negocio: string): Promise<{ esperan: FilaNoche[];
   const C = (await db().query<{ d: string; item: string; n: number }>(
     `select night_date::text as d, details->>'item' as item, count(*)::int as n from operations where business_id = $1 and kind = 'night' and status = any($2::text[]) and night_date >= $3::date group by 1, 2`, [negocio, VIVAS, x.hoy])).rows;
   const vivas = (n: string, item: string) => C.find((z) => z.d === n && z.item === item)?.n ?? 0;
-  const F = R.map(({ item, tables, ...z }) => ({ ...z, cupo: z.k === "lista" ? null : Math.max(0, tables - vivas(z.night, item)) }));
+  // La nota de la persona es para el local: en la vista del equipo no sale (como en Pedidos).
+  const F = R.map(({ item, tables, ...z }) => ({ ...z, nota: soloLectura() ? null : z.nota, cupo: z.k === "lista" ? null : Math.max(0, tables - vivas(z.night, item)) }));
   return { esperan: F.filter((z) => z.st === "pending" || z.st === "change_proposed"), mesas: F.filter((z) => z.esHoy && z.k !== "lista" && (z.st === "confirmed" || z.st === "done")),
     lista: F.filter((z) => z.esHoy && z.k === "lista" && (z.st === "confirmed" || z.st === "done")), hoy: x.hoy, nowN: x.ahoraN };
 }

@@ -542,6 +542,9 @@ const FOTO = {
   ],
   "booking/StaffPicker.js": [
     ["background: p.image ? 'center/cover url(' + p.image + ')' :", "background: p.image ? 'center/cover ' + __ds_scope.__fondo(p.image, 66) :"],
+    // 24 dic · Sin foto, sus iniciales (los colores del círculo de la cuenta, SiteHeader › Avatar), no un cuadro vacío.
+    [": 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box'\n      }\n    }), ",
+      ": p.initials ? 'rgba(75,55,245,.12)' : 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box',\n        display: 'grid',\n        placeItems: 'center',\n        color: 'var(--tl-action)',\n        font: '800 18px ' + mono\n      }\n    }, p.image ? null : p.initials), "],
   ],
   "account/NeighborCard.js": [
     ["background: photo ? `url(${photo}) center/cover` :", "background: photo ? __ds_scope.__fondo(photo, 66) + ' center/cover' :"],
@@ -909,6 +912,13 @@ for (const src of archivos) {
       if (t.split(de).length - 1 !== 1) throw new Error(`parche AdminBar (9t6c, ${que}): el origen cambió, revisar`);
       t = t.replace(de, () => a);
     }
+  }
+
+  // AdminBar (ADM-9, 23 dic): el monto de ReasonConfirm admite otro teclado (`amount.im`): un monto con signo necesita el «-», que el decimal del iPhone no trae.
+  if (rel === "admin/AdminBar.js") {
+    const de = `    placeholder: amount.placeholder,\n    inputMode: "decimal",`;
+    if (t.split(de).length - 1 !== 1) throw new Error("parche AdminBar (ADM-9, teclado del monto): el origen cambió, revisar");
+    t = t.replace(de, () => `    placeholder: amount.placeholder,\n    inputMode: amount.im || "decimal",`);
   }
 
   // MenuItemRow «no disponible hoy» (17 nov, axe color-contrast): atenuaba TODA la fila con opacity .45 y el nombre, el precio y las etiquetas

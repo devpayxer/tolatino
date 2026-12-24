@@ -3,6 +3,9 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { iniciales } from "@/lib/iniciales";
+import { verAviso } from "@/lib/ver-aviso";
+import { conRed } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -125,7 +128,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const hayLibres = !!H?.grupos.some((g) => g.sl.some((x) => x.free));
   const onSlot = (t: string) => { const x = H?.grupos.flatMap((g) => g.sl).find((z) => z.l === t && z.free); if (x) { setH(x.m); setAsig(x.who ?? null); setError(null); } };
   const hacen = cp.gente.filter((p) => s.hacen.some((z) => z.id === p.id));
-  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const people = !silla && cp.pol.pick && hacen.length > 1 ? hacen.map((p) => { const nx = prox[p.id]; return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const asigN = con === "any" && asig ? cp.gente.find((p) => p.id === asig)?.corto ?? null : null;
   const stfN = !silla && con !== "any" ? cp.gente.find((p) => p.id === con)?.corto ?? null : null;
   const agenda = silla && quien ? E2(`Estas horas son de la agenda de ${quien.corto}. El local puede estar abierto y su ${w.silla.toLowerCase()} ocupada.`, `These times come from ${quien.corto}'s own schedule. The shop can be open while the ${w.silla.toLowerCase()} is busy.`)
@@ -211,7 +214,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await pedirCita(cp.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
+      svc: s.id, vistoGratis: esGratis(s), visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
@@ -265,7 +268,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{E2(`No quedan horas el ${diaLargo(cp.hoy, i, es)}`, `No times left on ${diaLargo(cp.hoy, i, es)}`)}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el ${diaS(cp.hoy, H.sig.i, es).toLowerCase()} · desde las ${horaL(H.sig.m)}`, `See ${diaS(cp.hoy, H.sig.i, es)} · from ${horaL(H.sig.m)}`)}</button>}
-          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await avisameHora(cp.negocio.id, con, i, !alerta); if (r.ok) { setAlerta(r.on); setError(null); } else if (r.msg) setError(es ? r.msg.es : r.msg.en); }} className="flex items-center gap-[9px] text-left">
+          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await conRed(() => avisameHora(cp.negocio.id, con, i, !alerta)); if (r.ok) { setAlerta(r.on); setError(null); } else if (r.msg) setError(es ? r.msg.es : r.msg.en); }} className="flex items-center gap-[9px] text-left">
             <Icon name="bell" size={15} color={alerta ? "var(--tl-action)" : "rgba(11,14,18,.6)"} />
             <span className={`text-[12.5px] font-semibold ${alerta ? "text-action" : "text-ink/75"}`}>{alerta ? E2("Te avisamos en Avisos si se libera una hora", "We will notify you in Alerts if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</span>
           </button>
@@ -367,7 +370,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
       <div className="mt-2.5 flex flex-col gap-2.5">{pol.map(([ic, l]) => <div key={ic} className="flex items-start gap-2.5"><span className="grid flex-none pt-px"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{l}</span></div>)}</div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
 
   return (
     <div className="min-h-[100dvh] bg-paper">
@@ -432,7 +435,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${dinero(dep)}${E2(". ", " deposit. ")}${auto ? E2("Se cobra al confirmar.", "Charged on confirmation.") : E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

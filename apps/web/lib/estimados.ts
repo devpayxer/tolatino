@@ -9,6 +9,7 @@ import { soloLectura } from "./vista-equipo";
 import { tarifaDe } from "./tarifa";
 import { seDescuenta } from "./oficios-texto";
 import { descuentoVisita } from "./cuenta-cita";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Estimado / precio completo línea por línea y «algo más» (Fase 4 · bloque 4d). Diseño: neg-auto-flow.js y
    neg-hogar-flow.js (citaVals › est, xtra, ready, done; totals). Plan: docs/diseno/plan/fase4-hogar-auto.md §3 y §4d.
@@ -26,6 +27,7 @@ const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false;
 const NUM = /^C-\d{1,10}$/;
 import { usd as money } from "./dinero-comun";
 import { aplicarRebaja, devolverRebaja } from "./ayuda-acuerdo";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { devolverSobra, PERDIDO } from "./deposito-sobra";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
@@ -166,6 +168,8 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   const t = await tarjetaDe(o.biz);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+  const tv = await tarjetaParaCobrar(o.uid, pm);
+  if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
   // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
   if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: o.uid });
   const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [o.uid, pm])).rows[0]?.v;
@@ -274,6 +278,7 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
     if (o.status !== "confirmed" || !["in", "est"].includes(o.detail ?? "")) return YA;
+    const freno = await frenoPorReclamo(c, o.id, "estimado"); if (freno) return { ok: false, msg: freno }; // S-85
     if (!conEstimado(o.det?.rubro, o.det?.k ?? o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
     if ((await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount) return no("Ya respondió el estimado: lo nuevo va como «Algo más».", "They already answered: anything new goes as “Something else”.");
     const prev = (await c.query<{ v: number }>(`update estimates set status = 'superseded' where operation_id = $1::bigint and status = 'sent' returning version as v`, [o.id])).rows[0];
@@ -357,6 +362,7 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     const pn = await puedeCobrarNuevo({ negocio }, c); // Decisión DE · preguntar por algo más es empezar algo nuevo
     if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") };
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
+    const freno = await frenoPorReclamo(c, o.id, "extra"); if (freno) return { ok: false, msg: freno }; // S-85
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
     // Un precio cerrado no trae estimado: «algo más» cuelga de un estimado sin líneas propias (con su tarifa e impuesto).
     const ya = (await c.query<{ id: string; r: number }>(`select id::text, labor_rate_cents as r from estimates where operation_id = $1::bigint and status = 'answered' order by version desc limit 1`, [o.id])).rows[0];

@@ -158,7 +158,9 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
 
     console.log('5b · Una solicitud ya hecha, en los demás motores: el negocio propone otra hora, salida o grupo');
     const motor = async (que, NEG, it, { pide, otras, propone }) => deshecho(async () => {
-      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]); await enciende(b.cat);
+      const b = await v1(`select b.category_id as cat, b.subcategory_ids[1] as sub from businesses b where b.id = $1`, [NEG]);
+      if (b.cat === 'NEG-NOCHE') await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE') on conflict do nothing`); // 1100: Noche ya trae sugeridos con edad; aquí no se prueba esa puerta
+      await enciende(b.cat);
       await q(`update users set phone_verified_at = coalesce(phone_verified_at, now()), status = 'active' where id = $1`, [cliente]); await q(`update booking_policies set auto_approve = false where business_id = $1`, [NEG]);
       await q(`update items set subcategory_id = $2, created_at = now() - interval '20 days' where id = $1`, [it, b.sub]);
       const a = await pide(0); ok(a.ok && (await v1(`select status from operations where number = $1`, [a.numero])).status === 'pending', `${que}: pedida antes del control`, a);

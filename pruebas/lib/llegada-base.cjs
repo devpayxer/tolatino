@@ -11,11 +11,12 @@ const pon = (num, min, dura = 120) => sql(`with z as (select now() + interval '$
     details = case when o.details ? 'win' then o.details || jsonb_build_object('win', ${X.M0('z.t')} + ${dura}) else o.details end from z where o.number = '${num}'`);
 /* La cancelación (y lo que quedó anotado) pasó hace ese tiempo: lo que el barrido mira. La cita, además, se corre a `cita`. */
 const hace = (num, t, cita = null) => { sql(`update operations set cancelled_at = cancelled_at - interval '${t}'${cita ? `, scheduled_at = now() - interval '${cita}'` : ''} where number = '${num}'`);
-  if (hayDeudas()) sql(`update refund_dues set created_at = created_at - interval '${t}' where operation_id = ${deOp(num)}`); };
+  if (hayDeudas()) sql(`update refund_dues set created_at = created_at - interval '${t}', next_at = now() - interval '1 second' where operation_id = ${deOp(num)}`); };
 const devs = (num) => sql(`select coalesce(string_agg(r.idem_key || ' ' || r.amount_cents || ' ' || r.status, ',' order by r.id), 'ninguna') from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${deOp(num)}`);
-/* Lo que se debe de esa cita: su llave y si sigue abierta. */
+/* Lo que se debe de esa cita: su llave, cómo está y si las dos partes ya lo saben. `yaToca`: la próxima vuelta es ahora. */
 const hayDeudas = () => sql(`select to_regclass('refund_dues') is not null`) === 't';
-const debe = (num) => (hayDeudas() ? sql(`select coalesce(string_agg(d.idem_key || ' ' || coalesce(d.outcome, 'abierta'), ','), 'nada') from refund_dues d where d.operation_id = ${deOp(num)}`) : 'sin tabla');
+const debe = (num) => (hayDeudas() ? sql(`select coalesce(string_agg(d.idem_key || ' ' || d.status || case when d.told_at is null then ' sin decir' else '' end, ','), 'nada') from refund_dues d where d.operation_id = ${deOp(num)}`) : 'sin tabla');
+const yaToca = (num) => sql(`update refund_dues set next_at = now() - interval '1 second' where status <> 'done' and operation_id = ${deOp(num)}`);
 const pi = (num) => sql(`select stripe_payment_intent from payments where kind = 'deposit' and operation_id = ${deOp(num)}`);
 const avisa = (num, tpl) => Number(sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${num}'`));
 const alertas = (num) => Number(sql(`select count(*) from money_alerts where kind = 'refund_stuck' and (subject_id like '%${num}' or subject_id in (select 'refund:' || r.id from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${deOp(num)}))`));
@@ -23,9 +24,9 @@ const ayuda = (num, reason, estado = 'open') => primero(sql(`insert into help_re
 /* El código de verdad. `corta`: la pasarela no contesta y el proceso se cae justo después de guardar la cancelación. */
 function app(corta = false) {
   const st = { 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false } };
-  if (corta) { const CO = cargarApp('apps/web/lib/cobros.ts'), cae = async () => { throw new Error('se cortó'); }; st['apps/web/lib/cobros.ts'] = { ...CO, devolverAlCancelar: cae, soltarRetencion: cae }; }
-  const F = cargarApp('apps/web/lib/citas-flujo.ts', st), S = cargarApp('apps/web/lib/citas-salidas.ts', st), N = cargarApp('apps/web/lib/citas-negocio.ts', st), NA = cargarApp('apps/web/lib/citas-no-atendida.ts', st), V = cargarApp('apps/web/lib/citas.ts', st), DB = cargarApp('apps/web/lib/db.ts', st), AC = cargarApp('apps/web/lib/acceso-db.ts', st);
-  return { F, S, N, NA, V, DB, AC, barre: (num) => S.barrerSalidas(F.AVISOS, num) };
+  if (corta) { const CO = cargarApp('apps/web/lib/cobros.ts'), cae = async () => { throw new Error('se cortó'); }; st['apps/web/lib/cobros.ts'] = { ...CO, devolverPago: cae, soltarRetencion: cae }; const DS = cargarApp('apps/web/lib/devolucion-sola.ts'); st['apps/web/lib/devolucion-sola.ts'] = { ...DS, saldar: cae }; }
+  const F = cargarApp('apps/web/lib/citas-flujo.ts', st), S = cargarApp('apps/web/lib/citas-salidas.ts', st), N = cargarApp('apps/web/lib/citas-negocio.ts', st), NA = cargarApp('apps/web/lib/citas-no-atendida.ts', st), V = cargarApp('apps/web/lib/citas.ts', st), DB = cargarApp('apps/web/lib/db.ts', st), AC = cargarApp('apps/web/lib/acceso-db.ts', st), D = cargarApp('apps/web/lib/devolucion-sola.ts', st);
+  return { F, S, N, NA, V, DB, AC, D, barre: async (num) => { await S.barrerSalidas(F.AVISOS, num); await D.barrerDeudas(num); } };
 }
 const texto = (r) => r?.msg?.es ?? JSON.stringify(r);
-module.exports = { ...X, ok, fin, persona, pon, hace, devs, debe, pi, avisa, alertas, ayuda, app, texto, op };
+module.exports = { ...X, ok, fin, persona, pon, hace, devs, debe, yaToca, pi, avisa, alertas, ayuda, app, texto, op };

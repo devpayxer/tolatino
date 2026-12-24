@@ -1,29 +1,15 @@
--- 0735 · 24 dic · Seguridad · S-87 · La llegada a domicilio y lo que se debe devolver (lib/citas-salidas.ts, lib/citas-flujo.ts, lib/citas-negocio.ts).
---   · refund_dues: lo que se le debe devolver a quien pagó una cita, anotado en la misma transacción que la cancela o la vence, con la llave de su devolución. Una por cita. El barrido
---     la termina, sin límite de días, y la cierra con lo que pasó: hecha, soltada (estaba retenido), fallida (el equipo ya tiene su alerta), banco (lo devolvió una disputa) o nada.
+-- 0735 · 24 dic · Seguridad · S-87 · La llegada a domicilio (lib/citas-salidas.ts, lib/citas-flujo.ts, lib/citas-negocio.ts).
 --   · llegue_tope_min y nadie_espera_min (Configuración › Hogar y Auto): hasta cuándo se marca «Llegué» y cuánto se espera antes de «No había nadie».
 --   · cita_llego: al cliente, siempre que el negocio marca «Llegué». biz_cita_espera dice ahora las dos salidas del negocio. cita_camino: lo de la franja va en la cola {dev}, que las dos
 --     versiones de la app llenan siempre (la anterior, vacía). Los dos textos cambian solo si siguen como venían.
 --   · garantia_perdida: las tres razones nuevas en que el negocio no dio la visita devuelven también la visita de garantía. Todavía no las escribe nadie.
 --   · help_requests.nadie_at: cuándo dijo el cliente «No ha llegado nadie». Nace vacía.
 --
--- compatible: una tabla vacía, una columna que puede ir vacía, dos claves, un aviso nuevo y dos textos que también le sirven a la app anterior; la función acepta lo de antes. Vuelta atrás: todo
+-- compatible: una columna que puede ir vacía, dos claves, un aviso nuevo y dos textos que también le sirven a la app anterior; la función acepta lo de antes. Vuelta atrás: todo
 -- puede quedarse; los textos se editan en Super Admin › Notificaciones. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
-
-create table if not exists refund_dues (
-  operation_id bigint primary key references operations (id),
-  idem_key     text not null,                       -- la llave de su única devolución (cx-, cbx- o ayr-)
-  reason       text not null,                       -- operations.cancel_reason (lib/cita-razones.ts)
-  created_at   timestamptz not null default now(),
-  done_at      timestamptz,
-  outcome      text check (outcome in ('hecha', 'soltada', 'fallida', 'banco', 'nada')),
-  check ((done_at is null) = (outcome is null))
-);
-create index if not exists refund_dues_abiertas_idx on refund_dues (created_at) where done_at is null;
-select tolatino_privilegios();
 
 alter table help_requests add column if not exists nadie_at timestamptz;
 

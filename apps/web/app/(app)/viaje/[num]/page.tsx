@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,9 +7,10 @@ import { ViajeEstado } from "./ViajeEstado";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaViaje } from "@/lib/puede-cancelar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu viaje · To'Latino" };
+export const generateMetadata = titulo("Tu viaje · To'Latino", "Your trip · To'Latino");
 
 /* APP-NEG-TRANS-ESTADO: un viaje (V-…). Solo lo ve quien lo reservó. Al abrirlo corre su barrido (vence, otra salida). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

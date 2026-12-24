@@ -97,7 +97,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
         if (st === 'change_proposed') await db.query(`insert into change_proposals (operation_id, kind, side, status, proposed, respond_by) values ($1::bigint, 'time', 'business', 'open', jsonb_build_object('at', now() + interval '3 days'), now() - interval '1 minute')`, [x.id]);
         if (tpl === 'cita_no') { await P.sesion(n.u); r = await P.accion('app/panel/acciones-citas').citaResponder(n.id, x.num, 'nopuedo'); if (!r.ok) ok(false, JSON.stringify(r)); } else await CF.vencerCitas({ numero: x.num });
         const A = await avisos(x, tpl), p = (await q1(`select status as s from payments where operation_id = $1::bigint`, [x.id])).s;
-        ok(A.length === 1 && p === 'released' && A[0].endsWith(es ? ' No se cobró nada: se soltó la retención de $50 de tu tarjeta.' : ' Nothing was charged: the $50 hold came off your card.'), `${tpl}: «${A[0]}»`);
+        ok(A.length === 1 && p === 'released' && A[0].endsWith(es ? ' No se cobró nada: la retención de $50 se suelta de tu tarjeta.' : ' Nothing was charged: the $50 hold comes off your card.'), `${tpl}: «${A[0]}»`);
       }
       x = await visita(n, cli, rubro, { persona: true }); await db.query(`update operations set status_detail = null, pay_status = 'held' where id = $1::bigint`, [x.id]); await db.query(`update payments set status = 'held', captured_at = null where operation_id = $1::bigint`, [x.id]); await db.query(`update sim_intents set status = 'requires_capture', captured_cents = 0 where id = 'pi_sim_ca_deposit_' || $1`, [x.id]);
       await sola(x); const Z = (await avisos(x, 'cita_sinmarcar'))[0]; ok(/Se soltó la retención de \$50 de tu tarjeta/.test(Z), `nadie la marcó: dice lo que se soltó («${Z}»)`);

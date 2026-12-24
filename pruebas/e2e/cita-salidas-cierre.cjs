@@ -35,7 +35,7 @@ async function enFila(biz, a, b) {
     const pide = (num, reason = 'noatendio', o = {}) => accion(c, PEDIR, [num, { reason, wants: 'rev', body: 'Llegué a mi hora y nadie me atendió en el local.', amount: null, fotos: [], ...o }]), contesta = (n, num, dec, monto = null) => accion(Dora.p, NEG, [n.id, num, dec, 'Tienes razón, disculpa.', monto, uuid()]);
     const reclamo = (num, reason, extra = {}) => { const k = Object.keys(extra), id = primero(sql(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status${k.length ? ', ' + k.join(', ') : ''}) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, '${reason}', 'devolver', 'Prueba del cierre.', ${extra.agreed_cents ? `'answered'` : `'open'`}${k.map((x) => ', ' + extra[x]).join('')} from operations where number = '${num}' returning id`)); return id; };
     const acuerdo = (cents) => ({ agreed_cents: cents, agreed_state: `'agreed'`, agreed_at: 'now()', decision: `'ok'`, reply: `'Sí'`, reply_at: 'now()' }), ay = (num, que) => sql(`select ${que} from help_requests where operation_id = ${deOp(num)}`);
-    const CS = cargarApp('apps/web/lib/citas-salidas.ts'), CF = cargarApp('apps/web/lib/citas-flujo.ts'), pasada = () => cargarApp('apps/web/lib/citas-salidas.ts').barrerSalidas(CF.AVISOS); void CS;
+    const CS = cargarApp('apps/web/lib/citas-salidas.ts'), CF = cargarApp('apps/web/lib/citas-flujo.ts'), DS = cargarApp('apps/web/lib/devolucion-sola.ts'), pasada = async () => { await cargarApp('apps/web/lib/citas-salidas.ts').barrerSalidas(CF.AVISOS); await DS.barrerDeudas(); }; void CS;
     let r, rs;
 
     console.log('1 · La pasada general de las 48 horas');
@@ -75,7 +75,7 @@ async function enFila(biz, a, b) {
       const x = cita(N[k].id, Ana, rubro, k === 'hogar' ? -300 : 600, { dep: 1800, dom: k === 'auto' }), pronto = cita(N[k].id, Ana, rubro, 600, { dep: 1800 }), corta = (y, min) => sql(`update operations set status = 'cancelled', cancel_reason = '${razon}', cancelled_by = '${por}', cancelled_at = now() - interval '${min} minutes' where number = '${y}'`); corta(x, 6); corta(pronto, 1);
       await Promise.all([pasada(), pasada(), c.request.get(B + `/cita/${x}`)]); await pasada();
       ok(pago(x) === 'refunded|1800' && salio(x) === '1|1800' && salio(pronto) === '0|0', `${k} (${razon}): el barrido devuelve los $18 una vez, y espera a la que acaba de pasar`);
-      ok(avisos(x, razon === 'negocio' ? 'cita_biz_cx' : 'biz_cita_nollego') === 1, `${k} (${razon}): y manda el aviso que faltó, una vez`);
+      ok(avisos(x, 'dev_sola') === 1 && avisos(x, 'biz_dev_sola') === 1, `${k} (${razon}): y manda el aviso que faltó a cada parte, una vez`);
     }
 
     console.log('5 · No es una venta ni se reseña');

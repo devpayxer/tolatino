@@ -7,8 +7,8 @@ const R = ENT.RAIZ, G = 'citaDelNegocioConfirmada', L = 'apps/web/lib/', N = L +
 const casos = [
   [N, '    if (conDinero(o) && pagar !== true) return SIN_COBROS;\n', '', 'pide el permiso de Cobros, antes'],
   [N, 'o.pay === "held" || ((o.pay === "captured"', '((o.pay === "captured"', '«con dinero» cuenta lo retenido'],
-  [N, 'd = await devolverTodo(o, {', 'd = await devolverLoQueSea(o, {', 'se devuelve todo lo pagado'],
-  [N, 'idem: llaveNegocio(numero), por: "business"', 'idem: numero, por: "business"', 'se devuelve todo lo pagado'],
+  [N, 'D = await saldar(deuda!)', 'D = await saldarLoQueSea(deuda!)', 'se devuelve todo lo pagado'],
+  [L + 'citas-salidas.ts', 'por: x.razon === "negocio" ? "business" : "policy"', 'por: "policy"', 'se devuelve todo lo pagado'],
   [N, 'if (mot.length < 4) return no(', 'if (mot.length < 0) return no(', 'cancela con un motivo'],
   [N, '  if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));\n', '', 'hace ese servicio'],
   [N, 'trabaja(x, p, i, m, o.dur) && !occ', '!occ', 'trabaja a esa hora'],

@@ -4,6 +4,7 @@
    teléfono); corazón → Guardados (sin sesión: entrar y volver); «+N FOTOS» → la galería de la ficha; el video aprobado (C-001) se mueve en
    la celda grande de la galería; la caja HOY (con algo publicado en las últimas 24 h) abre «Hoy en el barrio» de ese negocio.
    Las palabras de los botones y del estado salen del servidor (botonPrincipal, estado()); aquí solo se arman los nombres accesibles. */
+import { conRed } from "@/lib/con-red";
 import { FilaFree, TarjetaVitrina } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -35,7 +36,7 @@ export function TarjetaNegocio({ b, origen, textos, es = true, urgente = false }
   const guardar = async () => {
     const antes = guardado;
     setGuardado(!antes);
-    const r = await guardarNegocio(b.id);
+    const r = await conRed(() => guardarNegocio(b.id));
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
     if ("entrar" in r && r.entrar) dejarGuardar("negocio", b.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
@@ -54,7 +55,7 @@ export function TarjetaNegocio({ b, origen, textos, es = true, urgente = false }
       <TarjetaVitrina nombre={b.name} verificado={b.verified} verificadoEtiqueta={E2("Verificado", "Verified")}
         calificacion={b.rating} resenas={b.reviews} calificacionNota={b.reviewsNote} dato={b.meta}
         estado={b.status} abierto={b.open} fotos={b.fotos} fotosTotal={b.nfotos} urgente={urgente}
-        masFotosEtiqueta={(n) => `+${n} ${E2("FOTOS", "PHOTOS")}`} masFotosNombre={(n) => `${E2("Ver las fotos de", "See the photos of")} ${b.name} (+${n})`}
+        masFotosEtiqueta={(n) => `+${n} ${n === 1 ? E2("FOTO", "PHOTO") : E2("FOTOS", "PHOTOS")}`} masFotosNombre={(n) => `${E2("Ver las fotos de", "See the photos of")} ${b.name} (+${n})`}
         onMasFotos={() => router.push(`/n/${b.id}/fotos`)}
         media={b.video ? <VideoTarjeta src={b.video.src} poster={b.video.poster} nombre={b.name} es={es} solo={b.fotos.length < 2} /> : null}
         chips={b.chips} horarioNombre={(l) => `${E2("Horario", "Time")} ${l} · ${b.name}`}

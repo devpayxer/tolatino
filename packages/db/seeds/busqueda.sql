@@ -271,6 +271,14 @@ insert into synonyms (term, lang, target_kind, target, created_by) values ('span
 insert into synonyms (term, lang, target_kind, target, created_by) values ('medicaid', 'es', 'filter', 'medicaid', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
 insert into synonyms (term, lang, target_kind, target, created_by) values ('medicare', 'es', 'filter', 'medicare', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
 insert into synonyms (term, lang, target_kind, target, created_by) values ('chip', 'es', 'filter', 'chip', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('ebt', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('snap', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('food stamps', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('foodstamps', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('cupones de alimentos', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('cupones de comida', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('estampillas de comida', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
+insert into synonyms (term, lang, target_kind, target, created_by) values ('estampillas de alimentos', 'es', 'filter', 'ebt', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
 insert into synonyms (term, lang, target_kind, target, created_by) values ('sin seguro social', 'es', 'filter', 'sinssn', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
 insert into synonyms (term, lang, target_kind, target, created_by) values ('sin social', 'es', 'filter', 'sinssn', 'semilla') on conflict (term, lang, target_kind, target) do nothing;
 insert into synonyms (term, lang, target_kind, target, created_by) values ('sin ssn', 'es', 'filter', 'sinssn', 'semilla') on conflict (term, lang, target_kind, target) do nothing;

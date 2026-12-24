@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { proPublico } from "@/lib/pro-publico";
 import { Tramite } from "./Tramite";
 import { valor } from "@/lib/config";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Booking · To'Latino" };
+export const generateMetadata = titulo("Tu consulta · To'Latino", "Your consultation · To'Latino");
 
 /* APP-NEG-PRO-BOOKING (neg-pro-flow.js): llega desde la hoja del servicio (?s=servicio&c=profesional). Ver horas no pide
    cuenta; enviar sí. Lo que no se pide en línea (sin cita, oficina sin citas) vuelve a la ficha. */

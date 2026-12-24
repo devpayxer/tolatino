@@ -193,7 +193,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         select id from o`));
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, E3.tel); await m.goto(B + `/privado/${E3.num}`);
-      const r = await accion(m, 'evpClienteAccion', [E3.num, 'cancelar']);
+      const r = await accion(m, 'evpClienteAccion', [E3.num, 'cancelar', null, 10000]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by || '|' || cancel_reason from operations where number = '${E3.num}'`) === 'cancelled|user|tarde' && det(E3.num, 'perdio') === 'true' && pago(E3.num) === 'captured|10000|0',
         `${E3.num}: canceló tarde con el aviso ya reclamado: el depósito se queda con el restaurante (${pago(E3.num)})`);
       ok(cuantos(E3.num, 'evp_cancelado') === '0' && cuantos(E3.num, 'evp_biz_cx') === '0', `${E3.num}: ni evp_cancelado ni evp_biz_cx (evento-privado.ts: el reclamo ya estaba tomado)`);

@@ -1,16 +1,16 @@
 // 24 dic · Guardián razonesDeCita (Seguridad · S-87; dinero: CE, nace con su «al revés»). Por qué se canceló una cita y qué se le debe a quien pagó, en una sola lista (apps/web/lib/cita-razones.ts).
 //   (1) Toda razón que escribe el motor de citas está en la lista, con su llave.   (2) Quien cancela devolviendo lo anota (deberDevolucion) DENTRO de esa transacción, después de cancelar y antes del dinero.
-//   (3) Se anota una vez por cita, solo si hay depósito de por medio, y nunca lo que se perdió.   (4) El barrido lee de lo anotado, sin límite de días, y se cierra con lo que pasó de verdad.
-//   (5) Otra devolución de ese cobro en camino no es un fallo: se dice «en camino» y se espera.   (6) Los planes y la Ayuda leen la misma lista, y la garantía (la base) conoce las que la devuelven.
+//   (3) Se anota por la única puerta (lib/devolucion-sola.ts), con la llave de su razón, y nunca lo que se perdió.   (4) Nadie más devuelve ni suelta por esas cancelaciones: ni otra tabla, ni otro camino.
+//   (5) El aviso dice lo que pasó y después se marca dicho.   (6) Los planes y la Ayuda leen la misma lista, y la garantía (la base) conoce las que la devuelven.
 // Al revés: pruebas/alreves/alrevesRazonesDeCita.cjs. De verdad: pruebas/e2e/llegada-devuelve.cjs.
 export const NOMBRE = "razonesDeCita";
-const L = "apps/web/lib/", RZ = `${L}cita-razones.ts`, S = `${L}citas-salidas.ts`, F = `${L}citas-flujo.ts`, N = `${L}citas-negocio.ts`, NA = `${L}citas-no-atendida.ts`, P = `${L}planes.ts`, A = `${L}ayuda-cita.ts`;
+const L = "apps/web/lib/", RZ = `${L}cita-razones.ts`, S = `${L}citas-salidas.ts`, F = `${L}citas-flujo.ts`, N = `${L}citas-negocio.ts`, NA = `${L}citas-no-atendida.ts`, D = `${L}devolucion-sola.ts`, P = `${L}planes.ts`, A = `${L}ayuda-cita.ts`;
 /* Cancelan sin que haya nada cobrado: solo se suelta lo retenido, y eso lo termina el barrido de cobros. */
 const SIN_COBRO = ["alt_no", "alt_vencida", "seg_vencida"];
 export function razonesDeCita({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [RZ, S, F, N, NA, P, A]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de las razones de una cita");
+  for (const f of [RZ, S, F, N, NA, D, P, A]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de las razones de una cita");
   const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (t) => t.replace(/\s+/g, " ");
-  const t = Object.fromEntries([RZ, S, F, N, NA, P, A].map((f) => [f, sinComent(f)]));
+  const t = Object.fromEntries([RZ, S, F, N, NA, D, P, A].map((f) => [f, sinComent(f)]));
   const fn = (f, n) => { const i = t[f].search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : u(t[f].slice(i, t[f].indexOf("\n}", i))); };
   const orden = (x, ...p) => { let i = -1; for (const y of p) { i = x.indexOf(y, i + 1); if (i < 0) return false; } return true; };
   // (1)
@@ -24,21 +24,25 @@ export function razonesDeCita({ existsSync, falla, sinComent, archivos, readFile
   if (!t[F].includes('const razon: Razon = nadie ? "no_llego"')) mal(F, "la razón de la cancelación del cliente sale de la lista (Razon)");
   // (2)
   const cl = fn(F, "citaCliente"), ne = fn(N, "cancelarCitaNegocio"), na = fn(NA, "cancelarNoAtendida");
-  if (!orden(cl, "set status = 'cancelled', cancelled_by = 'user'", "await deberDevolucion(c, { opId: o.id, razon, perdio: pierde });", "despues = async () => {", "await devolverTodo(o, {", "await cerrarDebidas(o.id);")) mal(F, "lo que se debe se anota en la misma transacción que cancela el cliente");
-  if (!orden(ne, "cancel_reason = 'negocio'", 'await deberDevolucion(c, { opId: o.id, razon: "negocio" });', "if (!r.ok) return r;", "await devolverTodo(o, {", "await cerrarDebidas(o.id);")) mal(N, "lo que se debe se anota en la misma transacción que cancela el negocio");
-  if (!orden(na, "cancel_reason = 'no_atendio'", "if (!u.rowCount) return false;", '.deberDevolucion(c, { opId, razon: "no_atendio" });')) mal(NA, "lo que se debe se anota en la misma transacción que cancela por «No me atendieron»");
+  if (!orden(cl, "set status = 'cancelled', cancelled_by = 'user'", "const deuda = await deberDevolucion(c, { opId: o.id, razon, perdio: pierde, actorId: userId });", "despues = async () => {", "const L = deuda ? await saldar(deuda) : [];")) mal(F, "lo que se debe se anota en la misma transacción que cancela el cliente");
+  if (!orden(ne, "cancel_reason = 'negocio'", 'deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId });', "if (!r.ok) return r;", "await saldar(deuda!)")) mal(N, "lo que se debe se anota en la misma transacción que cancela el negocio");
+  if (!orden(na, "cancel_reason = 'no_atendio'", "if (!u.rowCount) return false;", '.deberDevolucion(c, { opId, razon: "no_atendio", actorId: q.actorId });')) mal(NA, "lo que se debe se anota en la misma transacción que cancela por «No me atendieron»");
   // (3)
   const de = fn(S, "deberDevolucion");
-  if (!orden(de, "if (!seDebe(x.razon, x.perdio === true)) return;", "insert into refund_dues", "p.status = 'held' or (p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0))", "on conflict (operation_id) do nothing", "RAZON[x.razon].llave")) mal(S, "deberDevolucion: una por cita, con la llave de su razón, solo con depósito de por medio y nunca lo que se perdió");
-  if (!/seDebe = \(razon: Razon, perdio: boolean\) => RAZON\[razon\]\.vuelve === true \|\| \(RAZON\[razon\]\.vuelve === "si_no_perdio" && !perdio\);/.test(t[RZ])) mal(RZ, "tarde: se debe solo si no se perdió");
+  if (!orden(de, "if (!vuelveTodo(x.razon, x.perdio === true)) return null;", "const idem = llaveCita(x.razon, o.num, o.hid);", "await seDebe(c, { opId: x.opId, idem,", 'x.razon === "negocio" ? "business" : "policy"', "return idem;")) mal(S, "deberDevolucion: por la puerta común (seDebe), con la llave de su razón y nunca lo que se perdió");
+  if (!/vuelveTodo = \(razon: Razon, perdio: boolean\) => RAZON\[razon\]\.vuelve === true \|\| \(RAZON\[razon\]\.vuelve === "si_no_perdio" && !perdio\);/.test(t[RZ])) mal(RZ, "tarde: se debe solo si no se perdió");
+  if (!t[RZ].includes('(RAZON[razon].llave === "ayr-" && ayuda ? `ayr-${ayuda}` : `${RAZON[razon].llave}${numero}`)')) mal(RZ, "la llave de lo que se debe sale de la lista de razones");
   // (4)
-  const re = fn(S, "repararCanceladas"), ce = fn(S, "cerrarDebidas");
-  if (!orden(re, "from refund_dues d", "d.done_at is null", "order by d.created_at") || /scheduled_at|interval '\d+ days'/.test(re)) mal(S, "el barrido devuelve lo que está anotado, sin límite de días");
-  if (!orden(re, "await reparar(a, x)", "await cerrarDebidas(")) mal(S, "el barrido cierra lo que ya no se debe");
-  if (!/\(r\.status = 'done' or r\.manual_at is not null\) or p\.status = 'refunded' then 'hecha' when p\.status = 'released' then 'soltada' when r\.status = 'failed' then 'fallida'/.test(ce) || !ce.includes("d.done_at is null and z.q is not null")) mal(S, "una deuda se cierra solo con lo que pasó de verdad en el cobro");
+  for (const f of [S, F, N, NA]) if (/\b(?:devolverAlCancelar|devolverPago|devolverOperacion|anotarDevolucion\w*|ejecutarDevolucionPago)\(/.test(t[f])) mal(f, "una cita que se cancela devuelve por un segundo camino: solo lib/devolucion-sola.ts (seDebe y saldar)");
+  for (const f of archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && x !== D && x !== S && existsSync(x))) if (/insert into refund_dues\b/.test(sinComent(f))) mal(f, "lo que se debe se escribe solo por lib/devolucion-sola.ts");
+  if ((t[S].match(/insert into refund_dues\b/g) ?? []).length !== 1 || !fn(S, "anotarDeAntes").includes("insert into refund_dues")) mal(S, "solo anotarDeAntes (lo que canceló la app anterior) escribe la deuda aparte");
+  const tablas = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && /create table (?:if not exists )?refund_dues\b/.test(readFileSync(x, "utf8")));
+  if (tablas.length !== 1) mal(tablas.at(-1) ?? S, "refund_dues se crea en una sola migración: hay una sola lista de lo que se debe");
   // (5)
-  const dt = fn(S, "devolverTodo"), ot = fn(S, "otraEnCamino");
-  if (!orden(dt, "await otraEnCamino(o, x.idem);", "if (otra) return otra;", "await devolverAlCancelar(o, x)") || !ot.includes("r.status = 'pending' and r.manual_at is null and r.idem_key <> $2") || !ot.includes('e: "en_camino"')) mal(S, "con otra devolución de ese cobro en camino se dice «en camino» y se espera, sin alertar");
+  const nv = fn(NA, "devolverNoAtendida");
+  if (!orden(cl, "const L = deuda ? await saldar(deuda) : [];", "await avisarSuDinero(deuda, L)", '"biz_cita_nollego", { dinero: dineroNegocio(L) }', "await dicho(deuda)", '"biz_cita_cx"', "await dicho(deuda)")) mal(F, "el aviso de la cancelación dice lo que pasó con el dinero y después se marca dicho");
+  if (!orden(ne, "await saldar(deuda!)", '"cita_biz_cx"', "await dicho(deuda!)")) mal(N, "el aviso de la cancelación del negocio dice lo que pasó con el dinero y después se marca dicho");
+  if (!orden(nv, 'llaveCita("no_atendio", o.num, o.hid)', "await saldar(deuda)", '"cita_noatendio"', '"biz_cita_noatendio"', "await dicho(deuda)")) mal(NA, "los avisos de «No me atendieron» dicen lo que pasó con el dinero y después se marca dicho");
   // (6)
   if (t[P].split("cancel_reason in ${REPONEN_SQL}").length !== 3 || /cancel_reason in \('/.test(t[P])) mal(P, "qué visita de plan se repone sale de cita-razones");
   if (!t[A].includes("coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL}")) mal(A, "la que ya devolvió todo por no darse no se amplía en la Ayuda (cita-razones)");

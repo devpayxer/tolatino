@@ -1,0 +1,41 @@
+// 24 dic · Guardián ningunaSalidaSoloAvisa (S-82; dinero: CE, nace con su «al revés»). Quien termina una operación con dinero dentro deja escrito que se debe devolver (lib/devolucion-sola.ts) en la misma transacción.
+//   (1) Soltar una retención por su cuenta, solo en los motores de la lista cerrada (lib/encendido-pendiente.ts), con su número exacto; la lista solo encoge (TOPE). (2) Una categoría con un motor en la lista no se enciende.
+//   (3) Las salidas de una cita escriben su deuda en la misma sentencia o transacción. (4) La función: una llave por cobro, la disputa con el candado, cerrada solo si no falta nada. (5) El barrido la termina.
+// Al revés: pruebas/alreves/alrevesNingunaSalidaSoloAvisa.cjs. De verdad: pruebas/e2e/devolucion-sola.cjs.
+import { readdirSync } from "node:fs";
+export const NOMBRE = "ningunaSalidaSoloAvisa";
+const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
+// Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
+const TOPE = { pedidos: 3, mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3, "citas-salidas": 1 };
+export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
+  const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
+  const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));
+  const lineas = (sinComent(P).match(/\barchivo: "/g) ?? []).length;
+  if (lineas !== lista.size) mal(P, "una línea de la lista no se deja leer: archivo, dueno, categorias y salidas, en ese orden y con al menos una categoría");
+  for (const [k, n] of lista) if (!(k in TOPE) || n > TOPE[k]) mal(P, `la lista solo encoge: ${k} no puede entrar ni subir de ${TOPE[k] ?? 0}`);
+  for (const f of readdirSync(L)) {
+    if (!f.endsWith(".ts") || f === "cobros.ts" || f === "devolucion-sola.ts") continue;
+    const k = f.slice(0, -3), n = (sinComent(L + f).match(/(?<!function )\b(?:soltarRetencion|soltarMercado|liberarOperacion)\(/g) ?? []).length, hay = lista.get(k) ?? 0;
+    if (n > hay) mal(L + f, `suelta la retención por su cuenta ${n} ${n === 1 ? "vez" : "veces"} (la lista dice ${hay}): si Stripe ya la cobró, terminaría en un aviso al equipo. Usa seDebe en la transacción y saldar después (lib/devolucion-sola.ts)`);
+    else if (n < hay) mal(P, `${k} ya solo tiene ${n}: baja su número (o quita la línea) aquí y en TOPE de este guardián`);
+  }
+  const a = sinComent(A), i = a.indexOf("const faltan = encender ? pendientesDe(cat) : [];"), j = a.indexOf("if (faltan.length) return E2(", i), u = a.indexOf("update categories set catalog_on = $2");
+  if (i < 0 || j < 0 || u < j) mal(A, "una categoría con un motor pendiente se podría encender");
+  const f = sinComent(F);
+  for (const [razon, m] of [["update operations o set status = 'expired'", "la que venció"], ["cancel_reason = 'seg_vencida'", "la que liberó la hora sin elegir"], ["cancel_reason = 'alt_vencida'", "la de la otra hora vencida"]]) {
+    const x = f.indexOf(razon), fin = f.indexOf("select v.id::text, v.number from v`", x);
+    if (x < 0 || fin < 0 || fin - x > 700 || !f.slice(x, fin).includes('${SE_DEBE_SQL("$4")}')) mal(F, `${m} no escribe su deuda en la misma sentencia`);
+  }
+  for (const [ancla, m] of [['status = $2, answered_at = now(), confirmed_at', "el rechazo del negocio"], ["cancel_reason = 'alt_no'", "«no me sirve»"]]) { const x = f.indexOf(ancla), q = f.indexOf("await seDebe(c, {", x), z = f.indexOf("despues = ", x); if (x < 0 || q < 0 || q > z) mal(F, `${m} no escribe su deuda dentro de la transacción`); }
+  const d = sinComent(D);
+  pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
+  pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
+  pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
+  pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
+  pide(D, d, "p.amt - p.ref - p.pend - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
+  pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
+  pide(D, d, "p.st === \"held\" || p.espera), disp", "lo retenido o en camino deja la deuda abierta");
+  for (const x of ["disputas", "conciliacion"]) pide(`${L}${x}.ts`, sinComent(`${L}${x}.ts`), 'warning_closed: "won"', "una consulta que el banco cerró sin contracargo no es dinero devuelto");
+  pide(`${L}barrido.ts`, sinComent(`${L}barrido.ts`), 'import("./devolucion-sola")).barrerDeudas()', "nadie termina lo que se quedó a medias");
+  pide(`${L}cobros.ts`, sinComent(`${L}cobros.ts`), 'if (c.debe && !c.tarde) return { e: "cobrada", monto: c.amt };', "con la deuda abierta se le pediría al equipo devolver a mano lo que vuelve solo");
+}

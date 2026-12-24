@@ -3,12 +3,13 @@ import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
 import type { Q } from "./citas";
 import { noCambia } from "./cambio-cita";
-import { RAZON, seDebe, type Razon } from "./cita-razones";
-import { devolverAlCancelar, soltarRetencion } from "./cobros";
+import { CANCELADA, llaveCita, MOTIVO, vuelveTodo, type Razon } from "./cita-razones";
+import { soltarRetencion } from "./cobros";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { rebajaAlEquipo } from "./ayuda-acuerdo";
-import { dineroAlCancelar, dineroAlNegocio, soltadaO, type DevCancelar } from "./devolucion-cancelar";
+import { soltadaO } from "./devolucion-cancelar";
+import { seDebe } from "./devolucion-sola";
 import { cobrarLiquidacion, estadoEstimado, planLiquidar } from "./estimados";
 import { usd } from "./dinero-comun";
 import { antesDe, horaL, horasTxt, laHora, minTxt, type Cierre, type Limite } from "./plazo-txt";
@@ -30,8 +31,8 @@ export { PEDIR_AYUDA_SQL };
    - alCancelar: qué pasa si el cliente cancela AHORA (si puede, por qué cuenta y cuánto vuelve). La misma cuenta la usan la acción (citas-flujo › citaCliente) y la pantalla
      (citas › citaVista): lo que se dice antes de tocar es lo que se hace.
    - llegadaPuede: hasta cuándo valen «Voy en camino» y «Llegué», y qué hace falta para «No había nadie». La misma cuenta para el paso (citas-flujo › citaPaso) y para el panel.
-   - deberDevolucion: lo que se le debe devolver queda anotado (refund_dues) en la MISMA transacción que cancela o vence; el dinero sale después (devolverTodo) y, si el proceso se corta,
-     lo termina el barrido (repararCanceladas), sin límite de días.
+   - deberDevolucion: lo que se le debe devolver queda escrito en la MISMA transacción que cancela, por la única puerta que hay (lib/devolucion-sola.ts): ella lo devuelve y, si el proceso
+     se corta, lo termina su barrido, sin límite de días.
    - barrerSalidas: el aviso al negocio cuando pasó la franja y no marcó nada, las citas que nadie marcó en `cita_sinmarcar_h` horas y las visitas «Listas» que nadie cerró.
    Este archivo no importa citas-flujo (él importa este): los avisos llegan como argumento. */
 type Bi = { es: string; en: string };
@@ -177,49 +178,17 @@ export function alCancelar(o: ParaSalir): Salida {
 export const noLlegoVista = (o: ParaSalir & { nl_h: string }): { puede: boolean; desde: string } | null =>
   (aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
 
-/* Todo lo pagado vuelve. Lo retenido se suelta; si al soltarlo resulta que ya estaba cobrado, se devuelve, con la misma llave (una sola devolución). */
-type Deposito = { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null };
-type ParaDevolver = { actorId: string | null; motivo: string; idem: string; por: "business" | "policy" };
-export async function devolverTodo(o: Deposito, x: ParaDevolver): Promise<DevCancelar> {
-  const otra = await otraEnCamino(o, x.idem);
-  if (otra) return otra;
-  const d = await devolverAlCancelar(o, x);
-  return d.e === "cobrada" ? devolverLoCobrado(o.id, x) : d;
-}
-/* Otra devolución de ese cobro va en camino: hasta que termine no sale otra (cobros › anotarDevolucionPago). No es un fallo: lo que falta queda anotado (deberDevolucion) y lo manda el barrido. */
-async function otraEnCamino(o: Deposito, idem: string): Promise<DevCancelar | null> {
-  if (!o.pid || !["captured", "partially_refunded"].includes(o.pay ?? "")) return null;
-  const p = (await qAcceso<{ falta: number }>({ sistema: "cobros" }, `select p.amount_cents - coalesce(p.refunded_cents, 0) as falta from payments p where p.id = $1::bigint and p.status in ('captured', 'partially_refunded')
-      and exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null and r.idem_key <> $2) and not exists (select 1 from refunds r where r.idem_key = $2)`, [o.pid, idem])).rows[0];
-  return p && p.falta > 0 ? { e: "en_camino", monto: p.falta } : null;
-}
-export async function devolverLoCobrado(id: string, x: ParaDevolver): Promise<DevCancelar> {
-  const p = (await qAcceso<Deposito>({ sistema: "cobros" },
-    `select operation_id::text as id, status as pay, id::text as pid, amount_cents as amount, refunded_cents as refunded from payments where operation_id = $1::bigint and kind = 'deposit' order by payments.id desc limit 1`, [id])).rows[0];
-  return p ? devolverAlCancelar(p, x) : { e: "nada", monto: 0 };
-}
-
 /* ── Lo que se debe ── */
-/* Dentro de la transacción que cancela o vence, con la cita bloqueada: si hay depósito de por medio y la razón lo devuelve, queda anotado con la llave de su única devolución. Una por cita: la
-   primera vale. Lo que se perdió (tarde) no se anota nunca. */
-export async function deberDevolucion(c: Q, x: { opId: string; razon: Razon; perdio?: boolean }): Promise<void> {
-  if (!seDebe(x.razon, x.perdio === true)) return;
-  await c.query(`insert into refund_dues (operation_id, idem_key, reason)
-     select o.id, case when $2 = 'ayr-' then 'ayr-' || h.id || '-p' || p.id else $2 || o.number end, $3
-       from operations o join lateral (select id, status, amount_cents, refunded_cents from payments where operation_id = o.id and kind = 'deposit' order by id desc limit 1) p on true
-       left join help_requests h on h.operation_id = o.id and h.reason = 'noatendio'
-      where o.id = $1::bigint and ($2 <> 'ayr-' or h.id is not null) and (p.status = 'held' or (p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)))
-     on conflict (operation_id) do nothing`, [x.opId, RAZON[x.razon].llave, x.razon]);
-}
-/* Lo que ya no se debe se cierra con lo que de verdad pasó, leído del cobro y de la devolución de su llave: nunca con lo que se pidió. Lo que sigue en camino, retenido o en disputa, espera. */
-export async function cerrarDebidas(opId: string | null = null): Promise<void> {
-  await qAcceso({ sistema: "cobros" }, `update refund_dues d set done_at = now(), outcome = z.q from (
-      select d.operation_id, case when r.id is not null and (r.status = 'done' or r.manual_at is not null) or p.status = 'refunded' then 'hecha' when p.status = 'released' then 'soltada' when r.status = 'failed' then 'fallida'
-               when exists (select 1 from disputes di where di.payment_id = p.id and di.status in ('lost', 'accepted')) then 'banco' when p.id is null or p.status = 'failed' then 'nada' end as q
-        from refund_dues d left join lateral (select id, status from payments where operation_id = d.operation_id and kind = 'deposit' order by id desc limit 1) p on true
-        left join lateral (select id, status, manual_at from refunds where payment_id = p.id and split_part(idem_key, '~fallida-', 1) = d.idem_key order by id desc limit 1) r on true
-       where d.done_at is null and ($1::bigint is null or d.operation_id = $1::bigint)) z
-    where d.operation_id = z.operation_id and d.done_at is null and z.q is not null`, [opId]);
+/* Dentro de la transacción que cancela, con la cita bloqueada: si la razón devuelve el depósito, queda escrito (devolucion-sola › seDebe) con la llave de su única devolución. Lo que se perdió
+   (tarde) no se anota nunca. Contesta esa llave: después del commit, quien canceló hace saldar(llave), manda su aviso con lo que pasó y dicho(llave); si se corta, lo termina barrerDeudas.
+   null = no se debe nada. */
+export async function deberDevolucion(c: Q, x: { opId: string; razon: Razon; perdio?: boolean; actorId: string | null }): Promise<string | null> {
+  if (!vuelveTodo(x.razon, x.perdio === true)) return null;
+  const o = (await c.query<{ num: string; hid: string | null }>(`select o.number as num, (select max(h.id)::text from help_requests h where h.operation_id = o.id and h.reason = 'noatendio') as hid from operations o where o.id = $1::bigint`, [x.opId])).rows[0];
+  if (!o) return null;
+  const idem = llaveCita(x.razon, o.num, o.hid);
+  await seDebe(c, { opId: x.opId, idem, motivo: MOTIVO[x.razon] ?? CANCELADA, por: x.razon === "negocio" ? "business" : "policy", actorId: x.actorId, kinds: ["deposit"] });
+  return idem;
 }
 
 /* ── El barrido ── */
@@ -229,11 +198,11 @@ export type Avisos = {
 };
 const HORA = 3600_000;
 let ultimaHora = 0; // la pasada por hora de lo que nadie marcó
-/* `numero`: solo esa cita (al abrirla o al tocarla). Sin él, todas: el aviso de espera en cada vuelta y lo sin marcar una vez por hora. */
+/* `numero`: solo esa cita (al abrirla o al tocarla). Sin él, todas: el aviso de espera en cada vuelta; lo sin marcar y lo que canceló la app anterior (anotarDeAntes), una vez por hora. */
 export async function barrerSalidas(a: Avisos, numero: string | null = null): Promise<void> {
   await avisarEspera(a, numero);
   if (!numero && Date.now() - ultimaHora < HORA) return;
-  await repararCanceladas(a, numero); // primero el dinero que ya se debe
+  await anotarDeAntes(numero); // primero el dinero que ya se debe
   await cerrarSinMarcar(a, numero);
   await cerrarListas(a, numero);
   await avisarCierre(a, numero);
@@ -402,43 +371,22 @@ async function preguntarSiTermino(a: Avisos, numero: string | null) {
   for (const x of L) await a.negocio(x.number, "biz_cita_trabajo", {}, { unaVez: `biz_cita_trabajo:${x.id}` }).catch((e) => console.error(`[visita abierta] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }
 
-/* Lo que se debe (refund_dues) y no salió: el proceso se cortó antes de pedirla, otra devolución de ese cobro iba en camino, o el depósito seguía retenido y la pasarela ya lo había cobrado. Se
-   pide con la misma llave (nunca dos), sin límite de días. Una retención sin soltar la suelta su propio barrido (cobros); con una disputa sin ganar no sale por otro lado.
-   S-82 (24 dic) · También la que canceló el cliente con «no perdió» (perdio en false: a tiempo, sin confirmar, o se le dijo que no costaba): si el depósito quedó cobrado —el proceso se cortó,
-   o la pasarela lo había cobrado y el barrido lo supo después (cobros › cobradaConSuRegla)— vuelve solo, con la misma llave cx-. La alerta cobrada: queda como rastro. Guardián citaSinPerderSeDevuelve. */
+/* Las que canceló la app anterior, que no lo anotaba: si siguen cobradas y sin su devolución, su deuda se escribe aquí y la termina barrerDeudas. Con la devolución ya pedida (la llave de
+   entonces o la de ahora), no; con una en camino, tampoco: se mira en la vuelta siguiente. Si su aviso ya había salido, no se repite.
+   S-82 (24 dic) · También la que canceló el cliente con «no perdió» (perdio en false: a tiempo, sin confirmar, o se le dijo que no costaba). Guardián citaSinPerderSeDevuelve. */
 const SIN_PERDER = "(o.cancelled_by = 'user' and o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false')";
-export const llaveNegocio = (numero: string) => `${RAZON.negocio.llave}${numero}`;
-/* Las que canceló la app anterior, que no anotaba: se anotan aquí si siguen cobradas y sin su devolución. */
 async function anotarDeAntes(numero: string | null) {
-  await qAcceso({ sistema: "cobros" }, `insert into refund_dues (operation_id, idem_key, reason, created_at)
-     select o.id, case when o.cancel_reason = 'negocio' then 'cbx-' else 'cx-' end || o.number, o.cancel_reason, o.cancelled_at
-       from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where o.kind = 'appointment' and o.status = 'cancelled' and (o.cancel_reason in ('no_llego', 'negocio') or (${SIN_PERDER} and not exists (select 1 from disputes di where di.operation_id = o.id and di.status <> 'won'))) and o.scheduled_at > now() - interval '10 days' and o.scheduled_at < now() + interval '60 days'
-        and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes' and ($1::text is null or o.number = $1) and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)
-        and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.cancel_reason = 'negocio' then 'cbx-' else 'cx-' end || o.number))
-      order by o.scheduled_at limit 50 on conflict (operation_id) do nothing`, [numero]);
-}
-async function repararCanceladas(a: Avisos, numero: string | null) {
-  await anotarDeAntes(numero);
-  const L = (await qAcceso<Deposito & { number: string; uid: string; razon: Razon; dicho: boolean }>({ sistema: "cobros" },
-    `select o.id::text, o.number, o.user_id::text as uid, d.reason as razon, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
-            exists (select 1 from notifications n where n.ref_kind = 'appointment' and n.ref_id = o.number and n.tpl = any(case d.reason when 'negocio' then array['cita_biz_cx', 'sal_cita_biz_cx'] when 'no_llego' then array['biz_cita_nollego'] else array['biz_cita_cx', 'biz_pro_cx', 'biz_sal_cx'] end)) as dicho
-       from refund_dues d join operations o on o.id = d.operation_id join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where d.done_at is null and d.created_at < now() - interval '5 minutes' and ($1::text is null or o.number = $1) and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)
-        and not exists (select 1 from disputes di where di.payment_id = p.id and di.status <> 'won')
-        and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = d.idem_key))
-      order by d.created_at limit 50`, [numero])).rows;
-  for (const x of L) await reparar(a, x).catch((e) => console.error(`[devolver] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
-  await cerrarDebidas(numero ? (await db().query<{ id: string }>(`select id::text from operations where number = $1`, [numero])).rows[0]?.id ?? null : null);
-}
-async function reparar(a: Avisos, x: Deposito & { number: string; uid: string; razon: Razon; dicho: boolean }) {
-  // La de «No me atendieron» sale por su puerta, con la llave de su solicitud.
-  if (x.razon === "no_atendio") { await (await import("./citas-no-atendida")).devolverNoAtendida(x.id, null, false); return; }
-  const biz = x.razon === "negocio", llego = x.razon === "no_llego";
-  const d = await devolverTodo(x, biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: llego ? "El negocio no llegó" : "Cancelación de la cita", idem: `cx-${x.number}`, por: "policy" });
-  // El aviso iba después del dinero: si el proceso se cortó, tampoco salió. Dos pasadas a la vez, uno solo; y si ya se le había dicho, no se repite.
-  if (x.dicho) return;
-  const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` };
-  if (biz) return a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez);
-  await a.negocio(x.number, llego ? "biz_cita_nollego" : "biz_cita_cx", { dinero: dineroAlNegocio(d) }, unaVez);
+  await qAcceso({ sistema: "cobros" }, `insert into refund_dues (operation_id, idem_key, kinds, reason, initiated_by, created_at, told_at)
+     select z.id, z.llave, '{deposit}', $2::jsonb->z.motivo, case when z.motivo = 'negocio' then 'business' else 'policy' end, z.cancelled_at, case when z.dicho then now() end
+       from (select o.id, o.cancelled_at, o.scheduled_at, p.id as pid, case when o.cancel_reason in ('no_llego', 'negocio', 'no_atendio') then o.cancel_reason else 'cancelada' end as motivo,
+                    case o.cancel_reason when 'negocio' then 'cbx-' || o.number when 'no_atendio' then 'ayr-' || (select max(h.id) from help_requests h where h.operation_id = o.id and h.reason = 'noatendio') else 'cx-' || o.number end as llave,
+                    exists (select 1 from notifications n where n.ref_kind = 'appointment' and n.ref_id = o.number and n.tpl = any(case o.cancel_reason when 'negocio' then array['cita_biz_cx', 'sal_cita_biz_cx'] when 'no_llego' then array['biz_cita_nollego']
+                      when 'no_atendio' then array['cita_noatendio', 'sal_cita_noatendio'] else array['biz_cita_cx', 'biz_pro_cx', 'biz_sal_cx'] end)) as dicho
+               from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
+              where o.kind = 'appointment' and o.status = 'cancelled' and (o.cancel_reason in ('no_llego', 'negocio', 'no_atendio') or (${SIN_PERDER} and not exists (select 1 from disputes di where di.operation_id = o.id and di.status <> 'won')))
+                and o.scheduled_at > now() - interval '40 days' and o.scheduled_at < now() + interval '60 days'
+                and o.cancelled_at between now() - case when o.cancel_reason = 'no_atendio' then interval '30 days' else interval '10 days' end and now() - interval '5 minutes' and ($1::text is null or o.number = $1) and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)) z
+      where z.llave is not null and not exists (select 1 from refund_dues d where d.operation_id = z.id)
+        and not exists (select 1 from refunds r where r.payment_id = z.pid and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in (z.llave, z.llave || '-p' || z.pid)))
+      order by z.scheduled_at limit 50 on conflict (idem_key) do nothing`, [numero, JSON.stringify({ ...MOTIVO, cancelada: CANCELADA })]);
 }

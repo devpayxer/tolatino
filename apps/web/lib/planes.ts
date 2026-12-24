@@ -7,6 +7,7 @@ import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { REPONEN_SQL } from "./cita-razones";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Planes recurrentes del Hogar (Fase 4 · bloque 4f-1). Diseño: neg-hogar-plan.js (planForm / planStatus).
    - Día fijo: el N-ésimo día de la semana de cada mes (p. ej. el 2.º martes), en una franja de 2 h desde que abre el negocio.
@@ -105,6 +106,8 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     if (ya) return { ok: true, numero: ya.number };
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);
     if ((await c.query(`select 1 from plan_subscriptions where user_id = $1 and item_id = $2::bigint and status <> 'cancelled'`, [userId, f.svc])).rowCount) return no("Ya tienes este plan.", "You already have this plan.");
+    const tv = await tarjetaParaCobrar(userId, f.pm);
+    if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
     if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
     const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
@@ -136,7 +139,8 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     await crearVisita(c, numero, f.fecha, entorno);
     aviso = { negocio: f.negocio, plan: x.name, dia: f.fecha, cliente: x.cl };
     return { ok: true, numero };
-  }).catch(sinParte("cliente")); // Decisión DE
+  }).catch((e): Res<{ numero: string }> => (e as { constraint?: string } | null)?.constraint === "plan_casa_viva" // H-7 (0840) · quitó la casa mientras contrataba: no quedó nada
+    ? no("Esa casa ya no está. Elige otra.", "That home is gone. Pick another.") : sinParte("cliente")(e)); // Decisión DE
   if (r.ok && aviso) {
     const a = aviso as { negocio: string; plan: Bi; dia: string; cliente: string | null }, av = await import("./avisos"), diaL = diaMes(a.dia);
     await av.avisar(userId, "plan_activo", { plan: a.plan, negocio: "", dia: diaL }, { href: `/plan/${r.numero}`, ref: ["plan", r.numero] });
@@ -699,6 +703,8 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     const quitarProxima = async (todas = false) => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now() and ($2::boolean or not (details ? 'repone'))`, [numero, todas]);
     if (que === "tarjeta") {
       if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+      const tv = await tarjetaParaCobrar(userId, pm);
+      if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
       // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
       if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
       if (!(await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, pm])).rows[0]?.v && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });

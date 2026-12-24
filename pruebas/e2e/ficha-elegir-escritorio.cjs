@@ -6,7 +6,7 @@
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/ficha-elegir-escritorio.cjs (con el servidor de pruebas/servir/servir.sh)
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
-const { sql } = require('../lib/negocio-nuevo.cjs');
+const { sql, abiertoTodoElDia } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B, N = 'barberia-el-primo', PC = { viewport: { width: 1280, height: 900 } };
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const lis = (q) => sql(q).split('\n').filter(Boolean);
@@ -14,7 +14,7 @@ const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now(
 const plano = (s) => s.replace(/\s+/g, ' ').trim();
 
 (async () => {
-  const br = await chromium.launch(), err = [];
+  const br = await chromium.launch(), err = [], vuelve = [];
   const nueva = async (o, lang) => { const c = await br.newContext(o); if (lang) await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => err.push(e.message)); return p; };
   try {
     // ── 1 · La tarjeta de cita ──
@@ -59,7 +59,8 @@ const plano = (s) => s.replace(/\s+/g, ' ').trim();
         and (select count(*) from items i where i.business_id = b.id and i.sell and i.status = 'live' and i.removed_at is null) > 1
       order by b.category_id, (select count(*) from items i where i.business_id = b.id and i.sell and i.status = 'live' and i.removed_at is null) desc, b.id`).map((l) => l.split('|')).concat([['NEG-INMUEBLE', 'rentas-hazleton-latino'], ['NEG-DEALER', 'autos-el-cibao']]);
     ok(M.length === 16, `hay una ficha para cada una de las otras 16 categorías (${M.length})`);
-    for (const [cat, id] of M) if (cat === 'NEG-FOOD') process.on('exit', require('../lib/negocio-nuevo.cjs').abiertoTodoElDia(id)); // de noche, cerrado, sus platos no se abren
+    // Abiertos mientras dura la prueba: desde 15 min antes de cerrar un restaurante enseña su menú y no deja abrir los platos.
+    for (const [, id] of M) vuelve.push(abiertoTodoElDia(id));
     for (const [cat, id] of M) {
       const p = await nueva(PC, 'es'); await p.goto(`${B}/n/${id}`); await p.locator('#sec-cat').waitFor();
       const nombres = [...lis(`select name->>'es' from items where business_id = '${id}' and sell and status = 'live' and removed_at is null and not is_extra order by sort, id limit 40`)];
@@ -72,6 +73,6 @@ const plano = (s) => s.replace(/\s+/g, ' ').trim();
       ok(resp, `${cat} (${id}): tocar algo de la lista ${resp || 'NO HACE NADA'}`); await p.context().close();
     }
     ok(!err.length, `sin errores en la pantalla${err.length ? `: ${err[0].slice(0, 200)}` : ''}`);
-  } finally { await br.close(); }
+  } finally { for (const f of vuelve) f(); await br.close(); }
   console.log(`\n${n} comprobaciones: elegir en la ficha, en computadora`);
 })().catch((e) => { console.error(e); process.exit(1); });

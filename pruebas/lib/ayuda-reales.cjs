@@ -5,5 +5,7 @@ const config = { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 30 };
 const etapa = () => cargar('apps/web/lib/ayuda-etapa.ts', { './config': config });
 const cancelar = () => cargar('apps/web/lib/devolucion-cancelar.ts', {});
 const acuerdo = (db, cobros) => cargar('apps/web/lib/ayuda-acuerdo.ts', { './db': db, './cobros': cobros, './colas': cargar('apps/web/lib/colas.ts', {}) });
-const noAtendida = (db, cobros) => cargar('apps/web/lib/citas-no-atendida.ts', { './ayuda-etapa': etapa(), './cobros': cobros, './config': config, './db': db, './devolucion-cancelar': cancelar() });
-module.exports = { etapa, cancelar, acuerdo, noAtendida };
+/* Lo que se debe devolver (lib/devolucion-sola.ts), real, con la base y los cobros de esa prueba. */
+const deudas = (db, cobros) => cargar('apps/web/lib/devolucion-sola.ts', { './db': db, './cobros': cobros, './devolucion-cancelar': cancelar(), './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') });
+const noAtendida = (db, cobros) => cargar('apps/web/lib/citas-no-atendida.ts', { './devolucion-sola': deudas(db, cobros), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './citas-salidas': { LIMITE_SQL: () => "'{}'::json" }, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'), './ayuda-etapa': etapa(), './cobros': cobros, './config': config, './db': db });
+module.exports = { etapa, cancelar, acuerdo, deudas, noAtendida };

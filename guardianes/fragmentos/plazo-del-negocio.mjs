@@ -23,6 +23,7 @@ const POR_RELOJ = {
   "noche-reservas.ts › responderMesa": [2, CLIENTE],
   "viajes.ts › responderViaje": [2, CLIENTE],
   "visitas-inm.ts › responderVisita": [2, CLIENTE],
+  "visitas-inm.ts › seguirVisitas": [1, "el anuncio estuvo en pausa: el plazo que ya tenía se corre lo que duró la pausa, no se cuenta otro"],
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
   "apartados.ts › apartarPieza": [1, "apartado para recoger: la primera hora que se ofrece es una después de abrir"],
   "ayuda.ts › reponerEn": [1, "la reposición nace confirmada: su plazo es nulo"],

@@ -1,0 +1,51 @@
+// 23 dic (Doctores · S-77) · Guardián saludSinDatosAlEquipo: de una cita de Doctores, el equipo y los avisos no llevan lo que dice algo de la salud de la persona.
+//   (1) en la vista del equipo la cita es «Cita»: sin el servicio, sin decir que falta decidir por el seguro, sin intérprete y sin las frases de su historial;
+//   (2) la Ayuda de esa cita no sale en esa vista (se atiende en su caso) y en Hoy no dice el motivo;  (3) Transacciones y la ficha del caso no dicen el seguro ni el servicio;
+//   (4) la auditoría no guarda la razón ni lo que el consultorio le contestó;  (5) ningún aviso sal_* o biz_sal_* nombra el seguro;  (6) el archivo de calendario dice «Cita».
+// Al revés: pruebas/alreves/alrevesSaludSinDatosAlEquipo.cjs. Lo que pasa de verdad: pruebas/e2e/sal-equipo.cjs y sal4j2.cjs.
+import { readdirSync } from "node:fs";
+const G = "saludSinDatosAlEquipo";
+export const NOMBRE = G;
+const CP = "apps/web/lib/citas-panel.ts", AY = "apps/web/lib/ayuda-cita.ts", TX = "apps/web/lib/admin-tx.ts", CO = "apps/web/lib/admin-colas.ts", AC = "apps/web/app/panel/acciones-citas.ts", ES = "apps/web/app/(app)/cita/[num]/Estado.tsx", MIG = "packages/db/migrations";
+const cuerpoFn = (t, n) => { const i = t.indexOf(`export async function ${n}(`), j = t.indexOf("\nexport ", i + 1); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
+export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinComent }) {
+  for (const f of [CP, AY, TX, CO, AC, ES]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las citas de Doctores");
+  // (1)
+  const cp = sinComent(CP);
+  if (!/\(soloLectura\(\) && x\.salud \? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: x\.st === "seg" \? "pend" : x\.st \} : x\)/.test(cp)) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
+  if (!/\.map\(paraEquipo\)/.test(cuerpoFn(cp, "citasVivas"))) falla(G, CP, 0, "citasVivas pasa por paraEquipo");
+  if (!/paraEquipo/.test(cuerpoFn(cp, "citasLista"))) falla(G, CP, 0, "citasLista pasa por paraEquipo");
+  if (!/Object\.assign\(r, paraEquipo\(r\)\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "citaPanel pasa por paraEquipo");
+  if (!/if \(soloLectura\(\) && r\.salud\) Object\.assign\(r, \{ det: \{ rubro: "salud" \}, nota: null, total: 0, fotos: \[\] \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
+  if (!/sal: d\.rubro === "salud" && !soloLectura\(\) \?/.test(cp)) falla(G, CP, 0, "la ficha de salud (motivo, nota, intérprete) no se arma en la vista del equipo");
+  if (!/soloLectura\(\) && r\.salud \? null : e\.note/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
+  if (!/r\.salud && e\.kind === "declined" && r\.st !== "no"/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
+  // (2)
+  const ay = sinComent(AY);
+  if (!/if \(!r \|\| \(r\.cat === "NEG-SALUD" && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
+  if (!/x\.rub === "salud" && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
+  // (3)
+  const tx = sinComent(TX);
+  if (!/case when o\.details->>'rubro' = 'salud' then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
+  if (/details->'seguro'/.test(tx)) falla(G, TX, 0, "Transacciones no dice nada del seguro de la persona");
+  if (!/case when o\.details->>'rubro' = 'salud' then null else coalesce\(o\.details->'svc'->>'es'/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no dice el servicio de una cita de Doctores");
+  // el importe también lo dice: en Doctores solo hay total cuando va sin seguro
+  const SIN = /case when o\.details->>'rubro' = 'salud' then (?:0|null)(?: when o\.kind = 'appointment' and o\.status = 'confirmed' and coalesce\(o\.details->>'rubro', ''\) in \('auto', 'hogar'\) then \(select t\.total from cita_total_final\(o\.id\) t\))? else o\.total_cents end as total/g, BU = "apps/web/lib/admin-buscar.ts";
+  if ((tx.match(SIN) ?? []).length !== 2) falla(G, TX, 0, "Transacciones y su archivo no llevan el importe de una cita de Doctores");
+  if ((sinComent(CO).match(SIN) ?? []).length !== 1 || !/coalesce\(o\.details->>'rubro', ''\) <> 'salud' then \(select t\.total from cita_total_final/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no lleva el importe de una cita de Doctores");
+  if (!existsSync(BU) || (sinComent(BU).match(SIN) ?? []).length !== 1) falla(G, BU, 0, "el buscador del equipo no lleva el importe de una cita de Doctores");
+  // (4)
+  const ac = sinComent(AC);
+  if (/noseguro: "[^"]*seguro/i.test(ac) || !/`cita\.\$\{paso === "noseguro" \? "por_decidir" : paso\}`/.test(ac)) falla(G, AC, 0, "la auditoría no dice que la cita espera por el seguro");
+  if (!/=== "NEG-SALUD" \? \{\} : \{ total_cents: q\.total \}/.test(ac)) falla(G, AC, 0, "la auditoría no guarda el importe de una cita de Doctores");
+  if (!/\{\} : \{ respuesta: String\(texto\)/.test(ac)) falla(G, AC, 0, "lo que contesta un consultorio no va a la auditoría");
+  // (5) la última versión escrita de cada plantilla, y ninguna migración nueva que lo vuelva a nombrar
+  const B = `${MIG}/1076_avisos_de_salud_sin_seguro.sql`;
+  if (!existsSync(B)) falla(G, B, 0, "falta la migración que deja neutros los avisos de Doctores");
+  for (const f of readdirSync(MIG).filter((x) => x.endsWith(".sql") && x >= "1076")) {
+    const t = readFileSync(`${MIG}/${f}`, "utf8").replace(/^\s*--.*$/gm, "");
+    for (const s of t.split(";")) if (/notif_templates/.test(s) && /'(?:biz_)?sal_/.test(s) && [...s.matchAll(/'(\{"es":[^']*\})'/g)].some((m) => /seguro|insurance|uninsured|insured/i.test(m[1]))) falla(G, `${MIG}/${f}`, 0, "un aviso de Doctores no nombra el seguro: se lee en la pantalla bloqueada");
+  }
+  // (6)
+  if (!/`SUMMARY:\$\{sal \? E2\("Cita", "Appointment"\)/.test(sinComent(ES))) falla(G, ES, 0, "el archivo de calendario de una cita de Doctores dice solo «Cita»");
+}

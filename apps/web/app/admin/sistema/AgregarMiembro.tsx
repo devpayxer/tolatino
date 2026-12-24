@@ -1,13 +1,14 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import type { Resultado } from "../acciones";
 import { A } from "../ui";
+import { conRedAdm } from "@/lib/con-red";
 import { useE2 } from "../idioma-admin";
 
 export function AgregarMiembro({ roles, accion }: { roles: { key: string; name: string }[]; accion: (p: Resultado | null, f: FormData) => Promise<Resultado> }) {
   const { E2 } = useE2();
   const [abierto, setAbierto] = useState(false);
-  const [estado, enviar, pendiente] = useActionState(accion, null);
+  const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accion(p, f), E2("", "x") === "x"), null);
   if (!abierto)
     return (
       <div className="flex flex-col gap-1">
@@ -17,7 +18,8 @@ export function AgregarMiembro({ roles, accion }: { roles: { key: string; name: 
     );
   const campo = "h-12 w-full rounded-input border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] font-semibold text-ink outline-none focus:border-ink";
   return (
-    <form action={async (f) => { await enviar(f); }} className="flex flex-col gap-3 rounded-card border border-line bg-white p-4">
+    // onSubmit y no action: con action React vacía los campos al terminar, también si falló (ADM-6: lo escrito no se pierde) 
+    <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); startTransition(() => enviar(f)); }} className="flex flex-col gap-3 rounded-card border border-line bg-white p-4">
       <span className="font-display text-[17px] font-extrabold tracking-[-0.02em]">{E2("Agregar al equipo", "Add to team")}</span>
       <p className="text-[13px] text-text-2">{E2("La persona ya debe tener cuenta (entró con su teléfono). Su acceso depende del rol.", "The person must already have an account (signed in with their phone). Their access depends on the role.")}</p>
       <label className="flex flex-col gap-1.5"><span className="font-mono text-[10px] font-bold tracking-[0.14em] text-text-muted">{E2("TELÉFONO", "PHONE")}</span>

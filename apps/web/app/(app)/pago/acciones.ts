@@ -62,6 +62,15 @@ export async function quitarTarjeta(pm: string): Promise<{ ok: true } | { ok: fa
   return { ok: true };
 }
 
+/* 23 dic (TAR-1) · De las tarjetas que la hoja «Método de pago» enseña, las que la persona ya quitó (en otra pestaña): la hoja las saca de la lista. */
+export async function tarjetasQuitadas(pms: string[]): Promise<string[]> {
+  if (!(await mismoOrigen())) return [];
+  const u = await yo();
+  const L = (Array.isArray(pms) ? pms : []).filter((x) => typeof x === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(x)).slice(0, 20);
+  if (!u || !L.length) return [];
+  return (await qAcceso<{ pm: string }>({ usuario: u.id }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and stripe_pm_id = any($2::text[]) and status = 'removed'`, [u.id, L])).rows.map((x) => x.pm);
+}
+
 /* 9k · 3-D Secure: después de la hoja, el servidor mira la respuesta del banco (Stripe) y, si se confirmó, la verificación queda hecha y la pantalla
    vuelve a enviar lo mismo. En el sandbox, la hoja contesta por el «banco» simulado. Solo la verificación de quien está en la sesión. */
 export async function verificarPago(pi: string): Promise<{ ok: true; listo: boolean } | { ok: false; msg: Bi }> {

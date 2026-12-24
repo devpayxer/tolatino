@@ -8,6 +8,7 @@ import { cambiarRepeticion, crearEnvio, envioDeQuienPide, moverTramo, nuevoLink,
 import { cotizar, type Cotizacion } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
 import { qAcceso } from "./acceso-db";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 9w-11 · El servidor de la app de quien pide un Mandao (diseño R-002: Mandao-App.dc.html y Envio-Link.dc.html; plan repartidor-envios-mandao.md §2.4,
    §3, §5.3 y §6.2). Las pantallas llaman SOLO a este archivo (y a verLink/actuarLink de reparto-envios.ts para el link); aquí se decide todo:
@@ -240,6 +241,8 @@ export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedi
     return NO_PROGRAMAR_BORRADO();
   // 9w-12c · Solo con una tarjeta GUARDADA de la persona (payment_methods: en Stripe, adjunta a su cliente al guardarla): la cancelación con cargo, la propina
   // de después, el «cada semana» y la dirección que pone la otra persona se cobran después con esa misma tarjeta (guardián mandaoTarjetaGuardada).
+  const tv = await tarjetaParaCobrar(userId, p.pm);
+  if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
   if (!(await qAcceso({ usuario: userId }, `select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, p.pm])).rowCount)
     return no("Elige una de tus tarjetas guardadas.", "Choose one of your saved cards.");
   const rr = await resolver(userId, p);

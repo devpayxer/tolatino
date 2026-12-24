@@ -201,7 +201,7 @@ export async function idEntrega(numero: string): Promise<string | null> {
 
 /* El Super Admin: el recorrido completo de una entrega (todas sus rutas) mientras no se purgue. Pide permiso tx:ver, que el pedido sea de sus
    ciudades y un motivo, que queda en la auditoría ANTES de devolver nada. */
-export type RutaAdmin = { numero: string; negocio: string; ciudad: string; rutas: { desde: string; hasta: string | null; fin: string | null; paso: string; distancia: number; n: number; rechazadas: number; purgada: boolean }[];
+export type RutaAdmin = { numero: string; negocio: string; ciudad: string; tz: string; rutas: { desde: string; hasta: string | null; fin: string | null; paso: string; distancia: number; n: number; rechazadas: number; purgada: boolean }[];
   puntos: { lat: number; lng: number; at: string; acc: number | null; src: string }[]; destino: [number, number] | null };
 export async function rutaAdmin(s: Staff, numero: string, motivo: string): Promise<{ ok: true; r: RutaAdmin } | { ok: false; msg: string }> {
   if (!s.puede("tx", "ver")) return { ok: false, msg: "Tu rol no ve transacciones." };
@@ -209,8 +209,8 @@ export async function rutaAdmin(s: Staff, numero: string, motivo: string): Promi
   const m = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
   if (m.length < 10) return { ok: false, msg: "Escribe el motivo (al menos 10 letras): ver la ruta de una persona queda en la auditoría." };
   return tx(async (c) => {
-    const o = (await c.query<{ id: string; city: string; negocio: string; dlat: number | null; dlng: number | null }>(
-      `select o.id::text, o.city_id as city, b.name as negocio, st_y(a.geo::geometry) as dlat, st_x(a.geo::geometry) as dlng
+    const o = (await c.query<{ id: string; city: string; tz: string; negocio: string; dlat: number | null; dlng: number | null }>(
+      `select o.id::text, o.city_id as city, zona_ciudad(o.city_id) as tz, b.name as negocio, st_y(a.geo::geometry) as dlat, st_x(a.geo::geometry) as dlng
          from operations o join businesses b on b.id = o.business_id left join user_addresses a on a.id::text = o.details->'to'->>'addressId' and a.user_id = o.user_id
         where o.number = $1 and o.kind in ${KIND_REPARTO} and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0];
     if (!o) return { ok: false, msg: "Ese pedido no existe o no es de tus ciudades." } as const;
@@ -221,7 +221,7 @@ export async function rutaAdmin(s: Staff, numero: string, motivo: string): Promi
     await auditar(c, { actor: s.id, action: "ruta.ver", targetKind: "operation", targetId: numero, city: o.city, after: { pedido: numero, rutas: R.length }, reason: m });
     const P = (await c.query<{ lat: number; lng: number; at: string; acc: number | null; src: string }>(
       `select st_y(geom::geometry) as lat, st_x(geom::geometry) as lng, ${ISO("at")} as at, accuracy_m as acc, source as src from delivery_positions where operation_id = $1::bigint order by at limit 2000`, [o.id])).rows;
-    return { ok: true, r: { numero, negocio: o.negocio, ciudad: o.city, destino: o.dlat != null && o.dlng != null ? [Number(o.dlat), Number(o.dlng)] : null,
+    return { ok: true, r: { numero, negocio: o.negocio, ciudad: o.city, tz: o.tz, destino: o.dlat != null && o.dlng != null ? [Number(o.dlat), Number(o.dlng)] : null,
       rutas: R.map((x) => ({ desde: x.desde, hasta: x.hasta, fin: x.fin, paso: x.paso, distancia: x.distancia, n: x.n, rechazadas: x.rech, purgada: x.purgada })),
       puntos: P.map((x) => ({ lat: Number(x.lat), lng: Number(x.lng), at: x.at, acc: x.acc == null ? null : Math.round(Number(x.acc)), src: x.src })) } } as const;
   });
