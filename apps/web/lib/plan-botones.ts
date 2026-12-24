@@ -54,10 +54,10 @@ async function seRepone(c: PoolClient, p: P, v: V): Promise<boolean> {
   if (p.st === "cancelled" || p.pausaMes || v.det.reponePor === "nadie") return false;
   return !(await c.query(`select 1 from operations x where x.kind = 'appointment' and x.details->>'plan' = $1 and x.id <> $2::bigint and x.details->>'repuestaPor' = 'nadie' and plan_mes_de_visita(x.details, x.scheduled_at, $3) = $4::date limit 1`, [p.num, v.id, p.tz, v.mes])).rowCount;
 }
-async function quitar(c: PoolClient, id: string, razon: "a_tiempo" | "tarde" | "plan", nota: Bi, uid: string): Promise<void> {
-  await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || '{"perdio": false}'::jsonb, updated_at = now() where id = $1::bigint and kind = 'appointment'`, [id, razon]);
+export async function quitar(c: PoolClient, id: string, razon: "a_tiempo" | "tarde" | "plan" | "equipo", nota: Bi, uid: string, por: "user" | "admin" = "user"): Promise<void> {
+  await c.query(`update operations set status = 'cancelled', cancelled_by = $3, cancelled_at = now(), cancel_reason = $2, details = details || '{"perdio": false}'::jsonb, updated_at = now() where id = $1::bigint and kind = 'appointment'`, [id, razon, por]);
   await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [id]);
-  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', 'user', $2, $3::jsonb)`, [id, uid, JSON.stringify(nota)]);
+  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $4, $2, $3::jsonb)`, [id, uid, JSON.stringify(nota), por]);
 }
 const alDiaDe = (c: PoolClient, p: P) => mesesAlDia(c, { id: p.id, numero: p.num }, ENTORNO);
 /* Dónde cae la visita de un mes: la que ya está puesta o, si todavía no, su día en el plan. */
@@ -320,6 +320,7 @@ async function porDevolver(c: PoolClient, p: P, L: V[], F: FilaMes[]): Promise<D
   const D: Debe[] = [];
   for (const f of F) {
     if (f.estado !== "paid") continue;
+    if (f.motivo === "equipo") continue; // ya lo decidió el equipo: se dio, o su devolución va en camino
     const v = L.find((x) => x.mes === f.mes), monto = (await c.query<{ n: number }>(`select amount_cents - refunded_cents as n from payments where id = $1::bigint`, [f.pago])).rows[0]?.n ?? 0;
     if (v) { if (!v.detail && v.futura && (!v.tarde || p.ido)) D.push({ mes: f.mes, pago: f.pago!, monto, visita: v }); continue; }
     const q = (await c.query<{ dada: boolean; vencida: boolean }>(`select coalesce(bool_or(plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone $3)::date, $4::date) in ('dada', 'sin_marcar')), false) as dada, coalesce(bool_or(v.status = 'expired' and not v.details ? 'repuestaPor'), false) as vencida
@@ -358,7 +359,7 @@ export async function reponerCalladas(c: PoolClient, planId: string): Promise<{ 
   for (const v of (await c.query<{ id: string; num: string; dia: string; mes: string; st: string; plan: string; tz: string }>(`select v.id::text, v.number as num, (v.scheduled_at at time zone ci.timezone)::date::text as dia, m.month::text as mes, s.status as st, o.number as plan, ci.timezone as tz
       from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
       join operations v on v.kind = 'appointment' and v.details->>'plan' = o.number and plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone) = m.month and v.status = 'expired' and not v.details ? 'repuestaPor' and v.details ? 'mes'
-     where m.plan_id = $1::bigint and m.state = 'paid' order by v.id`, [planId])).rows) {
+     where m.plan_id = $1::bigint and m.state = 'paid' and m.motivo <> 'equipo' order by v.id`, [planId])).rows) {
     if (v.st === "cancelled") { await vencidaARevision(c, planId, v.plan, v.tz, v.mes); continue; }
     R.push({ id: v.id, num: v.num, dia: v.dia, rep: await reponerVisita(c, v.id, "silencio") });
   }

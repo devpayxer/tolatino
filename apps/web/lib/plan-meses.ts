@@ -112,7 +112,7 @@ export async function mesARevision(c: PoolClient, planId: string, mes: string, m
 }
 /* Un mes pagado cuya visita venció sin que nadie dijera si se dio, y que ya no se puede reponer: a revisión, con su caso. */
 export async function mesPagadoARevision(c: PoolClient, planId: string, mes: string): Promise<void> {
-  const f = (await c.query<{ id: string; op: string; negocio: string; ciudad: string }>(`update plan_months m set state = 'review', motivo = 'visita_sin_marcar' from plan_subscriptions s where m.plan_id = $1::bigint and m.month = $2::date and m.state = 'paid' and s.id = m.plan_id
+  const f = (await c.query<{ id: string; op: string; negocio: string; ciudad: string }>(`update plan_months m set state = 'review', motivo = 'visita_sin_marcar' from plan_subscriptions s where m.plan_id = $1::bigint and m.month = $2::date and m.state = 'paid' and m.motivo <> 'equipo' and s.id = m.plan_id
       returning m.id::text, s.operation_id::text as op, s.business_id as negocio, m.city_id as ciudad`, [planId, mes])).rows[0];
   if (!f) return;
   await evento(c, f.op, `Mes ${mes.slice(0, 7)} del plan: lo revisa To'Latino`, `Plan month ${mes.slice(0, 7)}: To'Latino reviews it`);
@@ -155,7 +155,7 @@ export async function alDia(c: PoolClient, planId: string, poner: (fecha: string
   }
   // Pagado y ya atrás, sin ninguna visita en pie, dada ni por marcar (el plan estuvo parado, o se quitó sin pasar por los botones) y sin una de repuesto que esté por volver: lo pagado sigue adelante, nunca se queda sin visita.
   if (activo && next) for (const f of await filasDelPlan(c, planId))
-    if (f.estado === "paid" && f.mes < mesDe(next) && !V.some((v) => v.mes === f.mes && (v.vuelve || v.clase !== "fuera" || (v.st === "expired" && !v.repuesta)))) await pasarPago(c, planId, f.mes);
+    if (f.estado === "paid" && f.mes < mesDe(next) && f.motivo !== "equipo" && !V.some((v) => v.mes === f.mes && (v.vuelve || v.clase !== "fuera" || (v.st === "expired" && !v.repuesta)))) await pasarPago(c, planId, f.mes);
   if (activo && next) {
     const cerrado = new Set((await filasDelPlan(c, planId)).filter((f) => ["skipped", "moved", "refunded"].includes(f.estado)).map((f) => f.mes));
     while (cerrado.has(mesDe(next))) next = siguienteVisita(next, p.dow, p.nth, null);
@@ -239,6 +239,22 @@ export async function pasarPago(c: PoolClient, planId: string, mes: string): Pro
   await evento(c, p.op, `Lo pagado de ${mes.slice(0, 7)} pasa a ${a.slice(0, 7)}: ese mes no se cobra`, `The ${mes.slice(0, 7)} payment moves to ${a.slice(0, 7)}: that month is not charged`);
   return { ok: true, a };
 }
+
+/* ── Pieza 6a · Lo que decide el equipo ── */
+/* La ÚNICA que escribe lo que una persona del equipo decidió sobre un mes (motivo 'equipo'): lib/plan-cola.ts, con todo tomado y el caso abierto. Solo sobre uno en revisión, o para dejar su
+   motivo en uno ya devuelto o ya pasado a otro mes. 'open' se cobra en el día de la visita que se dio (contada): lo exige aquí, y la base solo lo deja con este motivo. */
+export async function mesDelEquipo(c: PoolClient, id: string, x: { estado: "open"; visita: string; contada: string } | { estado: "paid" | "skipped" | "moved" | "refunded"; pago?: string | null; visita?: string | null }): Promise<boolean> {
+  const f = (x.estado === "open"
+    ? await c.query<{ mes: string; op: string }>(`update plan_months m set state = 'open', motivo = 'equipo', visit_op = $2::bigint, counted_on = $3::date from plan_subscriptions s where m.id = $1::bigint and m.state = 'review' and $3::date is not null and s.id = m.plan_id
+        returning m.month::text as mes, s.operation_id::text as op`, [id, x.visita, x.contada])
+    : await c.query<{ mes: string; op: string }>(`update plan_months m set state = $2, motivo = 'equipo', payment_id = coalesce($3::bigint, m.payment_id), visit_op = coalesce($4::bigint, m.visit_op) from plan_subscriptions s where m.id = $1::bigint
+        and (m.state = 'review' or (m.state = $2 and m.state in ('refunded', 'moved'))) and s.id = m.plan_id returning m.month::text as mes, s.operation_id::text as op`, [id, x.estado, x.pago ?? null, x.visita ?? null])).rows[0];
+  if (!f) return false;
+  await evento(c, f.op, `Mes ${f.mes.slice(0, 7)} del plan: lo decidió To'Latino`, `Plan month ${f.mes.slice(0, 7)}: decided by To'Latino`);
+  return true;
+}
+/* Un pago cobrado que no se había aplicado a su mes: cuenta como cualquier cobro hecho. */
+export const pagoAplicado = (c: PoolClient, planId: string) => c.query(`update plan_subscriptions set charges_ok = charges_ok + 1, updated_at = now() where id = $1::bigint`, [planId]);
 
 /* ── Pieza 3 · El estado del mes sigue a su pago ── */
 /* ¿El mes de esta visita está en revisión? No es «pagada» y no se cobra, pero nada automático quita ni devuelve su visita: la decide el equipo. Sin fila, no. */

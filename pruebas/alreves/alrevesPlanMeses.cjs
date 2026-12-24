@@ -6,6 +6,7 @@ const B = 'apps/web/lib/plan-botones.ts', CF = 'apps/web/lib/citas-flujo.ts', S5
 const AP = 'apps/web/lib/ayuda-plan.ts', AC = 'apps/web/lib/ayuda-cita.ts', COL = 'apps/web/app/admin/acciones-colas.ts';
 const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs', S3 = 'packages/db/migrations/1272_plan_meses_revisar.sql', CO = 'apps/web/lib/cobros.ts', DI = 'apps/web/lib/disputas.ts', SE = 'apps/web/lib/stripe-eventos.ts', S4 = 'packages/db/migrations/1273_plan_meses_cobro.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
+const QC = 'apps/web/lib/plan-cola.ts', QA = 'apps/web/app/admin/acciones-colas.ts', QS = 'apps/web/lib/plan-convertir.ts', QV = 'apps/web/app/admin/PlanesConvertir.tsx', QT = 'apps/web/lib/colas.ts', S6 = 'packages/db/migrations/1276_plan_meses_cola.sql';
 const casos = [
   [S, 'constraint plan_months_un_mes unique (plan_id, month)', 'constraint plan_months_un_mes unique (id, month)', 'perdió una llave'],
   [S, "create unique index if not exists plan_months_un_pago_un_mes", "create index if not exists plan_months_un_pago_un_mes", 'perdió una llave'],
@@ -103,7 +104,7 @@ const casos = [
   [T, 'if (f.estado === "paid" && f.mes < mesDe(next) &&', 'if (f.estado === "open" && f.mes < mesDe(next) &&', 'queda atrás sin visita'],
   [S5, "when p_st = 'cancelled' and p_det ? 'cuenta' then 'dada'", "when p_st = 'cancelled' and p_det ? 'cuenta' then 'fuera'", 'al cancelarla tarde no se cobra'],
   [S5, "m.state = 'paid' and plan_pago_en_duda(m.payment_id) is null", "m.state = 'paid'", 'queda atrás sin visita'],
-  [T, "m.month = $2::date and m.state = 'paid' and s.id", "m.month = $2::date and s.id", 'nadie más cambia el estado'],
+  [T, "m.month = $2::date and m.state = 'paid' and m.motivo <> 'equipo' and s.id", "m.month = $2::date and s.id", 'nadie más cambia el estado'],
   [P, 'if (que === "saltar" && s.meses?.length) {', 'if (false) {', 'se puede saltar una visita'],
   [B, 'if (p.fijos) return { ok: false, msg: FIJA_NO_SALTA };', '', 'se puede saltar una visita'],
   [PE, '...(p.meses?.length ? (fija ? [', '...(false ? (fija ? [', 'se puede saltar una visita'],
@@ -127,6 +128,30 @@ const casos = [
   [AC, 'const alEquipo = sinMes && (', 'const alEquipo = false && (', 'promete un monto'],
   [AC, 'if (sinMes && dec === "alt") return', 'if (false) return', 'promete un monto'],
   ['apps/web/app/admin/Colas.tsx', 'const t = hayDelMes(h.mes, "equipo");', 'const t = { es: "", en: "" };', 'no sale de lo cobrado de verdad'],
+  // (10) pieza 6a
+  [T, "m.state = 'review' and $3::date is not null", "$3::date is not null", 'no está en revisión'],
+  [T, "and (m.state = 'review' or (m.state = $2 and m.state in ('refunded', 'moved')))", '', 'no está en revisión'],
+  [T, "m.state = 'paid' and m.motivo <> 'equipo' and s.id", "m.state = 'paid' and s.id", 'nadie más cambia el estado'],
+  [T, 'f.mes < mesDe(next) && f.motivo !== "equipo" &&', 'f.mes < mesDe(next) &&', 'se vuelve a dudar'],
+  [B, '    if (f.motivo === "equipo") continue;', '', 'se vuelve a dudar'],
+  [B, "m.state = 'paid' and m.motivo <> 'equipo' order by", "m.state = 'paid' order by", 'se vuelve a dudar'],
+  [QC, "  await abre();\n", '', 'no toma todo en su orden'],
+  [QC, "  await c.query(`select 1 from plan_months where id = $1::bigint for update`, [x.fila]);\n", '', 'no toma todo en su orden'],
+  [QC, 'if (o.visto !== x.visto) throw', 'if (false) throw', 'decide otra cosa de la que se vio'],
+  [QC, 'if (m.traba) throw new NoSeDecide(m.traba);', '', 'no toma todo en su orden'],
+  [QC, 'P.some((x) => x.abierta) ? DISPUTA : ', '', 'sin terminar'],
+  [QC, 'cobros.camino ? COBRANDO : ', '', 'sin terminar'],
+  [QC, 'volvio ? op("dio", "ya_volvio", 0) : ', '', 'ya volvió'],
+  [QC, 'if (!r.ok) throw new NoSeDecide(r.msg);', '', 'a medias'],
+  [QA, `  if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));\n  const m = motivoOk(texto);\n  if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));\n  if (!Object.hasOwn`, `  const m = motivoOk(texto);\n  if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));\n  if (!Object.hasOwn`, 'sin sus permisos'],
+  [QA, '    if (await esSuPersona(c, s.id, ...k.cuentas)) return E2(PC.ES_SUYO.es, PC.ES_SUYO.en);\n', '', 'sin sus permisos'],
+  [QA, '      await cerrar(c, q!, s, que, m);\n', '', 'sin sus permisos'],
+  [QA, 'actorId: s.id, nadieMira: true, sinVisita: true }), m);', 'actorId: s.id }), m);', 'sin sus permisos'],
+  [QT, 'slaCfg: "cola_sla_plan", roles: ["admin", "finanzas", "lectura"]', 'slaCfg: "cola_sla_plan", roles: ["admin", "finanzas", "soporte", "lectura"]', 'alguien más'],
+  [S6, "'{admin,finanzas,lectura}'", "'{admin,finanzas,soporte,lectura}'", 'alguien más'],
+  [QS, '  if (!s.puede("tx", "ver")) return null;\n', '', 'el informe en seco'],
+  [QS, 'await c.query("set transaction read only");', '', 'el informe en seco'],
+  [QV, 'v: "action", off: true, onClick', 'v: "action", onClick', '«Convertir» se puede tocar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
