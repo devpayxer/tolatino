@@ -26,6 +26,7 @@ import { corteAlConfirmar, coverAl, coverDeL, coverSube, decidirDuda, diaNoche, 
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { devolverLoCobrado } from "./citas-salidas";
 import { precioCambio } from "./total-servicio";
 import { formaAbierta, formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
@@ -460,6 +461,8 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido.
       despues = async () => {
         const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });
+        // Seguridad · S-117 · Se le dijo que no costaba: si al soltar la retención ya estaba cobrada, se devuelve con la misma llave.
+        if (!pierde && d?.e === "cobrada") Object.assign(d, await devolverLoCobrado(o.id, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" }));
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
         await avisarCliente(numero, "noche_cx", { dinero: dineroAlCancelarCliente(d, lista ? { es: "Saliste de la lista.", en: "You left the list." }
           : pierde ? (queda === o.dep ? { es: `El depósito de ${usdN(queda)} se quedó con ${o.negocio}.`, en: `The ${usdN(queda)} deposit stayed with ${o.negocio}.` }

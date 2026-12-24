@@ -166,7 +166,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
         const alerta = async () => !!(await v1(`select 1 as x from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`plan-visita:${s.id}`]));
         return { b, num, sub, pago, cita, alerta, s0: s, aviso: () => avisados.filter((a) => a.u === yo && /^plan_cancelado/.test(a.tpl)).pop() };
       };
-      const cancela = (x) => { devs = []; avisados.length = 0; return PL.planCliente(yo, x.num, 'cancelar'); };
+      const cancela = (x, visto = 0) => { devs = []; avisados.length = 0; return PL.planCliente(yo, x.num, 'cancelar', undefined, visto); };
       let x = await pagado(), p = await x.pago(); ok(x.s0.ok === 1 && p.monto === 14900 && p.st === 'captured', 'mes cobrado, visita pagada por delante', { s: x.s0, p });
       await estado(x.b, 'suspended'); await PL.barrerPlanes({ numero: x.num });
       ok((await x.sub()).razon === 'negocio' && (await x.cita()).st === 'confirmed', 'suspendido: en pausa por el negocio y la visita pagada en pie');
@@ -175,7 +175,8 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(av?.tpl === 'plan_cancelado_dev' && /149/.test(av.v.dinero.es) && /149/.test(av.v.dinero.en) && /149/.test(r.dinero?.es ?? ''), 'el aviso y la pantalla dicen lo que vuelve', { av, r });
       r = await cancela(x); await PL.barrerPlanes({ numero: x.num }); ok(!r.ok && (await x.pago()).n === 1 && devs.length === 0, 'otra vez: ni se cancela ni se devuelve de nuevo', r);
 
-      x = await pagado(); r = await cancela(x); p = await x.pago(); av = x.aviso();
+      x = await pagado(); r = await cancela(x); ok(!r.ok && r.cargo === 14900 && (await x.sub()).st === 'active' && (await PL.planVista(yo, x.num)).pierde === 14900, 'con el negocio vivo y la visita pagada: primero se dice lo que se pierde', r);
+      r = await cancela(x, 14900); p = await x.pago(); av = x.aviso();
       ok(r.ok && !r.dinero && p.dev === 0 && p.n === 0 && av?.tpl === 'plan_cancelado', 'con el negocio vivo, como siempre: no se devuelve', { r, p, av });
 
       x = await pagado(); await estado(x.b, 'suspended'); await q(`update operations set status = 'done', status_detail = 'done' where id = $1::bigint`, [(await x.cita()).id]);

@@ -473,7 +473,9 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
               idem: `vcx-${numero}`, por: "policy", seQueda: mitad });
           return { p, mitad, d };
         };
-        const x = await cerrar(await leerP());
+        let x = await cerrar(await leerP());
+        // Seguridad · S-117 · Se le dijo que no costaba: si al soltar la retención ya estaba cobrada, se devuelve con la misma llave.
+        if (!cobra && x.d.e === "cobrada") x = await cerrar(await leerP());
         if (fallo) await alertarCapturaTarde(numero, x.p?.id ?? null, { err }, x.d);
         else if (capturaSinRespuesta(cap)) await alertarCapturaTarde(numero, x.p?.id ?? null, { codigo: cap.codigo }, x.d);
         // 25 nov (LAUNCH g) · La captura tarde SÍ había salido (al soltar, Stripe la encontró cobrada y la base ya la dice cobrada, con su alerta cobrada:): la
