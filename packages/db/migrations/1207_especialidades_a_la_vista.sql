@@ -65,23 +65,42 @@ begin
 end $$;
 
 create or replace function filtros_a_la_vista(p_business text) returns text[] language plpgsql stable set search_path = public, pg_temp set plan_cache_mode = force_generic_plan as $$
-declare b businesses; todas text[]; vista text[]; ocultas text[]; quita text[];
+declare b businesses; todas text[]; vista text[]; ocultas text[]; quita text[]; tipo text; tipo_v text; d record;
 begin
   select * into b from businesses where id = p_business;
   vista := subcategorias_a_la_vista(p_business);
   if b.subcategory_ids <@ vista then return b.filter_values; end if;
   ocultas := array(select u from unnest(b.subcategory_ids) u where not (u = any (vista)));
+  tipo := tipo_negocio(b.category_id, b.subcategory_ids); tipo_v := tipo_negocio(b.category_id, vista);
   todas := filtros_derivados(b);
   b.subcategory_ids := vista;
   quita := array(select x from unnest(todas) x except select x from unnest(filtros_derivados(b)) x);
-  -- Autos (lib/autos.ts): «sin crédito» también lo dice su herramienta o su tipo.
-  if ocultas && array['NEG-DEALER-05'] and not exists (select 1 from dealer_settings s where s.business_id = b.id and (s.no_credit or s.kind_override = 'bhph'))
-    and tipo_negocio(b.category_id, vista) is distinct from 'bhph' then quita := quita || 'sincredito'::text; end if;
+  -- El tipo de negocio también sale de sus especialidades: el de todas y el de las que están a la vista (el que fuerza su herramienta, kind_override, va primero en los dos).
+  -- Autos (lib/autos.ts): «sin crédito», «enganche bajo» y «reporta al buró» salen del tipo «compre aquí, pague aquí»; las dos primeras, además, de su herramienta.
+  if b.category_id = 'NEG-DEALER' then
+    select s.no_credit, s.itin and s.itin_down_cents <= 150000 as itin, s.kind_override as ov into d from dealer_settings s where s.business_id = b.id;
+    if (tipo = 'bhph' or ocultas && array['NEG-DEALER-05']) and coalesce(d.ov, tipo_v) is distinct from 'bhph' then
+      quita := quita || 'reporta'::text;
+      if d.no_credit is not true then quita := quita || 'sincredito'::text; end if;
+      if d.itin is not true then quita := quita || 'enganche'::text; end if;
+    end if;
+  end if;
   -- Iglesias (lib/fe.ts): «repatriación» también sale de un servicio suyo que está a la venta.
   if ocultas && array['NEG-FE-32'] and not exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and not i.is_extra and i.sell and i.status = 'live'
       and i.name->>'es' ~* '^repatriaci' and articulo_permitido(b.id, i.template_id, i.subcategory_id, i.created_at)) then quita := quita || 'repatria'::text; end if;
   -- Bienes Raíces (lib/inmuebles.ts): «primera casa» sale de cualquiera de las dos.
   if ocultas && array['NEG-INMUEBLE-21', 'NEG-INMUEBLE-24'] and not (vista && array['NEG-INMUEBLE-21', 'NEG-INMUEBLE-24']) then quita := quita || 'primera'::text; end if;
+  --   «Comprar» y «sin comisión» salen del tipo o de una propiedad en venta; «gratis», del tipo.
+  if b.category_id = 'NEG-INMUEBLE' then
+    select s.kind_override as ov into d from inm_settings s where s.business_id = b.id;
+    tipo := coalesce(d.ov, tipo); tipo_v := coalesce(d.ov, tipo_v);
+    if tipo = 'derechos' and tipo_v is distinct from 'derechos' then quita := quita || 'gratis'::text; end if;
+    if tipo in ('venta', 'hipo') and tipo_v is distinct from tipo and not exists (select 1 from property_listings p join items i on i.id = p.item_id where p.business_id = b.id and i.svc_kind = 'venta'
+        and p.status in ('available', 'pending') and p.senior_status in ('none', 'ok') and i.status = 'live' and i.removed_at is null and articulo_permitido(b.id, i.template_id, i.subcategory_id, i.created_at)) then
+      if coalesce(tipo_v, '') not in ('venta', 'hipo') then quita := quita || 'comprar'::text; end if;
+      if coalesce(tipo_v, '') <> 'venta' then quita := quita || 'nocom'::text; end if;
+    end if;
+  end if;
   return array(select x from unnest(b.filter_values) with ordinality u(x, n) where not (x = any (quita)) order by n);
 end $$;
 

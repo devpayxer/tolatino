@@ -125,7 +125,7 @@ const FILTRO: Record<string, string> = {
   ebt: `b.filter_values @> array['ebt']`,
   sinseg: `b.filter_values && array['sinseguro','escala']`,
   sinssn: `b.filter_values && array['sinssn','itin']`,
-  free: `b.filter_values && array['gratis','sincover','gratis1','diagfree','presfree']`,
+  free: CON_FILTRO("b", "&&", "array['gratis','sincover','gratis1','diagfree','presfree']"),
 };
 
 export type Opciones = { punto: Punto; cat?: string | null; quitar?: string[]; orden?: "rel" | "near" | "best"; pagina?: number; limite?: number; vivo?: boolean };

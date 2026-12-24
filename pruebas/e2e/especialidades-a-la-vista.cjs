@@ -73,7 +73,7 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     const F = await L('ficha').ficha(NEG, 'es', P); ok(F.subsLinea === [nom[LIBRE], nom[TATU]].join(' · '), 'la ficha (y su título, su descripción y sus datos para buscadores)', F.subsLinea);
     const m = await mapa(null); sin((m.pins ?? m.items ?? Object.values(m).find(Array.isArray)).find((x) => x.id === NEG), 'el mapa');
     sin(await L('reclamos').recuperar(NEG, null, 'es'), 'reclamar el negocio'); sin(await L('resenas').paraEscribir(NEG, yo, null), 'escribir una reseña');
-    ok((await L('resenas').paraEscribir(NEG, yo, null, 'en')).subs !== (await L('resenas').paraEscribir(NEG, yo, null)).subs, 'en inglés, sus especialidades salen en inglés (BEL-35)');
+    ok((await L('resenas').paraEscribir(NEG, yo, null, 'en')).negocio.meta !== (await L('resenas').paraEscribir(NEG, yo, null)).negocio.meta, 'en inglés, sus especialidades salen en inglés (BEL-35)');
     sin((await L('mi-cuenta').misGuardados(yo)).negocios.find((x) => x.id === NEG), 'Guardados');
     sin((await L('comunidad').negociosParaRecomendar(P.ciudad, 'zafiro')).find((x) => x.id === NEG), 'recomendarlo en la comunidad'); ok(!(await L('comunidad').negociosParaRecomendar(P.ciudad, nom[LASER])).some((x) => x.id === NEG), 'y ahí tampoco se encuentra por ella');
     await q(`update businesses set modules_on = array_append(modules_on, 'jobs'), modules_off = coalesce(modules_off, '{}') - 'jobs' where id = $1`, [NEG]); await q(`update job_postings set business_id = $1 where id = $2`, [NEG, job.id]); { const j = await L('jobs').vacanteDetalle(NEG, job.id, null); ok(j && !j.subs.includes(nom[LASER]), 'la vacante', j?.subs); }
@@ -146,6 +146,17 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     await pon(['NEG-DEALER-05', 'NEG-DEALER-07'], DE); await despues(DE); await q(`update dealer_settings set no_credit = false, kind_override = null where business_id = $1`, [DE]);
     ok((await guardadas(DE)).includes('sincredito') && !(await filtros(DE)).includes('sincredito') && !(await L('autos-publico').autosPublica(DE)).noCredit, 'Autos: «sin crédito» no sale en sus etiquetas ni en su ficha');
     await q(`update dealer_settings set no_credit = true where business_id = $1`, [DE]); ok((await filtros(DE)).includes('sincredito') && (await L('autos-publico').autosPublica(DE)).noCredit, 'si lo dice su herramienta, sí');
+    // Lo que sale del TIPO, que también lo da una especialidad: «compre aquí, pague aquí», hipoteca y derechos.
+    const pone = (id, L) => q(`update businesses set filter_values = $2 where id = $1`, [id, L]);
+    for (const x of ['NEG-DEALER-04', 'NEG-INMUEBLE-22', 'NEG-INMUEBLE-30']) await control(x);
+    await pon(['NEG-DEALER-04'], DE); await despues(DE); await pone(DE, ['itin', 'sincredito', 'enganche', 'reporta', 'tradein']);
+    await q(`update dealer_settings set no_credit = false, itin = false where business_id = $1`, [DE]); ok((await filtros(DE)).filter((k) => k !== 'y10').join() === 'itin,tradein', 'Autos: lo que da el tipo «compre aquí, pague aquí» no sale');
+    await q(`update dealer_settings set itin = true, itin_down_cents = 100000 where business_id = $1`, [DE]); ok((await filtros(DE)).filter((k) => k !== 'y10').join() === 'itin,enganche,tradein', '«enganche bajo» se queda si lo dice su financiamiento con ITIN');
+    await pon(['NEG-DEALER-04', 'NEG-DEALER-07'], DE); await q(`delete from subcategory_controls where subcategory_id = 'NEG-DEALER-04'`); await despues(DE); ok((await filtros(DE)).filter((k) => k !== 'y10').join() === 'itin,sincredito,enganche,reporta,tradein', 'sin control, todas');
+    await q(`update inm_settings set kind_override = null where business_id = $1`, [RE]); await q(`update items set status = 'hidden' where business_id = $1 and svc_kind = 'venta'`, [RE]);
+    await pon(['NEG-INMUEBLE-22'], RE); await despues(RE); await pone(RE, ['comprar', 'itin', 'gratis']); ok((await filtros(RE)).filter((k) => k !== 'y10').join() === 'itin,gratis', 'Bienes Raíces: «comprar» no sale si solo lo da la hipoteca');
+    await pon(['NEG-INMUEBLE-22', 'NEG-INMUEBLE-05'], RE); await despues(RE); ok((await filtros(RE)).filter((k) => k !== 'y10').join() === 'comprar,itin,gratis', 'si además vende casas, sí');
+    await pon(['NEG-INMUEBLE-30'], RE); await despues(RE); ok((await filtros(RE)).filter((k) => k !== 'y10').join() === 'comprar,itin', '«gratis» de derechos del inquilino tampoco'); await pon(['NEG-INMUEBLE-21'], RE); await pone(RE, ['primera']);
     await despues(FU); await q(`update items set status = 'hidden' where business_id = $1 and name->>'es' ~* '^repatriaci'`, [FU]);
     const hf = await L('fe').herramientaFe(FU); ok(!(await filtros(FU)).includes('repatria') && hf.repatria && !hf.repatriaVista && !(await L('fe-publico').fePublica(FU)).repatria, 'Iglesias: la repatriación no sale en sus etiquetas ni en su ficha; en su panel sí');
     await L('fe').recalcularFiltrosFe({ query: (a, b) => C.query(a, b) }, FU); ok(!/repatria/i.test((await v1(`select category_attrs->'tarjeta' as t from businesses where id = $1`, [FU])).t?.eta?.es ?? ''), 'ni en la línea de su tarjeta');
