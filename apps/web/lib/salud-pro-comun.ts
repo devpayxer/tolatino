@@ -21,7 +21,7 @@ export type Aseguradora = { key: string; kind: "pub" | "priv"; name: Bi };
 export type HerrSalud = {
   rubro: "salud"; ins: string[]; sin: boolean; cash: number; langs: string[]; tele: boolean; nuevos: boolean; walk: boolean; wait: number; escala: boolean; sinid: boolean; interp: boolean; cat: Aseguradora[];
 };
-export type GovLinea = { id: string; name: Bi; cents: number; gov: number };
+export type GovLinea = { id: string; name: Bi; cents: number; gov: number; /* la lleva y falta decir cuánto */ gx: boolean };
 export type HerrPro = { rubro: "pro"; kind: ProKind; legal: boolean; days: number; warr: number; est: boolean; cos: number; cmp: boolean; plan: boolean; urgente: boolean; dijo: DichoPro[]; gov: GovLinea[] };
 /* PR-2a · Nada de fábrica se publica: lo que una oficina dijo de verdad (pro_settings.said). Toda pantalla que lo enseñe pasa por aquí; lo que no dijo es null o false (guardián proDicho). */
 export const DICHO_PRO = ["days", "warr", "est", "cos", "cmp", "plan", "urgente"] as const;

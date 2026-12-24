@@ -1,3 +1,4 @@
+import { GOV_APARTE_SQL } from "../pro-camino";
 import "server-only";
 import { db } from "../db";
 import { AGOTADO_SQL } from "../menu";
@@ -63,8 +64,8 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
     T.has("hours") ? db().query<{ desde: string; hasta: string; closed: boolean; ranges: Rango[]; label: Bi | null }>(
       `select to_char(h.date_from, 'YYYY-MM-DD') as desde, to_char(h.date_to, 'YYYY-MM-DD') as hasta, h.closed, h.ranges, h.label from special_hours h
         where h.business_id = $1 and h.status = 'active' and h.kind <> 'season' and h.date_to >= (now() at time zone $2)::date and h.date_from <= (now() at time zone $2)::date + 7 order by h.date_from limit 5`, [negocio, b.tz]) : null,
-    T.has("menu") ? db().query<{ n: Bi; cents: number | null; desde: boolean; ago: boolean; gratis: boolean }>(
-      `select i.name as n, i.price_cents as cents, coalesce(i.price_from, false) as desde, i.is_free as gratis, ${AGOTADO_SQL("i", "c.timezone")} as ago
+    T.has("menu") ? db().query<{ n: Bi; cents: number | null; desde: boolean; ago: boolean; gratis: boolean; gob: boolean }>(
+      `select i.name as n, i.price_cents as cents, coalesce(i.price_from, false) as desde, i.is_free as gratis, (b.category_id = 'NEG-PRO' and (coalesce(i.svc_attrs->>'gov', '0') <> '0' or ${GOV_APARTE_SQL("i")})) as gob, ${AGOTADO_SQL("i", "c.timezone")} as ago
          from items i join businesses b on b.id = i.business_id join cities c on c.id = b.city_id left join item_sections s on s.id = i.section_id
         where i.business_id = $1 and i.removed_at is null and i.status <> 'hidden' and i.module in ('menu', 'shop', 'svc') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ${PLAN_OFRECIDO("i")}
           and (s.id is null or (s.visible and s.removed_at is null)) and (i.module <> 'svc' or i.sell) and not coalesce(i.is_extra, false)
@@ -90,7 +91,7 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
     }
   }
   const direccion = T.has("hours") ? (b.casa ? (b.radio ? (es ? `Va a domicilio hasta ${b.radio} millas de ${b.ciudad}.` : `Comes to you up to ${b.radio} miles from ${b.ciudad}.`) : null) : b.dir?.replace(/, ([A-Z][a-z]+) PA$/, ", $1, PA") ?? null) : null;
-  const items = (I?.rows ?? []).map((x) => ({ nombre: limpio(x.n?.[lang] || x.n?.es, 60), precio: x.gratis ? (es ? "Gratis" : "Free") : x.cents ? `${x.desde ? (es ? "desde " : "from ") : ""}${usd(x.cents)}` : "", agotado: !!x.ago })).filter((x) => x.nombre);
+  const items = (I?.rows ?? []).map((x) => ({ nombre: limpio(x.n?.[lang] || x.n?.es, 60), precio: (x.gratis ? (es ? "Gratis" : "Free") : x.cents ? `${x.desde ? (es ? "desde " : "from ") : ""}${usd(x.cents)}` : "") + (x.gob && (x.gratis || x.cents) ? (es ? " más la tarifa del gobierno" : " plus the government fee") : ""), agotado: !!x.ago })).filter((x) => x.nombre);
   const comoPedir = T.has("how_to_order") ? (b.mods ?? []).filter((m) => PEDIR[m]).map((m) => PEDIR[m]![lang]) : [];
   const preguntas = (F?.rows ?? []).map((x) => ({ q: limpio(x.q, 200), a: limpio(x.a, 400) })).filter((x) => x.q && x.a);
   const notaT = limpio(nota?.[lang] || nota?.es, 400);

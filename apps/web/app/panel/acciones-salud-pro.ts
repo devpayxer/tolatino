@@ -113,7 +113,7 @@ export async function govGuardar(negocio: string, item: string, cents: number): 
     if (!(g >= 0 && g <= 5_000_000 && g % 100 === 0)) return no("La tarifa del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
     const r = await c.query<{ n: string; p: number }>(
       `update items set svc_attrs = case when $3 = 0 then coalesce(svc_attrs, '{}'::jsonb) - 'gov' else coalesce(svc_attrs, '{}'::jsonb) || jsonb_build_object('gov', $3::int) end, updated_at = now()
-        where id = $2::bigint and business_id = $1 and module = 'svc' and svc_kind = 'fijo' and removed_at is null returning name->>'es' as n, price_cents as p`, [a.negocio.id, item, g]);
+        where id = $2::bigint and business_id = $1 and module = 'svc' and svc_kind = 'fijo' and not is_free and removed_at is null returning name->>'es' as n, price_cents as p`, [a.negocio.id, item, g]);
     if (!r.rows[0]) return no("Solo los servicios de honorario fijo llevan tarifa del gobierno.", "Only flat-fee services have a government fee.");
     await auditar(c, a, "herramienta.gobierno", { servicio: r.rows[0].n, gobierno: `$${(g / 100).toLocaleString("en-US")}`, total: `$${((r.rows[0].p + g) / 100).toLocaleString("en-US")}` });
     return null;

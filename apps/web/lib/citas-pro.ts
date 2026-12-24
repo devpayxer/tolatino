@@ -10,7 +10,7 @@ import { soloLectura } from "./vista-equipo";
 import { precioPro } from "./pro-comun";
 import { herramientaSP } from "./salud-pro";
 import { precioCambio } from "./total-servicio";
-import { ES_UNA_SQL, UNA_VEZ_SQL } from "./pro-camino";
+import { ES_UNA_SQL, GOV_APARTE_SQL, UNA_VEZ_SQL } from "./pro-camino";
 
 /* La consulta con un profesional (Fase 4 · 4l-1 · neg-pro-flow.js APP-NEG-PRO-BOOKING: 1 Tu trámite (quién puede por ley,
    cómo quieres la consulta, tu situación, nota) → 2 Día y hora → 3 Revisa y envía). Mismo motor que Doctores (agenda de quien
@@ -21,13 +21,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, I
 export const SITUACION = ["primera", "caso", "carta", "fecha"] as const;
 export const MODOS = ["oficina", "video", "telefono"] as const;
 /* visto: lo que la persona tenía delante al enviar (honorario, gobierno y si era de una vez). */
-export type CitaProIn = { visto?: { fee: number; gov: number; una: boolean }; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
+export type CitaProIn = { visto?: { fee: number; gov: number; gx?: boolean; una: boolean }; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; sms?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
 async function attrs(negocio: string, svc: string, c: Pick<PoolClient, "query"> = db()) {
-  return (await c.query<{ una: boolean; rem: boolean; gov: number; mes: boolean; hrs: string | null; unit: string | null; cred: boolean; u: Bi | null }>(
-    `select ${UNA_VEZ_SQL("items")} as una, coalesce((svc_attrs->>'rem')::boolean, false) as rem, coalesce((svc_attrs->>'gov')::int, 0) as gov, coalesce((svc_attrs->>'mes')::boolean, false) as mes,
+  return (await c.query<{ una: boolean; rem: boolean; gov: number; gx: boolean; mes: boolean; hrs: string | null; unit: string | null; cred: boolean; u: Bi | null }>(
+    `select ${UNA_VEZ_SQL("items")} as una, coalesce((svc_attrs->>'rem')::boolean, false) as rem, coalesce((svc_attrs->>'gov')::int, 0) as gov, ${GOV_APARTE_SQL("items")} as gx, coalesce((svc_attrs->>'mes')::boolean, false) as mes,
             svc_attrs->>'hrs' as hrs, svc_attrs->>'unit' as unit, svc_attrs->'u' as u, coalesce((svc_attrs->>'cred')::boolean, false) as cred
        from items where id = $1::bigint and business_id = $2`, [svc, negocio])).rows[0] ?? null;
 }
@@ -57,7 +57,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const { x, s } = P;
     // PR-2a D · El camino y lo del gobierno se leen aquí dentro. De una vez el precio es el acuerdo: si no es el que vio, no se reserva y se le enseña el nuevo. En los demás, igual con lo que vio (la app anterior no lo manda).
     const A = await attrs(negocio, String(f.svc), c), V = f.visto && typeof f.visto === "object" ? f.visto : null;
-    if (!A || (A.una ? !V || V.una !== true : V?.una === true) || (V && (Number(V.fee) !== s.cents || Number(V.gov) !== A.gov))) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
+    if (!A || (A.una ? !V || V.una !== true : V?.una === true) || (V && (Number(V.fee) !== s.cents || Number(V.gov) !== A.gov || (V.gx !== undefined && V.gx !== A.gx)))) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma consultas en línea por ahora: llama a la oficina.`, `${x.name} is not taking online consultations right now: call the office.`); }
@@ -71,14 +71,14 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
-    const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
+    const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, gx: A.gx, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
     const P0 = precioPro(pr, true, H?.rubro === "pro" ? H.kind : null), P1 = precioPro(pr, false, H?.rubro === "pro" ? H.kind : null);
     // Lo de la consulta: si es una consulta con precio, ese precio (se paga en la oficina); lo demás llega por escrito (4l-2).
     const total = s.k === "cons" || s.k === "walk" || A.una ? s.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
       ...(s.gratis ? { gratis: true } : {}), rubro: "pro", camino: A.una ? "una_vez" : "caso", legal: !!(H && H.rubro === "pro" && H.legal), svc: s.name, svcId: s.id, k: s.k, modo, sms: f.sms !== false, cualquiera: f.con === "any",
-      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, honorario: s.cents, gov: A.gov, cred: A.cred, hrs: A.hrs,
+      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, honorario: s.cents, gov: A.gov, ...(A.gx ? { gx: true } : {}), cred: A.cred, hrs: A.hrs,
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,

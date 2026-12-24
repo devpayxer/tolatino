@@ -224,16 +224,16 @@ export async function siguePermiso(negocio: string, c: Q = db()): Promise<Sigue[
 /* «Lo que sigue» de una categoría que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). No mira si la
    categoría sigue encendida (lo creado a $0 no sale hasta tener precio: CON_PRECIO_CATALOGO) y solo manda a una pantalla que lo sabe editar (editorDe). */
 export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue[]> {
-  const I = (await c.query<{ sell: boolean; cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
-    `select i.sell, b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_free as gratis
+  const I = (await c.query<{ alta: boolean; sell: boolean; cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
+    `select coalesce(i.svc_attrs->>'alta', '') = 'true' as alta, i.sell, b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_free as gratis
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null or b.category_id = 'NEG-PRO') and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
   if (!I.length) return [];
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
-  // PR-2a F · Profesionales: lo que guardó el alta ya trae precio y está sin vender; se revisa y se pone en la página.
-  const porSacar = I.filter((i) => i.cat === "NEG-PRO" && !i.sell && !sin.includes(i)).length;
+  // PR-2a F · Profesionales: lo que guardó el alta ya trae precio y está sin vender; se revisa y se pone en la página. La marca «alta» se va en cuanto la oficina lo guarda, lo muestra o lo oculta: lo que decidió ocultar no se le recuerda.
+  const porSacar = I.filter((i) => i.cat === "NEG-PRO" && !i.sell && i.alta && !sin.includes(i)).length;
   if (porSacar) return [...(sin.length ? [{ k: "precio" as const, ok: false, n: sin.length, href: `${base}/servicios` }] : []), { k: "vender", ok: false, n: porSacar, href: `${base}/servicios` }];
   return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }];
 }

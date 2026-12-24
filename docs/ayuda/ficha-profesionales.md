@@ -5,6 +5,7 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 ## Qué hace
 - **El precio dice el total.** Un trámite de honorario fijo muestra el total y, aparte, el honorario y lo que se paga al
   gobierno: «$815 · HONORARIO $350 + GOBIERNO $465». En la hoja del servicio, **EL TOTAL** lo desglosa.
+- **«Más la tarifa del gobierno».** El trámite lleva una tarifa y la oficina no puso cuánto es: ese precio no la incluye. Te la dicen antes de empezar.
 - Consulta: «$75 · SE DESCUENTA SI LO CONTRATAS» o «Gratis». Por hora: «$200/hora · ESTIMADO 8–15 H». Por porcentaje:
   «33 % · DE LO QUE GANES · SOLO SI GANAS · SI NO, $0». «Se cotiza»: el total por escrito en la consulta. Si la oficina puso un precio de partida, lo ves
   como «Desde $25 por página»: es el más bajo, no el total.
@@ -52,6 +53,7 @@ próximos 14 días, o no recibes citas en línea, no sale.
 ### What it does
 - **The price shows the total.** A flat-fee case shows the total and, separately, the fee and what is paid to the government:
   «$815 · FEE $350 + GOVERNMENT $465». On the service sheet, **THE TOTAL** breaks it down.
+- **"Plus the government fee".** The case has a fee and the office did not set the amount: that price does not include it. They tell you before starting.
 - Consultation: «$75 · CREDITED IF YOU HIRE» or «Free». Hourly: «$200/hour · ESTIMATE 8–15 H». Percentage: «33% · OF WHAT YOU WIN · ONLY IF YOU WIN · IF NOT,
   $0». «Quoted»: the total in writing at the consultation. If the office set a starting price, you see it as «From $25 per page»: it is the
   lowest price, not the total.

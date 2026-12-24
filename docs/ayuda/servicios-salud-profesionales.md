@@ -9,7 +9,8 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   (con seguro $0; sin seguro, el precio de la consulta) · Precio fijo. Puedes marcar **«Según tus ingresos»** (sale «Desde $X ·
   según tus ingresos») y una línea **IMPORTANTE** (por ejemplo, «Dolor de pecho… llama al 911»).
 - **Profesionales:** Consulta (gratis o con precio; **«se descuenta si lo contrata»**) · **Honorario fijo** (+ la **tarifa
-  del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; o «por mes») · **Por hora** (con las horas
+  del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; si no sabes cuánto es, marca
+  **«Sí, va aparte»** y tu página lo dice; en algunos trámites sale siempre; o «por mes») · **Por hora** (con las horas
   estimadas, «8–15») · **Porcentaje** (1 a 50 %, y de qué: del cheque, de la fianza, por carga o de lo que gane; solo
   un abogado que cobra de lo que ganes dice «solo si ganas») ·
   Sin cita · **Se cotiza** (el total por escrito en la consulta). Cualquiera puede ser **también por video o teléfono**, y
@@ -40,7 +41,8 @@ Each service says **how you charge for it**, and the page shows it as is:
   insurance $0; without insurance, the visit price) · Fixed price. You can mark **"Sliding scale"** (it shows "From $X · sliding scale") and an
   **IMPORTANT** line (for example, "Chest pain… call 911").
 - **Professionals:** Consultation (free or priced; **"credited if they hire you"**) · **Flat fee** (+ the **government fee** separately: the page
-  states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **Percentage** (1 to 50 %, and of what: the check, the bond, per load, or
+  states the **total**, e.g. $350 + $465 = $815; if you do not know the amount, choose
+  **"Yes, separate"** and your page says so; some cases always show it; or "per month") · **Hourly** (with estimated hours, "8–15") · **Percentage** (1 to 50 %, and of what: the check, the bond, per load, or
   what is won; only a lawyer paid from what you win shows "only if you win") · Walk-in · **Quoted** (the total in writing at the consultation).
   Any of them can be **also by video or phone**, and you can state **what it does not include**.
 - **What you do not state does not show (Professionals).** In **Your tool**, delivery days, warranty, estimate first, insurers, payment plan and

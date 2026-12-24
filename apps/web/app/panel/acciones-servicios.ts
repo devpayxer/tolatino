@@ -175,7 +175,7 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
         where i.id = $2 and i.business_id = $1 and i.module = 'svc' and b.category_id = 'NEG-PRO' and i.price_cents <= 0 and not i.is_extra`, [a.negocio.id, itemId])).rows[0];
       if (y && !limpiarSP("pro", y.k, y.cents, y.a).ok) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
-    await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
+    await c.query(`update items set sell = $3, svc_attrs = svc_attrs - 'alta', updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });
     return null;
   });

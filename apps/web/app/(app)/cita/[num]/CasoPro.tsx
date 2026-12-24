@@ -44,7 +44,8 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
     <div className="flex flex-col">
       {[[E2("Honorario", "Fee"), dinero(z.fee), z.hours ? E2(`Estimado de ${z.hours} horas. Si pasa, te piden tu OK antes.`, `Estimated ${z.hours} hours. If it goes over, they ask for your OK first.`) : E2(`A ${quien}`, `To ${quien}`)],
         ...(z.credit ? [[E2("Crédito de la consulta", "Consultation credit"), `−${dinero(z.credit)}`, ""]] : []),
-        ...(z.gov ? [[E2("Gobierno", "Government"), dinero(z.gov), E2("Se paga aparte, a la agencia. Lo pagas tú.", "Paid separately, to the agency. You pay it.")]] : [])].map(([k, v2, sub]) => (
+        ...(z.gov ? [[E2("Gobierno", "Government"), dinero(z.gov), E2("Se paga aparte, a la agencia. Lo pagas tú.", "Paid separately, to the agency. You pay it.")]] : p.gx ? [[E2("Gobierno", "Government"), E2("Aparte", "Separate"), E2("No está en este total. Pregúntale a la oficina cuánto es antes de aceptar.", "It is not in this total. Ask the office how much it is before accepting.")]]
+          : p.legal ? [[E2("Gobierno", "Government"), E2("Sin poner", "Not stated"), E2("La oficina no puso ninguna tarifa. Si tu trámite lleva una, se paga aparte: pregúntale.", "The office stated no fee. If your case has one, it is paid separately: ask them.")]] : [])].map(([k, v2, sub]) => (
         <div key={k} className="flex items-start justify-between gap-3 border-b border-ink/[.06] py-2.5"><div><div className="text-[13px] font-bold">{k}</div>{sub && <div className="text-[11.5px] font-medium text-ink/60">{sub}</div>}</div><div className="text-[13px] font-bold">{v2}</div></div>))}
       {z.extras.map((e, k) => {
         const acep = z.status === "accepted", fijo = !acep && k < z.kept, on = z.status === "accepted" ? z.extrasOk.includes(k) : fijo || xOk.includes(k);

@@ -36,7 +36,7 @@ export function usePro(pp: ProPublico | null, es: boolean) {
     notes.push(["shield", E2("Nadie te garantiza un resultado. Nadie puede prometerte una visa, una green card, un reembolso ni ganar un caso.", "No one can guarantee a result. No one can promise you a visa, a green card, a refund or winning a case.")]);
     if (pp.lic) notes.push(["law", `${nm(pp.lic.titulo)}${E2(" · verificada por To’Latino en el registro oficial.", " · verified by To’Latino in the official registry.")}`]);
     if (pp.cant) notes.push(["ban", `${E2("No puede: ", "Cannot: ")}${nm(pp.cant)}`]);
-    notes.push(["dollar", E2("El precio dice el total: el honorario y lo que se paga al gobierno, por separado.", "The price shows the total: the fee and what goes to the government, separately.")]);
+    notes.push(["dollar", pp.servicios.some((s) => s.gx) ? E2("El honorario y lo que se paga al gobierno van por separado. Si la oficina no puso cuánto es, su servicio lo dice.", "The fee and what goes to the government are separate. If the office did not set the amount, the service says so.") : E2("El precio dice el total: el honorario y lo que se paga al gobierno, por separado.", "The price shows the total: the fee and what goes to the government, separately.")]);
   } else {
     notes.push(["check", h.kind === "seg" ? `${dicho.cos == null ? "" : dicho.cmp ? E2(`Comparan ${dicho.cos} compañías. `, `They compare ${dicho.cos} insurers. `) : E2(`Trabajan con ${dicho.cos} compañías. `, `They work with ${dicho.cos} insurers. `)}${E2("El precio final lo pone la compañía, no el agente.", "The final price is set by the insurer, not the agent.")}`
       : dicho.est ? E2("Presupuesto antes de empezar. Nada se cobra sin tu OK.", "Estimate before starting. Nothing is charged without your OK.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]);
@@ -49,8 +49,8 @@ export function usePro(pp: ProPublico | null, es: boolean) {
     ? [{ k: E2("LICENCIA", "LICENSE"), v: licenciaDice(pp).titulo ? E2("Verificada", "Verified") : pp.licRev ? E2("En revisión", "Under review") : "—" }, { k: E2("CONSULTA", "CONSULTATION"), v: cons ? (cons.cents ? usd(cons.cents) : E2("Gratis", "Free")) : "—" }, { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: dicho.plan ? E2("Sí", "Yes") : "—" }]
     : h.kind === "seg" ? [{ k: E2("COMPAÑÍAS", "INSURERS"), v: dicho.cos == null ? "—" : String(dicho.cos) }, { k: E2("COMPARA", "COMPARES"), v: dicho.cmp ? E2("Sí", "Yes") : "—" }, { k: E2("COTIZACIÓN", "QUOTE"), v: cons && !cons.cents ? E2("Gratis", "Free") : "—" }]
       : [{ k: h.kind === "repair" || h.kind === "print" ? E2("LISTO EN", "READY IN") : E2("ENTREGA", "DELIVERY"), v: dicho.days == null ? "—" : dl(dicho.days) }, { k: E2("GARANTÍA", "WARRANTY"), v: dicho.warr ? E2(`${dicho.warr} días`, `${dicho.warr} days`) : "—" }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: dicho.est ? E2("Antes", "First") : "—" }]).filter((z) => z.v !== "—"); // lo que no dijo no se enseña
-  const precios = pp.servicios.filter((s) => s.k !== "pct" && s.cents > 0).map((s) => s.cents + s.gov);
-  const desde = cons && !cons.cents ? E2("Consulta gratis", "Free consultation") : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
+  const precios = pp.servicios.filter((s) => s.k !== "pct" && s.cents > 0).map((s) => ({ v: s.cents + s.gov, gx: s.gx })).sort((x, y) => x.v - y.v);
+  const desde = cons && !cons.cents ? E2("Consulta gratis", "Free consultation") : precios.length ? `${E2("Desde ", "From ")}${usd(precios[0]!.v)}${precios[0]!.gx ? E2(" + gobierno", " + government") : ""}` : E2("Servicios", "Services");
   const llamar = () => { if (pp.negocio.telefono) location.href = `tel:${pp.negocio.telefono}`; };
   const llegar = () => abrirComoLlegar({ dir: pp.negocio.direccion ?? pp.negocio.nombre });
   return { pp, dicho, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, 4).map(item), llamar, llegar };
@@ -126,6 +126,7 @@ export function PrHoja({ v }: { v: Pr }) {
                   <div key={k} className="flex justify-between gap-3 border-b border-ink/[.06] py-2.5 text-[13px] font-semibold"><span className="text-ink/70">{k}</span><span>{val}</span></div>))}
                 <div className="flex justify-between gap-3 py-3 text-[14px] font-extrabold"><span>Total</span><span>{usd(s.cents + s.gov)}</span></div>
               </div>)}
+            {s.gx && <Nota ic="law" t={E2("Este precio no incluye la tarifa del gobierno. Se paga aparte, a la agencia: la oficina te dice cuánto es.", "This price does not include the government fee. It is paid separately, to the agency: the office tells you how much.")} />}
             {s.una && <Nota ic="calendar" t={E2("Cita de una vez: ese día se hace y lo pagas en la oficina.", "One-time appointment: it is done that day and you pay at the office.")} />}
             {soloSiGanas(s, v.pp.h.kind) && <Nota ic="dollar" t={E2(`Cobra el ${s.cents / 100} % solo si ganas. Si no ganas, no pagas nada.`, `Charges ${s.cents / 100}% only if you win. If you do not win, you pay nothing.`)} />}
             {s.k === "cons" && s.cred && <Nota ic="dollar" t={E2("Si contratas el servicio, la consulta se descuenta del total.", "If you hire the service, the consultation is credited to the total.")} />}
@@ -149,7 +150,7 @@ export function PrHoja({ v }: { v: Pr }) {
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
-          <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">TOTAL</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
+          <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{s.gx ? E2("SIN LA TARIFA DEL GOBIERNO", "WITHOUT THE GOVERNMENT FEE") : "TOTAL"}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
           <div className="flex min-w-0 flex-1"><Button block icon={walk ? "pin" : llamar ? "phone" : "calendar"} onClick={go}>{cta}</Button></div>
         </div>
       </div>
@@ -208,7 +209,7 @@ export function PrRiel({ v, onCta }: { v: Pr; onCta: () => void }) {
       <div className={["hidden", "grid gap-2", "grid grid-cols-2 gap-2"][v.riel.length] ?? "grid grid-cols-3 gap-2"}>
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.legal ? E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.legal ? v.pp.servicios.some((s) => s.gx) ? E2("Nadie te garantiza un resultado. La tarifa del gobierno va aparte donde se dice.", "No one can guarantee a result. The government fee is separate where noted.") : E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")}</div>
       <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.booking ? <Button icon="calendar" block onClick={onCta}>Booking</Button> : v.pp.negocio.telefono ? <Button icon="phone" block onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button block onClick={onCta}>{E2("Ver servicios", "See services")}</Button>}</div>
     </div>
   );
