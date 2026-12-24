@@ -31,7 +31,7 @@ echo "$n $a" >> "$TL_TRAZA"
 F=${TL_FALLA:-}
 case "$n $*" in
   "docker "*"exec -T db pg_isready"*) [ "$F" = base ] && exit 1; exit 0 ;;
-  "docker "*" build web"*) [ "$F" = build ] && exit 1; exit 0 ;;
+  "docker "*" build web"*) [ "$F" = build ] && exit 1; [ "$F" = corte ] && kill -TERM "$PPID"; exit 0 ;;
   "docker "*"exec -T db psql"*)
     if [ "$F" = migracion ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
     if [ "$F" = ocupada ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR:  canceling statement due to lock timeout" >&2; exit 3; fi
@@ -53,6 +53,7 @@ case "$n $*" in
   "systemctl is-active"*) exit 3 ;;
   # 24 dic · La memoria: los ayudantes encendidos (TL_AYUDANTES), el disco para el archivo de intercambio y sus órdenes.
   "docker ps -q --filter label=com.docker.compose.service="*) s="$*"; s=${s##*service=}; case " ${TL_AYUDANTES:-} " in *" $s "*) echo "id-$s" ;; esac ;;
+  "docker info"*) [ "$F" = demonio ] && exit 1; exit 0 ;;
   "docker start "*) [ "$F" = arranque ] && exit 1; exit 0 ;;
   "fallocate "*) [ "$F" = fallocate ] && exit 1; : > "$3" ;;
   "df -Pm"*) printf 'Filesystem 1M Used Available Cap Mounted\nx 80000 1 %s 1%% /\n' "${TL_DISCO:-50000}" ;;
@@ -135,13 +136,16 @@ ok "otra huella: se construye" "$(correr '' "otra$H"):$(cuenta "$BUILD")" "0:1"
 ok "la misma huella con OTRA imagen (otro Id: borrada y hecha a mano, o de otra receta): se construye" "$(TL_IMAGEN=8 correr '' "$H"):$(cuenta "$BUILD")" "0:1"
 ok "la misma huella SIN imagen (borrada): se construye" "$(TL_IMAGEN=ninguna correr '' "$H"):$(cuenta "$BUILD")" "0:1"
 echo "la memoria para construir (24 dic):"
-TRES="moderacion-img video traductor"; PARA='^docker stop -t 30 id-moderacion-img id-video id-traductor$'; ENCIENDE='^docker start id-(moderacion-img|video|traductor)$'
+TRES="moderacion-img video traductor"; PARA='^docker stop -t 30 id-moderacion-img id-traductor id-video$'; ENCIENDE='^docker start id-(moderacion-img|video|traductor)$'
 ok "poca memoria: los tres ayudantes se paran antes de construir y vuelven justo después, antes de migrar" \
   "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr ''):$(p=$(linea "$PARA"); b=$(linea "$BUILD"); v=$(linea "$ENCIENDE"); m=$(linea "$MIG"); [ -n "$p" ] && [ -n "$v" ] && [ "$p" -lt "$b" ] && [ "$b" -lt "$v" ] && [ "$v" -lt "$m" ] && echo en-orden):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados")" "0:en-orden:3:ninguno"
 ok "… y si el build falla, también vuelven" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr build):$(cuenta "$PARA"):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados")" "1:1:3:ninguno"
+ok "… y si lo cortan a mitad del build (el tope de tolatino-sync), también, y el registro no dice «ok»" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr corte):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados"):$(grep -c 'tramos (fallo en imagen' "$T/repo.salida"):$(cuenta "$UP")" "143:3:ninguno:1:0"
 ok "… solo se encienden los que estaban encendidos" "$(TL_MEMORIA=5000000 TL_AYUDANTES=video correr ''):$(cuenta '^docker stop -t 30 id-video$'):$(cuenta "$ENCIENDE")" "0:1:1"
-ok "… si no vuelven a encender, el despliegue sigue y la lista queda para el siguiente" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr arranque):$(cat "$T/repo.parados")" "0:id-moderacion-img id-video id-traductor"
+ok "… si no vuelven a encender, el despliegue sigue y la lista queda para el siguiente" "$(TL_MEMORIA=5000000 TL_AYUDANTES="$TRES" correr arranque):$(cat "$T/repo.parados")" "0:id-moderacion-img id-traductor id-video"
 ok "… y el siguiente enciende lo que dejó parado uno cortado a mitad, aunque no construya" "$(TL_PARADOS="id-video id-traductor" correr '' "$H"):$(cuenta "$BUILD"):$(cuenta "$ENCIENDE"):$(cat "$T/repo.parados")" "0:0:2:ninguno"
+ok "… uno que sigue sin encender no se pierde de la lista al parar los demás" "$(TL_PARADOS=id-video TL_MEMORIA=5000000 TL_AYUDANTES=traductor correr arranque):$(cat "$T/repo.parados")" "0:id-traductor id-video"
+ok "… si Docker no contesta, la lista se queda (no se dan por encendidos)" "$(TL_PARADOS=id-video correr demonio "$H" > /dev/null; cat "$T/repo.parados")" "id-video"
 ok "memoria de sobra: no se para nada" "$(TL_AYUDANTES="$TRES" correr ''):$(cuenta '^docker stop')" "0:0"
 ok "no se sabe cuánta memoria hay: se trata como poca" "$(TL_MEMORIA=x TL_AYUDANTES="$TRES" correr ''):$(cuenta "$PARA")" "0:1"
 ok "sin intercambio: se crea uno de 4 GB (600) y se enciende antes de construir" \
