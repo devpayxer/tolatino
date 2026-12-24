@@ -7,6 +7,7 @@ import { filasExportTx, leerFiltrosTx } from "@/lib/admin-tx";
 import { csv } from "@/lib/csv";
 import { devolverOperacion } from "@/lib/cobros";
 import { db, tx } from "@/lib/db";
+import { ABIERTO, OPERACION_DELICADA } from "@/lib/delicado-equipo";
 import type { ResAdm } from "./acciones-colas";
 import { rutaAdmin, type RutaAdmin } from "@/lib/ruta";
 import { llamadasDePedido } from "@/lib/llamada-pedidos-admin";
@@ -45,11 +46,13 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 9k · La operación (de tus ciudades) y los cobros que se devuelven desde aquí según su tipo: el pedido y el viaje (el cobro completo), los depósitos
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
   // lo decide su flujo): L455. La devolución se reparte entre los cobros (devolverOperacion), una vez por llave.
-  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null }>(
-    `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
-        and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
+  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null; cerrada: boolean }>(
+    `select ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$3", "o.id::text")} as cerrada, o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
+        and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities, s.id])).rows[0];
   const KINDS: Record<string, string[]> = { order: ["full"], hold: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"] };
   if (!o) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
+  // Seguridad · S-99 · Una operación reservada se devuelve con el caso abierto por quien devuelve (su motivo, 10 minutos).
+  if (o.cerrada) return { ok: false, mensaje: E2("Es una operación reservada: ábrela con tu motivo para devolver. Lo que escribiste sigue aquí.", "This is a private operation: open it with your reason to refund. What you wrote is still here.") };
   // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: un pedido de su propia
   // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.
   if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };

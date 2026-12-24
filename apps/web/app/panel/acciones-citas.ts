@@ -1,4 +1,6 @@
 "use server";
+import { db } from "@/lib/db";
+import { NEGOCIO_DELICADO } from "@/lib/delicado-equipo";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -105,13 +107,16 @@ export async function citaRetirar(id: string, numero: string): Promise<Res> {
   const r = await retirarHora(a.negocio.id, String(numero ?? ""), a.yo.id, (c, x) => auditar(c, a, "cita.retirar", { cita: numero, propuesta: `${x.ymd} ${x.hora}` }));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
+/* S-99 · ¿El negocio es reservado? Ante la duda, sí. */
+const reservado = async (id: string) => (await db().query<{ d: boolean }>(`select ${NEGOCIO_DELICADO("$1::text")} as d`, [id])).rows[0]?.d !== false;
 export async function citaCancelar(id: string, numero: string, motivo: string): Promise<{ ok: true; devolucion: DevCuenta } | { ok: false; mensaje: { es: string; en: string } }> {
   const a = await entrar(id);
   if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
   const mot = String(motivo ?? "");
-  // En Doctores y Profesionales el motivo no va a la auditoría: puede decir algo de la persona. Lo ve ella en su cita.
+  const resv = await reservado(a.negocio.id);
+  // En Doctores, Profesionales y todo negocio reservado (S-99) el motivo no va a la auditoría: puede decir algo de la persona. Lo ve ella en su cita.
   const r = await cancelarCitaNegocio(a.negocio.id, String(numero ?? ""), mot, a.yo.id, !!(await accesoPanel(id, "pay")),
-    (c) => auditar(c, a, "cita.cancelar", { cita: numero, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { motivo: mot.trim().slice(0, 200) }) }));
+    (c) => auditar(c, a, "cita.cancelar", { cita: numero, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" || resv ? {} : { motivo: mot.trim().slice(0, 200) }) }));
   return r.ok ? r : { ok: false, mensaje: r.msg };
 }
 
@@ -121,8 +126,9 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));
+  const resv = await reservado(a.negocio.id);
   const r = await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
-    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
+    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: resv ? null : monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" || resv ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true };
 }

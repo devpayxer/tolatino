@@ -52,7 +52,8 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     h = await servido(eq, `/panel/${S}/hoy?${Q}`); ok(nada(h) && h.includes(C1) && !/noseg/.test(h), 'y en Hoy sabe que hay una Ayuda, sin el motivo');
 
     console.log('3 · Super Admin › Transacciones');
-    h = await servido(eq, `/admin/transacciones?tab=sal`); ok(nada(h) && h.includes(C1), 'la fila dice el número; ni el servicio ni el seguro');
+    h = await servido(eq, `/admin/transacciones?tab=sal`); ok(nada(h) && !h.includes(C1) && h.includes('Reservado'), 'la pestaña que dice el rubro va por la referencia del cobro; ni la persona, ni el número, ni el servicio, ni el seguro');
+    h = await servido(eq, '/admin/transacciones'); ok(nada(h) && h.includes(C1), 'en la lista de todo, la fila dice el número; ni el servicio ni el seguro');
     h = await servido(eq, `/admin/buscar?q=${C1}`); ok(nada(h) && h.includes(C1), 'el buscador del equipo: la cita, sin su importe');
     const HID = sql(`select id from help_requests where number = 'AY-${T}'`), QI = sql(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user' where id = ${HID}; insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', '${HID}', '${S}', 'hzl') returning id`).split('\n').find((x) => /^\d+$/.test(x));
     h = await servido(eq, `/admin/colas?cola=sop&caso=${QI}`);  ok(h.startsWith('200') && h.includes(`AY-${T}`) && !h.includes(SVC) && !h.includes(SEG) && !IMPORTE.test(h), 'la ficha del caso: la solicitud, sin el servicio, el seguro ni el importe');

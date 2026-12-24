@@ -15,6 +15,7 @@ import { evtBoleto } from "./acciones-eventos";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { ABRIR_CON_MOTIVO, hojaAbrir, NOTA_RESERVADO } from "./Reservado";
 import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
@@ -45,6 +46,8 @@ export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: Boleto
   const [tag, tone] = st[b.estado] ?? [b.estado, "neutral"];
   const head: Bloque = { type: "head", eye: `${tag} · ${b.ciudad.toUpperCase()}`, t: b.code, s: `${tx(b.evento)} · ${diaCorto(b.dia, !en)} · ${b.quien}`, onBack: () => router.push("/admin/eventos?tab=bol"), h1: desk ? 26 : 22 };
   if (conf) return <><ConfirmarMotivo objeto={b.code} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></>;
+  // Seguridad · S-99 · El boleto de un evento reservado: de quién es y si vale; lo demás viene vacío del servidor hasta abrirlo con motivo.
+  if (b.reservado) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={[head, { type: "note", tone: "warn", icon: "lock", t: NOTA_RESERVADO(E2) }, { type: "acts", items: [{ l: ABRIR_CON_MOTIVO(E2), v: "secondary", icon: "lock", onClick: () => setConf(hojaAbrir(E2, "ticket", b.code)) }] }]} /><Toast t={toast} desk={desk} /></div>;
   const acts = [
     ...(puede.editar ? [{ l: E2("Reenviar", "Resend"), icon: "share", onClick: () => setConf({ titulo: E2(`Reenviar los boletos de ${b.num}`, `Resend the tickets for ${b.num}`), sub: E2("Le llega un aviso en su cuenta con sus boletos. No cambia nada del boleto.", "They get a notification in their account with their tickets. Nothing about the ticket changes."), plantillas: [E2("No encuentra sus boletos", "Can’t find their tickets"), E2("Pidió ayuda por chat", "Asked for help by chat")], nota: "interna", hacer: (m) => evtBoleto(b.code, "reenviar", m) }) }] : []),
     ...(puede.editar && b.estado === "valid" ? [{ l: E2("Reemitir", "Reissue"), icon: "ticket", onClick: () => setConf({ titulo: E2(`Reemitir ${b.code}`, `Reissue ${b.code}`), sub: E2("Sale un QR nuevo y el anterior deja de entrar (en línea y sin conexión). Le avisamos.", "A new QR is issued and the previous one stops working (online and offline). We notify them."), plantillas: [E2("Compartió su QR por error", "Shared their QR by mistake"), E2("Perdió el teléfono", "Lost their phone"), E2("Disputa: QR usado por otra persona", "Dispute: QR used by someone else")], nota: "interna", hacer: (m) => evtBoleto(b.code, "reemitir", m) }) }] : []),

@@ -8,7 +8,7 @@ export const NOMBRE = G;
 const L = "apps/web/lib/lecturas-equipo.ts", M = "packages/db/migrations/1222_lecturas_del_equipo.sql";
 const LEEN = [
   ["apps/web/lib/admin-usuarios.ts", "export async function usuario360(", 'if (!u) return null; await anotarLectura(s, "user", u.id, u.city_id); const [lecturas, neg,', "la ficha de una persona"],
-  ["apps/web/lib/soporte-equipo.ts", "export async function casoEquipo(", 'if (!c) return null; await anotarLectura(s, "support_case", c.num, c.ciudad); const [lecturas, M,', "un caso de Soporte"],
+  ["apps/web/lib/soporte-equipo.ts", "export async function casoEquipo(", 'if (!c) return null; await anotarLectura(s, "support_case", c.num, c.ciudad); if (c.del && !c.abierto) {', "un caso de Soporte"],
   ["apps/web/lib/admin-colas.ts", "export async function caso(", '!s.cities.includes(q.city_id))) || casoSoloAdmin(s, q.subject_kind)) return null; await anotarLectura(s, "case", q.id, q.city_id); const sc', "un caso de las colas"],
 ];
 const u = (t) => t.replace(/\s+/g, " ");

@@ -9,6 +9,7 @@ import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, mayoristaConfirmar, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { ABRIR_CON_MOTIVO, hojaAbrir } from "./Reservado";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
@@ -102,7 +103,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   return (
     <>
       <PanelBloques bloques={[...B, pagos, ...L, ...may, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
-      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
+      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: x.reservado ? "lock" : "card", actions: x.reservado ? [{ label: ABRIR_CON_MOTIVO(E2), variant: "secondary", onClick: () => setConf(hojaAbrir(E2, "operation", x.op)) }] : undefined, title: `${x.reservado ? E2(`Cobro ${x.ref}`, `Charge ${x.ref}`) : x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
         tag: x.disputa ? DS[x.disputa] ?? E2("DISPUTA", "DISPUTE") : PG[x.estado]?.[0] ?? x.estado, tone: x.disputa ? (x.disputa === "won" ? "signal" : "danger") : PG[x.estado]?.[1] ?? "neutral" }))} />
         : <A.AdminNote tone="info" icon="card">{E2("Sin cobros con tarjeta todavía.", "No card charges yet.")}</A.AdminNote>}
     </>

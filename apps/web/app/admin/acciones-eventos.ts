@@ -75,7 +75,7 @@ export async function evtBoleto(code: string, paso: "reenviar" | "reemitir" | "a
   const s = await requerir("evt", paso === "anular" ? "retirar" : "editar");
   if (!["reenviar", "reemitir", "anular"].includes(paso)) return no(E2("Ese paso no existe.", "That step does not exist."));
   const r = await (await import("@/lib/boletos-admin")).accionBoletoAdmin(s, String(code), paso, motivoOk(motivo));
-  if (r.err) return no(r.err);
+  if (r.err) return r.abrir ? { ok: false, mensaje: E2(r.err, r.en ?? r.err), abrir: { clase: "ticket", id: String(code) } } : no(r.err);
   revalidatePath("/admin/eventos");
   return { ok: true, mensaje: paso === "reenviar" ? E2("Le llegó un aviso con sus boletos.", "They got a notice with their tickets.") : paso === "reemitir" ? E2("QR nuevo. El anterior ya no entra; le avisamos.", "New QR. The old one no longer works; we let them know.") : E2("Boleto anulado. Le avisamos con el motivo.", "Ticket voided. We let them know, with the reason.") };
 }

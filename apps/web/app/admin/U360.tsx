@@ -25,6 +25,7 @@ import {
 import type { Privacidad360 } from "@/lib/datos/admin";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
+import { hojaAbrir } from "./Reservado";
 import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
@@ -297,7 +298,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
       </>;
     else if (sub === "cup") parte = <PanelBloques bloques={[
       { type: "group", k: `${E2("CUPONES CANJEADOS", "REDEEMED COUPONS")} · ${com.cupones.length}` },
-      com.cupones.length ? { type: "rows", items: com.cupones.map((x) => ({ key: x.id, icon: "ticket", t: `${x.titulo} · ${x.negocio}`, s: `${x.costo} ${E2("monedas", "coins")} · ${x.codigo} · ${fecha(x.at)}`, tag: EST_K[x.status] ?? x.status, tone: x.status === "used" ? "signal" : "neutral" })) }
+      com.cupones.length ? { type: "rows", items: com.cupones.map((x) => ({ key: x.id, icon: "ticket", t: x.reservado ? x.negocio : `${x.titulo} · ${x.negocio}`, s: `${x.costo} ${E2("monedas", "coins")} · ${x.codigo} · ${fecha(x.at)}`, tag: EST_K[x.status] ?? x.status, tone: x.status === "used" ? "signal" : "neutral" })) }
         : { type: "empty", icon: "ticket", t: E2("Sin cupones", "No coupons"), s: E2("Todavía no ha canjeado monedas por un cupón.", "Hasn’t redeemed coins for a coupon yet.") },
       { type: "group", k: E2("REFERIDOS · SIN DINERO, SOLO CUENTAN PARA CAPITÁN", "REFERRALS · NO MONEY, THEY ONLY COUNT TOWARD CAPITÁN") },
       { type: "kv", cols: desk ? 3 : 2, items: [{ k: E2("SU CÓDIGO", "THEIR CODE"), v: com.referidos.codigo ?? E2("Todavía no tiene", "None yet") }, { k: E2("INVITADOS", "INVITED"), v: String(com.referidos.invitados) }, { k: E2("PARTICIPAN", "TAKING PART"), v: String(com.referidos.activos) },
@@ -340,7 +341,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         tag: ST[b.st]?.[0] ?? b.st, tone: ST[b.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/eventos/boleto/${b.code}`) })) } as Bloque
         : { type: "note", tone: "info", icon: "ticket", t: E2("Sin boletos.", "No tickets.") } as Bloque,
       act.rsvp.length ? { type: "rows", k: `RSVP · ${act.rsvp.length}`, items: act.rsvp.map((r, i) => ({ key: `r${i}`, icon: "users", t: `${bi(r.evento)} · ${diaCorto(r.dia, !en)}`, s: E2(`${r.party} ${r.party === 1 ? "persona" : "personas"}${r.llegaron ? ` · llegaron ${r.llegaron}` : ""}`, `${r.party} ${r.party === 1 ? "person" : "people"}${r.llegaron ? ` · ${r.llegaron} arrived` : ""}`),
-        tag: RV[r.st] ?? r.st, tone: r.st === "going" ? "signal" : "neutral", chev: true, onClick: () => router.push(`/admin/eventos/${r.eid}`) })) } as Bloque
+        tag: RV[r.st] ?? r.st, tone: r.st === "going" ? "signal" : "neutral", chev: !!r.eid, onClick: r.eid ? () => router.push(`/admin/eventos/${r.eid}`) : undefined })) } as Bloque
         : { type: "note", tone: "info", icon: "users", t: E2("Sin RSVP.", "No RSVPs.") } as Bloque,
     ]} />;
   } else if (tab === "din" && din) {
@@ -349,11 +350,13 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     const PST: Record<string, [string, string]> = { held: [E2("RETENIDO", "HELD"), "action"], captured: [E2("COBRADO", "CHARGED"), "neutral"], released: [E2("LIBERADO", "RELEASED"), "neutral"], refunded: [E2("DEVUELTO", "REFUNDED"), "neutral"], partially_refunded: [E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), "neutral"], failed: [E2("FALLÓ", "FAILED"), "danger"] };
     cuerpo = <PanelBloques bloques={[
       { type: "kpis", cols: desk ? "repeat(3,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [{ k: E2("COBRADO · 90 D", "CHARGED · 90 D"), v: usd(din.cobrado) }, { k: E2("RETENIDO AHORA", "HELD NOW"), v: usd(din.retenido) }, { k: E2("DEVUELTO · 90 D", "REFUNDED · 90 D"), v: usd(din.devuelto) }] },
+      ...(din.aparte ? [{ type: "note", tone: "warn", icon: "lock", t: E2(`${din.aparte} ${din.aparte === 1 ? "cobro reservado no está" : "cobros reservados no están"} en estos totales. Se ${din.aparte === 1 ? "abre" : "abren"} con motivo abajo, si hace falta para su caso.`, `${din.aparte} private ${din.aparte === 1 ? "charge isn’t" : "charges aren’t"} in these totals. Open ${din.aparte === 1 ? "it" : "them"} below with a reason if their case needs it.`) } as Bloque] : []),
       { type: "group", k: E2("MÉTODOS DE PAGO", "PAYMENT METHODS") },
       din.tarjetas.length ? { type: "rows", items: din.tarjetas.map((t, i) => ({ key: `t${i}`, icon: "card", t: `${t.brand} •••• ${t.last4}`, s: `${E2("Vence", "Expires")} ${t.exp}${t.def ? E2(" · predeterminada", " · default") : ""}${t.sim ? E2(" · simulada", " · simulated") : ""}`, m: "STRIPE" })) } as Bloque
         : { type: "note", tone: "info", icon: "card", t: E2("Todavía no ha guardado una tarjeta.", "Hasn’t saved a card yet.") } as Bloque,
       { type: "note", tone: "info", icon: "lock", t: E2("El número completo lo guarda Stripe; aquí solo se ven los últimos 4.", "Stripe keeps the full number; only the last 4 show here.") },
-      din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
+      din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => c.reservado ? { key: c.id, icon: "lock", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`, s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.llave ? E2(" · se abre con motivo", " · opens with a reason") : ""}`,
+        tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: !!c.llave, onClick: c.llave ? () => setConf(hojaAbrir(E2, "operation", c.llave!)) : undefined } : ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
         s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
         r: usd(c.cents), tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${c.biz}?tab=din`) })) } as Bloque
         : { type: "note", tone: "info", icon: "dollar", t: E2("Sin cobros con tarjeta.", "No card charges.") } as Bloque,

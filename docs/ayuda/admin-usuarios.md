@@ -119,6 +119,9 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 **¿Y el Wallet?** To’Latino no tiene Wallet todavía (solo tarjeta): no sale en la pantalla.
 **¿Las cifras cuentan las cuentas de prueba?** En el 360° de esa persona, sí (son sus cifras). Los números de la plataforma (Analítica) las dejan fuera.
 
+## Lo reservado en la ficha
+En Dinero y Actividad, lo reservado dice «Reservado»: el número, la fecha y el estado. No entra en los totales, y una nota lo dice. Toca la fila y escribe el motivo para verlo 10 minutos.
+
 ## English
 
 ### What it does
@@ -239,3 +242,6 @@ logged); Read-only sees the numbers. If the text was already deleted by retentio
 
 **What about the Wallet?** To'Latino has no Wallet yet (card only): it does not show on the screen.
 **Do the numbers count test accounts?** In that person's 360°, yes (they are their numbers). The platform's numbers (Analytics) leave them out.
+
+### Private items on the page
+In Money and Activity, private items say “Private”: number, date and status. They are not in the totals, and a note says so. Tap the row and write the reason to see it for 10 minutes.

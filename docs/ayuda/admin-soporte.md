@@ -117,6 +117,11 @@ el Repartidor; el caso queda resuelto con tu respuesta y en la auditoría. Si el
 devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Una ayuda tuya (la pidió tu cuenta o una
 que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resuelve otra persona del equipo.
 
+## Casos reservados
+En un caso reservado la lista dice «Reservado» en vez del negocio, y la ficha enseña la persona, el tema, el estado y el plazo. **Abrir con motivo** la abre completa
+10 minutos, solo para ti, y queda en la auditoría. Tomar y soltar no lo piden; responder, anotar, resolver, devolver, pasar, unir, ligar y reabrir, sí. El texto que escribiste no se pierde al renovar.
+En Negocios 360° › Soporte, un caso reservado sale sin número: se trabaja desde Soporte.
+
 ## English
 
 ### What it does
@@ -227,3 +232,8 @@ a new **$0** order with those dishes (or the whole order if it never arrived), a
 Repartidor; the case is resolved with your reply and recorded in the audit log. If the customer paid in the app, **Resolve and refund** refunds
 their card up to what was charged (with the money permission). One replacement per request. A help request of yours (from your account or one
 To'Latino merged into yours, or the order is yours) shows no buttons: another team member resolves it.
+
+### Private cases
+On a private case the list says “Private” instead of the business, and the page shows the person, topic, status and deadline. **Open with a reason** opens it in full
+for 10 minutes, only for you, and it stays in the audit log. Taking and releasing don’t ask for it; replying, notes, resolving, refunding, escalating, merging, linking and reopening do. What you wrote is not lost when you renew.
+In Businesses 360° › Support, a private case shows without its number: work it from Support.

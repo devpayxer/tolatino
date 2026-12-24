@@ -36,6 +36,8 @@ import { crearSemilla,
 import { compaHilo } from "./acciones-compa";
 import { botonRetirar } from "./retirar-pedido";
 import { verFotosSalud } from "./acciones-sistema";
+import { hojaAbrir, NOTA_ABIERTO, NOTA_RESERVADO, RENOVAR } from "./Reservado";
+import type { ClaseCaso } from "@/lib/delicado-equipo";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import { uuid } from "@/lib/uuid";
@@ -96,6 +98,8 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
   // C-002 · `elegir.ini`: una elección que ya viene marcada (p. ej. «Devolver lo que no se usó», encendido de entrada); se puede cambiar.
   const [motivo, setMotivo] = useState(c.ini ?? ""), [elegido, setElegido] = useState<string | null>(c.elegir?.ini ?? null), [valor, setValor] = useState(c.valor?.ini ?? "");
   const [pend, start] = useTransition(), [err, setErr] = useState<string | null>(null);
+  // Seguridad · S-99 · Si el caso reservado se cerró mientras se escribía, se abre otra vez aquí mismo: esta hoja sigue debajo con todo lo escrito.
+  const [abre, setAbre] = useState<{ clase: ClaseCaso; id: string } | null>(null);
   const [previo, setPrevio] = useState<{ de: string | null; t: string | null; mal?: boolean } | null>(null), leer = c.previo;
   useEffect(() => {
     if (!leer) return;
@@ -107,8 +111,9 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
   const sinPrevio = !!leer && (previo?.de !== elegido || !!previo.mal);
   const pideValor = !!c.valor && (!c.valor.solo || c.valor.solo === elegido);
   const falta = sinPrevio || (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (pideValor && !valor.trim() && c.valor!.k !== "QUIÉNES SOMOS");
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+  return (<>
+    {abre ? <ConfirmarMotivo c={hojaAbrir(E2, abre.clase, abre.id)} desk={desk} onBack={() => setAbre(null)} onDone={() => { setAbre(null); setErr(null); }} /> : null}
+    <div style={{ display: abre ? "none" : "flex", flexDirection: "column", gap: 12 }}>
       {c.valor && pideValor && !c.valor.dinero ? <PanelBloques bloques={[{ type: "field", k: c.valor.k, val: valor, onChange: (v: string) => setValor(c.valor!.fecha ? fechaTecleada(v) : v), ...(c.valor.fecha ? { im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY") } : {}), area: c.valor.area, rows: 4, max: c.valor.max, count: `${valor.length}/${c.valor.max}` }]} /> : null}
       <A.ReasonConfirm {...hojaEt(E2)} desk={desk} title={c.titulo} sub={c.sub ?? (c.nota === "persona" ? E2("El motivo lo ve la persona afectada y queda en la auditoría.", "The person affected sees the reason, and it stays in the audit log.") : c.nota === "banco" ? E2("Lo lee el banco junto con la evidencia.", "The bank reads it with the evidence.") : E2("Solo lo ve el equipo.", "Only the team sees it."))}
         placeholder={c.nota === "persona" ? E2("Escríbelo como se lo dirías a la persona.", "Write it the way you would say it to the person.") : c.nota === "banco" ? E2("Escríbelo para el banco, en inglés si puedes.", "Write it for the bank, in English if you can.") : E2("Queda en la auditoría con tu nombre.", "It stays in the audit log under your name.")}
@@ -118,13 +123,13 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
         templates={(c.plantillas ?? []).map((t) => ({ label: t, on: motivo === t, onClick: () => setMotivo(t) }))}
         reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
-        onConfirm={() => { if (falta || pend) return; start(async () => { setErr(null); const r = await conRedAdm(() => c.hacer(motivo.trim(), elegido, valor), E2("", "x") === "x"); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
+        onConfirm={() => { if (falta || pend) return; start(async () => { setErr(null); const r = await conRedAdm(() => c.hacer(motivo.trim(), elegido, valor), E2("", "x") === "x"); if (!r.ok) { setErr(r.mensaje); const ab = (r as Extract<ResAdm, { ok: false }>).abrir; if (ab) setAbre(ab); } else onDone(r); }); }}
         onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
       {leer && previo?.de === elegido && previo.mal ? <A.AdminNote tone="bad">{E2("No se pudo leer cuánto se devuelve. Vuelve atrás y ábrelo otra vez.", "We couldn’t read how much would be refunded. Go back and open it again.")}</A.AdminNote>
         : leer && previo?.de === elegido && previo.t ? <A.AdminNote tone="warn">{previo.t}</A.AdminNote> : null}
       {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
     </div>
-  );
+  </>);
 }
 
 /* 23 dic · «Resolver y devolver» de unos boletos (Colas y Soporte): las opciones, sus montos y lo que dice cada una vienen del servidor (lib/boletos-devolucion-equipo). */
@@ -235,7 +240,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     const k = caso!, Q = COLAS[k.queue], n = k.negocio, out: (Bloque | null)[] = [];
     const esEntrega = k.queue === "entrega";
     const nn = n?.name ?? "", AYD = AYUDA_DE_L(E2);
-    const titulo = (esEntrega ? `${E2("Incidencia de entrega", "Delivery incident")}${n?.name ? ` · ${n.name}` : ""}` : null) ?? tituloComunidad(k, E2) ?? tituloEventos(k, E2) ?? tituloDrive(k, E2) ?? tituloReportes(k, E2) ?? tituloDerechos(k, E2) ?? tituloAlcohol(k, E2) ?? ("cambioNeg" in k && k.cambioNeg ? `${CAMBIO_NEG(E2)[k.cambioNeg.type] ?? E2("Cambio sensible", "Sensitive change")} · ${k.cambioNeg.nombre}` : null) ?? (k.queue === "cambio" && "cambio" in k && k.cambio ? `${k.cambio.type === "deleteUser" ? E2("Borrar cuenta", "Delete account") : k.cambio.type === "mergeUser" ? E2("Fusionar cuentas", "Merge accounts") : E2("Cambio sensible", "Sensitive change")} · ${k.cambio.nombre ?? k.cambio.phone}` : k.queue === "cambio" ? `${E2("Reclamo", "Claim")} · ${nn}` : k.queue === "lic" ? `${E2("Licencia", "License")} · ${nn}` : k.queue === "sello" ? `${E2("Sello", "Seal")} · ${nn}` : k.queue === "nuevo" ? n?.name ?? "" : k.queue === "medios" ? `${E2("Foto marcada", "Flagged photo")} · ${nn}` : k.queue === "cuidado" ? `${E2("Cuidado de niños", "Child care")} · ${nn}` : k.queue === "salir" ? `${E2("No le dejan cancelar", "Won't let them cancel")} · ${nn}` : k.queue === "grupo" ? `${E2("Grupos que no abrieron", "Groups that didn't open")} · ${nn}` : k.queue === "plantones" ? `${E2("Plantones", "No-shows")} · ${nn}` : k.queue === "vivienda" ? `${k.subject_kind === "listing" ? E2("Vivienda para mayores", "Senior housing") : E2("Vivienda justa", "Fair housing")} · ${nn}` : k.queue === "estafa" ? `${E2("Posible estafa", "Possible scam")} · ${nn}` : k.queue === "ticket" ? `${E2("Soporte", "Support")} · ${"tk" in k && k.tk ? k.tk : E2("caso", "case")}` : k.queue === "sop" ? `${AYD["ayuda" in k && k.ayuda ? k.ayuda.k : "order"] ?? E2("Ayuda con un pedido", "Help with an order")} · ${nn}` : k.queue === "mesa" ? `${E2("Mesas no respetadas", "Tables not honored")} · ${nn}` : k.queue === "noid" ? `${E2("Sin identificación", "No ID")} · ${nn}` : k.queue === "rep" ? `${E2("Reseña reportada", "Reported review")} · ${nn}` : k.queue === "rec" && "rec" in k ? k.rec?.business_name ?? "" : "");
+    const titulo = k.reservado ? `${E2("Caso reservado", "Private case")}${"ayuda" in k && k.ayuda ? ` · ${k.ayuda.number}` : ""}` : (esEntrega ? `${E2("Incidencia de entrega", "Delivery incident")}${n?.name ? ` · ${n.name}` : ""}` : null) ?? tituloComunidad(k, E2) ?? tituloEventos(k, E2) ?? tituloDrive(k, E2) ?? tituloReportes(k, E2) ?? tituloDerechos(k, E2) ?? tituloAlcohol(k, E2) ?? ("cambioNeg" in k && k.cambioNeg ? `${CAMBIO_NEG(E2)[k.cambioNeg.type] ?? E2("Cambio sensible", "Sensitive change")} · ${k.cambioNeg.nombre}` : null) ?? (k.queue === "cambio" && "cambio" in k && k.cambio ? `${k.cambio.type === "deleteUser" ? E2("Borrar cuenta", "Delete account") : k.cambio.type === "mergeUser" ? E2("Fusionar cuentas", "Merge accounts") : E2("Cambio sensible", "Sensitive change")} · ${k.cambio.nombre ?? k.cambio.phone}` : k.queue === "cambio" ? `${E2("Reclamo", "Claim")} · ${nn}` : k.queue === "lic" ? `${E2("Licencia", "License")} · ${nn}` : k.queue === "sello" ? `${E2("Sello", "Seal")} · ${nn}` : k.queue === "nuevo" ? n?.name ?? "" : k.queue === "medios" ? `${E2("Foto marcada", "Flagged photo")} · ${nn}` : k.queue === "cuidado" ? `${E2("Cuidado de niños", "Child care")} · ${nn}` : k.queue === "salir" ? `${E2("No le dejan cancelar", "Won't let them cancel")} · ${nn}` : k.queue === "grupo" ? `${E2("Grupos que no abrieron", "Groups that didn't open")} · ${nn}` : k.queue === "plantones" ? `${E2("Plantones", "No-shows")} · ${nn}` : k.queue === "vivienda" ? `${k.subject_kind === "listing" ? E2("Vivienda para mayores", "Senior housing") : E2("Vivienda justa", "Fair housing")} · ${nn}` : k.queue === "estafa" ? `${E2("Posible estafa", "Possible scam")} · ${nn}` : k.queue === "ticket" ? `${E2("Soporte", "Support")} · ${"tk" in k && k.tk ? k.tk : E2("caso", "case")}` : k.queue === "sop" ? `${AYD["ayuda" in k && k.ayuda ? k.ayuda.k : "order"] ?? E2("Ayuda con un pedido", "Help with an order")} · ${nn}` : k.queue === "mesa" ? `${E2("Mesas no respetadas", "Tables not honored")} · ${nn}` : k.queue === "noid" ? `${E2("Sin identificación", "No ID")} · ${nn}` : k.queue === "rep" ? `${E2("Reseña reportada", "Reported review")} · ${nn}` : k.queue === "rec" && "rec" in k ? k.rec?.business_name ?? "" : "");
     out.push({ type: "head", eye: `${en ? Q.en.toUpperCase() : Q.es.toUpperCase()} · ${k.esp.r >= 1 ? E2(`${k.esp.t} · VENCIDO`, `${k.esp.t} · OVERDUE`) : E2(`${k.esp.t} esperando`, `${k.esp.t} waiting`)}`, t: titulo, h1: 22, onBack: lado ? undefined : () => ir({ caso: null }) });
     if (k.status !== "open") return <><PanelBloques bloques={[out[0]!, { type: "empty", icon: "check", t: E2("Ya se decidió", "Already decided"), s: E2("Este caso salió de la cola.", "This case has left the queue.") }]} /></>;
     // 7b · Un caso de Soporte se trabaja en su ficha de Soporte (hilo, macros, notas internas, devolver).
@@ -256,6 +261,13 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     if (k.assigned_to && !k.mine) notas.push(<A.AdminNote key="a" tone="warn" icon="users" cta={k.puedeDecidir && !suyo ? E2("Tomarlo", "Take it") : undefined} onCta={() => run(() => tomarCaso(k.id))}>{E2(`Lo está viendo ${k.assignee ?? "otra persona"}.`, `${k.assignee ?? "Someone else"} is looking at it.`)}</A.AdminNote>);
     else if (!k.assigned_to && k.puedeDecidir && !suyo) notas.push(<A.AdminNote key="a" tone="info" icon="users" cta={E2("Tomar", "Take")} onCta={() => run(() => tomarCaso(k.id))}>{E2("Sin asignar. Tómalo para que nadie más lo trabaje.", "Unassigned. Take it so no one else works on it.")}</A.AdminNote>);
     if (!k.puedeDecidir) notas.push(<A.AdminNote key="p" tone="warn" icon="lock">{E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue.")}</A.AdminNote>);
+    const verSalud = (hid: string): NonNullable<typeof conf> => ({ titulo: E2("Ver una ayuda de Salud", "View a Health request"), cta: E2("Ver", "View"), sub: E2("El motivo queda en la auditoría con tu nombre. Se abre solo para ti durante 10 minutos.", "The reason stays in the audit log with your name. It opens only for you for 10 minutes."),
+      plantillas: [E2("Revisar la factura para decidir la ayuda.", "Review the bill to decide the help request."), E2("El paciente pidió que revisemos su cobro.", "The patient asked us to review their charge.")], nota: "interna", hacer: async (m) => { const r = await verFotosSalud(hid, m); quedarse.current = r.ok; return r; } });
+    // Seguridad · S-99 · Reservado: la persona y su número; lo demás no llegó del servidor. Se abre con la misma hoja de motivo.
+    if (k.reservado) { const rs = k.reservado; return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}><PanelBloques bloques={[out[0]!]} />{notas}<PanelBloques bloques={[
+      ...("ayuda" in k && k.ayuda ? [{ type: "kv", cols: 2, items: [{ k: E2("PERSONA", "PERSON"), v: k.ayuda.quien }, { k: E2("NÚMERO", "NUMBER"), v: k.ayuda.num }] } satisfies Bloque] : []),
+      { type: "note", tone: "warn", icon: "lock", t: NOTA_RESERVADO(E2) }, { type: "acts", items: [{ l: E2("Ver con motivo", "View with a reason"), v: "secondary", icon: "lock", off: false, onClick: () => setConf("ayuda" in k && k.ayuda?.salud ? verSalud(rs.id) : hojaAbrir(E2, rs.clase, rs.id, (ok) => { quedarse.current = ok; })) }] }]} /></div>; }
+    if (k.abierto) { const ab = k.abierto; notas.push(<A.AdminNote key="rv" tone="info" icon="lock" cta={RENOVAR(E2)} onCta={() => setConf(hojaAbrir(E2, ab.clase, ab.id, (ok) => { quedarse.current = ok; }))}>{NOTA_ABIERTO(E2)}</A.AdminNote>); }
     const filaNeg = n ? <A.AdminList key="n" rows={[{ image: n.cover ?? undefined, initials: n.cover ? undefined : n.name.slice(0, 1), title: n.name, sub: `${n.cat} · ${n.plan === "pro" ? "Pro" : "Free"}${n.verified ? E2(" · Verificado", " · Verified") : ""}`, chevron: true, onClick: () => router.push(`/admin/negocios/${n.id}`) }]} /> : null;
     const cuerpoB: (Bloque | null)[] = [];
     let acts: { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void }[] = [];
@@ -405,8 +417,6 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       ];
     }
     // 23 dic (S-73) · Una ayuda resuelta: cómo se resolvió, y el texto y las fotos solo si se reabre con motivo (10 minutos; queda en la auditoría).
-    const verSalud = (hid: string): NonNullable<typeof conf> => ({ titulo: E2("Ver una ayuda de Salud", "View a Health request"), cta: E2("Ver", "View"), sub: E2("El motivo queda en la auditoría con tu nombre. Se abre solo para ti durante 10 minutos.", "The reason stays in the audit log with your name. It opens only for you for 10 minutes."),
-      plantillas: [E2("Revisar la factura para decidir la ayuda.", "Review the bill to decide the help request."), E2("El paciente pidió que revisemos su cobro.", "The patient asked us to review their charge.")], nota: "interna", hacer: async (m) => { const r = await verFotosSalud(hid, m); quedarse.current = r.ok; return r; } });
     const reabrirAyuda = (h: { hid: string; tapada: boolean; resolucion: string | null; salud: boolean }): Bloque[] => !h.tapada ? [] : h.salud ? [{ type: "note", tone: "warn", icon: "lock", t: `${E2("Ayuda de Salud", "Health request")}. ${E2("Qué pasó, lo que escribieron y sus fotos son datos de salud: para verlos escribe por qué los necesitas. Queda en la auditoría y vale 10 minutos.", "What happened, what they wrote and their photos are health data: to view them, write why you need them. It stays in the audit log and lasts 10 minutes.")}` },
         { type: "acts", items: [{ l: E2("Ver con motivo", "View with a reason"), v: "secondary", icon: "lock", off: false, onClick: () => setConf(verSalud(h.hid)) }] }] : [
       ...(h.resolucion ? [{ type: "note", tone: "ok", icon: "check", t: `${E2("CÓMO SE RESOLVIÓ", "HOW IT WAS RESOLVED")} · «${h.resolucion}»` } satisfies Bloque] : []),

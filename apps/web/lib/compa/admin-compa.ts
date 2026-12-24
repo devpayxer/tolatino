@@ -3,6 +3,7 @@ import { qAcceso } from "../acceso-db";
 import { auditar, type Staff } from "../admin";
 import { cambiarConfig } from "../config";
 import { db, tx } from "../db";
+import { ABIERTO, CASO_DELICADO } from "../delicado-equipo";
 import { titulosVisibles } from "./ayuda-indice";
 import { estadoInterruptores, type EstadoInterruptores } from "./interruptores";
 import { motorActivo, type Motor, type Uso } from "./modelo";
@@ -87,7 +88,7 @@ export async function cambiarTope(s: Staff, dolares: string, motivo: string, con
 /* 7d · La ficha de una conversación (Super Admin.dc.html compaDetail): QUIÉN · NEGOCIO · CANAL · RESULTADO · MOTIVO · CASO EN SOPORTE, el hilo
    (tapado como se guardó), «Contestó sin IA», las acciones y quién del equipo la leyó. Solo el equipo con compa:editar (Admin y Soporte; Solo
    lectura ve cifras sin hilos) y CADA apertura queda en compa_reads ANTES de leer el hilo (si no se puede anotar, no se lee). */
-export type FichaConv = {
+export type FichaConv = { reservado: boolean;
   num: string; uso: Uso; canal: string; superficie: string; resultado: string; motivo: string | null; ai: boolean; ciudad: string; at: string; cerrada: string | null; purgada: string | null;
   marca: { motivo: string; nota: string | null; quien: string | null; at: string } | null;   // 7i · «Marcar respuesta incorrecta»
   historial: Historial[];                                                                         // 7i · marcas y lo que no supo, con quién y motivo
@@ -116,13 +117,13 @@ export async function fichaConversacion(s: Staff, numero: string): Promise<Ficha
   if (!c) return null;
   const [K, M, A, R, MK, H] = await Promise.all([
     qAcceso<Omit<FichaConv, "msjs" | "acciones" | "lecturas" | "quien" | "negocio" | "marca" | "historial"> & { uid: string | null; unom: string | null; bid: string | null; bnom: string | null }>({ equipo: s.id },
-      `select c.number as num, c.use as uso, c.channel as canal, c.surface as superficie, c.outcome as resultado, c.handoff_reason as motivo, c.ai, ci.name as ciudad,
+      `select (${CASO_DELICADO("c.operation_id", "c.business_id")} and not ${ABIERTO("compa_conversation", "$2", "c.id::text")}) as reservado, c.number as num, c.use as uso, c.channel as canal, c.surface as superficie, c.outcome as resultado, c.handoff_reason as motivo, c.ai, ci.name as ciudad,
               ${ISO("c.started_at")} as at, ${ISO("c.closed_at")} as cerrada, ${ISO("c.purged_at")} as purgada, c.user_id::text as uid,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as unom, b.id as bid, b.name as bnom,
               o.number as operacion, k.number as caso, ${CASO_COMPA("c")} as "conCaso", (select count(*)::int from compa_messages m where m.conversation_id = c.id) as "nMsjs"
          from compa_conversations c join cities ci on ci.id = c.city_id left join users u on u.id = c.user_id left join businesses b on b.id = c.business_id
          left join operations o on o.id = c.operation_id left join support_cases k on k.id = c.support_case_id
-        where c.id = $1::bigint`, [c.id]),
+        where c.id = $1::bigint`, [c.id, s.id]),
     qAcceso<FichaConv["msjs"][number]>({ equipo: s.id }, `select m.sender as de, m.text as t, m.source_label as fuente, m.engine as motor, ${ISO("m.at")} as at from compa_messages m join compa_conversations c on c.id = m.conversation_id
         where m.conversation_id = $1::bigint and ${CASO_COMPA("c")} order by m.at, m.id limit 200`, [c.id]),
     db().query<FichaConv["acciones"][number]>(`select type as tipo, status as estado, confirmed_via as via, fail_reason as motivo, ${ISO("proposed_at")} as at from compa_actions where conversation_id = $1::bigint order by proposed_at`, [c.id]),
@@ -140,6 +141,8 @@ export async function fichaConversacion(s: Staff, numero: string): Promise<Ficha
   const k = K.rows[0];
   if (!k) return null;
   const { uid, unom, bid, bnom, ...base } = k;
+  // Seguridad · S-99 · Reservada y sin abrir: la persona, el canal y cómo terminó. Ni el negocio, ni la operación, ni el hilo.
+  if (k.reservado) return { ...base, operacion: null, caso: null, superficie: "", quien: uid ? { id: uid, nombre: unom ?? "Vecino" } : null, negocio: null, msjs: [], acciones: [], lecturas: R.rows, marca: null, historial: [] };
   return { ...base, quien: uid ? { id: uid, nombre: unom ?? "Vecino" } : null, negocio: bid ? { id: bid, nombre: bnom ?? bid } : null, msjs: M.rows, acciones: A.rows, lecturas: R.rows,
     marca: MK.rows[0] ?? null, historial: H.rows };
 }

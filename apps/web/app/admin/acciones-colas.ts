@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
-import { casoSoloAdmin, colasVisibles } from "@/lib/admin-colas";
+import { casoSoloAdmin, colasVisibles, exigirCola } from "@/lib/admin-colas";
+import { CASO_DELICADO, type ClaseCaso } from "@/lib/delicado-equipo";
 import type { Cola } from "@/lib/colas";
 import type { CosaD } from "@/lib/derechos-comun";
 import { db, tx } from "@/lib/db";
@@ -27,7 +28,7 @@ import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
 import { nombreOTel } from "@/lib/nombre-equipo";
 
-export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
+export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; /* S-99 · el caso reservado que hay que abrir para seguir */ abrir?: { clase: ClaseCaso; id: string } };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 const motivoLargo = (m: unknown) => typeof m === "string" && m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().length > 500;
@@ -345,6 +346,7 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = accion === "mantener" ? "Falso positivo" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -425,6 +427,7 @@ export async function retenerPorMenores(id: string, motivo: string): Promise<Res
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const L = await import("@/lib/retencion-decidir");
@@ -808,6 +811,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   if (!/^\d{1,18}$/.test(String(id))) return no(E2("Ese caso no existe.", "That case does not exist."));
   const m = motivoOk(mensaje);
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
@@ -824,8 +828,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (!/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no(E2("Prueba de nuevo.", "Try again."));
   }
   // S-73 · De un consultorio, lo que se contestó vive en el caso (con motivo), no en la auditoría que se lee desde el negocio.
-  const enAuditoria = async (c: Pick<import("pg").PoolClient, "query">) => ((await c.query(`select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) join businesses b on b.id = h.business_id where q.id = $1::bigint and b.category_id = 'NEG-SALUD'`, [id])).rowCount
-    ? E2("Ayuda de un consultorio: la respuesta está en el caso.", "Clinic help request: the reply is in the case.") : m);
+  const enAuditoria = async (c: Pick<import("pg").PoolClient, "query">) => ((await c.query(`select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) join businesses b on b.id = h.business_id where q.id = $1::bigint and (b.category_id = 'NEG-SALUD' or ${CASO_DELICADO("h.operation_id", "h.business_id")})`, [id])).rowCount
+    ? E2("Ayuda reservada: la respuesta está en el caso.", "Private help request: the reply is in the case.") : m);
   const usd = (n: number) => `$${(n / 100).toFixed(2)}`, idem = `sop-q${id}`; /* dinero fijo: super admin */
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros"), fiestaDia = await import("@/lib/fiestas-dia");
@@ -865,7 +869,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       if (!elec) return E2("Elige qué devolución es: quién la paga y qué pasa con el boleto.", "Choose which refund this is: who pays it and what happens to the ticket.");
       const b = await equipoB.anotarEquipo(c, { opId: q.op, eleccion: elec, centavos: cents, actor: s.id, motivo: m, idem }, (y) => cobros.anotarDevolucionPago(c, { ...y, por: "admin" }));
       if (!b.ok) return E2(b.msg.es, b.msg.en);
-      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: b.d.aviso.op, city: q.city, after: { solicitud: q.num, monto: usd(b.d.monto), cobro: `pago ${b.d.pago}`, que: b.d.que.es, desde: "Colas › Ayuda" }, reason: m });
+      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: b.d.aviso.op, city: q.city, after: { solicitud: q.num, monto: usd(b.d.monto), cobro: `pago ${b.d.pago}`, que: b.d.que.es, desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
       bol = b.d;
       return { rf: b.d.rf, estado: "pending" };
     }
@@ -975,6 +979,7 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(mensaje);
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
   // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
@@ -1068,6 +1073,7 @@ export async function chatOcultarMensaje(id: string, mensaje: string, motivo: st
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -1108,6 +1114,7 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -1145,6 +1152,7 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
   const m = motivoOk(texto);
   if (m.length < 10) return no(accion === "responder" ? E2("Escribe el resumen para el banco (mínimo 10 letras).", "Write the summary for the bank (at least 10 letters).") : E2("Escribe el motivo.", "Write the reason."));
@@ -1213,6 +1221,7 @@ export async function decidirRenta(id: string, cobrar: boolean, texto: string): 
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -1266,6 +1275,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(texto);
   if (m.length < 8) return no(E2("Escribe lo que encontraste (lo ve la persona y el negocio).", "Write what you found (the person and the business see it)."));
   if (accion !== "sancion" && accion !== "sin_accion") return no(E2("Elige qué decides.", "Pick what you decide."));
@@ -1305,6 +1315,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
   const E = await import("@/lib/ayuda-estafa");

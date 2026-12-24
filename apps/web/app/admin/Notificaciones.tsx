@@ -96,7 +96,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
   if (tab === "log") {
     if (!d.envios.length) B.push({ type: "empty", icon: "bell", t: E2("Todavía no sale ningún aviso", "No notifications sent yet"), s: E2("Aparecen aquí cuando un negocio acepta un pedido, confirma una mesa o responde una solicitud.", "They show here when a business accepts an order, confirms a table or answers a request.") });
     else B.push({ type: "rows", items: d.envios.map((x) => ({
-      key: x.id, icon: x.sms === "no" ? "bell" : "phone", t: `${tx(d.plantillas.find((p) => p.key === x.tpl)?.title ?? { es: x.tpl, en: x.tpl })} · ${x.quien}`, m: `${ct(x.at)}${push[x.push] ? ` · ${push[x.push]![0]}` : ""}${x.abierto ? E2(" · ABIERTO DESDE EL PUSH", " · OPENED FROM PUSH") : x.leido ? E2(" · LEÍDO", " · READ") : ""}`,
+      key: x.id, icon: x.sms === "no" ? "bell" : "phone", t: `${x.reservado ? E2("Reservado", "Private") : tx(d.plantillas.find((p) => p.key === x.tpl)?.title ?? { es: x.tpl, en: x.tpl })} · ${x.quien}`, m: `${ct(x.at)}${push[x.push] ? ` · ${push[x.push]![0]}` : ""}${x.abierto ? E2(" · ABIERTO DESDE EL PUSH", " · OPENED FROM PUSH") : x.leido ? E2(" · LEÍDO", " · READ") : ""}`,
       tag: sms[x.sms]?.[0] ?? x.sms, tone: sms[x.sms]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/usuarios/${x.uid}`),
     })) });
   }
@@ -105,7 +105,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
     B.push({ type: "note", tone: "info", icon: "info", t: E2(`Correo con plantillas propias, enviado por Amazon SES. 24 h: ${m.hoy} correos · ${m.enviados} enviados${m.pruebas ? ` · ${m.pruebas} en modo pruebas (no salen)` : ""}${m.problemas ? ` · ${m.problemas} con problema` : ""}. Solo a correos confirmados y si la persona tiene «Recibos» encendido.`, `Email with our own templates, sent through Amazon SES. 24 h: ${m.hoy} emails · ${m.enviados} sent${m.pruebas ? ` · ${m.pruebas} in test mode (not sent)` : ""}${m.problemas ? ` · ${m.problemas} with issues` : ""}. Only to confirmed emails and if the person has “Receipts” on.`) });
     if (!d.correos.length) B.push({ type: "empty", icon: "info", t: E2("Todavía no sale ningún correo", "No emails sent yet"), s: E2("Aparecen aquí cuando alguien confirma su correo, termina un pedido, le confirman una mesa o se cobra Pro.", "They show here when someone confirms their email, completes an order, gets a table confirmed or is charged for Pro.") });
     else B.push({ type: "rows", items: d.correos.map((x) => ({
-      key: x.id, icon: "info", t: mailTpl[x.tpl] ?? x.tpl, s: `${x.quien ?? "—"} · ${x.to}${x.error ? ` · ${x.error}` : ""}`, m: ct(x.at),
+      key: x.id, icon: "info", t: x.reservado ? E2("Reservado", "Private") : mailTpl[x.tpl] ?? x.tpl, s: `${x.quien ?? "—"} · ${x.to}${x.error ? ` · ${x.error}` : ""}`, m: ct(x.at),
       tag: mail[x.status]?.[0] ?? x.status, tone: mail[x.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/notificaciones/correo/${x.id}`),
     })) });
   }

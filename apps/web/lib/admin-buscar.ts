@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { ABIERTO, OPERACION_DELICADA, rotuloReservado } from "./delicado-equipo";
 import { gruposNav } from "./admin-nav";
 import { telCompleto, telTapado } from "./nombre-equipo";
 import { uuidONulo } from "./llave-sql";
@@ -15,7 +16,7 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
   const q = entrada.trim().slice(0, 80);
   const vacio: Resultados = { q, negocios: [], usuarios: [], operaciones: [], secciones: [] };
   if (q.length < 2) return vacio;
-  const dig = q.replace(/\D/g, "");
+  const dig = q.replace(/\D/g, ""), rot = await rotuloReservado();
   const [neg, usr, ops, grupos] = await Promise.all([
     s.puede("neg", "ver")
       ? db().query<{ id: string; name: string; cat: string; ciudad: string }>(
@@ -35,9 +36,9 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
             order by u.last_seen_at desc nulls last limit ${MAX}`, [q, s.cities, telCompleto(q), uuidONulo(q)])
       : null,
     s.puede("tx", "ver") && /^[A-Za-z]{0,3}-?[0-9A-Za-z]{2,}$/.test(q)
-      ? db().query<{ number: string; kind: string; total: number | null; bname: string | null }>(
-          `select o.number, o.kind, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, b.name as bname from operations o left join businesses b on b.id = o.business_id
-            where o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[])) and upper(o.number) like upper($1) || '%' order by o.sent_at desc limit ${MAX}`, [q, s.cities])
+      ? db().query<{ number: string; kind: string; total: number | null; bname: string | null; tapada: boolean }>(
+          `select ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$3", "o.id::text")} as tapada, o.number, o.kind, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, b.name as bname from operations o left join businesses b on b.id = o.business_id
+            where o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[])) and upper(o.number) like upper($1) || '%' order by o.sent_at desc limit ${MAX}`, [q, s.cities, s.id]).then((r) => ({ rows: r.rows.map((x) => (x.tapada ? { ...x, bname: rot, total: null } : x)) })) // S-99
       : null,
     gruposNav((k) => s.puede(k, "ver")),
   ]);

@@ -12,6 +12,7 @@ import { resumenTrans, tituloTrans } from "./transporte-comun";
 import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { db } from "./db";
+import { AUDITORIA_DELICADA } from "./delicado-equipo";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
 import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
@@ -191,7 +192,7 @@ export async function negocio360(s: Staff, id: string) {
     db().query<{ text: string; quien: string | null; at: string }>(
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null; actor_kind: string }>(
-      `select a.action, a.before, a.after, a.reason, a.at, coalesce(nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(left(u.last_name,1),'')), ''), 'Sistema') as quien, a.actor_kind
+      `select a.action, case when not ${AUDITORIA_DELICADA("a")} then a.before end as before, case when not ${AUDITORIA_DELICADA("a")} then a.after end as after, case when not ${AUDITORIA_DELICADA("a")} then a.reason end as reason, a.at, coalesce(nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(left(u.last_name,1),'')), ''), 'Sistema') as quien, a.actor_kind
          from audit_entries a left join users u on u.id = uuid_o_nulo(a.actor_id)
         where a.target_kind = 'business' and a.target_id = $1 and a.actor_kind = 'staff' order by a.at desc limit 6`, [id]),
     db().query<{ id: string; queue: string; opened_at: string; status: string }>(
