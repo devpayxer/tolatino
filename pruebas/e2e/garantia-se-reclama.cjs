@@ -36,7 +36,7 @@ const cita = (U, dia, meses, o = {}) => {
 const ay = (c, que) => sql(`select ${que} from help_requests where operation_id = ${c.id}`);
 
 (async () => {
-  const br = await chromium.launch(); let taller = null;
+  const br = await chromium.launch(); let taller = null, hogar = null;
   try {
     const persona = async (nombre, opciones = TEL) => {
       const ctx = await br.newContext({ ...opciones, locale: 'es-US' }), p = await ctx.newPage(), T = require('../lib/negocio-nuevo.cjs').telLibre();
@@ -56,7 +56,7 @@ const ay = (c, que) => sql(`select ${que} from help_requests where operation_id 
     // 1 · Día 8 con garantía: la pantalla, y se manda desde ella.
     await p.goto(ayuda(ocho)); await ve(p, 'En garantía hasta el'); await ve(p, 'Cubre la mano de obra. No cubre mal uso', 'dice qué cubre y qué no');
     let t = await texto(p);
-    ok(t.includes('Quedó mal o volvió a fallar') && !t.includes('Cobró más de lo aprobado') && !t.includes('Que me devuelvan'), 'pasados los 7 días solo «quedó mal», sin pedir dinero');
+    ok(t.includes('Quedó mal o volvió a fallar') && !t.includes('Cobró más de lo aprobado') && !t.includes('Que me devuelvan') && !t.includes('Solo se devuelve') && t.includes('Pide que vuelvan sin cargo'), 'pasados los 7 días solo «quedó mal», sin pedir dinero');
     await p.screenshot({ path: `${CAP}/tel-es-reclamar.png`, fullPage: true });
     await p.locator('input[type=file]').first().setInputFiles(ENT.rec('fotos') + '/galeria.png');
     await p.locator('textarea').first().fill('El drenaje se volvió a tapar igual que antes.');
@@ -136,9 +136,14 @@ const ay = (c, que) => sql(`select ${que} from help_requests where operation_id 
       insert into estimate_lines (estimate_id, operation_id, urgency, title, why, parts_cents, labor_hours, decision, decided_at) select e.id, ${lista.id}, 'now', '{"es":"Cambiar la trampa","en":"Replace the trap"}', '{"es":"Está rota","en":"It is broken"}', 2000, 1, 'ok', now() from e`);
     await p.goto(`${B}/cita/${lista.num}`); await ve(p, /GARANTÍA 6 meses/, 'al revisar el trabajo dice los 6 meses que guardó la cita');
     ok(!(await texto(p)).includes('Pregunta antes de pagar'), 'ya no manda a preguntar'); await p.screenshot({ path: `${CAP}/tel-es-hgr5.png`, fullPage: true });
+    // La garantía que hoy ponga el negocio no cambia la que guardó la cita.
+    const hoyDa = uno(`select coalesce(warranty_months::text, 'null') from trade_settings where business_id = '${HOG}'`); ok(!!hoyDa, 'el negocio tiene su ficha de herramienta');
+    hogar = () => sql(`update trade_settings set warranty_months = ${hoyDa} where business_id = '${HOG}'`);
+    sql(`update trade_settings set warranty_months = 24 where business_id = '${HOG}'`); await p.reload(); await ve(p, /GARANTÍA 6 meses/, 'si hoy da 24 meses, la cita sigue diciendo sus 6');
     console.log('GARANTIA-SE-RECLAMA: TODO VERDE');
   } finally {
     if (taller) taller();
+    if (hogar) hogar();
     if (ops.length) sql(`update operations set status = 'cancelled' where id in (${ops.join(',')}) and status <> 'done'`);
     await br.close();
   }
