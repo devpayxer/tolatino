@@ -1,6 +1,7 @@
 "use client";
 /* C-11a · La fila de hoy en el panel (Yelp Guest Manager y OpenTable): en Hoy, una sola lista con los de la app y los de la puerta, «Mesa lista», «Se sentaron» y «Quitar»; en Lo que vendes ›
    Reservaciones, encenderla, los minutos por grupo y el grupo más grande. Los pasos los decide el servidor (lib/fila-hoy.ts). */
+import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { EnFila, PasoFila } from "@/lib/fila-hoy";
 import { filaAjustes, filaPaso, filaPausa, filaPuerta } from "./acciones-fila";
@@ -53,6 +54,7 @@ export function filaAjusteBloques(c: Ctx): (Bloque | null)[] {
     onTg: () => pon({ on: !F.on }, F.on ? E2("Fila apagada. Los que ya están siguen en Hoy.", "List off. Those already on it stay in Today.") : E2("Fila encendida: ya sale en tu página cuando estés abierto.", "List on: it shows on your page while you are open.")) }] }];
   if (!F.on) return out;
   out.push({ type: "chips", k: E2("MINUTOS POR GRUPO · PARA CALCULAR LA ESPERA", "MINUTES PER GROUP · TO ESTIMATE THE WAIT"), items: [5, 10, 15, 20, 30].map((m) => ({ l: `${m} min`, v: F.min === m ? "selected" : "filter", onClick: () => { if (F.min !== m) pon({ min: m }, E2("Guardado · la espera ya sale así.", "Saved · the wait shows like this now.")); } })) },
-    { type: "step", t: E2("Grupos de hasta", "Groups up to"), s: E2("Los más grandes ven que te llamen.", "Bigger ones are told to call you."), v: P(E2, F.max), onM: () => { if (F.max > 1) pon({ max: F.max - 1 }, E2("Guardado.", "Saved.")); }, onP: () => { if (F.max < 20) pon({ max: F.max + 1 }, E2("Guardado.", "Saved.")); } });
+    pasoSrv({ t: E2("Grupos de hasta", "Groups up to"), s: E2("Los más grandes ven que te llamen.", "Bigger ones are told to call you."), n: F.max, sig: (n, d) => (n + d < 1 || n + d > 20 ? undefined : n + d), fmt: (n) => P(E2, n),
+      save: (n) => pon({ max: n }, E2("Guardado.", "Saved.")) }));
   return out;
 }
