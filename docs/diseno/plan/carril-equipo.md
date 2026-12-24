@@ -118,7 +118,7 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
 
 ### 14 y 17 · Quién entra al panel y a cuál negocio (24 dic)
 - **El panel abre el último negocio usado** (`business_members.panel_visto_at`, 1251), también desde otro aparato. Solo elige entre los que `equipo_hoy` abre; la primera vez, el propio antes que donde es del equipo.
-- **Se apunta al abrir una pantalla**, como mucho una vez por minuto en el mismo negocio y sin esperar una fila ocupada. La vista de solo lectura del Super Admin no lo mueve.
+- **Se apunta al abrir el panel o cambiar de sección** (`/api/panel/abierto`), como mucho una vez por minuto en el mismo negocio. Un panel encendido que se lee solo no cuenta. La vista de solo lectura del Super Admin no lo mueve.
 - **«Cuentas con acceso al panel»** (Super Admin › Negocio › Equipo) lista al dueño y a cada persona con partes: cuáles y cuándo entró. Quitar y devolver el acceso siguen abajo, en Staff.
 - **Los avisos de aforo y de ajuste de un evento** van a Eventos de ese negocio, y «Quitar acceso», a Equipo. Antes llevaban a otro negocio o a una pantalla que no existe.
 - **Comparación (ayuda pública, 24 dic).** [Square](https://squareup.com/help/us/en/article/8713-switch-between-square-accounts-in-square-dashboard) y [Fresha](https://www.fresha.com/help-center/knowledge-base/workspace-settings/101696-switch-between-workspaces) cambian de negocio desde arriba con una sola cuenta: se toma igual.

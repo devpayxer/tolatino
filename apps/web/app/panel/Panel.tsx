@@ -166,6 +166,8 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
   const driveVivo = !!ped?.det?.drive?.vivo;
   useEffect(() => { if (!driveVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [driveVivo, router]);
+  // 17 · El último negocio que usó: al abrir el panel y al cambiar de sección, nunca cuando la pantalla se lee sola (app/api/panel/abierto).
+  useEffect(() => { if (d.soloVer) return; try { navigator.sendBeacon?.("/api/panel/abierto", new Blob([JSON.stringify({ negocio: d.id })], { type: "application/json" })); } catch { /* sin red: no se insiste */ } }, [d.id, d.soloVer, ruta.sec]);
   // E-6 · Mis citas abierta: al volver a la pantalla y cada 15 s se lee otra vez, para que una cita que ya no es suya no se quede pintada.
   const miasVivo = ruta.sec === "citas";
   useEffect(() => { if (!miasVivo) return; const v = () => { if (document.visibilityState === "visible") refrescar(router); }, t = setInterval(v, 15_000); document.addEventListener("visibilitychange", v); return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); }; }, [miasVivo, router]);

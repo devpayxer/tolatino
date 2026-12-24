@@ -373,8 +373,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined },
           // Quien entra de verdad: activa, con cuenta y con alguna parte. Con el acceso quitado sale también, marcada: se devuelve más abajo, en Staff.
-          ...staff.filter((m) => m.status === "active" && m.panel).map((m) => ({ icon: "users", title: m.name,
-            sub: `${dichas(m.partes, E2)} · ${m.visto ? E2(`entró por última vez el ${fecha(m.visto, en)}`, `last entered on ${fecha(m.visto, en)}`) : E2("todavía no ha entrado", "has not entered yet")}`,
+          ...staff.filter((m) => m.status === "active" && m.panel && n.status !== "merged").map((m) => ({ icon: "users", title: m.name,
+            sub: `${dichas(m.partes, E2)} · ${m.visto ? E2(`entró por última vez el ${fecha(m.visto, en)}`, `last entered on ${fecha(m.visto, en)}`) : E2("sin entradas anotadas", "no visits recorded")}`,
             tag: m.panel_off ? E2("SIN ACCESO", "NO ACCESS") : E2("EQUIPO", "TEAM"), tone: m.panel_off ? "danger" : "neutral", chevron: !!m.uid, onClick: m.uid ? () => router.push(`/admin/usuarios/${m.uid}`) : undefined }))]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
         {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number, ok = n.cobraActiva) => (c ? `${E2(`depósito $${c / 100}`, `$${c / 100} deposit`)}${ok ? "" : E2(" (en espera de la cuenta de cobro)", " (waiting for the payout account)")}` : E2("sin depósito", "no deposit"));
