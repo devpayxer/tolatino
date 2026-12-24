@@ -41,7 +41,8 @@ const limpiar = () => { sql(`update post_comments set status = 'visible' where s
   const [dl] = await Promise.all([a.waitForEvent('download'), clic(a.getByText('Exportar', { exact: true }))]);
   const txt = require('fs').readFileSync(await dl.path(), 'utf8'); ok(/^﻿?#,Fecha,Tipo,Negocio/.test(txt) && txt.includes('Terminado') && !txt.includes('Cancelado'), 'Exportar CSV de lo filtrado');
   ok(sql(`select count(*) from audit_entries where action = 'transacciones.exportar' and at > now() - interval '1 minute'`) !== '0', 'la exportación queda en la auditoría');
-  const num = sql(`select number from operations where kind='order' order by id desc limit 1`);
+  // Un pedido de siempre: el que lleva fecha se titula «Encargo» (P-2), y otra prueba pudo dejar uno el último.
+  const num = sql(`select number from operations o where kind='order' and not exists (select 1 from operation_encargos e where e.operation_id = o.id) order by id desc limit 1`);
   await a.goto(B + '/admin/transacciones?q=' + num); await a.getByText(`Pedido #${num}`, { exact: false }).first().waitFor(); ok(true, 'buscar por número');
   // Teléfono
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); m.on('pageerror', e => err.push(e.message)); globalThis.__p.push(m);
