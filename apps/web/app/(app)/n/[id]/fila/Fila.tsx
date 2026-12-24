@@ -1,79 +1,77 @@
 "use client";
-/* DO-4 · Doctores · «Voy para allá»: apartar un lugar en una clínica sin cita y ver cómo va. Siempre dice que no es una cita ni una hora. Se pone al día sola cada 15 s con la pantalla a la vista. */
+/* C-11a · «Fila de hoy» (Yelp Waitlist y OpenTable): cuántos son → anotarme → mi lugar y la espera aproximada → «mesa lista» con «Voy» o «Ya no». Se refresca sola mientras espera. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
-import { refrescar } from "@/lib/nativo/senal";
-import { abrirComoLlegar } from "@/lib/como-llegar";
-import { conRed } from "@/lib/con-red";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { FILA_PERSONAS, type MiLugar } from "@/lib/salud-fila-comun";
-import { apartarLugar, lugarComoVa, lugarMover } from "./acciones";
+import type { FilaPublica } from "@/lib/fila-hoy";
+import { refrescar } from "@/lib/nativo/senal";
+import { filaAnotar, filaContestar } from "../acciones-fila";
+import { esperaTxt } from "../FilaTarjeta";
 
-type N = "Icon" | "Button" | "Chip" | "StepHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
-type Bi = { es: string; en: string };
+const { Icon, Button, Chip } = UI as unknown as Record<"Icon" | "Button" | "Chip", ComponentType<any>>;
+const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
-const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
+type R = Awaited<ReturnType<typeof filaAnotar>>;
 
-export function Fila({ es, negocio, on, n, espera, servicios, svc0, mio, vivo, yo }: {
-  es: boolean; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null }; on: boolean; n: number; espera: { min: number; hace: number } | null; servicios: { id: string; name: Bi }[]; svc0: string | null; mio: MiLugar | null; vivo: boolean; yo: boolean;
-}) {
-  const router = useRouter(), E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es);
-  const [svc, setSvc] = useState(svc0), [personas, setPersonas] = useState(1), [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
-  useEffect(() => { if (!vivo) return; const t = setInterval(() => { if (document.visibilityState !== "visible") return;
-    void lugarComoVa(negocio.id).then((x) => { if (x?.st !== mio?.st || x?.antes !== mio?.antes) refrescar(router); }).catch(() => undefined); }, 15_000); return () => clearInterval(t); }, [vivo, router, negocio.id, mio?.st, mio?.antes]);
-  const hacer = async (f: () => ReturnType<typeof apartarLugar>) => {
+export function Fila({ f, id, es }: { f: FilaPublica; id: string; es: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), m = f.mia, n = f.negocio;
+  const [p, setP] = useState(Math.min(2, f.max)), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [sale, setSale] = useState(false), [ahora, setAhora] = useState<number | null>(null);
+  useEffect(() => { const t = setInterval(() => refrescar(router), m ? 15000 : 30000); return () => clearInterval(t); }, [m, router]);
+  useEffect(() => { window.scrollTo(0, 0); }, [m?.st]); // al abrirla y cada vez que cambia su lugar: lo primero que se ve es dónde va
+  useEffect(() => { setAhora(Date.now()); const t = setInterval(() => setAhora(Date.now()), 10000); return () => clearInterval(t); }, []);
+  const hacer = async (x: () => Promise<R>) => {
     if (ocupado) return;
-    setOcupado(true); setError(null);
-    const r = await conRed(f).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(true); setError("");
+    const r = await x().catch((): R => ({ ok: false, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if ("entrar" in r && r.entrar) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio.id}/fila${svc ? `?s=${svc}` : ""}`)}`);
-    if (!r.ok) setError("msg" in r && r.msg ? nm(r.msg) : E2("No se pudo.", "Could not."));
-    refrescar(router);
+    if (!r.ok && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${id}/fila`)}`); return; }
+    if (!r.ok) setError(es ? r.msg.es : r.msg.en);
+    setSale(false); refrescar(router);
   };
-  const ir = () => abrirComoLlegar({ dir: negocio.direccion, nombre: negocio.nombre });
-  const grave = <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-[13px]"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es grave, llama al 911. No esperes en la fila.", "If it is serious, call 911. Do not wait in line.")}</span></div>;
-  const falla = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
-  const antes = mio ? (mio.antes === 0 ? E2("Nadie va antes que tú", "No one is ahead of you") : mio.antes === 1 ? E2("1 lugar antes que tú", "1 spot ahead of you") : E2(`${mio.antes} lugares antes que tú`, `${mio.antes} spots ahead of you`)) : "";
-
-  const lugar = mio && vivo && (
-    <div data-pieza="mi-lugar" role="status" className={`${caja} flex flex-col gap-3.5`}>
-      <div className="flex items-center gap-4">
-        <div className="grid h-[76px] min-w-[76px] flex-none place-items-center rounded-[20px] bg-ink px-3 font-display text-[34px] font-extrabold leading-none tracking-[-0.04em] text-white">{mio.n}</div>
-        <div className="min-w-0 flex-1">
-          <div className={K}>{E2("TU NÚMERO DE HOY", "YOUR NUMBER TODAY")}</div>
-          <div className="mt-1.5 font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{mio.st === "called" ? E2("Es tu turno: pasa", "It is your turn: come in") : antes}</div>
-          <div className="mt-1 text-[12.5px] font-medium leading-[1.45] text-ink/60">{[mio.svc ? nm(mio.svc) : "", mio.personas > 1 ? E2(`${mio.personas} personas`, `${mio.personas} people`) : ""].filter(Boolean).join(" · ")}</div>
-        </div>
-      </div>
-      <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{mio.st === "called" ? E2("Di tu número en el mostrador.", "Tell them your number at the front desk.")
-        : mio.st === "here" ? E2("Ya saben que llegaste. Te avisamos cuando falte poco y cuando te llamen.", "They know you are here. We tell you when it is close and when they call you.")
-          : E2("Cuando llegues, toca «Ya llegué». Si llaman antes de que llegues, pasa quien ya está ahí y tú guardas tu número. Sin llegar en 3 horas, tu lugar se suelta.", "When you arrive, tap “I’m here”. If your turn comes before you arrive, someone already there goes first and you keep your number. After 3 hours without arriving, your spot is released.")}</p>
-      {mio.st === "coming" && <div className="flex"><Button block icon="check" disabled={ocupado} onClick={() => void hacer(() => lugarMover(mio.id, "llegue"))}>{E2("Ya llegué", "I’m here")}</Button></div>}
-      <div className="flex gap-2">
-        {mio.st === "coming" && <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="pin" onClick={ir}>{E2("Cómo llegar", "Directions")}</Button></div>}
-        <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => void hacer(() => lugarMover(mio.id, "nove"))}>{E2("Soltar mi lugar", "Release my spot")}</Button></div>
-      </div>
-    </div>);
-  const pedir = !vivo && on && (
-    <div data-pieza="apartar" className={`${caja} flex flex-col gap-4`}>
-      {servicios.length > 1 && <div><div className={K}>{E2("¿PARA QUÉ VIENES?", "WHAT ARE YOU COMING FOR?")}</div><div className="mt-2.5 flex flex-wrap gap-2">{servicios.map((s) => <Chip key={s.id} variant={svc === s.id ? "selected" : "filter"} onClick={() => setSvc(s.id)}>{nm(s.name)}</Chip>)}</div></div>}
-      <div><div className={K}>{E2("¿A CUÁNTOS VAN A ATENDER?", "HOW MANY WILL BE SEEN?")}</div><div className="mt-2.5 flex flex-wrap gap-2">{Array.from({ length: FILA_PERSONAS }, (_, i) => i + 1).map((k) => <Chip key={k} variant={personas === k ? "selected" : "filter"} onClick={() => setPersonas(k)}>{String(k)}</Chip>)}</div></div>
-      <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("No es una cita ni una hora fija: te da un número de hoy. Lo más grave pasa primero. Solo este lugar ve que vienes, y se borra al terminar el día.", "This is not an appointment or a set time: it gives you a number for today. The most serious cases go first. Only this place sees you are coming, and it is deleted at the end of the day.")}</p>
-      <div className="flex"><Button block icon="clock" disabled={ocupado || !svc} onClick={() => void hacer(() => apartarLugar(negocio.id, svc ?? "", personas))}>{ocupado ? E2("Apartando…", "Saving…") : yo ? E2("Apartar mi lugar", "Save my spot") : E2("Entra y aparta tu lugar", "Sign in and save your spot")}</Button></div>
-    </div>);
+  const quedan = m?.hasta && ahora ? Math.ceil((Date.parse(m.hasta) - ahora) / 60000) : null;
+  const P = (k: number) => `${k} ${k === 1 ? E2("persona", "guest") : E2("personas", "guests")}`;
+  const fin = !m && f.ultima ? { seated: null, left: E2("Saliste de la fila.", "You left the list."), removed: E2(`${n} te quitó de la fila. Si todavía quieres mesa, llama o anótate otra vez.`, `${n} took you off the list. If you still want a table, call or join again.`), closed: E2(`${n} cerró por hoy y la fila terminó.`, `${n} closed for today and the list ended.`) }[f.ultima] : null;
+  const T = m ? (m.st === "waiting" ? [m.delante ? esperaTxt(es, m.delante, m.espera) : E2("Eres el siguiente grupo", "Your group is next"), E2("La espera es aproximada. Te avisamos cuando tu mesa esté lista: quédate cerca.", "The wait is approximate. We let you know when your table is ready: stay nearby.")]
+    : m.st === "called" ? [E2("Tu mesa está lista", "Your table is ready"), quedan != null && quedan > 0 ? E2(`Te la guardan ${quedan} min más. Di si vas.`, `They hold it for ${quedan} more min. Say if you are coming.`) : E2("Pasó el tiempo que te la guardaban. Di si vas para que te esperen.", "The hold time is over. Say if you are coming so they wait for you.")]
+      : [E2("Te esperan", "They expect you"), E2("Di tu nombre en la entrada.", "Give your name at the door.")])
+    : f.recibe ? [esperaTxt(es, f.grupos, f.espera), E2("La espera es aproximada. Anotarte es gratis y no es una reservación.", "The wait is approximate. Joining is free and is not a reservation.")]
+      : f.porque === "pausa" ? [E2("La fila está en pausa", "The list is paused"), E2(`${n} no está anotando gente en línea por ahora. Vuelve a mirar en un rato.`, `${n} is not taking names online for now. Check again in a while.`)]
+        : [E2("El restaurante está cerrado", "The restaurant is closed"), E2("La fila abre cuando abra el restaurante.", "The list opens when the restaurant opens.")];
   return (
-    <div data-screen-label="Fila de hoy" className="min-h-[100dvh] bg-paper pb-16">
-      <div className="sticky top-[57px] z-20 grid lg:static"><StepHeader title={E2("Sin cita · hoy", "Walk-in · today")} step={1} total={1} backLabel={E2("Volver", "Back")} onBack={() => router.push(`/n/${negocio.id}`)} /></div>
-      <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
-        <div><h1 className="m-0 font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em]">{negocio.nombre}</h1>
-          <div className="mt-2 font-mono text-[10.5px] font-semibold tracking-[0.06em] text-ink/60">{[vivo ? "" : n === 0 ? E2("NADIE EN LA FILA", "NO ONE IN LINE") : n === 1 ? E2("1 LUGAR EN LA FILA", "1 SPOT IN LINE") : E2(`${n} LUGARES EN LA FILA`, `${n} SPOTS IN LINE`), espera ? E2(`ESPERA ~${espera.min} MIN · HACE ${espera.hace} MIN`, `~${espera.min} MIN WAIT · ${espera.hace} MIN AGO`) : ""].filter(Boolean).join(" · ")}</div></div>
-        {grave}{falla}
-        {mio && !vivo && <div role="status" className={`${caja} text-pretty text-[13px] font-semibold leading-[1.5]`}>{mio.st === "done" ? E2("Ya te atendieron. Gracias por venir.", "You have been seen. Thanks for coming.") : E2("Tu lugar se soltó: no estabas cuando te llamaron o pasaron 3 horas. Si todavía vienes, aparta otro.", "Your spot was released: you were not there when they called you, or 3 hours passed. If you are still coming, save another.")}</div>}
-        {lugar || pedir || <div className={`${caja} text-pretty text-[13px] font-semibold leading-[1.5]`}>{E2("Ahora no se puede apartar un lugar aquí. Llama o ve directo.", "You can’t save a spot here right now. Call or just walk in.")}</div>}
-        {negocio.telefono && <div className="grid"><Button variant="secondary" size="md" icon="phone" onClick={() => { location.href = `tel:${negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}
+    <div data-pantalla="APP-NEG-FILA" className="min-h-dvh bg-paper pb-10 lg:px-[30px] lg:pt-[22px]">
+      <div className="mx-auto w-full lg:max-w-[560px]">
+        <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:static lg:rounded-[18px] lg:border">
+          <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${id}`)} className="grid size-11 flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={17} /></button>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Fila de hoy", "Today's list")}</h1><div className="mt-[5px] truncate text-[12px] font-medium text-ink/60">{n}</div></div>
+        </div>
+        <div className="flex flex-col gap-3 px-4 pt-4 lg:px-0">
+          {fin ? <div role="status" className={`${caja} text-[13px] font-semibold leading-[1.5]`}>{fin}</div> : null}
+          <div className={`rounded-[18px] bg-white p-[18px] ${m ? "border-[1.5px] border-ink" : "border border-ink/[.07]"}`} aria-live="polite">
+            <div className={K}>{m ? E2("TU LUGAR", "YOUR PLACE") : E2("AHORA", "NOW")}</div>
+            <div className="mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.03em]">{T[0]}</div>
+            <div className="mt-2 text-pretty text-[13px] font-medium leading-[1.55] text-ink/65">{T[1]}</div>
+            {m ? <div className="mt-3 border-t border-line pt-3 text-[12.5px] font-semibold text-ink/70">{P(m.p)}</div> : null}
+          </div>
+          {!m && f.recibe ? (
+            <div className={caja}>
+              <div className={K}>{E2("¿CUÁNTOS SON?", "HOW MANY?")}</div>
+              <div className="mt-2.5 flex flex-wrap gap-[7px]">{Array.from({ length: f.max }, (_, k) => k + 1).map((k) => <Chip key={k} variant={p === k ? "selected" : "filter"} onClick={() => setP(k)}>{String(k)}</Chip>)}</div>
+              <div className="mt-2.5 text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Para más de ${f.max}, llama al restaurante.`, `For more than ${f.max}, call the restaurant.`)}</div>
+            </div>
+          ) : null}
+          {error ? <div role="alert" className="text-[13px] font-semibold leading-[1.5] text-danger">{error}</div> : null}
+          {!m && f.recibe ? <div className="flex"><Button variant="primary" icon="users" block disabled={ocupado} onClick={() => hacer(() => filaAnotar(id, p))}>{E2(`Anotarme · ${P(p)}`, `Join · ${P(p)}`)}</Button></div> : null}
+          {m?.st === "called" ? <div className="flex"><Button variant="primary" icon="check" block disabled={ocupado} onClick={() => hacer(() => filaContestar(m.id, "voy"))}>{E2("Voy", "On my way")}</Button></div> : null}
+          {m && !sale ? <div className="flex"><Button variant="secondary" block disabled={ocupado} onClick={() => setSale(true)}>{E2("Salir de la fila", "Leave the list")}</Button></div> : null}
+          {m && sale ? (
+            <div className={caja}>
+              <div className="text-[13.5px] font-bold leading-[1.4]">{E2("¿Salir de la fila? Pierdes tu lugar.", "Leave the list? You lose your place.")}</div>
+              <div className="mt-3 flex gap-2"><div className="grid min-w-0 flex-1"><Button variant="primary" disabled={ocupado} onClick={() => hacer(() => filaContestar(m.id, "salir"))}>{E2("Sí, salir", "Yes, leave")}</Button></div><div className="grid min-w-0 flex-1"><Button variant="secondary" onClick={() => setSale(false)}>{E2("Quedarme", "Stay")}</Button></div></div>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );

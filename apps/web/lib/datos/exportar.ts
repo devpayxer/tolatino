@@ -8,6 +8,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "../db";
 import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
+import { VE_LA_NOTA } from "../lugar-pedido";
 import { zipPorPartes } from "../pases/zip";
 import { OPERACION_DELICADA } from "../operacion-delicada";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
@@ -182,7 +183,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
                              o.cancelled_at as cancelado, case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end as subtotal_cents, case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end as delivery_cents, o.tip_cents, case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end as tax_cents,
                              o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
-                             case when not ${OPERACION_DELICADA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
+                             case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),

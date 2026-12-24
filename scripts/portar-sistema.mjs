@@ -1000,6 +1000,14 @@ import * as React from "react";
 import { __ds_scope } from "${profundidad}/scope.js";
 `;
   mkdirSync(dirname(join(DESTINO, rel)), { recursive: true });
+  // 24 dic · Un plato que no se puede pedir ahora se abre igual (abre): la fila sigue atenuada y sin «+», y dentro dice por qué.
+  if (rel === "menu/MenuItemRow.js") {
+    const i = t.indexOf("function MenuItemRow({"), j = t.indexOf("function MenuTile({"); let r = t.slice(i, j); const antes = r;
+    r = r.replace("  off,\n", "  off,\n  abre,\n").replaceAll("off ? undefined : onOpen", "off && !abre ? undefined : onOpen").replace("cursor: off ? 'default'", "cursor: off && !abre ? 'default'");
+    if (i < 0 || j < i || r.split("off && !abre").length !== 5) throw new Error("parche MenuItemRow (abre): el origen cambió, revisar");
+    t = t.slice(0, i) + r + t.slice(j);
+    t = t.replace("off = no disponible hoy (atenuada, sin botón).", "off = no disponible hoy (atenuada, sin botón); con abre, tocarla abre igual el plato (dice por qué no se puede pedir).");
+  }
   writeFileSync(join(DESTINO, rel), cabecera + "\n" + t);
 }
 

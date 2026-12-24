@@ -288,8 +288,8 @@ export async function devolverTarde(op: string): Promise<void> {
 }
 /* Al cliente, con el motivo y lo que pasó con su dinero; al repartidor, que ya no lo lleva. Una vez cada uno. */
 async function avisarNormal(op: string, d: Queda): Promise<void> {
-  const o = (await db().query<{ uid: string; bname: string; num: string; kind: string; m: NoEntrega; sms: boolean; drv: string | null }>(
-    `select o.user_id::text as uid, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
+  const o = (await db().query<{ uid: string; bname: string; num: string; kind: string; m: NoEntrega; sms: boolean; drv: string | null; salio: boolean }>(
+    `select o.user_id::text as uid, coalesce(o.stage, '') = 'on_the_way' as salio, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}`, [op])).rows[0];
   if (!o) return;
   const A = await import("./avisos"), l = NO_ENTREGA_L[o.m], mi = (t: string) => t.charAt(0).toLowerCase() + t.slice(1), tienda = o.kind === "hold", comida = o.kind === "order";
@@ -297,7 +297,8 @@ async function avisarNormal(op: string, d: Queda): Promise<void> {
   const ref: [string, string] = [tienda ? "apartado" : "order", o.num];
   await A.avisar(o.uid, "dlv_no_entregado", { negocio: o.bname, num, motivo: { es: mi(l.es), en: mi(l.en) }, dinero: d.cliente },
     { href: tienda ? `/apartado/${o.num}` : comida ? `/pedido/${o.num}` : `/mercado/${o.num}`, ref, unaVez: `dlv_no_entregado:${op}`, ...(tienda && !o.sms ? { sinSms: true } : {}) }).catch(() => undefined);
-  if (o.drv) await A.avisar(o.drv, "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
+  // repartidor2-9 · Si ya había salido, lo tiene en la mano: que lo devuelva al local.
+  if (o.drv) await A.avisar(o.drv, o.salio ? "drv_devuelve" : "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
 }
 /* El barrido: si el proceso murió después de cerrar, el dinero y los avisos salen igual; y lo que la pasarela cobró después de cerrarlo vuelve. Lo retenido lo
    sueltan también los de siempre (repararPagos, repararMercado, repararApartados). Dos listas, cada una con su índice: los de hoy y

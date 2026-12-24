@@ -19,7 +19,7 @@ import { mensajeAsignar, mensajeAuto, mensajeBloquear, mensajeReportarNeg, mensa
 import type { Ctx, Sec } from "./Panel";
 import { siVendePro } from "./pro-cta";
 
-export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number;
+export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number; op?: string | null; escribe?: boolean;
   compa?: { pro: boolean; caso: "salud" | "abogados" | "reservado" | "profesionales" | null; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
 
 function hace(c: Ctx, iso: string, ahora: number) {
@@ -110,7 +110,7 @@ export function mensajeDetalle(c: Ctx): Sec {
       }) },
     F.d.foto ? { type: "note", tone: F.d.rev ? "warn" : "info", icon: "image", t: F.d.rev ? E2("To’Latino la revisa antes de que el cliente la vea. Toca la foto para quitarla.", "To’Latino reviews it before the client sees it. Tap the photo to remove it.") : E2("Sale con tu mensaje. Toca la foto para quitarla.", "It goes with your message. Tap the photo to remove it.") }
       : c.ui.msjSube ? { type: "note", tone: "info", icon: "image", t: E2("Subiendo la foto…", "Uploading the photo…") } : null,
-    { type: "acts", items: [{ l: E2("Enviar", "Send"), v: "primary", icon: "right", off: c.pending || !!c.ui.msjSube || (!t.trim() && !F.d.foto), onClick: () => c.run(() => mensajeResponder(d.id, x.id, t, F.d.foto || null), (r: { revision?: boolean }) => (r?.revision ? E2("Enviado. Tu foto se ve cuando To’Latino la revise.", "Sent. Your photo shows once To’Latino reviews it.") : E2("Enviado.", "Sent.")), () => F.set({ txt: "", foto: "", fotoUrl: "", rev: "" })) }] },
+    { type: "acts", items: [{ l: E2("Enviar", "Send"), v: "primary", icon: "right", off: c.pending || !!c.ui.msjSube || (!t.trim() && !F.d.foto), onClick: () => c.run(() => mensajeResponder(d.id, x.id, t, F.d.foto || null, c.msj?.op), (r: { revision?: boolean }) => (r?.revision ? E2("Enviado. Tu foto se ve cuando To’Latino la revise.", "Sent. Your photo shows once To’Latino reviews it.") : E2("Enviado.", "Sent.")), () => F.set({ txt: "", foto: "", fotoUrl: "", rev: "" })) }] },
   );
   // 7f · «Sugerir respuesta con El Compa» (Pro): el borrador va al campo; lo envía la persona, con su nombre. Nunca se envía solo.
   if (c.msj?.sugerir) {

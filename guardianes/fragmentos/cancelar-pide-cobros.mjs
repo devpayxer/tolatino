@@ -27,6 +27,7 @@ const PORQUE = {
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,
   "acciones-fiesta#fiestaNoEstaba": "decir que el cliente no estaba abre un caso que decide el equipo de To'Latino; quien toca no devuelve nada ni elige el monto",
   "acciones-mercado#mercPaso": PASOS, "acciones-mayoreo#mayoreoPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
+  "acciones-pedidos#pedidoAjuste": "solo propone un cambio por alergia: su aviso (ord_cambio) nunca es el de un encargo, que es el único que devuelve (se comprueba abajo)",
 };
 // [archivo, función que cancela, archivo de la acción, función que llama]
 const ACC = W + "app/panel/", PAGAR = '!!(await accesoPanel(id, "pay"))';
@@ -81,6 +82,7 @@ export function cancelarPideCobros({ existsSync, falla, sinComent, archivos }) {
   if (llegan.size < 25) falla(G, P, 0, `solo ${llegan.size} acciones llegan a una devolución: el guardián dejó de seguir las llamadas`);
   for (const k of Object.keys(PORQUE)) if (!llegan.has(k)) falla(G, `${ACC}${k.split("#")[0]}.ts`, 0, `${k}: la excepción ya no llega a una devolución; se quita de la lista`);
   if (!/if \(!\(a\.kind === "owner" \|\| a\.partes\.includes\("all"\)\)\) return no\(/.test(cuerpo(sinComent(ACC + "acciones-drive.ts"), "driveCancelar"))) falla(G, ACC + "acciones-drive.ts", 0, "cancelar el viaje de DoorDash es solo del dueño o de quien tiene todo el panel");
+  if (!sinComent(W + "lib/avisos.ts").includes('if (tpl !== "ord_cambio" && tpl !== "ord_exp" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return;') || !/await avisarPedido\(num, "ord_cambio"\);/.test(cuerpo(sinComent(ACC + "acciones-pedidos.ts"), "pedidoAjuste"))) falla(G, W + "lib/avisos.ts", 0, "proponer un cambio por alergia avisa y nada más: no pasa por el aviso que devuelve un encargo");
   // (2)
   for (const [f, n, a, fn] of MOTORES) {
     const b = cuerpo(sinComent(f), n), i = b.search(/const sinPermiso = faltaCobros\([^;]*, pagar\); if \(sinPermiso\) return sinPermiso;/), w = b.search(/(?<!for )(?<!key )\bupdate [a-z_]+ |\b(insert into|delete from) [a-z_]+|moverTramo\(|tramo_mover/);

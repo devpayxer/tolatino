@@ -8,7 +8,8 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
 - **Vecino:** le escribes a cualquier negocio que ya está en To'Latino (tiene dueño). Una conversación por negocio; si
   vienes de un pedido o una reservación, arriba dice cuál («Pedido #1051»). Tu número no se comparte. La respuesta te
   llega sola mientras tienes la conversación abierta y, si no, te avisamos.
-- **Negocio:** contesta desde el panel (el dueño o quien tenga Mensajes en el equipo). Respuestas rápidas, **Compartir mi
+- **Negocio:** contesta desde el panel (el dueño o quien tenga Mensajes en el equipo). También escribe primero con **Escribirle**, solo a quien
+  tiene con él un pedido o una mesa (en curso o cerrados hace 7 días o menos), desde el detalle de ese pedido o esa mesa. Respuestas rápidas, **Compartir mi
   teléfono** (sale como aviso dentro de la conversación), **Quién lo lleva** (Pro con equipo), **Bloquear** y **Reportar
   a To'Latino**. **Respuesta automática fuera de horario**: cuando el negocio está cerrado contesta sola
   «Gracias por escribir… te contestamos cuando abramos» (una vez cada 12 horas por cliente). La de una iglesia trae también su horario de
@@ -108,7 +109,8 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
 - **Neighbor:** you write to any business that is already on To'Latino (it has an owner). One conversation per business; if you come from an order
   or a booking, the top says which one ("Order #1051"). Your number is not shared. The reply reaches you by itself while you have the
   conversation open and, if not, we notify you.
-- **Business:** replies from the dashboard (the owner or whoever on the team has Messages). Quick replies, **Share my phone** (it shows as a notice
+- **Business:** replies from the dashboard (the owner or whoever on the team has Messages). It can also write first with **Message**, only to
+  someone who has an order or a table with it (in progress, or closed 7 days ago or less), from the detail of that order or table. Quick replies, **Share my phone** (it shows as a notice
   inside the conversation), **Who handles it** (Pro with a team), **Block** and **Report to To'Latino**. **Auto-reply outside business hours**:
   when the business is closed it answers by itself "Thanks for writing… we will answer when we open" (once every 12 hours per customer).
   A church's reply also has its Mass or service schedule, if it added one.
