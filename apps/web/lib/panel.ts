@@ -17,6 +17,7 @@ import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
+import { sigueCatalogo } from "@/lib/onb/alta-catalogo";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { AMEN_TRANS } from "@/lib/transporte-comun";
 
@@ -216,8 +217,10 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const rs = !pag ? { n: 0, avg: null, norep: 0, crit: 0 } : (await db().query<{ n: number; avg: number | null; norep: number; crit: number }>(
     `select count(*)::int as n, round(avg(stars)::numeric, 1)::float as avg, count(*) filter (where reply is null)::int as norep,
             count(*) filter (where reply is null and stars <= 3)::int as crit from reviews where business_id = $1 and status = 'visible'`, [id])).rows[0]!;
+  // PR-2a F · Profesionales: «Agrega 3 o más servicios» lleva a los que ya tiene guardados sin salir, si los hay.
+  const porSacar = pag && b.cat === "NEG-PRO" && items < 3 ? (await sigueCatalogo(id)).reduce((n, x) => n + (x.ok ? 0 : x.n ?? 0), 0) : 0;
   const f0 = fuerza({
-    items, itemsW, galeria: fotos.rows.length, about: !!b.about?.es, logo: !!b.logo, sello: b.verified, correo: b.email_ok, faqs: faqs.rows[0]?.n ?? 0,
+    items, itemsW, porSacar, galeria: fotos.rows.length, about: !!b.about?.es, logo: !!b.logo, sello: b.verified, correo: b.email_ok, faqs: faqs.rows[0]?.n ?? 0,
     resenasSinResponder: rs.crit, equipo: okEquipo.length, aDomicilio: b.op === "casa", diasAbiertos: dias.filter((d) => d.on).length, amenidades: b.amen.length, pro,
   });
   // Derivado cacheado (lo leen las listas del Super Admin): se guarda solo si cambió. 9n-23 · También en la vista del equipo: es un derivado (nunca

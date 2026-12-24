@@ -528,6 +528,8 @@ const FOTO = {
   "listing/OwnerCard.js": [
     // 24 dic · «Hoy» sin datos no deja la línea ni el hueco vacíos debajo de la frase.
     ["  const Cols = /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'", "  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'"],
+    // 24 dic · «Hoy» sin datos (una oficina que no dijo nada): sin la raya ni el hueco de una rejilla vacía.
+    ["      gap: desktop ? 12 : 10,\n      ...(desktop ? {} : {\n        marginTop: 14,", "      gap: desktop ? 12 : 10,\n      ...(desktop || !cols.length ? {} : {\n        marginTop: 14,"],
     ["marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover url(' + p + ')'", "marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(p, desktop ? 34 : 30)"],
     ["minHeight: 250,\n      background: 'center 25%/cover url(' + photo + ')'", "minHeight: 250,\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 220)"],
     ["flex: 'none',\n      background: 'center 25%/cover url(' + photo + ')'", "flex: 'none',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 64)"],

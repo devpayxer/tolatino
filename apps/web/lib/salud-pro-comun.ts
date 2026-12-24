@@ -21,8 +21,15 @@ export type Aseguradora = { key: string; kind: "pub" | "priv"; name: Bi };
 export type HerrSalud = {
   rubro: "salud"; st: string; ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; walk: boolean; wait: number; escala: boolean; sinid: boolean; interp: boolean; llamar: boolean; faltas: { veces: number; meses: number }; cat: Aseguradora[]; // llamar: quien no llegó varias veces llama para su próxima cita
 };
-export type GovLinea = { id: string; name: Bi; cents: number; gov: number };
-export type HerrPro = { rubro: "pro"; kind: ProKind; legal: boolean; days: number; warr: number; est: boolean; cos: number; cmp: boolean; plan: boolean; urgente: boolean; gov: GovLinea[] };
+export type GovLinea = { id: string; name: Bi; cents: number; gov: number; /* la lleva y falta decir cuánto */ gx: boolean };
+export type HerrPro = { rubro: "pro"; kind: ProKind; legal: boolean; days: number; warr: number; est: boolean; cos: number; cmp: boolean; plan: boolean; urgente: boolean; dijo: DichoPro[]; gov: GovLinea[] };
+/* PR-2a · Nada de fábrica se publica: lo que una oficina dijo de verdad (pro_settings.said). Toda pantalla que lo enseñe pasa por aquí; lo que no dijo es null o false (guardián proDicho). */
+export const DICHO_PRO = ["days", "warr", "est", "cos", "cmp", "plan", "urgente"] as const;
+export type DichoPro = (typeof DICHO_PRO)[number];
+export function dichoPro(h: HerrPro) {
+  const D = new Set<string>(h.dijo);
+  return { days: D.has("days") ? h.days : null, warr: D.has("warr") ? h.warr : null, cos: D.has("cos") ? h.cos : null, est: D.has("est") && h.est, cmp: D.has("cmp") && h.cmp, plan: D.has("plan") && h.plan, urgente: D.has("urgente") && h.urgente };
+}
 export type HerrSP = HerrSalud | HerrPro;
 
 /* El resumen de la fila de Lo que vendes y del Super Admin (dash2-cat.js summary). */
@@ -34,8 +41,9 @@ export function resumenSP(h: HerrSP, es: boolean, lic?: { ok: number; rev: numbe
   }
   const ok = lic?.ok ?? 0, rv = lic?.rev ?? 0;
   if (!h.legal) {
-    const base = h.kind === "seg" ? `${h.cos}${E2(" compañías", " insurers")}${h.cmp ? E2(" · compara precios", " · compares prices") : ""}`
-      : `${h.days <= 1 ? E2("Listo el mismo día", "Ready the same day") : E2(`Listo en ${h.days} días`, `Ready in ${h.days} days`)}${h.warr ? E2(` · garantía ${h.warr} días`, ` · ${h.warr}-day warranty`) : ""}${h.est ? E2(" · presupuesto antes", " · estimate first") : ""}`;
+    const x = dichoPro(h), L = h.kind === "seg" ? [x.cos != null ? E2(`${x.cos} compañías`, `${x.cos} insurers`) : "", x.cmp ? E2("compara precios", "compares prices") : ""]
+      : [x.days == null ? "" : x.days <= 1 ? E2("Listo el mismo día", "Ready the same day") : E2(`Listo en ${x.days} días`, `Ready in ${x.days} days`), x.warr ? E2(`garantía ${x.warr} días`, `${x.warr}-day warranty`) : "", x.est ? E2("presupuesto antes", "estimate first") : ""];
+    const base = L.filter(Boolean).join(" · ") || E2("Sin decir todavía", "Nothing stated yet");
     return `${base}${ok ? E2(` · ${ok} licencia${ok === 1 ? "" : "s"}`, ` · ${ok} license${ok === 1 ? "" : "s"}`) : ""}`;
   }
   return `${ok}${ok === 1 ? E2(" licencia verificada", " verified license") : E2(" licencias verificadas", " verified licenses")}${rv ? E2(` · ${rv} en revisión`, ` · ${rv} in review`) : ""}`;

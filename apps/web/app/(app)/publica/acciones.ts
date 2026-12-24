@@ -217,6 +217,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const tel = (await db().query<{ phone: string }>(`select phone from users where id = $1`, [me.id])).rows[0]?.phone ?? null;
   const operacion = op === "casa" ? "casa" : op === "ambos" ? "ambos" : op === "rento" ? "rento" : "local";
   // E-1 (cambio 5) y 23 dic · Ninguna categoría escribe ya lo que vende en category_attrs.items (no salía en la página ni se podía editar): son filas reales de items (lib/onb/alta-auto.ts, alta-catalogo.ts y alta-lista.ts).
+  const deAlta = d.cat === "NEG-PRO" && !catOn;
   const attrs = { onb: { op, own: o, tool: dv.tool ?? {}, cx: dv.cx ?? {}, mods: dv.mods ?? {}, via: d.via, trial: { until: fin.toISOString(), days: dias, promo: promoOk ? promo!.code : null } } };
   // E-1 · La zona de un taller va de 10 a 30 millas (las del panel, Tu herramienta).
   const zona = needZone(op) ? (auto ? zonaAuto(zoneOf(d)) : Math.max(1, Math.min(100, zoneOf(d)))) : null;
@@ -320,13 +321,18 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
+    // PR-2a F · Profesionales con el catálogo apagado: lo de la lista son servicios de verdad, con su precio y sin vender (pro_servicios_de_alta, 1185 y 1321), también lo que el catálogo retiene.
+    if (deAlta) {
+      creados = (await c.query<{ n: number }>(`select pro_servicios_de_alta($1, $2::jsonb) as n`, [slug, JSON.stringify([...its, ...guardadas(d)].map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) })))])).rows[0]?.n ?? 0;
+      if (creados) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'alta.servicios', 'business', $2, $3, $4::jsonb)`, [me.id, slug, loc.ciudad, JSON.stringify({ filas: creados, sin_vender: true })]);
+    }
     await altaZonaY24(c, { cat: d.cat!, negocio: slug, actor: me.id, zona, tool: dv.tool as { h24?: boolean; zone?: number | null } | undefined });
     // FI-1a (D1) · El depósito que contestó en el alta queda donde lo leen su panel, su página y la reserva (fiesta_settings, en centavos y de $50 en $50).
     if (d.cat === "NEG-FIESTA") {
       const dep = Math.min(1000, Math.max(0, Math.round((Number((dv.tool as { dep?: unknown } | undefined)?.dep) || 0) / 50) * 50));
       await c.query(`insert into fiesta_settings (business_id, deposit_cents, updated_by) values ($1, $2, $3) on conflict (business_id) do nothing`, [slug, dep * 100, me.id]);
     }
-    if (d.cat && !auto && !catOn) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: [...its, ...guardadas(d).map((it) => ({ ...it, ret: true }))].map((it) => ({ ret: "ret" in it, n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
+    if (d.cat && !auto && !catOn && !deAlta) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: [...its, ...guardadas(d).map((it) => ({ ...it, ret: true }))].map((it) => ({ ret: "ret" in it, n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
     if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
     if (d.cat === "NEG-HOGAR") await confianzaDelAlta(c, slug, me.id, dv.cx); // H-3 · su seguro y su garantía, como declarados
@@ -347,7 +353,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });
-  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: creados, fotos: fotos.length, sigue: await sigueDe(id) } };
+  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: deAlta ? 0 /* guardados, sin salir todavía */ : creados, fotos: fotos.length, sigue: await sigueDe(id) } };
 }
 
 /* E-1 · Las especialidades de Auto con su perfil y sus servicios sugeridos (Catálogo › Experiencia y servicios): la pantalla los pide al elegir Auto. */

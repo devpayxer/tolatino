@@ -87,8 +87,8 @@ select t.id, t.ins, t.sin, t.cash, t.langs, t.tele, t.nuevos, t.wait, t.escala, 
   from ${rs(hsal, [["id", "text"], ["ins", "text[]"], ["sin", "boolean"], ["cash", "int"], ["langs", "text[]"], ["tele", "boolean"], ["nuevos", "boolean"], ["wait", "int"], ["escala", "boolean"], ["sinid", "boolean"], ["interp", "boolean"]])}
 on conflict (business_id) do nothing;`);
   const ppro = B.filter((b) => b.ps).map((b) => ({ id: b.id, ...b.ps }));
-  if (ppro.length) add(`insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent)
-select t.id, t.days, t.warr, t.est, t.cos, t.cmp, t.plan, t.urg from ${rs(ppro, [["id", "text"], ["days", "int"], ["warr", "int"], ["est", "boolean"], ["cos", "int"], ["cmp", "boolean"], ["plan", "boolean"], ["urg", "boolean"]])}
+  if (ppro.length) add(`insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent, said)
+select t.id, t.days, t.warr, t.est, t.cos, t.cmp, t.plan, t.urg, array['days', 'warr', 'est', 'cmp', 'plan', 'urgente'] || case when t.cos is null then '{}'::text[] else array['cos'] end from ${rs(ppro, [["id", "text"], ["days", "int"], ["warr", "int"], ["est", "boolean"], ["cos", "int"], ["cmp", "boolean"], ["plan", "boolean"], ["urg", "boolean"]])}
 on conflict (business_id) do nothing;`);
   const insc = B.filter((b) => b.insc).map((b) => ({ id: b.id, city: b.city, ...b.insc }));
   if (insc.length) add(`insert into insc_settings (business_id, city_id, rubro, how_presencial, esp, contract_m, cancel_fee_cents, signup_cents, childcare, free_agents, reply_h)

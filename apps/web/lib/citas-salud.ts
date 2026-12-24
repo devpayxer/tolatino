@@ -38,6 +38,25 @@ async function servicio(c: Q, negocio: string, id: string) {
 export async function licenciados(c: Q, negocio: string) {
   return new Set((await c.query<{ id: string }>(`select distinct l.member_id::text as id from licenses l where l.business_id = $1 and l.member_id is not null and l.status = 'valid'`, [negocio])).rows.map((r) => r.id));
 }
+/* PR-2a · Quién puede tomar un servicio: UNA sola regla, la del motor que reserva y la de la ficha que ofrece el botón (guardián proSePuede). Quien recibe citas; si el negocio tiene
+   personas con licencia verificada, solo ellas; y de esas, las marcadas en el servicio. En Profesionales, si ninguna de las marcadas puede, nadie: no se le da a otra persona. */
+export function quienToma(G: Persona[], lic: Set<string>, who: string[], cat: "NEG-SALUD" | "NEG-PRO"): Persona[] {
+  const T = G.filter((p) => p.recibe && (!lic.size || lic.has(p.id)));
+  if (!who.length) return T;
+  const W = T.filter((p) => who.includes(p.id));
+  return W.length || cat === "NEG-PRO" ? W : T;
+}
+/* Para la ficha: con una sola lectura del equipo, quién toma cada servicio. null = el negocio no tiene citas que ofrecer (apagadas, pausadas o con el tope del mes lleno). */
+export async function tomanSP(negocio: string, cat: "NEG-SALUD" | "NEG-PRO"): Promise<((who: string[]) => string[]) | null> {
+  const c = db(), x = await contexto(c, negocio, [cat]);
+  if (!x || !x.mods.includes("citas") || x.off.citas || x.off.svc) return null;
+  if (x.plan !== "pro") { // el mismo tope del mes que aplica al pedir
+    const r = (await c.query<{ lleno: boolean }>(`select count(*) >= cfg_int('free_ops_cap') as lleno from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2`, [negocio, x.mes])).rows[0];
+    if (r?.lleno) return null;
+  }
+  const G = await gente(c, x), lic = await licenciados(c, negocio);
+  return (who) => quienToma(G, lic, who, cat).map((p) => p.id);
+}
 /* El motor común de Doctores y Profesionales (4l reusa este): agenda de quien tiene licencia verificada (si el negocio tiene
    alguna; si no, el negocio) y que hace ese servicio. */
 export async function prepararSP(c: Q, negocio: string, svc: string, con: string, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD") { return preparar(c, negocio, svc, con, cat); }
@@ -47,9 +66,7 @@ async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "N
   const s = await servicio(c, negocio, svc);
   if (!s || s.k === "walk") return null;
   const lic = await licenciados(c, negocio);
-  let G: Persona[] = (await gente(c, x)).filter((p) => p.recibe);
-  if (lic.size) G = G.filter((p) => lic.has(p.id));
-  if (s.who.length) { const W = G.filter((p) => s.who.includes(p.id)); if (W.length) G = W; }
+  const G = quienToma(await gente(c, x), lic, s.who, cat);
   const cand = con !== "any" && UUID.test(con) ? G.filter((p) => p.id === con) : G;
   return { x, s, G, cand, lic, occ: await ocupadas(c, x) };
 }

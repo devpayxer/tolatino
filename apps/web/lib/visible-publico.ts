@@ -65,7 +65,7 @@ export const CON_PRECIO_CATALOGO = (i: string) =>
    categorías, igual. Guardianes servicioSinPrecioOculto y saludPrecioDeclarado (7). Pruebas: doc-sin-precio y cat-abierto-precio (parte 6). */
 /* E-1 (cambios 5 y 18), CA-2a · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Con filas de servicio del
    catálogo (ligadas a una subcategoría o plantilla, quitadas o no), o con filas de servicio en una categoría que cuenta también las filas sin ligar
-   (categories.counts_loose_rows, 0529: hoy solo Auto, cuyos talleres de antes las tienen; que una categoría tenga su catálogo cargado no cambia su cuenta): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON
+   (categories.counts_loose_rows, 0529 y 1184: Auto y Profesionales, que las tienen; que una categoría tenga su catálogo cargado no cambia su cuenta): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON
    category_attrs.items, como antes. No mira catalog_on (hallazgo E): apagar la categoría no cambia la cuenta. `b` es el alias de businesses. La función SQL
    perfil_fuerza (0531) repite esta regla. */
 export const SERVICIOS_CONTADOS = (b: string) =>

@@ -1,4 +1,5 @@
 import "server-only";
+import { ES_UNA_SQL } from "./pro-camino";
 import { LIMITE_SQL } from "./citas-salidas";
 import type { Limite } from "./plazo-txt";
 import { PUEDE_MARCAR } from "./salud-proxima";
@@ -40,7 +41,7 @@ const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coal
               exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg,
               (o.details->>'late')::int as late, floor(extract(epoch from now() - o.sent_at) / 60)::int as hace,
               case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud,
-              coalesce(o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL}, false) as falta`;
+              coalesce(o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL} and not ${ES_UNA_SQL("o")}, false) as falta`;
 const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
 
 /* Doctores en la vista del equipo (vista-equipo.ts): una cita se ve como «Cita», sin el servicio ni si falta decidir por el seguro; el servicio ya dice para qué es. Guardián saludSinDatosAlEquipo. */
@@ -103,7 +104,7 @@ export type CitaPanel = FilaCita & {
     /* La cita nació de una urgencia (se paga al negocio al terminar: sin estimado ni «algo más» en Auto). */
     emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
-  prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
+  prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
   sal: { seguro: Bi | null; acepta: boolean; ninguno: boolean; last4: string | null; para: string | null; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel } | null;
 };
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
@@ -163,7 +164,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
-      const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; hrs?: string | null; k?: string; cred?: boolean };
+      const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; gx?: boolean; hrs?: string | null; k?: string; cred?: boolean };
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null }>({ negocio }, `select p.reason, p.note_enc from op_private p where p.operation_id = $1::bigint`, [r.id])).rows[0];
       // El paso sale de la cita, no de la fila privada: esa puede no existir o no verse, y el panel volvía a ofrecer «Pasó la consulta» con el trámite contratado.
       const paso = (await db().query<{ paso: string | null }>(`select status_detail as paso from operations where id = $1::bigint`, [r.id])).rows[0]?.paso ?? null;
@@ -171,7 +172,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
       // 9n-23 · En la vista del equipo (solo lectura) la situación y la nota privadas no salen (el Super Admin nunca las muestra).
       const priv = !soloLectura();
       return { modo: z.modo ?? "oficina", sit: priv ? p?.reason ?? null : null, nota: priv ? descifrar(p?.note_enc) : null, precio: z.precio ?? { es: "", en: "" }, paso,
-        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), hrs: z.hrs ?? null, ...(await vistaPro({ negocio }, r.id)), det: { cred: z.cred, k: z.k, honorario: z.honorario }, escribir: await puedeEscribir({ negocio }, negocio, numero),
+        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), gx: z.gx === true || Number(z.gov ?? 0) > 0, hrs: z.hrs ?? null, ...(await vistaPro({ negocio }, r.id)), det: { cred: z.cred, k: z.k, honorario: z.honorario }, escribir: await puedeEscribir({ negocio }, negocio, numero),
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
     sal: d.rubro === "salud" && !soloLectura() ? await (async () => {

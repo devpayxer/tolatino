@@ -82,19 +82,23 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
 }
 
 /* ── Profesionales · «Licencias y el total por escrito» (las licencias usan las acciones de Tu página › Licencias) ── */
-export type ProIn = { days?: number; warr?: number; est?: boolean; cos?: number; cmp?: boolean; plan?: boolean; urgente?: boolean };
+/* PR-2a · null = «Sin decir»: deja de salir en su página. */
+export type ProIn = { days?: number | null; warr?: number | null; est?: boolean; cos?: number | null; cmp?: boolean; plan?: boolean; urgente?: boolean };
 export async function proGuardar(negocio: string, p: ProIn): Promise<Res> {
   return hacer(negocio, "NEG-PRO", async (c, a) => {
-    const set: string[] = [], vals: unknown[] = [a.negocio.id], after: Record<string, string> = {};
+    const dice: string[] = [], calla: string[] = [], set: string[] = [], vals: unknown[] = [a.negocio.id], after: Record<string, string> = {};
     const put = (col: string, v: unknown, l: string, t: string) => { vals.push(v); set.push(`${col} = $${vals.length}`); after[l] = t; };
     const n = (v: unknown) => Math.round(Number(v));
-    if (p?.days !== undefined) { const d = n(p.days); if (!(d >= 1 && d <= 90)) return no("Los días van de 1 a 90.", "Days go from 1 to 90."); put("days", d, "listo_en", `${d} días`); }
-    if (p?.warr !== undefined) { const w = n(p.warr); if (!(w >= 0 && w <= 365 && w % 15 === 0)) return no("La garantía va de 0 a 365 días, de 15 en 15.", "The warranty goes from 0 to 365 days, in steps of 15."); put("warranty_days", w, "garantia", `${w} días`); }
-    if (p?.cos !== undefined) { const k = n(p.cos); if (!(k >= 1 && k <= 30)) return no("Las compañías van de 1 a 30.", "Insurers go from 1 to 30."); put("insurers_n", k, "companias", String(k)); }
+    for (const [k, l] of [["days", "listo_en"], ["warr", "garantia"], ["cos", "companias"]] as const) if (p?.[k] === null) { calla.push(k); after[l] = "sin decir"; }
+    if (p?.days != null) { const d = n(p.days); if (!(d >= 1 && d <= 90)) return no("Los días van de 1 a 90.", "Days go from 1 to 90."); dice.push("days"); put("days", d, "listo_en", `${d} días`); }
+    if (p?.warr != null) { const w = n(p.warr); if (!(w >= 0 && w <= 365 && w % 15 === 0)) return no("La garantía va de 0 a 365 días, de 15 en 15.", "The warranty goes from 0 to 365 days, in steps of 15."); dice.push("warr"); put("warranty_days", w, "garantia", `${w} días`); }
+    if (p?.cos != null) { const k = n(p.cos); if (!(k >= 1 && k <= 30)) return no("Las compañías van de 1 a 30.", "Insurers go from 1 to 30."); dice.push("cos"); put("insurers_n", k, "companias", String(k)); }
     for (const [k, col, l] of [["est", "estimate_first", "presupuesto_antes"], ["cmp", "compares", "compara_precios"], ["plan", "payment_plan", "plan_de_pagos"], ["urgente", "urgent", "urgentes"]] as const)
-      if (p?.[k] !== undefined) put(col, !!p[k], l, p[k] ? "sí" : "no");
-    if (!set.length) return no("Nada que guardar.", "Nothing to save.");
+      if (p?.[k] !== undefined) { dice.push(k); put(col, !!p[k], l, p[k] ? "sí" : "no"); }
+    if (!set.length && !calla.length) return no("Nada que guardar.", "Nothing to save.");
     await c.query(`insert into pro_settings (business_id) values ($1) on conflict (business_id) do nothing`, [a.negocio.id]);
+    // Lo que toca queda dicho, aunque sea el valor de fábrica.
+    vals.push(dice, calla); set.push(`said = array(select distinct k from unnest(said || $${vals.length - 1}::text[]) k where k <> all($${vals.length}::text[]) order by k)`);
     // nosemgrep: tolatino-sql-con-texto-interpolado — set lo arma put() con columnas fijas (y la lista fija de interruptores); los valores van como $n
     await c.query(`update pro_settings set ${set.join(", ")}, updated_by = $${vals.length + 1}, updated_at = now() where business_id = $1`, [...vals, a.yo.id]);
     await auditar(c, a, "herramienta.pro", after);
@@ -110,7 +114,7 @@ export async function govGuardar(negocio: string, item: string, cents: number): 
     if (!(g >= 0 && g <= 5_000_000 && g % 100 === 0)) return no("La tarifa del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
     const r = await c.query<{ n: string; p: number }>(
       `update items set svc_attrs = case when $3 = 0 then coalesce(svc_attrs, '{}'::jsonb) - 'gov' else coalesce(svc_attrs, '{}'::jsonb) || jsonb_build_object('gov', $3::int) end, updated_at = now()
-        where id = $2::bigint and business_id = $1 and module = 'svc' and svc_kind = 'fijo' and removed_at is null returning name->>'es' as n, price_cents as p`, [a.negocio.id, item, g]);
+        where id = $2::bigint and business_id = $1 and module = 'svc' and svc_kind = 'fijo' and not is_free and removed_at is null returning name->>'es' as n, price_cents as p`, [a.negocio.id, item, g]);
     if (!r.rows[0]) return no("Solo los servicios de honorario fijo llevan tarifa del gobierno.", "Only flat-fee services have a government fee.");
     await auditar(c, a, "herramienta.gobierno", { servicio: r.rows[0].n, gobierno: `$${(g / 100).toLocaleString("en-US")}`, total: `$${((r.rows[0].p + g) / 100).toLocaleString("en-US")}` });
     return null;

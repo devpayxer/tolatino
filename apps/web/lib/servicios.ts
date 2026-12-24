@@ -32,7 +32,7 @@ export type RubroSP = "salud" | "pro";
 export const rubroSP = (cat: string): RubroSP | null => (cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : null);
 /* Las formas de cobro de cada motor viven en lib/cobro/<categoría>.ts (guardián formaConMotor); una nueva trae su regla de precio al validador de abajo. */
 export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds, pro: PRO.kinds };
-export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; trae?: string[] /* Doctores · qué traer (TRAE, lib/salud-compat.ts) */; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
+export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; trae?: string[] /* Doctores · qué traer (TRAE, lib/salud-compat.ts) */; gov?: number; /* la tarifa del gobierno va aparte y no se sabe cuánto */ gx?: boolean; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
   h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number;
@@ -253,10 +253,11 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
     if (k === "fijo") {
       const g = Math.round(Number(x.gov ?? 0));
       if (g) { if (!(g >= 100 && g <= 5_000_000 && g % 100 === 0)) return { ok: false, es: "La tarifa del gobierno va en dólares enteros.", en: "The government fee goes in whole dollars." }; a.gov = g; }
+      else if (x.gx === true) a.gx = true;
       if (x.mes === true) a.mes = true;
       if (cents <= 0) return { ok: false, es: "Ponle el honorario.", en: "Set the fee." };
     }
-    if (k === "hora") { const h = t(x.hrs, 10); if (h && !/^\d{1,3}(–\d{1,3})?$/.test(h.replace("-", "–"))) return { ok: false, es: "Las horas estimadas van así: 8–15.", en: "Estimated hours go like this: 8–15." }; if (h) a.hrs = h.replace("-", "–"); if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; }
+    if (k === "hora") { const h = t(x.hrs, 10); if (h && !/^\d{1,3}(–\d{1,3})?$/.test(h.replace("-", "–"))) return { ok: false, es: "Las horas estimadas van así: 8–15.", en: "Estimated hours go like this: 8–15." }; if (h) a.hrs = h.replace("-", "–"); if (x.gx === true) a.gx = true; if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; }
     if (k === "pct") {
       if (!(cents >= 100 && cents <= 5000 && cents % 100 === 0)) return { ok: false, es: "El porcentaje va de 1 a 50.", en: "The percentage goes from 1 to 50." };
       if (x.gov) return { ok: false, es: "Un servicio por porcentaje no lleva tarifa del gobierno.", en: "A percentage service has no government fee." };
@@ -264,6 +265,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
     }
     if (k === "cotiza") {
       if (cents < 0) cents = 0;
+      if (x.gx === true) a.gx = true;
       // S-2 · «Desde $X por página»: la unidad es un rótulo del «desde» (el total sigue yendo por escrito); sin precio se guarda (el alta) y no se enseña.
       const u = x.u as Bi | undefined, ue = t(u?.es, 20);
       if (ue.length >= 2) a.u = { es: ue, en: t(u?.en, 20) || ue };
@@ -274,7 +276,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
 
 export type Servicio = {
   id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; buf: number; desde: boolean; opts: OpcionSvc[]; k: string | null; a: AttrsSP;
-  extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
+  extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; /* su sugerido lleva siempre tarifa del gobierno (marca del catálogo) */ gx: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
   sub?: string | null; permiso?: "ok" | "llama" | "review" | "no" | null; // S-37 · Transporte: qué es y si su permiso está vigente (viaje_permiso, 0870)
 };
 export type Persona = { id: string; nombre: string; kind: "owner" | "staff" | "renter"; silla: number | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mostrar: boolean; foto: string | null;
@@ -288,6 +290,7 @@ export type SvcPanel = {
   dijoSilla?: boolean; // B-0 · en el alta dijo «Rentan su silla» y quedó como Empleados: el panel se lo dice hasta que elija
   secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica; plazoMin: number; // 23 dic · en un plazo de 24 h o más, las horas que siempre tiene con el local abierto (Configuración)
   on: boolean; off: { svc: string | null; citas: string | null };
+  sinQuien?: string[] | null; // PR-2a · Profesionales: los servicios de la página que nadie puede tomar (quienToma); null = con las citas apagadas no aplica
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
   trans: (import("./transporte-comun").HerrTrans & { falta: Array<import("./onb/alta-auto-comun").Sigue> }) | null; // Tu herramienta de Transporte (4w)
@@ -312,7 +315,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<Servicio, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
-              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, not i.sell as oculto,
+              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, exists (select 1 from service_templates tg where tg.id = i.template_id and 'gobierno' = any(tg.marks)) as gx, i.photos[1] as foto, not i.sell as oculto,
               i.subcategory_id as sub, case when i.svc_kind is not null and not i.is_extra and (select b.category_id from businesses b where b.id = i.business_id) = 'NEG-TRANS' then viaje_permiso(i.id) end as permiso, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
@@ -329,7 +332,10 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
   // TIE-1b · Tiendas: los servicios que están en sus productos y se pueden pasar a cita (servicioConCita).
   const porPasar = x.cat !== "NEG-TIENDA" ? [] : (await db().query<{ id: string; name: Bi; cents: number }>(
     `select i.id::text, i.name, i.price_cents as cents from items i where i.business_id = $1 and i.module = 'shop' and i.shop_kind = 'serv' and i.age_min = 0 and i.restricted is null and i.alcohol_class is null and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 60`, [negocio])).rows;
+  const toman = x.cat === "NEG-PRO" ? await (await import("./citas-salud")).tomanSP(negocio, "NEG-PRO") : null;
+  const hacen = (id: string) => H.rows.filter((h) => h.item === id).map((h) => h.member);
   return {
+    sinQuien: toman ? I.rows.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk" && !toman(hacen(s.id)).length).map((s) => s.id) : null,
     porPasar, rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (async () => { const h = await (await import("./transporte")).herramientaTrans(negocio); return h && { ...h, falta: (await (await import("./viajes-falta")).faltaViajes(negocio)) ?? [] }; })() : null,
     viaje: x.cat === "NEG-TRANS" ? (await db().query<{ st: string; subs: { id: string; name: Bi }[]; formas: string[] }>(
       `select c.state as st, coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by array_position(b.subcategory_ids, s.id)) from subcategorias_vivas s where s.id = any (b.subcategory_ids) and s.category_id = 'NEG-TRANS'), '[]') as subs,

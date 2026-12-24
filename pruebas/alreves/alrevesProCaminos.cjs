@@ -1,0 +1,47 @@
+// Prueba al revés de proCaminos y proAlta (24 dic, Profesionales · PR-2a D y F; guardianes/fragmentos/pro-caminos.mjs y pro-alta.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y al
+// final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/pro-caminos.cjs.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'proCaminos', K = 'apps/web/lib/pro-camino.ts', C = 'apps/web/lib/citas-pro.ts', T = 'apps/web/lib/total-escrito.ts', M = 'packages/db/migrations/1183_pro_camino.sql';
+const ALTA = 'packages/db/migrations/1185_pro_alta_sin_decidir.sql', AY = 'apps/web/lib/ayuda-cita.ts';
+// [archivo, texto (una vez), defecto, mensaje que tiene que salir, guardián (proCaminos si no se dice)]
+const casos = [
+  [K, " = 'fijo'", " <> 'pct'", "falta «coalesce(${i}.svc_kind, '') = 'fijo'»"],
+  [K, " and ck.catalog_on", "", 'and ck.catalog_on»'],
+  ['apps/web/app/panel/Citas.tsx', 'if (p.una) {', 'if ((p as { camino?: string }).camino === "una_vez") {', 'el camino se pregunta con lib/pro-camino.ts'],
+  [C, 'const A = await attrs(negocio, String(f.svc), c),', 'const A = A0,', 'se leen dentro de la transacción'],
+  [C, ' || Number(V.gov) !== A.gov', '', 'solo al precio que la persona vio'],
+  [C, 's.k === "walk" || A.una ?', 's.k === "walk" ?', 'guarda su precio completo'],
+  [T, 'if (una && paso !== "hecha" && paso !== "sipaso") return ES_UNA;', '', 'los pasos del caso rechazan'],
+  [T, 'if (esUna(o.det)) return ES_UNA;\n    // Contratado', '// Contratado', 'los pasos del caso rechazan'],
+  [T, 'if (!una || !conf || (d', 'if (!conf || (d', '«Ya se hizo» es solo de una cita de una vez'],
+  [T, 'await terminarUna(c, o.id, { disputa: true });', 'await reabrir(c, o.id, "consulted", { disputa: true });', 'terminan una cita de una vez'],
+  [T, 'if (esUna(o.det)) return ES_UNA;\n    const cambio', 'const cambio', 'ni aceptar un total ni el barrido'],
+  [T, ` and not ${'$'}{ES_UNA_SQL("o")}`, '', 'ni aceptar un total ni el barrido'],
+  [M, "elsif new.path is not null then raise exception", "elsif false then raise exception", 'el camino es solo de Profesionales'],
+  ['apps/web/lib/admin-analitica.ts', ' and not ${ES_UNA_SQL("o")}', '', 'no entra en el embudo de contratos'],
+  ['apps/web/lib/resenas.ts', 'case when ${ES_UNA_SQL("o")} then o.total_cents else ${TOTAL_VIGENTE_SQL} end as tot', '${TOTAL_VIGENTE_SQL} as tot', 'enseña el precio reservado'],
+  [ALTA, `else '{"alta":true}'::jsonb end, false,`, `else '{"alta":true}'::jsonb end, true,`, 'sin vender', 'proAlta'],
+  [ALTA, " or exists (select 1 from items i where i.business_id = bid and i.module = 'svc')", '', 'solo si la oficina no tiene', 'proAlta'],
+  [ALTA, "coalesce(p.path, 'caso') <> 'una_vez'", 'true', 'nunca hereda el camino', 'proAlta'],
+  ['apps/web/app/(app)/publica/acciones.ts', 'if (deAlta) {', 'if (false) {', 'crea servicios de verdad', 'proAlta'],
+  ['apps/web/lib/onb/alta-catalogo.ts', ' && !i.sell && i.alta && !sin.includes(i)', ' && false', 'faltan por poner', 'proAlta'],
+  [AY, `b.category_id = 'NEG-PRO' and not ${'$'}{ES_UNA_SQL("o")})`, "b.category_id = 'NEG-PRO')", 'los meses de Configuración', 'proAlta'],
+  [AY, 'make_interval(months => ${cfgSql("pro_ayuda_meses")})', "interval '12 months'", 'los meses de Configuración', 'proAlta'],
+  ['apps/web/lib/pro-camino.ts', " or exists (select 1 from service_templates tg where tg.id = ${i}.template_id and 'gobierno' = any(tg.marks))", '', 'o si su sugerido trae la marca'],
+  [C, '...(A.gx ? { gx: true } : {}), ', '', 'la cita guarda que la tarifa'],
+  ['apps/web/app/(app)/n/[id]/Pro.tsx', '{s.gx && <Nota ic="law"', '{false && <Nota ic="law"', 'se dice que la tarifa del gobierno va aparte'],
+];
+let bien = 0;
+for (const [f, a, b, msg, g = G] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
+  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let l = [];
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${g}]`)); } finally { fs.writeFileSync(ruta, orig); }
+  const suya = l.some((x) => x.includes(msg)); if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${msg}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);
