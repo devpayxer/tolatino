@@ -21,7 +21,7 @@ import { usd, centavosDe, leerDinero, LIM_NUM, numeroDe, parejas, pideConfirmar,
 import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
-import { opcionesDeBelleza } from "@/lib/opciones-svc";
+import { opcionesDeBelleza, precioBelleza } from "@/lib/opciones-svc";
 import { PLAN_OFRECIDO } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 
@@ -123,10 +123,9 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (der) return no(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
     // Opciones (lib/opciones-svc.ts, lo común con Auto y Hogar): hasta 3 grupos de 2 a 5; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
-    const precioOp = (v: unknown) => numeroDe(v, (t) => leerDinero(t, { signo: true, min: -200, max: 500 }), 0);
     // Fuera del tope se dice siempre, también en un grupo que después no se guarda por tener una sola opción.
-    if (!extra && (Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => !Number.isFinite(precioOp(o?.p))))) return no("Una opción cambia el precio de −$200 a +$500.", "An option changes the price from −$200 to +$500.");
-    const opts = extra ? [] : opcionesDeBelleza((Array.isArray(p?.opts) ? p.opts : []).map((g) => ({ ...g, o: (Array.isArray(g?.o) ? g.o : []).map((o) => ({ ...o, p: precioOp(o?.p) / 100 })) })));
+    if (!extra && (Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => !Number.isFinite(precioBelleza(o?.p))))) return no("Una opción cambia el precio de −$200 a +$500.", "An option changes the price from −$200 to +$500.");
+    const opts = extra ? [] : opcionesDeBelleza(p?.opts);
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
     const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).map((v) => centavosDe(v)).filter((v) => v >= 0);
     const precios = delCat ? [cents2, ...suyos].filter((v) => v > 0) : cents2 > 0 || !suyos.length ? [cents2, ...suyos] : suyos;
