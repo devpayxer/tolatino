@@ -788,3 +788,23 @@ Dónde: `/panel/{negocio}/pagina/hor`. Se ve: «Listo: ese día sale cerrado». 
 ### CIT-4 · Al vencer, el cliente recibe «Liberamos $50 retenidos» y también «Te devolvemos $50 del depósito», aunque nunca se cobró · menor
 
 **Comprobación:** Visto en cinco citas.
+
+## Repaso de S-88 en la rama de Hogar 2 (24 dic, copia local de `d875936a9`, teléfono ES y computadora EN)
+
+Pasa: la visita sin nadie en casa se repone una vez al mes sin otro cobro, la que cancela el negocio lleva la fecha nueva y el aviso de plan empezado lleva el nombre del negocio. También con dos personas actuando a la vez. Los cuatro de abajo los intentó refutar otro modelo leyendo el código: ciertos.
+
+### HOG-1 · «Resolver y poner otra visita» no sale en Colas para la visita de un plan · se nota
+
+Dónde: `/admin/colas`, ayuda con una cita. Se ve: solo «Resolver con un mensaje». Se espera: el botón que promete `docs/ayuda/admin-soporte.md:114`. Causa: está en el bloque de pedidos (`Colas.tsx:459`); el de citas (desde la 370) no lo tiene.
+
+### HOG-2 · Al responder la ayuda de una visita de plan, el negocio lee «No pagó nada en la app» · se nota
+
+Dónde: `panel/Citas.tsx:404`; en Colas, «Nada: pagó en el local» (`Colas.tsx:381`). Se espera: que diga que la paga el plan y que aceptar pone otra visita.
+
+### HOG-3 · Tras cambiar la hora de la próxima visita, el plan enseña dos horas · se nota
+
+Dónde: `/plan/{número}`. Se ve: arriba «7 AM–9 AM» y en la lista «10 AM–12 PM». Causa: `PlanEstado.tsx:46` usa la franja fija del plan.
+
+### HOG-4 · El motivo «Sí estaba en casa» aparece después como «Otra cosa» · menor
+
+Dónde: `AyudaCita.tsx:124`. Lo ven así el cliente, el negocio y el equipo.
