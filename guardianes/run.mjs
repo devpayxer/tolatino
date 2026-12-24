@@ -8214,6 +8214,7 @@ const guardianes = {
       "apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/medios/privada/[id]/route.ts": "foto", "apps/web/app/api/medios/revision/[id]/route.ts": "revision",
       "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
       "apps/web/app/envio/[token]/foto/route.ts": "foto",   // 9w-12l1 · la foto al recoger en el link (prueba: mdo9w12l1 §4)
+      "apps/web/app/entrar/suspendida/archivo/[id]/route.ts": "exportacion",   // S-92 · el mismo archivo, con la cuenta suspendida (prueba: cuenta-suspendida §4)
       "apps/web/app/api/alcohol/ramp/[id]/route.ts": "foto",   // 9al-13 · la constancia RAMP, solo el equipo con su enlace firmado (prueba: alc9al13servidor)
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
@@ -14313,9 +14314,11 @@ const guardianes = {
     const post = r.slice(r.indexOf("export async function POST"));
     if (!/await mismoOrigen\(\)/.test(post) || !/await yo\(\)/.test(post) || !/bajarExportacion\(/.test(post)) falla(G, R, 0, "solo un POST del mismo sitio, con sesión, baja el archivo");
     if (/export async function (PUT|PATCH|HEAD|OPTIONS)/.test(r)) falla(G, R, 0, "solo GET (sin gastar) y POST");
+    // S-92 · La otra puerta: la cuenta suspendida, con las mismas reglas (solo POST, del mismo sitio, con quién es); su GET solo lleva a la pantalla.
+    const RS = "apps/web/app/entrar/suspendida/archivo/[id]/route.ts", rs = existsSync(RS) ? sinComent(RS) : "", soloPostSusp = /await mismoOrigen\(\)/.test(rs) && /await yoSuspendido\(\)/.test(rs) && rs.includes('export async function GET() { return irA(RUTA_SUSPENDIDA, 303, { "cache-control": "no-store" }); }') && !/export (?:async function|const) (?:PUT|PATCH|HEAD|OPTIONS)/.test(rs);
     const bj = cuerpoFn(sinComent(X), "bajarExportacion");
     if (!/set status = 'bajado', downloaded_at = now\(\)[^`]*where id = \$1::uuid and user_id = \$2::uuid and status = 'listo' and expires_at > now\(\)/.test(bj)) falla(G, X, 0, "un uso: el que baja gana con status = 'listo' y vigente en el mismo update");
-    for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== R && f !== X && /bajarExportacion\(/.test(sinComent(f))) falla(G, f, 0, "solo la ruta POST baja el archivo");
+    for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== R && f !== X && /bajarExportacion\(/.test(sinComent(f)) && !(f === RS && soloPostSusp)) falla(G, f, 0, "solo la ruta POST baja el archivo");
     if (existsSync(M)) { const m = readFileSync(M, "utf8"); if (!/raise exception 'el archivo se baja una sola vez'/.test(m) || !/raise exception 'una exportación bajada, vencida o fallida no vuelve'/.test(m)) falla(G, M, 0, "la base: se baja una sola vez y no vuelve"); }
   },
 
@@ -23977,7 +23980,7 @@ const guardianes = {
       for (const m of t.matchAll(/\bapelar\(([^,]+),/g)) {
         const linea = t.slice(0, m.index).split("\n").length, quien = m[1].trim();
         if (/leerFichaApelacion\(/.test(t)) { if (quien !== "f.uid") falla(G, f, linea, `apelar() sin sesión toma a la persona de «${quien}»: solo de la ficha firmada (f.uid)`); }
-        else if (!/\b(yo|sesion|sesionUsuario|usuarioActual)\(/.test(t)) falla(G, f, linea, "apelar() sin sesión y sin ficha firmada: cualquiera apelaría por otra persona");
+        else if (!/\b(yo|yoSuspendido|sesion|sesionUsuario|usuarioActual)\(/.test(t)) falla(G, f, linea, "apelar() sin sesión y sin ficha firmada: cualquiera apelaría por otra persona");
       }
     }
     const c = readFileSync("apps/web/lib/cuenta.ts", "utf8"), i = c.indexOf("export function leerFichaApelacion"), cuerpo = i < 0 ? "" : c.slice(i, c.indexOf("\n}\n", i));

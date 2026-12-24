@@ -86,9 +86,10 @@ export function useCuentaUi() {
 
 export type Yo = { nombre: string; ini: string; badge: string; tz: string };
 
-export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false }: {
+/* `solo` (S-92, la cuenta suspendida): la misma pantalla sin la navegación de Mi cuenta ni «Volver»: nada de eso se puede abrir. */
+export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo, ui, home = false, solo = false }: {
   es: boolean; code: string; t: string; s: string; back?: string | null; act?: { l: string; ic: string; on: Fn }; blocks: (Bloque | null | false)[]; rcards?: Tarjeta[];
-  bar?: [string, string, Fn, boolean?][]; yo: Yo; ui: ReturnType<typeof useCuentaUi>; home?: boolean;
+  bar?: [string, string, Fn, boolean?][]; yo: Yo; ui: ReturnType<typeof useCuentaUi>; home?: boolean; solo?: boolean;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -96,6 +97,7 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
   const activo = code;
   const rc = D ? rcards : [];
   const lay = M ? { cols: "minmax(0,1fr)", pad: "14px 16px 0", nav: false, cpad: "0", chips: false, rail: false, railCol: "1", railPad: "0", pb: home ? "110px" : bar ? "140px" : "40px" }
+    : solo ? { cols: "minmax(0,1fr)", pad: "0 max(0px, calc(50% - 360px))", nav: false, cpad: "26px 30px 40px", chips: false, rail: false, railCol: "1", railPad: "0", pb: "0" }
     : { cols: c3 ? "240px minmax(0,1fr) 320px" : c1 ? "minmax(0,1fr)" : "220px minmax(0,1fr)", pad: "0", nav: !c1, cpad: c1 ? "22px 24px 40px" : "26px 30px 40px", chips: c1, rail: rc.length > 0, railCol: c3 ? "3" : c1 ? "1" : "2", railPad: c3 ? "26px 24px 40px 0" : c1 ? "0 24px 40px" : "0 30px 40px", pb: "0" };
   const ir = (h: string) => router.push(h);
   const salir = useSalir(es, ui);
@@ -106,8 +108,8 @@ export function Marco({ es, code, t, s, back, act, blocks, rcards = [], bar, yo,
   return (
     <div data-screen-label={`${code} · ${D ? "desktop" : "móvil"}`} style={{ minHeight: "calc(100dvh - 57px)", background: "var(--tl-paper)", color: "var(--tl-ink)", fontFamily: "Manrope,sans-serif", paddingBottom: lay.pb, boxSizing: "border-box" }}>
       {M && !home && (
-        <div data-screen-label="Mi cuenta · encabezado" style={{ position: "sticky", top: 57, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: LINE, display: "flex", alignItems: "center", gap: 12 }}>
-          <span role="button" aria-label={E2("Volver", "Back")} onClick={() => ir(back ?? "/cuenta")} {...tec(() => ir(back ?? "/cuenta"))} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></span>
+        <div data-screen-label="Mi cuenta · encabezado" style={{ position: "sticky", top: solo ? 0 : 57, zIndex: 20, padding: "12px 16px", background: "var(--tl-white)", borderBottom: LINE, display: "flex", alignItems: "center", gap: 12 }}>
+          {!solo && <span role="button" aria-label={E2("Volver", "Back")} onClick={() => ir(back ?? "/cuenta")} {...tec(() => ir(back ?? "/cuenta"))} style={{ width: 34, height: 34, borderRadius: 11, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="chevronLeft" size={16} strokeWidth={2} /></span>}
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 15px/1.2 Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t}</div><div style={{ marginTop: 3, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s}</div></div>
         </div>
       )}

@@ -430,13 +430,15 @@ export async function vencerExportaciones(): Promise<number> {
    22 nov · En flujo: después del permiso se ABRE el objeto en el almacén (abrirObjeto: por partes, nunca entero en memoria) y solo si está se gasta
    el uso; quien pierde la carrera suelta el cuerpo sin leerlo (sin esperar). El cuerpo pasa tal cual a la respuesta (guardián exportacionEnFlujo). */
 export type ResBajar = { ok: true; cuerpo: ReadableStream<Uint8Array>; nombre: string } | { ok: false; status: 404 | 410 };
-export async function bajarExportacion(id: string, userId: string, ip: string | null): Promise<ResBajar> {
+/* `soloPersona` (S-92): con la cuenta suspendida, solo su archivo; el de un negocio no existe para ella. */
+export async function bajarExportacion(id: string, userId: string, ip: string | null, soloPersona = false): Promise<ResBajar> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, status: 404 };
   const e = (await db().query<{ media_key: string | null; status: string; vence: boolean; business_id: string | null; del_equipo: boolean }>(
     `select media_key, status, expires_at > now() as vence, business_id, requested_by is not null as del_equipo from data_exports where id = $1::uuid and user_id = $2::uuid`, [id, userId])).rows[0];
   // De otra persona (o no existe): 404, igual que si no existiera. 26 nov · Uno que armó el equipo (Usuarios 360°) tampoco existe para la persona:
   // no lo baja nadie (S-73).
   if (!e || e.del_equipo) return { ok: false, status: 404 };
+  if (soloPersona && e.business_id) return { ok: false, status: 404 };
   if (e.status !== "listo" || !e.vence || !e.media_key) return { ok: false, status: 410 };
   // El negocio: quien lo pidió sigue siendo su dueño.
   if (e.business_id && !(await db().query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and kind = 'owner' and status = 'active'`, [e.business_id, userId])).rowCount)
