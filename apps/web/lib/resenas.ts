@@ -351,7 +351,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
       where r.business_id = $1 and r.user_id = $2::uuid and r.status <> 'removed' limit 1`, [negocio, userId])).rows[0];
   const op = mia ? null : await opParaResena(db(), negocio, userId, numero);
   // El dato del pedido que se va a guardar (se muestra antes de publicar; no se edita).
-  const rubro: Rubro = b.cat === "NEG-TIENDA" && op?.kind === "appointment" ? null : rubroRes(b.cat); // TIE-1b · la cita de una tienda se reseña como la de Belleza
+  const rubro: Rubro = b.cat === "NEG-TIENDA" && (op?.kind === "appointment" || mia?.src === "cita") ? null : rubroRes(b.cat); // TIE-1b · la cita de una tienda se reseña como la de Belleza
   const hechos = op?.kind === "order" ? await hechosDe(db(), op.id) : op?.kind === "market_order" || op?.kind === "hold" ? await txAcceso({ usuario: userId }, (c) => hechosCompra(c, op.id)) : (op?.kind === "appointment" || op?.kind === "party" || op?.kind === "trip" || op?.kind === "night" || op?.kind === "enrollment" || op?.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await txAcceso({ usuario: userId }, (c) => hechosCita(c, op.id, rubro)) : mia ? mia.facts ?? {} : {};
   // La visita de Hogar/Auto: el servicio, quién fue y el carro (se muestra en «Tu visita · dato de la visita»).
   const cita = op?.kind === "appointment" && rubro ? (await db().query<{ svc: string | null; svcEn: string | null; quien: string | null; veh: string | null }>(

@@ -41,7 +41,7 @@ const REGLA = `(
      (n.cat = 'NEG-FOOD' and 'menu' = any(n.mods) and ${OFF("menu")} and ${PLATO_VIVO("i")} and sec.id is not null and ${SECCION_MENU_VISIBLE("sec")}
         and (n.pro or (select count(*) from items i2 join item_sections s2 on s2.id = i2.section_id and ${SECCION_MENU_VISIBLE("s2")}
                         where i2.business_id = i.business_id and ${PLATO_VIVO("i2")} and (s2.sort, s2.id, i2.sort, i2.id) < (sec.sort, sec.id, i.sort, i.id)) < ${cfgSql("free_items")}))
-  or (n.cat in ('NEG-BELL', 'NEG-TIENDA') and n.mods && array['svc', 'citas'] and ${SERVICIO_BELLEZA("i")} and not i.is_extra and ${ALGUIEN_LO_HACE("i")})
+  or (n.cat in ('NEG-BELL', 'NEG-TIENDA') and n.mods && array['svc', 'citas'] and (n.cat = 'NEG-BELL' or ${OFF("svc")}) and ${SERVICIO_BELLEZA("i")} and not i.is_extra and ${ALGUIEN_LO_HACE("i")})
   or (n.cat in ('NEG-AUTO', 'NEG-HOGAR') and 'svc' = any(n.mods) and ${OFF("svc")} and ${SERVICIO_VIVO("i")})
   or (n.cat in ('NEG-SALUD', 'NEG-PRO') and ${OFF("svc")} and ${SERVICIO_VIVO("i")})
   or (n.cat in ('NEG-FIESTA', 'NEG-TRANS', 'NEG-FE') and ${OFF("svc")} and ${SERVICIO_VIVO("i")})

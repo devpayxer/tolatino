@@ -41,15 +41,18 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await hasta(() => sql(`select modules_on @> '{svc,citas,shop,pedidos}' from businesses where id = '${N}'`) === 't', 'los módulos'); ok(true, 'encenderlo prende Servicios y Citas, y Productos sigue');
     ok(!!(await espera(du.getByText(/PÁSALOS A CITA/))), 'le ofrece lo que ya tenía'); t = await du.locator('body').innerText();
     ok(t.includes(`Baño y corte ${RUN}`) && !/Collar de cuero|Rentan silla|CÓMO TRABAJA|arber/.test(t), 'solo los servicios, sin mercancía ni palabras de barbería'); await cabe(du, 'panel'); await du.screenshot({ path: `${OUT}tie1b-servicios-m.png` });
+    const OFE = sql(`insert into business_posts (business_id, city_id, kind, title, link_kind, item_id, price_was_cents, price_now_cents) values ('${N}', 'hzl', 'oferta', 'Baño en oferta', 'item', ${BANO}, 6500, 5000) returning id`);
+    await (await espera(du.getByText(`Baño y corte ${RUN}`, { exact: true }))).click(); ok(!!(await espera(du.getByText(/Tiene una oferta en tus novedades/))) && sql(`select module from items where id = ${BANO}`) === 'shop', 'con una oferta viva no se pasa: la cita cobraría otro precio');
+    sql(`update business_posts set status = 'stopped', stopped_at = now() where id = ${OFE}`);
     await (await espera(du.getByText(`Baño y corte ${RUN}`, { exact: true }))).click();
     await hasta(() => sql(`select module from items where id = ${BANO}`) === 'svc', 'el servicio pasa a cita');
     ok(sql(`select concat_ws('|', module, coalesce(shop_kind, '-'), price_cents, duration_min, sell, section_id is not null) from items where id = ${BANO}`) === 'svc|-|6500|30|t|t', 'la misma fila, con su precio, 30 min y su sección');
-    await espera(du.getByText('NOMBRE', { exact: true })); ok(/svc(:|%3A)/.test(du.url()), 'y se abre su editor'); await du.waitForTimeout(500); await du.screenshot({ path: `${OUT}tie1b-editor-m.png` });
+    ok(!!(await espera(du.getByText('NOMBRE', { exact: true }))), 'la pantalla abre'); ok(/svc(:|%3A)/.test(du.url()), 'y se abre su editor'); await du.waitForTimeout(500); await du.screenshot({ path: `${OUT}tie1b-editor-m.png` });
     ok(sql(`select module from items where id = ${COLLAR}`) === 'shop' && sql(`select module from items where id = ${AJENO}`) === 'shop', 'lo demás no se mueve');
     ok(sql(`select count(*) from audit_entries where target_id = '${N}' and action = 'servicio.con_cita'`) === '1', 'queda en la auditoría');
-    await du.goto(`${B}/panel/${N}/vendes`); await espera(du.getByText('Citas', { exact: true })); t = await du.locator('body').innerText();
+    await du.goto(`${B}/panel/${N}/vendes`); ok(!!(await espera(du.getByText('Citas', { exact: true }))), 'la pantalla abre'); t = await du.locator('body').innerText();
     ok(/Productos/.test(t) && /Servicios/.test(t) && /1 servicios · 1 en tu página/.test(t), 'Lo que vendes: Productos, Servicios y Citas juntos'); await du.screenshot({ path: `${OUT}tie1b-vendes-m.png`, fullPage: true });
-    const dd = await abre(D, DUE); await dd.goto(`${B}/panel/${N}/vendes/servicios`); await espera(dd.getByText(`Baño y corte ${RUN}`, { exact: true })); await cabe(dd, 'panel, computadora'); await dd.waitForTimeout(400); await dd.screenshot({ path: `${OUT}tie1b-servicios-d.png` });
+    const dd = await abre(D, DUE); await dd.goto(`${B}/panel/${N}/vendes/servicios`); ok(!!(await espera(dd.getByText(`Baño y corte ${RUN}`, { exact: true }))), 'la pantalla abre'); await cabe(dd, 'panel, computadora'); await dd.waitForTimeout(400); await dd.screenshot({ path: `${OUT}tie1b-servicios-d.png` });
 
     console.log('2 · La ficha');
     for (const [cual, o] of [['m', M], ['d', D]]) {
@@ -59,7 +62,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
       await p.goto(`${B}/n/${N}?tab=shop`); ok(!!(await espera(p.locator('[data-menu="c"]').getByText('Collar de cuero'))), `Productos: lo que se aparta sigue ahí (${cual})`);
       ok(!(await vis(p.locator('[data-screen-label="Tienda · servicios"]'))), `el servicio ya no sale repetido en Productos (${cual})`); await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}tie1b-productos-${cual}.png` }); await p.context().close();
     }
-    const en = await abre(M, null, 'en'); await en.goto(`${B}/n/${N}?tab=svc`); await espera(en.getByText(`Bath and haircut ${RUN}`)); t = await en.locator('body').innerText(); ok(/Services/.test(t) && /Products/.test(t) && /Book/.test(t), 'en inglés, lo mismo');
+    const en = await abre(M, null, 'en'); await en.goto(`${B}/n/${N}?tab=svc`); ok(!!(await espera(en.getByText(`Bath and haircut ${RUN}`))), 'la pantalla abre'); t = await en.locator('body').innerText(); ok(/Services/.test(t) && /Products/.test(t) && /Book/.test(t), 'en inglés, lo mismo');
 
     console.log('3 · Reservar');
     const m = await abre(M, CLI); await m.goto(`${B}/n/${N}/cita?s=${BANO}`); const bk = m.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'); await bk.getByText('DÍA', { exact: true }).waitFor();
@@ -68,17 +71,21 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     ok(!!(await espera(bk.locator('[data-screen-label="Booking · carnet"]').getByText(/la tienda lo revisa al llegar/))) && !(await vis(bk.getByText('¿PARA QUIÉN ES?'))), 'estética canina: el carnet se revisa en la tienda, y no se pregunta para quién'); await m.waitForTimeout(300); await m.screenshot({ path: `${OUT}tie1b-detalles-m.png`, fullPage: true });
     await (await espera(barra.getByRole('button', { name: 'Continuar' }))).click(); await (await espera(barra.getByRole('button', { name: 'Enviar solicitud' }))).click(); await m.waitForURL(/\/cita\/C-\d+$/);
     const num = m.url().split('/').pop(); ok(sql(`select concat_ws('|', status, kind, total_cents, deposit_cents, pay_mode, duration_min) from operations where number = '${num}'`) === 'pending|appointment|6500|0|local|30', `${num}: pendiente, $65, sin depósito, se paga en la tienda`);
-    await espera(m.getByText('Solicitud enviada')); await m.waitForTimeout(400); await m.screenshot({ path: `${OUT}tie1b-enviada-m.png` });
+    ok(!!(await espera(m.getByText('Solicitud enviada'))), 'la pantalla abre'); await m.waitForTimeout(400); await m.screenshot({ path: `${OUT}tie1b-enviada-m.png` });
     ok(sql(`select count(*) from notifications where user_id = '${DUENO}' and tpl = 'biz_cita' and ref_id = '${num}'`) === '1', 'a la tienda le llega el aviso');
     await du.goto(`${B}/panel/${N}/hoy`); await (await espera(du.getByRole('button', { name: 'Confirmar', exact: true }))).click(); await hasta(() => sql(`select status from operations where number = '${num}'`) === 'confirmed', 'confirmada'); ok(true, 'la tienda la confirma desde Hoy');
     await m.goto(`${B}/n/${N}/cita?cambiar=${num}`); ok(!!(await espera(bk.getByText('DÍA', { exact: true }))), 'el cliente puede cambiarla de hora');
     sql(`update operations set scheduled_at = now() - interval '3 hours', status = 'done', done_at = now() where number = '${num}'`);
+    sql(`insert into reviews (city_id, business_id, user_id, operation_id, src, stars, body, lang) select 'hzl', business_id, user_id, id, 'cita', 5, 'Quedó muy bien, gracias', 'es' from operations where number = '${num}'`);
+    await m.goto(`${B}/n/${N}/resena`); await m.waitForTimeout(800); t = await m.locator('body').innerText(); ok(/Quedó muy bien/.test(t + (await m.locator('textarea').first().inputValue().catch(() => ''))) && !/talla|producto/i.test(t), 'editar su reseña pregunta por la cita, no por una compra');
     await m.goto(`${B}/cita/${num}/ayuda`); await m.waitForTimeout(800); t = await m.locator('body').innerText(); ok(!/apartado|Talla o artículo/i.test(t), 'su Ayuda habla de una cita, no de una compra');
 
     console.log('4 · La lista');
     for (const id of [N, X]) sql(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id) values ('${id}', 'NEG-TIENDA', 'hzl', now() - interval '1 hour', now() + interval '7 days', 'week', 'activo', 1000, '${DUENO}')`);
     const l = await abre(D); await l.goto(`${B}/c/tiendas`); const tj = async (nom) => (await espera(l.locator('[data-patrocinada]').filter({ hasText: nom }))).innerText();
     ok(/Reservar/.test(await tj(NOM)), 'la que recibe citas dice «Reservar»'); ok(!/Reservar/.test(await tj(`Otra Tienda ${RUN}`)), 'la que no, no');
+
+    sql(`update businesses set modules_off = '{"svc":{"es":"prueba","en":"test"}}' where id = '${N}'`); await l.goto(`${B}/c/tiendas`); ok(!/Reservar/.test(await tj(NOM)), 'con Servicios pausado por To\'Latino, tampoco'); sql(`update businesses set modules_off = '{}' where id = '${N}'`);
 
     console.log('5 · Buscar');
     await l.goto(`${B}/buscar?q=${encodeURIComponent(`Baño y corte ${RUN}`)}`); ok(!!(await espera(l.getByText(NOM))), 'el servicio se encuentra por su nombre');

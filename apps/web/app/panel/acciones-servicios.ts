@@ -10,6 +10,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
    sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Las citas ya pedidas guardan su copia del servicio: cambiar aquí no las toca. */
 import type { PoolClient } from "pg";
+import { TIENDA_CON_CITA } from "@/lib/citas-tienda";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
@@ -19,7 +20,7 @@ import { usd } from "@/lib/dinero-comun";
 import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
-import { PLAN_OFRECIDO } from "@/lib/visible-publico";
+import { CONTROL_OK, PLAN_OFRECIDO } from "@/lib/visible-publico";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -232,7 +233,10 @@ export async function citasGuardar(negocio: string, p: { auto: boolean; resp: nu
 export async function citasModulo(negocio: string, on: boolean): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     // TIE-1b · Una tienda enciende a la vez Servicios y Citas: sin servicios no hay nada que reservar.
-    await c.query(`update businesses set modules_on = case when $2 then array(select distinct unnest(modules_on || case when category_id = 'NEG-TIENDA' then array['svc', 'citas'] else array['citas'] end)) else array_remove(modules_on, 'citas') end, updated_at = now() where id = $1`, [a.negocio.id, !!on]);
+    //          Solo la que atiende con hora: su subcategoría se reserva y la lista está encendida (o ya tiene servicios).
+    const r = await c.query(`update businesses set modules_on = case when $2 then array(select distinct unnest(modules_on || case when category_id = 'NEG-TIENDA' then array['svc', 'citas'] else array['citas'] end)) else array_remove(modules_on, 'citas') end, updated_at = now()
+      where id = $1 and (not $2 or category_id <> 'NEG-TIENDA' or ${TIENDA_CON_CITA("businesses")})`, [a.negocio.id, !!on]);
+    if (!r.rowCount) return no("Tu tipo de tienda todavía no recibe citas en To'Latino.", "Your type of store cannot take appointments on To'Latino yet.");
     await auditar(c, a, on ? "citas.encender" : "citas.apagar", null, null);
     return null;
   });
@@ -244,8 +248,11 @@ export async function servicioConCita(negocio: string, itemId: string): Promise<
     if (!ID.test(String(itemId))) return no("Ese servicio no existe.", "That service does not exist.");
     const b = (await c.query<{ cat: string; mods: string[] }>(`select category_id as cat, modules_on as mods from businesses where id = $1`, [a.negocio.id])).rows[0];
     if (b?.cat !== "NEG-TIENDA" || !b.mods.includes("svc")) return no("Enciende primero los servicios con cita.", "Turn on services by appointment first.");
-    const it = (await c.query<{ name: { es: string } }>(`select name from items where id = $2::bigint and business_id = $1 and module = 'shop' and shop_kind = 'serv' and age_min = 0 and restricted is null and alcohol_class is null and removed_at is null for update`, [a.negocio.id, itemId])).rows[0];
+    const it = (await c.query<{ name: { es: string } }>(`select name from items i where id = $2::bigint and business_id = $1 and module = 'shop' and shop_kind = 'serv' and age_min = 0 and restricted is null and alcohol_class is null and removed_at is null and ${CONTROL_OK("i")} for update`, [a.negocio.id, itemId])).rows[0];
     if (!it) return no("Ese servicio ya no está en tus productos.", "That service is no longer in your products.");
+    // Una oferta viva se quedaría con un precio que la cita no cobra: primero se quita.
+    if ((await c.query(`select 1 from business_posts where business_id = $1 and item_id = $2::bigint and kind = 'oferta' and status = 'live' and (ends_at is null or ends_at > now()) limit 1`, [a.negocio.id, itemId])).rowCount)
+      return no("Tiene una oferta en tus novedades. Quítala primero: en la cita se cobra su precio normal.", "It has an offer in your updates. Remove it first: the appointment charges its regular price.");
     const sec = (await c.query<{ id: string }>(`select id::text from item_sections where business_id = $1 and module = 'svc' and removed_at is null and lower(name->>'es') <> 'extras' order by sort, item_sections.id limit 1`, [a.negocio.id])).rows[0]?.id
       ?? (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', '{"es":"Servicios","en":"Services"}'::jsonb, 0) returning id::text`, [a.negocio.id])).rows[0]!.id;
     await c.query(`update items set module = 'svc', shop_kind = null, section_id = $3::bigint, group_ids = '{}', duration_min = coalesce(duration_min, 30), stock_mode = 'none', sell = price_cents > 0, featured = false, updated_at = now() where id = $2::bigint and business_id = $1`, [a.negocio.id, itemId, sec]);

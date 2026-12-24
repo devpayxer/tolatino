@@ -5,6 +5,7 @@ import { estadoDeKind } from "./estados";
 import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
+import { tiendaPuedeCitas } from "./citas-tienda";
 import { db } from "./db";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
@@ -115,7 +116,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
     id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
-    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; cita_tienda: boolean; pausa_cot: string | null; pausa_staff: string | null;
+    attrs: Record<string, any>; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
@@ -129,8 +130,6 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             b.operation as op, b.works_from_home as from_home, b.modules_on as mods,
             b.modules_off->'cot'->>'reason' as pausa_cot, b.modules_off->'staff'->>'reason' as pausa_staff,
             coalesce((select cc.allowed_modules ? 'eventos' from categories cc where cc.id = b.category_id), false) as evt_aplica,
-            -- TIE-1b · La tienda puede recibir citas: ya las tiene, o una de sus subcategorías se reserva y Tiendas está encendida.
-            coalesce(case when $4::boolean then (select b.category_id = 'NEG-TIENDA' and ('svc' = any(b.modules_on) or exists (select 1 from categories k join subcategory_profiles p on p.subcategory_id = any(b.subcategory_ids) where k.id = b.category_id and k.catalog_on and p.cta = 'reservar'))) end, false) as cita_tienda,
             coalesce(u.email_verified, false) as email_ok, u.first_name as owner, c.timezone as tz,
             extract(dow from now() at time zone c.timezone)::int as dow, to_char(now() at time zone c.timezone, 'HH24:MI') as hm,
             to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, extract(hour from now() at time zone c.timezone)::int as hora,
@@ -151,8 +150,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             exists (select 1 from subscriptions x where x.business_id = b.id and x.trial_started_at is not null) as sub_used
        from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
        left join users u on u.id = b.owner_user_id
-      where b.id = $1`, [id, pag, acc.kind === "owner", cat])).rows[0];
+      where b.id = $1`, [id, pag, acc.kind === "owner"])).rows[0];
   if (!b) return null;
+  const citaTienda = cat && acc.negocio.category_id === "NEG-TIENDA" ? await tiendaPuedeCitas(id) : false; // TIE-1b · solo con «Lo que vendes»
   const tr = prueba(b.sub_until, b.sub_days);
   const desde = tr ? tr.start : new Date(0).toISOString();
   const nada = Promise.resolve({ rows: [] as never[] });
@@ -259,7 +259,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, citaTienda: b.cita_tienda,
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, citaTienda,
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
