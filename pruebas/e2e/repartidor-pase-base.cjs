@@ -98,6 +98,14 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     noMsg(await OF.ofrecer(B, dado, dueno, null), 'ni quitándoselo primero se ofrece a todos'); ok((await Pz.repAsignar(B, dado, d2)).ok && (await op(dado)).driver === null && (await h(dado)).status === 'open', 'ni se asigna sin que lo confirme'); await cierra(dado);
     igual(await n1(`select count(*)::int as n from notifications where ref_id = $1 and body like '%Broad%'`, [n]), 0, 'el lugar de encuentro no queda escrito en ningún aviso');
 
+    console.log('5b · Sacarla del equipo justo cuando confirma: nadie se traba');
+    let malas = 0; for (let k = 0; k < 12; k++) {
+      const r9 = await H.persona(`Cruce${k}`), d9 = await rep(B, r9, `Cruce ${k}`), m9 = await enCamino(); await pasar(m9, d9); const h9 = (await h(m9)).id;
+      const R = await Promise.allSettled([PASE.responderPase(r9, h9, true), REP.quitarRepartidor(B, d9, 'Prueba de cruce')]); malas += R.filter((z) => z.status === 'rejected').length;
+      const f = await h(m9), o9 = await op(m9); if (f.status === 'open' || (f.status === 'accepted') !== (o9.driver !== d1)) malas++; await cierra(m9);
+    }
+    igual(malas, 0, 'doce cruces: siempre un final claro y ningún error');
+
     console.log('6 · La base');
     const lanza = async (s, v) => { try { await db.query(s, v); return false; } catch { return true; } };
     const cerrada = (await filas(`select id::text from delivery_handoffs where status = 'accepted' and business_id = $1 limit 1`, [B]))[0].id;

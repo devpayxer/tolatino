@@ -9,6 +9,7 @@ import { flechas } from "@/lib/tec";
 import { vibrar } from "@/lib/nativo/haptica";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
+import { CampoDinero } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DropPref } from "@/lib/pedir";
@@ -34,7 +35,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
-import { impuestoConDescuento, usd as money } from "@/lib/dinero-comun";
+import { impuestoConDescuento, usd as money, cajaDinero, leerDinero, LIM_NUM, malEscrito, numeroDe } from "@/lib/dinero-comun";
 import { cargosDe } from "@/lib/margenes-calculo";
 import { verAviso } from "@/lib/ver-aviso";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -102,8 +103,9 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   const [alcErr, setAlcErr] = useState<{ motivo: string; dato: unknown; msg: BiA | null; items: string[] } | null>(null);
   // Cómo pagas: tarjeta (si el negocio cobra con tarjeta) o efectivo / en el local. La tarjeta se retiene al enviar.
   const [payK, setPayK] = useState<"card" | "cash">(pago ? "card" : "cash");
+  const alConf = !m.negocio.direccion && m.negocio.alConfirmar; // cocina en casa: su dirección se ve al confirmar, y el punto del mapa es aproximado
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []);
-  const [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas[0] ?? null);
+  const [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null);
   // 9n-21 · Cupón para seguidores (diseño del pago: «Código de cupón», «Aplicar», «Quitar», línea «Cupón CODE −$X»). El servidor decide.
   const [cupIn, setCupIn] = useState(""), [cup, setCup] = useState<{ code: string; off: number } | null>(null), [cupErr, setCupErr] = useState(""), [cupBusy, setCupBusy] = useState(false);
@@ -142,7 +144,9 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   const entE = hayEnc && fe?.ok ? fe.entrega : null, dirV = hayEnc && dl ? entE?.dir ?? dir : dir;
   const dirNoE = dl && entE?.dirNo ? (es ? entE.dirNo.es : entE.dirNo.en) : "";
   const tipOn = dl && !!D?.tip;
-  const tipC = !tipOn ? 0 : tip === "otro" ? Math.max(0, Math.min(10000, Math.round((parseFloat(tipAmt) || 0) * 100))) : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
+  // La propina escrita: lo mal escrito o de más de $100 se dice al lado y no se envía (nunca se recorta); el servidor la lee igual (lib/pedir.ts).
+  const leePropina = (t: unknown) => leerDinero(t, LIM_NUM.propina), malPropina = tipOn && tip === "otro" ? malEscrito(E2, tipAmt, leePropina) : undefined;
+  const tipC = !tipOn ? 0 : tip === "otro" ? numeroDe(tipAmt, leePropina, 0) || 0 : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
   // Con cupón: el descuento sale del subtotal y el impuesto va sobre lo que queda (como en el servidor: lib/cupon-seguidores.ts).
   // El cupón y su descuento son solo de lo que no es alcohol (C.subCupon); el impuesto del alcohol va entero.
   const cupOff = cup ? Math.min(cup.off, C.subCupon) : 0, taxCup = impuestoConDescuento(C.taxBase, C.subCupon, cupOff) + C.taxAlc;
@@ -251,6 +255,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
     if (alergias?.atiende) { const v = alergiaValida(alergia); if (!v.ok) { setError({ msg: es ? v.msg.es : v.msg.en, menu: false }); document.querySelector("[data-alergia]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; } }
     if (sinDir) { router.push(`/cuenta/direcciones/nueva?volver=${aqui}`); return; }
     if (bloqueo) { setError({ msg: bloqueo, menu: !!ENT.blk && !ENT.blk.includes(" mi ") }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (malPropina) { setError({ msg: `${E2("Propina", "Tip")}: ${malPropina}`, menu: false }); document.querySelector("[data-propina-otra]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (buscaDrive) return;
     // 9al-8 · Alcohol: la tarjeta y la edad primero, con su motivo a la vista (el servidor lo vuelve a decidir con la base al enviar).
     if (pagoAlc) { setAlcErr({ motivo: "pago", dato: null, msg: null, items: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -269,7 +274,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
         negocio: biz, cuando: hayEnc ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
-        ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
+        ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, ...(tip === "otro" ? { texto: tipAmt } : {}) } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
         ...(conAlergia ? { alergia } : {}),
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
@@ -480,10 +485,10 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
                 <div className="mt-[11px] flex items-center gap-[11px]">
                   <span className="grid size-9 flex-none place-items-center rounded-[11px] bg-action/10"><Icon name="store" size={17} color="var(--tl-action)" /></span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13.5px] font-bold">{E2("Recoges en ", "Pick up at ")}{m.negocio.direccion ?? (m.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : m.negocio.nombre)}</div>
+                    <div className="text-[13.5px] font-bold">{alConf ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : <>{E2("Recoges en ", "Pick up at ")}{m.negocio.direccion ?? m.negocio.nombre}</>}</div>
                     <div className="mt-0.5 text-[11.5px] font-medium text-ink/60">{m.negocio.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}</div>
                   </div>
-                  {m.negocio.lat != null && m.negocio.lng != null && (
+                  {!alConf && m.negocio.lat != null && m.negocio.lng != null && (
                     <button type="button" onClick={() => abrirComoLlegar({ lat: m.negocio.lat, lng: m.negocio.lng })} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cómo llegar", "Directions")}</button>
                   )}
                 </div>
@@ -555,10 +560,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
                   })}
                 </div>
                 {tip === "otro" && (
-                  <div className="mt-2.5 flex h-[46px] items-center gap-1.5 rounded-[13px] border border-ink/[.12] px-3.5">
-                    <span className="text-[14px] font-bold text-ink/60">$</span>
-                    <input value={tipAmt} onChange={(e) => setTipAmt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 6))} placeholder={E2("Monto en dólares", "Amount in dollars")} inputMode="decimal" aria-label={E2("Monto de la propina", "Tip amount")} className="min-w-0 flex-1 border-0 bg-transparent text-[14px] font-bold text-ink outline-none" />
-                  </div>
+                  <div className="mt-2.5" data-propina-otra><CampoDinero {...cajaDinero(E2, { k: E2("MONTO DE LA PROPINA", "TIP AMOUNT"), val: tipAmt, onChange: setTipAmt, ph: "5", cero: true, ...LIM_NUM.propina })} /></div>
                 )}
                 <div className="mt-2.5 text-[11.5px] font-medium text-ink/60">{OD ? E2("100 % para quien te lo lleva. La eliges ahora: después de la entrega no se puede dar propina.", "100% goes to whoever delivers it. You choose it now: a tip cannot be added after delivery.") : E2("La propina es para quien te lo entrega; con el equipo del negocio, si pagas en efectivo se la queda en el momento; con tarjeta, la recibe el negocio y se la paga.", "The tip is for your driver; with the business’s own team, if you pay in cash they keep it on the spot; by card, the business receives it and pays it to them.")}</div>
               </div>

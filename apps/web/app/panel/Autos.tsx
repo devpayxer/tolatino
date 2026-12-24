@@ -22,6 +22,7 @@ import { cortoVis } from "@/lib/inmuebles-comun";
 import { DIA_FE, horaFe } from "@/lib/fe-comun";
 import { autosEstado, autosGuardar, autosHerramienta, autosTotal } from "./acciones-autos";
 import type { Ctx, Sec } from "./Panel";
+import { enteroDe, leerDolares, leerEntero, malEscrito, noSiMal, numeroDe, tecleo, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
 const bi = (x: { es: string; en: string } | null | undefined, es: boolean) => (x ? (es ? x.es : x.en || x.es) : "");
@@ -76,8 +77,9 @@ type FC = {
   history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: string; wMiles: string; street: boolean; cdl: boolean; price: string; desc: string; descEn: string; fotos: string[];
 };
 type Cot = { price: number; puerta: Puerta; est: Pago | null; bhph: Bhph | null };
-const dol = (s: string) => Math.round(parseFloat(s.replace(/[^0-9.]/g, "")) || 0) * 100;
-const num = (v: string, n = 9) => v.replace(/[^0-9]/g, "").slice(0, n);
+/* El precio de un carro va en dólares enteros. Vacío = 0; mal escrito = NaN (la caja dice por qué y no se guarda). */
+const dol = (s: string) => numeroDe(s, leerDolares, 0);
+const ent = (s: string) => (s.trim() ? enteroDe(s) : null);
 let espera: ReturnType<typeof setTimeout> | null = null;
 
 export function carroDetalle(c: Ctx, id: string): Sec {
@@ -94,7 +96,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     street: true, cdl: false, price: "", desc: "", descEn: "", fotos: [],
   };
   const F = c.form<FC>(`det:auto:${id}`, base), d = F.d, set = F.set, B = BODY[d.body];
-  const vin = limpiarVin(d.vin), yr = Number(d.year) || 0, cents = dol(d.price);
+  const vin = limpiarVin(d.vin), yr = enteroDe(d.year, 0) || 0, cents = dol(d.price);
   // El total en la puerta mientras se escribe el precio: lo calcula el servidor (impuesto de la ciudad, placas y cargo ≤ tope).
   const cotizar = (precio: number) => {
     if (espera) clearTimeout(espera);
@@ -119,12 +121,12 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     const ay = anioDeVin(vin, new Date().getFullYear()), mk = marcaDeVin(vin);
     if (ay || mk) out.push({ type: "acts", pt: "0", items: [{ l: E2("Llenar año y marca con el VIN", "Fill year and make from the VIN"), v: "secondary", icon: "check", onClick: () => set({ year: d.year || (ay ? String(ay) : ""), make: d.make || (mk ?? "") }) }] });
   }
-  out.push({ type: "field", k: E2("AÑO DEL MODELO", "MODEL YEAR"), val: d.year, im: "numeric", max: 4, ph: "2018", onChange: (v) => set({ year: num(v, 4) }) },
+  out.push(cajaCantidad(E2, { k: E2("AÑO DEL MODELO", "MODEL YEAR"), val: d.year, decimales: 0, cero: false, ph: "2018", onChange: (v) => set({ year: v }) }),
     { type: "field", k: E2("MARCA", "MAKE"), val: d.make, max: 30, ph: "Toyota", onChange: (v) => set({ make: v.slice(0, 30) }) },
     { type: "field", k: E2("MODELO", "MODEL"), val: d.model, max: 40, ph: "RAV4", onChange: (v) => set({ model: v.slice(0, 40) }) },
     { type: "field", k: E2("VERSIÓN · OPCIONAL", "TRIM · OPTIONAL"), val: d.trim, max: 40, ph: "LE AWD", onChange: (v) => set({ trim: v.slice(0, 40) }) });
-  if (d.body === "bote") out.push({ type: "field", k: E2("HORAS DE MOTOR", "ENGINE HOURS"), val: d.hours, im: "numeric", suf: E2("horas", "hours"), onChange: (v) => set({ hours: num(v, 6) }) });
-  else out.push({ type: "field", k: pideMillas(d.body) ? E2("MILLAJE", "MILEAGE") : E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL"), val: d.miles, im: "numeric", suf: E2("millas", "miles"), onChange: (v) => set({ miles: num(v, 7) }) });
+  if (d.body === "bote") out.push(cajaCantidad(E2, { k: E2("HORAS DE MOTOR", "ENGINE HOURS"), val: d.hours, decimales: 0, suf: E2("horas", "hours"), onChange: (v) => set({ hours: v }) }));
+  else out.push(cajaCantidad(E2, { k: pideMillas(d.body) ? E2("MILLAJE", "MILEAGE") : E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL"), val: d.miles, decimales: 0, suf: E2("millas", "miles"), onChange: (v) => set({ miles: v }) }));
   if (!["bote", "golf", "trailer", "remolque"].includes(d.body)) {
     out.push({ type: "chips", k: E2("TRANSMISIÓN", "TRANSMISSION"), items: TRANS.map(([k, le, ln]) => ({ l: es ? le : ln, v: d.trans === k ? "selected" : "filter", onClick: () => set({ trans: d.trans === k ? null : k }) })) },
       { type: "chips", k: E2("COMBUSTIBLE", "FUEL"), items: FUEL.map(([k, le, ln]) => ({ l: es ? le : ln, v: d.fuel === k ? "selected" : "filter", onClick: () => set({ fuel: d.fuel === k ? null : k }) })) },
@@ -144,12 +146,12 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   // Garantía: lo mismo que la Buyers Guide de la ventana.
   out.push({ type: "group", k: E2("GARANTÍA", "WARRANTY") },
     { type: "chips", items: (["como_esta", "dealer", "fabrica", "certificado"] as Garantia[]).map((g) => ({ l: GARANTIA(es)[g], v: d.warranty === g ? "selected" : "filter", onClick: () => set({ warranty: g, wMonths: g === "como_esta" ? "" : d.wMonths || "3", wMiles: g === "como_esta" ? "" : d.wMiles }) })) });
-  if (d.warranty !== "como_esta") out.push({ type: "field", k: E2("MESES", "MONTHS"), val: d.wMonths, im: "numeric", max: 3, suf: E2("meses", "months"), onChange: (v) => set({ wMonths: num(v, 3) }) },
-    { type: "field", k: E2("MILLAS · OPCIONAL", "MILES · OPTIONAL"), val: d.wMiles, im: "numeric", suf: E2("millas", "miles"), onChange: (v) => set({ wMiles: num(v, 6) }) });
+  if (d.warranty !== "como_esta") out.push(cajaCantidad(E2, { k: E2("MESES", "MONTHS"), val: d.wMonths, decimales: 0, suf: E2("meses", "months"), onChange: (v) => set({ wMonths: v }) }),
+    cajaCantidad(E2, { k: E2("MILLAS · OPCIONAL", "MILES · OPTIONAL"), val: d.wMiles, decimales: 0, suf: E2("millas", "miles"), onChange: (v) => set({ wMiles: v }) }));
   out.push({ type: "note", tone: "ink", icon: "law", t: bi(BUYERS_GUIDE, es) });
   // Precio y total en la puerta (del servidor).
   out.push({ type: "group", k: E2("PRECIO", "PRICE") },
-    { type: "field", k: E2("PRECIO · ANTES DE IMPUESTO, PLACAS Y CARGOS", "PRICE · BEFORE TAX, TAGS AND FEES"), val: d.price, pre: "$", im: "numeric", ph: "0", onChange: (v) => { const p = num(v, 6); set({ price: p }); cotizar(dol(p)); } });
+    cajaDinero(E2, { k: E2("PRECIO · ANTES DE IMPUESTO, PLACAS Y CARGOS", "PRICE · BEFORE TAX, TAGS AND FEES"), val: d.price, cero: true, enteros: true, ph: "0", onChange: (v) => { const p = v; set({ price: p }); cotizar(dol(p) || 0); } }));
   out.push({ type: "kv", items: [{ k: E2("EN LA PUERTA · LO CALCULA TO’LATINO", "OUT THE DOOR · CALCULATED BY TO’LATINO"), v: vivo ? puertaTexto(vivo.puerta, es) : cents ? E2("Calculando…", "Calculating…") : E2("Escribe el precio", "Type the price") }] });
   if (vivo?.est) out.push({ type: "note", tone: "info", icon: "dollar", t: `${pagoTexto(vivo.est, es)}. ${totalPagoTexto(vivo.est, es)}.` });
   if (vivo?.bhph) out.push({ type: "note", tone: "info", icon: "dollar", t: `${bhphTexto(vivo.bhph, es)}.` });
@@ -159,24 +161,24 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     { type: "field", k: E2("DESCRIPCIÓN EN INGLÉS · OPCIONAL", "DESCRIPTION IN ENGLISH · OPTIONAL"), val: d.descEn, area: true, rows: 2, max: 300, onChange: (v) => set({ descEn: v.slice(0, 300) }) });
   // Así se ve (con el total del servidor) y lo que dice debajo.
   const nombre = yr && d.make && d.model ? nombreCarro(yr, d.make, d.model, d.trim || null) : E2("Año, marca y modelo", "Year, make and model");
-  const notas = notasCarro({ title: d.title, street: d.street, body: d.body, cdl: d.cdl, warranty: d.warranty, wMonths: Number(d.wMonths) || null, wMiles: Number(d.wMiles) || null, history: d.history, historySrc: d.historySrc || null }, es);
+  const notas = notasCarro({ title: d.title, street: d.street, body: d.body, cdl: d.cdl, warranty: d.warranty, wMonths: enteroDe(d.wMonths) || null, wMiles: enteroDe(d.wMiles) || null, history: d.history, historySrc: d.historySrc || null }, es);
   out.push({ type: "mprev", k: E2("ASÍ SE VE EN TU PÁGINA", "HOW IT LOOKS ON YOUR PAGE"), name: nombre, desc: (es ? d.desc : d.descEn || d.desc) || "", price: cents ? usd(cents) : "$0",
-    tags: [...(vivo ? [{ label: `${E2("EN LA PUERTA", "OUT THE DOOR")} ${usd(vivo.puerta.otd)}`, tone: "ink" }] : []), ...(d.miles ? [{ label: `${Number(d.miles).toLocaleString("en-US")} ${E2("MILLAS", "MILES")}`, tone: "neutral" }] : []),
+    tags: [...(vivo ? [{ label: `${E2("EN LA PUERTA", "OUT THE DOOR")} ${usd(vivo.puerta.otd)}`, tone: "ink" }] : []), ...(enteroDe(d.miles) >= 0 ? [{ label: `${enteroDe(d.miles).toLocaleString("en-US")} ${E2("MILLAS", "MILES")}`, tone: "neutral" }] : []),
       { label: TITULO(E2)[d.title].toUpperCase(), tone: d.title === "limpio" ? "signal" : "danger" }], image: d.fotos[0] ?? "" });
   for (const t of notas) out.push({ type: "note", tone: t === bi(SALVAGE, es) ? "danger" : "info", icon: t === bi(SALVAGE, es) ? "ban" : "info", t });
   if (!isNew) out.push({ type: "chips", k: E2("ESTADO · SE GUARDA AL TOCAR", "STATUS · SAVED WHEN TAPPED"), items: (["lot", "pending", "sold", "hidden"] as EstadoCarro[]).map((s) => ({ l: estL(s, E2), v: x0!.status === s ? "selected" : "filter",
     onClick: () => c.run(() => autosEstado(c.d.id, id, s), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now.")) })) });
   // El dígito verificador lo revisa el servidor al guardar (y dice qué está mal); aquí solo que estén los 17.
   const miss = [!sinVin(d.body, yr || 2000) && vin.length !== 17 ? "VIN" : null, !(yr >= 1900) ? E2("año", "year") : null, !d.make.trim() ? E2("marca", "make") : null, !d.model.trim() ? E2("modelo", "model") : null,
-    pideMillas(d.body) && !d.miles ? E2("millaje", "mileage") : null, !(cents >= 10000) ? E2("precio", "price") : null, d.warranty !== "como_esta" && !Number(d.wMonths) ? E2("meses de garantía", "warranty months") : null].filter(Boolean);
+    pideMillas(d.body) && !d.miles ? E2("millaje", "mileage") : null, !(cents >= 10000) ? E2("precio", "price") : null, d.warranty !== "como_esta" && !enteroDe(d.wMonths) ? E2("meses de garantía", "warranty months") : null].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
-    apply: (z: FC) => autosGuardar(c.d.id, isNew ? "new" : id, {
-      vin: z.vin, year: z.year ? Number(z.year) : null, make: z.make, model: z.model, trim: z.trim, body: z.body, miles: z.miles ? Number(z.miles) : null, hours: z.hours ? Number(z.hours) : null,
+    apply: (z: FC, ok) => noSiMal([z.year, leerEntero], [z.miles, leerEntero], [z.hours, leerEntero], [z.warranty !== "como_esta" ? z.wMonths : "", leerEntero], [z.warranty !== "como_esta" ? z.wMiles : "", leerEntero], [z.price, leerDolares]) ?? autosGuardar(c.d.id, isNew ? "new" : id, {
+      vin: z.vin, year: ent(z.year), make: z.make, model: z.model, trim: z.trim, body: z.body, miles: ent(z.miles), hours: ent(z.hours),
       trans: z.trans, fuel: z.fuel, drive: z.drive, title: z.title, history: z.history, historySrc: z.historySrc, inspeccion: z.inspeccion, warranty: z.warranty,
-      wMonths: z.wMonths ? Number(z.wMonths) : null, wMiles: z.wMiles ? Number(z.wMiles) : null, street: z.street, cdl: z.cdl, price: dol(z.price), desc: { es: z.desc, en: z.descEn }, fotos: z.fotos,
-    }) } };
+      wMonths: ent(z.wMonths), wMiles: ent(z.wMiles), street: z.street, cdl: z.cdl, price: dol(z.price), desc: { es: z.desc, en: z.descEn }, fotos: z.fotos,
+    }, ok) } };
 }
 
 /* ── Tu herramienta: «Inventario del lote» (dash2-cat.js L429–443) ── */

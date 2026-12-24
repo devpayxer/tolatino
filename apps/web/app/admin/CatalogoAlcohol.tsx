@@ -14,6 +14,7 @@ import type { ResAdm } from "./acciones-colas";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { fechaCasa } from "@/lib/zona";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote" | "DenseTable", ComponentType<any>>;
@@ -84,11 +85,11 @@ function ReglaNueva({ r, tipo, onBack, setConf }: { r: ReglaAlcohol; tipo: strin
   const { E2 } = useE2();
   const [ml, setMl] = useState<Record<ClaseAlcohol, string>>({ cerveza: String(r.ml.cerveza), vino: String(r.ml.vino), rtd: String(r.ml.rtd), licor: String(r.ml.licor) });
   const [ent, setEnt] = useState<ClaseAlcohol[]>(r.entrega), [o, setO] = useState({ transportista: r.transportista, ramp: r.ramp, soloTarjeta: r.soloTarjeta, unPedidoActivo: r.unPedidoActivo, abogado: false });
-  const nums = CLASES_ALCOHOL.every((k) => /^\d{1,5}$/.test(ml[k]) && Number(ml[k]) <= 60000);
+  const nums = CLASES_ALCOHOL.every((k) => enteroDe(ml[k]) <= 60000);
   const fila = (key: keyof typeof o, icon: string, t: string, s: string) => ({ key, icon, t, s, compact: true, tgOn: o[key], onTg: () => setO({ ...o, [key]: !o[key] }) });
   const B: Bloque[] = [
     { type: "head", onBack, eye: E2("CATÁLOGO · ALCOHOL · REGLAS", "CATALOG · ALCOHOL · RULES"), t: E2(`Nueva versión · ${tipo}`, `New version · ${tipo}`), s: E2("Parte de la versión vigente. Los pedidos ya pagados siguen con la regla con la que se vendieron. Otra persona del equipo la confirma.", "Starts from the current version. Orders already paid keep the rule they were sold under. Another team member confirms it.") },
-    ...CLASES_ALCOHOL.map((k): Bloque => ({ type: "field", k: E2(`${CLASE_ALCOHOL_NOMBRE[k].es.toUpperCase()} · MÁXIMO POR PEDIDO`, `${CLASE_ALCOHOL_NOMBRE[k].en.toUpperCase()} · MAX PER ORDER`), val: ml[k], onChange: (v: string) => setMl({ ...ml, [k]: v.replace(/\D/g, "").slice(0, 5) }), im: "numeric", suf: "ml", max: 5, help: /^\d+$/.test(ml[k]) ? `${mlAOz(Number(ml[k]))} oz` : undefined })),
+    ...CLASES_ALCOHOL.map((k): Bloque => (cajaCantidad(E2, { k: E2(`${CLASE_ALCOHOL_NOMBRE[k].es.toUpperCase()} · MÁXIMO POR PEDIDO`, `${CLASE_ALCOHOL_NOMBRE[k].en.toUpperCase()} · MAX PER ORDER`), val: ml[k], decimales: 0, suf: "ml", help: (enteroDe(ml[k]) >= 0 ? `${mlAOz(enteroDe(ml[k]))} oz` : undefined ), onChange: (v: string) => setMl({ ...ml, [k]: v }) }))),
     { type: "chips", k: E2("QUÉ SE ENTREGA", "WHAT IS DELIVERED"), items: CLASES_ALCOHOL.map((k) => ({ l: E2(CLASE_ALCOHOL_NOMBRE[k].es, CLASE_ALCOHOL_NOMBRE[k].en), v: ent.includes(k) ? "selected" : "filter", onClick: () => setEnt(ent.includes(k) ? ent.filter((x) => x !== k) : [...ent, k]) })) },
     { type: "rows", k: E2("OPCIONES", "OPTIONS"), items: [
       fila("transportista", "truck", E2("Exige licencia de transportista", "Requires a transporter license"), E2("Para entregar", "To deliver")),
@@ -97,7 +98,7 @@ function ReglaNueva({ r, tipo, onBack, setConf }: { r: ReglaAlcohol; tipo: strin
       fila("unPedidoActivo", "bag", E2("Un pedido con alcohol a la vez", "One alcohol order at a time"), E2("Por persona", "Per person"))] },
     { type: "rows", k: E2("CONFIRMACIÓN LEGAL", "LEGAL CONFIRMATION"), items: [fila("abogado", "law", E2("Confirmado por el abogado", "Confirmed by the lawyer"), E2("Sin esta marca la versión queda «sin confirmar» y no se enciende en producción.", "Without this mark the version stays “unconfirmed” and does not go live in production."))] },
     { type: "acts", items: [{ l: E2("Proponer la versión", "Propose the version"), v: "primary", icon: "check", off: !nums, onClick: () => nums && setConf({ titulo: E2(`Versión nueva · ${tipo}`, `New version · ${tipo}`), sub: E2("Qué cambia y por qué (de 3 a 200 letras). Otra persona del equipo la confirma.", "What changes and why (3 to 200 characters). Another team member confirms it."), nota: "interna",
-      hacer: (m) => reglaProponer({ tipo: r.tipo, horas: r.horas, horasDomingo: r.horasDomingo, ml: Object.fromEntries(CLASES_ALCOHOL.map((k) => [k, Number(ml[k])])), entrega: ent, ...o }, m) }) }, { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: onBack }] },
+      hacer: (m) => reglaProponer({ tipo: r.tipo, horas: r.horas, horasDomingo: r.horasDomingo, ml: Object.fromEntries(CLASES_ALCOHOL.map((k) => [k, enteroDe(ml[k])])), entrega: ent, ...o }, m) }) }, { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: onBack }] },
   ];
   return <PanelBloques bloques={B} />;
 }
