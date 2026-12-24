@@ -73,7 +73,8 @@ como asistente automático al empezar). Se toma: el 988 primero y el 911 si hay 
 ## 5 · Votos y encuestas (1232)
 **Con quién se compara.** Reddit (una cuenta, un voto; lo raro no cuenta sin decirlo) y Nextdoor (encuestas de una por vecino). 
 - El servidor y la base no aceptan voto en contra en un comentario o respuesta. Los que haya en pruebas se quitan de la cuenta.
-- «Mismo teléfono» en encuestas: propuesta al fundador, sin construir (abajo).
+- «Mismo teléfono» en encuestas: construido el 24 dic con la opción (a) de abajo, decisión reversible de la coordinadora: a la segunda cuenta del aparato no se le deja votar y se le dice claro. Vale en la
+  Comunidad y en las Novedades (`lib/voto-aparato.ts`; guardián `unVotoPorAparato`). Los votos ya guardados no se tocan.
 
 ### Propuesta: encuestas sin guardar más datos
 Hoy una encuesta cuenta por cuenta y no mira el aparato. (a) **Recomendada:** la misma regla de los puntos (`pts_mismo_dispositivo`): si dos cuentas entraron desde el mismo aparato según
@@ -120,6 +121,8 @@ Thumbtack (la licencia se comprueba en el registro del estado y el sello sale co
   (`licenses.fecha_dicha`): es lo que dice el negocio, el equipo la ve en el caso y la confirma; sola no vale nada.
 - **Salud, Niños y Transporte:** `licencia_con_fecha(licencia, momento)` = vale y además tiene fecha o su tipo no vence. Lo que se ENCIENDE nuevo en esas categorías pregunta a esa; lo que ya estaba encendido sigue los 30 días.
 - Quitar «no vence» a un tipo da a sus licencias sin fecha los mismos 30 días.
+- **24 dic (1236): ningún tipo queda «no vence».** Ya no se puede marcar. El documento que no trae vencimiento se verifica con `licenses.recomprobar`: su fecha es la de volver a comprobarlo, a 12 meses en su
+  ciudad como mucho; desde ahí deja de valer como una vencida, y los textos y avisos dicen «se vuelve a comprobar». `licencia_vale` no cambia. En USDOT, nota de que además hay que mantener el registro (MCS-150).
 | Regla | Prueba |
 |---|---|
 | verificar sin fecha un tipo que vence: no, ni por la pantalla ni con un update de la app | sí |

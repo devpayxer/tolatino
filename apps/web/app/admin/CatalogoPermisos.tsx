@@ -15,7 +15,6 @@ import { useE2 } from "./idioma-admin";
 export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d: PermisosAdmin; desk: boolean; setConf: (c: Confirmar) => void; setToast: (t: string) => void; historial: ReactNode }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", bi = (x: { es: string; en: string }) => (en ? x.en || x.es : x.es), est = (k: string) => bi(estadoNombre(k));
   const [nueva, setNueva] = useState<{ clase: string; scope: string; kind: string; q: string } | null>(null);
-  const [qNv, setQNv] = useState("");
   const dia = (iso: string) => new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
   const cond = !d.encender ? () => setToast(E2("Solo un Admin cambia las reglas de permisos.", "Only an Admin changes permit rules.")) : null;
   const nNeg = (n: number) => `${n} ${n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}`;
@@ -54,21 +53,18 @@ export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d:
         : { type: "acts", items: [{ l: E2("Agregar regla", "Add rule"), v: "secondary", icon: "plus", onClick: cond ?? (() => setNueva({ clase: c.clase, scope: d.estados[0]?.st ?? "US", kind: "", q: "" })) }] },
     ];
   };
-  /* ── Qué tipos no vencen (1235) ── los marcados siempre a la vista; los demás, al buscarlos. */
-  const qv = qNv.trim().toLowerCase(), nv = d.kinds.filter((k) => k.noVence || (qv && !k.local && `${k.t.es} ${k.t.en} ${k.key}`.toLowerCase().includes(qv))).slice(0, 30);
-  const noVencen: Bloque[] = [
-    { type: "group", k: E2("LICENCIAS QUE NO VENCEN", "LICENSES THAT DON’T EXPIRE") },
-    { type: "note", tone: "info", icon: "calendar", t: E2("Toda licencia se verifica con su fecha. Marca aquí solo un tipo que, según quien lo da, no vence nunca.", "Every license is verified with its date. Only mark a type here if whoever issues it says it never expires.") },
-    { type: "search", val: qNv, ph: E2("Buscar un tipo de licencia", "Search a license type"), onChange: (v: string) => setQNv(v), onClear: () => setQNv("") } as Bloque,
-    ...(nv.length ? [{ type: "rows", cols: desk && nv.length > 1 ? "repeat(2,minmax(0,1fr))" : undefined, items: nv.map((k): Fila => ({ key: `nv:${k.key}`, icon: "law", t: bi(k.t), s: k.noVence ? E2("No vence: se verifica sin fecha", "Doesn’t expire: verified without a date") : E2("Pide fecha", "Needs a date"), m: `${k.registro.toUpperCase()}${k.sinFecha ? ` · ${k.sinFecha} ${E2("SIN FECHA", "WITHOUT A DATE")}` : ""}`, chev: false, tgOn: k.noVence,
-      onTg: cond ?? (() => setConf(k.noVence
-        ? { titulo: E2(`¿Volver a pedir fecha a «${k.t.es}»?`, `Require a date for “${k.t.en || k.t.es}” again?`), sub: E2("Las verificadas sin fecha que nunca tuvieron plazo cuentan 30 días más y se abre su caso en Licencias. Las que ya lo gastaron dejan de contar.", "Verified ones without a date that never had a grace period count for 30 more days, and a case opens in Licenses. Those that already used it stop counting."), cta: E2("Pedir fecha", "Require a date"), peligro: true, nota: "interna", hacer: (m) => tipoNoVence(k.key, false, m) }
-        : { titulo: E2(`¿De dónde sale que «${k.t.es}» no vence?`, `What is the source that “${k.t.en || k.t.es}” doesn’t expire?`), sub: E2("Escribe la norma o el enlace oficial. Desde ahora se verifica sin fecha. Queda en la auditoría.", "Write the rule or the official link. From now on it’s verified without a date. It stays in the audit log."), cta: E2("No vence", "Doesn’t expire"), nota: "interna", hacer: (m) => tipoNoVence(k.key, true, m) })) })) } as Bloque] : qv ? [{ type: "note", tone: "info", icon: "info", t: E2("No hay un tipo así. Los que da una autoridad local siempre llevan fecha.", "There is no such type. Those issued by a local authority always carry a date.") } as Bloque] : []),
+  /* ── Ninguna licencia queda sin fecha (1236) ── un tipo marcado «no vence» ya no se puede poner; si alguno lo estuviera, sale aquí para quitárselo. */
+  const nv = d.kinds.filter((k) => k.noVence);
+  const conFecha: Bloque[] = [
+    { type: "group", k: E2("LA FECHA DE LAS LICENCIAS", "LICENSE DATES") },
+    { type: "note", tone: "info", icon: "calendar", t: E2("Toda licencia se verifica con su fecha. Si el documento no trae vencimiento, se elige al verificarla: se vuelve a comprobar a los 12 meses como mucho y, si nadie la comprueba, deja de contar.", "Every license is verified with its date. If the document has no expiration date, you choose that when verifying it: it gets checked again within 12 months and, if nobody checks it, it stops counting.") },
+    ...(nv.length ? [{ type: "rows", cols: desk && nv.length > 1 ? "repeat(2,minmax(0,1fr))" : undefined, items: nv.map((k): Fila => ({ key: `nv:${k.key}`, icon: "law", t: bi(k.t), s: E2("No vence: se verifica sin fecha", "Doesn’t expire: verified without a date"), m: k.registro.toUpperCase(), chev: false, tgOn: true,
+      onTg: cond ?? (() => setConf({ titulo: E2(`¿Volver a pedir fecha a «${k.t.es}»?`, `Require a date for “${k.t.en || k.t.es}” again?`), sub: E2("Las verificadas sin fecha que nunca tuvieron plazo cuentan 30 días más y se abre su caso en Licencias. Las que ya lo gastaron dejan de contar.", "Verified ones without a date that never had a grace period count for 30 more days, and a case opens in Licenses. Those that already used it stop counting."), cta: E2("Pedir fecha", "Require a date"), peligro: true, nota: "interna", hacer: (m) => tipoNoVence(k.key, false, m) })) })) } as Bloque] : []),
   ];
   return (
     <>
       <PanelBloques bloques={[{ type: "note", tone: "ink", icon: "law", t: E2("Un servicio que pide permiso solo sale del negocio que lo tiene verificado y vigente en su estado. Sin regla para un estado, allí no se puede comprobar y queda apagado: no se adivina.", "A service that needs a permit only shows for a business that has it verified and current in its state. Without a rule for a state, it can’t be checked there and stays off: we don’t guess.") },
-        ...d.clases.flatMap(bloques), ...noVencen, { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
+        ...d.clases.flatMap(bloques), ...conFecha, { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
       {historial}
     </>);
 }

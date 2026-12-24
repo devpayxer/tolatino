@@ -4,6 +4,7 @@ import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
+import { candadoEncuesta, DE_SU_APARATO_SQL, YA_VOTO_APARATO } from "./voto-aparato";
 import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
@@ -33,7 +34,7 @@ export type Post = {
   /* 9n-21 · Cupón para seguidores: descuento, mínimo y cuántos quedan; el CÓDIGO solo llega a quien sigue al negocio (lo decide la consulta). */
   cupon: { off: number; min: number; quedan: number; code: string | null; usado: boolean } | null;
   was: number | null; now: number | null; aviso: { day: string; hrs: string; hrsT: string } | null;
-  poll: { opts: { l: string; n: number }[]; mine: number | null; total: number; closesH: number | null } | null;
+  poll: { opts: { l: string; n: number }[]; mine: number | null; aparato: boolean /* ya se votó desde este aparato con otra cuenta */; total: number; closesH: number | null } | null;
   score: number; myVote: number; saved: boolean; cm: Comentario[];
   /* 5e · horas que le quedan en Hoy en el barrio (null = no sale en Hoy). */
   hoy: number | null;
@@ -49,7 +50,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
   if (!b || !b.pro || !b.on) return null;
   const r = await db().query<{
     id: string; kind: Tipo; title: string; body: string; fotos: string[]; h: number; pinned: boolean; ends: string | null; link_kind: Enlace; url: string | null;
-    was: number | null; now: number | null; aviso: Post["aviso"]; poll: string[] | null; poll_n: number[]; poll_mine: number | null; closes_h: number | null;
+    was: number | null; now: number | null; aviso: Post["aviso"]; poll: string[] | null; poll_n: number[]; poll_mine: number | null; poll_ap: boolean; closes_h: number | null;
     score: number; my_vote: number; saved: boolean; item_id: string | null; item_name: Bi | null; item_ph: string | null; item_cents: number | null; item_peso: boolean; item_shop: boolean; ev: { href: string; t: Bi; dia: string } | null; vac: { href: string; t: Bi } | null; cup: Post["cupon"];
   }>(
     `select p.id::text, p.kind, p.title, p.body, p.pinned, p.link_kind, p.url, p.price_was_cents as was, p.price_now_cents as now, p.aviso, p.poll,
@@ -58,6 +59,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
             (select coalesce(array_agg(m.url order by m.sort, m.created_at), '{}') from media m where m.owner_kind = 'post' and m.owner_id = p.id::text and m.status = 'visible') as fotos,
             array(select (select count(*)::int from post_poll_votes v where v.post_id = p.id and v.opt = o) from generate_series(0, coalesce(cardinality(p.poll), 0) - 1) o) as poll_n,
             (select v.opt from post_poll_votes v where v.post_id = p.id and v.user_id = $2::uuid) as poll_mine,
+            exists (select 1 from post_poll_votes va where va.post_id = p.id and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "null::uuid")}) as poll_ap,
             coalesce((select sum(v.v)::int from post_votes v where v.post_id = p.id), 0) as score,
             coalesce((select v.v from post_votes v where v.post_id = p.id and v.user_id = $2::uuid), 0) as my_vote,
             coalesce($2::uuid is not null and exists (select 1 from post_saves s where s.post_id = p.id and s.user_id = $2::uuid), false) as saved,
@@ -84,7 +86,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
   const posts: Post[] = r.rows.map((x) => ({
     id: x.id, kind: x.kind, title: x.title, body: x.body, fotos: x.fotos, h: Math.max(0, x.h), pinned: x.pinned, ends: x.ends, link: x.link_kind, url: x.url, was: x.was, now: x.now, aviso: x.aviso,
     item: x.item_id && x.item_name ? { id: x.item_id, name: x.item_name, ph: x.item_ph, cents: x.item_cents ?? 0, peso: x.item_peso, k: x.item_shop ? (b.cat === "NEG-MERC" ? "merc" : "tienda") : "plato" } : null, evento: x.ev, vacante: x.vac, cupon: x.cup ?? null,
-    poll: x.poll ? { opts: x.poll.map((l, i) => ({ l, n: x.poll_n[i] ?? 0 })), mine: x.poll_mine, total: x.poll_n.reduce((a, n) => a + n, 0), closesH: x.closes_h } : null,
+    poll: x.poll ? { opts: x.poll.map((l, i) => ({ l, n: x.poll_n[i] ?? 0 })), mine: x.poll_mine, aparato: x.poll_mine == null && x.poll_ap, total: x.poll_n.reduce((a, n) => a + n, 0), closesH: x.closes_h } : null,
     score: x.score, myVote: x.my_vote, saved: x.saved, hoy: enHoy.get(x.id) ?? null,
     cm: cms.filter((c) => c.post === x.id).map((c) => { const name = nombreCorto(c.first_name, c.last_name); return { id: c.id, name, ini: name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), h: Math.max(0, c.h), body: c.body, lang: c.lang, up: c.up, mine: c.mine, reply: c.reply, propio: c.propio }; }),
   }));
@@ -119,11 +121,18 @@ export async function votarPost(userId: string, id: string, v: number): Promise<
     return { ok: true } as const;
   });
 }
-export async function votarEncuesta(userId: string, id: string, opt: number): Promise<Res> {
+/* Un voto por persona y por aparato (lib/voto-aparato.ts); no se cambia. */
+export async function votarEncuesta(userId: string, id: string, opt: number, device: string | null): Promise<Res> {
   return tx(async (c) => {
     const p = await visible(c, id, userId);
     if (!p || p.kind !== "encuesta" || !p.poll) return NO_ESTA();
     if (!Number.isInteger(opt) || opt < 0 || opt >= p.poll.length) return no("Esa opción no existe.", "That option does not exist.");
+    await candadoEncuesta(c, "novedad", id);
+    const v = (await c.query<{ mio: boolean; aparato: boolean }>(
+      `select exists (select 1 from post_poll_votes m where m.post_id = $1::bigint and m.user_id = $2::uuid) as mio,
+              exists (select 1 from post_poll_votes va where va.post_id = $1::bigint and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "$3::uuid")}) as aparato`, [id, userId, device])).rows[0]!;
+    if (v.mio) return no("Ya votaste en esta encuesta.", "You already voted in this poll.");
+    if (v.aparato) return no(YA_VOTO_APARATO.es, YA_VOTO_APARATO.en);
     const r = await c.query(`insert into post_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
     return r.rowCount ? ({ ok: true } as const) : no("Ya votaste en esta encuesta.", "You already voted in this poll.");
   });

@@ -9,7 +9,8 @@ import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reg
 import { subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaFecha, licenciaQuitar } from "./acciones";
-import { campoFecha, sinFechaTxt } from "./Licencias";
+import { campoFecha, sinFechaTxt, fechaLic, tagToca, tocaTxt } from "./Licencias";
+import { tocaComprobar } from "@/lib/licencias-comun";
 import { fechaDeIso } from "@/lib/admin-alcohol-comun";
 import type { Ctx, Editor, Sec } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -205,7 +206,8 @@ function licenciaPersona(c: Ctx, m: Persona): Bloque[] {
   const out: Bloque[] = [{ type: "group", k: E2("SU LICENCIA", "THEIR LICENSE") }];
   const ST = (st: string, x: (typeof mias)[number]) => st === "valid" && x.falta ? { s: sinFechaTxt(c, x.plazo, true), tag: E2("FALTA LA FECHA", "DATE MISSING"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
     : st === "sin_fecha" ? { s: sinFechaTxt(c, x.plazo, false), tag: E2("FALTA LA FECHA", "DATE MISSING"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" }
-    : st === "valid" ? { s: E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page"), tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
+    : tocaComprobar(x) ? { s: tocaTxt(c, x.vence), tag: tagToca(c), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" }
+    : st === "valid" ? { s: `${E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page")}${x.recomprobar && x.vence ? ` · ${fechaLic(c, x.vence, true)}` : ""}`, tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
     : st === "review" ? { s: E2("En revisión · To’Latino la verifica en 72 h", "In review · To’Latino verifies it within 72 h"), tag: E2("EN REVISIÓN", "IN REVIEW"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
       : { s: E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" };
   if (mias.length) out.push({ type: "rows", items: mias.map((x): Fila => { const st = ST(x.status, x); return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: c.es ? x.title.es : x.title.en || x.title.es, s: `${st.s} · ${x.label} ${x.number ?? "—"}`, tag: st.tag, tone: st.tone,

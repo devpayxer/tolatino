@@ -11,7 +11,7 @@ import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
-import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_PIDE_FECHA, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
+import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_PIDE_FECHA, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL, LIC_TOPE, RECOMPROBAR_TOPE_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import type { Reporto } from "@/lib/reporte-resultado";
@@ -476,7 +476,7 @@ export async function decidirRec(id: string, accion: "existe" | "descartar", mot
 
 /* Licencias: verificada (coincide con el registro), vencida o no aparece. La ficha Licencia muestra el estado real; la
    tarjeta, el chip y el filtro «Licencia verificada» solo cuentan las verificadas (licencias_refrescar). */
-export async function decidirLicencia(id: string, accion: "valid" | "expired" | "not_found", motivo: string, x: { vence?: string | null; razon?: string | null; visto?: string } = {}): Promise<ResAdm> {
+export async function decidirLicencia(id: string, accion: "valid" | "expired" | "not_found", motivo: string, x: { vence?: string | null; razon?: string | null; visto?: string; sinVence?: boolean } = {}): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -484,7 +484,8 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
   let m = accion === "valid" ? "Coincide con el registro oficial" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   // CA-7a (P5) · Verificada con la fecha del registro: MM/DD/AAAA, un día que exista y que no haya pasado (en la ciudad del negocio). Rechazada, con el motivo que ve el negocio (lista cerrada).
-  const vTxt = accion === "valid" && typeof x?.vence === "string" ? x.vence.trim() : "", vence = vTxt ? fechaIso(vTxt) : null;
+  const vTxt = accion === "valid" && typeof x?.vence === "string" ? x.vence.trim() : "", sinVence = accion === "valid" && x?.sinVence === true; // 1236 · sinVence: la fecha es la de volver a comprobarla
+  let vence = vTxt ? fechaIso(vTxt) : null;
   if (vTxt && !diaReal(vence)) return no(E2("Escribe la fecha como MM/DD/AAAA.", "Type the date as MM/DD/YYYY."));
   const razon = accion === "valid" ? null : accion === "expired" ? "vencida" : typeof x?.razon === "string" && Object.hasOwn(LIC_MOTIVO, x.razon) ? x.razon : "no_aparece";
   let avisa: { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null = null;
@@ -492,14 +493,16 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "lic") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-    const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; local: boolean; dio: string | null; visto: string; pasada: boolean; lejos: boolean; vencida: boolean; sin_fecha: boolean; no_vence: boolean; dicha: string | null }>(
-      `select l.status, l.kind, l.expires_on is null as sin_fecha, k.no_vence, l.fecha_dicha::text as dicha, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
+    const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; local: boolean; dio: string | null; visto: string; pasada: boolean; lejos: boolean; vencida: boolean; sin_fecha: boolean; no_vence: boolean; dicha: string | null; tope: string; pasa_tope: boolean }>(
+      `select l.status, l.kind, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope, coalesce($2::date > ${RECOMPROBAR_TOPE_SQL("l")}, false) as pasa_tope, l.expires_on is null as sin_fecha, k.no_vence, l.fecha_dicha::text as dicha, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
               coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.local_issuer as local, l.issued_by as dio, ${VISTO_LIC_SQL("l")} as visto, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
     if (!l || l.status === "withdrawn") return E2("El negocio retiró esa licencia.", "The business withdrew that license.");
     // 9al-7 · Una licencia de licor (pa_plcb*) NO se decide aquí: se verifica con dos personas contra el registro del PLCB (acciones-alcohol.ts).
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en dos pasos, con otra persona del equipo, desde su detalle.", "It’s a liquor license: it’s verified in two steps, with another team member, from its detail.");
     if (x?.visto !== l.visto) return E2(LIC_CAMBIO.es, LIC_CAMBIO.en); // se decide sobre lo que se miró, no sobre lo que el negocio puso después
     if (l.local && accion === "valid") m = "Comprobada con quien la dio"; // 0690 · no hay un registro único
+    if (sinVence && l.pasa_tope) return E2(LIC_TOPE.es, LIC_TOPE.en);
+    if (sinVence && !vence) vence = l.tope; // el documento no trae vencimiento: 12 meses en su ciudad
     // Sin fecha nueva se queda la que tenía; si ya pasó, hay que poner la del registro (si no, seguiría vencida).
     if (accion === "valid" && !vence && l.vencida) return E2("Su fecha ya pasó: usa «Verificada con vencimiento» y pon la nueva.", "Its date has passed: use “Verified with expiration” and enter the new one.");
     if (accion === "valid" && l.local && !vence && l.sin_fecha) return E2(LIC_SIN_FECHA.es, LIC_SIN_FECHA.en);
@@ -509,14 +512,15 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
     await c.query(
       `update licenses set status = $2, status_reason = $3, biz_reason = $5, expires_on = case when $2 = 'valid' then coalesce($6::date, expires_on) else expires_on end, fecha_dicha = case when $2 = 'valid' then null else fecha_dicha end, checked_at = now(), checked_by = $4, updated_at = now(),
               verified_at = case when $2 = 'valid' then now() else verified_at end, verified_by = case when $2 = 'valid' then $4 else verified_by end,
+              recomprobar = case when $2 = 'valid' and $6::date is not null then $7::boolean else recomprobar end,
               next_review = case when $2 = 'valid' then least((now() + interval '3 months')::date, coalesce($6::date, expires_on)) else next_review end
-        where id = $1::bigint`, [q.subject_id, accion, m, s.id, razon, vence]);
+        where id = $1::bigint`, [q.subject_id, accion, m, s.id, razon, vence, sinVence]);
     if (q.business_id && (l.status !== accion || (accion === "valid" && l.sin_fecha && vence))) avisa = { negocio: q.business_id, nombre: l.nombre, titulo: l.ti, licencia: q.subject_id, local: l.local };
     await c.query(`select licencias_refrescar($1)`, [q.business_id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, q.business_id ?? ""); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     if (q.business_id) await recalcularFiltrosSP(c, q.business_id); // «El médico habla español» sale de las licencias verificadas del equipo
     await cerrar(c, q, s, accion, m);
     const L: Record<string, string> = { valid: "verificada", expired: "vencida", not_found: "no se pudo verificar" };
-    await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencida" : "licencia.no_aparece", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { licencia: l.titulo, estado: l.status === "valid" ? "verificada, revisión por vencer" : L[l.status] ?? "por verificar" }, after: { licencia: l.titulo, estado: L[accion], ...(vence ? { vence } : {}), ...(l.dicha ? { fecha_que_dijo_el_negocio: l.dicha } : {}), ...(l.dio ? { quien_la_dio: l.dio } : {}), ...(razon ? { motivo_para_el_negocio: motivoLic(razon, l.local)!.es } : {}) }, reason: m });
+    await auditar(c, { actor: s.id, action: accion === "valid" ? "licencia.verificar" : accion === "expired" ? "licencia.vencida" : "licencia.no_aparece", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { licencia: l.titulo, estado: l.status === "valid" ? "verificada, revisión por vencer" : L[l.status] ?? "por verificar" }, after: { licencia: l.titulo, estado: L[accion], ...(vence ? (sinVence ? { se_vuelve_a_comprobar: vence } : { vence }) : {}), ...(l.dicha ? { fecha_que_dijo_el_negocio: l.dicha } : {}), ...(l.dio ? { quien_la_dio: l.dio } : {}), ...(razon ? { motivo_para_el_negocio: motivoLic(razon, l.local)!.es } : {}) }, reason: m });
     return "ok";
   });
   if (r !== "ok") return no(r);

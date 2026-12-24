@@ -85,7 +85,7 @@ export async function comEditarCm(id: string, body: string) {
 }
 export async function comBorrarCm(id: string) { const q = await quien(); return q.e ?? borrarComentario(q.u.id, texto(id, 20)); }
 export async function comMeSirvio(post: string, cm: string) { const q = await quien(); return q.e ?? meSirvio(q.u.id, texto(post, 20), texto(cm, 20)); }
-export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dondeEsta(q.u)); }
+export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dispositivo(true), await dondeEsta(q.u)); }
 export async function comGuardar(id: string) { const q = await quien(); return q.e ?? guardar(q.u.id, texto(id, 20)); }
 
 // solo lectura (con sesión): «Ver ediciones» de un comentario, con las mismas reglas que el hilo (lib/comunidad-hilo.ts › ediciones).

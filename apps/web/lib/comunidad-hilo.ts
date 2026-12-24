@@ -9,6 +9,7 @@ import { nombreConMarca, porcentajes, type Anf, type Pub } from "./comunidad-com
 import { ID, ISO, autores, corto, encuesta, esSuNegocio, no, quien, sinBloqueos, type Res } from "./comunidad";
 import { efectoSancion, limiteDia, noPuede, revisarAlEscribir } from "./moderacion";
 import { detectarIdioma, idiomaTexto } from "./traductor";
+import { candadoEncuesta, DE_SU_APARATO_SQL, YA_VOTO_APARATO } from "./voto-aparato";
 import { puntosDelVoto, puntosMejorRespuesta, recalcularRango } from "./puntos";
 
 /* Comunidad · el hilo (APP-COM-POST; fase5-comunidad.md §4 5b): comentar, responder, recomendar un negocio en el comentario,
@@ -427,8 +428,10 @@ export async function meSirvio(userId: string, postId: string, commentId: string
   return { ok: true, mejor: r.mejor };
 }
 
-/* Encuesta: un voto por persona, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor. */
-export async function votarEncuesta(userId: string, id: string, opt: number, donde: string | null): Promise<Res<{ encuesta: NonNullable<Pub["encuesta"]> }>> {
+/* Encuesta: un voto por persona y por aparato, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor; a quien ya no puede votar porque se votó desde su
+   aparato (lib/voto-aparato.ts), también: los ve como quien ya votó. */
+type VotoEnc = { ok: true; encuesta: NonNullable<Pub["encuesta"]> } | (Extract<Res, { ok: false }> & { encuesta?: NonNullable<Pub["encuesta"]> });
+export async function votarEncuesta(userId: string, id: string, opt: number, device: string | null, donde: string | null): Promise<VotoEnc> {
   if (!ID.test(id) || !Number.isInteger(opt) || opt < 0 || opt > 3) return no("Esa encuesta ya no está.", "That poll is gone.");
   return tx(async (c) => {
     const p = await tocable(c, userId, id);
@@ -436,10 +439,18 @@ export async function votarEncuesta(userId: string, id: string, opt: number, don
     const fuera = await fueraDeSuCiudad(c, userId, p.city_id, donde);
     if (fuera) return fuera;
     if (!p.abierta) return no("Esta encuesta ya cerró.", "This poll is closed.");
-    const r = await c.query(`insert into com_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
-    if (!r.rowCount) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");
+    await candadoEncuesta(c, "comunidad", id);
+    const v = (await c.query<{ mio: boolean; aparato: boolean }>(
+      `select exists (select 1 from com_poll_votes m where m.post_id = $1::bigint and m.user_id = $2::uuid) as mio,
+              exists (select 1 from com_poll_votes va where va.post_id = $1::bigint and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "$3::uuid")}) as aparato`, [id, userId, device])).rows[0]!;
+    if (v.mio) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");
+    if (!v.aparato) {
+      const r = await c.query(`insert into com_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
+      if (!r.rowCount) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");
+    }
     const x = (await c.query<{ opts: string[]; conteo: number[]; cierra: string; cerrada: boolean }>(
       `select poll_options as opts, poll_counts as conteo, ${ISO("poll_ends_at")} as cierra, poll_ends_at <= now() as cerrada from com_posts where id = $1::bigint`, [id])).rows[0]!;
+    if (v.aparato) return { ...no(YA_VOTO_APARATO.es, YA_VOTO_APARATO.en), encuesta: encuesta(x.opts, x.conteo, null, x.cierra, x.cerrada, true) };
     return { ok: true as const, encuesta: encuesta(x.opts, x.conteo, opt, x.cierra, x.cerrada) };
   }).catch((e) => {
     if (/ya cerró/.test(String(e?.message))) return no("Esta encuesta ya cerró.", "This poll is closed.");
