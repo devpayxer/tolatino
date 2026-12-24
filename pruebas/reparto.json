@@ -1281,7 +1281,6 @@
   "devolucion-sola": 60,
   "devolver-lo-justo": 60,
   "dir-en-el-cuerpo": 60,
-  "devolucion-sola": 60,
   "direccion-cliente": 60,
   "direccion-pedido": 60,
   "dlvsrv": 4,
@@ -1316,7 +1315,6 @@
   "guardar-al-volver": 60,
   "hogar-avisos": 60,
   "hogar-buscar-problema": 60,
-  "guardar-al-volver": 60,
   "hogar-catalogo": 60,
   "hogar-confianza-enganches": 60,
   "hogar-confianza-ui": 60,
@@ -1515,7 +1513,5 @@
   "ya-es-hora": 60,
   "zona-al-elegir": 60,
   "zona-una-regla": 60
-  "ya-es-hora": 60,
-  "zona-al-elegir": 60
  }
 }
