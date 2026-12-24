@@ -30,7 +30,7 @@ const limpiar = (fin = false) => sql(`set session_replication_role = replica;
   delete from notifications where ref_kind = 'appointment' and ref_id in (select number from operations where ${MIAS});
   delete from change_proposals where operation_id in (select id from operations where ${MIAS}); delete from op_private where operation_id in (select id from operations where ${MIAS});
   delete from operation_events where operation_id in (select id from operations where ${MIAS}); delete from operations where ${MIAS}; set session_replication_role = origin;
-  ${POL ? `update booking_policies set auto_approve = ${POL === 't'} where business_id = '${S}'` : `delete from booking_policies where business_id = '${S}'`}; update licenses set status = 'valid' where id = '${LIC}'; delete from licenses where status_reason = 'prueba-doc-cambiar'${fin ? " or status_reason = 'prueba-doc-cambiar-base'" : ''};`);
+  ${POL ? `update booking_policies set auto_approve = ${POL === 't'} where business_id = '${S}'` : `delete from booking_policies where business_id = '${S}'`}; update licenses set status = 'valid', expires_on = null where id = '${LIC}'; delete from licenses where status_reason = 'prueba-doc-cambiar'${fin ? " or status_reason = 'prueba-doc-cambiar-base'" : ''};`);
 const cita = ({ uid = PAC, st = 'confirmed', detail = null, dia = D1, hm = '10:00' } = {}) => {
   const num = `C-${sql(`select nextval('operations_appt_seq')`)}`;
   const D = { vc: 'doc', rubro: 'salud', svc: { es: SVC[1], en: 'General medicine visit' }, svcId: SVC[0], k: 'cons', sel: {}, opts: [], adds: [], sms: true, rec24: 'x', rec2: 'x', para: 'yo',
@@ -119,9 +119,19 @@ const rot = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12
   // Con otra persona con licencia vigente: la regla de «solo quien la tiene» sigue activa.
   sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', id, 'prueba-doc-cambiar' from business_members where business_id = '${S}' and kind = 'staff' and status = 'active' and id <> '${MED}' and not exists (select 1 from licenses l where l.member_id = business_members.id and l.status = 'valid') order by id limit 1`);
   ok(Number(sql(`select count(distinct member_id) from licenses where business_id = '${S}' and member_id <> '${MED}' and status = 'valid'`)) > 0, 'hay otra persona con licencia en el consultorio');
-  await panel(F); sql(`update licenses set status = 'expired' where id = '${LIC}'`); await clic(det.getByRole('button', { name: 'Aceptar el cambio' })); await visE(con.getByText(/ya no puede recibirla/)); ok(cuando(F) === `${D1.ymd} 15:00` && abiertas(F) === 1, 'quien la tenía ya no puede tomarla: el consultorio no la mueve');
+  await panel(F); sql(`update licenses set status = 'expired' where id = '${LIC}'`); await clic(det.getByRole('button', { name: 'Aceptar el cambio' })); await visE(con.getByText(/no tiene su licencia al día para esa fecha/)); ok(cuando(F) === `${D1.ymd} 15:00` && abiertas(F) === 1, 'quien la tenía ya no puede tomarla: el consultorio no la mueve');
   const H = cita({ dia: D2, hm: '16:00' }); await m.goto(B + `/n/${S}/consulta?cambiar=${H}`); await visE(caja(m).getByText(/ya no recibe citas en línea/)); await foto(m, 'sin-persona-m'); ok(/ya no recibe citas/.test(await manda(m, H, D4.i, 840)), 'y el paciente ve que tiene que llamar o escribir');
   sql(`update licenses set status = 'valid' where id = '${LIC}'`);
+  // S-58 · Su licencia vale hoy y vence antes del día al que se quiere mover: hasta ese día sí, después no. Ni en la pantalla, ni en el servidor, ni al aceptar.
+  const V1 = cita({ dia: D1, hm: '11:00' }), V2 = cita({ dia: D1, hm: '11:30' }); ok((await manda(m, V2, D4.i, 690)) === 'ok', 'con la licencia sin fecha, cualquier día');
+  sql(`update licenses set expires_on = '${D2.ymd}' where id = '${LIC}'`);
+  await m.goto(B + `/n/${S}/consulta?cambiar=${V1}`); await visE(caja(m).getByRole('radio', { name: new RegExp(` ${Number(D2.ymd.slice(8))}$`) }));
+  const apagado = async (d) => (await (await visE(caja(m).getByRole('radio', { name: new RegExp(`(LUN|MAR|MIÉ|JUE|VIE) ${Number(d.ymd.slice(8))}`) }))).getAttribute('aria-disabled')) === 'true';
+  ok(!(await apagado(D2)) && await apagado(D4), 'la licencia vence: ese día todavía se ofrece, los de después no'); await foto(m, 'licencia-vence-m');
+  const rV = await manda(m, V1, D4.i, 660); ok(rV !== 'ok' && abiertas(V1) === 0, 'y el servidor tampoco lo toma: ' + rV);
+  await panel(V2); await clic(det.getByRole('button', { name: 'Aceptar el cambio' })); await visE(con.getByText(/no tiene su licencia al día para esa fecha/)); ok(cuando(V2) === `${D1.ymd} 11:30`, 'un cambio pedido antes a un día sin licencia no se acepta');
+  ok((await manda(m, V1, D2.i, 660)) === 'ok', 'a un día en que vale, sí');
+  sql(`update licenses set expires_on = null where id = '${LIC}'`);
 
   await m.goto(B + `/n/${S}/cita?cambiar=${H}`); await visE(caja(m).getByText(/Cambiando tu cita/)); ok(/\/consulta\?cambiar=/.test(m.url()), 'el enlace de la reserva de Belleza lleva a la de Doctores');
   ok((await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, 'teléfono sin scroll de lado');

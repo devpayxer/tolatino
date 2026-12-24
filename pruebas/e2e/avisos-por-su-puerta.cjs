@@ -35,6 +35,15 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));
     const v = await Promise.all(L.map((x) => x.query(`select tope_sumar('codigo_baja', $1, 86400) as n`, [clave]).then((r) => r.rows[0].n))); await Promise.all(L.map((x) => x.end()));
     await cli.query(`delete from rate_counters where key_hash = $1`, [clave]); ok(v.sort((a, b) => a - b).join() === '1,2,3,4,5,6,7,8', 'el tope al día: ocho a la vez, ninguno toma el lugar de otro'); }
+  // El barrido guarda cada contador lo que dura su ventana: los de un día siguen a las 20 horas y los de una hora a los 40 minutos; uno corto se va.
+  { const k = `topes-${process.pid}-${Date.now()}`, D = ['baja_tel', 'baja_mandao', 'codigo_baja', 'codigo_baja_total', 'dmca_ip_dia', 'dmca_dia'], H = ['ramp_subir', 'com_editar', 'dmca_ip_hora', 'dmca_intentos'];
+    await cli.query('begin');
+    try {
+      await cli.query(`insert into rate_counters (scope, key_hash, window_start, n) select s, $1, now() - interval '20 hours', 1 from unnest($2::text[]) s union all select s, $1, now() - interval '40 minutes', 1 from unnest($3::text[]) s union all select 'lista', $1, now() - interval '40 minutes', 1`, [k, D, H]);
+      await cli.query('select topes_purgar()');
+      const q = (await cli.query(`select scope from rate_counters where key_hash = $1 order by 1`, [k])).rows.map((x) => x.scope).join();
+      ok(q === [...D, ...H].sort().join(), 'el barrido no borra un tope antes de que acabe su ventana: ' + q);
+    } finally { await cli.query('rollback'); } }
   await cli.query('begin');
   try {
     const A = app('apps/web/lib/avisos.ts'), C = app(`${P}cola.ts`), S = app('apps/web/lib/sms/index.ts'), F = app('apps/web/lib/cifrado.ts');
