@@ -15,6 +15,7 @@ const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), m
 const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); },
   // 0432 · cobros llama a estas dos al devolver tras un reverso de Drive: sin reverso no hay parte que anotar ni que mandar.
   anotarParteDevolucion: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para devolver tras un recobro de DoorDash'); }, mandarPartesDevolucion: async () => undefined };
+const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
@@ -71,6 +72,9 @@ function cargar(rel, stubs = {}) {
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
+    // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
+    if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 22 dic · El filtro de las notas (lib/nota-linea.ts), con sus dos piezas sin importaciones: las reales, sin stub (un doble dejaría pasar un teléfono).
@@ -91,6 +95,17 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
+    // almacén real). Un doble diría que nada está retenido.
+    if (/(^|\/)cifrado$/.test(m) && rel === 'apps/web/lib/retencion-legal.ts') return cargar('apps/web/lib/cifrado.ts');
+    if (/(^|\/)retencion-legal$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      return cargar('apps/web/lib/retencion-legal.ts', { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'), ...(de('fotos-privadas') ? { './fotos-privadas': de('fotos-privadas') } : {}), ...(de('acceso-db') ? { './acceso-db': de('acceso-db') } : {}) }); }
+    // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
+    // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
+    if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      const falta = (f) => async () => { throw new Error(`retencion-subida usó fotos-revision › ${f}: pásalo en stubs`); };
+      return cargar('apps/web/lib/retencion-subida.ts', { ...stubs, './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'),
+        './fotos-revision': de('fotos-revision') ?? { anotarVeredicto: falta('anotarVeredicto'), guardarNoPublicada: falta('guardarNoPublicada') }, './fotos-decision': de('fotos-decision') ?? cargar('apps/web/lib/fotos-decision.ts', stubs) }); }
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };

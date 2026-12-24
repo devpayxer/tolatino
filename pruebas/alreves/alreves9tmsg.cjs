@@ -33,7 +33,7 @@ const casos = [
   ['fotoMensajePrivada', MIG, "alter table media add constraint media_chat_privada check (owner_kind <> 'chat' or (private and (url like 'privado/m/%' or url = 'privado/borrada')));", ''],
   ['fotoMensajePrivada', MIG, 'create unique index if not exists chat_messages_media_uidx on chat_messages (media_id) where media_id is not null;', 'create index if not exists chat_messages_media_idx on chat_messages (media_id);'],
   // · «Ver traducción»: cualquiera traduce un mensaje; una pantalla de Mensajes sin «Ver traducción»
-  ['fotoMensajePrivada', TR, "and (t.user_id = $1::uuid or exists (select 1 from business_members bm", "and (true or exists (select 1 from business_members bm"],
+  ['fotoMensajePrivada', TR, "and (t.user_id = $1::uuid or equipo_hoy_puede(", "and (true or equipo_hoy_puede("],
   ['fotoMensajePrivada', CH, 'tr("chat_message", m.id, m.lang, m.t, false)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],
   ['fotoMensajePrivada', PM, 'tr("chat_message", m.id, m.lang, m.t, false)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],
   // traductorFueraDeTx: enviar un mensaje sin detectar su idioma, o detectándolo dentro de la transacción

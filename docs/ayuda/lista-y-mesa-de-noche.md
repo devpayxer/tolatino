@@ -24,7 +24,7 @@ es consumo, no un cargo aparte. To'Latino **nunca cobra el cover, los tragos ni 
   - Te proponen **otra hora**: la aceptas (se cobra) o eliges «No me sirve» (pedimos que se suelte la retención). Tienes 30 minutos: si no contestas, la reserva se cancela sola, no se cobra nada y te avisamos («Venció la otra hora»), igual que al local.
   - **Cancelas antes de las 6 PM** de esa noche (o 2 horas antes si llegas antes de las 8 PM): es gratis; pedimos que se suelte la retención o, si ya se cobró, la devolución de lo que queda. Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos. Después, el
     depósito se queda con el local.
-  - **No llegas** (la mesa se guarda 30 min) o **no entras por no tener identificación**: el depósito se queda con el local.
+  - **No llegas** (la mesa se guarda 30 min) o **no entras por no tener identificación**: el depósito se queda con el local. El local solo puede marcarlo la noche de tu reserva y desde tu hora, y te llega un aviso al momento. Si no fue así, abre tu reserva y toca **Ayuda con la noche**.
   - **El local cancela:** pedimos la devolución de todo lo cobrado (o que se suelte la retención, si no se había cobrado), siempre. Lo que pasó lo ves en la pantalla y en Avisos.
 - **Si sube el cover** de esa noche, te avisamos; lo que ya mandaste no cambia.
 - A las **6 AM** se cierra la noche sola.
@@ -64,7 +64,7 @@ charge. To'Latino **never charges the cover, drinks or the minimum**: those are 
   - They propose **another time**: accept it (charged) or choose «Doesn't work» (we ask for the hold to come off your card). You have 30 minutes: if you do not answer, the booking is cancelled on its own, nothing is charged and we tell you («The new time expired»), and we tell the venue too.
   - **You cancel before 6 PM** that night (or 2 hours before if you arrive before 8 PM): it is free; we ask for the hold to come off or, if it was already charged, a refund of what is left. Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications. After that the deposit stays with
     the venue.
-  - **You don't show up** (the table is held 30 min) or **can't get in without ID**: the deposit stays with the venue.
+  - **You don't show up** (the table is held 30 min) or **can't get in without ID**: the deposit stays with the venue. The venue can only mark it on the night of your booking, from your arrival time on, and you get a notice right away. If that is not what happened, open your booking and tap **Night help**.
   - **The venue cancels:** we request a refund of everything charged (or that the hold comes off, if it was not charged), always. What happened shows on the screen and in Notifications.
 - **If tonight's cover goes up**, we let you know; what you already sent does not change. At **6 AM** the night closes on its own.
 - **If it is cancelled and the refund does not go out right away:** the notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released.

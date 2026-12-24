@@ -200,8 +200,7 @@ export async function volvioALaTienda(negocio: string, numero: string, actorId: 
   const o = (await db().query<{ id: string; mode: string | null; drv: boolean; cli: string; puede: boolean; vuelta: boolean; k: string | null; vieja: boolean }>(
     `select o.id::text, o.mode, o.user_id::text as cli,
             exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id and d.status = 'active' and d.kind = 'fixed') as drv,
-            exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
-                     and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede,
+            equipo_hoy_puede(o.business_id, $3::uuid, array['ord']) as puede,
             exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as vuelta,
             (select v.id::text from alcohol_vuelta_de(o.id, null) v) as k,
             coalesce((select v.checked_at < now() - make_interval(mins => cfg_int('alcohol_vuelta_espera_min')) from alcohol_vuelta_de(o.id, null) v), false) as vieja
@@ -223,8 +222,7 @@ export async function estadoVuelta(negocio: string, numero: string, actorId: str
   if (typeof negocio !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocio) || !NUM_REPARTO.test(numero) || !UUID.test(actorId)) return null;
   // 9al-13 (revisión B4) · Solo para quien confirma la vuelta (el equipo del negocio con «Hoy y pedidos»): a nadie más le dice nada, quien sea que la llame.
   const x = (await db().query<{ modo: string | null; avisada: boolean; espera: number; desde: string | null; puede: boolean }>(
-    `select o.mode as modo, o.user_id <> $3::uuid and exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $3::uuid and m.status = 'active' and m.panel_off_at is null
-                     and (m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
+    `select o.mode as modo, o.user_id <> $3::uuid and equipo_hoy_puede(o.business_id, $3::uuid, array['ord']) as puede, exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'alc_vuelta') as avisada,
             cfg_int('alcohol_vuelta_espera_min') as espera, to_char(v.checked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde
        from operations o join lateral alcohol_vuelta_de(o.id, null) v on true
       where o.business_id = $1 and o.number = $2 and o.alcohol and o.status = 'confirmed' and o.kind in ('order', 'market_order')`, [negocio, numero, actorId])).rows[0];

@@ -9,6 +9,7 @@
    - Declaraciones (?v=declaraciones&app=): cada pregunta como la escribe Apple o Google, la respuesta y de dónde sale (inventario de datos,
      declaraciones.json); el CSV de Data safety para importar en Play Console.
    Cambiar: apps:editar y rol Admin (lo revisa cada acción en el servidor). */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -40,7 +41,7 @@ const nombreGoogle = (t: string) => ({ PSL_PHONE: "Phone number", PSL_NAME: "Nam
   PSL_OTHER_MESSAGES: "Other in-app messages", PSL_USER_GENERATED_CONTENT: "Other user-generated content", PSL_PURCHASE_HISTORY: "Purchase history", PSL_CREDIT_DEBIT_BANK_ACCOUNT_NUMBER: "Credit card, debit card, or bank account number",
   PSL_USER_ACCOUNT: "User IDs", PSL_DEVICE_ID: "Device or other IDs", PSL_APP_INTERACTIONS: "App interactions", PSL_IN_APP_SEARCH_HISTORY: "In-app search history", PSL_CRASH_LOGS: "Crash logs", PSL_PERFORMANCE_DIAGNOSTICS: "Diagnostics" } as Record<string, string>)[t] ?? t;
 type EF = (es: string, en: string) => string;
-const cuandoE = (E2: EF) => (iso: string | null) => (iso ? new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const cuandoE = (E2: EF) => (iso: string | null) => (iso ? fechaCasa(iso, E2("", "x") !== "x", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "") : "—");
 const KINDE = (E2: EF): Record<string, string> => ({ codigo: E2("pidió su código", "requested its code"), entro: E2("entró", "signed in"), rechazado: E2("rechazada", "rejected"), pago_bloqueado: E2("intentó pagar (bloqueado)", "tried to pay (blocked)"), activada: E2("activada", "activated"), desactivada: E2("desactivada", "deactivated") });
 
 export function SistemaAppsTiendas({ d, editar }: { d: DatosTiendas; editar: boolean }) {

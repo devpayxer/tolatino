@@ -16,8 +16,8 @@ const casos = [
   ['guiaDelPanelCompleta', PN, '  { k: "ver", icon: "shield",', '  { k: "ins", icon: "bolt", l: ["Insights", "Insights"], s: ["x", "x"] },\n  { k: "ver", icon: "shield",'],
   ['guiaDelPanelCompleta', A, '      const acc = await accesoPanel(a.target.negocio ?? "", s.parte ?? undefined);', '      const acc = await accesoPanel(a.target.negocio ?? "");'],
   // compaSoloSusDatos (panel)
-  ['compaSoloSusDatos', P, "      where m.business_id = $2 and m.user_id = $1 and m.status = 'active' and b.status <> 'merged'", "      where m.business_id = $2 and m.status = 'active' and b.status <> 'merged'"],
-  ['compaSoloSusDatos', P, '  const partes = m.kind === "owner" ? ["all"] : m.access ?? [];', '  const partes = ["all"];'],
+  ['compaSoloSusDatos', P, "      where m.business_id = $2 and m.user_id = $1\n", "      where m.business_id = $2\n"],
+  ['compaSoloSusDatos', P, '  const partes = m.access;', '  const partes = ["all"];'],
   ['compaSoloSusDatos', P, '  for (const s of guia) (puedeAbrir(partes, s.parte) ? secciones : prohibidas).set(s.code, s);', '  for (const s of guia) secciones.set(s.code, s);'],
   ['compaSoloSusDatos', P, '    puedes_abrir: [...secciones.values()].map(', '    puedes_abrir: [...secciones.values(), ...prohibidas.values()].map('],
   ['compaSoloSusDatos', P, '    ve("ord") ? db()', '    true ? db()'],

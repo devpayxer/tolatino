@@ -24,6 +24,10 @@ import { impuestoDeGrupo, sinTasa, usd as money } from "@/lib/dinero-comun";
 import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
 import type { MenuFicha } from "@/lib/unidades-menu";
 import { Lleva } from "./Lleva";
+import { BuscaMenu, type BuscaMn } from "./BuscaMenu";
+import { FotosPlato } from "./FotosPlato";
+import { buscaMenu } from "@/lib/busca-menu";
+import { FILTROS_DIETA, cumple } from "@/lib/dieta";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const foto = (u: string | null, w: number): CSSProperties => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: { stopPropagation?: () => void }) => e?.stopPropagation?.();
@@ -144,7 +148,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const gd = useGuardados(m?.guardados, opts.sesion, (id) => `/n/${biz}?${m?.negocio.pro ? "tab=menu&" : ""}plato=${id}`, es);
   const tt = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), to = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => { if (m) { setCartS(limpiar(m, carritoGuardado(biz))); setModoG(modoGuardado(biz)); setListo(true); } }, [m, biz]);
+  // C-6, pieza 3 · Buscar dentro del menú, y lo que se cayó del pedido guardado porque el menú cambió (antes se iba sin decirlo).
+  const [busQ, setBusQ] = useState(""), [busF, setBusF] = useState<string[]>([]), [caidos, setCaidos] = useState<{ n: number; nombres: string[] } | null>(null);
+  useEffect(() => { if (m) { const g0 = carritoGuardado(biz), q0 = limpiar(m, g0), C0 = g0.filter((l) => !q0.includes(l)); setCaidos(C0.length ? { n: C0.length, nombres: [...new Set(C0.map((l) => m.items[l.id]?.name).filter((x): x is string => !!x))] } : null); setCartS(q0); setModoG(modoGuardado(biz)); setListo(true); } }, [m, biz]);
   const setCart = useCallback((c: Linea[]) => { setCartS(c); guardarCarrito(biz, c); }, [biz]);
   const flash = useCallback((msg: string, undo: Linea[] | null = null) => {
     setToast({ msg, undo }); clearTimeout(tt.current); tt.current = setTimeout(() => setToast(null), undo ? 4000 : 1800);
@@ -275,7 +281,11 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     };
   };
   const pop = m.pop.map((id) => card(m.items[id]!));
-  const cats = m.secs.map((s) => ({ k: s.id, title: s.name, note: s.note, items: s.items.map((id) => card(m.items[id]!)) }));
+  const dichoDe = (id: string) => m.mas?.[id]?.d ?? {};
+  const halla = buscaMenu({ secs: m.secs, platos: m.items, dicho: dichoDe, q: busQ, filtros: busF });
+  const cats = m.secs.map((s) => ({ k: s.id, title: s.name, note: s.note, items: s.items.filter((id) => !halla || halla.has(id)).map((id) => card(m.items[id]!)) })).filter((c) => !halla || c.items.length);
+  const busca: BuscaMn | null = Object.keys(m.items).length < 6 ? null : { q: busQ, onQ: setBusQ, filtros: busF, ofrece: FILTROS_DIETA.filter((f) => Object.keys(m.items).some((id) => cumple(dichoDe(id), f.id))).map((f) => f.id),
+    onFiltro: (id) => setBusF((F) => (F.includes(id) ? F.filter((x) => x !== id) : [...F, id])), n: halla ? halla.size : null, onLimpiar: () => { setBusQ(""); setBusF([]); } };
   const catSel = cat ?? (pop.length ? "pop" : cats[0]?.k ?? "");
   const jump = (k: string, desk: boolean) => {
     setCat(k); saltando.current = Date.now() + 900;
@@ -287,7 +297,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - hueco, behavior: "smooth" });
     }, 0);
   };
-  const chips = (pop.length ? [{ k: "pop", l: E2("Populares", "Popular") }] : []).concat(m.secs.map((s) => ({ k: s.id, l: s.name })))
+  const chips = (pop.length && !halla ? [{ k: "pop", l: E2("Populares", "Popular") }] : []).concat(m.secs.filter((s) => !halla || cats.some((c) => c.k === s.id)).map((s) => ({ k: s.id, l: s.name })))
     .map((c) => ({ ...c, on: catSel === c.k, onClick: () => jump(c.k, false), onDesk: () => jump(c.k, true) }));
 
   /* La hoja del plato */
@@ -322,9 +332,10 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       onValor: (k: string, v: string) => { setCampos((s) => ({ ...s, [k]: v })); setCampoErr((x) => (x?.campo === k ? null : x)); },
       nota: [est.encargos.entrega && it.dlv ? E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Al pagar eliges el día y cómo te llega.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. At checkout you pick the day and how you get it.`) : E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Eliges el día al pagar y lo recoges en el negocio.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. You pick the day at checkout and pick it up at the business.`),
         it.encargo.pack > 1 ? E2(`Se vende por ${unidad(E2, it.encargo.pack)}.`, `Sold by the ${unidad(E2, it.encargo.pack)}.`) : "", it.encargo.min > 1 ? `${minimoTexto(E2, it.encargo).replace(/^./, (x) => x.toUpperCase())}.` : ""].filter(Boolean).join(" "),
-    } : null, tags: tagsOf(it), img: it.img, isCustom: custom, qty, note,
+    } : null, tags: tagsOf(it), img: it.img, fotos: m.mas?.[it.id]?.f ?? [], isCustom: custom, qty, note,
     // 9m · «Lleva o es» (L246): lo que el negocio marcó en su panel (Menú › Para el cliente), como etiquetas; ayuda con las alergias.
-    lleva: it.tags, contiene: m.mas?.[it.id]?.sug === true,
+    lleva: it.tags, dieta: m.mas?.[it.id]?.d ?? {}, contiene: m.mas?.[it.id]?.sug === true,
+    elegidas: it.grp.flatMap((gk) => (ch[gk] || []).map((i) => m.dOp?.[gk]?.[i] ?? {})), // C-6 · lo que dicen las opciones elegidas; {} = no lo ha dicho
     customNote: E2("Empezamos con lo de la anterior. Cambia lo que quieras; se agrega aparte.", "We started from your last one. Change anything; it is added separately."),
     tNote: it.extra && !it.encargo ? E2(`Se hace al momento: tarda unos ${it.extra} minutos.`, `Made to order: takes about ${it.extra} minutes.`) : "",
     groups: it.grp.map((gk) => {
@@ -421,7 +432,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   return {
     // Abrir un plato desde fuera del menú (Novedades · «Pedir · $X»).
     abrir: open,
-    m, es, E2, est, canOrd, listo, sesion: opts.sesion, onSubiendo: setSubiendo, cart, pop, cats, chips, sh, lines, has: lines.length > 0, empty: !lines.length, count: C.count,
+    m, es, E2, est, canOrd, listo, sesion: opts.sesion, onSubiendo: setSubiendo, cart, busca, pop: halla ? [] : pop, cats,
+    caidos: caidos ? { t: caidos.nombres.length === caidos.n ? E2(`Quitamos ${caidos.nombres.join(", ")} de tu pedido: el menú cambió. Si lo quieres, agrégalo otra vez.`, `We removed ${caidos.nombres.join(", ")} from your order: the menu changed. Add it again if you still want it.`)
+      : E2(`Quitamos ${caidos.n} ${caidos.n === 1 ? "plato" : "platos"} de tu pedido: ya no ${caidos.n === 1 ? "está" : "están"} en el menú como lo pediste.`, `We removed ${caidos.n} ${caidos.n === 1 ? "dish" : "dishes"} from your order: no longer on the menu the way you ordered.`), onCerrar: () => { setCaidos(null); guardarCarrito(biz, cart); } } : null, chips, sh, lines, has: lines.length > 0, empty: !lines.length, count: C.count,
     countL: items(C.count), countCaps: items(C.count).toUpperCase(), sub: money(C.sub), tax: money(C.tax), total: money(ENT.total), totalC: ENT.total,
     modo, dl, fee: ENT.fee ? money(ENT.fee) : E2("Gratis", "Free"), ENT,
     hayEnc, encargos: est.encargos,
@@ -492,6 +505,18 @@ function Cerrado({ mn, className = "" }: { mn: Mn; className?: string }) {
   );
 }
 
+/* C-6, pieza 3 · Lo que se cayó del pedido guardado, dicho en la misma nota de «cerrado». */
+function Caidos({ mn, className = "" }: { mn: Mn; className?: string }) {
+  if (!mn.caidos) return null;
+  return (
+    <div data-caidos="" role="status" className={`flex items-start gap-[11px] rounded-2xl bg-ink/5 py-1 pl-3.5 pr-1 ${className}`}>
+      <span className="grid flex-none pt-3"><Icon name="info" size={17} /></span>
+      <div className="min-w-0 flex-1 text-pretty py-3 text-[12.5px] font-semibold leading-[1.5]">{mn.caidos.t}</div>
+      <button type="button" aria-label={mn.lbl.close} onClick={mn.caidos.onCerrar} className="grid size-11 flex-none place-items-center"><Icon name="close" size={14} strokeWidth={2.2} /></button>
+    </div>
+  );
+}
+
 /* Ficha · menú (móvil) */
 /* C-008 · menú «C» (canvas, Comida/Mercado/Tienda en la ficha nueva): cada plato en su tarjeta con foto y + (`card`) y «Lo más pedido» más grande.
    Sin `card`, la lista de siempre (la ficha Free). */
@@ -499,7 +524,9 @@ export function MenuMovil({ mn, card = false }: { mn: Mn; card?: boolean }) {
   return (
     <div data-screen-label="Ficha · menú" className="lg:hidden">
       <Cerrado mn={mn} className="mx-5 mt-4" />
+      <Caidos mn={mn} className="mx-5 mt-4" />
       {mn.canOrd && <div className="px-5 pt-4"><Modo mn={mn} /></div>}
+      {mn.busca && <BuscaMenu b={mn.busca} es={mn.es} className="px-5 pt-4" />}
       {/* 23 nov · En la ficha nueva (card) arriba ya hay pegados el nombre (44) y las pestañas (50): las categorías se pegan debajo, no detrás. */}
       <div data-mchips="" className={`sticky z-[15] mt-3 border-b border-ink/[.07] bg-white py-[11px] ${card ? "top-[151px]" : "top-[57px]"}`}>
         <div className="hs flex gap-2 overflow-x-auto px-5">{mn.chips.map((c) => <span key={c.k} data-chip={c.k} className="flex flex-none [&>*]:transition-colors [&>*]:duration-300 [&>*]:ease-out"><Chip variant={c.on ? "selected" : "filter"} onClick={c.onClick}>{c.l}</Chip></span>)}</div>
@@ -586,6 +613,7 @@ export function MenuDesk({ mn, unaColumna, pegaEn = 20 }: { mn: Mn; unaColumna: 
   return (
     <div className="hidden lg:block">
       <Cerrado mn={mn} className="mt-6" />
+      <Caidos mn={mn} className="mt-6" />
       <div data-screen-label="Ficha · menú · desktop" className="grid grid-cols-[170px_minmax(0,1fr)] items-start gap-8 pt-6">
         <div className="sticky flex flex-col" style={{ top: pegaEn }}>{/* 23 nov · En la ficha nueva el índice se pega debajo del nombre y las pestañas (pegaEn), no detrás. */}
           {mn.chips.map((c) => (
@@ -594,6 +622,7 @@ export function MenuDesk({ mn, unaColumna, pegaEn = 20 }: { mn: Mn; unaColumna: 
           ))}
         </div>
         <div className="min-w-0">
+          {mn.busca && <BuscaMenu b={mn.busca} es={mn.es} className="mb-6" />}
           {mn.pop.length > 0 && (
             <div data-msec="d-pop">
               <div className="font-display text-[20px] font-extrabold leading-none tracking-[-0.03em]">{mn.lbl.pop}</div>
@@ -654,7 +683,8 @@ function Plato({ mn }: { mn: Mn }) {
   const E2 = (a: string, b: string) => dosIdiomas(mn.es, a, b);
   const cuerpo = (
     <>
-      <div className="relative bg-photo-bg" style={{ height: sh.desk ? 230 : 210, ...foto(sh.img, 540) }}>
+      <div className="relative bg-photo-bg" style={{ height: sh.desk ? 230 : 210, ...(sh.fotos.length ? {} : foto(sh.img, 540)) }}>
+        {sh.fotos.length > 0 && <FotosPlato fotos={sh.fotos} alto={sh.desk ? 230 : 210} es={mn.es} nombre={sh.name} />}
         {!sh.desk && <div className="absolute left-1/2 top-2.5 -ml-[19px] h-1 w-[38px] rounded-[9px] bg-white/85" />}
         <button type="button" aria-label={mn.lbl.close} onClick={sh.onClose} className="absolute right-3.5 top-3.5 grid size-11 place-items-center rounded-xl bg-white/95"><Icon name="close" size={15} strokeWidth={2.4} /></button>
       </div>
@@ -665,7 +695,7 @@ function Plato({ mn }: { mn: Mn }) {
           {sh.tags.map((t) => <Tag key={t.label} tone={t.tone}>{t.label}</Tag>)}
         </div>
         {sh.desc && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{sh.desc}</p>}
-        <Lleva tags={sh.lleva} contiene={sh.contiene} es={mn.es} />
+        <Lleva d={sh.dieta} tags={sh.lleva} contiene={sh.contiene} es={mn.es} elegidas={sh.elegidas} />
         {sh.isCustom && (
           <div className="mt-3 flex items-start gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]">
             <span className="grid flex-none pt-px"><Icon name="edit" size={15} color="var(--tl-action)" /></span>

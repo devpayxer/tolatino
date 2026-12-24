@@ -328,6 +328,12 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
     const DIA = 1440, NOM = { [F]: 'Comida', [M]: 'Mercados', [T]: 'Tiendas' }, PLAZO = { [F]: 60, [M]: 60, [T]: 7 * DIA }, EQUIPO = { [F]: 180, [M]: 180, [T]: 14 * DIA };
     // Uno que salió hace tantos minutos, de una persona nueva (el tope de ayudas es por persona). La tienda, con «3-5» días: 5 + 2.
     const hace = async (b, m, o = {}) => { const uid = await persona('Espera'), x = await salio(b, { ...o, uid }); x.cli = uid; if (b === T) await db.query(`update operations set details = details || '{"ship_days":"3-5"}' where id = $1::bigint`, [x.op]); await evento(x, 'on_the_way', DU, m); return x; };
+    // 23 dic · La hoja de «Ayuda con el pedido» ofrece primero «No me llegó» cuando va tarde, y no antes. El repartidor ve lo suyo mientras está en el equipo.
+    { const H = L('lib/compa/hoja'), tarde = await hace(F, 400), pronto = await hace(F, 5), z = async (m) => H.razonesDe(await H.opVecino(m.cli, m.num)).map((r) => r.l.es);
+      const a = await z(tarde), b = await z(pronto); ok(a[0] === 'No me llegó' && !a.includes('Cancelarlo') && b[0] === 'Cancelarlo' && !b.includes('No me llegó'), 'la hoja: tarde, «No me llegó» primero; a tiempo, lo de siempre', [a, b]); }
+    { const m = await salio(F), v = async () => (await L('lib/repartidor').misEntregas(R2, m.num)).length, st = (x) => db.query(`update delivery_drivers set status = $2, removed_at = case when $2 = 'removed' then now() end where id = $1::bigint`, [DVR[F][R2], x]);
+      await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[F][R2]]); const n0 = await v(); await st('removed'); const n1 = await v(); await st('active');
+      ok(n0 === 1 && n1 === 0 && (await v()) === 1, 'el repartidor ve sus entregas solo mientras está en el equipo', [n0, n1]); }
     const ver = (m, u = m.cli) => (m.b === F ? AYU.ayudaDePedido(u, m.num) : AYC.ayudaDeCita(u, m.num));
     const pide = (m, reason, wants = 'devolver', u = m.cli) => (m.b === F ? AYU.pedirAyuda(u, m.num, { reason, wants, body: 'Llevo rato esperando y no llega', items: [{ n: 'Arroz a1', q: 1 }] }) : AYC.pedirAyudaCita(u, m.num, { reason, wants: { devolver: 'rev', reponer: 'corr' }[wants], body: 'Llevo rato esperando y no llega' }));
     const suAyuda = (m) => q(`select id::text, status as st, reason as r, offer_cents as offer from help_requests where operation_id = $1::bigint`, [m.op]);

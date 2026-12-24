@@ -7,6 +7,7 @@
    últimos movimientos; el ajuste ± va en Usuarios 360°) y Cupones (por ciudad y estado: aprobar con costo 80–1,000, rechazar, cambiar
    costo, pausar con motivo y aviso al negocio, activar; los últimos canjes). El Patio, después de la apertura (G); «Rango del negocio» no
    se construye (§6 #23). */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -20,7 +21,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { useE2 } from "./idioma-admin";
 
 type Tab = "rk" | "pts" | "coin" | "cup" | "tabla";
-const fecha = (d: string, en = false) => new Date(d).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
+const fecha = (d: string, en = false) => fechaCasa(d, !en, { day: "numeric", month: "short", year: "numeric" });
 
 export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita: boolean; admin: boolean }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), desk = useAncho() >= 1024, cols = desk ? "repeat(auto-fill,minmax(380px,1fr))" : undefined;

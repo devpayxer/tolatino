@@ -10,7 +10,7 @@ _Pantallas: Panel › Pedidos (el detalle del pedido) y Panel › Cobros (la sem
 
 ## Cómo lo ves
 - **Pedidos:** en el detalle de un pedido con tarjeta, la línea del total dice cuánto fue el cargo de servicio del cliente («de To'Latino, no es tuyo»). Así sabes por qué el total que pagó el cliente es mayor que tu venta.
-- **Cobros:** la semana enseña aparte el **cargo de servicio de los clientes**, y cada cobro dice su comisión y su cargo de servicio. Lo que te llega el martes es lo cobrado menos lo devuelto, menos tu comisión y menos el cargo de servicio (que nunca fue tuyo).
+- **Cobros:** la semana enseña aparte el **cargo de servicio de los clientes**, y cada cobro dice su comisión y su cargo de servicio. Lo que te llega el martes es lo cobrado menos lo devuelto, menos tu comisión y menos el cargo de servicio (que nunca fue tuyo). Si cubres viajes o usas DoorDash, también se descuentan esos viajes, y lo que haya quedado pendiente de semanas anteriores.
 
 ## Qué pasa en cada caso
 - **Devuelves el pedido entero:** al cliente se le devuelve todo, también el cargo de servicio; a ti no se te descuenta por él.
@@ -33,13 +33,13 @@ _Pantallas: Panel › Pedidos (el detalle del pedido) y Panel › Cobros (la sem
 
 ### How you see it
 - **Orders:** in a card order's detail, the total line says how much the customer's service fee was ("To'Latino's, not yours"). That's why the total the customer paid is higher than your sale.
-- **Payments:** the week shows the **customer service fee** separately, and each charge shows its commission and its service fee. What you get on Tuesday is what was collected minus refunds, minus your commission and minus the service fee (which was never yours).
+- **Payouts:** the week shows the **customer service fee** separately, and each charge shows its commission and its service fee. What you get on Tuesday is what was collected minus refunds, minus your commission and minus the service fee (which was never yours). If you cover trips or use DoorDash, those trips are deducted too, as is anything left owing from earlier weeks.
 
 ### What happens in each case
 - **You refund the whole order:** the customer gets everything back, the service fee too; nothing is taken from you for it.
 - **You refund part of it:** the service fee goes back to the customer in the same proportion.
 - **To'Latino changes the amounts in your city:** it applies to new orders; orders already placed stay as they were. A change to your commission takes effect 30 days after it's decided.
-- **Your commission changes:** it takes effect 30 days after it's decided and **we tell you right away** (bell, notification and, if you don't have the app, a text): "**To'Latino's fee is changing** · the fee on food orders goes from 10 % to 12 % starting 01/12/2027. Past sales do not change." Each owner of the business gets it once per change, if you take cards in the app and the change applies to you (your kind of sale; in your city, if it comes from Margins). From the notice, **Payments** takes you to your numbers.
+- **Your commission changes:** it takes effect 30 days after it's decided and **we tell you right away** (bell, notification and, if you don't have the app, a text): "**To'Latino's fee is changing** · the fee on food orders goes from 10 % to 12 % starting 01/12/2027. Past sales do not change." Each owner of the business gets it once per change, if you take cards in the app and the change applies to you (your kind of sale; in your city, if it comes from Margins). From the notice, **Payouts** takes you to your numbers.
 
 ### Frequently asked questions
 - **Can I remove the service fee?** No: To'Latino decides it per city.

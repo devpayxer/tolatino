@@ -56,7 +56,7 @@ export function subioLoVisto(v: unknown, ahora: { total: number; dep?: number; c
   const x = v as Visto | null | undefined, n = (z: unknown): z is number => typeof z === "number" && Number.isInteger(z) && z >= 0;
   if (!x || !n(x.total)) return null;
   const dep = ahora.dep ?? 0, v1 = (c: number) => (ahora.pct ? `${c / 100}%` : usd(c)), es: string[] = [], en: string[] = [];
-  if (ahora.total > x.total) { es.push(`el precio ahora es ${v1(ahora.total)} (viste ${v1(x.total)})`); en.push(`the price is now ${v1(ahora.total)} (you saw ${v1(x.total)})`); }
+  if (ahora.total > x.total) { es.push(`el precio ahora es ${v1(ahora.total)}${x.total ? ` (viste ${v1(x.total)})` : ""}`); en.push(`the price is now ${v1(ahora.total)}${x.total ? ` (you saw ${v1(x.total)})` : ""}`); }
   if (n(x.dep) && dep > x.dep) { es.push(`el depósito ahora es ${usd(dep)}${x.dep ? ` (viste ${usd(x.dep)})` : ""}`); en.push(`the deposit is now ${usd(dep)}${x.dep ? ` (you saw ${usd(x.dep)})` : ""}`); }
   if (dep > 0 && n(x.cxh) && ahora.cxh != null && ahora.cxh > x.cxh) { es.push(`cancelar gratis ahora es hasta ${ahora.cxh} h antes (viste ${x.cxh} h)`); en.push(`free cancellation is now up to ${ahora.cxh} h before (you saw ${x.cxh} h)`); }
   return es.length ? { es: `Algo cambió mientras reservabas: ${es.join("; ")}. No se reservó ni se cobró nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: ${en.join("; ")}. Nothing was booked or charged. If you agree, send it again.` } : null;

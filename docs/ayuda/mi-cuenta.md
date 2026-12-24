@@ -13,7 +13,7 @@ cuenta._
   por escribir), accesos, **Tu apoyo al barrio** este mes (lo que dejaste en negocios latinos, pedidos, reservas, reseñas)
   y tu cuenta. Si pediste borrar la cuenta, arriba sale la fecha.
 - **Pedidos:** todos, por mes, con filtro (Todos, En curso, Entregados, Cancelados) y «Ver más». Cada uno con el negocio, el
-  estado, número, pickup o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
+  estado, número, recoger o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
   entregados. Tocarlo abre la página del pedido (recibo y estado en vivo).
   Bajo el total va **cómo se paga de verdad**, según el cobro y no según el estado del pedido: **TARJETA RETENIDA** (apartado en tu
   tarjeta, todavía no cobrado), **COBRO PENDIENTE**, **PAGADO**, **DEVUELTO**, **DEVOLUCIÓN EN CAMINO** (pedida y aún sin hacer),
@@ -30,7 +30,7 @@ cuenta._
 - **Mis cotizaciones:** lo que pediste a los negocios de Auto y de Hogar (pre-estimados, cotizaciones, preguntas por piezas y urgencias), lo más nuevo
   primero. Cada renglón dice el tipo y el número, qué pediste, el rubro, la fecha, a cuántos negocios fue y cuántos respondieron (si fue a uno solo, su
   nombre). El estado va en palabras: **ESPERANDO**, **CON RESPUESTAS**, **ELEGIDA** (en una urgencia, **TOMADA**), **VENCIDA**, **CANCELADA** o **CERRADA POR EL
-  EQUIPO**. Salen 10 y **Ver más** trae las siguientes. Tocar un renglón abre su página (`/pre/{número}`), donde comparas las respuestas. Sin pedidos, dice
+  EQUIPO**. Salen 10 y **Ver más** trae las siguientes. Tocar un renglón abre su página, donde comparas las respuestas. Sin pedidos, dice
   «Todavía no has pedido cotizaciones» y **Ver negocios** te lleva a los negocios de tu ciudad (`auto-cotizar-a-hasta-3.md`,
   `auto-preguntar-por-una-pieza.md`). Solo ves lo tuyo.
 - **Guardados:** Negocios (los del corazón y los que sigues, abierto o cerrado; «Editar» para quitar o dejar de seguir),
@@ -57,10 +57,10 @@ cuenta._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Cambiar el número a uno con cuenta | No deja: «Ese número ya tiene una cuenta». Tampoco al mismo número. |
+| Cambiar el número a uno con cuenta | Le mandamos el código igual que a cualquier otro; al confirmarlo dice «Ese número ya tiene una cuenta» y no cambia nada. El mismo número que ya tienes no se acepta. |
 | Código malo | No cambia nada; después de varios intentos hay que pedir otro. |
 | Número cambiado | Entras con el nuevo; pedidos, reservas, reseñas y guardados siguen igual. Queda en el historial. |
-| Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. |
+| Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. Después de 5 cambios de correo seguidos hay que esperar unos minutos; son 10 al día. |
 | Cambiar de ciudad antes de 30 días | No deja; dice desde qué fecha. Solo ciudades abiertas. |
 | Borrar mi cuenta | 3 pasos con código a tu teléfono. Queda programado a 30 días; arriba en Mi cuenta sale la fecha. |
 | Entrar antes de los 30 días, o «Cancelar el borrado» | Se cancela. Si el borrado lo programó To'Latino, solo Soporte lo cancela. |
@@ -100,12 +100,10 @@ se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días par
 - **Boletos** en los accesos (teléfono) y en el menú: Próximos · Pasados, cada boleto con su QR (funciona sin señal).
 - **Guardados › Eventos**: los eventos que guardaste (corazón).
 - **Avisos › Eventos**: Boletos y cambios · Recordatorios · Eventos que guardas; lo crítico siempre llega (ver `notificaciones`).
-- **Pagos y movimientos**: la pantalla Pagos de Mi cuenta todavía no existe; el recibo de cada orden de boletos está en la orden (Recibo) y en
-  Mi cuenta › Boletos (LAUNCH-CHECKLIST).
+- **Recibos de boletos**: el recibo de cada orden de boletos está en la orden (Recibo) y en Mi cuenta › Boletos.
 
 **English:** **Your week** shows your tickets for the next 7 days, your RSVPs and a confirmed private event. **Tickets** (upcoming and past, QR works
-offline), **Saved › Events** and **Notifications › Events** (tickets and changes, reminders, saved events; critical ones always arrive). A Payments
-screen in My account does not exist yet; each ticket order has its receipt.
+offline), **Saved › Events** and **Notifications › Events** (tickets and changes, reminders, saved events; critical ones always arrive). Each ticket order has its receipt.
 
 ## Avisos de Soporte
 En **Avisos** hay una sección **SOPORTE**: lo de tus casos (recibido, te respondieron, resuelto, El Compa te pasó con una persona) siempre te
@@ -136,8 +134,12 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
   mercado que toma pedidos), **Ver** (el mercado que no toma pedidos en To'Latino) o **Apartar** (la tienda), que abre el negocio con ese
   producto. Si ya no está a la venta en su página, dice **No disponible**.
 - **Quitarlos:** toca el corazón en el plato o el producto, o en Guardados toca **Editar** y luego **Quitar** (también los que dicen No disponible).
-- **Preguntas:** ¿El negocio ve qué platos guardé? No. ¿Sale en el archivo de mis datos? Sí, en «platos_guardados». ¿Y si borro mi cuenta? A
+- **Preguntas:** ¿El negocio ve qué platos guardé? No. ¿Sale en el archivo de mis datos? Sí, en la parte de platos guardados. ¿Y si borro mi cuenta? A
   los 30 días se borran con ella. ¿Hay un límite? La lista muestra tus últimos 100.
+
+## Ajustes del equipo
+<!-- solo-equipo -->
+En el archivo de datos, los platos guardados van como `platos_guardados`.
 
 ## English
 
@@ -165,7 +167,7 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 - **My quotes:** what you asked businesses for in Auto and Home (pre-estimates, quotes, part requests and emergencies), newest first. Each row
   shows the type and number, what you asked for, the category, the date, how many businesses it went to and how many replied (if it went to a single
   one, its name). The status is in words: **WAITING**, **HAS REPLIES**, **CHOSEN** (for an emergency, **TAKEN**), **EXPIRED**, **CANCELED** or **CLOSED BY THE
-  TEAM**. 10 show and **Show more** brings the next ones. Tapping a row opens its page (`/pre/{number}`), where you compare the replies. With no requests it
+  TEAM**. 10 show and **Show more** brings the next ones. Tapping a row opens its page, where you compare the replies. With no requests it
   says «You have not asked for quotes yet» and **See businesses** takes you to the businesses in your city (`auto-cotizar-a-hasta-3.md`,
   `auto-preguntar-por-una-pieza.md`). You only see your own.
 - **Saved:** Businesses (the ones with the heart and the ones you follow, open or closed; «Edit» to remove or unfollow), **Dishes &
@@ -191,10 +193,10 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Changing the number to one that has an account | It does not allow it: «That number already has an account». Nor to the same number. |
+| Changing the number to one that has an account | We text the code just like for any other number; when you confirm it, it says «That number already has an account» and nothing changes. The number you already have is not accepted. |
 | Wrong code | Nothing changes; after several tries you have to ask for another. |
 | Number changed | You sign in with the new one; orders, bookings, reviews and saved items stay the same. It goes in the history. |
-| Email with a bad format, or from another account | It is not saved and it says why. |
+| Email with a bad format, or from another account | It is not saved and it says why. After 5 email changes in a row you have to wait a few minutes; the limit is 10 a day. |
 | Changing city before 30 days | It does not allow it; it says from what date. Only open cities. |
 | Delete my account | 3 steps with a code to your phone. It is scheduled 30 days out; the date shows at the top of My account. |
 | Signing in before the 30 days, or «Cancel deletion» | It is canceled. If To'Latino scheduled the deletion, only Support cancels it. |
@@ -235,8 +237,7 @@ your orders and bookings leave your account. You have 30 days to change your min
 - **Tickets** in the shortcuts (phone) and in the menu: Upcoming · Past, each ticket with its QR (works offline).
 - **Saved › Events**: the events you saved (heart).
 - **Notifications › Events**: Tickets and changes · Reminders · Events you save; the critical ones always arrive (see `notificaciones`).
-- **Payments and activity**: the Payments screen in My account does not exist yet; the receipt of each ticket order is in the order (Receipt)
-  and in My account › Tickets (LAUNCH-CHECKLIST).
+- **Ticket receipts**: the receipt of each ticket order is in the order (Receipt) and in My account › Tickets.
 
 ### Support notifications
 In **Notifications** there is a **SUPPORT** section: what concerns your cases (received, they replied, resolved, El Compa handed you to a
@@ -269,5 +270,9 @@ Support cases are emptied (charges stay in Stripe).
   orders), **View** (a market that does not take To'Latino orders) or **Hold** (a store), which opens the business with that product. If it
   is no longer for sale on its page, it says **Not available**.
 - **Remove them:** tap the heart on the dish or the product, or in Saved tap **Edit** and then **Remove** (also the ones that say Not available).
-- **Questions:** Can the business see which dishes I saved? No. Is it in my data file? Yes, in «platos_guardados». And if I delete my
+- **Questions:** Can the business see which dishes I saved? No. Is it in my data file? Yes, in the saved dishes part. And if I delete my
   account? After 30 days they are deleted with it. Is there a limit? The list shows your latest 100.
+
+### Team settings
+<!-- solo-equipo -->
+In the data file, saved dishes go as `platos_guardados`.

@@ -5,7 +5,7 @@ export const NOMBRE = "precioVistoAlReservar";
 const TS = "apps/web/lib/total-servicio.ts", FI = "apps/web/app/(app)/n/[id]";
 const M = [
   ["citas", "subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });", "cita/Booking", "visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh },"],
-  ["citas-salud", "subioLoVisto(f.visto, { total });", "consulta/Consulta", "visto: { total: aceptan(sa.clinica, segRef) ? 0 : s.k === \"free\" ? (sa.clinica.sin ? sa.clinica.cash : 0) : s.cents },"],
+  ["citas-salud", "subioLoVisto(f.visto, { total });", "consulta/Consulta", "visto: { total: segRef && aceptan(sa.clinica, segRef) ? 0 : sinP ?? 0 },"],
   ["citas-pro", "subioLoVisto(f.visto, { total: s.cents, pct: s.k === \"pct\" });", "tramite/Tramite", "visto: { total: s.cents },"],
 ];
 export function precioVistoAlReservar({ falla, sinComent }) {
