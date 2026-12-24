@@ -726,6 +726,8 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
   const subir = () => c.pickFiles(false, (files) => {
     const f = files[0];
     if (!f) return;
+    // Cloudflare gratis corta en 100 MB: el tope (el mismo de app/api/negocio/video) se mira ANTES de subir; lo que ya había no se toca.
+    if (f.size > 95 * 1024 * 1024) { c.toast(E2("El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).")); return; }
     c.setUi({ vSub: 0 });
     c.run(() => new Promise((ok) => {
       const x = new XMLHttpRequest(), fd = new FormData();

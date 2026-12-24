@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChipsMarcados, ColumnaFiltros, FilaIconos, HojaFiltros, OrdenarMenu, Paginacion, PestanasCategoria, TarjetaCategoria,
+import { ChipsMarcados, ColumnaFiltros, FilaIconos, HojaFiltros, InfoCard, OrdenarMenu, Paginacion, PestanasCategoria, TarjetaCategoria,
   type ChipMarcado, type CuerpoFiltrosProps, type ItemIcono, type PildoraCategoria } from "@tolatino/ui";
 import type { Orden } from "@/lib/categoria";
 import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
@@ -15,7 +15,7 @@ import { AnchoCorrecto } from "./AnchoCorrecto";
 
 export type TarjetaVista = { id: string; href: string; nombre: string; foto: string | null; verificado: boolean; calificacion: string; resenas: number; meta: string; estado: string; abierto: boolean; pildoras: PildoraCategoria[]; pro: boolean };
 export type Atajo = { id: string; label: string; on: boolean; href: string };
-type Txt = { filters: string; seeN: string; resultados: string; mapa: string; limpiar: string; volver: string; prev: string; next: string; paginas: string; pagina: string; irA: (p: number) => string; quitar: string; ordenar: string; sinResultados: string };
+type Txt = { filters: string; seeN: string; resultados: string; mapa: string; limpiar: string; volver: string; prev: string; next: string; paginas: string; pagina: string; irA: (p: number) => string; quitar: string; ordenar: string; sinResultados: string; /* C-1 · se dice al ordenar por «Más cerca»: los Pro van primero (decisión CM). */ proPrimero: string };
 
 export type ArmazonProps = {
   /* data-categoria («comida», «belleza»…) */ clave: string; movil: boolean; es: boolean; txt: Txt;
@@ -56,6 +56,7 @@ export function Armazon(p: ArmazonProps) {
           {ordenar}
         </span>
       </div>
+      {p.orden === "near" && p.n > 0 && <div data-pro-primero=""><InfoCard padding="10px 14px"><span className="text-[13px] font-bold">{txt.proPrimero}</span></InfoCard></div>}
       {p.chips.length > 0 && (movil ? <div style={{ margin: "0 -18px" }}>{chipsBloque}</div> : chipsBloque)}
       {p.vacio}
       {p.n > 0 && (movil

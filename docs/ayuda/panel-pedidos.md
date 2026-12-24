@@ -1,7 +1,7 @@
 # Panel: Pedidos · Dashboard: Orders
 
 _Pantallas: `/panel/{negocio}/hoy` (Hoy), `/panel/{negocio}/clientes` (Clientes), `?det=ped:{número}` (detalle de un pedido) y
-`/panel/{negocio}/vendes/pedidos` (Lo que vendes › Pedidos en línea). Teléfono y escritorio. Comida y Bebidas: pickup con pago en el local y delivery
+`/panel/{negocio}/vendes/pedidos` (Lo que vendes › Pedidos en línea). Teléfono y escritorio. Comida y Bebidas: recoger con pago en el local y delivery
 con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace

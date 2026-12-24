@@ -48,7 +48,7 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
     return r.continue();
   });
   await m.getByText(/^Enviar pedido/).last().click();
-  await m.getByText(/lleva hasta 3 mi\. Pide pickup\./).first().waitFor({ timeout: 15000 });
+  await m.getByText(/lleva hasta 3 mi\. Pide para recoger\./).first().waitFor({ timeout: 15000 });
   ok(cambiado > 0, 'la acción recibió la dirección fuera de zona');
   ok(sql(`select count(*) from operations where user_id=${MARISOL} and kind='order'`) === antes, 'servidor: fuera de zona no crea el pedido');
   sql(`update user_addresses set is_default = false where user_id=${MARISOL} and removed_at is null`); sql(`update user_addresses set is_default = true where user_id=${MARISOL} and removed_at is null and label = 'casa'`);

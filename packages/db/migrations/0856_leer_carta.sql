@@ -130,7 +130,7 @@ create trigger menu_reading_spend_no_borra before delete on menu_reading_spend f
 
 -- Reservar ANTES de llamar: atómico, con muchas a la vez la suma nunca pasa. null = al tope o modelo apagado.
 create or replace function carta_reservar(p_model text, p_in_max bigint, p_out_max bigint) returns uuid language plpgsql as $$
-declare hoy date := (now() at time zone 'America/New_York')::date; maxi bigint; tope bigint := cfg_int('carta_tope_dia_cents')::bigint * 10000; r uuid;
+declare hoy date := (now() at time zone zona_ciudad(null))::date; /* el tope es de To'Latino, no de un negocio: el día de la casa */ maxi bigint; tope bigint := cfg_int('carta_tope_dia_cents')::bigint * 10000; r uuid;
 begin
   if not exists (select 1 from compa_models where id = p_model and status = 'on') then return null; end if;
   maxi := greatest(1, compa_costo(p_model, p_in_max, 0, 0, p_out_max));

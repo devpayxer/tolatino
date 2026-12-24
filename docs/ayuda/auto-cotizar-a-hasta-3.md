@@ -1,7 +1,7 @@
 # Cotizar un trabajo de Auto a hasta 3 talleres · Get a quote for a car job from up to 3 shops
 
 _Pantallas: la ficha de un negocio de Auto › **Servicios** (tarjeta «¿Quieres comparar?»), `/n/{negocio}/presupuestos` (**Cotización a hasta 3**) y el estado
-`/pre/{Q-…}`. Versión: 20 dic 2026. Audiencia: vecino. Tema: pedidos._
+`/pre/{Q-…}`. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Mandas lo mismo a hasta 3 talleres de tu ciudad y comparas, en la app, precio, qué incluye y cuánto tardan. Eliges uno y reservas con él. **No se cobra
@@ -24,13 +24,13 @@ nada al pedir ni al comparar.**
 1. En la ficha, en el servicio, toca **Pedir a hasta 3**.
 2. Elige o agrega tu vehículo, contesta lo que pide el servicio, agrega fotos si hace falta y cuéntales qué necesitas.
 3. Marca los talleres (hasta 3). Toca **Pedir 2 cotizaciones** (el número es el de talleres que marcaste).
-4. Te avisamos con cada respuesta: «{negocio} respondió tu solicitud {número}». El aviso abre `/pre/{número}`, el estado de tu pedido.
+4. Te avisamos con cada respuesta: «*El negocio* respondió tu solicitud …». El aviso abre el estado de tu pedido.
 5. En el estado ves **RESPONDIERON 2 DE 3** y **Desde $…**. Cada taller muestra su rango, **QUÉ INCLUYE**, **QUÉ PUEDE CAMBIARLO** y cuánto tarda; el más
    barato lleva **EL MÁS BAJO**.
 6. Toca **Reservar con este** en el que elijas. Sigues con la cita de ese taller; el estado dice **RESERVASTE** y el taller queda como **ELEGIDO**.
    A los demás se les cierra la cotización y se les avisa.
 
-Para volver a una cotización: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizaciones`), el aviso o el enlace `/pre/{número}`.
+Para volver a una cotización: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizaciones`), o el aviso que te llega.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -42,8 +42,8 @@ Para volver a una cotización: **Mi cuenta › Mis cotizaciones** (`/cuenta/coti
 | Pasan los días sin reservar | Una cotización vale siete días desde que llega la primera respuesta. Después dice **VENCIÓ** y ya no puedes reservar con ella: toca **Pedirlo otra vez**. |
 | Reservas con uno | Los otros talleres se cierran y reciben el aviso «Eligieron a otro negocio». |
 | Ya tienes una abierta para ese servicio | «Ya tienes una abierta para lo mismo. Espera sus respuestas.» Se abre la que ya tenías. |
-| Llegaste al tope de abiertas | «Ya tienes {n} cotizaciones abiertas. Espera sus respuestas o cancela una para pedir otra.» |
-| Llegaste al tope del día | «Llegaste a {n} cotizaciones hoy. Vuelve a intentarlo mañana.» Cada **Mandarla otra vez** cuenta en el día. |
+| Llegaste al tope de abiertas | «Ya tienes … cotizaciones abiertas. Espera sus respuestas o cancela una para pedir otra.» |
+| Llegaste al tope del día | «Llegaste a … cotizaciones hoy. Vuelve a intentarlo mañana.» Cada **Mandarla otra vez** cuenta en el día. |
 | Un taller ya no recibe cotizaciones | «Uno de esos talleres ya no recibe cotizaciones. Elige otro.» |
 | To'Latino apagó la función | «Por ahora no se puede pedir cotización a varios talleres.» Lo que ya pediste sigue su curso. |
 | El equipo de To'Latino cierra la solicitud | Ves **CERRADA**, «La cerró el equipo de To'Latino» y el motivo. No se cobró nada. |
@@ -61,7 +61,7 @@ de 3 talleres.
 **¿Cuesta algo pedir?** No. Es gratis y no te compromete. Nada se hace ni se cobra sin tu OK; el estimado final sale cuando el taller ve el vehículo.
 **¿El taller sabe dónde vivo?** No. Tu dirección y tu teléfono no van con la cotización.
 **¿Por qué no me deja pedir otra?** Tienes una abierta para ese servicio o llegaste a un tope. La pantalla dice cuál.
-**¿Dónde veo mis cotizaciones?** En el aviso que te llega o en `/pre/{número}`.
+**¿Dónde veo mis cotizaciones?** En el aviso que te llega o en **Mi cuenta › Mis cotizaciones**.
 
 ## English
 
@@ -86,13 +86,13 @@ with it. **Nothing is charged when you ask or when you compare.**
 1. On the business page, on the service, tap **Ask up to 3**.
 2. Pick or add your vehicle, answer what the service asks, add photos if needed and tell them what you need.
 3. Check the shops (up to 3). Tap **Ask for 2 quotes** (the number is how many shops you checked).
-4. We notify you with each reply: «{business} replied to request {number}». The alert opens `/pre/{number}`, the status of your request.
+4. We notify you with each reply: «*The business* replied to request …». The alert opens the status of your request.
 5. In the status you see **REPLIED 2 OF 3** and **From $…**. Each shop shows its range, **WHAT IS INCLUDED**, **WHAT CAN CHANGE IT** and how long it takes; the
    cheapest one carries **LOWEST**.
 6. Tap **Book with this one** on the shop you pick. You go on with that shop's appointment; the status says **YOU BOOKED** and the shop shows as **CHOSEN**.
    The other shops get their quote closed and are told.
 
-To get back to a quote: **My account › My quotes** (`/cuenta/cotizaciones`), the alert or the link `/pre/{number}`.
+To get back to a quote: **My account › My quotes** (`/cuenta/cotizaciones`), or the alert you get.
 
 ### What happens in each case
 | Case | What happens |
@@ -104,8 +104,8 @@ To get back to a quote: **My account › My quotes** (`/cuenta/cotizaciones`), t
 | Days pass without booking | A quote is good for seven days from the first reply. After that it says **EXPIRED** and you can no longer book with it: tap **Ask again**. |
 | You book with one | The other shops close and get the alert «They chose another business». |
 | You already have one open for that service | «You already have an open one for the same thing. Wait for its replies.» The one you already had opens. |
-| You reached the open limit | «You already have {n} open quote requests. Wait for their replies or cancel one to send another.» |
-| You reached the daily limit | «You reached {n} quote requests today. Try again tomorrow.» Each **Send again** counts in the day. |
+| You reached the open limit | «You already have … open quote requests. Wait for their replies or cancel one to send another.» |
+| You reached the daily limit | «You reached … quote requests today. Try again tomorrow.» Each **Send again** counts in the day. |
 | A shop no longer takes quotes | «One of those shops no longer takes quote requests. Pick another.» |
 | To'Latino turned the feature off | «Asking several shops for a quote is not available right now.» What you already asked carries on. |
 | The To'Latino team closes the request | You see **CLOSED**, «Closed by the To'Latino team» and the reason. Nothing was charged. |
@@ -124,4 +124,4 @@ more than 3 shops.
 sees the vehicle.
 **Does the shop know where I live?** No. Your address and phone do not go with the quote.
 **Why can't I ask for another one?** You have one open for that service or you reached a limit. The screen says which.
-**Where do I see my quotes?** In the alert you get or at `/pre/{number}`.
+**Where do I see my quotes?** In the alert you get or in **My account › My quotes**.

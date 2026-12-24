@@ -10,7 +10,7 @@ _Pantallas: `/panel/{negocio}/hoy` (Hoy), teléfono y escritorio. Comida y Bebid
 - **Buscar:** escribe un nombre o un número de pedido en «Buscar por nombre o número de pedido». Busca en lo que está activo y en lo de las últimas 36
   horas, también lo cancelado o sin respuesta (pestaña **Todos**, que solo sale mientras buscas). Los números de las pestañas cuentan solo lo que
   coincide. No se busca por teléfono: es un dato personal del cliente.
-- **Filtros:** **Delivery**, **Pickup**, **Lo lleva** (**Mi equipo**, **DoorDash** —solo si DoorDash está encendido en tu ciudad— y **App externa**)
+- **Filtros:** **Delivery**, **Recoger**, **Lo lleva** (**Mi equipo**, **DoorDash** —solo si DoorDash está encendido en tu ciudad— y **App externa**)
   y **Programados**. Se pueden combinar. En el teléfono están detrás del botón **Filtros**, que dice cuántos tienes puestos.
 - **20 pedidos por página:** **Ver más** trae los siguientes y **Volver al inicio** regresa a los primeros.
 - **Escritorio:** cada pedido en una fila (número y modo, cliente, quién lo lleva, hora prometida, total y estado) y el detalle a la derecha.

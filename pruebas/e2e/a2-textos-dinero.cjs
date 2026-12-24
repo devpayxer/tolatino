@@ -188,7 +188,7 @@ const FILAS = [
     ok(await dice(m, 'Pagas con tarjeta en la app, o en efectivo al recoger.') && !(await texto(m)).includes('en la app o en efectivo'), 'delivery solo con tarjeta: el efectivo, solo al recoger', (await texto(m)).slice(0, 700));
     await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [F]);
     await m.goto(B + `/n/${F}?tab=menu`); await dice(m, 'Mangú');
-    ok(!(await texto(m)).includes('viene puesta la tarjeta') && !/delivery o pickup/i.test(await texto(m)), 'cuenta restringida: ni tarjeta ni delivery', (await texto(m)).slice(0, 700));
+    ok(!(await texto(m)).includes('viene puesta la tarjeta') && !/delivery o (pickup|recoger)/i.test(await texto(m)), 'cuenta restringida: ni tarjeta ni delivery', (await texto(m)).slice(0, 700));
     await db.query(`update delivery_settings set pay_cash_pickup = false where business_id = $1`, [F]);
     await m.goto(B + `/n/${F}?tab=menu`);
     ok(await dice(m, 'Sin pedidos en línea') && !/Pagas en (?:efectivo al recibir|el local al recoger)/.test(await texto(m)), 'cuenta restringida y sin efectivo: no toma pedidos, y no promete efectivo', (await texto(m)).slice(0, 700));

@@ -9,9 +9,9 @@ import { Galeria } from "./Galeria";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params;
+  const [{ id }, lang] = await Promise.all([params, idioma()]);
   const g = await galeria(id, null);
-  return { title: g ? `${g.nombre} · Fotos · To'Latino` : "To'Latino" };
+  return { title: g ? `${g.nombre} · ${lang === "es" ? "Fotos" : "Photos"} · To'Latino` : "To'Latino" };
 }
 
 /* APP-NEG-GALERIA (archivo de diseño «To'Latino Galería»). ?at=N abre la foto N directamente. */
