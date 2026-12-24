@@ -1447,3 +1447,19 @@ Ficha: «Hasta $30.00». Se escribe $35 y contesta «Puedes devolver hasta $8».
 
 Con $5 ya devueltos por ese caso, la ficha ofrece lo que queda y al mandarlo contesta que se resuelva con $5. Mercado y citas ya lo dicen antes; falta igualar el pedido (`lib/admin-colas.ts`, `ya`).
 
+
+## Mercados: un cobro ya revisado y el pedido se cierra después, sobre `62b9bc164`
+
+Con los archivos reales y la base propia, sin pantalla: las dos versiones (`6a65c7423` y `62b9bc164`) con los mismos 42 cierres, 60 carreras de cierre, barridos y equipo a la vez, y disputas perdidas antes y después de cerrar. Ningún cobro devolvió más de lo cobrado. Sin cobro revisado, los 42 cierres salen iguales al centavo y con las mismas palabras. Su prueba `mercado-no-puede`: 54 de 54, y 12 vueltas más del bloque «nadie abrió» sin una roja. Tres cosas por arreglar:
+
+### MER-63 · «Nadie abrió»: tocar la alerta vieja después de cerrar devuelve solo lo que el equipo iba a decidir · frena (nuevo)
+
+Cobro de $22 revisado, se cierra por «nadie abrió» y no vuelve, como debe. Si el equipo escribe cualquier nota en la alerta vieja («Me hago cargo», «Reabrir», o «Reabrir» y «Resuelta»), la siguiente vuelta del barrido devuelve $19, y la alerta nueva sigue abierta pidiendo decidir. Si ya se devolvió por fuera, la persona cobra dos veces. Al cancelar el negocio pasa con las dos primeras ($22). Código: `lib/salida-tienda.ts:31`, el `max(n.at)`; debe mirar la última nota de antes del cierre.
+
+### MER-64 · Pedido vencido en una tanda larga: el cliente no recibe el aviso de que venció · frena (nuevo)
+
+Si el barrido de las deudas llega antes que el aviso, el que paga en el mercado no recibe nada (antes de este cambio sí). Con tarjeta recibe solo el del dinero. Código: `lib/mercado.ts:897`: la deuda se escribe también sin cobros, `decir` la da por dicha sin mandar nada y `voyADecirlo` contesta que ya se dijo.
+
+### MER-65 · El banco devuelve una parte después de cerrar: la página resta esa parte dos veces · se nota (nuevo)
+
+Cobro de $22 en revisión y el banco devuelve $5: quedan $17 y la página dice $12. Con $15: quedan $7 y dice «No se cobró nada» o que los $22 van en camino. No se mueve dinero. Código: `lib/mercado.ts:760`, `803` y `820`: `cobro_queda` ya trae restado lo del banco.
