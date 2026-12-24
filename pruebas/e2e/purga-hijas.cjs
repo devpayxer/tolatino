@@ -150,8 +150,8 @@ const intento = (q, { app = true, marca = false } = {}) => {
     // ── 2 · Pasan los 30 días: la purga ──
     console.log('2 · Pasan los 30 días: la purga');
     sql(`update users set delete_at = now() - interval '1 minute' where id = '${UA}'`);
-    // DE (0556) · Lo aceptado y por delante hace esperar a la purga (lo prueba purga-citas-hogar): aquí el reloj también pasó para lo suyo, que nadie cerró.
-    sql(`update operations set scheduled_at = scheduled_at - interval '45 days', sent_at = sent_at - interval '45 days', answered_at = answered_at - interval '45 days', confirmed_at = confirmed_at - interval '45 days' where user_id = '${UA}'`);
+    // DE (0556) · Lo aceptado y por delante hace esperar a la purga (lo prueba purga-citas-hogar): aquí el reloj también pasó para lo suyo, que nadie cerró (70 días: el cierre de «sin marcar» mira hasta 60 y, según el minuto, la cerraba antes de mirarla).
+    sql(`update operations set scheduled_at = scheduled_at - interval '70 days', sent_at = sent_at - interval '70 days', answered_at = answered_at - interval '70 days', confirmed_at = confirmed_at - interval '70 days' where user_id = '${UA}'`);
     LOTE0 = sql(`select coalesce((select value::text from platform_config where key = 'purga_lote'), '-')`);
     sql(`insert into platform_config (key, value) values ('purga_lote', '2'::jsonb) on conflict (key) do update set value = excluded.value`);
     ok(uno(`select cfg_int('purga_lote')`) === '2', 'el lote de la purga, en 2 durante la prueba');
