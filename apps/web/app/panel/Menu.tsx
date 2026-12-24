@@ -131,7 +131,7 @@ export function menuBloques(c: Ctx): Sec {
   return { blocks: [...out, ...body], ed: null };
 }
 
-function horaLocal(c: Ctx, iso: string) {
+export function horaLocal(c: Ctx, iso: string) {
   const d = new Date(iso), h = Number(new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, hour: "numeric", hour12: false }).format(d)) % 24, m = Number(new Intl.DateTimeFormat("en-US", { timeZone: c.d.hoy.tz, minute: "numeric" }).format(d));
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: c.d.hoy.tz }).format(new Date()), dia = new Intl.DateTimeFormat("en-CA", { timeZone: c.d.hoy.tz }).format(d);
   return dia !== hoy && h === 6 && m === 0 ? c.E2("mañana", "tomorrow") : tl(h * 60 + m);

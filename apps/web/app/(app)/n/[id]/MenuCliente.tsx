@@ -382,7 +382,8 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const llega = dl && D ? [est.now + D.d1 + C.extra, est.now + D.d2 + C.extra] : null;
   const etaL = hayEnc ? E2("Por encargo · eliges el día al pagar", "Made to order · pick the day at checkout") : est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
     : llega ? E2(`Llega entre ${hora(llega[0]!)} y ${hora(llega[1]!)}`, `Arrives ${hora(llega[0]!)}–${hora(llega[1]!)}`) : E2(`Listo a las ${hora(listoA)}`, `Ready at ${hora(listoA)}`);
-  const etaCaps = !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
+  // Cerrado hoy, en pausa o ya sin pedidos: la barra dice eso, no una hora de llegada que nadie va a cumplir.
+  const etaCaps = !hayEnc && !est.canOrd && est.closedT ? est.closedT.toUpperCase() : !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
   const ENT = entrega(m, cart, modo, es);
 
   /* Preguntas «otra igual o con cambios» y «cuál quitas» */

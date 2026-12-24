@@ -30,6 +30,7 @@ reclamo y después se borran.
 | Caso | Qué pasa |
 |---|---|
 | Delivery y Recoger apagados | No se guarda: «Con todo apagado nadie puede pedir en la app». |
+| Tu local no está ubicado en el mapa | Aviso «No ubicamos tu local en el mapa»: tu página solo ofrece recoger hasta que pongas el pin en Dirección y mapa. |
 | Delivery encendido sin forma de pago | Aviso «Falta cómo te pagan en delivery» con el enlace a Pedidos en línea. |
 | El mínimo es igual o mayor que «gratis desde» | Aviso: todos los delivery salen gratis. |
 | Eliges una app externa | El efectivo al entregar se apaga solo. |
@@ -135,6 +136,7 @@ Positions are kept for 14 days to clear up a claim and are then deleted.
 | Case | What happens |
 |---|---|
 | Delivery and Pickup both off | It isn't saved: «With everything off nobody can order in the app». |
+| Your location is not placed on the map | Notice «We could not place your business on the map»: your page only offers pickup until you set the pin in Address and map. |
 | Delivery on without a way to be paid | Notice «Missing how you get paid on delivery» with the link to Online orders. |
 | The minimum is equal to or greater than «free from» | Notice: all deliveries go out free. |
 | You choose an external app | Cash on delivery turns off by itself. |
