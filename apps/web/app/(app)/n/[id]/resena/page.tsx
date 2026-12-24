@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { esDelNegocio, paraEscribir } from "@/lib/resenas";
 import { Escribir } from "./Escribir";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Escribir reseña · To'Latino" };
+export const generateMetadata = titulo("Escribir reseña · To'Latino", "Write a review · To'Latino");
 
 /* APP-NEG-RESENA (prototipo revWVals): escribir o editar la reseña. Sin sesión → Entra y vuelve aquí. Con reseña ya
    publicada y fuera de las 48 h → su estado. ?pedido = el pedido o la mesa que la hace verificada; ?e = estrellas. */

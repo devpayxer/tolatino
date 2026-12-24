@@ -2,17 +2,17 @@
 
 _Pantallas: **Panel › El Compa › Respuestas automáticas** (`/panel/{tu negocio}/compa`; DASH-COMPA), la fila **El Compa contesta por ti** y
 **Sugerir respuesta con El Compa** en Panel › **Mensajes** (`/panel/{tu negocio}/mensajes`). Solo Pro. Las ve y las cambia el dueño o quien lleva
-Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia: negocio. Tema: panel._
+Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **El Compa contesta por ti** (Pro): cuando tu negocio está **cerrado** (según el horario de tu página, tus feriados y si cerraste por hoy), El
   Compa contesta a tus clientes en el chat de To'Latino con lo que dice **tu página**: horario y dirección, lo que ofreces con sus precios, cómo
   pedir o reservar y tus preguntas frecuentes. Viene **apagado**; lo enciendes tú.
-- **Siempre dice que es IA.** La primera vez que contesta en una conversación empieza con «Soy El Compa, el asistente de IA de {tu negocio}.» y
+- **Siempre dice que es IA.** La primera vez que contesta en una conversación empieza con «Soy El Compa, el asistente de IA de *tu negocio*.» y
   cada respuesta sale marcada **EL COMPA · IA**. Nunca se hace pasar por ti.
 - **Nunca promete por ti:** no confirma citas, pedidos ni reservaciones, no dice que hay lugar, no da descuentos ni cambia precios, no promete
   devoluciones, no mueve dinero y no comparte tu teléfono. Eso, o lo que no está en tu página, **te lo pasa**: le dice al cliente «Eso lo decide
-  {tu negocio}: le pasé tu mensaje y te contesta cuando abra.» y te llega el aviso **El Compa te pasó un mensaje de {cliente}**.
+  *tu negocio*: le pasé tu mensaje y te contesta cuando abra.» y te llega el aviso **El Compa te pasó un mensaje de …**.
 - **Nunca te tapa:** el mensaje del cliente queda **sin leer** en tus Mensajes, como siempre. Tú lo ves y contestas cuando quieras.
 - **Con El Compa encendido no sale tu respuesta fija** («Gracias por escribir… te contestamos cuando abramos»). Si El Compa no puede contestar
   (To'Latino lo pausó, llegó al tope del mes, tu plan pasó a Free), sale tu respuesta fija de siempre, si la tienes encendida.
@@ -55,8 +55,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | Eres consultorio, iglesia, oficina con asuntos confidenciales u ofreces uno de esos servicios | El Compa no contesta nunca aquí, ni en el chat ni por WhatsApp o SMS. Sale tu respuesta fija, si la tienes encendida. |
 | Eres iglesia, estás cerrada y tienes puesto tu horario | Tu respuesta fija termina con «Nuestro horario de siempre: Misa: los domingos a las 10 AM…». No dice si hay misa hoy ni habla de una fecha. Sin horario puesto, sale la respuesta de siempre. |
 | El cliente pregunta el horario, la dirección, el menú o cómo pedir | Contesta con tu página. |
-| Pide un descuento, que le guardes algo, si hay lugar, una devolución | «Eso lo decide {tu negocio}: le pasé tu mensaje…» y te llega el aviso. |
-| Pregunta algo que no está en tu página | «No tengo ese dato. Le pasé tu mensaje a {tu negocio}…» y te llega el aviso. |
+| Pide un descuento, que le guardes algo, si hay lugar, una devolución | «Eso lo decide *tu negocio*: le pasé tu mensaje…» y te llega el aviso. |
+| Pregunta algo que no está en tu página | «No tengo ese dato. Le pasé tu mensaje a *tu negocio*…» y te llega el aviso. |
 | El cliente escribe muchos mensajes seguidos sin que tú contestes | El Compa contesta como mucho 6 seguidos; el último ya es «Le paso tu mensaje…» y después espera a que contestes. |
 | El cliente escribe un número de seguro social, una tarjeta o una contraseña | Se tapa antes de llegar a la IA. |
 | Tu plan pasa a Free | Deja de contestar; tus clientes reciben tu respuesta fija, si la tienes. |
@@ -82,12 +82,12 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 - **El Compa replies for you** (Pro): when your business is **closed** (per the hours on your page, your holidays and whether you closed for
   today), El Compa replies to your customers in the To'Latino chat with what **your page** says: hours and address, what you offer with its
   prices, how to order or book and your frequently asked questions. It starts **off**; you turn it on.
-- **It always says it is an AI.** The first time it replies in a conversation it starts with «I'm El Compa, {your business}'s AI assistant.»
+- **It always says it is an AI.** The first time it replies in a conversation it starts with «I'm El Compa, *your business's* AI assistant.»
   and every reply is marked **EL COMPA · AI**. It never passes itself off as you.
 - **It never promises for you:** it does not confirm appointments, orders or reservations, it does not say there is room, it gives no discounts
   or changes prices, it does not promise refunds, it does not move money and it does not share your phone. That, or anything that is not on your
-  page, **it passes to you**: it tells the customer «{your business} decides that: I passed your message on and they will reply when they
-  open.» and you get the notice **El Compa passed you a message from {customer}**.
+  page, **it passes to you**: it tells the customer «*Your business* decides that: I passed your message on and they will reply when they
+  open.» and you get the notice **El Compa passed you a message from …**.
 - **It never covers you up:** the customer's message stays **unread** in your Messages, as always. You see it and reply whenever you want.
 - **With El Compa on, your fixed reply does not go out** («Thanks for writing… we will reply when we open»). If El Compa cannot reply (To'Latino
   paused it, the monthly cap was reached, your plan went to Free), your usual fixed reply goes out, if you have it on.
@@ -130,8 +130,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | You are a doctor's office, a church, an office with confidential matters, or offer one of those services | El Compa never replies here, in the chat or on WhatsApp or SMS. Your fixed reply goes out, if you have it on. |
 | You are a church, you are closed and your schedule is set | Your fixed reply ends with «Our usual schedule: Mass: Sundays at 10 AM…». It does not say whether there is Mass today or mention a date. With no schedule set, the usual one goes out. |
 | The customer asks about hours, address, menu or how to order | It replies with your page. |
-| They ask for a discount, for you to hold something, if there is room, a refund | «{your business} decides that: I passed your message on…» and you get the notice. |
-| They ask something that is not on your page | «I don't have that information. I passed your message to {your business}…» and you get the notice. |
+| They ask for a discount, for you to hold something, if there is room, a refund | «*Your business* decides that: I passed your message on…» and you get the notice. |
+| They ask something that is not on your page | «I don't have that information. I passed your message to *your business*…» and you get the notice. |
 | The customer writes many messages in a row and you do not reply | El Compa replies to at most 6 in a row; the last one is already «I'm passing your message on…» and then it waits for you to reply. |
 | The customer types a Social Security number, a card or a password | It is covered before reaching the AI. |
 | Your plan goes to Free | It stops replying; your customers get your fixed reply, if you have it. |

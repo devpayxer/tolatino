@@ -27,6 +27,8 @@ import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
 import type { Vehiculo360 } from "@/lib/vehiculos";
+import type { Casa360 } from "@/lib/mi-casa";
+import { metaCasa } from "@/lib/casa-comun";
 import { MARCAS } from "@/lib/catalogo-auto-comun";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
@@ -78,7 +80,7 @@ const fechaL = (iso: string | null, en = false) => (iso ? new Date(iso).toLocale
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const OK = "var(--tl-open-text)", WARN = "var(--tl-pro-ink)", BAD = "var(--tl-danger)";
 
-export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [] }: { veh?: Vehiculo360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
+export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [], casas = [] }: { veh?: Vehiculo360[]; casas?: Casa360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
   cif?: Cifras360 | null; din?: Dinero360 | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
@@ -484,6 +486,13 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           <A.AdminList rows={veh.map((x) => ({ icon: "car", title: `${x.year} ${MARCAS.find((m) => m[0] === x.make && m[0] !== "otra")?.[1] ?? ""} ${x.model}`.replace(/\s+/g, " "),
             sub: [x.mileage != null ? `${x.mileage.toLocaleString("en-US")} mi` : E2("Sin millaje", "No mileage"), x.placa4 ? `${E2("PLACA", "PLATE")} ••${x.placa4}` : "", x.vin4 ? `VIN ••${x.vin4}` : ""].filter(Boolean).join(" · "),
             tag: x.quitado ? E2("QUITADO", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitado ? "neutral" : "signal" }))} />
+        </> : null}
+        {/* 23 dic (Hogar H-7) · Sus casas: sin la calle ni lo que anotó. */}
+        {casas.length ? <>
+          <PanelBloques bloques={[{ type: "group", k: E2("SUS CASAS", "THEIR HOMES") }]} />
+          <A.AdminList rows={casas.map((x) => ({ icon: "home", title: x.zip ? `ZIP ${x.zip}` : E2("Sin dirección", "No address"),
+            sub: [metaCasa(x, !en), E2(`${x.equipos} ${x.equipos === 1 ? "equipo" : "equipos"}`, `${x.equipos} ${x.equipos === 1 ? "item" : "items"}`), E2(`${x.recs} ${x.recs === 1 ? "recordatorio" : "recordatorios"}`, `${x.recs} ${x.recs === 1 ? "reminder" : "reminders"}`)].join(" · "),
+            tag: x.quitada ? E2("QUITADA", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitada ? "neutral" : "signal" }))} />
         </> : null}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}
         {/* 30 nov (0258) · La de su propia persona sale arriba, en cada pestaña (avisos). */}

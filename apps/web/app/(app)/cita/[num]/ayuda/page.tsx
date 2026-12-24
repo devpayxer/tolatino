@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { citaVista } from "@/lib/citas";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "./AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con la cita · To'Latino" };
+export const generateMetadata = titulo("Ayuda con la cita · To'Latino", "Appointment help · To'Latino");
 
 /* APP-NEG-CITA-AYUDA y APP-NEG-CITA-AYUDA-ESTADO (diseño neg-cita-help.js, TLCitaHelp bhelp): si aún no hay solicitud,
    el formulario (motivo, qué pasó, fotos, qué quieres); si ya la hay, su estado. Solo quien pidió la cita. */

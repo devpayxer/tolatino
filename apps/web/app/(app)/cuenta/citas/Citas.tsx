@@ -20,7 +20,7 @@ export function Citas({ d, f, es, yo, pagina, otros = [] }: { d: MisReservas; f:
   const router = useRouter(), ui = useCuentaUi();
   const ir = (q: string) => router.push("/cuenta/citas" + q);
   const B: Bloque[] = [{ type: "chips", items: [{ l: `${E2("Próximas", "Upcoming")} · ${d.n.up}`, on: f === "up", onClick: () => ir("") }, { l: `${E2("Pasadas", "Past")} · ${d.n.past}`, on: f === "past", onClick: () => ir("?f=past") }] }];
-  if (f === "up" && d.filas.length) B.push({ type: "note", tone: "info", ic: "info", s: E2("Toda reservación es una solicitud: queda confirmada solo cuando el negocio responde.", "Every booking is a request: it is confirmed only when the business replies.") });
+  if (f === "up" && d.filas.length) B.push({ type: "note", tone: "info", ic: "info", s: E2("Algunas se confirman al instante y otras esperan la respuesta del negocio. Cada una dice en qué está.", "Some are confirmed instantly and others wait for the business to reply. Each one shows where it stands.") });
   B.push(d.filas.length ? { type: "rows", rows: d.filas.map((c): Fila => {
     const x = c.st === "pend" ? E2("Solicitud enviada · esperando respuesta", "Request sent · waiting for a reply") : c.st === "alt" ? E2("Te proponen un cambio. Ábrela para decidir.", "They propose a change. Open it to decide.")
       : c.st === "no" ? (c.cita ? E2("No pudo tomarla. Ábrela para buscar otra hora.", "They could not take it. Open it to find another time.") : E2("El restaurante no pudo. Ábrela para ver otras horas.", "The restaurant could not. Open it to see other times."))
@@ -42,7 +42,7 @@ export function Citas({ d, f, es, yo, pagina, otros = [] }: { d: MisReservas; f:
       insc_started: ["EN CURSO", "IN PROGRESS", "signal"], insc_cancel_req: ["CANCELACIÓN PEDIDA", "CANCELLATION REQUESTED", "action"], insc_done: ["TERMINADA", "FINISHED", "ink"], insc_declined: ["NO PUDO", "NOT POSSIBLE", "danger"],
       insc_expired: ["SIN RESPUESTA", "NO REPLY", "neutral"], insc_cancelled: ["CANCELADA", "CANCELLED", "neutral"],
       // 4ie · Visitas, pruebas de manejo, citas, precalificaciones y ofertas (D-…).
-      vis_pending: ["PENDIENTE", "PENDING", "action"], vis_change_proposed: ["TE PROPONEN UN CAMBIO", "CHANGE PROPOSED", "action"], vis_confirmed: ["CONFIRMADA", "CONFIRMED", "signal"],
+      vis_pausa: ["EN ESPERA", "ON HOLD", "action"], vis_pending: ["PENDIENTE", "PENDING", "action"], vis_change_proposed: ["TE PROPONEN UN CAMBIO", "CHANGE PROPOSED", "action"], vis_confirmed: ["CONFIRMADA", "CONFIRMED", "signal"],
       vis_done: ["PASÓ", "HAPPENED", "ink"], vis_noshow: ["NO FUISTE", "MISSED", "neutral"], vis_declined: ["NO PUDO", "NOT POSSIBLE", "danger"], vis_expired: ["SIN RESPUESTA", "NO REPLY", "neutral"], vis_cancelled: ["CANCELADA", "CANCELLED", "neutral"],
       pending: ["ENVIADO", "SENT", "action"], change_proposed: ["FALTA ALGO", "ITEM MISSING", "action"], confirmed: ["TE LO GUARDAN", "HELD", "signal"], declined: ["NO LO TIENEN", "NOT IN STOCK", "danger"], done: ["RECOGIDO", "PICKED UP", "ink"] };
     const K = { plan: [E2("Plan", "Plan"), "calendar", "/plan/"], rental: [E2("Renta", "Rental"), "wrench", "/renta/"], hold: [E2("Apartado", "Hold"), "bag", "/apartado/"], enrollment: [E2("Inscripción", "Enrollment"), "calendar", "/insc/"], visit: [E2("Visita", "Visit"), "key", "/vis/"] } as const;

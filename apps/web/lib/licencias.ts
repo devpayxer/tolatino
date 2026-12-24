@@ -78,7 +78,7 @@ export async function barrerLicencias() {
   const v = await db().query(
     `select licencias_refrescar(x.negocio) from (
        select distinct l.business_id as negocio from licenses l join business_stats_cache s on s.business_id = l.business_id
-        where l.status = 'valid' and l.expires_on <= (now() at time zone 'America/New_York')::date and l.kind = any(s.lic_valid) and not licencia_vale(l.id)
+        where l.status = 'valid' and l.expires_on <= (now() at time zone zona_negocio(l.business_id))::date and l.kind = any(s.lic_valid) and not licencia_vale(l.id)
           and not exists (select 1 from licenses o where o.business_id = l.business_id and o.kind = l.kind and o.status = 'valid' and licencia_vale(o.id))
         order by 1 limit 200) x`);
   return { abiertas: r.rowCount ?? 0, vencidas: v.rowCount ?? 0 };

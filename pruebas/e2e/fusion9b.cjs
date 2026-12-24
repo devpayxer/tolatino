@@ -78,9 +78,14 @@ const tel = () => { if (!pila.length) pila = telefonosLibres('570555', 50); retu
 /* Los casos, uno por fila «mover» del mapa (tabla.columna). Cada uno escribe lo suyo para D (y lo de otras personas encima) y devuelve las filas a
    mirar: { donde } se mueve a H; { donde, queda: '<columna o tabla de CON_LA_OTRA>' } se queda en D por apuntar a H; { donde, choque: true } se queda
    por chocar con lo que H ya tiene. `x` es el ayudante: q1 (una fila), y lo de la base común (cuentas, negocios, publicaciones). */
+const equipoCasa = async (x) => (await x.q1(`with h as (insert into user_homes (user_id, address_id) values ($1, $2) returning id, user_id) insert into home_equipment (user_id, home_id, city_id, kind) select user_id, id, 'hzl', 'calefaccion' from h returning id`, [x.D, x.dir])).id;
 const CASOS = {
   'user_addresses.user_id': async (x) => [{ donde: `id = '${x.dir}'` }],
   'user_homes.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_homes (user_id, address_id) values ($1, $2) returning id`, [x.D, x.dir])).id}'` }],
+  // 23 dic (Hogar H-7, 0840) · Los equipos, «Lo hice yo» y los recordatorios de la casa se mueven con su casa.
+  'home_equipment.user_id': async (x) => [{ donde: `id = '${await equipoCasa(x)}'` }],
+  'home_services.user_id': async (x) => { const e = await equipoCasa(x); return [{ donde: `id = '${(await x.q1(`insert into home_services (user_id, home_id, equipment_id, city_id, done_on, what) select user_id, home_id, id, 'hzl', current_date, 'Lo hice yo' from home_equipment where id = $1 returning id`, [e])).id}'` }]; },
+  'home_reminders.user_id': async (x) => { const e = await equipoCasa(x); return [{ donde: `id = '${(await x.q1(`insert into home_reminders (user_id, home_id, equipment_id, city_id, kind, title, due_on, every_months) select user_id, home_id, id, 'hzl', 'equipo', '{"es":"Revisar la calefacción","en":"Check the heating"}', current_date + 30, 12 from home_equipment where id = $1 returning id`, [e])).id}'` }]; },
   'user_vehicles.user_id': async (x) => [{ donde: `id = '${x.carro}'` }],
   // 21 dic (mandato D, 0503) · El millaje, «Lo hice yo» y los recordatorios del carro se mueven con su vehículo.
   'vehicle_odometer.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into vehicle_odometer (user_id, vehicle_id, city_id, miles, source, operation_id) values ($1, $2, 'hzl', 52000, 'taller', $3) returning id`, [x.D, x.carro, x.op])).id}` }],
