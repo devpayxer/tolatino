@@ -161,7 +161,7 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
   const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
-    '@/lib/admin-colas': { colasVisibles: () => ['sop'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
+    '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
   });
   async function caso() {
