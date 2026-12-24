@@ -246,10 +246,11 @@ export async function aplicar(ev: Ev) {
       // Una devolución hecha desde Stripe (no desde la app): el libro se pone al día con lo que dice Stripe.
       const pi = String(o.payment_intent ?? ""), dev = Number(o.amount_refunded ?? 0);
       await txAcceso({ sistema: "stripe" }, async (c) => {
-        const p = (await c.query<{ op: string; st: string }>(
+        const p = (await c.query<{ op: string; st: string; id: string; kind: string }>(
           `update payments set refunded_cents = greatest(refunded_cents, $2), status = case when greatest(refunded_cents, $2) >= amount_cents then 'refunded' else 'partially_refunded' end, updated_at = now()
-            where stripe_payment_intent = $1 and status in ('captured', 'partially_refunded') returning operation_id::text as op, status as st`, [pi, dev])).rows[0];
+            where stripe_payment_intent = $1 and status in ('captured', 'partially_refunded') returning operation_id::text as op, status as st, id::text, kind`, [pi, dev])).rows[0];
         if (p) await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [p.op, p.st]);
+        if (p?.kind === "plan") await (await import("@/lib/plan-meses")).mesSegunPago(c, p.id); // KG + JP · el mes del plan que ese cobro pagaba
       });
       return;
     }

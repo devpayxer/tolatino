@@ -2,7 +2,7 @@
 // restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/plan-meses-base.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs';
+const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs', S3 = 'packages/db/migrations/1272_plan_meses_revisar.sql', CO = 'apps/web/lib/cobros.ts', DI = 'apps/web/lib/disputas.ts', SE = 'apps/web/lib/stripe-eventos.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [S, 'constraint plan_months_un_mes unique (plan_id, month)', 'constraint plan_months_un_mes unique (id, month)', 'perdió una llave'],
@@ -17,7 +17,7 @@ const casos = [
   [T, "greatest(coalesce(m.counted_on, d.dia), m.charge_from)", 'coalesce(m.counted_on, d.dia)', 'antes de lo anunciado'],
   [S, "(p_det->>'reponeDe')::date, ", '', 'en el mes en que cae'],
   [S, "case when p_det ? 'repuestaPor' then 'fuera'\n              when", 'case when', 'además de su repuesta'],
-  [T, 'const v = await mesDeVisita(c, cita);', 'const v = { plan: cita, mes: cita };', 'no mira la fila'],
+  [T, 'const v = await mesDeVisita(c, cita);\n  if (!v) return null;', 'const v = { plan: cita, mes: cita };\n  if (!v) return null;', 'no mira la fila'],
   [T, 'if (duda) return { ok: false, porque: duda };', '', 'sin mirar sus devoluciones'],
   [T, "  await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [planId]);", '', 'sin mirar sus devoluciones'],
   [T, "status in ('pending', 'done') and left(purpose, 16) = $2", "status = 'pending' and left(purpose, 16) = $2", 'un cobro en camino o hecho'],
@@ -39,6 +39,30 @@ const casos = [
   [P, 'await pagadaSegun(c, v.num, async () => v.de !== null && (pagado ??= await mesPagado(c, plan))(v.de))', 'v.de !== null && (pagado ??= await mesPagado(c, plan))(v.de)', 'no pasa por la fila de su mes'],
   [P, "(s.pause_reason = 'servicio' or not ${PAGADA})", "(s.pause_reason = 'servicio' or s.charges_ok = 0)", 'quita una visita pagada'],
   [PV, "coalesce(plan_mes_pagado(s.id, date_trunc('month', s.next_visit_on::timestamp)::date), s.charges_ok > 0 and s.next_visit_on < s.next_charge_on)", 's.charges_ok > 0 and s.next_visit_on < s.next_charge_on', 'frenarPlan no mira la fila'],
+  // Pieza 3 (1272): el estado de la fila sigue a su pago.
+  [T, 'let a: { estado: "paid" | "refunded" | "review"; motivo', 'let a: { estado: EstadoMes; motivo', "la app pone un mes en 'open'"],
+  [T, "from payments where id = $1::bigint and kind = 'plan' for update", "from payments where id = $1::bigint and kind = 'plan'", 'el pago tomado, después su fila'],
+  [T, "m.estado === \"review\" && !q.amano", 'm.estado === "review"', 'vuelve a pagado sin que se vaya la duda'],
+  [T, 'else if (m.estado === "review" && !DUDAS_DEL_PAGO.includes(m.motivo)) a = null;\n', '', 'vuelve a pagado sin que se vaya la duda'],
+  [T, 'if (a.estado === "review" || a.motivo === "devuelto_con_visita")', 'if (a.estado === "review")', 'sale gratis sin que lo vea el equipo'],
+  [T, 'if (p.st === "refunded") { if (m.motivo !== "dos_pagos" && ', 'if (p.st === "refunded") { if (', 'vuelve a pagado sin que se vaya la duda'],
+  [T, "from plan_months m join plan_subscriptions s on s.id = m.plan_id where m.payment_id = $1::bigint and m.state in ('paid', 'refunded', 'review') order by m.state = 'review', m.id limit 1 for update of m", "from plan_months m join plan_subscriptions s on s.id = m.plan_id where m.payment_id = $1::bigint and m.state in ('paid', 'refunded', 'review') order by m.state = 'review', m.id limit 1 for update of m, s", 'solo el pago y su fila'],
+  [CO, '  await mesDelCobro(c, p.id, { sinVisita: x.sinVisita });', '', 'anotarDevolucionPago cambia el dinero'],
+  [CO, '    await mesDelCobro(c, u.pid);\n    await evento(c, l.op, "refunded"', '    await evento(c, l.op, "refunded"', 'cerrarDevolucionPago cambia el dinero'],
+  [CO, '      await mesDelCobro(c, u.pid);\n      await evento(c, u.op, "refund_failed"', '      await evento(c, u.op, "refund_failed"', 'fallarDevolucionPago cambia el dinero'],
+  [CO, '    await mesDelCobro(c, r.pid);\n', '', 'devolucionFallidaEnStripe cambia el dinero'],
+  [DI, '    await mesDeLaDisputa(c, d.id);', '', 'registrarDisputaEn cambia el dinero'],
+  [DI, '  await mesDeLaDisputa(c, x.id);', '', 'efectosCierreEn cambia el dinero'],
+  [DI, '      await mesDeLaDisputa(c, disputa);', '', 'aceptarDisputa cambia el dinero'],
+  [CO, "kind = 'plan'`, [pago])).rows.length) await", "kind = 'full'`, [pago])).rows.length) await", 'ya no llevan el cobro del plan'],
+  [SE, 'if (p?.kind === "plan") await (await import("@/lib/plan-meses")).mesSegunPago(c, p.id);', '', 'charge.refunded cambia el dinero'],
+  [P, '(await enRevision(c, v.num)) || await pagadaSegun(', 'await pagadaSegun(', 'quita la visita de un mes en revisión'],
+  [P, '(await enRevision(c, v.num)) || await visitaYaPagada(', 'await visitaYaPagada(', 'quita la visita de un mes en revisión'],
+  [P, ' and not ${EN_REVISION}\n', '\n', 'quita la visita de un mes en revisión'],
+  [P, 'todas ? await enRevisionPorVenir(c, numero) : [', 'todas ? [] : [', 'quita la visita de un mes en revisión'],
+  [P, 'revisar: r.duda || r.equipo', 'revisar: r.duda', 'devuelve solo un mes en revisión'],
+  [P, 'nadieMira: true, sinVisita: true }', 'nadieMira: true }', 'devuelve solo un mes en revisión'],
+  [S3, 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    when \'recommendation\'', "negocios := negocios || x.business_id;\n    when 'recommendation'", 'de quién es el caso'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -22,6 +22,12 @@ export const MOTIVO: Record<string, Bi> = {
 };
 const ESTADO_STRIPE: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "lost", charge_refunded: "accepted" };
 
+/* KG + JP · Si la disputa es de la mensualidad de un plan del Hogar, el estado de su mes la sigue (plan-meses › mesSegunPago): abierta o perdida, en revisión; ganada, vuelve. En la
+   transacción de quien la escribe. */
+async function mesDeLaDisputa(c: PoolClient, disputa: string): Promise<void> {
+  const p = (await c.query<{ id: string }>(`select p.id::text from disputes d join payments p on p.id = d.payment_id and p.kind = 'plan' where d.id = $1::bigint`, [disputa])).rows[0];
+  if (p) await (await import("./plan-meses")).mesSegunPago(c, p.id);
+}
 async function abrirCaso(c: PoolClient, disputa: string, negocio: string | null, ciudad: string | null) {
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('disputa', 'dispute', $1, $2, $3, 'alta')
                  on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [disputa, negocio, ciudad]);
@@ -69,6 +75,7 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
     // m1 (revisión de Fable de c4a281c) · Un charge.dispute.updated que ya trae el estado final (o la disputa que nace así) deja los efectos del cierre
     // en la misma transacción: si no, el closed que llega después la encuentra «ya en ese estado» (o queda «superado») y nadie los escribía.
     await efectosCierreEn(c, { id: d.id, city: d.city, antes: antes ?? "needs_response" }, d.st);
+    await mesDeLaDisputa(c, d.id); // KG + JP · el mes del plan que ese cobro pagaba (abierta o perdida: en revisión; ganada: vuelve)
     // m4 (quinta revisión de Fable) · escrito: la fila que la base dice que escribió (rowCount del insert / update), para el «aplicado» del webhook.
     return { id: d.id, nuevo: d.nuevo, biz: d.biz, op: d.op, escrito: (dq.rowCount ?? 0) > 0 };
   }
@@ -137,6 +144,7 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
   await c.query(`update disputes set closed_at = now(), updated_at = now() where id = $1::bigint and closed_at is null`, [x.id]);
   if (st === "lost") await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_lost'`, [x.id]);
   if (st === "won") await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_won'`, [x.id]);
+  await mesDeLaDisputa(c, x.id); // KG + JP · el mes del plan
   const k = CERRADA[st];
   if (k) {
     const q = (await c.query<{ id: string }>(
@@ -364,6 +372,7 @@ export async function aceptarDisputa(disputa: string, alGuardar?: AlGuardar<{ ca
     if (u.rowCount || ahora === "lost") {
       await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint)`, [disputa]);
       await alGuardar?.(c, { cambio: null });
+      await mesDeLaDisputa(c, disputa); // KG + JP · el mes del plan
       return { ok: true } as const;
     }
     await alGuardar?.(c, { cambio: ahora });

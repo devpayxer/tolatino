@@ -142,7 +142,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       for (const [que, razon, rompe, x] of casos) for (const filas of [true, false]) { const g = await negocio(), p = await plan(g, { charges_ok: 1, next_charge_on: hoy, charge_day: Math.min(28, Number(hoy.slice(8))), ...x }), v = await visita(p, V), w = await visita(p, mas(45)), r = await visita(p, mas(12), { det: { repone: 'C-1', reponeDe: DE } });
         if (filas) { await fila(p, MV, 'paid'); await fila(p, mes(mas(45)), 'open'); await fila(p, mes(DE), 'review'); }
         await rompe(g); await PL.barrerPlanes({ numero: p.num }); const S = [await st(v), await st(w), await st(r)], s = await v1(`select status from plan_subscriptions where id = $1`, [p.id]);
-        ok(s.status === 'paused' && S.join() === (filas ? `confirmed,${razon},${razon}` : `${razon},${razon},${razon}`), filas ? `${que}: la pagada por su fila sigue; las sin pagar se quitan` : `${que}, sin filas: como siempre`, { s, S }); }
+        ok(s.status === 'paused' && S.join() === (filas ? `confirmed,${razon},confirmed` : `${razon},${razon},${razon}`), filas ? `${que}: la pagada por su fila y la de un mes en revisión (pieza 3) siguen; la sin pagar se quita` : `${que}, sin filas: como siempre`, { s, S }); }
       [P.cobrarFuera, P.cobrarDirecto] = reales; }
 
     console.log('G · Saltar y cancelar');

@@ -873,7 +873,9 @@ type InDevolver = { paymentId: string; centavos: number; por: "business" | "admi
   /* 9dd-6 (cuarta revisión, 0432) · La devolución del PROPIO cierre de Drive (lib/drive-dinero.ts › cerrarDrive, llave «drive-dev-<entrega>»): su plan ya la
      contó antes de su reverso, así que va estándar. Nadie más la pide: cualquier otra devolución de un pedido con reverso de Drive la paga To'Latino
      (una fila keep_transfer) y lo del negocio va aparte (parteTrasDrive). La base lo exige (refunds_conserva_drive). */
-  delCierre?: boolean };
+  delCierre?: boolean;
+  /* KG + JP · La visita de un plan que ese cobro pagaba se quita en ESTA transacción (cancelar el plan): su mes no pasa a revisión (plan-meses › mesSegunPago). */
+  sinVisita?: boolean };
 const STRIPE_NO: Msg = { es: "Stripe no pudo hacer la devolución. Prueba de nuevo en un momento.", en: "Stripe could not make the refund. Try again in a moment." };
 const enCamino = (n: number): Msg => ({ es: `Stripe no contestó. La devolución de ${money(n)} quedó en camino y se termina sola en unos minutos: no la repitas.`,
   en: `Stripe did not answer. The ${money(n)} refund is on its way and finishes by itself in a few minutes: do not repeat it.` });
@@ -888,6 +890,11 @@ const HORAS_LLAVE = 23;
 export const yaDevuelto = (n: number): Msg => (n > 0
   ? { es: `Ya hay una devolución de ${money(n)} hecha hace un momento. Revísala antes de hacer otra.`, en: `There is already a ${money(n)} refund made a moment ago. Review it before making another.` }
   : { es: "Lo devuelto cambió mientras lo mirabas. Actualiza la pantalla antes de devolver.", en: "The refunded amount changed while you were looking at it. Refresh the screen before refunding." });
+/* KG + JP · El dinero de un cobro cambió: si es la mensualidad de un plan del Hogar, el estado de su mes lo sigue (plan-meses › mesSegunPago), en la transacción de quien lo cambia y con
+   el cobro ya tomado. */
+async function mesDelCobro(c: PoolClient, pago: string, x: { sinVisita?: boolean } = {}): Promise<void> {
+  if ((await c.query(`select 1 from payments where id = $1::bigint and kind = 'plan'`, [pago])).rows.length) await (await import("./plan-meses")).mesSegunPago(c, pago, x);
+}
 /* Paso 1, dentro de la transacción de quien llama. Devuelve la devolución (nueva o la que ya tenía esa llave). */
 export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuardar?: AlGuardar<{ pago: string; centavos: number }>):
   Promise<{ ok: true; id: string; monto: number; estado: "pending" | "done" | "manual" } | { ok: false; msg: Msg }> {
@@ -933,6 +940,7 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || !!drive])).rows[0]!.id;
   if (drive && drive.parte + drive.credito > 0) await (await import("./drive-dinero")).anotarParteDevolucion(c, { entrega: drive.entrega, devolucion: id, centavos: drive.parte, credito: drive.credito, actorId: x.actorId });
   await alGuardar?.(c, { pago: p.id, centavos: n });
+  await mesDelCobro(c, p.id, { sinVisita: x.sinVisita }); // KG + JP · el mes del plan que ese cobro pagaba
   return { ok: true, id, monto: n, estado: "pending" };
 }
 
@@ -982,16 +990,17 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
     await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [r.id]);
     // 'failed' libera el saldo (el tope cuenta solo lo pendiente y lo hecho) y su llave (la fila guarda la original con «~fallida-<id>»): el
     // mismo toque otra vez es otro intento, como antes, sin una fila que diga «hecha».
-    const u = (await c.query<{ op: string; otra: string | null; raiz: string | null }>(
+    const u = (await c.query<{ op: string; pid: string; otra: string | null; raiz: string | null }>(
       `update refunds r set status = 'failed', attempts = least(10000, r.attempts + 1), last_error = left($2, 120), idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text
          from payments p where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and p.id = r.payment_id
-       returning p.operation_id::text as op, r.retry_of::text as otra, (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = r.lines_of) as raiz`, [r.id, codigo])).rows[0];
+       returning p.operation_id::text as op, p.id::text as pid, r.retry_of::text as otra, (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = r.lines_of) as raiz`, [r.id, codigo])).rows[0];
     if (u?.otra) {
       // 0209 · La de otra vez de unos boletos: lo que la cancelación del evento contaba vuelve a restarse (devolverOtraVez lo había sumado).
       const cx = /^evtcx-(\d{1,18})-\d{1,18}$/.exec(u.raiz ?? "");
       if (cx) await c.query(`update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2::int) where id = $1::bigint`, [cx[1], r.amt]);
     }
     if (u) {
+      await mesDelCobro(c, u.pid);
       await evento(c, u.op, "refund_failed", { es: `Stripe no hizo la devolución de ${money(r.amt)}`, en: `Stripe did not make the ${money(r.amt)} refund` });
       // 9t2 · La fila del caso de Soporte (la misma llave) queda fallida con ella, en la misma transacción: nadie tiene que volver a tocar.
       await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem, STRIPE_NO.es]);
@@ -1067,6 +1076,7 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
     const p = (await c.query<{ uid: string; num: string; kind: string; brand: string | null; l4: string | null }>(
       `select p.user_id::text as uid, o.number as num, o.kind, p.card_brand as brand, p.card_last4 as l4 from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [u.pid])).rows[0]!;
     await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [l.op, l.st]);
+    await mesDelCobro(c, u.pid);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
     return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva };
   });
@@ -1285,6 +1295,7 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
             y as (select p.id, least(p.amount_cents, greatest(x.hecho, p.refunded_cents - $2::int)) as dev from payments p, x where p.id = $1::bigint)
        update payments p set refunded_cents = y.dev, status = case when y.dev >= p.amount_cents then 'refunded' when y.dev > 0 then 'partially_refunded' else 'captured' end, updated_at = now()
          from y where p.id = y.id and p.status in ('captured', 'partially_refunded', 'refunded') returning p.status as st, p.operation_id::text as op`, [r.pid, r.amt])).rows[0];
+    await mesDelCobro(c, r.pid);
     if (l) {
       await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [l.op, l.st]);
       await evento(c, l.op, "refund_failed", { es: `Stripe no pudo completar la devolución de ${money(r.amt)}: el dinero no llegó a la tarjeta`, en: `Stripe could not complete the ${money(r.amt)} refund: the money did not reach the card` });
