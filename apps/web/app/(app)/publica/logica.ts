@@ -113,7 +113,7 @@ const leePrecio = (t: unknown) => leerDinero(t, { min: 0, max: 1_000_000 });
 export const pesos = (p: unknown): number => (numeroDe(p, leePrecio, 0) || 0) / 100;
 export const precioFrase = (p: unknown) => primerMal([p, leePrecio]);
 export const precioMal = (d: Borrador) => {
-  if (altaCat(d)) return null;
+  if (altaCat(d)) return primerMal(...(d.cust || []).map((c) => [c.p, leePrecio] as const)); // los del catálogo se ponen en el panel; los propios se escriben aquí
   const S = d.sel || {}, L = rows(d).filter((r) => r.on && r.u !== "gratis" && S[r.key]?.p != null).map((r) => S[r.key]!.p);
   return primerMal(...[...L, ...(d.cust || []).map((c) => c.p)].map((p) => [p, leePrecio] as const));
 };
@@ -161,7 +161,7 @@ export function locOk(d: Borrador) {
 export function ok(st: string, d: Borrador, dupPendiente = false) {
   if (st === "B1") return !!d.cat && (d.subs || []).length > 0 && (d.name || "").trim().length >= 2 && !dupPendiente;
   if (st === "C1") return Fl.valid(d.cat, d.own, d);
-  if (st === "D1") return altaCat(d) ? okAuto(d) : items(d).length > 0 && !precioMal(d);
+  if (st === "D1") return altaCat(d) ? okAuto(d) && !precioMal(d) : items(d).length > 0 && !precioMal(d);
   if (st === "E1") return locOk(d) && daysOf(d).some((x) => x.on);
   if (st === "F1") return !!d.cover;
   return true;

@@ -24,7 +24,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
   const TAG = `[numamb ${Date.now().toString(36)}]`, COMIDA = 'sabor-dominicano', NOCHE = 'la-terraza-night', VEC = telLibre();
   const TIENDA = 'boutique-yaritza';
   const ENTREGA = sql(`select row_to_json(d)::text from delivery_settings d where business_id = '${COMIDA}'`), volverHoras = abiertoTodoElDia(COMIDA);
-  sql(`update delivery_settings set delivery = true, pickup = true, pay_card = false, pay_cash_delivery = true, ask_tip = true, zone_mi = 3, fee_cents = 300, free_over_cents = null, min_order_cents = 0, travel_min = 15, last_delivery_min = 0, who = 'team', auto_accept = false where business_id = '${COMIDA}'`);
+  sql(`update delivery_settings set delivery = true, pickup = true, pay_card = false, pay_cash_delivery = true, ask_tip = true, zone_mi = 3, fee_cents = 300, free_over_cents = 0, min_order_cents = 0, travel_min = 15, last_delivery_min = 0, who = 'team', auto_accept = false where business_id = '${COMIDA}'`);
   sql(`update businesses set modules_off = modules_off - 'delivery' where id = '${COMIDA}'`); sql(`update menu_settings set pause_until = null where business_id = '${COMIDA}'`);
   sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where id = ${PLATO[0]}`);
   sql(`update businesses set modules_on = array(select distinct x from unnest(modules_on || array['eventos']) x), modules_off = modules_off - 'eventos' where id = '${NOCHE}'`);

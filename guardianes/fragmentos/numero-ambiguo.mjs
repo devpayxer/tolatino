@@ -9,6 +9,7 @@
 //   (4) el módulo no borra comas a ciegas: solo quita las de miles bien puestas (partes, MILES), y tecleo() deja la coma y el punto;
 //   (5) la propina se lee igual en Pagar y en lib/pedir.ts, desde el texto escrito;
 //   (6) un precio ya guardado que cambia diez veces o más se confirma en el servidor (pideConfirmar en cada archivo de CONFIRMAN);
+//   (8) un monto que cambió de unidad sin cambiar de nombre rechaza la forma vieja (FORMA_VIEJA);
 //   (7) numero-escrito.ts, el puente viejo, solo lo usa Inmuebles.tsx (lista cerrada PENDIENTES: solo puede bajar; sin nadie que lo use, se borra).
 // No son números: lo que conserva letras (códigos, licencias), los puntos de «dic.» en una fecha ya escrita, y las listas cerradas de abajo (cada una con su porqué y su cuenta).
 // Al revés: pruebas/alreves/alrevesNumeroAmbiguo.cjs. Unidad: pruebas/unidad/numero-escrito.cjs. De punta a punta: pruebas/e2e/numero-ambiguo.cjs.
@@ -47,7 +48,11 @@ const CERRADAS = [
 ];
 // (6) dónde se edita un precio ya guardado
 const CONFIRMAN = ["app/panel/acciones-menu.ts", "app/panel/acciones-oficios.ts", "app/panel/acciones-rentas.ts", "app/panel/acciones-servicios.ts", "lib/autos.ts", "lib/config.ts", "lib/evento-privado.ts", "lib/evt.ts", "lib/jobs.ts",
-  "lib/margenes.ts", "lib/novedades.ts", "lib/reparto-paga.ts"];
+  "lib/margenes.ts", "lib/novedades.ts", "lib/reparto-paga.ts", "lib/reparto-prohibidos.ts", "lib/reparto-tarifas.ts", "lib/repartidor-terminos.ts", "app/admin/acciones-confianza.ts"];
+// (8) un campo que cambió de unidad sin cambiar de nombre: la pantalla abierta antes mandaría 500 y sería $500. Se rechaza la forma vieja.
+const FORMA_VIEJA = [["app/(app)/eventos/publicar/acciones.ts", 'typeof x.precio !== "string"'], ["lib/pedir.ts", 'typeof p.propina.texto !== "string" && (p.propina as { monto?: unknown }).monto != null']];
+// Las opciones (de un plato y de un servicio) también son un precio guardado, y renombrarlas no se salta la confirmación.
+const OPCIONES = ["app/panel/acciones-menu.ts", "app/panel/acciones-servicios.ts"];
 const LIMPIA = /\.replace(?:All)?\(\s*(?:\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n[])+)\/([a-z]*)|(["'])(.*?)\3)\s*,\s*(["'`])(.*?)\5\s*\)/g;
 const FECHA_ESCRITA = /(?:month|weekday|hour): "(?:short|numeric)"/;
 
@@ -89,7 +94,7 @@ export function numeroAmbiguo({ existsSync, falla, sinComent, codigo }) {
         if (dejaPunto) nota("coma", f, n, `«${m[0]}» borra o cambia la coma de un número («6,75» → 675): usa lib/dinero-comun.ts`);
         else if (soloCifras && /precio|price|monto|propina|\btip|mill|\bmiles\b|amount|pre: "\$"/i.test(l)) nota("coma", f, n, `«${m[0]}» deja «6,75» en 675 en un campo de dinero o de millas: usa lib/dinero-comun.ts`);
       }
-      for (const m of l.matchAll(/im: "decimal"|inputMode="decimal"|pre: "\$"/g)) nota("caja", f, n, `una caja de dinero o de decimales a mano (${m[0]}): usa cajaDinero, cajaCantidad, CampoDinero o CampoCantidad`);
+      for (const m of l.matchAll(/im: "decimal"|inputMode=(?:\{\s*)?["']decimal["']|pre: ["'][+−-]?\$["']|type: "field", k: [^\n]{0,80}?(?:DÓLARES|DOLLARS)/g)) nota("caja", f, n, `una caja de dinero o de decimales a mano (${m[0]}): usa cajaDinero, cajaCantidad, CampoDinero o CampoCantidad`);
       for (const _ of l.matchAll(/\bNumber\([^\n]{0,60}?\) ?\|?\|? ?0?\)? ?\* ?100\b/g)) nota("x100", f, n, "pasa dólares a centavos con Number(…) * 100: usa leerDinero o centavosDe (lib/dinero-comun.ts)");
       for (const _ of l.matchAll(/Math\.(?:min|max)\((?:(?! = )[^\n]){0,80}?(?:\b(?:leerDinero|leerDolares|leerCentavos|centavosDe|numeroDe|enteroDe)\(|\bNumber\([^()\n]*(?:cents|price|precio|propina|\btip|monto|valor|fee|\bdep)\b)/g)) nota("tope", f, n, "recorta en silencio lo que escribió una persona: pásale min y max al lector y rechaza con su frase");
       if (f.endsWith(".tsx")) for (const m of l.matchAll(/\b(?:Number|parseFloat)\((?:[\w.!?[\]]*\.)?(?:precio|price|monto|pago|cobro|propina|tope|valor|dep|deposito|fee|cargo|costo|saldo|cents|amount|tip|tipAmt|rent)\b(?=\s*[)|?!])[^)]*\)/g)) nota("lector", f, n, `«${m[0]}» es otro lector de dinero en una pantalla («6,75» → NaN o 0): usa lib/dinero-comun.ts`);
@@ -118,4 +123,6 @@ export function numeroAmbiguo({ existsSync, falla, sinComent, codigo }) {
   if (!u(PEDIR).includes("leerDinero(p.propina.texto, LIM_NUM.propina)") || !u(PAGAR).includes("leerDinero(t, LIM_NUM.propina)") || !u(PAGAR).includes("...LIM_NUM.propina")) falla(G, PEDIR, 0, "la propina no se lee igual en Pagar y en lib/pedir.ts (leerDinero del texto escrito, LIM_NUM.propina)");
   // (6) diez veces
   for (const f of CONFIRMAN) if (!existsSync(W + f) || !u(W + f).includes("pideConfirmar(")) falla(G, W + f, 0, "guarda un precio que ya existía sin confirmar un cambio de diez veces o más (pideConfirmar)");
+  for (const f of OPCIONES) if (!/parejas\([\s\S]{0,300}?campo: `opcion:/.test(u(W + f))) falla(G, W + f, 0, "las opciones cambian su precio sin confirmar diez veces o más (parejas + pideConfirmar)");
+  for (const [f, x] of FORMA_VIEJA) if (!u(W + f).includes(x) || !u(W + f).includes("PANTALLA_VIEJA")) falla(G, W + f, 0, "acepta el monto en la forma vieja (otra unidad con el mismo nombre): rechaza lo que no es texto con PANTALLA_VIEJA");
 }

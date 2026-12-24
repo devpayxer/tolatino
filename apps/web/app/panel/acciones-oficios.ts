@@ -220,8 +220,9 @@ export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, conf
     };
     const dep = cent(p?.dep, 50000) ?? 0, big = cent(p?.big, 100000), bigOver = cent(p?.bigOver, 10_000_000), min = cent(p?.min, 10_000_000);
     if (mal) return no((mal as { es: string; en: string }).es, (mal as { es: string; en: string }).en);
-    const era = (await c.query<{ dep: number | null; big: number | null }>(`select deposit_cents as dep, deposit_big_cents as big from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
-    const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 }], confirmado);
+    const era = (await c.query<{ dep: number | null; big: number | null; over: number | null; min: number | null }>(`select deposit_cents as dep, deposit_big_cents as big, deposit_big_over_cents as over, deposit_min_price_cents as min from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
+    const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 },
+      { campo: "over", nombre: { es: "Desde qué precio es grande", en: "Price that makes it big" }, antes: big && bigOver ? era?.over : null, ahora: bigOver ?? 0 }, { campo: "min", nombre: { es: "Precio mínimo para pedir depósito", en: "Minimum price to ask for a deposit" }, antes: min ? era?.min : null, ahora: min ?? 0 }], confirmado);
     if (pide) return pide;
     const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
     const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));

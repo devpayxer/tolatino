@@ -5,7 +5,7 @@ import { guardarEvento } from "@/lib/evt";
 import { nuevoBorrador, type Bi, type FormatoKey } from "@/lib/evt-comun";
 import { formatosDe } from "@/lib/evt";
 import { accesoPanel } from "@/lib/panel";
-import { leerDinero, leerEntero, LIM_NUM } from "@/lib/dinero-comun";
+import { leerDinero, leerEntero, LIM_NUM, PANTALLA_VIEJA } from "@/lib/dinero-comun";
 
 /* Publica tu evento (APP-EVT-EDITAR): el formulario corto → el mismo guardarEvento del panel, enviado a revisión (o publicado si el
    organizador está verificado). El servidor revisa quién maneja el negocio, Pro y todo lo del evento. */
@@ -25,6 +25,8 @@ export async function publicarEvento(x: PubIn): Promise<PubRes> {
   if (!F) return { ok: false, error: "otro", msg: { es: "Elige el tipo de evento.", en: "Pick the kind of event." } };
   const hoy = (await db().query<{ h: string }>(`select to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as h from cities c where c.id = $1`, [a.negocio.city_id])).rows[0]!.h;
   // El precio y el cupo llegan como se escribieron: los lee el mismo lector de la pantalla, con sus topes. Lo que no se lee, se dice; nunca es $0 ni otro número.
+  // El precio viajaba antes en centavos y con el mismo nombre: una pantalla abierta antes del cambio mandaría 500 y sería $500. Lo que no es texto no se adivina.
+  if ((x.entrada === "tickets" && typeof x.precio !== "string") || (x.entrada !== "free" && typeof x.cupo !== "string")) return { ok: false, error: "otro", msg: PANTALLA_VIEJA };
   const lp = x.entrada === "tickets" ? leerDinero(x.precio, LIM_NUM.boletoVenta) : null, lc = x.entrada === "free" ? null : leerEntero(x.cupo, { min: 1, max: LIM_NUM.boletos.max });
   if (lp && !lp.ok) return { ok: false, error: "otro", msg: { es: `Precio: ${lp.msg.es}`, en: `Price: ${lp.msg.en}` } };
   if (lc && !lc.ok) return { ok: false, error: "otro", msg: { es: `Cuántos caben: ${lc.msg.es}`, en: `Capacity: ${lc.msg.en}` } };

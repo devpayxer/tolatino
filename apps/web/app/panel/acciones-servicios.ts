@@ -15,7 +15,7 @@ import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
-import { usd, centavosDe, leerDinero, LIM_NUM, numeroDe, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { usd, centavosDe, leerDinero, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
@@ -67,7 +67,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     for (const [m, v] of Object.entries(p?.hacen ?? {})) if (v != null && v !== -1) { const l = leerDinero(v, LIM_NUM.servicio); if (!l.ok) return no(l.msg.es, l.msg.en); sillasP.set(m, l.v); }
     let k: string | null = null, attrs: AttrsSP | null = null, cents2 = cents;
     // CZ (0536) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten y sin nada que cobre. Un precio mayor que $0 lo apaga.
-    const era = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean; cents: number; k: string | null; a: AttrsSP | null }>(`select is_free as g, price_cents as cents, svc_kind as k, svc_attrs as a from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0] : undefined, antesG = era?.g === true;
+    const era = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean; cents: number; k: string | null; a: AttrsSP | null; o: { t: { es: string }; o: { n: { es: string }; p: number }[] }[] | null }>(`select is_free as g, price_cents as cents, svc_kind as k, svc_attrs as a, svc_opts as o from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0] : undefined, antesG = era?.g === true;
     const kG = rub === "fe" ? (p?.k === "curso" ? "curso" : p?.k === "gratis" ? "clase" : "don") : rub ? String(p?.k ?? "") : "", puedeG = !extra && puedeGratis(rub ?? "gen", kG);
     if (p?.gratis === true && !puedeG) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
     const gratis = (p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;
@@ -132,7 +132,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       const de = new Map((await c.query<{ m: string; p: number | null }>(`select member_id::text as m, price_cents as p from staff_services where item_id = $1`, [itemId])).rows.map((x) => [x.m, x.p]));
       const aP = (q: "dep" | "gov" | "child", es: string, en: string) => { const x = (attrs as Record<string, unknown> | null)?.[q], y = (era.a as Record<string, unknown> | null)?.[q]; return typeof x === "number" ? [{ campo: q, nombre: { es, en }, antes: typeof y === "number" ? y : null, ahora: x }] : []; };
       const pide = pideConfirmar([...(k === "pct" || era.k === "pct" || (gratis && cents2 === 0) ? [] : [{ campo: "precio", antes: era.cents, ahora: cents2 }]), ...[...sillasP].map(([m, v]) => ({ campo: `silla:${m}`, antes: de.get(m), ahora: v })),
-        ...aP("dep", "Depósito", "Deposit"), ...aP("gov", "Tarifa del gobierno", "Government fee"), ...aP("child", "Precio de niño", "Child price")], confirmado);
+        ...aP("dep", "Depósito", "Deposit"), ...aP("gov", "Tarifa del gobierno", "Government fee"), ...aP("child", "Precio de niño", "Child price"),
+        ...opts.flatMap((g, i) => { const v = parejas(g.o, (era.o ?? []).find((z) => z.t.es === g.t.es)?.o ?? era.o?.[i]?.o ?? [], (o) => o.n.es); return g.o.map((o, j) => ({ campo: `opcion:${i}:${j}`, nombre: { es: o.n.es, en: o.n.en || o.n.es }, antes: v[j]?.p, ahora: o.p })); })], confirmado);
       if (pide) return pide;
     }
     // La categoría: una que ya existe, una nueva o «Extras».

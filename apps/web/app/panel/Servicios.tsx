@@ -29,7 +29,7 @@ import { filaHerramientaAutos, filaInventario } from "./Autos";
 import { DONATIVO, FE_DE_ITEM, LINEA_FE, LINEA_FUN } from "@/lib/fe-comun";
 import { hNoche } from "@/lib/noche-comun";
 
-import { centavosDe, enteroDe, leerDinero, leerDolares, leerEntero, leerPorcentaje, malEscrito, noSiMal, numeroDe, tecleo, usd as fp, cajaDinero, cajaCantidad, LIM_NUM, type CambioPrecio } from "@/lib/dinero-comun";
+import { textoDeCentavos, centavosDe, enteroDe, leerDinero, leerDolares, leerEntero, leerPorcentaje, malEscrito, noSiMal, numeroDe, tecleo, usd as fp, cajaDinero, cajaCantidad, LIM_NUM, type CambioPrecio } from "@/lib/dinero-comun";
 const durL = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 const minPositivo = (L: number[]) => { const P = L.filter((v) => v > 0); return P.length ? Math.min(...P) : 0; };
 const first = (n: string) => n.split(" ")[0] ?? n;
@@ -177,8 +177,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
-  const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto,
-      hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : String(h.cents / 100)) : null]; })),
+  const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : textoDeCentavos(s0.cents), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto,
+      hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : textoDeCentavos(h.cents)) : null]; })),
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
     : { ...sp0, name: "", en: "", desc: "", descEn: "", sec: sec0, newSec: ex && !secEx ? "Extras" : "", price: ex ? "5" : "", desde: !ex, dur: ex ? 10 : 30, buf: 0, foto: null, visible: true, hacen: Object.fromEntries(X.gente.map((p) => [p.id, ""])), opts: [] };
   const F = c.form<FSvc>(`det:svc:${id}`, base), d = F.d, setF = F.set, out: (Bloque | null)[] = [];
@@ -351,7 +351,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   }
   if (chair && !ex && !gratis) {
     out.push({ type: "note", tone: "info", icon: "info", t: E2("Cada silla pone su precio. Déjalo vacío si esa silla no lo hace.", "Each chair sets its price. Leave it empty if that chair does not do it.") });
-    for (const p of X.gente) out.push(cajaDinero(E2, { k: `${E2("SILLA", "CHAIR")} ${p.silla ?? "—"} · ${first(p.nombre).toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}`, val: d.hacen[p.id] ?? "", cero: true, ph: E2("No lo hace", "Doesn’t do it"), onChange: (v) => setF({ hacen: { ...d.hacen, [p.id]: v || null } }) }));
+    for (const p of X.gente) out.push(cajaDinero(E2, { k: `${E2("SILLA", "CHAIR")} ${p.silla ?? "—"} · ${first(p.nombre).toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}`, val: d.hacen[p.id] ?? "", cero: true, ...LIM_NUM.servicio, ph: E2("No lo hace", "Doesn’t do it"), onChange: (v) => setF({ hacen: { ...d.hacen, [p.id]: v || null } }) }));
     filaG();
   } else {
     if (gratis) { /* sin precio que poner */ }
@@ -398,7 +398,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     : [{ l: E2("Quitar", "Remove"), v: "ghost", icon: "trash", onClick: () => c.setUi({ svDel: id }) }, ...(s0 && !s0.oculto ? [{ l: E2("Ocultar de tu página", "Hide from your page"), v: "ghost", icon: "ban", onClick: () => c.run(() => servicioVisible(c.d.id, id, false), E2("Oculto: no sale en tu página.", "Hidden: not on your page.")) }] : [])];
   // Las formas que ya dicen «gratis» (lo gratis y el curso sin donativo de una iglesia, la visita al salón) se guardan marcadas: elegirlas es marcarlo.
   const formaG = !ex && ((rub === "fe" && (d.k === "gratis" || (d.k === "curso" && !(prV > 0)))) || (rub === "fiesta" && d.k === "visita")), libre = gratis || formaG;
-  const numeros = (x: FSvc) => [...(libre ? [] : chair && !ex ? Object.values(x.hacen).map((v) => [v, leerDinero] as const) : [[x.price, leeP] as const]),
+  const numeros = (x: FSvc) => [...(libre ? [] : chair && !ex ? Object.values(x.hacen).map((v) => [v, (t: unknown) => leerDinero(t, LIM_NUM.servicio)] as const) : [[x.price, leeP] as const]),
     ...(ex ? [] : rub === "fiesta" ? [[x.fcap, leerEntero] as const, [x.fper, leerEntero] as const] : rub === "edu" || rub === "ninos" || rub === "dep" ? [[x.ehrs, leerEntero] as const, [x.edep, leerDolares] as const]
       : rub === "noche" ? [[x.ndep, leerDolares] as const] : rub === "trans" ? [[x.tchild, leerDinero] as const] : rub === "salud" || rub === "pro" ? [[x.gov, leerDolares] as const] : [])];
   const apply = (x: FSvc, ok?: CambioPrecio[] | null) => noSiMal(...numeros(x)) ?? servicioGuardar(c.d.id, isNew ? "new" : id, {

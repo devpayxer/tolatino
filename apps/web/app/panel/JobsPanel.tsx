@@ -179,8 +179,8 @@ function editor(c: Ctx, v: string): Sec {
     { type: "chips", k: E2("TIPO", "TYPE"), items: ["ft", "pt", "fds"].map((k) => ({ l: tipoL(k, es), v: x.kind === k ? "selected" : "filter", onClick: () => F.set({ kind: k }) })) },
     { type: "step", t: E2("Cuántas personas buscas", "How many people you need"), v: String(x.left), onM: () => F.set({ left: Math.max(1, x.left - 1) }), onP: () => F.set({ left: Math.min(20, x.left + 1) }) });
   out.push({ type: "group", k: E2("PAGO · SE VE COMPLETO", "PAY · SHOWN IN FULL") },
-    cajaDinero(E2, { k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, cero: false, ph: "15", onChange: (t) => F.set({ lo: t }) }),
-    cajaDinero(E2, { k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, cero: false, ph: "17", onChange: (t) => F.set({ hi: t }) }),
+    cajaDinero(E2, { k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, cero: false, max: 1000, ph: "15", onChange: (t) => F.set({ lo: t }) }),
+    cajaDinero(E2, { k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, cero: false, max: 1000, ph: "17", onChange: (t) => F.set({ hi: t }) }),
     { type: "rows", items: [{ icon: "dollar", t: E2("Lleva propinas", "Includes tips"), s: E2("Sale «+ propinas» junto al pago.", "Shows “+ tips” next to the pay."), tgOn: x.tips, onTg: () => F.set({ tips: !x.tips }) }] });
   out.push({ type: "group", k: E2("DÍAS Y HORARIO", "DAYS AND HOURS") },
     { type: "chips", k: E2("DÍAS", "DAYS"), items: DL.map((l, i) => ({ l, v: x.dd.includes(i) ? "selected" : "filter", onClick: () => F.set({ dd: x.dd.includes(i) ? x.dd.filter((y) => y !== i) : [...x.dd, i].sort((a, b) => a - b) }) })) },

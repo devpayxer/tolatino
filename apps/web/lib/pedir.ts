@@ -586,6 +586,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (D.tip && p.propina && typeof p.propina === "object") {
         const k = String(p.propina.k);
         // «Otro»: lo que la persona escribió, con el mismo lector y tope de su pantalla. Lo que no se lee o pasa de $100 se dice; nunca se recorta ni se cambia.
+        // Una pantalla abierta antes del cambio manda `monto` y no `texto`: se dice; nunca se queda en $0 callado.
+        if (k === "otro" && typeof p.propina.texto !== "string" && (p.propina as { monto?: unknown }).monto != null) { await c.query("rollback"); return no(PANTALLA_VIEJA.es, PANTALLA_VIEJA.en); }
         const otra = k === "otro" && String(p.propina.texto ?? "").trim() ? leerDinero(p.propina.texto, LIM_NUM.propina) : null;
         if (otra && !otra.ok) { await c.query("rollback"); return no(`Propina: ${otra.msg.es}`, `Tip: ${otra.msg.en}`); }
         propina = k === "otro" ? (otra?.ok ? otra.v : 0) : ["p15", "p18", "p20"].includes(k) ? Math.round((sub * Number(k.slice(1))) / 100) : 0;
@@ -749,7 +751,7 @@ export type PedidoVista = {
   rep9n: { codigo: string | null; foto: string | null; mensajes: { t: string; at: string }[] } | null; // 9n · código del cliente, foto de la entrega, mensajes del repartidor
 };
 
-import { impuestoDeGrupo, leerDinero, LIM_NUM, sinTasa } from "./dinero-comun";
+import { impuestoDeGrupo, leerDinero, LIM_NUM, PANTALLA_VIEJA, sinTasa } from "./dinero-comun";
 import { usd as money } from "./dinero-comun";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 export async function pedidoDe(userId: string, numero: string, lang: Lang): Promise<PedidoVista | null> {

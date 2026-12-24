@@ -23,6 +23,11 @@ const casos = [
   [W + 'lib/evt.ts', 'const preciosDe =', 'const enDolares = (x: unknown) => Math.round(Number(x) * 100);\nconst preciosDe =', 'pasa dólares a centavos con Number'],
   [PAN + 'acciones-menu.ts', 'const leido = leerDinero(p?.price, LIM_NUM.plato),', 'const rec = Math.min(1000000, centavosDe(p?.price)), leido = leerDinero(p?.price, LIM_NUM.plato),', 'recorta en silencio'],
   [W + 'lib/evt.ts', 'pide = pideConfirmar(', 'pide = noPide(', 'sin confirmar un cambio de diez veces o más'],
+  [W + 'app/(app)/eventos/publicar/acciones.ts', 'typeof x.precio !== "string"', 'x.precio == null', 'acepta el monto en la forma vieja'],
+  [W + 'lib/pedir.ts', 'typeof p.propina.texto !== "string" &&', 'false &&', 'acepta el monto en la forma vieja'],
+  [PAN + 'acciones-servicios.ts', 'campo: `opcion:${i}:${j}`', 'campo: `x:${i}:${j}`', 'las opciones cambian su precio sin confirmar'],
+  [W + 'lib/repartidor-terminos.ts', '!era ? null : pideConfirmar(', '!era ? null : noPide(', 'sin confirmar un cambio de diez veces o más'],
+  [ADM + 'acciones-confianza.ts', 'const pide = pideConfirmar(', 'const pide = noPide(', 'sin confirmar un cambio de diez veces o más'],
   [PAN + 'Menu.tsx', '@/lib/dinero-comun', '@/lib/numero-escrito', 'importa numero-escrito'],
   [PAN + 'Inmuebles.tsx', '@/lib/numero-escrito', '@/lib/dinero-comun', 'ya nadie usa el puente'],
   // el módulo

@@ -14,7 +14,7 @@ import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla } from "@/lib/unidad-venta";
-import { leerDinero, primerMal, LIM_NUM, numeroDe, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { leerDinero, primerMal, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -405,9 +405,10 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
     if (sug && !(await c.query(`select 1 from items i join service_templates t on t.id = i.template_id and t.module <> 'svc' where i.id = $1::bigint and i.business_id = $2 and i.removed_at is null and t.opts->($3::int) is not null
       and not coalesce((t.opts->($3::int)->>'talla')::boolean, false)`, [sug.item, b, sug.g])).rowCount) return no("Esas opciones ya no están.", "Those options are gone.");
     if (!nuevo) {
-      // Una opción ya guardada (por su nombre; si solo cambió el nombre, por su lugar) que cambia diez veces o más se confirma.
+      // Una opción ya guardada (por su nombre; si cambió el nombre, por su lugar entre las que quedan sueltas) que cambia diez veces o más se confirma.
       const viejas = (await c.query<{ o: { es: string; cents: number }[] }>(`select options as o from option_groups where id = $2::bigint and business_id = $1 and removed_at is null for update`, [b, grpId])).rows[0]?.o ?? [];
-      const pide = pideConfirmar(opts.map((o, i) => ({ campo: `opcion:${i}`, nombre: { es: o.es, en: o.en || o.es }, antes: (viejas.find((v) => v.es === o.es) ?? (viejas.length === opts.length && !opts.some((z) => z.es === viejas[i]!.es) ? viejas[i] : undefined))?.cents, ahora: o.cents })), confirmado);
+      const era = parejas(opts, viejas, (o) => o.es);
+      const pide = pideConfirmar(opts.map((o, i) => ({ campo: `opcion:${i}`, nombre: { es: o.es, en: o.en || o.es }, antes: era[i]?.cents, ahora: o.cents })), confirmado);
       if (pide) return pide;
     }
     let id = grpId;

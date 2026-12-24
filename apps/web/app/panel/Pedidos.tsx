@@ -351,7 +351,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (puedeDev && c.ui.dev) {
     const dv = c.ui.dev as { n: string; m: string; k: string; visto: number }, cents = centavosDe(dv.n, 0), max = pg!.monto - pg!.devuelto;
     out.push({ type: "group", k: E2("DEVOLVER DINERO", "REFUND MONEY") });
-    out.push(cajaDinero(E2, { k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, cero: false, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v } }) }));
+    out.push(cajaDinero(E2, { k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, cero: false, max: max / 100, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v } }) }));
     out.push({ type: "field", k: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CLIENT SEES IT"), val: dv.m, area: true, rows: 2, max: 200, count: `${dv.m.length}/200`, onChange: (v: string) => c.setUi({ dev: { ...dv, m: v.slice(0, 200) } }) });
     out.push({ type: "note", tone: "ink", icon: "info", t: E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te pagamos esta semana, se descuenta del próximo martes.", "It goes back to their card in 3 to 5 business days. If we already paid you this week, it comes off next Tuesday.") });
     out.push({ type: "acts", items: [

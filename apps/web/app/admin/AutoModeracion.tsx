@@ -15,7 +15,8 @@ import type { ResAdm } from "./acciones-colas";
 import type { ResumenFotos } from "@/lib/fotos-resumen";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { leerDecimal, leerEntero, malEscrito, tecleo, cajaCantidad, cajaDinero, textoDeCentavos } from "@/lib/dinero-comun";
+import { conRedAdm } from "@/lib/con-red";
+import { confirmaAlRepetir, leerDecimal, leerEntero, malEscrito, tecleo, cajaCantidad, cajaDinero, textoDeCentavos } from "@/lib/dinero-comun";
 
 type EF = (es: string, en: string) => string;
 
@@ -83,7 +84,7 @@ export function AutoModeracion({ d, edita, arriba }: { d: AutoMod; edita: boolea
       m: E2(`${r.n30} EN 30 DÍAS`, `${r.n30} IN 30 DAYS`), tag: r.k === "img" && ri.on ? (img.ok ? E2("RESPONDE", "RESPONDING") : E2("NO RESPONDE", "NOT RESPONDING")) : undefined, tone: img.ok ? "signal" : "danger",
       tgOn: r.on, onTg: fija ? () => setToast(Rf!) : !edita ? sinPermiso : () => setConf({ titulo: "", sub: E2(`${r.on ? "Apagar" : "Encender"} «${R.t}». Queda en la auditoría.`, `Turn ${r.on ? "off" : "on"} “${Rt}”. It stays in the audit log.`), peligro: r.on, cta: r.on ? E2("Apagar", "Turn off") : E2("Encender", "Turn on"),
         plantillas: r.on ? [E2("Da demasiados falsos positivos", "Too many false positives"), E2("Prueba controlada", "Controlled test")] : [E2("Volver a la regla de siempre", "Back to the usual rule")], nota: "interna", hacer: (m) => reglaCambiar(r.k, !r.on, m) }),
-      acts: PARAMS[r.k] && edita ? [{ l: E2("Cambiar valores", "Change values"), v: "secondary", icon: "edit", onClick: () => { setVals({ k: r.k, v: Object.fromEntries((PARAMS[r.k] ?? []).map(([key]) => [key, key.endsWith("_cents") ? textoDeCentavos(r.params[key]) : String(r.params[key] ?? "")])) }); setConf({ titulo: "", sub: E2(`Valores de «${R.t}».`, `Values for “${Rt}”.`), cta: E2("Guardar", "Save"), plantillas: [E2("Ajuste por falsos positivos", "Adjustment for false positives"), E2("Más estricto", "Stricter")], nota: "interna", hacer: (m) => reglaParams(r.k, valsRef.current?.v ?? {}, m) }); } }] : undefined };
+      acts: PARAMS[r.k] && edita ? [{ l: E2("Cambiar valores", "Change values"), v: "secondary", icon: "edit", onClick: () => { setVals({ k: r.k, v: Object.fromEntries((PARAMS[r.k] ?? []).map(([key]) => [key, key.endsWith("_cents") ? textoDeCentavos(r.params[key]) : String(r.params[key] ?? "")])) }); setConf({ titulo: "", sub: E2(`Valores de «${R.t}».`, `Values for “${Rt}”.`), cta: E2("Guardar", "Save"), plantillas: [E2("Ajuste por falsos positivos", "Adjustment for false positives"), E2("Más estricto", "Stricter")], nota: "interna", hacer: ((dos) => (m) => dos((ok) => conRedAdm(() => reglaParams(r.k, valsRef.current?.v ?? {}, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) }); } }] : undefined };
   };
   /* R3 · Fotos públicas · revisión automática (decisión AJ): las cuatro capas con su interruptor y sus valores (la misma fila de arriba), el gasto del mes
      de la segunda opinión contra su tope, las cifras del día y de la semana por capa y cinco publicadas por los modelos, al azar, para que una persona

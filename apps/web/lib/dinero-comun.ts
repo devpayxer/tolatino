@@ -142,7 +142,7 @@ function partes(x: string, dec: number): { ent: string; frac: string } | FraseNu
   const puedeMiles = MILES.test(x), cero = !Number(a);
   if (ult === ",") {
     if (dec >= 3) return puedeMiles ? pregunta(x, a, d) : { ent: a, frac: d };
-    return puedeMiles ? { ent: a + d, frac: "" } : cero && a.length <= 1 ? pregunta(x, a, d) : F.forma;
+    return puedeMiles ? { ent: a + d, frac: "" } : cero && a.length <= 1 && Number(d) ? pregunta(x, a, d) : F.forma;
   }
   return dec < 3 && puedeMiles ? pregunta(x, a, d) : { ent: a, frac: d };
 }
@@ -181,6 +181,8 @@ export const leerDinero = (t: unknown, o: LimitesNumero = {}): Leido => { const 
 /* Centavos que YA leyó la pantalla con leerDinero (el borrador de un evento los guarda así) y llegan como número: enteros y dentro de sus límites (en dólares), o se dice. Nunca se recortan. */
 export const leerCentavos = (v: unknown, o: LimitesNumero = {}): Leido => (typeof v === "number" && Number.isSafeInteger(v) ? leerDinero(v / 100, o) : { ok: false, msg: F.vacio });
 /* Los límites de lo que se escribe en la app y mira también el servidor, UNA vez cada uno (en dólares). */
+/* Lo que se contesta cuando una pantalla abierta antes de una versión manda un monto en la forma vieja (otra unidad con el mismo nombre). */
+export const PANTALLA_VIEJA: FraseNumero = { es: "Hay una versión nueva de esta pantalla. Recárgala y escribe el monto otra vez.", en: "There is a new version of this screen. Reload it and type the amount again." };
 export const LIM_NUM = {
   propina: { min: 0, max: 100 }, ayuda: { max: 10000, cero: false }, plato: { max: 10000, cero: false }, opcion: { max: 1000 }, servicio: { max: 10000 }, servicioFe: { max: 30000 },
   boleto: { min: 0, max: 500 }, boletoVenta: { min: 1, max: 500 }, boletos: { min: 0, max: 5000 }, mesaMin: { min: 20, max: 3000 }, mesaDep: { min: 5, max: 3000 }, extraEvt: { min: 1, max: 1000 },
@@ -245,6 +247,11 @@ export const cajaCantidad = (E2: E2Fn, { decimales = 2, min, max, signo, cero, .
 export type CambioPrecio = { campo: string; nombre?: FraseNumero; antes: number; ahora: number };
 export type PideConfirmar = { ok: false; mensaje: FraseNumero; confirma: CambioPrecio[] };
 export const cambioGrande = (antes: number | null | undefined, ahora: number): boolean => antes != null && antes > 0 && (ahora >= antes * 10 || ahora * 10 <= antes);
+/* Lo de ahora con lo de antes, uno a uno: por su nombre y, si el nombre cambió, por orden entre los que quedaron sueltos (renombrar y agregar a la vez no se salta la confirmación). */
+export const parejas = <A, B>(ahora: readonly A[], antes: readonly B[], nombre: (x: A | B) => string): (B | undefined)[] => {
+  const L = ahora.map((x) => antes.find((y) => nombre(y) === nombre(x))), libres = antes.filter((y) => !L.includes(y));
+  return L.map((y) => y ?? libres.shift());
+};
 export const pideConfirmar = (L: readonly { campo: string; nombre?: FraseNumero; antes: number | null | undefined; ahora: number }[], confirmado: unknown): PideConfirmar | null => {
   const ya = Array.isArray(confirmado) ? (confirmado as Partial<CambioPrecio>[]) : [];
   const confirma = L.filter((x) => cambioGrande(x.antes, x.ahora)).map((x) => ({ campo: x.campo, ...(x.nombre ? { nombre: x.nombre } : {}), antes: x.antes as number, ahora: x.ahora }));

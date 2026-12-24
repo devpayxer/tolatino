@@ -358,7 +358,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     if (p.id && /^\d{1,18}$/.test(String(p.id))) {
       const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; now: number | null; n: number }>(
         `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, bp.price_now_cents as now, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
-           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2`, [p.id, negocio])).rows[0];
+           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2 for update of bp`, [p.id, negocio])).rows[0];
       if (ya && ya.n > 0 && (!cupon || ya.code !== cupon.code || ya.off !== cupon.off || ya.min !== cupon.min))
         return { ok: false as const, msg: { es: "Este cupón ya se usó: su código, descuento y mínimo no cambian. Termínalo y crea otro.", en: "This coupon was already used: its code, discount and minimum do not change. End it and create another." } };
       const pide = pideConfirmar([...(cupon ? [{ campo: "off", nombre: { es: "Descuento", en: "Discount" }, antes: ya?.off, ahora: cupon.off }, { campo: "min", nombre: { es: "Compra mínima", en: "Minimum order" }, antes: ya?.min, ahora: cupon.min }] : []),

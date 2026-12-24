@@ -104,9 +104,10 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
     const antes = (await c.query(`select is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, jsonb_array_length(menus) as menus, jsonb_array_length(extras) as extras from private_event_settings where business_id = $1`, [negocio])).rows[0] ?? null;
     // Un precio ya guardado (el local entero, un menú o un extra) que cambia diez veces o más se confirma.
     if (antes) {
-      const pide = pideConfirmar([...(whole == null ? [] : [{ campo: "local", nombre: { es: "Todo el local", en: "Whole place" }, antes: a0.wholeCents, ahora: whole }]),
-        ...menus.flatMap((x) => (x.cents == null ? [] : [{ campo: `menu:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: a0.menus.find((y) => y.k === x.k)?.cents, ahora: x.cents }])),
-        ...extras.flatMap((x) => (x.cents == null ? [] : [{ campo: `extra:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: a0.extras.find((y) => y.k === x.k)?.cents, ahora: x.cents }]))], confirmado);
+      const v0 = await ajustesEvp(negocio, c); // lo guardado ahora, con el negocio bloqueado: no lo que se leyó antes de entrar
+      const pide = pideConfirmar([...(whole == null ? [] : [{ campo: "local", nombre: { es: "Todo el local", en: "Whole place" }, antes: v0.wholeCents, ahora: whole }]),
+        ...menus.flatMap((x) => (x.cents == null ? [] : [{ campo: `menu:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: v0.menus.find((y) => y.k === x.k)?.cents, ahora: x.cents }])),
+        ...extras.flatMap((x) => (x.cents == null ? [] : [{ campo: `extra:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: v0.extras.find((y) => y.k === x.k)?.cents, ahora: x.cents }]))], confirmado);
       if (pide) return { ok: false, msg: pide.mensaje, confirma: pide.confirma };
     }
     await c.query(
