@@ -97,7 +97,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select l.next_review::text from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lnext,
             (select count(*)::int from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id and a.at > now() - interval '30 days') as vjn,
             (select a.after->>'frase' from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id order by a.at desc limit 1) as vjf,
-            (select i.name->>'es' from items i where q.queue = 'vivienda' and q.subject_kind = 'listing' and i.id = entero_o_nulo(q.subject_id)) as vji,
+            (select i.name->>'es' from items i where q.queue in ('vivienda', 'mano') and q.subject_kind = 'listing' and i.id = entero_o_nulo(q.subject_id)) as vji,
             case when q.subject_kind = 'com_post' then (select left(p.body, 90) from com_posts p where p.id = entero_o_nulo(q.subject_id))
                  when q.subject_kind = 'com_comment' then (select left(c.body, 90) from com_comments c where c.id = entero_o_nulo(q.subject_id)) end as ctext,
             (select count(*)::int from content_reports cr where q.subject_kind in ('com_post', 'com_comment', 'user') and cr.target_kind = q.subject_kind and cr.target_id = q.subject_id and cr.status = 'open') as cn,
@@ -146,6 +146,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Pidió el sello de verificación" }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
       : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
+      : x.queue === "mano" ? { title: `Escrito a mano · ${b}`, sub: `«${x.vji ?? "Artículo"}» · ${x.priority === "alta" ? "oculto hasta que se decida" : "publicado, para mirarlo"}` }
       : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji ?? "Propiedad"}»` }
       : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · nada se publicó` }
       : x.queue === "cambio" && x.subject_kind === "sensitive_change" ? { title: `${CAMBIO_L[x.sctype ?? ""] ?? "Cambio sensible"} · ${x.sname ?? b}`, sub: "Cambio sensible · lo aprueba otra persona" }
@@ -392,6 +393,7 @@ export async function caso(s: Staff, id: string) {
       `select reason, note, created_at as at from photo_reports where media_id = $1::uuid and status = 'open' order by created_at`, [q.subject_id])).rows;
     return { ...base, negocio, foto: m ?? null, reportes: reps };
   }
+  if (q.queue === "mano" && q.business_id) return { ...base, negocio, mano: await (await import("./escrito-a-mano")).casoEscrito(db(), q.subject_id, q.business_id) };
   if (q.queue === "plantones") {
     // 4ie · Las visitas marcadas «No vino» en 30 días: cuál, qué, para cuándo y cuándo se marcó. Nunca la nota ni la dirección del cliente.
     const L = (await db().query<{ num: string; que: string; item: string | null; dia: string; marcada: string; quien: string }>(

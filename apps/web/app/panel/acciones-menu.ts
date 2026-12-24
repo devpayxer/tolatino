@@ -14,6 +14,7 @@ import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla } from "@/lib/unidad-venta";
+import { revisarEscritos } from "@/lib/escrito-a-mano";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -198,8 +199,9 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     }
     const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
     await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...de(rest, edad, clase, tax) });
+    const { aviso } = await revisarEscritos(c, b, [id]); // 1146 · lo escrito a mano, contra el catálogo
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
-    return { ok: true, id } as Res & { id: string };
+    return { ok: true, id, ...(aviso ? { aviso } : {}) } as Res & { id: string };
   });
 }
 
@@ -270,8 +272,9 @@ export async function platoDuplicar(negocio: string, itemId: string): Promise<Re
          from items where id = $2::bigint and business_id = $1 and removed_at is null returning id::text`, [a.negocio.id, itemId])).rows[0];
     if (!r) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left, updated_by) select $1::bigint, business_id, label, sort, 0, $3 from item_variants where item_id = $2::bigint and business_id = $4 and removed_at is null`, [r.id, itemId, a.yo.id, a.negocio.id]);
+    const { aviso } = await revisarEscritos(c, a.negocio.id, [r.id]); // 1146 · la copia tampoco se salta la revisión
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
-    return { ok: true, id: r.id } as Res & { id: string };
+    return { ok: true, id: r.id, ...(aviso ? { aviso } : {}) } as Res & { id: string };
   });
 }
 

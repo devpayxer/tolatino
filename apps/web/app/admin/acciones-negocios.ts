@@ -311,6 +311,7 @@ export async function licencia(id: string, licId: string, accion: "valid" | "not
       `update licenses set status = $2, status_reason = $3, biz_reason = case $2 when 'not_found' then 'no_aparece' when 'expired' then 'vencida' end, checked_at = now(), checked_by = $4, updated_at = now(),
               verified_at = case when $2 = 'valid' then now() else verified_at end, verified_by = case when $2 = 'valid' then $4 else verified_by end,
               next_review = case when $2 = 'valid' then (now() + interval '3 months')::date else next_review end where id = $1::bigint`, [licId, accion, m, s.id]);
+    await (await import("@/lib/escrito-a-mano")).revisarAbiertos(c, b.id); // 1146 · lo escrito a mano que la esperaba
     await c.query(`select licencias_refrescar($1)`, [b.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, b.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     await recalcularFiltrosSP(c, b.id); // «El médico habla español» sale de las licencias verificadas del equipo
     await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where queue = 'lic' and subject_id = $1 and status = 'open'`, [String(licId), accion, m, s.id]);
@@ -334,6 +335,7 @@ export async function platoOcultar(id: string, itemId: string, ocultar: boolean,
     if (!it) return E2("Ese plato ya no está en el menú.", "That dish is no longer on the menu.");
     if ((it.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve en el menú.", "It already shows on the menu.");
     await c.query(`update items set status = $3, hidden_reason = $4, hidden_by = $5, updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id, ocultar ? "hidden" : "live", ocultar ? m : null, ocultar ? s.id : null]);
+    await (await import("@/lib/escrito-a-mano")).cerrarRevision(c, itemId, ocultar ? "no" : "ok", m); // 1146 · si esperaba en «Escrito a mano», ya se decidió aquí
     await auditar(c, { actor: s.id, action: ocultar ? "menu.plato.ocultar" : "menu.plato.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { plato: it.name, estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
     return null;
   }, ocultar ? E2("Plato oculto. El dueño ve el motivo en su panel.", "Dish hidden. The owner sees the reason in their panel.") : E2("El plato se ve otra vez.", "The dish shows again."));

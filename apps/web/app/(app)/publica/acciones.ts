@@ -17,6 +17,7 @@ import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat } from "@/lib/onb/alt
 import { sigueDe } from "@/lib/onb/alta-sigue";
 import { aplicarRespuestas } from "@/lib/onb/alta-respuestas";
 import { altaLista } from "@/lib/onb/alta-lista";
+import { revisarEscritos, type Revisado } from "@/lib/escrito-a-mano";
 import { controlAlta } from "@/lib/onb/sugerencias";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
@@ -206,7 +207,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const nombreYo = [me.first_name, me.last_name].filter(Boolean).join(" ") || me.nick || "Dueño";
   const minutos = d.t0 ? Math.max(1, Math.round((Date.now() - Number(d.t0)) / 60000)) : 0;
   const acepta = await contextoAceptar();
-  let id: string, creados = 0;
+  let id: string, creados = 0, escritos: Revisado["ocultos"] = [];
   try { // E-1 · fuera del de las fotos: «ya publicado» (otro toque) y el alta de Auto que no se pudo hacer (todo se deshizo)
   try { id = await tx(async (c) => {
     // E-1 (cambio 11) · Un candado por persona: dos toques de «Publicar» no crean dos negocios; el segundo ve el primero y lo devuelve.
@@ -299,6 +300,8 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
     if (d.cat && !auto && !catOn) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: [...its, ...guardadas(d).map((it) => ({ ...it, ret: true }))].map((it) => ({ ret: "ret" in it, n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
+    // 1146 (IX) · Lo que escribió él («Agregar otro»), contra el catálogo: la misma función que el panel. Lo que lo dice tal cual queda oculto y se le avisa.
+    if (d.cust.length) escritos = (await revisarEscritos(c, slug, (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and template_id is null and name->>'es' = any($2::text[])`, [slug, d.cust.map((x) => x.n)])).rows.map((x) => x.id))).ocultos;
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
     if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
     if (op === "rento" && d.join)
@@ -310,6 +313,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     return slug;
   }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.", "F1"); throw e; }
   } catch (e) { if (e instanceof YaPublicado) return publicadoDe(me.id); if (e instanceof AltaAutoNo || e instanceof AltaCatNo) return no(e.es, e.en, e.paso); throw e; }
+  for (const x of escritos.slice(0, 3)) await (await import("@/lib/avisos")).avisarNegocio(id, "biz_mano_espera", { item: `«${x.nombre}»` }, { href: `/panel/${id}/vendes` }).catch(() => undefined);
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });
