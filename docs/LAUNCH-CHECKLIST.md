@@ -2506,7 +2506,19 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.
 - [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
 - [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
-- [ ] **→ 9k** · a2-ui-panel en iPhone SE con WebKit (24 dic): sin confirmar. Lo confirma la próxima corrida con los anchos extremos.
+- [ ] **→ 9k** · Reseñas: cuando S-97 esté en main, una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts).
+- [ ] **→ 9k** · Videos retenidos: validar en otra migración `media_owner_kind_check` y `media_video_quitado` (1129); decidir cuánto se guardan los archivos de una subida de video que no terminó; probar a la vez retener un video y borrar la cuenta; revisar cada cierto tiempo las copias aparte que no tengan su fila.
+- [ ] **→ 9k** · Videos: medir videos_por_conciliar con 50 000 videos. Con un iPhone real, comprobar que el video privado del panel se puede adelantar.
+- [ ] **→ fase 9** · Probar el vaciado real de Cloudflare con un video pedido por partes.
+- [ ] **→ 9k** · Camión de comida: pone su lugar en Panel › Dirección y mapa, que pide calle, número y código postal. DoorDash deja al camión cambiar de lugar cada día o compartir su GPS; aquí falta.
+- [ ] **→ 9k** · Mercados: una disputa perdida no sale en «devuelto» de Transacciones; si la conciliación corre con una retención de más a medio soltar, sale como diferencia; mientras el mercado corrige, la línea del cliente enseña el peso nuevo con el precio estimado; la Ayuda del equipo suma los cobros del mercado sin prueba propia.
+- [ ] **→ 9k** · INESTABLE, causa desconocida · a2-ui-panel en iPhone SE con WebKit (24 dic). Dueño: Arreglos, con el CI (aquí no hay WebKit). En 51476341837 falló «y vuelve a sonar»
+      (con arreglo ya hecho); en 51569437108, dos veces, «Sin conexión en vivo… cada 15 segundos y no suena». En Chromium a ese ancho y en iPad pasa. Si vuelve a fallar, la prueba dice qué
+      enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
+- [ ] **→ 9k** · Causa desconocida · c6-dieta-ui en iPad con WebKit (24 dic, 51569437108, dos veces): en la vista de computadora, «ALERGIAS Y DIETA» no llega a estar viva en 15 s. En la de
+      teléfono de esa misma corrida pasa, y en Chromium a 1194 de ancho está viva enseguida. Dueño: Comida 2, con el CI.
+- [ ] **→ 9k** · Lo que se escribe antes de que la pantalla termine de conectar se pinta y se pierde (24 dic): en «Pedir a hasta 3» de Autos, con el JavaScript demorado 2,5 s, la nota escrita queda en
+      «0 / 500» y el botón sigue apagado. auto-fam-flota salió roja por eso (la prueba ya espera). Falta mirar la app: con señal lenta le pasa a una persona, y puede pasar en cualquier formulario.
 - [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
       `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
       `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
@@ -2553,6 +2565,11 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Traspaso: probar con Stripe real la devolución de un cobro en camino y la de un patrocinio de evento (24 dic).
 - [ ] **→ 9b** · Traspaso: la cuenta de Stripe sigue a nombre del dueño anterior hasta que se conecte otra (Alta y S-72) (24 dic).
 - [ ] **→ 9b** · CTA-2: quitar el freno de cambio de dueño (cobraPorLaApp) en el commit que suelte la cuenta de cobro (Alta y Equipo) (24 dic).
+- [ ] **→ 9b** · S-72 (VIII): no se sirve sin la parte de eventos de Equipo (1247, corre después de la 1147) (24 dic).
+- [ ] **→ 9b** · intento-nuevo.cjs falló una vez en 47 corridas: si vuelve, guardar su salida y sim_intents (24 dic).
+- [ ] **→ 9b** · IX: al vencer o retirarse una licencia, lo escrito a mano ya publicado sigue hasta el siguiente guardado (24 dic).
+- [ ] **→ 9b** · IX: si el dueño quita un artículo con la revisión abierta, su caso queda abierto (24 dic).
+- [ ] **→ 9b** · IX: un negocio sin punto en el mapa no puede recibir delivery y el mensaje culpa a la dirección del cliente (Productos) (24 dic).
 - [ ] **→ 9b** · Colas > Rechazar: la nota salió vacía una vez en computadora, sin causa conocida (24 dic).
 - [ ] **→ 9b** · Videos: probar en un iPhone real que el video privado del panel se puede adelantar (24 dic).
 - [ ] **→ 9b** · Videos: medir videos_por_conciliar con 50 000 videos (24 dic).
