@@ -1,11 +1,12 @@
 import "server-only";
 import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
+import { cuentaCita } from "./cita-cuenta-db";
 import type { Pregunta } from "./silencio-texto";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
-import { vencerCitas } from "./citas-flujo";
+import { POR_ASIGNAR, vencerCitas } from "./citas-flujo";
 import { descifrar } from "./cifrado";
 import { CORRIGE_HASTA, CORRIGE_SQL } from "./cita-cierre";
 import { SILLA_VISTA, type SillaVista } from "./dinero-silla";
@@ -24,6 +25,7 @@ export type StCita = "seg" | "pend" | "ok" | "alt" | "in" | "road" | "work" | "r
 export type FilaCita = {
   numero: string; who: string; svc: Bi; ymd: string; dia: number; m: number; dur: number; st: StCita; con: string | null; dep: number; chg: boolean; late: number | null; hace: number;
   rubro: "auto" | "hogar" | null; // obligatorio: un campo opcional se pierde en silencio al copiar fila por fila
+  porAsignar: boolean; // E-4 · la llevaba alguien que ya no está
   salud: boolean; // Doctores (4j): el seguro, la nota cifrada y «No aceptamos su seguro»
   silla: SillaVista | null; // S-105 · con depósito y silla rentada: quién lo tiene, y si es quien mira
   falta: boolean; // Profesionales: pasó la consulta y el cliente espera el total por escrito
@@ -42,7 +44,7 @@ const COLS = (n: number) => `o.number as numero, trim(coalesce(u.first_name, '')
               ${ST} as st, m.display_name as con, o.deposit_cents as dep, case when o.deposit_cents > 0 then ${SILLA_VISTA("o", "m", `$${n}`)} end as silla,
               exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg,
               (o.details->>'late')::int as late, floor(extract(epoch from now() - o.sent_at) / 60)::int as hace,
-              case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud,
+              case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud, ${POR_ASIGNAR} as "porAsignar",
               coalesce(o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL}, false) as falta`;
 const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
 
@@ -88,6 +90,7 @@ export type CitaPanel = FilaCita & {
   falto: Falto | null; // S-104 · marcada «No llegó»: hasta cuándo puede contestar, si el depósito está detenido y si todavía se puede deshacer
   corrige: Limite | null; // hasta cuándo se corrige el precio final (null = ya no, o no lo puso el negocio)
   casaDom: import("./lugar-auto").DirVista | null; // BEL-4 · Belleza a domicilio: las millas mientras espera, la dirección confirmada, nada al terminar (direccionCita)
+  cuenta: import("./cita-cuenta").CuentaCita | null; // HGR-14 · lo cobrado, lo devuelto y lo que queda en persona: la misma cuenta que ve el cliente
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   tel: string | null; telYa: boolean; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
   total: number; desde: boolean; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; alt: { ymd: string; m: number; hasta: Limite | null } | null; cambio: { ymd: string; m: number; hasta: Limite | null; con: string | null; nota: string | null; cambiaNota: boolean } | null; // BEL-3 · con: pide a otra persona; nota: cómo quedaría su nota (vacía = la quita)
@@ -167,13 +170,14 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   return {
     pregunta: preguntaVista(r), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
     telYa: !tel && !!telF?.fue && !soloLectura(),
-    numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
+    numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, porAsignar: r.porAsignar, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
     casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id, mira: actorId }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar
     tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, desde: (r.det as { desde?: unknown }).desde === true && !(est && (est.estimado || est.extras.length)), // con estimado, manda el estimado
-    pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
+    pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
+    cuenta: soloLectura() && r.salud ? null : await cuentaCita({ negocio }, numero),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {

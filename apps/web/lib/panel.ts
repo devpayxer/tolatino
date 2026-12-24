@@ -17,10 +17,11 @@ import { aPanel, FREE_CORTA, fuerza, prueba, seDuerme, type DiaPanel } from "./p
 import { topeFreeDe } from "./pedir";
 import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
+import { clienteReservado } from "./equipo-partes";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { tieneVideoAprobado, videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
-import { CITA_POR_DELANTE, LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
+import { LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -59,11 +60,13 @@ export async function primeraSeccion(acc: Acceso): Promise<string> {
             (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
        from (select z.id, z.category_id, z.modules_on || case when exists (select 1 from reservation_settings q join business_stats_cache st on st.business_id = q.business_id and st.plan = 'pro' where q.business_id = z.id and q.queue_on) then '{rsv}'::text[] else '{}' end as modules_on from businesses z) b /* C-11a: la fila de hoy también se lleva en Hoy */ left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
   if (puedeParte(p, "ord") && b?.vende) return "/hoy";
+  if (puedeParte(p, "own")) return "/citas"; // E-6 · Mis citas
   if (puedeParte(p, "msg")) return "/mensajes";
   if (puedeParte(p, "cat")) return "/vendes";
   if (puedeParte(p, "evt") && b?.evt) return "/eventos";
   if (puedeParte(p, "dlv") && b?.dlv) return "/entrega";
   if (puedeParte(p, "pay")) return "/cobros";
+  if (puedeParte(p, "team")) return "/pagina/equipo"; // E-2
   return "/mas";
 }
 
@@ -81,6 +84,22 @@ export async function accesoPanelSoloLectura(negocioId: string): Promise<(Acceso
       where b.id = $1 and b.status <> 'merged' and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [negocioId, s.ciudadesRol])).rows[0];
   if (!negocio) return null;
   return { yo: s, negocio, kind: "owner", partes: ["all"], soloVer: true };
+}
+
+/* El negocio al que entra /panel: el último que abrió, si todavía lo abre (equipo_hoy) y tiene algo que hacer ahí; si no ha abierto ninguno, el primero de misNegocios. */
+export async function negocioDeEntrada(userId: string): Promise<string | null> {
+  return (await db().query<{ id: string }>(
+    `select m.business_id as id from equipo_hoy m join business_members v on v.id = m.member_id join businesses b on b.id = m.business_id
+      where m.user_id = $1 order by cardinality(m.partes) > 0 desc, v.panel_visto_at desc nulls last, (m.kind = 'owner') desc, b.created_at limit 1`, [userId])).rows[0]?.id ?? null;
+}
+/* Apunta que esta persona abrió este panel. Solo escribe si pasó un minuto o si el último que abrió fue otro; si la fila está ocupada, se la salta: nunca hace esperar a la pantalla. */
+export async function panelVisto(userId: string, negocio: string): Promise<void> {
+  await db().query(
+    `update business_members set panel_visto_at = now() where id = (
+       select v.id from business_members v where v.id = (select m.member_id from equipo_hoy m where m.user_id = $1 and m.business_id = $2)
+          and (v.panel_visto_at is null or v.panel_visto_at < now() - interval '1 minute'
+            or exists (select 1 from equipo_hoy o join business_members w on w.id = o.member_id where o.user_id = $1 and w.panel_visto_at > v.panel_visto_at))
+        for no key update of v skip locked)`, [userId, negocio]).catch(() => undefined);
 }
 
 /* Los negocios de la persona (para entrar al panel y elegir cuál). */
@@ -104,9 +123,14 @@ export const telefonoBonito = (p: string | null) => (p && /^\+1\d{10}$/.test(p) 
 export type Persona = {
   id: string; kind: "owner" | "staff" | "renter"; st: "ok" | "inv" | "req" | "gone"; name: string; role: Bi | null; photo: string | null; langs: string[];
   sp: Bi[]; bio: Bi | null; wk: ([number, number] | null)[] | null; same: boolean; show: boolean; since: number | null; phone: string;
-  invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean;
+  invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean; partes: string[]; dicho: boolean; fuera: boolean; antes: string[]; cambios?: { at: string; quien: string | null; antes: string[]; partes: string[] }[]; // E-2 · lo que abre del panel (la dueña, «all»), si alguien ya lo decidió («Sin panel» también es una decisión) y si To’Latino le quitó el acceso
   sale?: number | null; // Belleza pieza A · quitada y saliendo: las citas que le faltan (lib/equipo-salida.ts); null: no está saliendo
 };
+
+/* E-3 · Lo que apagó de los avisos de este negocio UNA persona: siempre quien mira (no depende de su parte del panel; es suyo). */
+async function avisosMios(negocio: string, persona: string) {
+  return (await db().query<{ pref: string; off: boolean }>(`select p.pref, p.off from member_notif_prefs p where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1)`, [negocio, persona])).rows;
+}
 
 /* Todo lo que el panel necesita del negocio, calculado en el servidor (fuerza, prueba, estado, cifras). Consultas
    fijas en paralelo, sin N+1.
@@ -116,18 +140,18 @@ export type Persona = {
    mismo objeto vacío (cero, [] o null): ni se consulta ni viaja al navegador (guardián panelPartesSinFuga; prueba perm-panel-miembro). */
 export async function datosPanel(acc: Acceso, lang: Lang) {
   const id = acc.negocio.id, es = lang === "es";
-  const pag = puedeParte(acc.partes, "page"), ord = puedeParte(acc.partes, "ord"), cat = puedeParte(acc.partes, "cat"), pay = puedeParte(acc.partes, "pay"), todo = puedeParte(acc.partes, "all");
+  const pag = puedeParte(acc.partes, "page"), ord = puedeParte(acc.partes, "ord"), cat = puedeParte(acc.partes, "cat"), eq = puedeParte(acc.partes, "team"), pay = puedeParte(acc.partes, "pay"), todo = puedeParte(acc.partes, "all");
   // La prueba Pro y el plan viven en subscriptions (lib/suscripcion.ts): lo vencido se procesa antes de mostrar.
   // 9n-23 · En la vista del equipo (solo lectura) no: procesar puede cobrar la tarjeta del dueño; lo hace el barrido de cada minuto.
   if (!acc.soloVer) await (await import("./suscripcion")).procesar(id).catch(() => undefined);
   const b = (await db().query<{
-    id: string; name: string; cat: string; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
+    id: string; name: string; cat: string; subs: string[] | null; city: string; ciudad: string; ciudad_on: boolean; status: string; plan: string; verified: boolean; review_count: number;
     attrs: Record<string, any>; vivo: string[]; items: number; logo: string | null; about: Bi | null; amen: string[]; precio: 1 | 2 | 3 | null; fundado: number | null; precio_prom: number | null; op: string; dom_falta: boolean; from_home: boolean; mods: string[]; evt_aplica: boolean; pausa_cot: string | null; pausa_staff: string | null;
     email_ok: boolean; owner: string | null; tz: string; dow: number; hm: string; hoy: string; hora: number; open: boolean; closed_today: boolean; created: string;
     status_reason: string | null; causa: string | null; temp_until: string | null; temp_reason: string | null; admin_edits: Record<string, unknown>; phone: string | null; owner_phone: string | null;
     email: string | null; sello: string | null; sello_note: string | null; reclamo_aviso: string | null; sub_until: string | null; sub_days: number | null; sub_used: boolean;
   }>(
-    `select b.id, b.name, b.category_id as cat, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
+    `select b.id, b.name, b.category_id as cat, b.subcategory_ids as subs, b.city_id as city, c.name as ciudad, ciudad_abierta_para(c.id, b.owner_user_id) as ciudad_on, b.status, coalesce(s.plan, 'free') as plan,
             coalesce(s.verified, false) as verified, coalesce(s.review_count, 0) as review_count, b.category_attrs as attrs, ${SERVICIOS_CONTADOS("b")} as items, b.logo_url as logo,
             b.about, b.amenities as amen, b.price_level as precio, b.founded_year as fundado,
             -- C-018 · El promedio de lo que vende (módulo principal, solo lo visible) para sugerir su nivel de precio (lib/precio-nivel.ts); solo con «Tu página» ($2).
@@ -166,15 +190,15 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const [fotos, horas, miembros, cifras, faqs, amen, negocios, lic, licCat, permisos, fila] = await Promise.all([
     db().query<{ id: string; url: string }>(`select id, url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
-    !pag ? nada : db().query<{
+    !pag && !eq ? nada : db().query<{
       id: string; user_id: string | null; kind: Persona["kind"]; status: string; display_name: string; role: Bi | null; photo_url: string | null; languages: string[];
       specialties: Bi[]; bio: Bi | null; weekly_schedule: ([number, number] | null)[] | null; same_as_business_hours: boolean; show_on_page: boolean;
       since_year: number | null; phone: string | null; invited_at: string | null; invite_expires_at: string | null; invite_sends: number; join_message: Bi | null; hidden_reason: string | null; hidden_cause: string | null; hidden: boolean; sale: number | null;
     }>(`select id, user_id, kind, status, display_name, role, photo_url, languages, specialties, bio, weekly_schedule, same_as_business_hours, show_on_page,
-               since_year, phone, invited_at, invite_expires_at, invite_sends, join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden,
-               case when leaving is not null and status = 'active' then (select count(*)::int from operations o where o.member_id = business_members.id and o.kind = 'appointment' and ${CITA_POR_DELANTE}) end as sale
+               since_year, case when $2::boolean then phone end as phone, invited_at, invite_expires_at, invite_sends, case when $2::boolean then join_message end as join_message, hidden_reason, hidden_cause, hidden_by_admin is not null as hidden,
+               case when leaving is not null and status = 'active' then (select count(*)::int from citas_vivas_de(business_members.id)) end as sale
           from business_members where business_id = $1 and (status <> 'removed' or hidden_by_admin is not null)
-         order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id]),
+         order by (kind = 'owner') desc, sort, invited_at nulls first, id`, [id, eq]),
     !pag && !ord ? nada : db().query<{ v7: number; vhoy: number; vprueba: number; c7: number; cprueba: number }>(
       `select case when $5::boolean then (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day > $2::date - 7) else 0 end as v7,
               (select coalesce(sum(case when $4::boolean then unicos else n end), 0)::int from business_views_daily where business_id = $1 and day = $2::date) as vhoy,
@@ -199,11 +223,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const pro = b.plan === "pro", c = cfg(b.cat), itemsW = (c.items ?? ["servicios", "services"]) as [string, string];
   const items = b.items; // E-1, CA-2a · SERVICIOS_CONTADOS (lib/visible-publico.ts): una categoría con catalog_on y filas cuenta las visibles con precio; lo demás, el JSON
   const sells = b.mods.some((m) => VENDE.includes(m)) || b.vivo.length > 0; // regla 6: con algo vivo, Hoy y Clientes siguen aunque el módulo esté apagado
-  const equipo: Persona[] = miembros.rows.map((m) => ({
+  // E-2 · Equipo («team»): teléfonos, invitaciones, solicitudes y qué puede hacer cada quien. Con «Tu página» sin Equipo, solo lo que ya sale en la página.
+  const suyas = eq ? await (await import("./equipo-permisos")).partesDelEquipo(id) : null;
+  const equipo: Persona[] = miembros.rows.filter((m) => eq || m.status === "active").map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale,
+    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale, partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera, antes: suyas?.get(m.id)?.antes ?? [],
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.
@@ -255,14 +281,19 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
       where s.business_id = $1 and s.status = 'active' and (s.kind = 'season' or s.date_to >= (now() at time zone ci.timezone)::date) order by s.date_from limit 60`, [id])).rows;
   const fer = !pag ? [] : (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
     `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone 'America/New_York')::date and day <= (now() at time zone 'America/New_York')::date + 365 order by day limit 16`)).rows;
-  // 9n · Panel › Más › Lo que te avisamos (business_notif_prefs): los grupos apagados.
-  const avOff = !todo ? [] : (await db().query<{ pref: string }>(`select pref from business_notif_prefs where business_id = $1 and off`, [id])).rows.map((x) => x.pref);
+  // 9n · Panel › Más › Lo que te avisamos. E-3 · Lo que apagó QUIEN MIRA (member_notif_prefs), nunca lo de otra persona del equipo; «turno» con off = false: también fuera de su turno.
+  const avP = await avisosMios(id, acc.yo.id);
+  const avOff = avP.filter((x) => x.off).map((x) => x.pref);
   // 9n-2 · Los anuncios del Super Admin para negocios (announcements.audience = 'negocios'; vivos, de su ciudad): un aviso en Hoy (L1606). No los ven los vecinos.
   const anuncios = (await db().query<{ id: string; text: Bi }>(
     `select a.id::text, a.text from announcements a where a.city_id = $1 and a.audience = 'negocios' and a.retired_at is null and a.from_at <= now() and a.to_at > now() order by a.from_at desc, a.id desc limit 2`, [b.city])).rows
     .map((x) => ({ id: x.id, text: x.text[lang] ?? x.text.es }));
+  // E-5 · Si «Cerrar por hoy» lo tocó otra persona del equipo, se dice quién (audit_entries_target_idx; solo cuando está cerrado).
+  const cerro = b.closed_today ? (await db().query<{ n: string | null }>(
+    `select case when $3::boolean then (select case when a.actor_id <> $2 then u.first_name end from audit_entries a left join users u on u.id = case when a.actor_kind = 'user' then a.actor_id::uuid end
+      where a.target_kind = 'business' and a.target_id = $1 and a.action = 'panel.cerrar_hoy' order by a.at desc limit 1) end as n`, [id, acc.yo.id, ord])).rows[0]?.n ?? null : null;
   return {
-    anuncios, especiales: esp, feriados: fer, avisosOff: avOff,
+    anuncios, especiales: esp, feriados: fer, avisosOff: avOff, fueraTurno: avP.some((x) => x.pref === "turno" && !x.off),
     resenas: rs, novedades: nv, cupones: cu,
     sinPublicar,
     id, name: b.name, cat: b.cat, city: b.city, ciudad: b.ciudad, ciudadAbierta: b.ciudad_on, kind: acc.kind, partes: acc.partes, pro, verified: b.verified,
@@ -270,12 +301,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
     trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.fila), vivo: b.vivo, mods: b.mods, evtAplica: b.evt_aplica, compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    reservado: clienteReservado(b.cat, b.subs),
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
     cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, domFalta: b.dom_falta, itemsW, items, // domFalta (BEL-4): Belleza a domicilio sin su radio o su punto: no recibe reservas a domicilio en línea
-    st: { open: st.open, text: st.text, closedToday: b.closed_today },
+    st: { open: st.open, text: st.text, closedToday: b.closed_today, cerro }, yo: acc.soloVer ? null : acc.yo.first_name,
     // Lo que hizo To'Latino (triángulo): el dueño siempre ve qué pasó y por qué.
     adm: { status: b.status, reason: motivoParaNegocio("pagina", b.status_reason, b.causa, lang), tempUntil: b.temp_until, tempReason: b.temp_reason, nombre: !!b.admin_edits?.name, about: !!b.admin_edits?.about, fotos: quitadas.map((x) => x.note ?? ""), reclamo: acc.kind === "owner" && b.reclamo_aviso ? b.reclamo_aviso : null },
     ver: pag ? { phone: telefonoBonito(b.phone), phoneOk: !!b.phone && b.phone === b.owner_phone, email: b.email_ok ? b.email : null, sello: b.verified ? "ok" : (b.sello as string | null) ?? "none", selloNote: b.sello_note }

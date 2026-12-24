@@ -14,11 +14,13 @@ const casos = [
   [G, F, 'return { r, dentro: unaPorReserva(nuevas) };', 'return { r, dentro: [] };'], // no devuelve lo que quedó
   [G, F, '  await candados(c, negocio);\n', ''],
   [G, F, 'if (anotar.length) await c.query(\n    `insert into booking_decisions', 'if (anotar.length) await c.query(\n    `insert into otra_tabla'], // no anota lo suelto
-  [G, 'apps/web/app/panel/acciones-equipo.ts', 'await mirando(a, async (c) => {\n    await empezarSalida', 'await tx(async (c) => {\n    await c.query(`update business_members set takes_bookings = false`); await empezarSalida'], // quitar a alguien sin mirar
+  [G, 'apps/web/app/panel/acciones-equipo.ts', 'g = await mirando(a, async (c) => {\n        exige(', 'g = await tx(async (c) => {\n        await c.query(`update business_members set takes_bookings = false`); exige('], // quitar a alguien sin mirar
   [G, 'apps/web/app/panel/acciones-servicios.ts', 'await auditar(c, a, on ? "citas.encender" : "citas.apagar", null, null);\n    return null;\n  }, true);', 'await auditar(c, a, on ? "citas.encender" : "citas.apagar", null, null);\n    return null;\n  });'], // apagar Citas
   [G, 'apps/web/app/admin/acciones-negocios.ts', '`${nombre} reanudado.`, false, V);', '`${nombre} reanudado.`);'], // To'Latino pausa sin contar
   [G, 'apps/web/lib/negocio-cambios.ts', 'await mirandoEn(c, x.id, () => c.query(', 'await sinMirar(c, x.id, () => c.query('], // la categoría
   [G, 'apps/web/lib/equipo-salida.ts', "m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [m.id]", "m.leaving is not null and m.status = 'active'`, [m.id]"], // la baja con citas por delante
+  [G, 'apps/web/lib/ficha.ts', ' and leaving is null', ''], // sigue en la página
+  [G, 'apps/web/lib/citas.ts', ' and m.leaving is null and b.svc_model', ' and b.svc_model'],
   [G, C, 'z.clave === f.clave', 'true'], // cumple sin mirar que siga en pie
   [G, C, 'const paga = f.pagar && (await sigueCobrando(f));', 'const paga = f.pagar;'], // S-118 · quien ya no tiene Cobros sigue moviendo dinero
   [G, C, "select equipo_hoy_puede($1, $2::uuid, array['pay']) or", 'select true or'],

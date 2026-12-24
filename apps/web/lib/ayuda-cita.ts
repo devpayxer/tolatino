@@ -503,6 +503,9 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   let offer: number | null = null, devolver = 0, acordar = 0;
   // A-1 · En camino y con el pago solo retenido no hay nada cobrado que devolver: la salida es cerrarlo, y la retención se suelta entera. La ayuda sigue abierta.
   const en = await entregaDeCompra(db(), numero, h.op), daDinero = dec === "alt" || (dec === "ok" && h.wants === "devolver");
+  // S-72 (1247) · Los boletos que vendió un dueño anterior son su dinero: el de hoy contesta, pero devolver lo decide To'Latino.
+  if (daDinero && (await qAcceso({ negocio }, `select 1 from evt_venta_dueno($1::bigint) v where not v.hoy`, [h.op])).rowCount)
+    return no("Estos boletos los vendió el dueño anterior y el dinero es suyo: contesta «No» con tu mensaje, y si el cliente no está de acuerdo lo decide To'Latino.", "The previous owner sold these tickets and the money is theirs: answer “No” with your message, and if the customer disagrees, To'Latino decides.");
   if (en?.camino && daDinero && (await qAcceso({ negocio }, `select 1 from payments where operation_id = $1::bigint and status = 'held' limit 1`, [h.op])).rowCount)
     return { ...no("Este pedido sigue en camino y su pago está solo retenido: no hay nada cobrado que devolver. Si no llegó, ciérralo con «No pudimos llevarlo» y al cliente no se le cobra nada; después responde aquí.",
       "This order is still on its way and its payment is only on hold: there is no charge to refund. If it did not arrive, close it with “We could not deliver it” and the customer is charged nothing; then reply here."), cerrar: "enc_no_llevado" } as ResC;

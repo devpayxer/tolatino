@@ -150,8 +150,11 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
     const pre = conTexto ? add(`${E.grupos[0]!.w}%`) : null;
     const ofi = o.oficio ? add(o.oficio) : null;
     // 9t-2 · Un negocio encaja por su documento o por algo que su ficha muestra (pp: NEGOCIOS_POR_PLATO, la regla de Buscar › Platos y servicios).
-    const encaja = [...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : []), ...(ofi ? [TIENE_SUB_A_LA_VISTA("b", `array[${ofi}]`)] : [])];
-    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(encaja.length ? [`(${encaja.join(" or ")})`, `(${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : [])];
+    // El oficio se mira por lo que se enseña, y basta con él: quien lo tiene no necesita además que el texto encaje.
+    const porOficio = ofi ? [TIENE_SUB_A_LA_VISTA("b", `array[${ofi}]`)] : [];
+    const encaja = [...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : []), ...porOficio];
+    const aLaVista = [...(q ? [`${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', ${q})`, "b.id in (select id from pp)"] : []), ...porOficio];
+    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(encaja.length ? [`(${encaja.join(" or ")})`, `(${aLaVista.join(" or ")})`] : [])];
     const score = q
       ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', ${DOC_A_LA_VISTA("b")}, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
          + (case when b.id in (select id from pp) then 2 else 0 end)`

@@ -89,7 +89,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const vuelto = async (id) => v1(`select p.amount_cents::int as monto, (case when p.status = 'released' then p.amount_cents else p.refunded_cents end)::int as vuelve from payments p where p.operation_id = $1::bigint order by p.id desc limit 1`, [id]);
     const depositos = async (m, b, crear, aceptar, cancelar) => { for (const ido of [true, false]) {
       const r = await crear(); if (!r.ok) { ok(false, `${m} · depósito: nace`, r); return; } let o = await opDe(r.numero); if (o.st === 'pending') await aceptar(r.numero); o = await opDe(r.numero); if (!o.pago) { await cancelar(r.numero); return; }
-      await tarde(o.id); if (ido) await estado(b, 'suspended'); const x = await cancelar(r.numero), d = await vuelto(o.id); if (ido) await estado(b, 'active');
+      await tarde(o.id); if (ido) await estado(b, 'suspended'); let x = await cancelar(r.numero);
+      // S-62 · La pantalla decía «gratis» y ya cuesta: no se cancela nada y se dice cuánto; la persona acepta ese monto.
+      const cuesta = !ido && !x.ok && /^Cancelar ahora cuesta \$([\d,.]+)\. Todavía no se canceló nada/.exec(x.msg?.es ?? '');
+      if (cuesta) { ok((await opDe(r.numero)).st === o.st, `${m} · cancelar tarde: primero dice lo que cuesta y no toca nada`, x); x = await cancelar(r.numero, Math.round(Number(cuesta[1].replace(/,/g, '')) * 100)); }
+      const d = await vuelto(o.id); if (ido) await estado(b, 'active');
       ok(x.ok && d.monto > 0 && (ido || m === 'apartado pagado' ? d.vuelve === d.monto : d.vuelve < d.monto), `${m} · cancelar tarde ${ido ? 'con el negocio ido: vuelve todo' : 'con el negocio vivo: la regla de siempre'} (${d.vuelve} de ${d.monto})`, { x, d });
     } };
     const motor = async (m, b, crear, aceptar, cancelar, otra = crear) => {
@@ -221,6 +225,8 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // Quien cancela ve antes cuánto le cuesta: si cuesta, la primera vez se lo dice y no cancela nada; aquí lo ve y decide.
     const viendo = (f) => async (x) => { const r = await f(x, 0), k = /cuesta \$([\d,.]+)\. Todavía no se canceló nada/.exec(r?.msg?.es ?? ''); return !r.ok && k ? f(x, Math.round(Number(k[1].replace(/,/g, '')) * 100)) : r; };
     const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => viendo((x, v) => CF.citaCliente(yo, x, 'cancelar', undefined, 'user', v))];
+    // La misma persona pide en todos los motores: los topes por persona, al máximo que deja Configuración (se deshace con lo demás; su prueba es tope-persona).
+    await q(`insert into platform_config (key, value) select key, to_jsonb(max) from config_keys where key like 'tope\\_%' on conflict (key) do update set value = excluded.value`);
     const M = [
       ['belleza', 'barberia-el-primo', null, (s) => intenta(DI, HORAS, (i, m) => CI.enviarCita(yo, 'barberia-el-primo', { svc: s, opts: {}, adds: [], con, i, m, para: 'me', pm: PM, clave: id() }, E)), ...cita],
       ['auto', 'taller-hermanos-pena', 'diag', (s) => intenta(DI, HORAS, (i, m) => VI.enviarVisita(yo, 'taller-hermanos-pena', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, pm: PM, clave: id() }, E)), ...cita],
@@ -246,7 +252,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const num = await motor(m, b, () => crear(it), acepta(b), cancela());
       if (!num) continue;
       // «Otra hora» sobre algo que nunca se aceptó, con la página sin publicar: un «no», no un error.
-      if (m === 'belleza') { const r = await crear(it); await estado(b, 'suspended'); const x = await CF.citaPaso(b, r.numero, 'otra', DU); await estado(b, 'active'); ok(dice(x, 'negocio', 'negocio'), 'belleza · «Otra hora» con la página sin publicar: un «no» con su texto', x); await CF.citaCliente(yo, r.numero, 'cancelar', undefined, 'user', 0); }
+      if (m === 'belleza') { const r = await crear(it); await estado(b, 'suspended'); const x = await CF.citaPaso(b, r.numero, 'otra', DU); await estado(b, 'active'); ok(dice(x, 'negocio', 'negocio'), 'belleza · «Otra hora» con la página sin publicar: un «no» con su texto', x); const y = await CF.citaCliente(yo, r.numero, 'cancelar', undefined, 'user', 0); ok(y.ok, 'belleza · y la persona la cancela', y); }
       if (m === 'fiestas' || m === 'noche') { await estado(b, 'suspended'); const f = m === 'noche' ? await NO.nochePanel(b, num) : await FI.fiestaPanel(b, num); await estado(b, 'active'); ok(!!f, `${m} · la ficha del panel se abre con la página sin publicar`); }
     }
 

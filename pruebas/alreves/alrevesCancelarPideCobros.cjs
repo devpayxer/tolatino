@@ -24,6 +24,9 @@ const casos = [
   [A + 'acciones-citas.ts', '  const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));', '  const pagar = true;', 'citaAyudaResponder acaba devolviendo'],
   // lo que una renta cobró de más deja de salir de la regla
   [L + 'cobros.ts', "when 'deposito' then p.kind = 'security' else false end", "else true end", 'solo devuelve entero lo que la regla'],
+  // quitar a alguien del equipo devuelve sus citas
+  [L + 'equipo-salida.ts', 'if (cancela.some((v) => v.dinero) && !x.pay) return no(', 'if (false) return no(', 'quitar a alguien con citas pagadas'],
+  [A + 'acciones-equipo.ts', 'pay: !!(await accesoPanel(id, "pay")) })', 'pay: true })', 'quitar a alguien con citas pagadas'],
   // Drive deja de ser solo del dueño
   [A + 'acciones-drive.ts', '  if (!(a.kind === "owner" || a.partes.includes("all"))) return no("Cancelar el viaje', '  if (false) return no("Cancelar el viaje', 'DoorDash es solo del dueño'],
   // el cobro se lee en la misma sentencia que el candado

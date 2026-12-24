@@ -33,14 +33,19 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
       const pa = await pagina(br, true); await N.entrarComo(pa, A.tel); await conectar(pa, id);
       await db.query(`insert into booking_policies (business_id, deposit_cents) values ($1, 1000) on conflict (business_id) do update set deposit_cents = 1000`, [id]);
       await db.query(`update items set price_cents = 3000, sell = true where business_id = $1 and module = 'svc'`, [id]);
+      // La cita es con alguien del equipo que sigue al cambiar el dueño: con quien se fue ya no se reserva (BEL-2).
+      const con = (await q1(`insert into business_members (business_id, kind, display_name, panel_access, status, takes_bookings, show_on_page, same_as_business_hours) values ($1, 'staff', 'Leo Sigue', '{}', 'active', true, true, true) returning id::text as i`, [id])).i;
+      await db.query(`insert into staff_services (member_id, item_id) select $2::uuid, id from items where business_id = $1 and module = 'svc' and removed_at is null on conflict do nothing`, [id, con]);
       return { id, a1: await viva(id) };
     };
     const segundo = async (id) => { const t = N.telLibre(), p = await pagina(br, true); await N.entrarComo(p, t, { nombre: 'Beto', apellido: 'Segundo' });
       return { p, u: (await q1(`select id::text as u from users where phone = $1`, [`+1${t}`])).u }; };
-    const transferir = async (id, a) => { const c = await db.connect(); try { await c.query('begin'); const r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok) throw new Error(JSON.stringify(r)); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+    // Un negocio que cobra por la app no cambia de dueño (el freno, cobraPorLaApp): se comprueba, y el cambio se hace con el paso de adentro para probar lo que la base hace con su cuenta.
+    let frenados = 0;
+    const transferir = async (id, a) => { const c = await db.connect(); try { await c.query('begin'); let r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok && /ya cobra por la app/.test(r.msg)) { frenados++; await CB.tomarTraspasos(c, [id]); await CB.ponerDueno(c, id, a, 'transfer', null); r = { ok: true }; } if (!r.ok) throw new Error(JSON.stringify(r)); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
     const cliente = async () => { const t = N.telLibre(), p = await pagina(br, true); await N.entrarComo(p, t, { nombre: 'Celia', apellido: 'Cliente' }); N.tarjeta(t, '3184'); return { p, u: (await q1(`select id::text as u from users where phone = $1`, [`+1${t}`])).u }; };
     const llenar = async (m, id) => {
-      const sv = (await q1(`select id::text as i from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [id])).i, con = (await q1(`select id::text as i from business_members where business_id = $1 and kind = 'owner' and status = 'active'`, [id])).i;
+      const sv = (await q1(`select id::text as i from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [id])).i, con = (await q1(`select id::text as i from business_members where business_id = $1 and kind = 'staff' and status = 'active'`, [id])).i;
       await m.goto(`${B}/n/${id}/cita?s=${sv}&con=${con}`);
       const bk = m.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'), barra = m.locator('[data-screen-label="Booking · barra"]'); await bk.getByText('DÍA', { exact: true }).waitFor().catch(async (e) => { console.log(m.url(), (await m.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600)); throw e; });
       const quieto = () => m.waitForFunction(() => !document.querySelector('[aria-busy="true"]')); await quieto();
@@ -79,6 +84,7 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
       await confirmar(C.p); await C.p.waitForURL(/\/cita\/C-\d+$/, { timeout: 25000 });
       const cs = await citas(C.u); ok(cs.length === 1 && cs[0].st === 'held' && cs[0].cta === a2 && cs[0].pi === L[1].pi, 'confirma y queda UN depósito retenido, en la cuenta del dueño nuevo');
     }
+    ok(frenados === 2, `los dos negocios ya cobran por la app: el cambio de dueño se frena las dos veces (${frenados})`);
     ok(errores.length === 0, 'sin errores en las pantallas' + errores.join(' · '));
     console.log(`\n${n} comprobaciones en verde`);
   } finally { await br.close(); await db.end().catch(() => undefined); }

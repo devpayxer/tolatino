@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
-import { aSuNombre, esSuNegocio, esSuPersona } from "./su-persona";
+import { aSuNombre, esSuNegocio, esSuPersona, vendioEsosBoletos } from "./su-persona";
 
 /* 9k · Las alertas del dinero que Stripe nunca hace (L800, L821, L357, L393; fase9-apertura.md §4 9k):
    - refund_stuck: una devolución que Stripe sigue rechazando (tarjeta cerrada, cuenta con disputa) pasado dinero_alerta_intentos;
@@ -313,6 +313,11 @@ const NEGOCIO_DEL_DINERO = `case when a.subject_id ~ '^sponsorship_refunds:[0-9]
    when a.kind = 'transfer_reversal_stuck' then (select z.business_id from event_settlement_reversals z where z.id = a.subject_id::bigint)
    when a.kind = 'extra_refund_stuck' then (select z.business_id from gateway_refunds z where z.id = a.subject_id::bigint)
    else null end`;
+// S-72 · Las órdenes de boletos detrás de una alerta: la de la devolución, o las de la fecha y el dueño de la liquidación que se revierte.
+const ORDENES_DE_LA_ALERTA = `case when a.subject_id !~ '^[0-9]{1,18}$' then null
+   when a.kind in ('refund_stuck', 'refund_failed') then (select array_agg(p.operation_id::text) from refunds z join payments p on p.id = z.payment_id where z.id = a.subject_id::bigint)
+   when a.kind = 'transfer_reversal_stuck' then (select array_agg(o.id::text) from event_settlement_reversals z join event_settlements s on s.id = z.settlement_id join operations o on o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = s.event_date_id and evt_tramo(o.business_id, o.sent_at) = s.tramo where z.id = a.subject_id::bigint)
+   else null end`;
 /* 9w-12j2 · `solo: "repartidor"`: solo lo del dinero del repartidor que espera a Stripe (Repartidores › Pagos y costos, con sus mismas acciones): la devolución
    de un tramo, la reversión de un pago fallido, el pago que no sale y la captura de un tramo sin respuesta. Lo decide la misma consulta (SOLO_REPARTIDOR). */
 /* 9w-12m1 (LAUNCH «Restos de "Resolver a mano"…») · La expresión va TAL CUAL en la consulta (no tras un «$6 is false or»): así el plan sale del índice parcial
@@ -480,14 +485,15 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
   // 30 nov (0260 · revisión de Fable, M3) · El negocio de la alerta y el del dinero detrás (el pago de una devolución, la liquidación de una reversión, lo
   // que sobró, el patrocinio): lo de su propio negocio lo decide otra persona del equipo. (N3, 30 nov) Con TODA acción: también «Me hago cargo» (la dejaría
   // «con dueño» a su nombre y el resto del equipo dejaría de mirarla, como no se «toma» un caso suyo en Colas) y «Reabrir». Guardián equipoNoActuaSobreSuNegocio.
-  const a = (await txAcceso({ equipo: s.id }, (c) => c.query<{ kind: TipoAlerta; sujeto: string; city: string | null; negocio: string | null; negocio_dinero: string | null }>(
-    `select a.kind, a.subject_id as sujeto, a.city_id as city, a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero
+  const a = (await txAcceso({ equipo: s.id }, (c) => c.query<{ kind: TipoAlerta; sujeto: string; city: string | null; negocio: string | null; negocio_dinero: string | null; ops: string[] | null }>(
+    `select a.kind, ${ORDENES_DE_LA_ALERTA} as ops, a.subject_id as sujeto, a.city_id as city, a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero
        from money_alerts a where a.id = $2::bigint and ${CIUD}`, [s.cities, id]))).rows[0];
   if (!a) return { ok: false, msg: E2("Esa alerta no existe (o no es de tus ciudades).", "That alert doesn’t exist (or isn’t in your cities).") };
   // (Revisión de Fable de 33cd4d9, P1) La única salida sobre lo suyo: si la tiene «con dueño» a su nombre (la última nota es su «Me hago cargo»), la suelta
   // con «Reabrir» (como «Soltar» en Colas); nada más. Guardián equipoNoActuaSobreSuNegocio.
   if (accion !== "reabierta" || !(await aSuNombre(db(), "alerta", id, s.id))) {
     if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+    if (await vendioEsosBoletos(db(), s.id, ...(a.ops ?? []))) return { ok: false, msg: E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.") };
   }
   // 9t8 · La devolución de lo no usado de un patrocinio: refund_stuck con sujeto 'sponsorship_refunds:<id>'.
   const pat = a.kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(a.sujeto) : null;
@@ -741,6 +747,7 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
   if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
   // 30 nov (0260) · Ni devolver otra vez los boletos de un evento de su propio negocio (el dinero sale de su negocio). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_pago)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  if (await vendioEsosBoletos(db(), s.id, a.op)) return { ok: false, msg: E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.") };
   const { anotarDevolucionPago, ejecutarDevolucionPago } = await import("./cobros");
   const { auditar } = await import("./admin");
   const usd = money(a.amt);
@@ -792,8 +799,8 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
   if (!nm.ok) return { ok: false, msg: E2(nm.msg.es, nm.msg.en) };
   const n = nm.m;
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
-  const a = (await qAcceso<{ sujeto: string; city: string | null; num: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>({ equipo: s.id }, 
-    `select a.subject_id as sujeto, a.city_id as city, o.number as num, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
+  const a = (await qAcceso<{ sujeto: string; city: string | null; op: string | null; num: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>({ equipo: s.id }, 
+    `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
             (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
        from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
       where a.id = $2::bigint and a.kind = 'refund_failed' and ${CIUD}`, [s.cities, id])).rows[0];
@@ -801,6 +808,7 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
   if (!a.amt) return { ok: false, msg: E2("Esta alerta no es de unos boletos que se puedan marcar devueltos por fuera.", "This alert isn’t for tickets that can be marked refunded outside.") };
   if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo marca otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member marks it.") };
   if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_pago)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  if (await vendioEsosBoletos(db(), s.id, a.op)) return { ok: false, msg: E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it.") };
   const { auditar } = await import("./admin");
   const usd = money(a.amt);
   try {

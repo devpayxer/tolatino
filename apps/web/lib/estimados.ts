@@ -1,4 +1,5 @@
 import "server-only";
+import { SIN_QUIEN, sinNadie } from "./cita-por-asignar";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -83,6 +84,7 @@ function regla(o: Op): { base: number; credit: number } {
 /* ── Lo que se muestra (cliente, panel, admin) ── */
 export type LineaEst = { id: string; urg: "now" | "soon" | "later"; t: Bi; why: Bi; parts: { n: Bi; cents: number }[]; partsC: number; hrs: number; rate: number; lab: number; tax: number; tot: number; final: number | null; foto: string | null; fotoId: string | null; extra: boolean; dec: "ok" | "no" | null };
 export type Estimado = { v: number; st: "sent" | "answered" | "superseded"; rate: number; partsBp: number; base: number; credit: number; minimo: boolean; at: string; by: string | null; lineas: LineaEst[]; versiones: number };
+const MARCA: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" };
 export type PagoCita = { kind: string; seq: number; st: string; retenido: number; cobrado: number; tarjeta: string | null };
 export type DineroCita = {
   tarjeta: boolean;          // el negocio cobra con tarjeta en la app (si no, todo se paga en el local)
@@ -124,10 +126,10 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
   // Sin decidir todavía: se aprobará con la regla de hoy (o sin mínimo, si es «gratis si lo arreglan»), aunque se mandara antes. Ya decidido: con la que se aprobó.
   const siNo = siNoCita(o);
   const est: Estimado | null = e && L.length ? { v: e.v, st: e.st, rate: e.rate, partsBp: e.pbp, base: e.base, credit: e.credit, minimo: e.st === "sent" ? !siNo : e.minimo, at: e.at, by: e.by, lineas: L, versiones: e.n } : null;
-  return { estimado: est, extras: X, ...(await dineroDe(c, o, e ? { base: e.base, credit: e.credit, minimo: e.minimo } : { base: o.sub, credit: 0, minimo: false }, [...L, ...X])), conEst: conEstimado(o.det?.rubro, o.det?.k ?? o.k), siNo }; // la forma que se copió al reservar, como regla()
+  return { estimado: est, extras: X, ...(await dineroDe(c, o, e ? { base: e.base, credit: e.credit, minimo: e.minimo } : { base: o.sub, credit: 0, minimo: false }, [...L, ...X], e?.st === "sent")), conEst: conEstimado(o.det?.rubro, o.det?.k ?? o.k), siNo }; // la forma que se copió al reservar, como regla()
 }
 
-async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: boolean }, L: LineaEst[]): Promise<Pick<EstadoEstimado, "dinero" | "mas">> {
+async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: boolean }, L: LineaEst[], espera = false): Promise<Pick<EstadoEstimado, "dinero" | "mas">> {
   const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean }>(
     `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
             exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) as vieja
@@ -165,10 +167,10 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
             coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'done'
               and (r.idem_key like 'dsb-' || $1::text || '-p%' or exists (select 1 from help_requests h where h.operation_id = $1::bigint and r.idem_key like 'ayr-' || h.id::text || '-p%'))), 0)::int as volvio,
             (select ${PERDIDO} from operations o where o.id = $1::bigint) as perdido`, [o.id])).rows[0]! : null;
-  const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
+  const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : !espera /* AUT-33 · con el estimado sin contestar no se sabe si sobra */ && oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
   const recibo = cerrada ? (await c.query<FilaRecibo>(RECIBOS_SQL, [[o.numero]])).rows[0]?.r ?? null : null;
   return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre,
-    pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${p.brand ?? ""} ·· ${p.l4}` : null })) } };
+    pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${MARCA[p.brand ?? ""] ?? p.brand ?? ""} ·· ${p.l4}` : null })) } };
 }
 
 /* ── Retener lo que falta (dentro del candado). Devuelve el pago creado o un error de tarjeta. ── */
@@ -300,6 +302,7 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || !["in", "est"].includes(o.detail ?? "")) return YA;
     const freno = await frenoPorReclamo(c, o.id, "estimado"); if (freno) return { ok: false, msg: freno }; // S-85
     if (!conEstimado(o.det?.rubro, o.det?.k ?? o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
@@ -387,6 +390,7 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     if ("msg" in o) return o;
     const pn = await puedeCobrarNuevo({ negocio }, c); // Decisión DE · preguntar por algo más es empezar algo nuevo
     if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") };
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     const freno = await frenoPorReclamo(c, o.id, "extra"); if (freno) return { ok: false, msg: freno }; // S-85
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
@@ -461,6 +465,7 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || !["work", "ready"].includes(o.detail ?? "")) return YA;
     const L = (await c.query<{ id: string; tot: number; fin: number | null }>(
       `select id::text, line_total_cents as tot, final_cents as fin from estimate_lines where operation_id = $1::bigint and decision = 'ok' and id = any($2::bigint[]) order by estimate_lines.id for update`, [o.id, [...pide.keys()]])).rows;

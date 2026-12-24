@@ -65,26 +65,26 @@ function errPuerta(e: unknown) {
 /* ── CHK-ONB · Tus puertas: lo que puedes abrir hoy y lo que viene (como portero o como miembro del negocio con «evt») ── */
 export type PuertaAsignada = { fecha: string; evento: string; titulo: Bi; negocio: string; dia: string; h0: number; puertas: string; abrible: boolean; hoy: boolean; staff: string | null; miembro: boolean };
 export type SesionAbierta = { sesion: string; titulo: Bi; puerta: string; negocio: string };
-export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsignada[]; abiertas: SesionAbierta[]; equipos: { id: string; negocio: string }[] }> {
+export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsignada[]; abiertas: SesionAbierta[]; equipos: { id: string; negocio: string; cambio: boolean }[] }> {
   const [P, A, E] = await Promise.all([
     db().query<PuertaAsignada & { h0: number }>(
       `with mias as (
-         select e.id as eid, f.id as staff, false as miembro from door_staff f join events e on e.business_id = f.business_id
+         select e.id as eid, f.id as staff, false as miembro, f.owner_change_at as cambio from door_staff f join events e on e.business_id = f.business_id
           where f.user_id = $1 and f.status = 'active' and (f.scope = 'all' or e.id = any(f.event_ids)) and e.status in ('live', 'paused', 'cancelled')
          union all
-         select e.id, null, true from business_members m join events e on e.business_id = m.business_id
-          where m.user_id = $1 and m.status = 'active' and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[]) and e.status in ('live', 'paused', 'cancelled'))
+         select e.id, null, true, null from equipo_hoy m join events e on e.business_id = m.business_id
+          where m.user_id = $1 and m.partes && array['all', 'evt']::text[] and e.status in ('live', 'paused', 'cancelled'))
        select distinct on (d.id) d.id::text as fecha, e.id::text as evento, e.title as titulo, b.name as negocio, d.local_date::text as dia,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, puerta_puede(d.id, $1, x.staff) as abrible,
               d.local_date = (now() at time zone ci.timezone)::date as hoy, x.staff::text as staff, x.miembro
          from mias x join events e on e.id = x.eid join event_dates d on d.event_id = e.id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
-        where puerta_sigue(d.id) and d.status in ('scheduled', 'done') and (e.status <> 'cancelled' or d.starts_at <= now()) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
+        where puerta_sigue(d.id) and now() < portero_hasta(x.cambio, d.id) and d.status in ('scheduled', 'done') and (e.status <> 'cancelled' or d.starts_at <= now()) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
         order by d.id, x.miembro, d.starts_at limit 40`, [userId]),
     db().query<SesionAbierta>(
       `select s.id::text as sesion, e.title as titulo, s.door_name as puerta, b.name as negocio from door_sessions s join events e on e.id = s.event_id join businesses b on b.id = s.business_id
         where s.user_id = $1 and s.ended_at is null and puerta_acceso(s.id, $1) order by s.started_at desc limit 5`, [userId]),
-    db().query<{ id: string; negocio: string }>(`select f.id::text, b.name as negocio from door_staff f join businesses b on b.id = f.business_id where f.user_id = $1 and f.status = 'active' order by f.accepted_at`, [userId]),
+    db().query<{ id: string; negocio: string; cambio: boolean }>(`select f.id::text, b.name as negocio, f.owner_change_at is not null as cambio from door_staff f join businesses b on b.id = f.business_id where f.user_id = $1 and f.status = 'active' order by f.accepted_at`, [userId]),
   ]);
   return { puertas: P.rows.sort((a, b) => (a.dia + String(a.h0).padStart(4, "0")).localeCompare(b.dia + String(b.h0).padStart(4, "0"))), abiertas: A.rows, equipos: E.rows };
 }
@@ -557,7 +557,7 @@ export async function barrerPuertaAbre(): Promise<number> {
     `select f.user_id::text as uid, d.id::text as fid, e.title as t, to_char(d.doors_at at time zone c.timezone, 'HH24:MI') as hora
        from event_dates d join events e on e.id = d.event_id join cities c on c.id = d.city_id
        join door_staff f on f.business_id = e.business_id and f.status = 'active' and (f.scope = 'all' or e.id = any(f.event_ids))
-      where d.status = 'scheduled' and e.status in ('live', 'paused') and d.doors_at between now() and now() + interval '60 minutes'
+      where d.status = 'scheduled' and e.status in ('live', 'paused') and now() < portero_hasta(f.owner_change_at, d.id) and d.doors_at between now() and now() + interval '60 minutes'
         and not exists (select 1 from notifications n where n.user_id = f.user_id and n.tpl = 'puerta_abre' and n.ref_kind = 'event_date' and n.ref_id = d.id::text)
         and not ((d.id::text || ':' || f.user_id::text) = any($1::text[]))
       group by d.id, f.user_id, e.title, d.doors_at, c.timezone

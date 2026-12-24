@@ -74,6 +74,6 @@ export async function barrerAforoEvt(): Promise<number> {
        from f join nuevos n on n.ref = f.id::text`)).rows;
   await (await import("./barrido-uno")).cadaUno("evtAforo", L, (x) => `fecha ${x.fid}`, (x) =>
     avisarNegocio(x.biz, "evt_aforo90", { evento: x.title, cuando: cuandoBi(x.ldate, x.h0), pct: Math.floor((x.vendidos * 100) / x.total), vendidos: x.vendidos, total: x.total },
-      { href: "/panel", ref: ["event_date", x.fid] }));
+      { href: `/panel/${x.biz}/eventos`, ref: ["event_date", x.fid] }));
   return L.length;
 }

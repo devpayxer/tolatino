@@ -23,7 +23,7 @@ const casos = [
   [S, 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, areas,', 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, resp: f.resp, areas,', 'nunca dentro de form'],
   [CO, "el contenido de Hogar no corre aqui';\n  end if;\n", "el contenido de Hogar no corre aqui';\n  end if;\n  update service_templates set attrs = '{\"p\": 1}' where subcategory_id = 'NEG-HOGAR-47';\n", 'ninguna plantilla tocada'],
   [S, 'respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)', 'respuestasDe(f.resp, [])', 'pasan por sus preguntas'],
-  [S, "case when not $3::boolean and t.status in ('sent', 'taken') then r.customer_answers end as resp,", 'r.customer_answers as resp,', 'nunca la vista del equipo'],
+  [S, "case when not $3::boolean and v.vivo then r.customer_answers end as resp,", 'r.customer_answers as resp,', 'nunca la vista del equipo'],
   [S, "x!.item, k++, x!.visita]);", "x!.item, k++, null]);", 'guarda la visita que enseñó la lista'],
   [S, 'if (que !== "no" && !vis.ok) return', 'if (que === "see" && !vis.ok) return', 'no pasa de la que vio la persona'],
   [SC, '{ ok: (visita ?? vista) <= vista,', '{ ok: (visita ?? vista) <= vista * 2,', 'no pasa de la que vio la persona'],

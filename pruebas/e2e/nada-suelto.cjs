@@ -46,6 +46,8 @@ const nums = (L) => L.map((x) => x.numero).sort().join(), de = (L, num) => L.fin
 
     console.log('Las de antes, a nombre de quien ya no está');
     const vieja = X.miembro(n, 'Vera Ida'), v1 = X.cita(n, cli, '', { d: 5, h: 11 }, { con: vieja, svc: it }); sql(`update business_members set status = 'removed' where id = '${vieja}'`);
+    ok(quien(v1) === '' && sql(`select count(*) from cita_relevos where de_member = '${vieja}'`) === '1', 'hoy, al salir, su cita queda por asignar');
+    sql(`delete from cita_relevos where de_member = '${vieja}'`); sql(`update operations set member_id = '${vieja}' where number = '${v1}'`); // como quedaban antes de la 1245
     L = await hoy(n); ok(de(L, v1)?.tipo === 'ida', 'salen en Hoy aunque nadie las anotara, y el horario del negocio no las da por buenas');
     r = await decide(n, [{ clave: de(L, v1).clave, que: 'pasar', a: eva }]); ok(r[0].ok && !de(await hoy(n), v1), 'pasada, sale de Hoy');
 

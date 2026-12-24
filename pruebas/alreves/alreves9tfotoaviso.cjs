@@ -9,7 +9,7 @@ const casos = [
   [G, A, 'if (r.aprobada && r.owner === "dm") await (await import("@/lib/mensajes-vecinos")).avisarFotoDmAprobada(r.tid).catch(() => undefined);', ''],
   [G, A, 'aprobada: accion === "mantener" && f.status === "review"', 'aprobada: accion === "mantener"'],
   [G, M, 'if (!x || x.bloqueado) return;', 'if (!x) return;'],
-  [G, M, 'if (x.de === "user") await avisarEquipo(', 'if (x.de === "nadie") await avisarEquipo('],
+  [G, M, 'if (x.de === "user") await (await import(', 'if (x.de === "nadie") await (await import('],
   [G, V, "where m.media_id = $1::uuid and t.closed_at is null`", "where m.media_id = $1::uuid`"],
   [G, V, 'if (callado) return;', 'void callado;'],
   [G, 'pruebas/e2e/msg9t.cjs', 'recibe el aviso de la foto (una vez)', 'recibe algo'],
