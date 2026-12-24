@@ -36,14 +36,17 @@ async function reglas() {
     const be = await neg('NEG-BELL', ['NEG-BELL-25']); await una(be, [['Masaje relajante', 'duda:licencia']]);
     const fi = await neg('NEG-FIESTA', ['NEG-FIESTA-19']); await una(fi, [['Combo', 'duda:licencia'], ['Jumper', 'duda:licencia']]);
     const li = await neg('NEG-FOOD', ['NEG-FOOD-20']); await una(li, [['Copa de vino malbec', 'claro:permiso']]);
-    const dv = await neg('NEG-PRO', ['NEG-PRO-06']); await una(dv, [['Consulta de divorcio', 'claro:licencia'], ['Primera cita', 'claro:licencia', 'Consulta de divorcio']]);
+    const dv = await neg('NEG-PRO', ['NEG-PRO-20']); await una(dv, [['Declaración sencilla (W-2)', 'claro:licencia'], ['Primera cita', 'claro:licencia', 'Declaración sencilla (W-2)']]);
     const lic = (await c.query(`select l.key from license_kinds l where not l.alcohol and l.key not like 'seguro%' and l.key <> 'irs_501c3' order by l.key limit 1`)).rows[0].key, ci = (await c.query(`select city_id from businesses where id = $1`, [dv])).rows[0].city_id;
     await c.query(`insert into licenses (business_id, kind, title, status, city_id) values ($1, $2, '{"es":"Prueba","en":"Test"}', 'review', $3)`, [dv, lic, ci]);
-    ok(await di(dv, 'Consulta de divorcio') === 'claro:licencia', 'una licencia sin verificar no lo suelta');
-    await c.query(`update licenses set status = 'valid' where business_id = $1 and status = 'review'`, [dv]); ok(await di(dv, 'Consulta de divorcio') === '', 'verificada, sale');
-    await c.query(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = current_date - 3 where business_id = $1 and status = 'valid'`, [dv]); ok(await di(dv, 'Consulta de divorcio') === 'claro:licencia', 'vencida, no');
+    ok(await di(dv, 'Declaración sencilla (W-2)') === 'claro:licencia', 'una licencia sin verificar no lo suelta');
+    await c.query(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = current_date + 200 where business_id = $1 and status = 'review'`, [dv]); ok(await di(dv, 'Declaración sencilla (W-2)') === '', 'verificada, sale');
+    await c.query(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = current_date - 3 where business_id = $1 and status = 'valid'`, [dv]); ok(await di(dv, 'Declaración sencilla (W-2)') === 'claro:licencia', 'vencida, no');
     await c.query(`insert into licenses (business_id, kind, title, status, city_id) values ($1, 'seguro_general', '{"es":"Seguro","en":"Insurance"}', 'review', $2)`, [dv, ci]); await c.query(`update licenses set status = 'valid', checked_at = clock_timestamp() where business_id = $1 and kind = 'seguro_general'`, [dv]);
-    ok(await di(dv, 'Consulta de divorcio') === 'claro:licencia', 'un seguro no es una licencia');
+    ok(await di(dv, 'Declaración sencilla (W-2)') === 'claro:licencia', 'un seguro no es una licencia');
+    // 0833 · El registro de contratista de PA es un registro: no suelta lo que pide licencia (ni en Hogar ni en ninguna).
+    await c.query(`insert into licenses (business_id, kind, title, status, city_id) values ($1, 'pa_hic', '{"es":"Registro","en":"Registration"}', 'review', $2)`, [h, ci]); await c.query(`update licenses set status = 'valid', checked_at = clock_timestamp() where business_id = $1 and kind = 'pa_hic'`, [h]);
+    ok(await di(h, 'Destape de fregadero') === 'duda:licencia', 'el registro de contratista no es una licencia');
     const p = await neg('NEG-PRO', ['NEG-PRO-03']);
     await una(p, [['Fianza estatal', 'claro:abogado'], ['Préstamo para tu negocio', 'duda:abogado'], ['Consulta', ''], ['Asesoría por hora', '']]);
     const f = await neg('NEG-FOOD', []); await una(f, [['Sancocho', ''], ['Fianza estatal', 'duda:abogado'], ['Préstamo para tu negocio', ''], ['Destape de fregadero', '']]);
