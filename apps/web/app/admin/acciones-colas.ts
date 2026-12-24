@@ -13,7 +13,7 @@ import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
-import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona, partesDelCaso, vendioEsosBoletos } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
@@ -980,6 +980,9 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
     `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
       where d.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));
+  // S-72 · Ni la de boletos que vendió cuando el negocio era suyo.
+  const vd = (await qAcceso<{ op: string | null }>({ equipo: s.id }, `select coalesce(d.operation_id, p.operation_id)::text as op from disputes d left join payments p on p.id = d.payment_id where d.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await vendioEsosBoletos(db(), s.id, vd?.op)) return no(E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it."));
   const D = await import("@/lib/disputas");
   // 20 nov · La auditoría entra con el cambio de la disputa, en su transacción (alGuardar): antes se escribía aparte, al cerrar el caso, y se saltaba
   // en silencio si el caso ya no estaba abierto (dinero aceptado para el cliente sin renglón). Cerrar el caso de la cola sigue después.

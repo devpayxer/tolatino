@@ -728,5 +728,5 @@ export async function boletosOrdenPanel(negocio: string, numero: string): Promis
   return (await db().query<{ code: string; tipo: string; precio: number; estado: string; quien: string }>(
     `select /* pantalla */ t.code, coalesce(tt.name->>'es', et.zone->>'es', '') as tipo, t.price_cents as precio, t.status as estado, ${QUIEN("u")} as quien
        from tickets t join operations o on o.id = t.operation_id left join users u on u.id = t.holder_user_id left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
-      where o.number = $1 and o.business_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app' and t.status <> 'replaced' order by t.table_id nulls first, t.id`, [numero, negocio])).rows;
+      where o.number = $1 and o.business_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app' and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and t.status <> 'replaced' order by t.table_id nulls first, t.id`, [numero, negocio])).rows;
 }

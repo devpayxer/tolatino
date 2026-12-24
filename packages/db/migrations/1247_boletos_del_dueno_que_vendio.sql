@@ -15,12 +15,12 @@ create or replace function evt_tramo_dueno(p_negocio text, p_tramo bigint) retur
   select negocio_dueno_al(p_negocio, coalesce((select o.at from business_owner_changes o where o.id = p_tramo and o.business_id = p_negocio), '-infinity'::timestamptz))
 $$;
 
--- La 1144 y esta suben juntas: no puede haber una fecha ya pagada entera con ventas de dos dueños. Si la hubiera, se para aquí (solo la primera vez) y se mira antes: seguir la partiría mal.
+-- La 1144 y esta suben juntas: no puede haber una fecha ya pagada con ventas hechas después de un cambio de dueño. Si la hubiera, se para aquí (solo la primera vez) y se mira antes: seguir la partiría mal.
 do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'event_settlements' and column_name = 'tramo')
-     and exists (select 1 from event_settlements s join operations o on o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = s.event_date_id
+     and exists (select 1 from event_settlements s join operations o on o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = s.event_date_id join payments p on p.operation_id = o.id and p.transfer_group is not null
                   where s.status in ('paying', 'paid', 'reversed') and exists (select 1 from business_owner_changes h where h.business_id = o.business_id and h.at <= o.sent_at)) then
-    raise exception '1247: hay una fecha ya pagada con ventas de dos dueños: míralas antes de partirlas';
+    raise exception '1247: hay una fecha ya pagada con ventas hechas después de un cambio de dueño: mírala antes de seguir (partirla podría pagarla otra vez)';
   end if;
 end $$;
 alter table event_settlements add column if not exists tramo bigint not null default 0;
@@ -99,6 +99,11 @@ $$;
 create or replace function evt_tramo_de_hoy(p_negocio text, p_tramo bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select p_tramo is null or not exists (select 1 from business_owner_changes o where o.business_id = p_negocio)
       or coalesce(evt_tramo_dueno(p_negocio, p_tramo) = (select cuenta_que_queda(b.owner_user_id) from businesses b where b.id = p_negocio), false)
+$$;
+
+-- De quién es el dinero de UNA orden de boletos y si es del dueño de hoy (sin fila si no es de boletos): para los avisos y para que nadie del equipo decida lo que vendió.
+create or replace function evt_venta_dueno(p_op bigint) returns table (hoy boolean, uid uuid) language sql stable security definer set search_path = public, pg_temp as $$
+  select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)), evt_tramo_dueno(o.business_id, evt_tramo(o.business_id, o.sent_at)) from operations o where o.id = p_op and o.kind = 'tickets'
 $$;
 
 -- (3) Lo que debe un organizador es de SU cuenta, calculado con SUS ventas: el nuevo no paga lo del anterior, ni al revés.
@@ -222,13 +227,19 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, title, body) v
 on conflict (key) do nothing;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, title, body) values
   ('evt_cancelado_antes', 'biz', null, false, 'nunca', true, '{"es":"Se canceló un evento con boletos que vendiste","en":"An event with tickets you sold was cancelled"}',
-   '{"es":"{negocio} canceló {evento}. A quienes compraron cuando el negocio era tuyo les devolvemos {monto}, y eso sale de tu pago de ese evento. Si algo no cuadra, escríbele a Soporte.","en":"{negocio} cancelled {evento}. We refund {monto} to those who bought while the business was yours, and it comes out of your payout for that event. If something looks wrong, write to Support."}')
+   '{"es":"{negocio} canceló {evento}. A quienes compraron cuando el negocio era tuyo les devolvemos {monto}: sale de lo que vendiste en ese evento. Si algo no cuadra, escríbele a Soporte.","en":"{negocio} cancelled {evento}. We refund {monto} to those who bought while the business was yours: it comes out of what you sold for that event. If something looks wrong, write to Support."}'),
+  ('evt_movido_antes', 'biz', null, false, 'nunca', true, '{"es":"Cambió la fecha de un evento con boletos que vendiste","en":"An event with tickets you sold changed its date"}',
+   '{"es":"{negocio} movió {evento} de {antes} a {cuando}. Tu pago sale después de la nueva fecha. Si alguien que compró cuando el negocio era tuyo pide su dinero, sale de ese pago.","en":"{negocio} moved {evento} from {antes} to {cuando}. Your payout goes out after the new date. If someone who bought while the business was yours asks for a refund, it comes out of that payout."}'),
+  ('biz_dispute_antes', 'biz', null, false, 'nunca', true, '{"es":"Disputaron un boleto que vendiste","en":"A ticket you sold was disputed"}',
+   '{"es":"Un comprador disputó con su banco la orden #{num} ({monto}), de cuando {negocio} era tuyo. To’Latino responde con la evidencia; te avisamos el resultado.","en":"A buyer disputed order #{num} ({monto}) with their bank, from when {negocio} was yours. To’Latino responds with the evidence; we will tell you the result."}'),
+  ('biz_dispute_end_antes', 'biz', null, false, 'nunca', true, '{"es":"Resultado de la disputa","en":"Dispute result"}',
+   '{"es":"Orden #{num}, de cuando {negocio} era tuyo: {resultado}.","en":"Order #{num}, from when {negocio} was yours: {resultado}."}')
 on conflict (key) do nothing;
 
 revoke execute on function event_settlements_antes(), event_settlements_fallidas() from public;
 revoke execute on function evt_tramo(text, timestamptz), evt_tramo_dueno(text, bigint), evt_liq_calc(bigint), evt_tramo_calc(bigint, bigint), evt_liq_otro_lado(bigint, text), evt_tramo_otro_lado(bigint, text, bigint), evt_liq_fallidas(bigint), evt_tramo_fallidas(bigint, bigint),
-  evt_tramo_cuenta(bigint, bigint), evt_tramo_de_hoy(text, bigint), evt_liq_deuda_de(text, text, bigint), evt_liq_retener_nuevo(bigint, text), evt_tramo_retener_nuevo(bigint, text, bigint) from public;
+  evt_tramo_cuenta(bigint, bigint), evt_venta_dueno(bigint), evt_tramo_de_hoy(text, bigint), evt_liq_deuda_de(text, text, bigint), evt_liq_retener_nuevo(bigint, text), evt_tramo_retener_nuevo(bigint, text, bigint) from public;
 grant execute on function evt_tramo(text, timestamptz), evt_tramo_dueno(text, bigint), evt_liq_calc(bigint), evt_tramo_calc(bigint, bigint), evt_liq_otro_lado(bigint, text), evt_tramo_otro_lado(bigint, text, bigint), evt_liq_fallidas(bigint), evt_tramo_fallidas(bigint, bigint),
-  evt_tramo_cuenta(bigint, bigint), evt_tramo_de_hoy(text, bigint), evt_liq_deuda_de(text, text, bigint), evt_liq_retener_nuevo(bigint, text), evt_tramo_retener_nuevo(bigint, text, bigint) to tolatino_app;
+  evt_tramo_cuenta(bigint, bigint), evt_venta_dueno(bigint), evt_tramo_de_hoy(text, bigint), evt_liq_deuda_de(text, text, bigint), evt_liq_retener_nuevo(bigint, text), evt_tramo_retener_nuevo(bigint, text, bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

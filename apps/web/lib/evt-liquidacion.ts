@@ -459,7 +459,7 @@ export async function retenerLiquidacion(s: Staff, id: string, motivo: string): 
   if (m.length < 4) return { ok: false, msg: "Escribe el motivo." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const x = (await c.query<{ city: string; st: string; biz: string; hk: string | null; mia: boolean }>(`select ${MIA("$3")} as mia, s.city_id as city, s.status as st, s.business_id as biz, s.hold_kind as hk from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities, s.id])).rows[0];
+    const x = (await c.query<{ city: string; st: string; biz: string; tramo: string; hk: string | null; mia: boolean }>(`select ${MIA("$3")} as mia, s.tramo::text as tramo, s.city_id as city, s.status as st, s.business_id as biz, s.hold_kind as hk from event_settlements s where s.id = $1::bigint and ${CIUD} for update`, [id, s.cities, s.id])).rows[0];
     if (!x) return "Esa liquidación no existe.";
     // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni retener ni soltar la liquidación de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
@@ -470,11 +470,11 @@ export async function retenerLiquidacion(s: Staff, id: string, motivo: string): 
     await c.query(`update event_settlements set status = 'held', hold_kind = 'admin', hold_note = $2, held_at = now(), held_by = $3 where id = $1::bigint`, [id, m, s.id]);
     await c.query(`update queue_items set status = 'decided', decision = 'retener', reason = $3, decided_by = $2, decided_at = now() where queue = 'evtpago' and subject_kind = 'event_settlement' and subject_id = $1 and status = 'open'`, [id, s.id, m]);
     await auditar(c, { actor: s.id, action: "evento.liquidacion.retener", id, city: x.city, after: { estado: "retenida por To'Latino" }, reason: m });
-    return `ok:${x.biz}`;
+    return `ok:${x.tramo}:${x.biz}`;
   });
   if (!r.startsWith("ok:")) return { ok: false, msg: r };
-  const biz = r.slice(3), d = await datosAviso(id);
-  if (d) await (await import("./avisos")).avisarNegocio(biz, "evt_pago_retenido", { evento: d.t, cuando: d.cuando, motivo: { es: `${MOTIVO_HOLD.admin!.es} ${m}.`, en: `${MOTIVO_HOLD.admin!.en} ${m}.` } }, { href: `/panel/${biz}/cobros`, ref: ["evt_liq", `${id}:admin`] });
+  const [, tramo, biz] = r.split(":") as [string, string, string], d = await datosAviso(id);
+  if (d) await avisarDeSuDinero(biz, tramo, "evt_pago_retenido", { evento: d.t, cuando: d.cuando, motivo: { es: `${MOTIVO_HOLD.admin!.es} ${m}.`, en: `${MOTIVO_HOLD.admin!.en} ${m}.` } }, `${id}:admin`);
   return { ok: true };
 }
 export async function soltarLiquidacion(s: Staff, id: string, motivo: string): Promise<Res> {
