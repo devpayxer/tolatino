@@ -85,6 +85,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('1 · Sin tarjeta');
     const h1 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', desde: true }); await aprobar(H, h1); await extra(H, h1);
+    for (const v of [null, '', -100, 'x']) if ((await accion(H.p, FINAL, [H.id, h1, { [linea(h1)]: v }]))?.ok !== false) throw new Error(`ASSERT lo final vacío o que no vale no se guarda: ${v}`); // 24 dic · vacío no es $0
     bien(await accion(H.p, FINAL, [H.id, h1, { [linea(h1)]: 15075 }]), 'lo final'); bien(await paso(H, h1, 'listo'), 'listo');
     ok(plata(h1) === '8900|0|8900', 'antes de cerrar, el total es el de la reserva');
     await c.goto(B + `/cita/${h1}`); await c.getByText('Al terminar').first().waitFor({ timeout: 20000 }); let t = await texto(c);
