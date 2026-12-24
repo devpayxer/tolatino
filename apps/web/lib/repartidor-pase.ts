@@ -14,9 +14,11 @@ const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } as
 type No = ReturnType<typeof no>;
 const ID = /^\d{1,18}$/;
 const PASE_MIN = 30; // lo que espera una petición sin respuesta
-const EN_EL_LOCAL: Bi = { es: "el local", en: "the store" };
 export type AvisoPase = { a: "persona" | "negocio"; id: string; tpl: string; vars: Record<string, string | Bi>; numero: string };
 const candado = (c: PoolClient, uid: string) => c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [uid]);
+
+/* El pedido ya salió: lo marcó «Recogí» su repartidor, o el negocio confirmó que se lo dio. Sigue siendo así aunque después se le quite el repartidor: alguien lo tiene en la mano. */
+export const yaSalioSql = (a: string) => `(coalesce(${a}.stage, '') = 'on_the_way' or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null))`;
 
 /* Por qué ESA persona no puede llevar este pedido ahora (null = puede). La misma vara al pedirlo y al confirmarlo. */
 async function noPuede(c: PoolClient, negocio: string, driverId: string, alcohol: boolean): Promise<{ msg: Bi } | { uid: string; nombre: string }> {
@@ -42,11 +44,11 @@ export async function abrirPase(c: PoolClient, p: { op: string; numero: string; 
      values ($1::bigint, $2, $3, $4::bigint, $5::bigint, $6, $7, $8::uuid, now() + make_interval(mins => $9::int)) on conflict (operation_id) where status = 'open' do nothing returning id`,
     [p.op, p.ciudad, p.negocio, p.de, p.para, p.razon, p.donde, p.actorId, PASE_MIN]);
   if (!n.rowCount) return no("Ya le pediste a alguien que lo reciba. Espera su respuesta o cancela el cambio.", "You already asked someone to take it. Wait for their answer or cancel the handover.");
-  const donde = p.donde ?? EN_EL_LOCAL;
-  const avisos: AvisoPase[] = [{ a: "persona", id: q.uid, tpl: "drv_pasar", vars: { negocio: p.nombreNegocio, num: p.numero, donde }, numero: p.numero }];
+  // El lugar no va en el aviso (se queda guardado): se lee en la app mientras la petición está abierta.
+  const avisos: AvisoPase[] = [{ a: "persona", id: q.uid, tpl: "drv_pasar", vars: { negocio: p.nombreNegocio, num: p.numero }, numero: p.numero }];
   if (p.de) {
     const antes = (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint`, [p.de])).rows[0]?.uid;
-    if (antes) avisos.push({ a: "persona", id: antes, tpl: "drv_pasar_tu", vars: { repartidor: corto(q.nombre), num: p.numero, donde }, numero: p.numero });
+    if (antes) avisos.push({ a: "persona", id: antes, tpl: "drv_pasar_tu", vars: { repartidor: corto(q.nombre), num: p.numero }, numero: p.numero });
   }
   return { ok: true, avisos };
 }
@@ -60,17 +62,15 @@ export async function pedirPase(negocio: string, numero: string, driverId: strin
   return txAuditada(alGuardar, async (c) => {
     const uid = (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [driverId, negocio])).rows[0]?.uid;
     if (uid) await candado(c, uid);
-    const o = (await c.query<{ id: string; status: string; stage: string | null; ciudad: string; drv: string | null; alcohol: boolean; negocio: string; tomado: boolean }>(
-      `select o.id::text, o.status, o.stage, o.city_id as ciudad, o.driver_id::text as drv, o.alcohol, b.name as negocio, ${conElPedidoSql("o")} as tomado
+    const o = (await c.query<{ id: string; status: string; stage: string | null; ciudad: string; drv: string | null; alcohol: boolean; negocio: string; salio: boolean }>(
+      `select o.id::text, o.status, o.stage, o.city_id as ciudad, o.driver_id::text as drv, o.alcohol, b.name as negocio, ${yaSalioSql("o")} as salio
          from operations o join businesses b on b.id = o.business_id where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} and coalesce(o.mode, 'pickup') = 'delivery' for update of o`, [negocio, numero])).rows[0];
     if (!o || o.status !== "confirmed" || o.stage === "delivered") return no("Ese pedido ya no está en camino.", "That order is no longer on the way.");
-    if (!o.drv || !o.tomado) return no("Ese pedido todavía no lo recoge nadie: cámbialo de repartidor directamente.", "Nobody has picked up that order yet: just change the driver.");
+    if (!o.drv || !o.salio) return no("Ese pedido todavía no lo recoge nadie: cámbialo de repartidor directamente.", "Nobody has picked up that order yet: just change the driver.");
     if (o.drv === driverId) return no("Ese repartidor ya lo lleva.", "That driver already has it.");
     return abrirPase(c, { op: o.id, numero, negocio, nombreNegocio: o.negocio, ciudad: o.ciudad, de: o.drv, para: driverId, razon, donde: t.nota, alcohol: o.alcohol, actorId });
   });
 }
-/* El repartidor ya tiene el pedido en la mano: lo marcó «Recogí», o el negocio confirmó que se lo dio. */
-export const conElPedidoSql = (a: string) => `(${a}.driver_id is not null and (coalesce(${a}.stage, '') = 'on_the_way' or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null)))`;
 
 export async function cancelarPase(negocio: string, numero: string, alGuardar?: AlGuardar): Promise<{ ok: true; avisos: AvisoPase[] } | No> {
   if (!NUM_REPARTO.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
@@ -91,8 +91,9 @@ export async function responderPase(userId: string, id: string, tengo: boolean):
     if (!op) return no("Ese cambio no es para ti.", "That handover is not for you.");
     const o = (await c.query<{ numero: string; negocio: string; nombre: string; cliente: string; alcohol: boolean; stage: string | null }>(
       `select o.number as numero, o.business_id as negocio, b.name as nombre, o.user_id::text as cliente, o.alcohol, o.stage from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint for update of o`, [op])).rows[0]!;
-    const h = (await c.query<{ para: string; de: string | null; vivo: boolean }>(
-      `select h.to_driver::text as para, (select d.user_id::text from delivery_drivers d where d.id = h.from_driver) as de, h.status = 'open' and h.expires_at > now() as vivo from delivery_handoffs h where h.id = $1::bigint for update`, [id])).rows[0]!;
+    const h = (await c.query<{ para: string; de: string | null; vivo: boolean; mio: boolean }>(
+      `select h.to_driver::text as para, (select d.user_id::text from delivery_drivers d where d.id = h.from_driver) as de, h.status = 'open' and h.expires_at > now() as vivo, h.status = 'accepted' and o.driver_id = h.to_driver as mio from delivery_handoffs h join operations o on o.id = h.operation_id where h.id = $1::bigint for update of h`, [id])).rows[0]!;
+    if (h.mio && tengo) return { ok: true, numero: o.numero, ruta: await empezarRuta(c, op, userId, o.stage === "on_the_way" ? "recogi" : "empezar"), avisos: [] } as const; // el mismo toque dos veces
     if (!h.vivo) return no("Ese cambio ya no está pendiente. Habla con el negocio.", "That handover is no longer pending. Talk to the business.");
     if (!tengo) {
       await c.query(`update delivery_handoffs set status = 'declined' where id = $1::bigint`, [id]);
@@ -127,12 +128,21 @@ async function cerrados(c: PoolClient, id: string): Promise<AvisoPase[]> {
 }
 export async function avisarPase(L: AvisoPase[]): Promise<void> {
   const { avisar, avisarNegocio } = await import("./avisos");
-  for (const x of L) {
+  let fallo: unknown = null; // uno que no sale no deja sin aviso a los demás; quien llama sabe que alguno falló
+  for (const x of L) try {
     const merc = x.numero.startsWith("M-"), ref = ["order", x.numero] as [string, string];
     if (x.a === "negocio") await avisarNegocio(x.id, x.tpl, x.vars, { href: `/panel/${x.id}/hoy?det=${merc ? "merc" : "ped"}:${x.numero}`, ref });
     else await avisar(x.id, x.tpl, x.vars, { href: x.tpl === "drv_cambio" ? `/${merc ? "mercado" : "pedido"}/${x.numero}` : "/repartidor", ref });
-  }
+  } catch (e) { fallo = e; }
+  if (fallo) throw fallo;
 }
+/* Otra persona llevaba este pedido antes (aunque se lo hayan quitado primero): el cliente sabe el nombre nuevo. Se llama antes de anotar la asignación de ahora. */
+export async function avisoDeCambio(c: PoolClient, op: string, x: { cliente: string; negocio: string; numero: string; nombre: string }): Promise<AvisoPase[]> {
+  if (!(await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'driver_assigned' limit 1`, [op])).rowCount) return [];
+  return [{ a: "persona", id: x.cliente, tpl: "drv_cambio", vars: { repartidor: corto(x.nombre), num: x.numero, negocio: x.negocio }, numero: x.numero }];
+}
+/* Quien salió del equipo ya no recibe lo que le iban a pasar: se cierra (el barrido se lo dice al negocio y a quien lo lleva). Va al final de la salida, después de sus pedidos. */
+export const cerrarPasesDe = (c: Pick<PoolClient, "query">, driverId: string) => c.query(`update delivery_handoffs set status = 'declined' where to_driver = $1::bigint and status = 'open'`, [driverId]);
 /* El barrido: las que nadie contestó vencen, y las que cerró la base (se entregó, se canceló) se le dicen a quien esperaba. */
 export async function vencerPases(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("pasesRepartidor");

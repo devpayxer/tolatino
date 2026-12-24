@@ -111,6 +111,7 @@ export async function repOfertaAceptar(id: string): Promise<R> {
   if (!u) return NO;
   const r = await aceptarOferta(u.id, String(id ?? ""));
   if (r.ok && "aviso" in r && r.aviso) await (await import("@/lib/avisos")).avisarNegocio(r.aviso.negocio, "biz_oferta_ok", r.aviso.vars, { href: `/panel/${r.aviso.negocio}/hoy?det=${detPanel(String(r.aviso.vars.num))}`, ref: ["order", String(r.aviso.vars.num)] }).catch(() => undefined);
+  if (r.ok && "cambio" in r && r.cambio?.length) await (await import("@/lib/repartidor-pase")).avisarPase(r.cambio).catch(() => undefined);
   return r.ok ? { ok: true, ruta: r.ruta ?? null } : r;
 }
 /* repartidor2-6 · Te pasan un pedido que ya salió: «Ya lo tengo» (cambia de manos) o «No puedo». */

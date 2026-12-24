@@ -37,7 +37,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     igual((await REP.misEntregas(r2, a))[0].empezo, false, 'quien lo toma no aparece como si ya hubiera salido por él');
     ok((await Pz.repAsignar(B, a, d2)).ok && await avis(a, 'drv_cambio', cli) === 1, 'asignarlo a quien ya lo lleva no repite avisos');
     noOk(await pasar(a, d1), 'sin recoger no se «pasa»: se cambia directamente');
-    ok((await Pz.repAsignar(B, a, null)).ok && await avis(a, 'drv_quitado', r2) === 1, 'al quitárselo, esa persona lo sabe'); await cierra(a);
+    ok((await Pz.repAsignar(B, a, null)).ok && await avis(a, 'drv_quitado', r2) === 1, 'al quitárselo, esa persona lo sabe'); ok((await Pz.repAsignar(B, a, d3)).ok && await avis(a, 'drv_cambio', cli) === 2, 'y al dárselo después a otra, el cliente también'); await cierra(a);
 
     console.log('2 · Ya salió: solo cambia cuando la persona nueva confirma');
     const n = await enCamino();
@@ -58,7 +58,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     await P.sinSesion(); noMsg(await Rp.repPaseResponder(x.id, true), 'ni sin sesión');
     await como(r1); await q1(`insert into delivery_messages (operation_id, city_id, driver_id, kind, body) select id, city_id, driver_id, 'texto', 'Voy saliendo' from operations where number = $1 returning id`, [n]);
     await como(r2); const [t1, t2] = await Promise.all([Rp.repPaseResponder(x.id, true), Rp.repPaseResponder(x.id, true)]);
-    ok(t1.ok !== t2.ok, 'dos toques a la vez: cuenta uno'); x = await h(n);
+    ok(t1.ok && t2.ok, 'dos toques a la vez: los dos dicen que sí y cambia una vez'); x = await h(n);
     igual([(await op(n)).driver, (await op(n)).stage, x.status, x.meet, x.cuando], [d2, 'on_the_way', 'accepted', null, true], 'cambia de manos en camino, con su hora, y el punto de encuentro se borra');
     igual([await avis(n, 'drv_cambio', cli), await avis(n, 'drv_pasado', r1), await avis(n, 'biz_pasar_ok', dueno)], [1, 1, 1], 'lo saben el cliente, el primero y el negocio');
     ok((await OF.mensajesDelPedido((await op(n)).id, { usuario: cli })).every((m) => m.de === 'Beto'), 'lo que escribió el primero sigue firmado por el primero');
@@ -84,12 +84,18 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     await pasar(m); const lleva = await pedido(); await q1(`update operations set driver_id = $2::bigint where number = $1 returning id`, [lleva, d2]);
     await como(r2); noMsg(await Rp.repPaseResponder((await h(m)).id, true), 'si tomó otro viaje entre medias, no lo confirma'); igual((await op(m)).driver, d1, 'y no cambia'); await cierra(lleva);
     await q1(`update delivery_drivers set status = 'removed' where id = $1::bigint returning id`, [d2]); noMsg(await Rp.repPaseResponder((await h(m)).id, true), 'quien salió del equipo tampoco'); await q1(`update delivery_drivers set status = 'active' where id = $1::bigint returning id`, [d2]);
+    await como(dueno); await REP.quitarRepartidor(B, d2, 'prueba'); await PASE.vencerPases(); igual([(await h(m)).status, await avis(m, 'biz_pasar_no', dueno)], ['declined', 2], 'si lo quitan del equipo, la petición se cierra y el negocio lo sabe'); await q1(`update delivery_drivers set status = 'active' where id = $1::bigint returning id`, [d2]); await pasar(m);
     await cierra(m); igual((await h(m)).status, 'cancelled', 'cancelado el pedido, se cierra');
 
     console.log('5 · Nadie lo lleva y ya salió: se le pide a una persona, desde el local');
     await como(dueno); ok((await Pz.repAsignar(B, ocu, null)).ok, 'se lo quitan en camino'); noMsg(await OF.ofrecer(B, ocu, dueno, null), 'no se ofrece a todos');
     ok((await Pz.repAsignar(B, ocu, d2)).ok, 'asignarlo'); igual([(await op(ocu)).driver, (await h(ocu)).status, (await h(ocu)).de, await avis(ocu, 'drv_pasar', r2)], [null, 'open', null, 1], 'espera a que confirme que lo tiene');
     await como(r2); ok((await Rp.repPaseResponder((await h(ocu)).id, true)).ok && (await op(ocu)).driver === d2, 'confirma y es suyo'); await cierra(ocu);
+
+    const dado = await pedido(); await como(dueno); await Pz.repAsignar(B, dado, d1); await q1(`insert into delivery_codes (operation_id, recogida, cliente, recogido_at) select id, '1111', '2222', now() from operations where number = $1 on conflict (operation_id) do update set recogido_at = now() returning operation_id`, [dado]);
+    noOk(await Pz.repAsignar(B, dado, d2), 'el negocio ya se lo dio (sin «Recogí»): tampoco se asigna de un toque'); await Pz.repAsignar(B, dado, null);
+    noMsg(await OF.ofrecer(B, dado, dueno, null), 'ni quitándoselo primero se ofrece a todos'); ok((await Pz.repAsignar(B, dado, d2)).ok && (await op(dado)).driver === null && (await h(dado)).status === 'open', 'ni se asigna sin que lo confirme'); await cierra(dado);
+    igual(await n1(`select count(*)::int as n from notifications where ref_id = $1 and body like '%Broad%'`, [n]), 0, 'el lugar de encuentro no queda escrito en ningún aviso');
 
     console.log('6 · La base');
     const lanza = async (s, v) => { try { await db.query(s, v); return false; } catch { return true; } };

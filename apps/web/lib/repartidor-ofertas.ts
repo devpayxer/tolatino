@@ -1,4 +1,5 @@
 import "server-only";
+import { avisoDeCambio, yaSalioSql, type AvisoPase } from "./repartidor-pase";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
@@ -30,8 +31,8 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
   if (!NUM_REPARTO.test(numero) || (driverId !== null && !ID.test(driverId))) return no("Ese pedido no existe.", "That order does not exist.");
   const seg = await valor("oferta_seg");
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean }>(
-      `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, o.stage, o.driver_id::text as driver, coalesce(d.who, 'team') as who, o.city_id as city,
+    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean }>(
+      `select ${yaSalioSql("o")} as salio, o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, o.stage, o.driver_id::text as driver, coalesce(d.who, 'team') as who, o.city_id as city,
               calle_sin_numero(o.details->'to'->>'street') as calle, b.name as negocio, ${listoParaRepartoSql("o")} as listo, not (${encargoEnSuDiaSql("o")}) as futuro, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc, o.alcohol
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} for update of o`, [negocio, numero])).rows[0];
@@ -43,7 +44,7 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
     // repartidor2-6 · Lo que ya salió no se ofrece a todos: se asigna a una persona y ella confirma que lo tiene.
-    if (o.stage === "on_the_way") return no("Ese pedido ya salió: asígnalo a una persona y confirma cuando lo tenga.", "That order already left: assign it to one person, who confirms once they have it.");
+    if (o.salio) return no("Ese pedido ya salió: asígnalo a una persona y confirma cuando lo tenga.", "That order already left: assign it to one person, who confirms once they have it.");
     // 9dd-3 · Un solo reparto: el pedido que ya va por el respaldo (con el pedido bloqueado, como lo bloquea quien lo manda) no se ofrece al equipo.
     if (await (await import("./drive-despacho")).driveVivo(c, o.id, true)) return no("Este pedido ya lo tiene DoorDash.", "DoorDash already has this order.");
     if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and leg_id is null and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
@@ -121,14 +122,14 @@ async function cerrarSiNadie(c: PoolClient, ofertaId: string): Promise<{ negocio
    misma pregunta que despacho_aceptar (repartidor_ocupado: tramos y pedidos) con el mismo candado por persona (despacho:<persona>, primero que nada: dos
    toques a la vez, uno a un tramo y otro a un pedido, no se cuelan). Y los candados en el orden de todos (asignarRepartidor, ofrecer): primero el pedido,
    después la oferta; antes era al revés y un «Asignar» del panel a la vez se podía trabar con este toque. Guardián unViajeALaVez. */
-export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { aviso?: { negocio: string; vars: Record<string, string> } }> {
+export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { cambio?: AvisoPase[]; aviso?: { negocio: string; vars: Record<string, string> } }> {
   if (!ID.test(ofertaId) || !UUIDT.test(String(userId))) return no("Esa oferta no existe.", "That offer does not exist.");
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);
     const op = (await c.query<{ op: string }>(`select operation_id::text as op from delivery_offers where id = $1::bigint and leg_id is null`, [ofertaId])).rows[0]?.op;
     if (!op) return no("Esa oferta no existe.", "That offer does not exist.");
-    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean }>(
-      `select number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
+    const o = (await c.query<{ numero: string; driver: string | null; status: string; stage: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean }>(
+      `select ${yaSalioSql("operations")} as salio, number as numero, driver_id::text as driver, status, stage, ${listoParaRepartoSql("operations")} as listo, not (${encargoEnSuDiaSql("operations")}) as futuro,
               exists (select 1 from operation_encargos ee where ee.operation_id = operations.id) as enc, alcohol from operations where id = $1::bigint for update`, [op])).rows[0];
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
       `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];
@@ -147,14 +148,16 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
       return no("Este pedido lleva alcohol y tu constancia RAMP no está vigente.", "This order has alcohol and your RAMP certificate is not current.");
     const sale = o?.enc && o.status === "confirmed" ? await (await import("./encargo-salida")).noSaleAun(c, op, o.futuro) : null; // P-2b
     if (sale) return { ok: false, msg: sale };
-    if (!o || o.status !== "confirmed" || o.stage === "delivered" || (o.stage === "on_the_way" && !o.driver) || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
+    if (!o || o.status !== "confirmed" || o.stage === "delivered" || (o.salio && !o.driver) || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
+    const quien = (await c.query<{ cliente: string; negocio: string }>(`select o.user_id::text as cliente, b.name as negocio from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [f.op])).rows[0]!;
+    const cambio = await avisoDeCambio(c, f.op, { ...quien, numero: o.numero, nombre: d.nombre });
     await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);
     await c.query(`update operations set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [f.op, d.id]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'driver_assigned', 'member', $2, $3::jsonb), ($1::bigint, 'driver_started', 'member', $2, $4::jsonb)`,
       [f.op, userId, JSON.stringify({ es: `Aceptado por ${d.nombre}`, en: `Accepted by ${d.nombre}` }), JSON.stringify({ es: "El repartidor va por el pedido", en: "The driver is heading to pick it up" })]);
     const ruta = await empezarRuta(c, f.op, userId, "empezar");
-    return { ok: true, ruta, aviso: { negocio: f.negocio, vars: { repartidor: d.nombre, num: o.numero } } } as const;
+    return { ok: true, ruta, cambio, aviso: { negocio: f.negocio, vars: { repartidor: d.nombre, num: o.numero } } } as const;
   });
 }
 export async function rechazarOferta(userId: string, ofertaId: string, motivo: string): Promise<ResO & { vencio?: { negocio: string; numero: string } }> {

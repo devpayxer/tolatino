@@ -17,10 +17,10 @@ export function paseDeRepartidor({ existsSync, falla, sinComent }) {
   const antes = (s, a, b) => s.includes(a) && s.includes(b) && s.indexOf(a) < s.indexOf(b);
   // (a)
   const asg = de(rp, "asignarRepartidor"), ESC = "update operations set driver_id = $2::bigint";
-  if (!antes(asg, "if (driverId !== null && o.tomado) return no(", ESC) || !antes(asg, 'if (driverId !== null && o.stage === "on_the_way") {', ESC) || !asg.includes('${conElPedidoSql("o")} as tomado')) no(RP, "lo que ya salió no se asigna a otra persona de un toque");
+  if (!antes(asg, "if (driverId !== null && o.salio && o.drv) return no(", ESC) || !antes(asg, 'if (driverId !== null && o.salio) {', ESC) || !asg.includes('${yaSalioSql("o")} as salio')) no(RP, "lo que ya salió no se asigna a otra persona de un toque");
   if (!/coalesce\(\$\{a\}\.stage, ''\) = 'on_the_way' or exists \(select 1 from delivery_codes dc where dc\.operation_id = \$\{a\}\.id and dc\.recogido_at is not null\)/.test(l)) no(L, "recogido: lo marcó el repartidor o lo confirmó el negocio");
-  if (!de(of, "ofrecer").includes('if (o.stage === "on_the_way") return no(') || !de(of, "aceptarOferta").includes('(o.stage === "on_the_way" && !o.driver)')) no(OF, "lo que ya salió no se ofrece ni se toma por una oferta");
-  if (!sinComent(AU).includes("coalesce(o.stage, '') not in ('delivered', 'on_the_way')")) no(AU, "la asignación sola no ofrece lo que ya salió");
+  if (!de(of, "ofrecer").includes('if (o.salio) return no(') || !de(of, "aceptarOferta").includes('(o.salio && !o.driver)')) no(OF, "lo que ya salió no se ofrece ni se toma por una oferta");
+  if (!sinComent(AU).includes("coalesce(o.stage, '') <> 'delivered' and not ${yaSalioSql(\"o\")}")) no(AU, "la asignación sola no ofrece lo que ya salió");
   // (b)
   const rs = de(l, "responderPase"), np = de(l, "noPuede");
   if (!rs.includes("where h.id = $1::bigint and d.user_id = $2::uuid`, [id, userId])")) no(L, "lo confirma solo la persona a quien se le pidió");
@@ -40,6 +40,7 @@ export function paseDeRepartidor({ existsSync, falla, sinComent }) {
   if (!/create unique index if not exists delivery_handoffs_abierta on delivery_handoffs \(operation_id\) where status = 'open'/.test(q)) no(Q, "una petición a la vez por pedido");
   if (!q.includes("(new.driver_id is distinct from old.driver_id or new.status <> 'confirmed' or new.stage = 'delivered')") || !q.includes("update delivery_handoffs set status = 'cancelled' where operation_id = new.id and status = 'open'")) no(Q, "la base cierra la petición con el pedido");
   if (!q.includes("if old.status <> 'open' and (new.status <> old.status or old.told and not new.told) then raise exception") || !q.includes("if tg_op = 'DELETE' then raise exception")) no(Q, "una petición decidida no cambia ni se borra");
+  if (/vars: \{[^}]*\bdonde\b/.test(l) || q.includes("{donde}")) no(L, "el lugar no se escribe en un aviso (se queda guardado)");
   if (!q.includes("new.meet := null;") || !q.includes("check (status = 'open' or meet is null)")) no(Q, "el lugar se vacía al cerrarse");
   if (!/\["pasesRepartidor", async \(\) => \(await import\("\.\/repartidor-pase"\)\)\.vencerPases\(\)\]/.test(sinComent(BA))) no(BA, "las que nadie contesta las vence el barrido");
   // (e)

@@ -4,10 +4,10 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'paseDeRepartidor';
 const L = 'apps/web/lib/repartidor-pase.ts', RP = 'apps/web/lib/repartidor.ts', OF = 'apps/web/lib/repartidor-ofertas.ts', AP = 'apps/web/app/panel/acciones-repartidores.ts', Q = 'packages/db/migrations/1282_pasar_repartidor.sql';
 const casos = [
-  [RP, 'if (driverId !== null && o.tomado) return no(', 'if (false) return no(', 'no se asigna a otra persona de un toque'],
+  [RP, 'if (driverId !== null && o.salio && o.drv) return no(', 'if (false) return no(', 'no se asigna a otra persona de un toque'],
   [L, " or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null)", '', 'o lo confirmó el negocio'],
-  [OF, 'if (o.stage === "on_the_way") return no(', 'if (false) return no(', 'no se ofrece ni se toma'],
-  ['apps/web/lib/repartidor-auto.ts', "not in ('delivered', 'on_the_way')", "not in ('delivered')", 'la asignación sola'],
+  [OF, 'if (o.salio) return no(', 'if (false) return no(', 'no se ofrece ni se toma'],
+  ['apps/web/lib/repartidor-auto.ts', ' and not ${yaSalioSql("o")}', '', 'la asignación sola'],
   [L, 'where h.id = $1::bigint and d.user_id = $2::uuid`, [id, userId])', 'where h.id = $1::bigint and $2::uuid is not null`, [id, userId])', 'solo la persona a quien se le pidió'],
   [L, '    if (!h.vivo) return no(', '    if (false) return no(', 'solo una petición viva'],
   [L, "h.status = 'open' and h.expires_at > now() as vivo", "h.status = 'open' as vivo", 'solo una petición viva'],
@@ -20,6 +20,7 @@ const casos = [
   [AP, '"pedido.pasar_repartidor"', '"pedido.asignar_repartidor"', 'queda en la auditoría'],
   [Q, 'create unique index if not exists delivery_handoffs_abierta', 'create index if not exists delivery_handoffs_abierta', 'una petición a la vez'],
   [Q, " or new.status <> 'confirmed' or new.stage = 'delivered')", ')', 'la base cierra la petición'],
+  [L, 'vars: { negocio: p.nombreNegocio, num: p.numero }', 'vars: { negocio: p.nombreNegocio, num: p.numero, donde: p.donde ?? "" }', 'no se escribe en un aviso'],
   [Q, 'new.meet := null;', '', 'el lugar se vacía'],
   [Q, "if old.status <> 'open' and (new.status <> old.status or old.told and not new.told) then raise exception", 'if false then raise exception', 'decidida no cambia'],
   ['apps/web/lib/barrido.ts', '["pasesRepartidor", async', '["pasesRepartidorX", async', 'las vence el barrido'],

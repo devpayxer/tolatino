@@ -7,7 +7,7 @@ import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { encargoEnSuDiaSql, KIND_REPARTO, empezoSql, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
-import { abrirPase, conElPedidoSql, type AvisoPase } from "./repartidor-pase";
+import { abrirPase, avisoDeCambio, cerrarPasesDe, yaSalioSql, type AvisoPase } from "./repartidor-pase";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
 /* 9n · ¿Tiene una suspensión vigente o un baneo (Super Admin › Repartidores)? Lo decide la base (repartidor_sancionado). */
@@ -76,6 +76,7 @@ export async function quitarRepartidor(negocio: string, id: string, motivo: stri
     await c.query(`update operations set driver_id = null where driver_id = $1::bigint and kind in ${KIND_REPARTO} and status = 'confirmed'`, [id]);
     // 4y-3b: y las salidas de Transporte que todavía no salieron (el negocio pone otro chofer).
     await c.query(`update trip_runs set driver_id = null, updated_at = now() where driver_id = $1::bigint and status = 'scheduled'`, [id]);
+    await cerrarPasesDe(c, id); // repartidor2-6: lo que le iban a pasar
     return { ok: true } as const;
   });
 }
@@ -91,8 +92,8 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     // despacho_aceptar y aceptarOferta (si no, «Asignar» y el toque de «Aceptar» de esa persona se podrían trabar). Guardián unViajeALaVez.
     const quien = driverId === null ? null : (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [driverId, negocio])).rows[0]?.uid ?? null;
     if (quien) await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [quien]);
-    const o = (await c.query<{ id: string; status: string; mode: string; who: string; stage: string | null; calle: string | null; negocio: string; kind: string; detail: string | null; drv: string | null; alcohol: boolean; futuro: boolean; enc: boolean; ciudad: string; tomado: boolean; antes: string | null; cliente: string }>(
-      `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, coalesce(d.who, 'team') as who, o.stage, o.city_id as ciudad, o.user_id::text as cliente, ${conElPedidoSql("o")} as tomado,
+    const o = (await c.query<{ id: string; status: string; mode: string; who: string; stage: string | null; calle: string | null; negocio: string; kind: string; detail: string | null; drv: string | null; alcohol: boolean; futuro: boolean; enc: boolean; ciudad: string; salio: boolean; antes: string | null; cliente: string }>(
+      `select o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, coalesce(d.who, 'team') as who, o.stage, o.city_id as ciudad, o.user_id::text as cliente, ${yaSalioSql("o")} as salio,
               (select a.user_id::text from delivery_drivers a where a.id = o.driver_id) as antes, o.details->'to'->>'street' as calle, b.name as negocio,
               o.kind, o.status_detail as detail, o.driver_id::text as drv, o.alcohol, not (${encargoEnSuDiaSql("o")}) as futuro, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
@@ -104,8 +105,8 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
     if (driverId !== null && (await (await import("./drive-despacho")).driveVivo(c, o.id, true))) return no("Este pedido ya lo tiene DoorDash.", "DoorDash already has this order.");
     // repartidor2-6 · Ya salió: cambia de manos solo cuando la persona nueva confirma que lo tiene (lib/repartidor-pase.ts). Si nadie lo lleva, se lo pide el negocio desde el local.
     if (driverId !== null && o.drv === driverId) return { ok: true } as const;
-    if (driverId !== null && o.tomado) return no("Ese pedido ya lo recogió su repartidor: usa «Pasar a otro repartidor».", "That order was already picked up by its driver: use “Hand to another driver”.");
-    if (driverId !== null && o.stage === "on_the_way") {
+    if (driverId !== null && o.salio && o.drv) return no("Ese pedido ya lo recogió su repartidor: usa «Pasar a otro repartidor».", "That order was already picked up by its driver: use “Hand to another driver”.");
+    if (driverId !== null && o.salio) {
       const p = await abrirPase(c, { op: o.id, numero, negocio, nombreNegocio: o.negocio, ciudad: o.ciudad, de: null, para: driverId, razon: "negocio", donde: null, alcohol: o.alcohol, actorId });
       return p.ok ? { ok: true, pendiente: true, avisos: p.avisos } as const : p;
     }
@@ -130,11 +131,12 @@ export async function asignarRepartidor(negocio: string, numero: string, driverI
       return no("Ese repartidor ya lleva un viaje: asígnalo a otro o espera a que termine.", "That driver is already on a trip: assign someone else or wait until they finish.");
     // 9n · Asignar a mano cierra la oferta abierta del pedido (nadie más la puede aceptar).
     await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
+    const cliente = await avisoDeCambio(c, o.id, { cliente: o.cliente, negocio: o.negocio, numero, nombre: d.nombre });
     await c.query(`update operations set driver_id = $2::bigint, updated_at = now() where id = $1::bigint`, [o.id, driverId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'driver_assigned', 'member', $2, $3::jsonb)`,
       [o.id, actorId, JSON.stringify({ es: `Asignado a ${d.nombre}`, en: `Assigned to ${d.nombre}` })]);
     // Otra persona lo llevaba: lo saben ella y el cliente.
-    const cambio: AvisoPase[] = !o.drv ? [] : [{ a: "persona", id: o.cliente, tpl: "drv_cambio", vars: { repartidor: d.nombre.split(" ")[0] || d.nombre, num: numero, negocio: o.negocio }, numero },
+    const cambio: AvisoPase[] = [...cliente,
       ...(o.antes ? [{ a: "persona" as const, id: o.antes, tpl: "drv_quitado", vars: { negocio: o.negocio, num: numero }, numero }] : [])];
     return { ok: true, avisos: cambio, ...(d.uid ? { aviso: { uid: d.uid, vars: { negocio: o.negocio, num: numero, calle: o.calle ?? "" } } } : {}) } as const;
   });
@@ -437,5 +439,6 @@ export async function salirEquipo(userId: string, id: string): Promise<ResR> {
   const act = (await db().query<{ n: number }>(`select count(*)::int as n from operations o join delivery_drivers d on d.id = o.driver_id where d.id = $1::bigint and d.user_id = $2 and o.status = 'confirmed'`, [id, userId])).rows[0]!.n;
   if (act) return no("Tienes entregas activas. Termínalas o pídele al negocio que las pase a otro.", "You have active deliveries. Finish them or ask the business to reassign them.");
   const r = await db().query(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'salió', online = false where id = $1::bigint and user_id = $2 and status = 'active' and kind = 'fixed'`, [id, userId]);
+  if (r.rowCount) await cerrarPasesDe(db(), id);
   return r.rowCount ? { ok: true } : no("Ya no estás en ese equipo.", "You are no longer on that team.");
 }
