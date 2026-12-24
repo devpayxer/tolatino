@@ -142,7 +142,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       // La página del viaje antes de sembrarlo (la acción vive en esa ruta; lo que muestre ahora no importa): la siembra va justo antes de la acción.
       await entrarComo(m, V.tel); await m.goto(B + `/viaje/${V.num}`);
       Object.assign(V, viaje(V, V.num, l4));
-      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar']);
+      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar', 2250]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by || '|' || cancel_reason from operations where number = '${V.num}'`) === 'cancelled|user|tarde', `${V.num} (···· ${l4}): el cliente canceló tarde`);
       V.pid = pidDe(V.num);
       await m.context().close();
@@ -173,7 +173,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, V3.tel); await m.goto(B + `/viaje/${V3.num}`);
       Object.assign(V3, viaje(V3, V3.num, '4242', { avisoCobro: true }));
-      const r = await accion(m, 'viajeAccion', [V3.num, 'cancelar']);
+      const r = await accion(m, 'viajeAccion', [V3.num, 'cancelar', 2250]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancel_reason from operations where number = '${V3.num}'`) === 'cancelled|tarde' && pago(V3.num) === 'partially_refunded|4500|2250' && det(V3.num, 'cobroMitad') === '2250',
         `${V3.num}: canceló tarde con el aviso ya reclamado: la regla se aplicó igual ($22.50 cobrados, $22.50 devueltos: ${pago(V3.num)})`);
       ok(cuantos(V3.num, 'viaje_cx') === '0' && cuantos(V3.num, 'biz_viaje_cx') === '0', `${V3.num}: ni viaje_cx ni biz_viaje_cx (viajes.ts: el reclamo ya estaba tomado)`);

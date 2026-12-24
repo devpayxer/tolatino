@@ -259,6 +259,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9j · Sistema › Salud: lo que se mide cada 5 minutos (la base, el barrido, la cola del push, el disco y los errores; health_checks, 30 días) y
         // las llaves del llavero que vencen en 30 días o vencieron (aviso a los Admins, una vez por llave, versión y etapa).
         ["salud", async () => (await import("./sistema/salud")).medirSalud()], ["llavesVencen", async () => (await import("./sistema/salud")).avisarLlavesQueVencen()],
+        // Va-1f · Las reglas por estado de Venta de Autos que faltan, vencen o son del año pasado: aviso a los Admins, una vez por motivo.
+        ["reglasDealer", async () => (await import("./admin-dealer-estado")).avisarReglasDealer()],
         // 9o · Producción como código: el aviso al equipo de cada vuelta atrás o despliegue que no salió (una vez), la alerta crítica si la restauración de
         // prueba falló o no corrió en 8 días (solo producción; guardián respaldoRestaurado) y el anuncio a los vecinos antes de un mantenimiento programado.
         ["despliegues", async () => (await import("./sistema/despliegues")).avisarDespliegues()], ["respaldosVigilar", async () => (await import("./sistema/despliegues")).vigilarRespaldos()],

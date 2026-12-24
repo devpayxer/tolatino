@@ -2435,7 +2435,7 @@ const guardianes = {
     if (!/create trigger vehicle_listings_tope before insert or update on vehicle_listings/.test(m) || !/new\.doc_fee_cents > tope then\s+raise exception/.test(m)) falla(G, M, 0, "falta el candado del tope del cargo del dealer en la base");
     // Una sola fórmula, y ninguna otra pieza escribe el total ni el impuesto de un carro.
     const f = /export function enLaPuerta\([^)]*\): Puerta \{\n([\s\S]*?)\n\}/.exec(a)?.[1] ?? "";
-    if (!f.includes("const tax = Math.floor((price * taxBp + 5000) / 10000);") || !f.includes("otd: price + tax + tags + fee")) falla(G, A, 0, "enLaPuerta: impuesto redondeado como la base y otd = precio + impuesto + placas + cargo");
+    if (!f.includes("const tax = Math.floor((price * taxBp + 5000) / 10000);") || !f.includes("otd: price + tax + (tags ?? 0) + fee")) falla(G, A, 0, "enLaPuerta: impuesto redondeado como la base y otd = precio + impuesto + placas + cargo");
     if (!/from tax_rules t where t\.city_id = b\.city_id and t\.category_id = 'NEG-DEALER'/.test(a)) falla(G, A, 0, "el impuesto sale de tax_rules de la ciudad, nunca escrito a mano");
     if (!/\$\{cfgSql\(TOPE_KEY\)\} as tope/.test(a) || !/const TOPE_KEY = "dealer_doc_fee_cap_cents"/.test(a)) falla(G, A, 0, "el tope del cargo sale de Configuración (cfgSql: platform_config acotado por config_keys)");
     if ((a.match(/Math\.min\(h\.fee, h\.tope\)/g) ?? []).length < 2 || !/if \(v > h\.tope\) return err\(/.test(a) || !/const fee = Math\.min\(s\.fee, h\.tope\);/.test(a)) falla(G, A, 0, "el cargo del dealer nunca pasa del tope (al cotizar, al guardar, en la herramienta y al recalcular)");
@@ -2464,6 +2464,8 @@ const guardianes = {
       const src = ["enLaPuerta", "pagoEjemplo", "totalBhph"].map((n) => sinTipos(new RegExp(`export function ${n}\\([\\s\\S]*?\\n\\}`).exec(a)?.[0] ?? ""));
       const T = new Function(`const MESES_PAGO = [12, 24, 36, 48, 60, 72], MESES_BHPH = [12, 18, 24, 36];\n${src.join("\n")}\nreturn { enLaPuerta, pagoEjemplo, totalBhph };`)();
       const civic = T.enLaPuerta(1190000, 600, 15000, 39900);
+      const sinPl = T.enLaPuerta(1190000, 600, null, 39900);
+      if (sinPl.otd !== 1301300) falla(G, A, 0, `Civic $11,900 + 6 % + $399, con placas y título aparte, tiene que dar $13,013 (da ${sinPl.otd})`);
       if (civic.otd !== 1316300 || civic.tax !== 71400) falla(G, A, 0, `Civic $11,900 + 6 % + $150 + $399 tiene que dar $13,163 en la puerta (da ${civic.otd})`);
       const pe = T.pagoEjemplo(1316300, 150000, 1490, 48);
       if (!pe || pe.pago !== 32400 || pe.total !== 150000 + 32400 * 48) falla(G, A, 0, `$13,163 − $1,500 a 48 meses al 14.9 % tiene que dar $324 al mes (da ${pe?.pago})`);
@@ -21280,6 +21282,7 @@ const guardianes = {
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       ["apps/web/app/admin/acciones-sistema.ts", ["formaLugarGuardar"], "DI (0787): abre o cierra una forma de vender en un estado o una ciudad enteros (formas_por_lugar): no recibe ni cambia un negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
+      ["apps/web/app/admin/acciones-dealer-estado.ts", ["reglaDealerPoner"], "Va-1f: el tope del cargo y la tasa máxima de un estado (de toda la plataforma): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-vivienda-estado.ts", ["reglaViviendaPoner"], "Br-2: lo que un estado o una ciudad pide a quien renta (de toda la plataforma): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-cuota.ts", ["cuotaPoner"], "Br-1: la tasa de referencia y el impuesto y seguro de un estado entero (de toda la plataforma): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "grupoEstado", "subControl", "tipoNoVence"], "CA-7a: las reglas de permisos de un estado entero, los sugeridos que piden un permiso y el control de una subcategoría entera y qué tipo de licencia no vence (de toda la plataforma): no reciben ni cambian un negocio"],

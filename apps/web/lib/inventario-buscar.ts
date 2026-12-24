@@ -13,7 +13,7 @@ import type { KindProp } from "./inmuebles-comun";
 export type FiltroCasa = { modo: "renta" | "venta"; recamaras: number; max: number | null; grupo?: GrupoCasa };
 export type FiltroCarro = { desde: number | null; millas: number | null; max: number | null; marca: string | null };
 export type FilaInv = { id: string; biz: string; negocio: string; titulo: string; precio: number; foto: string | null; zona: string | null;
-  d: { kind?: KindProp; rec?: number | null; banos?: number | null; ft2?: number | null; anio?: number; millas?: number | null } };
+  d: { kind?: KindProp; rec?: number | null; banos?: number | null; ft2?: number | null; anio?: number; millas?: number | null; titulo?: string; aparte?: boolean } };
 
 export async function buscarCasas(ciudad: string, f: FiltroCasa, cursor: string | null, n = 20): Promise<{ filas: FilaInv[]; mas: string | null; total: number }> {
   const col = f.modo === "renta" ? "p.rent_cents" : "p.price_cents";
@@ -37,9 +37,9 @@ export async function buscarCasas(ciudad: string, f: FiltroCasa, cursor: string 
 export async function buscarCarros(ciudad: string, f: FiltroCarro, cursor: string | null, n = 20): Promise<{ filas: FilaInv[]; mas: string | null; total: number }> {
   const [cp, ci] = (cursor ?? "").split("|");
   const marca = f.marca ? f.marca.toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().slice(0, 30) : null;
-  const r = await db().query<FilaInv & { total: number; year: number; make: string; model: string; miles: number | null }>(
+  const r = await db().query<FilaInv & { total: number; year: number; make: string; model: string; miles: number | null; title: string; aparte: boolean }>(
     `select i.id::text, v.business_id as biz, b.name as negocio, coalesce(i.name->>'es', '') as titulo, v.otd_cents as precio, i.photos[1] as foto,
-            v.year, v.make, v.model, v.miles, null::text as zona, count(*) over ()::int as total
+            v.year, v.make, v.model, v.miles, v.title, v.tags_cents is null as aparte, null::text as zona, count(*) over ()::int as total
        from vehicle_listings v join items i on i.id = v.item_id join businesses b on b.id = v.business_id
       where v.city_id = $1 and v.status = 'lot' and v.otd_cents is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
         and ($2::int is null or v.year >= $2) and ($3::int is null or v.miles <= $3) and ($4::int is null or v.otd_cents <= $4)
@@ -48,7 +48,7 @@ export async function buscarCarros(ciudad: string, f: FiltroCarro, cursor: strin
       order by v.otd_cents, i.id limit $8`,
     [ciudad, f.desde, f.millas, f.max, marca || null, cp ? Number(cp) : null, ci ? Number(ci) : 0, n + 1]);
   const filas = r.rows.slice(0, n).map((x) => ({ id: x.id, biz: x.biz, negocio: x.negocio, titulo: x.titulo || `${x.year} ${x.make} ${x.model}`, precio: x.precio, foto: x.foto, zona: null,
-    d: { anio: x.year, millas: x.miles } }));
+    d: { anio: x.year, millas: x.miles, titulo: x.title, aparte: x.aparte } }));
   const u = r.rows.length > n ? filas.at(-1)! : null;
   return { filas, mas: u ? `${u.precio}|${u.id}` : null, total: r.rows[0]?.total ?? 0 };
 }

@@ -5,7 +5,7 @@
    una línea en la auditoría y la tarjeta y los filtros de Buscar recalculados en la misma transacción. Nada se cobra: la prueba es gratis. */
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { cambiarEstadoCarro, cotizarCarro, guardarCarro, guardarHerramientaAutos, recalcularFiltrosAutos, type AutosIn, type CarroIn } from "@/lib/autos";
+import { cambiarEstadoCarro, cotizarCarro, guardarCarro, guardarHerramientaAutos, recalcularFiltrosAutos, type AutosIn, type CarroIn, type SinPago } from "@/lib/autos";
 import type { Bhph, Pago, Puerta } from "@/lib/autos-comun";
 import { accesoPanel } from "@/lib/panel";
 import { avisarRetiradas } from "@/lib/visitas-inm";
@@ -63,10 +63,10 @@ export async function autosHerramienta(negocio: string, p: AutosIn): Promise<Res
 
 /* El total en la puerta de un precio, mientras el dueño lo escribe: lo calcula el servidor (impuesto de la ciudad, placas, cargo ≤ tope)
    y el editor solo lo muestra. Solo lee: no guarda nada. */
-export async function autosTotal(negocio: string, priceCents: number): Promise<{ ok: true; puerta: Puerta; est: Pago | null; bhph: Bhph | null } | { ok: false }> {
+export async function autosTotal(negocio: string, priceCents: number, o: { placas: number | null; body: string; calle: boolean; plan?: unknown; anio?: number | null }): Promise<{ ok: true; puerta: Puerta; est: Pago | null; bhph: Bhph | null; no?: SinPago } | { ok: false }> {
   if (!(await mismoOrigen())) return { ok: false };
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a) return { ok: false };
-  const r = await cotizarCarro(a.negocio.id, Number(priceCents));
+  const r = await cotizarCarro(a.negocio.id, Number(priceCents), { placas: o?.placas ?? null, body: String(o?.body ?? ""), calle: o?.calle === true, plan: o?.plan, anio: Number.isInteger(o?.anio) ? o.anio : null });
   return r ? { ok: true, ...r } : { ok: false };
 }

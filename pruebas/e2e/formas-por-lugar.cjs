@@ -66,7 +66,7 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
     const itR = sql(`select id from items where business_id = '${N.renta}' and module = 'renta' and sell and removed_at is null and deposit_cents > 0 order by id limit 1`), itN = sql(`select id from items where business_id = '${N.noche}' and svc_kind in ('mesa', 'vip') and deposit_cents > 0 and removed_at is null order by id limit 1`);
     const oR = await RE.opcionesRenta(N.renta, itR), bN = await NO.bookingNoche(N.noche, itN, U), nN = bN?.noches.find((x) => x.abre && x.slots.length && x.cupo > 1 && x.fecha > bN.noches[0].fecha);
     ok(!!oR?.dias.length && oR.tarjeta && !!nN && bN.dep > 0, 'abierta: la renta con depósito y la mesa con depósito se ofrecen');
-    const fR = () => ({ negocio: N.renta, item: itR, dias: 1, recoger: oR.dias.at(-1).f, pm, clave: clave() }), fN = () => ({ svc: itN, noche: nN.fecha, llega: nN.slots[0], pax: 2, pm, clave: clave() });
+    const fR = () => ({ negocio: N.renta, item: itR, dias: 1, recoger: oR.dias.at(-1).f, pm, clave: clave() }), fN = () => ({ svc: itN, noche: nN.fecha, llega: nN.slots[0], pax: 2, visto: { total: 1e8, deposito: 1e8, cover: 1e8, hr: false }, pm, clave: clave() });
     const r1 = await RE.apartarRenta(U, fR(), 'pruebas'), n1 = await NO.reservarNoche(U, N.noche, fN(), 'pruebas');
     ok(r1.ok && n1.ok, 'abierta: las dos se piden', { r1, n1 });
     const itL = sql(`select id from items where business_id = '${N.lay}' and shop_kind = 'plan' and sell and removed_at is null order by id limit 1`), plan = () => AP.apartar(U, { negocio: N.lay, lineas: [{ item: itL, qty: 1 }], dia: '', hora: 0, clave: clave(), plan: { pm, acepto: true } }, 'pruebas');

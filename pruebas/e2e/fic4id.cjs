@@ -121,7 +121,7 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     ok(!(await m.content()).includes('AQUÍ NO SE PIDE CITA POR LA APP'), 'Free: no promete que nunca se pedirá por la app');
     await m.screenshot({ path: OUT + 'f4id-inm-free-m.png', fullPage: true });
     await m.goto(`${B}/n/lote-la-81`); await m.waitForLoadState('networkidle');
-    ok(!!(await vis(m.getByRole('button', { name: 'Prueba de manejo' }))) && await ve(m.getByText(/EN LA PUERTA \$/)), 'Autos Free: el total en la puerta y «Prueba de manejo» (4ie)');
+    ok(!!(await vis(m.getByRole('button', { name: 'Prueba de manejo' }))) && await ve(m.getByText(/EN LA PUERTA(, SIN PLACAS)? \$/)), 'Autos Free: el total en la puerta y «Prueba de manejo» (4ie)');
     await m.screenshot({ path: OUT + 'f4id-autos-free-m.png', fullPage: true });
 
     // ── Las tres categorías con su cifra (de filter_values). ──

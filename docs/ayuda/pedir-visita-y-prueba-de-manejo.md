@@ -28,6 +28,9 @@ catecismo. **Nada se cobra en la app: hoy pagas $0, siempre.**
 - **La dirección exacta** de un cuarto o de «solo la zona» te llega **cuando confirman**; antes ves la zona (ciudad y código postal).
 - **Prueba en tu casa:** el dealer ve tu dirección solo cuando confirma; va cifrada, cada vista queda registrada y se borra a los 30 días.
 - **Pasó:** te pedimos tu reseña; sale **verificada**. Si el negocio marca «No vino» no hay multa; si es un error, escríbele por Mensaje.
+- **Si el precio cambia mientras miras:** tu solicitud no se envía. Te enseñamos lo nuevo y tú decides si la mandas.
+- **Un vehículo que no va por la calle** (título salvage, botes, cuatrimotos, carritos de golf): no hay prueba de manejo, ni en el lote ni en tu casa. Pides **«Verlo en el lote»**, sin moverlo; no hace falta licencia.
+- **Precalificación y oferta:** es una llamada. El negocio ve el teléfono de tu cuenta **solo cuando confirma**, y deja de verlo cuando termina o se cancela. La llamada es gratis; si lo que pides tiene precio, la pantalla lo dice.
 - **El total que viste queda guardado:** si el negocio cambia el precio después, tu visita guarda lo que viste al pedir.
 - **Tu nota:** si escribes un seguro social, un ITIN o un número de tarjeta o de cuenta, **se tapa antes de guardarse**. No hace falta: los
   papeles se llevan en persona. **No escribas tu seguro social ni números de cuenta aquí.**
@@ -71,6 +74,9 @@ app: today you pay $0, always.**
 - **The exact address** of a room or of «area only» reaches you **when they confirm**; before that you see the area (city and ZIP code).
 - **Test drive at your home:** the dealer sees your address only when they confirm; it is encrypted, every view is recorded and it is deleted after 30 days.
 - **It's done:** we ask for your review; it shows as **verified**. If the business marks «No-show» there is no fine; if it is a mistake, write to them by Message.
+- **If the price changes while you look:** your request is not sent. We show you the new one and you decide whether to send it.
+- **A vehicle that is not street legal** (salvage title, boats, ATVs, golf carts): there is no test drive, not on the lot and not at your home. You ask to **"See it on the lot"**, without driving it; no license needed.
+- **Pre-qualification and offers:** it is a call. The business sees your account phone **only once it confirms**, and stops seeing it when it ends or is cancelled. The call is free; if what you ask for has a price, the screen says so.
 - **The total you saw is saved:** if the business changes the price afterwards, your visit keeps what you saw when you asked.
 - **Your note:** if you write a social security number, an ITIN or a card or account number, **it is covered before it is saved**. You don't need to: the
   papers are brought in person. **Do not write your social security number or account numbers here.**

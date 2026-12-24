@@ -15,7 +15,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 - **CAMBIADO**: el valor ya no es el de fábrica.
 - **SOLO LECTURA**: el valor ya se lee de aquí, pero todavía no se cambia porque algún texto que ve la persona dice el número (por ejemplo
   «24 h»). La fila dice cuál. Se abre cuando ese texto lea el valor (anotado en LAUNCH-CHECKLIST).
-- **Se cambia en su pantalla**: el tope del cargo del dealer va a Catálogo › Cargo del dealer (al bajarlo, baja a los dealers que lo pasan).
+- **Se cambia en su pantalla**: el techo del cargo del dealer va a Catálogo › Cargo del dealer (al bajarlo, baja a los dealers que lo pasan). Ahí mismo se pone lo
+  de **cada estado**: el tope del cargo (en papel y por vía electrónica), la tasa máxima y el impuesto de carros del estado (y si el carro a cambio lo baja; solo para el estimado de quien compra), con la fecha en que se miró y su fuente. Si falta o venció, los dealers de ese
+  estado no pueden subir su cargo y no sale ningún pago de ejemplo; nunca se usa el dato de otro estado. Los Admins reciben un aviso en enero, a 30 días de vencer,
+  al vencer y si falta.
 - **Auto-ocultar por reportes** se ve aquí y se cambia en Contenido › Auto-moderación, junto con el interruptor de su regla.
 
 ## Cómo se usa
@@ -195,7 +198,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 - **CHANGED**: the value is no longer the factory one.
 - **READ-ONLY**: the value is already read from here, but it cannot be changed yet because some text the person sees states the number (for
   example «24 h»). The row says which one. It opens once that text reads the value (noted in LAUNCH-CHECKLIST).
-- **Changed on its own screen**: the dealer fee cap goes to Catalog › Dealer fee (lowering it lowers the dealers who are above it).
+- **Changed on its own screen**: the dealer fee ceiling goes to Catalog › Dealer fee (lowering it lowers the dealers who are above it). The rules of **each state** are
+  set there too: the fee cap (on paper and electronic), the maximum rate and the state car tax (and whether a trade-in lowers it; only for the buyer's estimate), with the date they were checked and their source. If one is missing or expired, dealers in
+  that state cannot raise their fee and no payment example shows; another state's is never used. Admins are told in January, 30 days before it expires, when it expires
+  and if it is missing.
 - **Auto-hide by reports** shows here and is changed in Content › Auto-moderation, together with the switch of its rule.
 
 ### How to use it

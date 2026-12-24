@@ -721,7 +721,7 @@ export async function tipoForzado(id: string, kind: string | null, motivo: strin
     const R: Record<string, () => Promise<unknown>> = {
       "NEG-NOCHE": async () => (await import("@/lib/noche")).recalcularFiltrosNoche(c, b.id), "NEG-INMUEBLE": async () => (await import("@/lib/inmuebles")).recalcularFiltrosInm(c, b.id),
       "NEG-FE": async () => (await import("@/lib/fe")).recalcularFiltrosFe(c, b.id), "NEG-EDU": async () => (await import("@/lib/edu")).recalcularFiltrosEdu(c, b.id),
-      "NEG-TRANS": async () => (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id), "NEG-DEALER": async () => (await import("@/lib/autos")).recalcularFiltrosAutos(c, b.id),
+      "NEG-TRANS": async () => (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id), "NEG-DEALER": async () => { const A = await import("@/lib/autos"); await A.recalcularTotales(c, b.id); await A.recalcularFiltrosAutos(c, b.id); }, // el tipo decide qué pago sale: primero los totales
       "NEG-DEPORTE": async () => (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, b.id), "NEG-NINOS": async () => (await import("@/lib/ninos")).recalcularFiltrosNinos(c, b.id),
     };
     await R[x.cat]?.();

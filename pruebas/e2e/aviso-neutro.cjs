@@ -22,10 +22,10 @@ const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now(
   try {
     const m = await abre(tel, { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
     const escribe = async (n) => { await m.goto(B + `/cuenta/mensajes/${n}`); await (await visE(m.getByPlaceholder(/^(Escribe a|Write to) /))).fill(`Hola, ${DICE}`); await (await visE(m.getByRole('button', { name: /^(Enviar|Send)$/ }))).click(); await visE(m.getByText(`Hola, ${DICE}`)); };
-    const limpio = (t) => /To'Latino/.test(t) && !new RegExp(`${DICE}|Zoraida|Quisqueya|m[eé]dic|\\{`, 'i').test(t);
+    const limpio = (t) => /To['’]Latino/.test(t) && !new RegExp(`${DICE}|Zoraida|Quisqueya|m[eé]dic|\\{`, 'i').test(t);
     console.log('A · Al negocio');
     await escribe(S); let a = await espera(() => ultimo(S, 'negocio')); console.log('   ', a);
-    ok(a.startsWith('biz_msg_neutro|') && limpio(a), 'el aviso del negocio es el neutro');
+    ok(/^biz_(msg_neutro|sal_msg)\|/.test(a) && limpio(a), 'el aviso del negocio es el neutro');
     console.log('B · A la persona');
     const d = await abre(DUENO, { viewport: { width: 1440, height: 900 } }); await d.goto(B + `/panel/${S}/mensajes?det=msg:${hilo(S)}`); await visE(d.getByText(`Hola, ${DICE}`));
     await (await visE(d.locator('textarea, input[placeholder]:not([type=search])').last())).fill(`Claro, ${DICE}`); await (await visE(d.getByRole('button', { name: 'Enviar', exact: true }))).click();

@@ -108,7 +108,7 @@ const Z = 'zns', TZ = `(select timezone from cities where id = '${Z}')`, HOY = `
     r = await Promise.all([N.deshacerEntrada(L, d.num, u), N.deshacerEntrada(L, d.num, u)]); o = await lee(d);
     ok(r.filter((x) => x.ok).length === 1 && o.st === 'confirmed' && ['in_n', 'in_at', 'in_by', 'llego'].every((k) => !(k in o.det)) && await evs(d, 'night_in_undo') === 1, 'vuelve a como estaba, con su línea en el historial; dos toques deshacen una vez');
     ok(await cobro(d) === d0, 'deshacer no mueve el depósito');
-    r = await N.cancelarNocheNegocio(L, d.num, 'Prueba: evento privado', u); o = await lee(d);
+    r = await N.cancelarNocheNegocio(L, d.num, 'Prueba: evento privado', u, true); o = await lee(d);
     ok(r.ok && o.st === 'cancelled' && o.pay === 'refunded' && r.devolucion, 'y el local la puede cancelar otra vez, con la devolución de siempre');
     await son(0);
     const g = await mesa(720 + min - 50); await marca(g, 'llegaron'); ok((await N.deshacerEntrada(L, g.num, u)).ok, 'se marca tarde y se deshace');

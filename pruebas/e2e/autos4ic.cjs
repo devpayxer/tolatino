@@ -37,9 +37,9 @@ const pago = (otd, down, aprBp, n) => { const P = otd - down, r = aprBp / 10000 
 const vinCon = (s16) => { const W = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2], L = 'ABCDEFGHJKLMNPRSTUVWXYZ', V = '12345678123457923456789', s = s16.slice(0, 8) + '0' + s16.slice(8);
   const r = [...s].reduce((t, ch, i) => t + (/[0-9]/.test(ch) ? +ch : +V[L.indexOf(ch)]) * W[i], 0) % 11; return s.slice(0, 8) + (r === 10 ? 'X' : String(r)) + s.slice(9); };
 const totalesBien = () => sql(`select count(*) from vehicle_listings v join dealer_settings s on s.business_id = v.business_id where v.business_id = '${NEG}' and v.status <> 'sold'
-  and (v.doc_fee_cents <> s.doc_fee_cents or v.otd_cents <> v.price_cents + (v.price_cents::bigint * 600 + 5000) / 10000 + 15000 + s.doc_fee_cents or (v.est_payment_cents is not null and v.est_down_cents <> s.itin_down_cents))`) === '0';
+  and (v.doc_fee_cents <> s.doc_fee_cents or v.otd_cents <> v.price_cents + (v.price_cents::bigint * 600 + 5000) / 10000 + coalesce(v.tags_cents, 0) + s.doc_fee_cents or v.tags_cents is distinct from coalesce(v.tags_own_cents, case when v.street_legal and v.body not in ('trailer', 'remolque', 'bote', 'golf', 'cuatrimoto') then s.tags_cents end) or (v.est_payment_cents is not null and v.est_down_cents <> s.itin_down_cents))`) === '0';
 
-const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = null from (values ('autos-el-cibao', 39900), ('keystone-trucks', 29900), ('compre-aqui-hzl', 19900), ('valle-motors', 47700), ('power-sports-hazleton', 19900), ('lake-harmony-botes-campers', 39900), ('comercial-keystone', 39900), ('clasicos-lujo-valle', 47700)) as x(b, f) where s.business_id = x.b`;
+const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = null from (values ('autos-el-cibao', 39900), ('keystone-trucks', 29900), ('compre-aqui-hzl', 19900), ('valle-motors', 40900), ('power-sports-hazleton', 19900), ('lake-harmony-botes-campers', 39900), ('comercial-keystone', 39900), ('clasicos-lujo-valle', 40900)) as x(b, f) where s.business_id = x.b`;
 (async () => {
   // 9b-3 · Las licencias de prueba de adm4ig (si se cayó antes de retirarlas) no tapan las «sin verificar» de este negocio.
   sql(`update licenses set status = 'withdrawn', updated_at = now() where number like 'PRUEBA-4IG-%' and status <> 'withdrawn'`);
@@ -48,7 +48,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   sql(`update items set removed_at = now() where id in (select item_id from vehicle_listings where trim_level like 'P4IC%') and removed_at is null`);
   sql(`update platform_config set value = '47700' where key = 'dealer_doc_fee_cap_cents'`);
   sql(CARGOS);
-  sql(`update dealer_settings set doc_fee_cents = 39900, fin = true, itin = true, no_credit = true, itin_down_cents = 150000, apr_bp = 1490, term_m = 48, trade = true, home_test = false, warranty_default = 3, derived_on = null where business_id = '${NEG}'`);
+  sql(`update dealer_settings set doc_fee_cents = 39900, tags_cents = 15000, doc_electronic = true, fin = true, itin = true, no_credit = true, itin_down_cents = 150000, apr_bp = 1490, term_m = 48, trade = true, home_test = false, warranty_default = 3, derived_on = null where business_id = '${NEG}'`);
   sql(`update items set status = 'live', hidden_reason = null, hidden_by = null where business_id = '${NEG}' and status = 'hidden'`);
   sql(`update vehicle_listings set status = 'lot' where business_id = '${NEG}' and trim_level is distinct from 'P4IC' and trim_level is distinct from 'P4IC SALV' and status <> 'lot'`);
   sql(`update vehicle_listings v set warranty = 'dealer', warranty_months = 3, warranty_miles = 3000 where business_id = '${NEG}' and warranty in ('como_esta', 'dealer') and status <> 'sold'`);
@@ -56,7 +56,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   barrer();
   ok(sql(`select coalesce(last_error, 'ok') from system_jobs where name = 'barrido.autos' and last_run_at > now() - interval '1 minute'`) === 'ok', 'la tarea «autos» corre en el barrido central');
   ok(sql(`select count(*) from dealer_settings where derived_on is distinct from (now() at time zone 'America/New_York')::date`) === '0', 'el barrido derivó los 17 dealers');
-  ok(sql(`select count(*) from vehicle_listings where status <> 'sold' and otd_cents <> price_cents + tax_cents + tags_cents + doc_fee_cents`) === '0', 'todo carro: otd = precio + impuesto + placas + cargo');
+  ok(sql(`select count(*) from vehicle_listings where status <> 'sold' and otd_cents <> price_cents + tax_cents + coalesce(tags_cents, 0) + doc_fee_cents`) === '0', 'todo carro: otd = precio + impuesto + placas + cargo');
   ok(sql(`select count(*) from vehicle_listings v where v.doc_fee_cents > (select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents')`) === '0', 'ningún cargo del dealer pasa del tope de PA');
   ok(sql(`select count(*) from vehicle_listings where (est_payment_cents is null) <> (est_apr_bp is null) or (est_payment_cents is null) <> (est_months is null) or (est_payment_cents is null) <> (est_down_cents is null)`) === '0', 'ningún pago de ejemplo sin tasa, meses y enganche');
   const civic = sql(`select otd_cents || ':' || est_payment_cents from vehicle_listings where vin = '2HGFC2F56GATL0001'`);
@@ -137,6 +137,13 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   ok(mal2, 'la base rechaza un cargo sobre el tope');
   await clic(p.getByRole('button', { name: 'Cargo del dealer −' }));
   ok(await espera(() => sql(`select doc_fee_cents from dealer_settings where business_id = '${NEG}'`) === '39900' && totalesBien()), 'cargo otra vez $399');
+  // Va-1 (D1) · Placas y título: el general se puede vaciar («se cotizan aparte» y sale del total) y volver a poner.
+  await llenar(p, 'PLACAS Y TÍTULO · LOS QUE VAN POR LA CALLE', ''); await clic(p.getByRole('button', { name: 'Guardar placas y título', exact: true }));
+  ok(await espera(() => sql(`select coalesce(tags_cents::text, 'nada') from dealer_settings where business_id = '${NEG}'`) === 'nada' && totalesBien()) && sql(`select otd_cents from vehicle_listings where vin = '2HGFC2F56GATL0001'`) === '1301300', 'sin placas y título puestos: no entran en ningún total (Civic $13,013)');
+  const pl = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await pl.goto(`${B}/n/${NEG}`);
+  ok(await ve(pl.getByText(/EN LA PUERTA, SIN PLACAS/).first()), 'y la página rotula el total «EN LA PUERTA, SIN PLACAS»'); await pl.screenshot({ path: OUT + 'a4ic-sin-placas-m.png', fullPage: true }); await pl.context().close();
+  await llenar(p, 'PLACAS Y TÍTULO · LOS QUE VAN POR LA CALLE', '150'); await clic(p.getByRole('button', { name: 'Guardar placas y título', exact: true }));
+  ok(await espera(() => sql(`select tags_cents from dealer_settings where business_id = '${NEG}'`) === '15000' && totalesBien()), 'con $150 puestos por el dealer vuelven a entrar en el total');
   // ITIN, trade-in, prueba en casa.
   await alternar(p, 'Financias con ITIN');
   ok(await espera(() => !/\bitin\b/.test(fv()) && !/enganche/.test(fv()) && tj().fee?.es === 'Todos con garantía por escrito'), `sin ITIN → salen itin y enganche, la tarjeta dice la garantía de sus carros: ${fv()} | ${tj().fee?.es}`);
@@ -161,7 +168,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   ok(await espera(() => sql(`select itin_down_cents from dealer_settings where business_id = '${NEG}'`) === '160000' && totalesBien() && sql(`select est_payment_cents from vehicle_listings where vin = '2HGFC2F56GATL0001'`) === String(pago(1316300, 160000, 1490, 48))), 'enganche $1,600 → el pago de ejemplo de todos los carros recalculado');
   await clic(p.getByRole('button', { name: 'Enganche con ITIN desde −' }));
   ok(await espera(() => sql(`select itin_down_cents from dealer_settings where business_id = '${NEG}'`) === '150000'), 'enganche $1,500 otra vez');
-  ok(Number(sql(`select count(*) from audit_entries where action = 'autos.herramienta' and target_id = '${NEG}'`)) >= a0 + 13, 'cada toque deja su línea en la auditoría (13 toques guardados)');
+  ok(Number(sql(`select count(*) from audit_entries where action = 'autos.herramienta' and target_id = '${NEG}'`)) >= a0 + 15, 'cada toque deja su línea en la auditoría (15 toques guardados)');
   // Vendido desde la herramienta: se confirma antes, y «carros en el lote» son los que se ven.
   const lot0 = enLote();
   const ix = Number(sql(`select count(*) from vehicle_listings v join items i on i.id = v.item_id where v.business_id = '${NEG}' and i.removed_at is null and i.status = 'live' and v.status <> 'hidden' and v.status <> 'sold' and (i.sort, i.id) < (select sort, id from items where id = ${id1})`));

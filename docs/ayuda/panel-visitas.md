@@ -30,6 +30,10 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
   visitas no cambian.
 - **Prueba en casa:** la dirección del cliente la ves solo después de confirmar; cada vista queda registrada y se borra a los 30 días.
 - **Carro a cambio:** lo ves con la visita abierta y hasta 30 días después de cerrarla.
+- **Precalificación y oferta:** es una llamada. El teléfono de la persona y el botón **Llamar** salen **cuando confirmas**; antes no. Cada vista queda registrada, y
+  deja de salir cuando la marcas como pasada o se cancela.
+- **Un vehículo que no va por la calle** (título salvage, botes, cuatrimotos, carritos de golf) no recibe pruebas de manejo: la persona pide **«Verlo en el lote»**. Si marcas
+  así un carro que ya tenía pruebas pedidas, esas no se pueden confirmar: cancélalas y que pidan verlo.
 - **Licencia:** el cliente marca que la tiene vigente; tú la ves en persona. To'Latino nunca guarda el número.
 - **Rechazar mucho (Bienes Raíces):** si en 30 días se repiten los «No puedo ese día», las solicitudes que dejas vencer y los «No vino», o si vuelves a
   publicar algo que «ya se rentó», el equipo de To'Latino lo mira. Nadie te sanciona de forma automática: decide una persona.
@@ -86,6 +90,10 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
   their visits do not change.
 - **Test drive at home:** you see the customer's address only after confirming; each view is recorded and is deleted after 30 days.
 - **Trade-in car:** you see it while the visit is open and up to 30 days after it closes.
+- **Pre-qualification and offers:** it is a call. The person's phone and the **Call** button show **once you confirm**, not before. Each view is logged, and it stops showing
+  when you mark it as done or it is cancelled.
+- **A vehicle that is not street legal** (salvage title, boats, ATVs, golf carts) does not take test drives: the person asks to **"See it on the lot"**. If you mark a car that way
+  when it already had test drives requested, those cannot be confirmed: cancel them and have them ask to see it.
 - **License:** the customer marks that they have a current one; you see it in person. To'Latino never keeps the number.
 - **Refusing often (Real Estate):** if within 30 days “I can't that day,” requests you let expire and “No-show” add up, or if you relist something that was
   “already rented,” the To'Latino team takes a look. Nothing is penalized automatically: a person decides.

@@ -9,7 +9,7 @@ import { FAMILIAS } from "./modelos.mjs";
 import { SERV } from "./servicios.mjs";
 import { VOCAB, NOTAS, NOTA_PROYECTO, NOTA_SALV, NOTA_RECO, NOTA_CERT, novedadesVenta, novedadesServ } from "./textos.mjs";
 
-const CAP = 47700, TAX_BP = 600, HOY = 2026;
+const CAP = 40900, TAX_BP = 600, HOY = 2026;
 export const VINS = new Set();            // todos los VIN de este agente: ninguno se repite
 const CARRETERA = new Set(["carro", "suv", "van", "pickup", "trabajo", "caja", "trailer", "moto", "scooter", "rv"]);
 const CON_HISTORIAL = new Set(["carro", "suv", "van", "pickup", "trabajo"]);

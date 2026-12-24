@@ -23,7 +23,7 @@ const S = (n) => `NEG-INMUEBLE-${n}`;
     ok(true, 'sin licencia no sale ninguna de las quince');
     for (const n of suyo) if (!(await pasa(n))) ok(false, `${n} pide licencia a quien vende o renta lo suyo`);
     ok(true, 'quien vende o renta lo suyo publica sin licencia');
-    const pon = (kind, status = 'valid') => C.query(`insert into licenses (business_id, city_id, kind, title, number, status, verified_at, checked_at) select $1, $2, key, title, 'X-1', $4, now(), now() from license_kinds where key = $3`, [b.id, b.city_id, kind, status]);
+    const pon = (kind, status = 'valid') => C.query(`insert into licenses (business_id, city_id, kind, title, number, status, verified_at, checked_at, expires_on) select $1, $2, key, title, 'X-1', $4, now(), now(), current_date + 300 from license_kinds where key = $3`, [b.id, b.city_id, kind, status]);
     const abre = async (kind, ns, m) => {
       await C.query('savepoint l'); await pon(kind, 'review');
       for (const n of ns) if (await pasa(n)) ok(false, `${kind} sin verificar abre ${n}`);
