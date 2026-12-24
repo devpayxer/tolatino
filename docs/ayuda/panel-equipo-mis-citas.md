@@ -25,7 +25,7 @@ _Pantallas: Panel del negocio › Mis citas (`/panel/{negocio}/citas`), en telé
 | El servicio lleva estimado | Lo manda quien lleva Hoy y pedidos. |
 | Le pasan la cita a otra persona, o le quitan el puesto | Deja de verla en ese momento; si la tenía abierta, en unos segundos. Si justo estaba tocando un botón, no entra. |
 | La cita terminó | Se queda 7 días en Terminadas, sin teléfono ni dirección. |
-| Renta su silla | También usa Mis citas: ve sus citas y sus clientes, nunca los del resto del negocio. Lo que cobra llega a su cuenta. «Hoy y pedidos», Mensajes, Cobros y Equipo no se le pueden dar. |
+| Renta su silla | También usa Mis citas: ve sus citas y sus clientes, nunca los del resto del negocio. Lo que cobra llega a su cuenta. Ninguna otra parte del panel se le puede dar. |
 
 ## Preguntas frecuentes
 **¿Por qué no sale el precio?** Es del negocio. Si esa persona cobra, dale Hoy y pedidos.
@@ -57,7 +57,7 @@ _Pantallas: Panel del negocio › Mis citas (`/panel/{negocio}/citas`), en telé
 | The service needs an estimate | Whoever has Today and orders sends it. |
 | The booking goes to someone else, or they lose the role | They stop seeing it right then; if it was open, within seconds. If they were tapping a button at that moment, it does not go through. |
 | The booking is done | It stays 7 days under Done, without phone or address. |
-| They rent their chair | They use My bookings too: their own bookings and clients, never the rest of the business’s. What they charge goes to their account. Today and orders, Messages, Payouts and Team cannot be given to them. |
+| They rent their chair | They use My bookings too: their own bookings and clients, never the rest of the business’s. What they charge goes to their account. No other part of the dashboard can be given to them. |
 
 ### FAQ
 **Why is there no price?** It belongs to the business. If that person takes payments, give them Today and orders.

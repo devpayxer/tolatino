@@ -4,8 +4,9 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const RZ = ENT.RAIZ, G = 'avisosDelEquipo';
 const AV = 'apps/web/lib/avisos.ts', CO = 'apps/web/lib/push/cola.ts', SM = 'apps/web/lib/sms/index.ts', RU = 'apps/web/app/(cascara)/app/aviso/[id]/route.ts', AC = 'apps/web/app/panel/acciones.ts', PN = 'apps/web/lib/panel.ts', MI = 'packages/db/migrations/1242_avisos_del_equipo.sql', MA = 'packages/db/migrations/1354_aviso_del_dueno_suspendido.sql';
 const casos = [
+  [MA, ' and e.viva)', ')', 'lo atienden los demás'],
   [MA, "m.kind = 'owner' and m.status", 'm.status', 'lo del dueño con la cuenta suspendida'],
-  [MA, 'kind, partes from equipo_hoy', 'kind, panel_access from business_members', 'el equipo de hoy (equipo_hoy)'],
+  [MA, 'partes, true as viva from equipo_hoy', 'panel_access as partes, true as viva from business_members', 'el equipo de hoy (equipo_hoy)'],
   [MA, "q.kind = 'owner' or (t.biz_parte is not null and q.partes && array['all', t.biz_parte]) as puede", 'true as puede', 'la dueña, o quien tiene la parte'],
   [MA, "(e.kind <> 'renter' and not (e.suyo and s.hay))", 'true', 'lo que lleva alguien, a esa persona y a la dueña'],
   [MA, 'p.member_id = e.member_id and p.pref = e.pref and p.off', 'p.pref = e.pref and p.off', 'lo que apagó ESA persona'],
