@@ -75,7 +75,7 @@ const limpiar = () => {
     const t1 = await opc.first().innerText();
     ok(/123 N Wyoming St/.test(t1) && /HAZLETON, PA 18201/.test(t1), `«123 N Wyo» → 123 N Wyoming St · Hazleton, PA 18201 (${t1.replace(/\s+/g, ' ')})`);
     await shot(p, 'sugerencias-390', false);
-    const api = (q) => p.evaluate(async (q) => (await fetch(`/api/direcciones?q=${encodeURIComponent(q)}`)).json(), q);
+    const api = (q) => p.evaluate(async (q) => (await fetch('/api/direcciones', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) })).json(), q);
     for (const [q, re, nom] of [['1 Dr Carlton B Goodlett', /^1 Dr Carlton B Goodlett Pl \| San Francisco, CA 94102$/, 'California'], ['1100 Congress Ave Austin TX', /^1100 Congress Ave \| Austin, TX 78701$/, 'Texas (sin coma)'], ['350 5th Ave, New York, NY', /^350 5th Ave \| New York, NY 10118$/, 'Nueva York']]) {
       const r = await api(q), x = r.items?.[0];
       ok(x && re.test(`${x.linea} | ${x.sub}`) && x.calidad === 'numero', `${nom}: «${q}» → ${x ? `${x.linea} · ${x.sub}` : 'nada'}`);
