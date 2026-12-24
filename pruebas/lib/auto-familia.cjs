@@ -135,9 +135,7 @@ async function cicloReservar(br, fin, { nombre, subs, op = 'local', ciudad = 'rd
 /* «Pedir a hasta 3» (/presupuestos): lo que necesitas, fotos si se piden, y los datos de flota si es de flota. Devuelve el número (Q-…). */
 async function presupuestar(p, id, svc, { nota = 'Prueba de familia', fotos = false, flota = false, seguro = false, traslado = null } = {}) {
   await p.goto(B + `/n/${id}/presupuestos?s=${svc}`, GO); await p.getByLabel('Qué necesitas').waitFor({ timeout: 90000 }).catch(async () => { throw new Error('«Pedir a hasta 3» no salió en ' + p.url() + ': ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 600)); });
-  // 24 dic · Se llega con «domcontentloaded»: lo escrito antes de que React conecte el campo se pinta pero no cuenta («0 / 500») y el botón sigue apagado.
-  await (await require('./hidratado.cjs').hidratado(p.getByLabel('Qué necesitas'), 60000)).fill(nota); // (hidratado.cjs)
-  if (await p.getByLabel('Qué necesitas').inputValue() !== nota) throw new Error('la nota no quedó escrita');
+  await p.getByLabel('Qué necesitas').fill(nota);
   if (seguro) await clic(p.getByRole('button', { name: 'Sí, va por seguro' }));
   if (flota) {
     await p.getByLabel('Cuántos vehículos').fill('12');
@@ -154,7 +152,7 @@ async function presupuestar(p, id, svc, { nota = 'Prueba de familia', fotos = fa
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.getByText(/1 \/ 6/).first().waitFor({ timeout: 60000 }).catch(() => {}); }
   const enviar = p.getByRole('button', { name: /^Pedir \d? ?cotizaci/ }).last();
   for (let i = 0; i < 60 && await enviar.isDisabled(); i++) await p.waitForTimeout(500);
-  if (await enviar.isDisabled()) throw new Error('el botón de pedir cotizaciones sigue apagado: ' + ((await p.locator('body').innerText()).replace(/\n+/g, ' | ').match(/(?:TE FALTA|STILL NEEDED).{0,400}/) || ['sin «te falta»'])[0] + ' · ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 1400));
+  if (await enviar.isDisabled()) throw new Error('el botón de pedir cotizaciones sigue apagado: ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 1400));
   await enviar.click(); await p.waitForURL(/\/pre\/[A-Z]-\d+/, { timeout: 120000 });
   return (p.url().match(/[A-Z]-\d+/) || [''])[0];
 }

@@ -6,8 +6,8 @@
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn, preciosOficio } from "@/lib/oficios";
+import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
 import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
@@ -20,7 +20,7 @@ const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } })
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
-import { usd, leerCentavos, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { usd } from "@/lib/dinero-comun";
 import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
@@ -48,7 +48,7 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   subcategory_id?: string | null; template_id?: string | null;
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean };
-export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
+export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
@@ -65,14 +65,9 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ cents: number; at: Attrs | null; k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select price_cents as cents, svc_attrs as at, is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
-    // Un precio ya guardado que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
-    if (antes) {
-      const era = preciosOficio(antes.cents, antes.at), pide = pideConfirmar(preciosOficio(v.v.cents, v.v.a).map((x) => ({ ...x, antes: era.find((y) => y.campo === x.campo)?.ahora })), confirmado);
-      if (pide) return pide;
-    }
     // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
     if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -131,6 +126,8 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
+    const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] });
+    if (der) return no(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
     if (sec && !(await c.query(`select 1 from item_sections where id = $1 and business_id = $2 and module = 'svc' and removed_at is null`, [sec, a.negocio.id])).rowCount) sec = null;
@@ -208,16 +205,12 @@ export async function especialidadDeclarar(negocio: string, clave: string, si: b
 
 /* ── Citas de un taller o servicio del hogar: el depósito por forma de cobrar, por trabajo grande y con mínimo. ── */
 export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; kinds: string[]; bigOver: number | null; big: number | null; min: number | null; exp?: number };
-export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, confirmado?: CambioPrecio[] | null): Promise<Res> {
+export async function citasOficioGuardar(negocio: string, p: CitasOficioIn): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 12, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
     const D = depositoCita(p); // lo que no puso es null y lo que no cabe se rechaza (lib/monto.ts)
     if ("mal" in D) return no(D.mal.es, D.mal.en);
     const { dep, big, bigOver, min } = D.v;
-    const era = (await c.query<{ dep: number | null; big: number | null; over: number | null; min: number | null }>(`select deposit_cents as dep, deposit_big_cents as big, deposit_big_over_cents as over, deposit_min_price_cents as min from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
-    const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 },
-      { campo: "over", nombre: { es: "Desde qué precio es grande", en: "Price that makes it big" }, antes: big && bigOver ? era?.over : null, ahora: bigOver ?? 0 }, { campo: "min", nombre: { es: "Precio mínimo para pedir depósito", en: "Minimum price to ask for a deposit" }, antes: min ? era?.min : null, ahora: min ?? 0 }], confirmado);
-    if (pide) return pide;
     const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
     const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
     await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at, expires_h)

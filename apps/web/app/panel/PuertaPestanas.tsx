@@ -16,7 +16,6 @@ import { uuid } from "@/lib/uuid";
 import { evtEntregaPoner, evtMesaEntregar, evtMesaLlegada, evtPuertaAvisoFreno, evtPuertaEscalar, evtPuertaExportar, evtPuertaHistorial, evtPuertaResponder, evtPuertaSubirAforo } from "./acciones-puerta-flujo";
 import { evtIncidenciaCerrar } from "./acciones-puerta";
 import type { Ctx } from "./Panel";
-import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"Pager", ComponentType<any>>;
@@ -56,9 +55,9 @@ function exportar(c: Ctx, e: EvtPanel, P: PuertaPanelX, tipo: "asistencia" | "ci
 function formAforo(c: Ctx, e: EvtPanel, aforoActual: number): Bloque[] {
   const { E2, ui } = c, f = ui.pAforo as { v: string; m: string } | undefined;
   if (!f) return [];
-  const n = enteroDe(f.v), motivo = f.m.trim();
+  const n = Number(f.v), motivo = f.m.trim();
   return [
-    cajaCantidad(E2, { k: E2("NUEVO AFORO DEL EVENTO", "NEW EVENT CAPACITY"), val: f.v, decimales: 0, ph: String(aforoActual || ""), onChange: (x: string) => c.setUi({ pAforo: { ...f, v: x } }) }),
+    { type: "field", k: E2("NUEVO AFORO DEL EVENTO", "NEW EVENT CAPACITY"), val: f.v, im: "numeric", ph: String(aforoActual || ""), max: 6, onChange: (x: string) => c.setUi({ pAforo: { ...f, v: x.replace(/\D/g, "").slice(0, 6) } }) },
     { type: "field", k: E2("¿POR QUÉ CAMBIAS EL AFORO?", "WHY ARE YOU CHANGING THE CAPACITY?"), val: f.m, max: 200, ph: E2("Ej. abrimos la terraza", "E.g. we opened the terrace"), onChange: (x: string) => c.setUi({ pAforo: { ...f, m: x.slice(0, 200) } }) },
     { type: "note", tone: "ink", icon: "lock", t: E2("Queda en el registro del negocio: quién, cuándo, el aforo de antes y el de ahora, y tu motivo. Lo ve To’Latino.", "It goes in the business log: who, when, the old and new capacity, and your reason. To’Latino can see it.") },
     { type: "acts", items: [{ l: E2("Guardar el aforo", "Save capacity"), v: "primary", icon: "check", off: c.pending || !(n >= 1 && n <= 100000) || motivo.length < 3,

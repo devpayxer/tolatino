@@ -1,6 +1,7 @@
 import "server-only";
 import { ENTORNO } from "../entorno";
 import { hayClave } from "./modelo-claude";
+import { taparDato } from "./tapar";
 
 /* 7c · La interfaz del modelo de El Compa (fase7-compa.md §3 «Modelo y alojamiento»). Tres implementaciones detrás de la misma forma:
    - claude    (modelo-claude.ts): la API de Anthropic. El ÚNICO archivo que habla con el proveedor y lee ANTHROPIC_API_KEY.
@@ -41,9 +42,12 @@ export class ErrorModelo extends Error {
 
 /* Lo que el modelo recibe después del sistema fijo: cuatro bloques de DATOS. Lo de adentro no puede cerrar un bloque ni abrir otro (los
    signos < y > se cambian). El historial viaja como dato, nunca como turnos «assistant» que alguien pudiera inventar. Lo usan el
-   proveedor real y el simulador (que guarda exactamente esto para que las pruebas lo revisen). */
+   proveedor real y el simulador (que guarda exactamente esto para que las pruebas lo revisen).
+   23 dic (Seguridad · S-53) · Y es la última puerta: todo lo que entra (datos, ayuda y conversación) se tapa AQUÍ otra vez, lo haya tapado o no quien
+   llama; un uso nuevo que se olvide no manda un dato (guardián tapadoEnLaPuerta). */
 const dato = (s: string) => s.replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›"));
-export function bloques(e: Entrada): string[] {
+export function bloques(entrada: Entrada): string[] {
+  const e = { datos: taparDato(entrada.datos), trozos: taparDato(entrada.trozos), mensajes: taparDato(entrada.mensajes) };
   const hist = e.mensajes.slice(0, -1).map((m) => `${m.de === "persona" ? "PERSONA" : "EL COMPA"}: ${dato(m.texto)}`).join("\n");
   const ultimo = e.mensajes[e.mensajes.length - 1]?.texto ?? "";
   return [

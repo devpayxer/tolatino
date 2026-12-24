@@ -86,6 +86,9 @@ Audiencia: equipo. Tema: equipo._
 | Tu rol solo ve Soporte (Finanzas) o no lo ve | No sale el botón; si alguien lo intenta igual, el servidor no da nada. |
 
 ## Preguntas frecuentes
+- **¿Queda registro de que abrí un caso?** Sí: quién y cuándo, al final del caso, en «Quién abrió este caso». También al abrir un caso de cualquier cola.
+- **¿Por qué un mensaje dice «Se borró: traía un dato que no se guarda»?** Traía una tarjeta, un seguro social, un número de inmigración o un código. Ese texto
+  se vació; queda quién lo escribió y cuándo. La persona lo ve como mensaje oculto.
 - **¿Dónde están las ayudas de pedidos y citas que el negocio no respondió?** En Colas › Ayuda con pedidos y citas (el enlace está al pie de
   Abiertos).
 - **¿La persona ve quién le respondió?** Ve tu nombre de pila y «To'Latino».
@@ -191,6 +194,9 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 | Your role only sees Support (Finance) or does not see it | The button does not appear; if someone tries anyway, the server gives nothing. |
 
 ### FAQ
+- **Is there a record that I opened a case?** Yes: who and when, at the end of the case, in “Who opened this case”. Opening a case from any queue is recorded too.
+- **Why does a message say it was deleted because it had data we don't keep?** It had a card, a social security number, an immigration number or a code. That text
+  was emptied; who wrote it and when stays. The person sees it as a hidden message.
 - **Where are the order and booking help requests the business did not answer?** In Queues › Order and booking help (the link is at the bottom
   of Open).
 - **Does the person see who replied?** They see your first name and "To'Latino".

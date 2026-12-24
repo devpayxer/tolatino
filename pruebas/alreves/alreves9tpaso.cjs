@@ -37,7 +37,7 @@ const casos = [
   // … o el save de un paso vuelve a mandar el registro entero con el valor viejo del otro campo y sin grupo (un save con ...)
   ['pasoQueSuma', FI, 'save: (n) => save({ perDay: n }) }),', 'save: (n) => save({ ...h, perDay: n }) }),'],
   // pasoSrv deja de salir de @tolatino/ui
-  ['pasoQueSuma', IX, 'PanelBloques, pasoSrv, type PasoSrv,', 'PanelBloques, type PasoSrv,'],
+  ['pasoQueSuma', IX, 'type CampoLeido, pasoSrv, type PasoSrv,', 'type CampoLeido, type PasoSrv,'],
 ];
 const crear = [
   // un archivo nuevo del panel con un paso que guarda directo (la clase, en una pantalla que todavía no existe)

@@ -36,8 +36,6 @@ case "$n $*" in
     if [ "$F" = migracion ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
     if [ "$F" = ocupada ] && [[ "$ent" == *"insert into schema_migrations"* ]]; then echo "ERROR:  canceling statement due to lock timeout" >&2; exit 3; fi
     if [ "$F" = semilla ] && [[ "$*" == *"tl_m_nombre=pruebas/"* ]] && [[ "$ent" == *"insert into schema_seeds"* ]]; then echo "ERROR: de mentira" >&2; exit 3; fi
-    # Lo ya aplicado (24 dic): lo que migrar.sh lee de una vez al empezar.
-    [[ "$*" == *"|| sha256 from schema_migrations"* ]] && { [ -n "${TL_APLICADAS:-}" ] && cat "$TL_APLICADAS"; exit 0; }
     # E5 · roles.sh comprueba que la 0390 dejó los tres roles: la base de mentira dice que sí.
     [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }
     # 11 dic · migraciones sin transacción (índice concurrente, 0431): nada a medias y el índice nuevo válido, como una base sana.
@@ -92,18 +90,12 @@ correr() { # correr FALLA [HUELLA_PREVIA] → salida; la traza en $T/traza; lo q
 linea() { grep -n -m1 -E "$1" "$T/traza" | cut -d: -f1; }
 cuenta() { grep -c -E "$1" "$T/traza"; }
 UP='compose .* up -d --remove-orphans$'; BUILD='compose .* build web$'; MIG='exec -T db psql .*tl_m_nombre=0001_'; SANA='^docker inspect -f \{\{\.State\.Health\.Status\}\} id-de-la-base$'
-# 24 dic · El primer caso es un servidor recién nacido: aplica TODAS las migraciones. Los demás, uno que ya las tiene menos la 0001, como un despliegue de verdad (queda una por
-# aplicar, la que miran los casos): con las 530 en cada uno la prueba pasaba de 9 minutos y el trabajo del CI llegaba a su tope de 15.
-( cd "$T/repo/packages/db/migrations" && sha256sum -- *.sql | awk '$2 !~ /^0001_/ { print $2, $1 }' ) > "$T/aplicadas"
-TODAS=$(find "$T/repo/packages/db/migrations" -name '*.sql' | wc -l)
 bien=0; total=0
 ok() { total=$((total + 1)); if [ "$2" = "$3" ]; then bien=$((bien + 1)); echo "  ✓ $1"; else echo "  ✗ $1: «$2» (esperaba «$3»)"; fi; }
 echo "orden del despliegue del sandbox:"
 ok "todo bien: termina con 0" "$(correr '')" 0
 b=$(linea "$BUILD"); m=$(linea "$MIG"); x=$(linea '^nginx -t'); u=$(linea "$UP")
 ok "… construir → migrar → nginx → cambiar" "$([ -n "$b" ] && [ -n "$m" ] && [ -n "$x" ] && [ -n "$u" ] && [ "$b" -lt "$m" ] && [ "$m" -lt "$x" ] && [ "$x" -lt "$u" ] && echo en-orden)" en-orden
-ok "… un servidor recién nacido aplica todas las migraciones" "$(grep -oE 'tl_m_nombre=[0-9]{4}_[^ ]*' "$T/traza" | sort -u | wc -l)" "$TODAS"
-export TL_APLICADAS="$T/aplicadas"
 ok "… sin «up --build» en la app (la app no se quita antes de tener la imagen)" "$(cuenta '^docker compose [^|]*docker-compose.yml up -d --build')" 0
 TR=$(grep -o 'tramos (ok, commit [0-9a-f]*):.*' "$T/repo.salida" | tail -1)
 ok "… y deja su línea de tramos: base, imagen, migraciones, semilla, aparte, nginx, recrear, salud y el total" \
@@ -124,7 +116,6 @@ ok "… ni se indexa lo del repo ni se toca nginx, y la línea de tramos dice d�
 ok "una tabla grande ocupada por la app (lock_timeout): falla, la app NO se toca, y el registro dice por qué" \
   "$(r=$(correr ocupada); [ "$r" != 0 ] && echo falla || echo "salió $r"):$(cuenta "$UP"):$(grep -c 'siguió ocupada por la app en [0-9]* intentos (lock_timeout)' "$T/repo.salida"):$(grep -c 'tramos (fallo en migraciones, commit' "$T/repo.salida")" "falla:0:1:1"
 ok "la base que no contesta: sale con 1 sin construir ni tocar la app" "$(correr base):$(cuenta "$BUILD"):$(cuenta "$UP")" "1:0:0"
-ok "con lo demás ya aplicado, se aplica solo la que falta" "$(correr ''):$(grep -oE 'tl_m_nombre=[0-9]{4}_[^ ]*' "$T/traza" | sort -u | grep -c .):$(cuenta "$UP")" "0:1:1"
 echo "entre migrar y cambiar, un paso accesorio no corta (la app nueva se cambia igual):"
 ok "la semilla de pruebas falla: la app SÍ se cambia y el despliegue queda en FALLO después, con su aviso" "$(correr semilla):$(cuenta "$UP"):$(cat "$T/repo.avisos")" "1:1:1"
 ok "… y la línea de tramos dice que hubo avisos" "$(grep -c 'tramos (fallo en salud, con avisos, commit' "$T/repo.salida")" 1

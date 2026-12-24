@@ -14,7 +14,7 @@ import type { CitaVeh, Pagina, ServicioPropio, SolVeh, Vehiculo } from "@/lib/ve
 import type { Recordatorio } from "@/lib/recordatorios-veh";
 import type { Retiro } from "@/lib/retiros";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { usd, enteroDe, leerEntero, malEscrito, primerMal, tecleo } from "@/lib/dinero-comun";
+import { usd } from "@/lib/dinero-comun";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../../Marco";
 import { cajaFecha } from "../../fechas";
 import { HojaVeh, vehName } from "../../../n/[id]/Oficios";
@@ -42,14 +42,13 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
   const URG: Record<string, [string, string]> = { now: [E2("NECESARIO AHORA", "NEEDED NOW"), "danger"], soon: [E2("PRONTO", "SOON"), "action"], later: [E2("PUEDE ESPERAR", "CAN WAIT"), "neutral"] };
 
   const guardarServ = () => start(async () => {
-    const malN = primerMal([f.mi, leerEntero]); if (malN) { setErr(E2(malN.es, malN.en)); return; }
-    const r = await servAgregar(v.id, { fecha: f.fecha, millas: f.mi.trim() ? enteroDe(f.mi) : null, que: f.que, nota: f.nota || null }).catch(() => null);
+    const r = await servAgregar(v.id, { fecha: f.fecha, millas: f.mi ? Number(f.mi) : null, que: f.que, nota: f.nota || null }).catch(() => null);
     if (!r?.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); return; }
     setAnotar(false); setF({ fecha: hoyEn(yo.tz), mi: "", que: "", nota: "" }); setMasS([]); setSigS(undefined); ui.toast(E2("Anotado en el historial.", "Added to the history.")); refrescar(router);
   });
   const quitarServ = (s: ServicioPropio) => ui.setHoja({ title: E2("¿Quitar lo que anotaste?", "Remove this entry?"), sub: s.que, yes: E2("Quitar", "Remove"), peligro: true,
-    onYes: () => start(async () => { const r = await servQuitar(s.id).catch(() => null); if (r?.ok) { setMasS((x) => x.filter((z) => z.id !== s.id)); ui.toast(E2("Quitado del historial.", "Removed from the history.")); refrescar(router); } else ui.toast(r ? E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }) });
-  const guardarMi = () => { if (!leerEntero(mi).ok || ocupado) return; start(async () => { const r = await vehMillaje(v.id, enteroDe(mi)).catch(() => null);
+    onYes: () => start(async () => { const r = await servQuitar(s.id).catch(() => null); if (r?.ok) { setMasS((x) => x.filter((z) => z.id !== s.id)); ui.toast(E2("Quitado del historial.", "Removed from the history.")); refrescar(router); } }) });
+  const guardarMi = () => { if (!mi || ocupado) return; start(async () => { const r = await vehMillaje(v.id, Number(mi)).catch(() => null);
     if (r?.ok) { setHojaMi(false); ui.toast(E2("Millaje al día.", "Mileage updated.")); refrescar(router); } else ui.toast(E2("Revisa el millaje.", "Check the mileage.")); }); };
 
   const filaCita = (c: CitaVeh): Fila => {
@@ -68,16 +67,14 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
   useEffect(() => { const q = new URLSearchParams(window.location.search), r = recs.find((z) => z.id === q.get("rec") && String(z.ciclo) === q.get("c"));
     if (r && q.get("hecho") === "1") { setMi(""); setHecho(r); } }, [recs]);
   const recYa = (r: Recordatorio) => { setMi(""); setHecho(r); };
-  const guardarHecho = () => { if (!hecho || ocupado || primerMal([mi, leerEntero])) return; const r0 = hecho; start(async () => { const r = await recHecho(r0.id, r0.ciclo, mi.trim() ? enteroDe(mi) : null).catch(() => null);
-    if (!r) { ui.toast(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); return; }
+  const guardarHecho = () => { if (!hecho || ocupado) return; const r0 = hecho; start(async () => { const r = await recHecho(r0.id, r0.ciclo, mi ? Number(mi) : null).catch(() => null);
     setHecho(null); ui.toast(r?.ok ? E2("Listo: empieza de nuevo desde hoy.", "Done: it starts again from today.") : E2("Ya estaba al día.", "It was already up to date.")); refrescar(router); }); };
   const recOtra = (r: Recordatorio) => start(async () => { const x = await recAplazar(r.id, r.ciclo).catch(() => null); ui.toast(x?.ok ? E2("Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.") : E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); refrescar(router); });
   const recNo = (r: Recordatorio) => ui.setHoja({ title: E2("¿No te avisamos de esto?", "Stop this reminder?"), sub: nm(r.titulo), yes: E2("No me avises", "Stop reminding me"), peligro: true,
     onYes: () => start(async () => { const x = await recApagar(r.id).catch(() => null); if (x?.ok) { ui.toast(E2("No te avisamos más de esto.", "We will not remind you about this anymore.")); refrescar(router); } }) });
   const recRes = (r: Recordatorio) => start(async () => { const x = await recReservar(r.id).catch(() => null); if (x?.ok && x.href) router.push(x.href); else ui.toast(E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.")); });
   const crearRec = () => start(async () => {
-    const malN = primerMal([fr.mi, leerEntero], [fr.cada, leerEntero]); if (malN) { setErr(E2(malN.es, malN.en)); return; }
-    const r = await recCrear(v.id, { que: fr.que, fecha: fr.fecha || null, millas: fr.mi.trim() ? enteroDe(fr.mi) : null, cadaMeses: fr.cada.trim() ? enteroDe(fr.cada) : null }).catch(() => null);
+    const r = await recCrear(v.id, { que: fr.que, fecha: fr.fecha || null, millas: fr.mi ? Number(fr.mi) : null, cadaMeses: fr.cada ? Number(fr.cada) : null }).catch(() => null);
     if (!r?.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar. Revisa tu conexión.", "Could not save. Check your connection.")); return; }
     setNuevo(false); setFr({ que: "", fecha: "", mi: "", cada: "" }); ui.toast(E2("Recordatorio creado.", "Reminder created.")); refrescar(router);
   });
@@ -95,8 +92,8 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     { type: "form", fields: [
       { k: E2("¿QUÉ TE RECORDAMOS?", "WHAT SHOULD WE REMIND YOU?"), v: fr.que, onV: (x) => { setFr({ ...fr, que: x }); setErr(null); }, max: 80, ph: E2("Ej.: Cambiar las plumas del limpiaparabrisas", "E.g. Replace the wiper blades") },
       { k: E2("FECHA", "DATE"), opt: E2("LO QUE LLEGUE PRIMERO", "WHICHEVER COMES FIRST"), v: fr.fecha, onV: (x) => { setFr({ ...fr, fecha: x }); setErr(null); }, type: "date", max: 10 },
-      { k: E2("A LAS MILLAS", "AT MILEAGE"), opt: E2("OPCIONAL", "OPTIONAL"), v: fr.mi, onV: (x) => { setFr({ ...fr, mi: tecleo(x) }); setErr(null); }, im: "numeric", ph: v.mileage != null ? String(v.mileage + 3000) : E2("Ej.: 90000", "E.g. 90000"), max: 9 },
-      { k: E2("REPETIR CADA (MESES)", "REPEAT EVERY (MONTHS)"), opt: E2("OPCIONAL", "OPTIONAL"), v: fr.cada, onV: (x) => setFr({ ...fr, cada: tecleo(x) }), im: "numeric", ph: "6", max: 2 },
+      { k: E2("A LAS MILLAS", "AT MILEAGE"), opt: E2("OPCIONAL", "OPTIONAL"), v: fr.mi, onV: (x) => { setFr({ ...fr, mi: x.replace(/\D/g, "").slice(0, 7) }); setErr(null); }, im: "numeric", ph: v.mileage != null ? String(v.mileage + 3000) : E2("Ej.: 90000", "E.g. 90000"), max: 7 },
+      { k: E2("REPETIR CADA (MESES)", "REPEAT EVERY (MONTHS)"), opt: E2("OPCIONAL", "OPTIONAL"), v: fr.cada, onV: (x) => setFr({ ...fr, cada: x.replace(/\D/g, "").slice(0, 2) }), im: "numeric", ph: "6", max: 2 },
     ] },
     { type: "note", tone: "info", ic: "bell", s: E2("Te avisamos por la app a la hora de tu ciudad. Puedes apagarlos en Mi cuenta › Avisos.", "We notify you in the app at your city's time. You can turn them off in My account › Notifications.") },
     { type: "acts", btns: [[E2("Crear recordatorio", "Create reminder"), "primary", "check", crearRec, ocupado], [E2("Volver", "Back"), "secondary", "chevronLeft", () => { setNuevo(false); setErr(null); }]], cols: "repeat(2,minmax(0,220px))" },
@@ -105,7 +102,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     { type: "form", fields: [
       { k: E2("¿QUÉ LE HICISTE?", "WHAT DID YOU DO?"), v: f.que, onV: (x) => { setF({ ...f, que: x }); setErr(null); }, max: 80, ph: E2("Ej.: Cambio de aceite y filtro", "E.g. Oil and filter change") },
       { k: E2("FECHA", "DATE"), v: f.fecha, onV: (x) => { setF({ ...f, fecha: x }); setErr(null); }, type: "date", max: 10 },
-      { k: E2("MILLAJE", "MILEAGE"), opt: E2("OPCIONAL", "OPTIONAL"), v: f.mi, onV: (x) => setF({ ...f, mi: tecleo(x) }), im: "numeric", ph: v.mileage != null ? String(v.mileage) : E2("Ej.: 84200", "E.g. 84200"), max: 9 },
+      { k: E2("MILLAJE", "MILEAGE"), opt: E2("OPCIONAL", "OPTIONAL"), v: f.mi, onV: (x) => setF({ ...f, mi: x.replace(/\D/g, "").slice(0, 7) }), im: "numeric", ph: v.mileage != null ? String(v.mileage) : E2("Ej.: 84200", "E.g. 84200"), max: 7 },
       { k: E2("NOTA", "NOTE"), opt: E2("OPCIONAL", "OPTIONAL"), v: f.nota, onV: (x) => setF({ ...f, nota: x }), ta: true, max: 300, ph: E2("Marca del aceite, dónde compraste la pieza…", "Oil brand, where you bought the part…") },
     ] },
     { type: "acts", btns: [[E2("Guardar en el historial", "Save to history"), "primary", "check", guardarServ, ocupado], [E2("Volver", "Back"), "secondary", "chevronLeft", () => { setAnotar(false); setErr(null); }]], cols: "repeat(2,minmax(0,220px))" },
@@ -143,16 +140,16 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
   return (<>
     <Marco es={es} code="USR-VEHICULOS" back="/cuenta/vehiculos" t={vehName(v, es)} s={nuevo ? E2("NUEVO RECORDATORIO", "NEW REMINDER") : anotar ? E2("LO HICE YO", "I DID IT MYSELF") : E2("HISTORIAL, LO HICE YO Y RETIROS", "HISTORY, DIY LOG AND RECALLS")} blocks={blocks} yo={yo} ui={ui} />
     {hojaMi && <HojaVeh etiqueta="Mis vehículos · millaje" titulo={E2("Millaje de hoy", "Today's mileage")} sub={vehName(v, es)} cerrar={() => setHojaMi(false)} cerrarL={E2("Cerrar", "Close")}
-      pie={<div className="flex"><Button block disabled={!leerEntero(mi).ok || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
+      pie={<div className="flex"><Button block disabled={!mi || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
       <div><label htmlFor="veh-mi" className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60">{E2("MILLAS EN EL TABLERO", "MILES ON THE DASH")}</label>
-        <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => setMi(tecleo(e.target.value))} placeholder={v.mileage != null ? String(v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
-          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />{malEscrito(E2, mi, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, mi, leerEntero)}</div> : null}</div>
+        <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => setMi(e.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={v.mileage != null ? String(v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
+          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
     </HojaVeh>}
     {hecho && <HojaVeh etiqueta="Mis vehículos · ya lo hice" titulo={E2("¿Cuántas millas tiene hoy?", "How many miles today?")} sub={`${nm(hecho.titulo)} · ${vehName(v, es)}`} cerrar={() => setHecho(null)} cerrarL={E2("Cerrar", "Close")}
       pie={<div className="flex"><Button block disabled={ocupado} onClick={guardarHecho}>{ocupado ? E2("Guardando…", "Saving…") : E2("Ya lo hice", "Done")}</Button></div>}>
       <div><label htmlFor="rec-mi" className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60">{E2("MILLAS EN EL TABLERO · OPCIONAL", "MILES ON THE DASH · OPTIONAL")}</label>
-        <input id="rec-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => setMi(tecleo(e.target.value))} placeholder={v.mileage != null ? String(v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
-          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />{malEscrito(E2, mi, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, mi, leerEntero)}</div> : null}</div>
+        <input id="rec-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => setMi(e.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={v.mileage != null ? String(v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
+          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
     </HojaVeh>}
   </>);
 }

@@ -3,6 +3,7 @@
    mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Los pedidos ya hechos guardan su copia del plato: cambiar aquí no los toca. */
 import { contradiceTexto, leerDietary, marSinDecir, type Dietary } from "@/lib/dieta";
+import { AVISO_PANEL, avisoPanel, noSeCopia } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -16,7 +17,6 @@ import { catalogoOn } from "@/lib/onb/alta-catalogo";
 import { esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla, esPasoLb } from "@/lib/unidad-venta";
 import { guardarCombo, leerCombos } from "@/lib/combos";
-import { leerDinero, primerMal, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -91,7 +91,7 @@ function completar(p: PlatoIn, g: Guardado): PlatoIn {
 /* Cómo se dice la talla, en los dos idiomas. */
 const DICE_TALLA = new Set(["Talla", "Número", "Medida", "Tamaño"]);
 
-export async function platoGuardar(negocio: string, itemId: string, entra: PlatoIn, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
+export async function platoGuardar(negocio: string, itemId: string, entra: PlatoIn): Promise<Res & { id?: string; aviso?: Bi }> {
   if (!(await entrar(negocio))) return SIN_ACCESO;
   const nuevo = itemId === "new";
   if (!nuevo && !ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
@@ -101,12 +101,9 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     if (!nuevo && !prev) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
     const p = prev ? completar(entra, prev) : entra;
     const name = txt(p?.name, 60), en = txt(p?.en, 60), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
-    const leido = leerDinero(p?.price, LIM_NUM.plato), malP = primerMal([p?.price, (t) => leerDinero(t, LIM_NUM.plato)]);
+    const cents = Math.round((parseFloat(String(p?.price ?? "").replace(/[^0-9.]/g, "")) || 0) * 100);
     if (name.length < 2) return no("Escribe el nombre del plato.", "Write the item name.");
-    if (malP) return no(malP.es, malP.en);
-    if (!leido.ok) return no("Escribe el precio.", "Enter the price.");
-    const cents = leido.v, pide = pideConfirmar([{ campo: "precio", antes: prev?.cents, ahora: cents }], confirmado);
-    if (pide) return pide;
+    if (cents <= 0 || cents > 1_000_000) return no("Escribe el precio.", "Enter the price.");
     if (!ID.test(String(p?.sec))) return no("Elige la categoría.", "Pick the category.");
     const ch = (Array.isArray(p?.ch) ? p.ch : []).filter((x) => x === "dlv" || x === "pick");
     const sell = !!p?.sell;
@@ -176,6 +173,8 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     const fot = [...new Set((Array.isArray(p?.photos) ? p.photos : []).filter((u) => typeof u === "string" && u.length < 500))].slice(0, 5);
     const nuevas = fot.filter((u) => !(prev?.photos ?? []).includes(u));
     if (nuevas.length) {
+      const der = await noSeCopia(c, { fotos: nuevas });
+      if (der.fotos.length) return no(AVISO_PANEL.es, AVISO_PANEL.en);
       const mias = (await c.query<{ url: string }>(
         `select url from media where url = any($1::text[]) and status = 'visible' and not rev_sin_c2 and not private and ((owner_kind = 'business' and owner_id = $2) or (owner_kind = 'user' and owner_id = $3))`, [nuevas, b, a.yo.id])).rows.map((x) => x.url);
       if (nuevas.some((u) => !mias.includes(u))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -217,7 +216,9 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
     const de = (r: string | null, e: number, k: string | null, t: number) => ({ ...(prev?.restricted || rest ? { noDoorDash: r } : {}), ...((prev?.edad ?? 0) !== edad ? { edad: e } : {}), ...((prev?.clase ?? null) !== clase ? { impuesto: k } : {}), ...(prev && (prev.tax === 0) !== (tax === 0) ? { exento: t === 0 } : {}) });
     await auditar(c, a, nuevo ? (mod === "shop" ? "producto.agregar" : "menu.plato.agregar") : (mod === "shop" ? "producto.editar" : "menu.plato.editar"), prev ? { plato: prev.name.es, precio: prev.cents, ...(prev.lbStep !== lbStep ? { deA: prev.lbStep } : {}), ...de(prev.restricted, prev.edad, prev.clase, prev.tax) } : null, { plato: name, precio: cents, ...((prev?.lbStep ?? 1) !== lbStep ? { deA: lbStep } : {}), ...de(rest, edad, clase, tax) });
     if (mod === "shop") await recalcularFiltrosRetail(c, b);
-    return { ok: true, id } as Res & { id: string };
+    // 24 dic · Se guarda lo escrito, pero lo que oculta un aviso de derechos de autor no sale en la página: se dice en vez de «ya se ve».
+    const der = nuevo ? null : await avisoPanel(c, "item", id);
+    return { ok: true, id, ...(der ? { aviso: der } : {}) } as Res & { id: string; aviso?: Bi };
   });
 }
 
@@ -226,6 +227,8 @@ export async function platoAgotar(negocio: string, itemId: string, agotar: boole
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   const u = ["hoy", "vie", "manual"].includes(hasta) ? hasta : "hoy";
   return hacer(negocio, async (c, a) => {
+    const der = !agotar && (await c.query(`select 1 from items where id = $2::bigint and business_id = $1`, [a.negocio.id, itemId])).rowCount ? await avisoPanel(c, "item", itemId) : null;
+    if (der) return no(der.es, der.en);
     const n = (await c.query(
       `update items set sold_out = $3, sold_out_until = $4, sold_out_at = case when $3 then now() end,
               stock_left = case when not $3 and stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end,
@@ -280,12 +283,16 @@ export async function platoMover(negocio: string, itemId: string, dir: number): 
    CA-7a, P2 · Y su plantilla, su edad, «solo en la tienda» y su alcohol: copiar no le quita el control a nada.
    Porción C, regla 7 · Y todo lo demás: cómo se vende, su unidad, EBT, su clase de impuesto, sus marcas y sus tallas (en 0: la copia no tiene existencias contadas). */
 class NoSeCopia extends Error { constructor(readonly msg: Bi) { super(msg.es); } }
-export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string }> {
+export async function platoDuplicar(negocio: string, itemId: string): Promise<Res & { id?: string; aviso?: Bi }> {
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   return hacer(negocio, async (c, a) => {
     // C-6 · Un combo se copia con sus partes; si hoy no se pueden copiar todas, no se copia: la copia sería un plato normal al precio del combo.
     const k = (await leerCombos(c, a.negocio.id, itemId))[itemId];
     if (k && (!k.on || !k.pro || k.mal || k.huecos.some((h) => !h.partes.length || h.partes.some((p) => p.mal)))) return no("Este combo no se puede duplicar ahora. Ábrelo y mira qué le falta.", "This combo can’t be duplicated right now. Open it to see what’s missing.");
+    // Lo que oculta un aviso de derechos no se copia; una foto suya retenida tampoco (lib/derechos-retencion.ts noSeCopia).
+    const o = (await c.query<{ photos: string[] | null }>(`select photos from items where id = $2::bigint and business_id = $1 and removed_at is null`, [a.negocio.id, itemId])).rows[0];
+    const der = await noSeCopia(c, { kind: "item", id: o ? itemId : null, fotos: o?.photos ?? [] });
+    if (der.cosa) return no(der.cosa.es, der.cosa.en);
     const r = (await c.query<{ id: string }>(
       `insert into items (business_id, module, section_id, name, descr, price_cents, unit, lb_step, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, dietary, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort, subcategory_id)
        select business_id, module, section_id, jsonb_set(name, '{es}', to_jsonb(left(name->>'es' || ' (copia)', 60))), descr, price_cents, unit, lb_step, tax_pct, photos, sell, channels, stock_mode, stock_left, stock_par, stock_day, max_qty, tags, dietary, extra_min, avail, av, group_ids, template_id, age_min, in_store_only, alcohol_class, alcohol_ml, shop_kind, ebt, size_label, tax_class, attrs, alcohol_abv, restricted, sort + 1, subcategory_id
@@ -296,8 +303,9 @@ export async function platoDuplicar(negocio: string, itemId: string): Promise<Re
       const g = await guardarCombo(c, a.negocio.id, r.id, k.huecos.map((h) => ({ id: null, es: h.name.es, en: h.name.en ?? "", req: h.req, min: h.min, max: h.max, p: h.partes.map((p) => ({ id: p.id, extra: (p.extra / 100).toFixed(2), max: p.max })) })));
       if (!g.ok) throw new NoSeCopia(g.msg); // deshace la copia entera
     }
+    if (der.fotos.length) await c.query(`update items set photos = array(select f.u from unnest(photos) with ordinality as f(u, n) where not (f.u = any ($2::text[])) order by f.n) where id = $1::bigint`, [r.id, der.fotos]);
     await auditar(c, a, "menu.plato.duplicar", null, { de: itemId, nuevo: r.id });
-    return { ok: true, id: r.id } as Res & { id: string };
+    return { ok: true, id: r.id, ...(der.faltan ? { aviso: der.faltan } : {}) } as Res & { id: string };
   }).catch((e) => { if (e instanceof NoSeCopia) return no(e.msg.es, e.msg.en); throw e; });
 }
 
@@ -310,21 +318,31 @@ const SIN_PRECIO = `price_cents <= 0`, CATALOGO_SIN_PRECIO = `(price_cents <= 0 
 export async function platosLote(negocio: string, ids: string[], op: string, val?: string): Promise<Res & { fuera?: number; aviso?: Bi }> {
   const L = [...new Set((Array.isArray(ids) ? ids : []).filter((x) => ID.test(String(x))))].slice(0, 500);
   if (!L.length) return no("Elige al menos un plato.", "Pick at least one item.");
-  let fuera = 0;
-  const pon = () => ({ es: `Ponle precio a ${fuera} primero.`, en: `Set a price on ${fuera} first.` });
+  // `fuera`: las que no se tocaron, por no tener precio (sinP) o porque las oculta un aviso de derechos de autor (ret; 24 dic).
+  let fuera = 0, sinP = 0, ret: string[] = [];
+  const pon = (): Bi => {
+    const D = ret.length ? { es: `No se encendieron: ${ret.length}. ${AVISO_PANEL.es}`, en: `Not turned on: ${ret.length}. ${AVISO_PANEL.en}` } : null;
+    if (!sinP) return D ?? { es: "", en: "" };
+    return { es: `Ponle precio a ${sinP} primero.${D ? ` ${D.es}` : ""}`, en: `Set a price on ${sinP} first.${D ? ` ${D.en}` : ""}` };
+  };
   const r = await hacer(negocio, async (c, a) => {
     const b = a.negocio.id, w = `business_id = $1 and id = any($2::bigint[]) and removed_at is null`;
     // Las que no se pueden cambiar por no tener precio (y las del catálogo sin él), con el lote bloqueado: nadie les cambia el precio mientras tanto.
     // true = no queda ninguna que cambiar.
-    const ninguna = async (cual: "sin" | "cat") => {
-      const x = (await c.query<{ sin: boolean; cat: boolean }>(
-        `select price_cents <= 0 as sin, price_cents <= 0 and (template_id is not null or subcategory_id is not null) as cat
+    const entran = () => L.filter((x) => !ret.includes(x));
+    const ninguna = async (cual: "sin" | "cat" | "on") => {
+      const x = (await c.query<{ id: string; sin: boolean; cat: boolean }>(
+        `select id::text, price_cents <= 0 as sin, price_cents <= 0 and (template_id is not null or subcategory_id is not null) as cat
            from items where business_id = $1 and id = any($2::bigint[]) and removed_at is null order by items.id for update`, [b, L])).rows;
-      fuera = x.filter((y) => y[cual]).length;
+      // Encender (o poner a la venta) lo que oculta un aviso no lo muestra: se queda como está. Cambiar el precio sí entra.
+      ret = cual === "sin" ? [] : (await c.query<{ id: string }>(`select x.id::text from unnest($1::bigint[]) x(id) where derechos_retenido('item', x.id::text) is not null`, [x.map((y) => y.id)])).rows.map((y) => y.id);
+      sinP = cual === "on" ? 0 : x.filter((y) => y[cual] && !ret.includes(y.id)).length;
+      fuera = sinP + ret.length;
       return fuera > 0 && fuera === x.length;
     };
     if (op === "ago") await c.query(`update items set sold_out = true, sold_out_until = 'hoy', sold_out_at = now(), updated_at = now() where ${w}`, [b, L]);
-    else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, L]);
+    else if (op === "on" && (await ninguna("on"))) return no(pon().es, pon().en);
+    else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, entran()]);
     else if (op === "move") {
       if (!ID.test(String(val)) || !(await c.query(`select 1 from item_sections where id = $1::bigint and business_id = $2 and removed_at is null`, [val, b])).rowCount) return no("Esa categoría ya no existe.", "That category no longer exists.");
       await c.query(`update items set section_id = $3::bigint, updated_at = now() where ${w}`, [b, L, val]);
@@ -336,13 +354,13 @@ export async function platosLote(negocio: string, ids: string[], op: string, val
       await c.query(`update items set price_cents = greatest(25, round((${F[String(val)]}) / 25.0) * 25), updated_at = now() where ${w} and not ${SIN_PRECIO}`, [b, L]);
     } else if (op === "ch") {
       if ((val === "ambos" || val === "pick") && (await ninguna("cat"))) return no(pon().es, pon().en);
-      if (val === "ambos") await c.query(`update items set sell = true, channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, L]);
-      else if (val === "pick") await c.query(`update items set sell = true, channels = '{pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, L]);
+      if (val === "ambos") await c.query(`update items set sell = true, channels = '{dlv,pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, entran()]);
+      else if (val === "pick") await c.query(`update items set sell = true, channels = '{pick}', updated_at = now() where ${w} and not ${CATALOGO_SIN_PRECIO}`, [b, entran()]);
       else if (val === "cat") await c.query(`update items set sell = false, updated_at = now() where ${w}`, [b, L]);
       else return no("Elige dónde se pide.", "Pick where it is ordered.");
     } else if (op === "del") await c.query(`update items set removed_at = now() where ${w}`, [b, L]);
     else return no("Esa acción no existe.", "That action doesn’t exist.");
-    await auditar(c, a, `menu.lote.${op}`, null, { platos: L.length - fuera, valor: val ?? null, ...(fuera ? { sin_precio: fuera } : {}) });
+    await auditar(c, a, `menu.lote.${op}`, null, { platos: L.length - fuera, valor: val ?? null, ...(sinP ? { sin_precio: sinP } : {}), ...(ret.length ? { retenidos: ret.length } : {}) });
     return null;
   });
   return r.ok && fuera ? { ...r, fuera, aviso: pon() } : r;
@@ -405,22 +423,15 @@ export async function categoriaQuitar(negocio: string, secId: string, pasarA: st
   });
 }
 
-type OpcionIn = { es: string; en: string; p: string | number; on: boolean; dietary?: Dietary; max?: number; sub?: string | null };
-const leerOpcion = (t: unknown) => leerDinero(t, LIM_NUM.opcion);
-const opcionesDe = (o: unknown) => (Array.isArray(o) ? (o as OpcionIn[]) : []).map((x) => ({ es: txt(x?.es, 40), en: txt(x?.en, 40), cents: numeroDe(x?.p, leerOpcion, 0), on: x?.on !== false, dietary: x?.dietary === undefined ? undefined : leerDietary(x.dietary), max: x?.max, sub: x?.sub })).filter((x) => x.es).slice(0, 30);
-const opcionMal = (o: unknown) => primerMal(...(Array.isArray(o) ? (o as OpcionIn[]) : []).filter((x) => txt(x?.es, 40)).map((x) => [x?.p, leerOpcion] as const));
-
 /* ── Grupo de opciones: crear o guardar (con los platos que lo usan), agotar una opción, duplicar, quitar ── */
-export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: OpcionIn[]; use: string[]; sug?: { item: string; g: number } | null }, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
+export async function grupoGuardar(negocio: string, grpId: string, p: { es: string; en: string; req: boolean; max: number; o: { es: string; en: string; p: string | number; on: boolean; dietary?: Dietary; max?: number; sub?: string | null }[]; use: string[]; sug?: { item: string; g: number } | null }): Promise<Res & { id?: string }> {
   const nuevo = grpId === "new";
   if (!nuevo && !ID.test(grpId)) return no("Ese grupo no existe.", "That group doesn’t exist.");
   const es = txt(p?.es, 40), en = txt(p?.en, 40);
-  const opts = opcionesDe(p?.o);
+  const opts = (Array.isArray(p?.o) ? p.o : []).map((o) => ({ es: txt(o?.es, 40), en: txt(o?.en, 40), cents: Math.max(0, Math.min(100_000, Math.round((parseFloat(String(o?.p ?? "0").replace(/[^0-9.]/g, "")) || 0) * 100))), on: o?.on !== false, dietary: o?.dietary === undefined ? undefined : leerDietary(o.dietary), max: o?.max, sub: o?.sub })).filter((o) => o.es).slice(0, 30);
   // C-6 (reglas 2 y 4) · Lo que una opción lleva se comprueba igual que lo del plato.
   for (const o of opts) { const x = o.dietary && contradiceTexto(o.dietary); if (x) return no(`«${o.es}»: ${x.es}`, `“${o.en || o.es}”: ${x.en}`); }
   if (es.length < 2) return no("Escribe el nombre del grupo.", "Write the group name.");
-  const malO = opcionMal(p?.o);
-  if (malO) return no(malO.es, malO.en);
   if (!opts.length) return no("Agrega al menos una opción con nombre.", "Add at least one named option.");
   const use = [...new Set((Array.isArray(p?.use) ? p.use : []).filter((x) => ID.test(String(x))))];
   return hacer(negocio, async (c, a) => {
@@ -432,13 +443,6 @@ export async function grupoGuardar(negocio: string, grpId: string, p: { es: stri
     if (sug && p.o.some((o) => txt(o?.es, 40) && !/\d/.test(String(o?.p ?? "")))) return no("Pon el precio de cada opción. Si no cuesta más, escribe 0.", "Set the price of each option. If it costs nothing extra, type 0.");
     if (sug && !(await c.query(`select 1 from items i join service_templates t on t.id = i.template_id and t.module <> 'svc' where i.id = $1::bigint and i.business_id = $2 and i.removed_at is null and t.opts->($3::int) is not null
       and not coalesce((t.opts->($3::int)->>'talla')::boolean, false)`, [sug.item, b, sug.g])).rowCount) return no("Esas opciones ya no están.", "Those options are gone.");
-    if (!nuevo) {
-      // Una opción ya guardada (por su nombre; si cambió el nombre, por su lugar entre las que quedan sueltas) que cambia diez veces o más se confirma.
-      const viejas = (await c.query<{ o: { es: string; cents: number }[] }>(`select options as o from option_groups where id = $2::bigint and business_id = $1 and removed_at is null for update`, [b, grpId])).rows[0]?.o ?? [];
-      const era = parejas(opts, viejas, (o) => o.es);
-      const pide = pideConfirmar(opts.map((o, i) => ({ campo: `opcion:${i}`, nombre: { es: o.es, en: o.en || o.es }, antes: era[i]?.cents, ahora: o.cents })), confirmado);
-      if (pide) return pide;
-    }
     // C-6 (0852) · Cuántas veces y qué grupo abre: solo con menu_completo encendido. Apagado, o si no llega (una pestaña de antes), la opción conserva lo que tenía; nunca se borra callado.
     const completo = (await c.query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'menu_completo'`)).rows[0]?.on === true;
     type Op = { es: string; en: string; cents: number; on: boolean; dietary?: Dietary; max?: number; sub?: string };
@@ -500,7 +504,7 @@ export async function grupoQuitar(negocio: string, grpId: string): Promise<Res> 
 }
 
 /* ── Horarios: pausa, tiempo extra, último pedido, aviso de pocos ── */
-export async function menuAjustes(negocio: string, p: { pause?: string | null; busy?: number; last?: number; low?: number }): Promise<Res> {
+export async function menuAjustes(negocio: string, p: { pause?: string | null; busy?: number; last?: number; low?: number; alergias?: boolean }): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id;
     await c.query(`insert into menu_settings (business_id) values ($1) on conflict do nothing`, [b]);
@@ -516,6 +520,7 @@ export async function menuAjustes(negocio: string, p: { pause?: string | null; b
     if (p && "busy" in p) { if (![0, 10, 20, 30].includes(Number(p.busy))) return no("Elige el tiempo extra.", "Pick the extra time."); await c.query(`update menu_settings set busy_min = $2, updated_at = now() where business_id = $1`, [b, Number(p.busy)]); }
     if (p && "last" in p) { if (![0, 15, 30, 45].includes(Number(p.last))) return no("Elige el último pedido.", "Pick the last order time."); await c.query(`update menu_settings set last_min = $2, updated_at = now() where business_id = $1`, [b, Number(p.last)]); }
     if (p && "low" in p) { if (![0, 2, 3, 5].includes(Number(p.low))) return no("Elige cuándo avisarte.", "Pick when to alert you."); await c.query(`update menu_settings set low_alert = $2, updated_at = now() where business_id = $1`, [b, Number(p.low)]); }
+    if (p && "alergias" in p) { if (typeof p.alergias !== "boolean") return no("Elige si las atiendes.", "Pick whether you take them."); await (await import("@/lib/alergia-pedido")).ponerAtiendeAlergias(c, b, p.alergias); }
     await auditar(c, a, "menu.ajustes", null, p ?? null);
     return null;
   });

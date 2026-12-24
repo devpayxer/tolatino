@@ -19,7 +19,6 @@ import { gamCerrarMes, gamCuponActivar, gamCuponAprobar, gamCuponCosto, gamCupon
 import { COSTO_MAX, COSTO_MIN, SIN_VALOR } from "@/lib/monedas-comun";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 type Tab = "rk" | "pts" | "coin" | "cup" | "tabla";
 const fecha = (d: string, en = false) => fechaCasa(d, !en, { day: "numeric", month: "short", year: "numeric" });
@@ -50,15 +49,15 @@ export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita
           { key: "en", icon: "shield", t: `${nombre.n} · ${nombre.en || nombre.es || "—"}`, s: "In English", m: `${nombre.n} · ${(nombre.en || nombre.es || "—").toUpperCase()}` }] },
       ]} />}
       {regla && <PanelBloques bloques={[
-        cajaCantidad(E2, { k: regla.mon ? E2("MONEDAS · 0–1,000", "COINS · 0–1,000") : E2("PUNTOS · 0–100", "POINTS · 0–100"), val: regla.v, decimales: 0, onChange: (v: string) => setRegla((x) => (x ? { ...x, v: v } : x)) }),
+        { type: "field", k: regla.mon ? E2("MONEDAS · 0–1,000", "COINS · 0–1,000") : E2("PUNTOS · 0–100", "POINTS · 0–100"), val: regla.v, im: "numeric", max: 4, onChange: (v: string) => setRegla((x) => (x ? { ...x, v: v.replace(/[^\d]/g, "").slice(0, x.mon ? 4 : 3) } : x)) },
         { type: "rows", items: [{ key: "on", icon: "star", t: regla.on ? E2("Encendida", "On") : E2("Apagada", "Off"), s: E2("Apagada no da puntos desde ahora; lo ya ganado no cambia.", "Off gives no points from now on; what was already earned doesn’t change."), tgOn: regla.on, onTg: () => setRegla((x) => (x ? { ...x, on: !x.on } : x)) }] },
       ]} />}
       {cond && (() => {
-        const nuevo = reqDeCond({ tipo: cond.tipo, n: enteroDe(cond.k, 0) || 0, dias: enteroDe(cond.d, 0) || 0 }), pts = enteroDe(cond.p, 0) || 0;
+        const nuevo = reqDeCond({ tipo: cond.tipo, n: Number(cond.k) || 0, dias: Number(cond.d) || 0 }), pts = Number(cond.p) || 0;
         return <PanelBloques bloques={[
-          cajaCantidad(E2, { k: E2("PUNTOS MÍNIMOS", "MINIMUM POINTS"), val: cond.p, decimales: 0, onChange: (v: string) => setCond((x) => (x ? { ...x, p: v } : x)) }),
-          cajaCantidad(E2, { k: `${E2("CUÁNTOS", "HOW MANY")} · ${(UNIDAD[cond.tipo] ? tx(UNIDAD[cond.tipo]!) : "").toUpperCase()}`, val: cond.k, decimales: 0, onChange: (v: string) => setCond((x) => (x ? { ...x, k: v } : x)) }),
-          ...(cond.tipo === "limpio_votos" ? [cajaCantidad(E2, { k: `${E2("DÍAS SIN SANCIONES", "DAYS WITHOUT SANCTIONS")} · ${COND_DIAS[0]}–${COND_DIAS[1]}`, val: cond.d, decimales: 0, onChange: (v: string) => setCond((x) => (x ? { ...x, d: v } : x)) }) as Bloque] : []),
+          { type: "field", k: E2("PUNTOS MÍNIMOS", "MINIMUM POINTS"), val: cond.p, im: "numeric", max: 6, onChange: (v: string) => setCond((x) => (x ? { ...x, p: v.replace(/[^\d]/g, "").slice(0, 6) } : x)) },
+          { type: "field", k: `${E2("CUÁNTOS", "HOW MANY")} · ${(UNIDAD[cond.tipo] ? tx(UNIDAD[cond.tipo]!) : "").toUpperCase()}`, val: cond.k, im: "numeric", max: 4, onChange: (v: string) => setCond((x) => (x ? { ...x, k: v.replace(/[^\d]/g, "").slice(0, 4) } : x)) },
+          ...(cond.tipo === "limpio_votos" ? [{ type: "field", k: `${E2("DÍAS SIN SANCIONES", "DAYS WITHOUT SANCTIONS")} · ${COND_DIAS[0]}–${COND_DIAS[1]}`, val: cond.d, im: "numeric", max: 3, onChange: (v: string) => setCond((x) => (x ? { ...x, d: v.replace(/[^\d]/g, "").slice(0, 3) } : x)) } as Bloque] : []),
           { type: "group", k: E2("VISTA PREVIA · ASÍ LO VE EL VECINO", "PREVIEW · HOW NEIGHBORS SEE IT") },
           { type: "rows", items: [
             { key: "antes", icon: "shield", dim: true, t: `${E2("Antes", "Before")}: ${cond.req0}${cond.p0 != null ? ` · ${cond.p0.toLocaleString("en-US")} ${E2("puntos", "points")}` : ""}`, s: E2("Para subir", "To rank up") },
@@ -117,7 +116,7 @@ export function Gamificacion({ d, tab, edita, admin }: { d: Gam; tab: Tab; edita
     if (d.ciudades.length > 1) B.push({ type: "chips", k: E2("CIUDAD", "CITY"), items: d.ciudades.map((c) => ({ l: c.name, v: c.id === d.ciudad ? "selected" : "filter", onClick: () => ir({ c: c.id, cur: null }) })) });
     B.push({ type: "chips", k: `${E2("CUPONES", "COUPONS")} · ${ciudadN.toUpperCase()}`, items: (["pending", "live", "paused", "ended"] as const).map((k) => ({ l: `${ESTL[k]![0]} · ${C.conteo[k]}`, v: C.estado === k ? "selected" : "filter", onClick: () => ir({ e: k === "pending" ? null : k, cur: null }) })) });
     B.push({ type: "note", tone: "info", icon: "ticket", t: E2(`El negocio (Pro) lo ofrece; To'Latino lo aprueba y fija el costo (${COSTO_MIN}–${COSTO_MAX.toLocaleString("en-US")} monedas). Pausar lo quita de la Comunidad al instante; los códigos ya canjeados siguen valiendo. «Liquidar» al cierre del mes es un reporte de canjes: To'Latino no le paga ni le cobra nada al negocio.`, `The business (Pro) offers it; To'Latino approves it and sets the cost (${COSTO_MIN}–${COSTO_MAX.toLocaleString("en-US")} coins). Pausing removes it from Community instantly; codes already redeemed stay valid. “Settle” at month end is a redemption report: To'Latino doesn’t pay or charge the business anything.`) });
-    const conCosto = (titulo: string, sub: string, cta: string, hacer: (m: string, v: string) => Promise<ResAdm>, ini = "") => setConf({ titulo, sub, cta, valor: { k: `${E2("COSTO EN MONEDAS", "COST IN COINS")} · ${COSTO_MIN}–${COSTO_MAX.toLocaleString("en-US")}`, ini, max: 14 }, plantillas: [E2("Revisado: oferta clara", "Reviewed: clear offer"), E2("Costo según lo que vale la oferta", "Cost based on what the offer is worth")], nota: "interna", hacer: (m, _e, v) => hacer(m, v) });
+    const conCosto = (titulo: string, sub: string, cta: string, hacer: (m: string, v: string) => Promise<ResAdm>, ini = "") => setConf({ titulo, sub, cta, valor: { k: `${E2("COSTO EN MONEDAS", "COST IN COINS")} · ${COSTO_MIN}–${COSTO_MAX.toLocaleString("en-US")}`, ini, max: 4 }, plantillas: [E2("Revisado: oferta clara", "Reviewed: clear offer"), E2("Costo según lo que vale la oferta", "Cost based on what the offer is worth")], nota: "interna", hacer: (m, _e, v) => hacer(m, v) });
     if (edita && C.filas.some((x) => x.suyo && x.estado !== "ended")) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Los cupones de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin acciones: los decide otra persona del equipo.", "Coupons from a business of yours (you’re its owner or on its team, or an account merged with yours is) show without actions: another team member decides them.") });
     B.push(C.filas.length ? { type: "rows", cols, items: C.filas.map((x) => {
       // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · El cupón de un negocio suyo, sin acciones (cada una lo exige). Guardián equipoNoActuaSobreSuNegocio.

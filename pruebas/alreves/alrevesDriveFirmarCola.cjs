@@ -13,7 +13,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const CO = 'apps/web/lib/colas.ts', LI = 'apps/web/lib/drive-liberar.ts', FI = 'apps/web/lib/drive-firmas.ts', DS = 'apps/web/lib/drive-despacho.ts', AC = 'apps/web/lib/admin-colas.ts',
   UI = 'apps/web/app/admin/ColasDrive.tsx', M = 'packages/db/migrations/0436_drive_por_firmar.sql',
-  M455 = require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes'); // la última definición de caso_partes (Seguridad · S-02)
+  MCP = require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes'); // la última definición de caso_partes
 const G = 'driveFirmarCola', V = 'colaConVista', B = 'colasEnLaBase', N = 'equipoNoActuaSobreSuNegocio', P = 'avisoConPlantilla';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
@@ -22,7 +22,7 @@ const casos = [
   [G, 'la cola sin su plazo de Configuración', CO, 'slaCfg: "cola_sla_firmar", roles: ["admin", "finanzas", "lectura"]', 'roles: ["admin", "finanzas", "lectura"]', true],
   [G, 'queue_roles de «firmar» con Soporte', M, "'{admin,finanzas,lectura}'::text[]))", "'{admin,finanzas,soporte,lectura}'::text[]))", true],
   [B, 'la cola nueva sin ampliar el CHECK de queue_items', M, "perform pg_temp.ampliar_check('queue_items', 'queue_items_queue_check', array['firmar']);", 'perform 1;', true],
-  [N, 'caso_partes sin la rama de «drive_delivery» (el caso sale «desconocido»)', M455, "    when 'drive_delivery' then", "    when 'drive_deliveryx' then", true],
+  [N, 'caso_partes sin la rama de «drive_delivery» (el caso sale «desconocido»)', MCP, "    when 'drive_delivery' then", "    when 'drive_deliveryx' then", true],
   // 2 · Las dos transacciones de la liberación.
   [G, 'la primera firma no abre su caso en «Por firmar»', LI, '      await abrirColaFirma(c, { entrega: x.entrega, ciudad: d.ciudad, negocio: d.negocio });\n', '', true],
   [G, 'la primera firma abre su caso fuera de la transacción (después del commit)', LI, '      await abrirColaFirma(c, { entrega: x.entrega, ciudad: d.ciudad, negocio: d.negocio });\n      return { r: "espera"', '      return { r: "espera"', true],

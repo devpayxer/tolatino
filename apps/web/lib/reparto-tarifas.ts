@@ -1,6 +1,6 @@
 import "server-only";
 import { auditar, type Staff } from "./admin";
-import { esBajoPisoCobrarAhora, pctBp, pideConfirmar, usd, type CambioPrecio } from "./dinero-comun";
+import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
 import { db, tx } from "./db";
 import { puntoDelRepartidor } from "./ruta";
 import { rutaServidor, puntoValido, type Punto } from "./ruta-servidor";
@@ -91,8 +91,8 @@ export async function ultimaTarifa(ciudad: string): Promise<string | null> {
 /* Una tarifa nueva para la ciudad (vale desde ahora o desde `desde`, que no puede ser pasado). zonas/picos = null: copia las de la última versión.
    `vista`: la última versión que vio quien la cambia (ultimaTarifa; null si la ciudad no tenía). Con el candado de la ciudad, dos cambios a la vez no
    se pisan: si entretanto entró otra versión (también una programada a futuro), este no entra y se le pide volver a abrirla. */
-export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, motivo: string, vista: string | null, o: { desde?: string | null; aPartirDe?: string | null; zonas?: Zona[] | null; picos?: Pico[] | null; zonaExtraCents?: number | null; confirmado?: CambioPrecio[] | null } = {}):
-  Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
+export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, motivo: string, vista: string | null, o: { desde?: string | null; aPartirDe?: string | null; zonas?: Zona[] | null; picos?: Pico[] | null; zonaExtraCents?: number | null } = {}):
+  Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
   if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar tarifas.", "You don't have permission to change rates.");
   if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
@@ -163,12 +163,6 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     // El extra de la zona (si la pantalla lo cambió) solo vale con UNA zona: con varias, cuál de ellas es ambiguo y esta pantalla no las edita.
     if (!o.zonas && o.zonaExtraCents != null && nZonas !== 1) return no("Solo se cambia el extra cuando la ciudad tiene una sola zona.", "The extra can only change when the city has a single zone.");
     const zAntes = antes ? (await c.query<{ nombre: string; extra: number }>(`select z.name as nombre, z.extra_cents as extra from delivery_rate_zones z where z.rate_id = $1::bigint order by z.id`, [antes.id])).rows : [];
-    // Un monto ya guardado que cambia diez veces o más se confirma (la pantalla manda `confirmado`, aunque sea null): los de la tarifa y el extra de cada zona.
-    const era = antes && o.confirmado !== undefined ? (await c.query<Record<string, number>>(`select ${COLS_SQL} from delivery_rates r where r.id = $1::bigint`, [antes.id])).rows[0] : null;
-    const pide = !era ? null : pideConfirmar([...CAMPOS.filter(([k]) => k.endsWith("_cents")).map(([k]) => ({ campo: k as string, antes: era[k], ahora: Number(v[k]) })),
-      ...(o.zonas ?? []).map((z) => ({ campo: `zona:${z.nombre.trim()}`, nombre: { es: z.nombre.trim(), en: z.nombre.trim() }, antes: zAntes.find((y) => y.nombre === z.nombre.trim())?.extra, ahora: z.extraCents })),
-      ...(!o.zonas && o.zonaExtraCents != null && zAntes[0] ? [{ campo: "zona", nombre: { es: "Extra de zona", en: "Zone extra" }, antes: zAntes[0].extra, ahora: o.zonaExtraCents }] : [])], o.confirmado);
-    if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     const pAntes = antes ? (await c.query<{ dias: number[]; desde: string; hasta: string }>(`select k.days::int[] as dias, to_char(k.starts, 'HH24:MI') as desde, case when k.ends = time '24:00' then '24:00' else to_char(k.ends, 'HH24:MI') end as hasta from delivery_rate_peaks k where k.rate_id = $1::bigint order by k.id`, [antes.id])).rows : [];
     const id = (await c.query<{ id: string }>(
       `insert into delivery_rates (city_id, effective_from, base_cents, per_mile_cents, per_minute_on, per_minute_cents, floor_cents, peak_on, peak_cents, zone_on, rain_cents, fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, search_minutes, quote_ttl_minutes, envio_fee_cents, mandao_fee_cents, cancel_cents, cashout_fixed_cents, cashout_threshold_cents, cashout_bp, cashout_min_cents, cashout_per_day,

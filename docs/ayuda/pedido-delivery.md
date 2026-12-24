@@ -24,7 +24,6 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) con delivery y tu pedido (`/
 |---|---|
 | Pagas con tarjeta y todo sale normal | Se retiene al enviar y se cobra cuando el negocio acepta. |
 | El precio cambió mientras pedías | No se envía ni se retiene nada; ves el total nuevo. Si tu banco ya había apartado el monto viejo, se suelta solo. |
-| Escribes tu propina en **Otro** («2,50» o «2.50») | Son $2.50: lo ves debajo y en el total. Va de $0 a $100; si te pasas, te lo dice y el pedido no se envía hasta que la corrijas. |
 | Algo del pedido no lo lleva DoorDash y el negocio solo entrega con DoorDash | «Solo para recoger»: cambias a recoger o quitas el producto. |
 | Lo lleva el equipo del negocio | Ves el mapa cuando el repartidor sale. |
 | Lo lleva DoorDash | Ves «Lo lleva DoorDash», la hora y **Seguir en el mapa**; no hay chat ni teléfono del repartidor. |
@@ -88,7 +87,6 @@ qué pasó con tu dinero.
 |---|---|
 | You pay by card and everything goes normally | It is held when you send and charged when the business accepts. |
 | The price changed while you were ordering | Nothing is sent or held; you see the new total. If your bank had already held the old amount, it is released on its own. |
-| You type your tip under **Other** (“2,50” or “2.50”) | It is $2.50: you see it below and in the total. It goes from $0 to $100; above that it tells you and the order is not sent until you fix it. |
 | Something in the order is not carried by DoorDash and the business only delivers with DoorDash | "Pickup only": you switch to pickup or remove the item. |
 | The business's own team carries it | You see the map once the driver leaves. |
 | DoorDash carries it | You see "DoorDash has it", the time and **Follow on the map**; there is no chat or driver phone. |

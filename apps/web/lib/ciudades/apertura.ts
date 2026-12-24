@@ -5,7 +5,6 @@ import { normalizarTelefono } from "../cuenta";
 import { db, tx } from "../db";
 import { AVISO_DESDE, AVISO_HASTA, CLAVES, PASOS, ZONAS_HORARIAS, bien, mal, nombreCategoria, type Bi, type Estado, type Res } from "./comun";
 import { pendientesLaunch } from "./launch";
-import { leerPorcentaje, numeroDe, primerMal } from "@/lib/dinero-comun";
 
 /* 9i · Abrir y cerrar ciudades (fase9-apertura.md §4 9i; ADM-CIUD del prototipo, asistente de 7 pasos — hueco #6; LAUNCH L41).
    - El asistente: 1 Ciudad y centro · 2 Radio y barrios · 3 Categorías de arranque · 4 Equipo local · 5 Negocios listos · 6 Comprobar (la regla de apertura,
@@ -375,9 +374,8 @@ export async function ajustarCiudad(s: Staff, ciudadId: string, campo: string, v
       return bien("Zona horaria guardada: las horas de la ciudad (silencio, avisos, «hoy») la usan desde ya.", "Time zone saved: the city's hours (quiet hours, notices, «today») use it from now on.");
     }
     if (campo === "impuesto") {
-      const feo = primerMal([v, leerPorcentaje]), p = numeroDe(v, leerPorcentaje);
-      if (feo) return mal(feo.es, feo.en);
-      if (!(p >= 0 && p <= 15)) return mal("El impuesto va de 0 a 15 % (hasta dos decimales).", "The tax goes from 0 to 15% (up to two decimals).");
+      const p = Number(v.replace(",", "."));
+      if (!(p >= 0 && p <= 15) || !/^\d{1,2}(\.\d{1,2})?$/.test(v.replace(",", "."))) return mal("El impuesto va de 0 a 15 % (hasta dos decimales).", "The tax goes from 0 to 15% (up to two decimals).");
       await c.query(`update cities set tax_rate = round($2::numeric / 100, 4), updated_at = now() where id = $1`, [ciudadId, p]);
       await auditar(c, { actor: s.id, action: "ciud.ajuste", targetKind: "city", targetId: ciudadId, city: ciudadId, before: { impuesto: `${ci.tax} %` }, after: { impuesto: `${p} %` }, reason: m });
       return bien(`Impuesto de ${ci.name}: ${p} % (lo cobrado antes no cambia).`, `${ci.name} tax: ${p}% (what was charged before does not change).`);

@@ -6,7 +6,6 @@ import { esSuNegocio } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuandoBi, SENAL_L_UI, type Bi } from "./evt-comun";
-import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* 6j · Super Admin › Eventos y boletos completo (fase6-eventos.md §4 6j; admin-dashboard ADM-EVT L174–186, L74, L291):
    - Cupos y venta de UNA fecha en la ficha del evento: cada tipo de boleto, mesa y el aforo del día con lo vendido, apartado y lo que queda;
@@ -90,9 +89,9 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
   const m = String(motivo ?? "").trim().slice(0, 500);
   if (m.length < 4) return no("Escribe el motivo: lo ve el organizador.");
   if (!["tipo", "mesa", "dia", "rsvp"].includes(kind) || (kind !== "dia" && kind !== "rsvp" && !ID.test(String(ref ?? "")))) return no("Ese cupo no existe.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), mal = primerMal([cantidadTxt, leerEntero]), n = enteroDe(cantidadTxt);
-  if (mal) return no(E2(mal.es, mal.en));
-  if (!(n >= 0) || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
+  const n = Number(String(cantidadTxt ?? "").replace(/[,\s]/g, ""));
+  if (!Number.isInteger(n) || n < 0 || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   try {
     const r = await tx(async (c): Promise<R & { aviso?: { biz: string; v: Record<string, string | Bi> } }> => {
       const f = await fechaAdm(c, s, fechaId);

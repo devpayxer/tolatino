@@ -9,7 +9,6 @@ import { abrirIncidencia, levantarSancion, resolverIncidencia, sancionar } from 
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/colas"); };
@@ -35,10 +34,8 @@ export async function dlvSancionar(uid: string, kind: string, dias: string, moti
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("dlv", "retirar")) return no(E2("Tu rol no sanciona repartidores.", "Your role does not sanction couriers."));
-  const mal = primerMal([dias, leerEntero]);
-  if (mal) return no(E2(mal.es, mal.en));
   // 30 nov (0258) · el texto de «su propia persona», en su idioma
-  const r = await sancionar(s, String(uid ?? ""), String(kind ?? ""), enteroDe(dias, 0), String(motivo ?? ""), incidente ? String(incidente) : null, E2);
+  const r = await sancionar(s, String(uid ?? ""), String(kind ?? ""), Number(String(dias ?? "").replace(/\D/g, "") || 0), String(motivo ?? ""), incidente ? String(incidente) : null, E2);
   if (r.ok) listo();
   return r;
 }

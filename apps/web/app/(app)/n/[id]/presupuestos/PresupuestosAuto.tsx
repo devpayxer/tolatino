@@ -23,7 +23,6 @@ import { FLOTA_CADA, FLOTA_CADA_ETIQ, FLOTA_N, FLOTA_TIPOS, FLOTA_TIPO_ETIQ, TR_
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
-import { leerEntero, numeroDe, tecleo } from "@/lib/dinero-comun";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,7 +46,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
   const [sel, setSel] = useState<string[]>(cands0.filter((c) => c.id === op.negocio.id && c.ok).map((c) => c.id));
   // Sin vehículo guardado: al elegir el tamaño, la lista se vuelve a pedir con él y sale de la selección quien no lo atiende.
   // La lista se vuelve a pedir al cambiar el origen (traslado) o los tipos (flota); la última respuesta manda y sale de la selección quien ya no sirve.
-  const seqL = useRef(0), kOrigen = claveLugar(origen), kTipos = fTipos.join(","), nFlota = numeroDe(fN, (t) => leerEntero(t, { max: 999 }), 0) || 0;
+  const seqL = useRef(0), kOrigen = claveLugar(origen), kTipos = fTipos.join(","), nFlota = Number(fN);
   useEffect(() => {
     if (!tr && !fl) return;
     const vacio = tr ? !origen : !fTipos.length;
@@ -140,7 +139,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
       {fl && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Tu flota", "Your fleet")}</div>
         <label className="block"><span className={K}>{E2("CUÁNTOS VEHÍCULOS · 1 A 200", "HOW MANY VEHICLES · 1 TO 200")}</span>
-          <input inputMode="numeric" aria-label={E2("Cuántos vehículos", "How many vehicles")} value={fN} onChange={(e) => setFN(tecleo(e.target.value).slice(0, 6))} placeholder="12"
+          <input inputMode="numeric" aria-label={E2("Cuántos vehículos", "How many vehicles")} value={fN} onChange={(e) => setFN(e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="12"
             className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] bg-white px-3.5 font-mono text-[13.5px] font-bold outline-none" /></label>
         <div role="group" aria-label={E2("Tipos de vehículo", "Vehicle types")}><div className={K}>{E2("TIPOS", "TYPES")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{FLOTA_TIPOS.map((t) => <Chip key={t} variant={fTipos.includes(t) ? "selected" : "filter"} onClick={() => setFTipos((L) => (L.includes(t) ? L.filter((x) => x !== t) : [...L, t]))}>{nm(FLOTA_TIPO_ETIQ[t])}</Chip>)}</div></div>

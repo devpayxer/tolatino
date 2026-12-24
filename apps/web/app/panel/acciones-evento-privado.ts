@@ -9,16 +9,15 @@ import { cancelarEvpNegocio, guardarAjustesEvp, noPuedoEvp, proponerEvp, type Aj
 import { accesoPanel } from "@/lib/panel";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import type { Res } from "./acciones";
-import { type CambioPrecio } from "@/lib/dinero-comun";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
-const r2 = (r: { ok: true } | { ok: false; msg: { es: string; en: string }; confirma?: CambioPrecio[] }): Res => (r.ok ? { ok: true } : { ok: false, mensaje: r.msg, confirma: r.confirma });
+const r2 = (r: { ok: true } | { ok: false; msg: { es: string; en: string } }): Res => (r.ok ? { ok: true } : { ok: false, mensaje: r.msg });
 async function entrar(id: unknown, parte: "ord" | "cat") { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, parte) : null; }
 
-export async function evpGuardar(id: string, p: AjustesIn, confirmado?: CambioPrecio[] | null): Promise<Res> {
+export async function evpGuardar(id: string, p: AjustesIn): Promise<Res> {
   const a = await entrar(id, "cat"); if (!a) return SIN_ACCESO;
-  return r2(await guardarAjustesEvp(a.negocio.id, a.yo.id, p && typeof p === "object" ? p : {}, confirmado));
+  return r2(await guardarAjustesEvp(a.negocio.id, a.yo.id, p && typeof p === "object" ? p : {}));
 }
 export async function evpProponer(id: string, numero: string, p: PropuestaIn): Promise<Res> {
   const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;

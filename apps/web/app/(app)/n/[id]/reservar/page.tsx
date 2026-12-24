@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
+import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
+import { llave } from "@/lib/llaves-proveedores";
 import { rsvHold } from "@/lib/reservas";
 import { Detalles } from "./Detalles";
 import { titulo } from "@/lib/titulo";
@@ -15,5 +17,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}?tab=rsv`)}`);
   const h = sp.hold ? await rsvHold(u.id, sp.hold) : null;
   if (!h || h.negocio.id !== id) redirect(`/n/${id}?tab=rsv`);
-  return <Detalles h={h} es={lang === "es"} />;
+  // C-11a · Si esta mesa pide tarjeta en garantía: sus tarjetas guardadas (o poner una). Hoy no se cobra ni se retiene nada.
+  const modo = h.garantia ? await modoDeNegocio(id) : "apagado";
+  const pago = h.garantia && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
+  return <Detalles h={h} es={lang === "es"} pago={pago} />;
 }

@@ -1,7 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { centavosDe } from "./dinero-comun";
 import { TIPO_SQL } from "./tipo-negocio";
 import { PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP } from "./salud-pro-comun";
 
@@ -19,7 +18,7 @@ export const cashValido = (cents: number): number | null => (Number.isInteger(ce
 export async function nacerSalud(c: PoolClient, negocio: string, actor: string, tool: { ins?: unknown; cash?: unknown; tele?: unknown } | null) {
   const cat = await catalogoSeguros(c), ins = Array.isArray(tool?.ins) ? cat.map((x) => x.key).filter((k) => (tool!.ins as unknown[]).includes(k)) : [];
   await c.query(`insert into health_settings (business_id, insurers, uninsured, cash_cents, tele, updated_by) values ($1, $2, true, $3, $4, $5) on conflict (business_id) do nothing`,
-    [negocio, ins, cashValido(centavosDe(tool?.cash)), tool?.tele === true, actor]);
+    [negocio, ins, cashValido(Math.round(Number(tool?.cash) * 100)), tool?.tele === true, actor]);
   await recalcularFiltrosSP(c, negocio);
 }
 

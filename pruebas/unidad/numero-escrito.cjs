@@ -19,7 +19,6 @@ for (const t of ['', '   ', null, undefined, {}, [], true]) no(D, t, /Escribe el
 no(D, '99999999999999999', /demasiado grande/); no(D, '50,01', /\$0 a \$50/, { min: 0, max: 50 }); pasa(D, '50', 5000, { min: 0, max: 50 });
 pasa(D, '-3,25', -325, { signo: true }); pasa(D, '−3', -300, { signo: true }); pasa(D, '-$1,500', -150000, { signo: true });
 pasa(N.leerDolares, '45', 4500); pasa(N.leerDolares, '45,00', 4500); pasa(N.leerDolares, '15,900', 1590000); no(N.leerDolares, '45,50', /dólares enteros/);
-pasa(D, '0.75', 75, N.LIM_NUM.carta); pasa(D, '1000', 100000, N.LIM_NUM.carta); no(D, '1000,01', /\$0\.01 a \$1,000/, N.LIM_NUM.carta); no(D, '0', /./, N.LIM_NUM.carta); pasa(D, '0', 0, N.LIM_NUM.cartaOpcion);
 // Enteros y cantidades
 pasa(E, '1,500', 1500); pasa(E, '1.250.000', 1250000); pasa(E, '30', 30); pasa(E, 8, 8); no(E, '1,5', /número entero/); no(E, '90.5', /número entero/); no(E, '5.', /número entero/); no(E, '1.5', /número entero/); no(E, '-5', /sin signo/); no(E, '$5', /solo el número/); no(E, '101', /de 1 a 100/, { min: 1, max: 100 });
 pasa(N.leerDecimal, '1,5', 1.5); pasa(C3, '2.375', 2.375); pasa(C3, '1.250', 1.25); pasa(C3, '0,250', 0.25); pasa(C3, '6,75', 6.75); pasa(C3, '1,250.5', 1250.5); no(N.leerDecimal, '1,25', /un decimal/, { decimales: 1 }); pasa(N.leerDecimal, '-75.4737', -75.4737, { signo: true, decimales: 8 }); pasa(N.leerDecimal, '40,6069', 40.6069, { decimales: 8 });
@@ -48,10 +47,6 @@ ok(p && p.ok === false && p.confirma.length === 1 && p.confirma[0].ahora === 125
 const L = [{ campo: 'precio', antes: 1250, ahora: 125000 }];
 ok(N.pideConfirmar(L, p.confirma) === null, 'con esa confirmación, guarda');
 ok(['si', true, [], {}, [null], [{ campo: 'precio', antes: 1250, ahora: 125001 }], [{ campo: 'precio', antes: 1300, ahora: 125000 }], [{ campo: 'otro', antes: 1250, ahora: 125000 }]].every((x) => N.pideConfirmar(L, x)), 'otra confirmación (otro monto, otro antes, otro campo) no vale');
-// Un precio de tienda con centavos, y los centavos que ya leyó la pantalla
-ok(N.centavosDe('15.50') === 1550 && N.centavosDe('15,50') === 1550 && N.leerDinero('15,50', N.LIM_NUM.plato).v === 1550, 'el precio de una tienda: 15.50 y 15,50 son 1550 centavos');
-ok(N.leerCentavos(1550, N.LIM_NUM.boleto).v === 1550 && !N.leerCentavos(67500, N.LIM_NUM.boleto).ok && ['1550', 15.5, NaN, null].every((x) => !N.leerCentavos(x).ok), 'leerCentavos: enteros y dentro del tope, o se dice');
-ok(N.leerDinero('2,50', N.LIM_NUM.propina).v === 250 && !N.leerDinero('250', N.LIM_NUM.propina).ok, 'la propina: «2,50» son $2.50 y $250 se rechaza, no se recorta a $100');
 (async () => {
   const r = await N.noSiMal(['1.250', D]); ok(r && r.ok === false && /^Is 1\.250/.test(r.mensaje.en), 'noSiMal: el «no» con la forma de las acciones'); ok(N.noSiMal(['5', D]) === null, 'noSiMal deja pasar lo bien escrito');
   let estado = null; const manda = [], cp = (huella) => N.confirmaPrecio(E2, { estado, poner: (e) => { estado = e; }, huella });
@@ -61,8 +56,6 @@ ok(N.leerDinero('2,50', N.LIM_NUM.propina).v === 250 && !N.leerDinero('250', N.L
   ok(cp('125').bloques(() => {}).length === 0, 'si se escribe otro monto, la confirmación de antes ya no se ve');
   b[2].items[0].onClick(); await new Promise((x) => setTimeout(x, 5));
   ok(manda.length === 2 && Array.isArray(manda[1]) && estado === null, '«Sí, guardar» manda la confirmación y limpia');
-  const pide = [], dos = N.confirmaAlRepetir(), guarda = (ahora) => dos(async (c) => { pide.push(c); return N.pideConfirmar([{ campo: 'x', antes: 1500, ahora }], c) ?? { ok: true }; });
-  ok(!(await guarda(150)).ok && !(await guarda(100)).ok && (await guarda(100)).ok && pide[0] === null, 'confirmaAlRepetir: el segundo «Guardar» confirma solo con el MISMO monto');
   await cp('1250').con(accion); cp('1250').bloques(() => {})[2].items[1].onClick(); ok(estado === null, '«Corregir» no guarda nada');
   console.log(`${n - mal}/${n} comprobaciones del número escrito`); process.exit(mal ? 1 : 0);
 })();

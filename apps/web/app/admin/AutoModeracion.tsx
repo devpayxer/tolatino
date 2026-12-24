@@ -15,8 +15,6 @@ import type { ResAdm } from "./acciones-colas";
 import type { ResumenFotos } from "@/lib/fotos-resumen";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { conRedAdm } from "@/lib/con-red";
-import { confirmaAlRepetir, leerDecimal, leerEntero, malEscrito, tecleo, cajaCantidad, cajaDinero, textoDeCentavos } from "@/lib/dinero-comun";
 
 type EF = (es: string, en: string) => string;
 
@@ -40,7 +38,7 @@ const PARAMS_T = (E2: EF): Partial<Record<ReglaKey, Record<string, string>>> => 
   img: { umbral: E2("Umbral del modelo (0–1)", "Model threshold (0–1)") },
   autohide: { reportes: E2("Reportes", "Reports"), horas: E2("En cuántas horas", "Within how many hours"), edad_h: E2("Cuentas de más de (h)", "Accounts older than (h)") },
   foto1: { duda_pct: E2("Desde qué % es dudosa", "Doubtful from %"), rechazo_pct: E2("Desde qué % se rechaza", "Rejected from %") },
-  foto2: { tope_cents: E2("Tope al mes", "Monthly cap"), espera_s: E2("Tiempo límite (s)", "Time limit (s)"), intentos: E2("Reintentos del barrido", "Sweep retries") },
+  foto2: { tope_cents: E2("Tope al mes (en centavos: 1000 = $10)", "Monthly cap (in cents: 1000 = $10)"), espera_s: E2("Tiempo límite (s)", "Time limit (s)"), intentos: E2("Reintentos del barrido", "Sweep retries") },
   foto3: { reportes: E2("Reportes de cuentas distintas", "Reports from different accounts"), edad_h: E2("Cuentas de más de (h)", "Accounts older than (h)") },
   foto4: { fotos: E2("Fotos visibles del negocio", "Visible business photos"), dias: E2("Sin fotos quitadas en (días)", "No removed photos in (days)"), nueva_dias: E2("Cuenta nueva: menos de (días)", "New account: under (days)"), nueva_hora: E2("Cuenta nueva: fotos por hora", "New account: photos an hour") }
 });
@@ -59,10 +57,7 @@ export function AutoModeracion({ d, edita, arriba }: { d: AutoMod; edita: boolea
   const lim = (k: keyof typeof LIMITES) => (en ? LIMITES[k].en : LIMITES[k].es);
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
-      {vals && <PanelBloques bloques={(PARAMS[vals.k] ?? []).map(([key, label, min, max]) => {
-        const l = (paramsT[vals.k]?.[key] ?? label).toUpperCase(), b = { val: vals.v[key] ?? "", onChange: (v: string) => setVals((x) => (x ? { ...x, v: { ...x.v, [key]: v } } : x)) };
-        return key.endsWith("_cents") ? cajaDinero(E2, { ...b, k: `${l} · $${min / 100}–$${max / 100}`, cero: true, min: min / 100, max: max / 100 }) : cajaCantidad(E2, { ...b, k: `${l} · ${min}–${max}`, decimales: key === "umbral" ? 2 : 0, min, max });
-      })} />}
+      {vals && <PanelBloques bloques={(PARAMS[vals.k] ?? []).map(([key, label, min, max]) => ({ type: "field" as const, k: `${(paramsT[vals.k]?.[key] ?? label).toUpperCase()} · ${min}–${max}`, val: vals.v[key] ?? "", im: "decimal", onChange: (v: string) => setVals((x) => (x ? { ...x, v: { ...x.v, [key]: v.replace(/[^\d.,]/g, "").slice(0, 6) } } : x)) }))} />}
       <ConfirmarMotivo c={conf} desk={desk} onBack={() => { setConf(null); setVals(null); }} onDone={hecho} />
       <Toast t={toast} desk={desk} />
     </div>);
@@ -84,7 +79,7 @@ export function AutoModeracion({ d, edita, arriba }: { d: AutoMod; edita: boolea
       m: E2(`${r.n30} EN 30 DÍAS`, `${r.n30} IN 30 DAYS`), tag: r.k === "img" && ri.on ? (img.ok ? E2("RESPONDE", "RESPONDING") : E2("NO RESPONDE", "NOT RESPONDING")) : undefined, tone: img.ok ? "signal" : "danger",
       tgOn: r.on, onTg: fija ? () => setToast(Rf!) : !edita ? sinPermiso : () => setConf({ titulo: "", sub: E2(`${r.on ? "Apagar" : "Encender"} «${R.t}». Queda en la auditoría.`, `Turn ${r.on ? "off" : "on"} “${Rt}”. It stays in the audit log.`), peligro: r.on, cta: r.on ? E2("Apagar", "Turn off") : E2("Encender", "Turn on"),
         plantillas: r.on ? [E2("Da demasiados falsos positivos", "Too many false positives"), E2("Prueba controlada", "Controlled test")] : [E2("Volver a la regla de siempre", "Back to the usual rule")], nota: "interna", hacer: (m) => reglaCambiar(r.k, !r.on, m) }),
-      acts: PARAMS[r.k] && edita ? [{ l: E2("Cambiar valores", "Change values"), v: "secondary", icon: "edit", onClick: () => { setVals({ k: r.k, v: Object.fromEntries((PARAMS[r.k] ?? []).map(([key]) => [key, key.endsWith("_cents") ? textoDeCentavos(r.params[key]) : String(r.params[key] ?? "")])) }); setConf({ titulo: "", sub: E2(`Valores de «${R.t}».`, `Values for “${Rt}”.`), cta: E2("Guardar", "Save"), plantillas: [E2("Ajuste por falsos positivos", "Adjustment for false positives"), E2("Más estricto", "Stricter")], nota: "interna", hacer: ((dos) => (m) => dos((ok) => conRedAdm(() => reglaParams(r.k, valsRef.current?.v ?? {}, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) }); } }] : undefined };
+      acts: PARAMS[r.k] && edita ? [{ l: E2("Cambiar valores", "Change values"), v: "secondary", icon: "edit", onClick: () => { setVals({ k: r.k, v: Object.fromEntries((PARAMS[r.k] ?? []).map(([key]) => [key, String(r.params[key] ?? "")])) }); setConf({ titulo: "", sub: E2(`Valores de «${R.t}».`, `Values for “${Rt}”.`), cta: E2("Guardar", "Save"), plantillas: [E2("Ajuste por falsos positivos", "Adjustment for false positives"), E2("Más estricto", "Stricter")], nota: "interna", hacer: (m) => reglaParams(r.k, valsRef.current?.v ?? {}, m) }); } }] : undefined };
   };
   /* R3 · Fotos públicas · revisión automática (decisión AJ): las cuatro capas con su interruptor y sus valores (la misma fila de arriba), el gasto del mes
      de la segunda opinión contra su tope, las cifras del día y de la semana por capa y cinco publicadas por los modelos, al azar, para que una persona
@@ -160,13 +155,13 @@ export function AutoModeracion({ d, edita, arriba }: { d: AutoMod; edita: boolea
     { type: "group", k: E2("LÍMITES DEL DÍA (POR PERSONA)", "DAILY LIMITS (PER PERSON)") },
     { type: "note", tone: "info", t: E2("Día local de la ciudad. La mitad el primer día de la cuenta. Al llegar al límite, la app dice cuál y hasta cuándo.", "The city’s local day. Half on the account’s first day. When the limit is reached, the app says which one and until when.") },
     { type: "rows", items: d.limites.map((x) => ({ key: x.k, icon: "clock", t: E2(`${x.v} ${LIMITES[x.k].es} al día`, `${x.v} ${LIMITES[x.k].en} a day`), s: E2(`De fábrica: ${x.def} · de ${x.min} a ${x.max} · también en Sistema › Configuración`, `Default: ${x.def} · from ${x.min} to ${x.max} · also in System › Settings`),
-      acts: edita ? [{ l: E2("Cambiar", "Change"), v: "secondary", icon: "edit", onClick: () => setConf({ titulo: "", sub: E2(`Límite de ${LIMITES[x.k].es} al día por persona.`, `Limit of ${LIMITES[x.k].en} a day per person.`), cta: E2("Guardar", "Save"), valor: { k: E2(`${LIMITES[x.k].es.toUpperCase()} AL DÍA`, `${lim(x.k).toUpperCase()} A DAY`), ini: String(x.v), max: 14 }, plantillas: [E2("Mucho spam", "Lots of spam"), E2("Vecinos llegan al límite sin abusar", "Neighbors hit the limit without abusing it")], nota: "interna", hacer: (m, _e, v) => limiteCambiar(x.k, v, m) }) }] : undefined })) },
+      acts: edita ? [{ l: E2("Cambiar", "Change"), v: "secondary", icon: "edit", onClick: () => setConf({ titulo: "", sub: E2(`Límite de ${LIMITES[x.k].es} al día por persona.`, `Limit of ${LIMITES[x.k].en} a day per person.`), cta: E2("Guardar", "Save"), valor: { k: E2(`${LIMITES[x.k].es.toUpperCase()} AL DÍA`, `${lim(x.k).toUpperCase()} A DAY`), ini: String(x.v), max: 4 }, plantillas: [E2("Mucho spam", "Lots of spam"), E2("Vecinos llegan al límite sin abusar", "Neighbors hit the limit without abusing it")], nota: "interna", hacer: (m, _e, v) => limiteCambiar(x.k, v, m) }) }] : undefined })) },
     // 5h · «Ver traducción» con el traductor propio: si responde (nunca muestra textos: aquí todo se ve en el original) y el tope por persona.
     { type: "group", k: E2("VER TRADUCCIÓN (TRADUCTOR PROPIO)", "SEE TRANSLATION (OWN TRANSLATOR)") },
     { type: "rows", items: [
       { key: "trad-salud", icon: "language", t: E2("Traductor propio · español ↔ inglés", "Own translator · Spanish ↔ English"), s: estadoTrad, tag: d.trad.ok ? E2("RESPONDE", "RESPONDING") : E2("NO RESPONDE", "NOT RESPONDING"), tone: d.trad.ok ? "signal" : "danger" },
       { key: "trad-tope", icon: "clock", t: E2(`${d.trad.tope} traducciones por hora`, `${d.trad.tope} translations per hour`), s: E2(`Por persona (o por dispositivo sin cuenta). De fábrica: ${d.trad.def} · de ${d.trad.min} a ${d.trad.max}. Al llegar, la app dice cuántas y que vuelva en un rato.`, `Per person (or per device without an account). Default: ${d.trad.def} · from ${d.trad.min} to ${d.trad.max}. When reached, the app says how many and to come back in a while.`),
-        acts: edita ? [{ l: E2("Cambiar", "Change"), v: "secondary", icon: "edit", onClick: () => setConf({ titulo: "", sub: E2("«Ver traducción» por persona en una hora.", "“See translation” per person in one hour."), cta: E2("Guardar", "Save"), valor: { k: E2("TRADUCCIONES POR HORA", "TRANSLATIONS PER HOUR"), ini: String(d.trad.tope), max: 14 }, plantillas: [E2("El traductor va lento", "The translator is slow"), E2("Vecinos llegan al límite sin abusar", "Neighbors hit the limit without abusing it")], nota: "interna", hacer: (m, _e, v) => traduccionTope(v, m) }) }] : undefined },
+        acts: edita ? [{ l: E2("Cambiar", "Change"), v: "secondary", icon: "edit", onClick: () => setConf({ titulo: "", sub: E2("«Ver traducción» por persona en una hora.", "“See translation” per person in one hour."), cta: E2("Guardar", "Save"), valor: { k: E2("TRADUCCIONES POR HORA", "TRANSLATIONS PER HOUR"), ini: String(d.trad.tope), max: 4 }, plantillas: [E2("El traductor va lento", "The translator is slow"), E2("Vecinos llegan al límite sin abusar", "Neighbors hit the limit without abusing it")], nota: "interna", hacer: (m, _e, v) => traduccionTope(v, m) }) }] : undefined },
     ] },
   ];
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;

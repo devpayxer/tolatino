@@ -15,8 +15,6 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
-import { confirmaAlRepetir } from "@/lib/dinero-comun";
-import { conRedAdm } from "@/lib/con-red";
 
 type EF = (es: string, en: string) => string;
 
@@ -95,11 +93,9 @@ export function Configuracion({ filas, admin, autoOcultar, modelos = null, horar
     setConf({
       titulo: bi(f.label), cta: E2("Guardar", "Save"),
       sub: E2(`Ahora: ${fmt(f, f.v)} · de fábrica: ${fmt(f, f.def)} · de ${fmt(f, f.min)} a ${fmt(f, f.max)}. Aplica desde ahora en todas las ciudades. El motivo queda en la auditoría.`, `Now: ${fmt(f, f.v)} · default: ${fmt(f, f.def)} · from ${fmt(f, f.min)} to ${fmt(f, f.max)}. Applies from now on in every city. The reason stays in the audit log.`),
-      // 23 dic (ADM-10) · El dinero se pide y se ve en dólares; cambiarConfig lo pasa a centavos.
-      valor: f.key.endsWith("_cents") ? { k: E2("VALOR NUEVO (DÓLARES)", "NEW VALUE (DOLLARS)"), ini: (f.v / 100).toFixed(2), max: 14 }
-        : { k: E2(`VALOR NUEVO (${bi(f.unidad).toUpperCase()})`, `NEW VALUE (${bi(f.unidad).toUpperCase()})`), ini: String(f.v), max: 14 },
+      valor: { k: E2(`VALOR NUEVO (${bi(f.unidad).toUpperCase()})`, `NEW VALUE (${bi(f.unidad).toUpperCase()})`), ini: String(f.v), max: 7 },
       plantillas: [E2("Lo pidió el fundador", "The founder asked for it"), E2("Ajuste con datos reales", "Adjusted with real data"), E2("Volver al de fábrica", "Back to default")],
-      nota: "interna", hacer: ((dos) => (m, _e, v) => dos((ok) => conRedAdm(() => configCambiar(f.key, v, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()),
+      nota: "interna", hacer: (m, _e, v) => configCambiar(f.key, v, m),
     });
   };
   const B: Bloque[] = [

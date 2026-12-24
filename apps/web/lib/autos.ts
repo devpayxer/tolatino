@@ -1,12 +1,12 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { db, tx } from "./db";
-import { fotosDeCatalogoOk } from "./fotos-catalogo";
+import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { cfgSql } from "./config";
 import { cerrarAnuncio, horasPrueba, retirarAnuncio } from "./visitas-inm";
 import type { Bi } from "./inscripciones-comun";
-import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import {
   BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
   pideMillas, sinVin, usd, vinValido, visibleCarro,
@@ -25,7 +25,7 @@ import {
      impuesto los recalcula por lotes, por cursor (recalcularTodosPorLotes; el barrido sigue donde quedó).
    - Aquí no se mueve dinero: la prueba de manejo es gratis y nada se cobra ni se aparta en la app (guardián sinDineroEnVisitas). */
 type Q = Pool | PoolClient;
-type R = { ok: true; id?: string; puerta?: Puerta } | { ok: false; es: string; en: string; confirma?: CambioPrecio[] };
+type R = { ok: true; id?: string; puerta?: Puerta } | { ok: false; es: string; en: string };
 const err = (es: string, en: string): R => ({ ok: false, es, en });
 const ID = /^\d{1,18}$/, FOTO = /^(https?:\/\/|\/)[^\s"']{1,500}$/;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
@@ -78,19 +78,20 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
             ${cfgSql(TOPE_KEY)} as tope,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
-            (select l.number from licenses l where l.business_id = b.id and l.kind = 'pa_dealer' and l.status = 'valid' order by l.verified_at desc nulls last limit 1) as lic,
+            (select l.number from licenses l where l.business_id = b.id and l.kind = 'pa_dealer' and l.status = 'valid' and licencia_vale(l.id) order by l.verified_at desc nulls last limit 1) as lic,
             (select count(*)::int from vehicle_listings v where v.business_id = b.id and v.status = 'sold' and v.status_at > now() - interval '30 days') as v30,
             s.test_pattern as tp, s.test_cupo as tc,
             (select count(*)::int from class_groups g where g.business_id = b.id and g.purpose = 'prueba' and g.status = 'open' and g.seats_total > g.seats_booked + g.seats_outside) as th
        from businesses b left join dealer_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b) return null;
+  const lang = await lenguaDe();
   const C = await c.query<FilaC>(
     `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
             v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", v.pa_inspection as inspeccion, v.warranty,
             v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC",
             v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
             v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status,
-            case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm
+            case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm
        from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and i.removed_at is null order by i.sort, i.id`, [negocio]);
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: Record<string, unknown> };
   const itin = b.itin ?? (fv.includes("itin") || onb.tool?.itin === true), garOnb = Number(onb.tool?.gar ?? 0);
@@ -184,7 +185,7 @@ export type CarroIn = {
   title: Titulo; history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean;
   price: number; desc: Bi; fotos: string[];
 };
-export async function guardarCarro(c: PoolClient, negocio: string, itemId: string, p0: CarroIn, actor: string, confirmado?: unknown): Promise<R> {
+export async function guardarCarro(c: PoolClient, negocio: string, itemId: string, p0: CarroIn, actor: string): Promise<R> {
   const b = (await c.query<{ city: string; anio: number }>(`select b.city_id as city, extract(year from ${HOY_SQL})::int as anio from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.category_id = 'NEG-DEALER' for update of b`, [negocio])).rows[0];
   if (!b) return err("Esto es para Venta de Autos.", "This is for car dealers.");
   const p = (p0 ?? {}) as CarroIn, nuevo = itemId === "new";
@@ -227,15 +228,12 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   const street = title === "salvage" ? false : p.street !== false && (BODY[body].calle || p.street === true), cdl = conCdl(body) && p.cdl === true;
   const price = entero(p.price);
   if (!(price >= 10000 && price <= 50000000 && price % 100 === 0)) return err("Pon el precio en dólares (antes de impuesto, placas y cargos).", "Set the price in dollars (before tax, tags and fees).");
-  // El precio ya guardado de un carro que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
-  if (!nuevo) {
-    const pide = pideConfirmar([{ campo: "precio", antes: (await c.query<{ p: number }>(`select price_cents as p from vehicle_listings where item_id = $1::bigint and business_id = $2 for update`, [itemId, negocio])).rows[0]?.p, ahora: price }], confirmado);
-    if (pide) return { ok: false, es: pide.mensaje.es, en: pide.mensaje.en, confirma: pide.confirma };
-  }
   const desc = bi(p.desc, 300);
   if ([desc.es, desc.en].some((t) => PAGO_SUELTO.test(t))) return err("El pago al mes, a la semana y el enganche los calcula To’Latino con la tasa y los meses: quítalos de la descripción.", "Monthly or weekly payments and down payments are calculated by To’Latino with the rate and term: remove them from the description.");
   const fotos = (Array.isArray(p.fotos) ? p.fotos : []).filter((u) => typeof u === "string" && FOTO.test(u)).slice(0, 12);
   // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
+  const der = await fotosPorAviso(c, { negocio, userId: actor, itemId: nuevo ? null : itemId, fotos });
+  if (der) return err(der.es, der.en);
   if (!(await fotosDeCatalogoOk(c, { negocio, userId: actor, itemId: nuevo ? null : itemId, fotos }))) return err("Vuelve a subir la foto.", "Upload the photo again.");
   if (nuevo) { const t = await topeFree(c, negocio, null); if (t) return t; }
   // El total en la puerta: impuesto de la ciudad, placas y cargo de la herramienta (nunca más que el tope).
@@ -284,6 +282,7 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
     `select v.status, v.vin from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint and v.business_id = $2 and i.removed_at is null for update of v`, [itemId, negocio])).rows[0];
   if (!x) return err("Ese vehículo ya no está.", "That vehicle is gone.");
   if (x.status === st) return { ok: true };
+  if (visibleCarro(st)) { const der = await (await import("./derechos-retencion")).avisoPanel(c, "item", itemId); if (der) return err(der.es, der.en); }
   if (visibleCarro(st) && !visibleCarro(x.status)) { const t = await topeFree(c, negocio, itemId); if (t) return t; }
   if (desdeHerramienta && st === "sold") {
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and v.status in ('lot', 'pending') and i.status = 'live' and i.removed_at is null`, [negocio])).rows[0]!.n;

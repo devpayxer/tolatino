@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
-import { usd, pideConfirmar, type CambioPrecio } from "./dinero-comun";
+import { usd } from "./dinero-comun";
 import { costoSim } from "./pagos/pasarela";
 import { cargosDe, type ReglaCargos } from "./margenes-calculo";
 
@@ -114,7 +114,7 @@ export const NOMBRE: Record<keyof ValoresMargen, Bi> = {
 
 /* Cambiar los márgenes de una ciudad: una regla NUEVA (nada se edita), con motivo y su AuditEntry en la misma transacción. `vista` = la regla que la pantalla
    tenía a la vista (null = la de fábrica): si alguien la cambió en medio, no se pisa. Aplica a los pedidos que se hagan desde que rige. */
-export async function nuevoMargen(s: Staff, ciudad: string, v: ValoresMargen, motivo: string, vista: string | null, confirmado?: unknown): Promise<{ ok: true; id: string; desde: string; programada: boolean } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
+export async function nuevoMargen(s: Staff, ciudad: string, v: ValoresMargen, motivo: string, vista: string | null): Promise<{ ok: true; id: string; desde: string; programada: boolean } | { ok: false; msg: Bi }> {
   if (!s.puede("plan", "aprobar") || !s.puede("tx", "aprobar")) return no("No tienes permiso para cambiar los márgenes (es el permiso de dinero).", "You don't have permission to change margins (it's the money permission).");
   if (s.ciudadesRol.length && !s.ciudadesRol.includes(ciudad)) return no("Esa ciudad no es de tu rol.", "That city isn't in your role.");
   const m = limpiarMotivo(String(motivo ?? "").replace(/\s+/g, " ").trim());
@@ -130,11 +130,6 @@ export async function nuevoMargen(s: Staff, ciudad: string, v: ValoresMargen, mo
       await c.query(`select pg_advisory_xact_lock(hashtext('margen:' || $1))`, [ciudad]);
       const a = await vigente(c, ciudad);
       if ((a.regla_id ?? null) !== (vista ?? null)) return no("Alguien cambió los márgenes mientras los editabas. Vuelve a abrirlos para ver lo nuevo.", "Someone changed the margins while you were editing them. Open them again to see the new ones.");
-      // Un monto ya guardado que cambia diez veces o más se confirma (la pantalla manda `confirmado`, aunque sea null).
-      const pide = confirmado === undefined || !a.regla_id ? null : pideConfirmar([
-        { campo: "servicioMin", nombre: { es: "Servicio, mínimo", en: "Service, minimum" }, antes: a.servicio_min, ahora: v.servicioMin }, { campo: "servicioMax", nombre: { es: "Servicio, máximo", en: "Service, maximum" }, antes: a.servicio_max, ahora: v.servicioMax },
-        { campo: "pequenoCargo", nombre: { es: "Pedido pequeño, cargo", en: "Small order, fee" }, antes: a.pequeno_cargo, ahora: v.pequenoCargo }, { campo: "pequenoBajo", nombre: { es: "Pedido pequeño, bajo", en: "Small order, under" }, antes: a.pequeno_bajo, ahora: v.pequenoBajo }], confirmado);
-      if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
       const com = (await c.query<{ n: number }>(`select margen_comision_hoy($1) as n`, [ciudad])).rows[0]!.n;
       const antes: ValoresMargen = { comisionBp: com, servicioBp: a.servicio_bp, servicioMin: a.servicio_min, servicioMax: a.servicio_max, pequenoBajo: a.pequeno_bajo, pequenoCargo: a.pequeno_cargo };
       if ((Object.keys(antes) as (keyof ValoresMargen)[]).every((k) => antes[k] === v[k])) return no("Eso es lo que ya vale: no cambia nada.", "That is what already applies: nothing changes.");

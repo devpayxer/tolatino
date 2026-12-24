@@ -39,6 +39,7 @@ const pago = (num) => sql(`select p.status || '|' || p.amount_cents || '|' || p.
 const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') from operations where number = '${num}'`);
 
 (async () => {
+  require('../lib/negocio-nuevo.cjs').sinTopeDe('private_event', '5705550122', '5705550299', '5705550444'); // el tope por persona cuenta lo que otras pruebas pidieron hoy
   const U1 = uid(C1), U2 = uid(C2), UP = uid(PEDRO);
   const PREFS = Object.fromEntries([U1, U2].map((u) => [u, sql(`select notif_prefs::text from users where id = '${u}'`)]));
   const AJ0 = sql(`select row_to_json(s)::text from private_event_settings s where business_id = '${SAB}'`);

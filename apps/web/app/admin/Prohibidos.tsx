@@ -3,8 +3,6 @@
    puede mandar en un Envío o un Mandao (cada cosa en español y en inglés) y el tope del valor declarado. Un cambio es una versión NUEVA con su motivo (la lista es
    solo de inserción) y quien pida desde ese momento la acepta otra vez. La pantalla no decide nada: el servidor vuelve a exigir el permiso, los largos, el techo
    de $100 y la versión que se vio (lib/reparto-prohibidos.ts). Compuesta con PanelBloques y ConfirmarMotivo, como Tarifas; ninguna pieza nueva. */
-import { conRedAdm } from "@/lib/con-red";
-import { confirmaAlRepetir } from "@/lib/dinero-comun";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -14,7 +12,6 @@ import { prohGuardar } from "./acciones-tarifas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { cuandoDlv } from "./Repartidores";
-import { leerDinero, malEscrito, tecleo, cajaDinero } from "@/lib/dinero-comun";
 
 const MAX_ITEMS = 30;
 const dinero = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
@@ -26,7 +23,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
   // Lo que llega del servidor (guardado, o recargado) vuelve a poner el formulario en lo guardado.
   useEffect(() => { setItems(vista.items); setMax((vista.maxCents / 100).toFixed(2)); }, [vista]);
   const puede = vista.puedeCambiar;
-  const maxLeido = leerDinero(max), maxCents = maxLeido.ok ? maxLeido.v : null;
+  const maxCents = /^\d{1,3}(\.\d{1,2})?$/.test(max.trim()) ? Math.round(Number(max.trim()) * 100) : null;
   const maxMal = maxCents === null || maxCents > vista.techoCents;
   const cambiaLista = JSON.stringify(items) !== JSON.stringify(vista.items), cambiaMax = maxCents !== vista.maxCents;
   const nCambios = (cambiaLista ? 1 : 0) + (cambiaMax ? 1 : 0), sucio = nCambios > 0;
@@ -41,7 +38,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
   const guardar = (): Confirmar => ({ titulo: E2("Guardar la lista nueva", "Save the new list"), cta: E2("Guardar", "Save"),
     sub: E2("Es una versión nueva: la anterior se queda en el historial. Quien pida desde ahora lee la lista y la acepta otra vez; lo que ya se pidió se queda como se aceptó. Los Mandaos de «cada semana» terminan en su próxima vuelta: la persona lo pide otra vez con la lista nueva.", "It is a new version: the previous one stays in the history. Whoever requests from now on reads the list and accepts it again; what was already requested stays as it was accepted. “Every week” errands end at their next run: the person requests it again with the new list."),
     plantillas: [E2("El abogado pidió agregar una cosa", "The lawyer asked to add an item"), E2("Se bajó el tope del valor declarado", "The declared value limit was lowered"), E2("Aclarar el texto de una cosa", "Clarify the wording of an item")], nota: "interna",
-    hacer: ((dos) => (m) => dos((ok) => conRedAdm(() => prohGuardar(items, maxCents ?? -1, m, vista.id, ok), E2("", "x") === "x")))(confirmaAlRepetir()) });
+    hacer: (m) => prohGuardar(items, maxCents ?? -1, m, vista.id) });
 
   if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
   if (revisar) return (
@@ -66,7 +63,8 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
     { k: E2("COSAS EN LA LISTA", "ITEMS ON THE LIST"), v: String(vista.items.length), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("VALOR DECLARADO HASTA", "DECLARED VALUE UP TO"), v: dinero(vista.maxCents) },
     { k: E2("TECHO", "CEILING"), v: dinero(vista.techoCents), s: E2("no se sube: sin seguro de la mercancía", "does not go up: no merchandise insurance") }] });
   B.push({ type: "group", k: E2("VALOR DECLARADO", "DECLARED VALUE") });
-  B.push(cajaDinero(E2, { k: E2("HASTA (DÓLARES)", "UP TO (DOLLARS)"), val: max, cero: true, lock: !puede, help: (maxMal ? E2(`Escribe un monto de $0 a ${dinero(vista.techoCents)}.`, `Write an amount from $0 to ${dinero(vista.techoCents)}.`) : E2("Más que esto no se puede declarar al pedir. Una versión nueva puede bajarlo, nunca subirlo del techo.", "More than this can't be declared when requesting. A new version can lower it, never raise it above the ceiling.") ), onChange: (v: string) => setMax(v) }));
+  B.push({ type: "field", k: E2("HASTA (DÓLARES)", "UP TO (DOLLARS)"), val: max, onChange: (v: string) => setMax(v.replace(/[^0-9.]/g, "").slice(0, 6)), pre: "$", im: "decimal", lock: !puede,
+    help: maxMal ? E2(`Escribe un monto de $0 a ${dinero(vista.techoCents)}.`, `Write an amount from $0 to ${dinero(vista.techoCents)}.`) : E2("Más que esto no se puede declarar al pedir. Una versión nueva puede bajarlo, nunca subirlo del techo.", "More than this can't be declared when requesting. A new version can lower it, never raise it above the ceiling.") });
   B.push({ type: "group", k: E2(`LO QUE NO SE MANDA · ${items.length}`, `WHAT CAN'T BE SENT · ${items.length}`) });
   items.forEach((i, n) => {
     B.push({ type: "field", k: E2(`${n + 1} · ESPAÑOL`, `${n + 1} · SPANISH`), val: i.es, onChange: (v: string) => cambiar(i.k, "es", v), lock: !puede, max: 80, count: `${i.es.length}/80` });

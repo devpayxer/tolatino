@@ -98,7 +98,7 @@ export async function estadoApps(): Promise<{ apps: FilaApp[]; sesiones: Sesione
   return { apps, sesiones: S.rows, web: W.rows[0]?.n ?? 0 };
 }
 
-type Res = { ok: true; msg: string } | { ok: false; msg: string; en?: string };
+type Res = { ok: true; msg: string } | { ok: false; msg: string };
 /* Build mínimo o de aviso de una app en una plataforma (solo Admin con sys:editar; lo revisa la acción). Va por cambiarConfig (límites de la
    clave, motivo, auditoría con antes → después); además, el de aviso nunca queda por debajo del mínimo (lo revisa dentro de la transacción). */
 export async function cambiarBuild(s: Staff, app: string, plat: string, tipo: string, valorTxt: string, motivo: string): Promise<Res> {
@@ -124,7 +124,7 @@ export async function cambiarBuild(s: Staff, app: string, plat: string, tipo: st
         }
       },
     });
-    if (!r.ok) return r;
+    if (!r.ok) return { ok: false, msg: r.msg };
     return { ok: true, msg: `${defApp(a).nombre.es} · ${p === "ios" ? "iPhone" : "Android"}: ${tipo === "min" ? "build mínimo" : "build de aviso"} ${r.v || "sin límite"}.${sobre != null ? ` En producción no se podría: el último build disponible es ${sobre || "ninguno"} (aquí los builds son de prueba).` : ""}` };
   } catch (e) {
     if (e instanceof Choque) return { ok: false, msg: e.message };

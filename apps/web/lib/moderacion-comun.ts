@@ -1,7 +1,6 @@
 /* 5d · Moderación: lo que comparten la pantalla y el servidor (sin base): motivos de reporte (com-data.js REP), las 6 reglas de
    Contenido › Auto-moderación con su texto (Super Admin.dc.html secCont sub «auto»), los límites del día, la línea del 988 y las
    etiquetas de lo que se puede apelar. El servidor decide; esto solo nombra. */
-import { leerDecimal, leerDinero, leerEntero, type Leido } from "./dinero-comun";
 type Bi = { es: string; en: string };
 
 /* Motivos para reportar una publicación, un comentario o a una persona (com-data.js REP L41–46). */
@@ -41,13 +40,11 @@ export const PARAMS: Partial<Record<ReglaKey, [string, string, number, number][]
   autohide: [["reportes", "Reportes", 2, 50], ["horas", "En cuántas horas", 1, 168], ["edad_h", "Cuentas de más de (h)", 0, 720]],
   // AJ · Enteros (los umbrales en por ciento): reglaParams redondea todo lo que no es «umbral».
   foto1: [["duda_pct", "Desde qué % es dudosa", 30, 95], ["rechazo_pct", "Desde qué % se rechaza", 50, 99]],
-  foto2: [["tope_cents", "Tope al mes, en dólares", 0, 100000], ["espera_s", "Tiempo límite (s)", 3, 20], ["intentos", "Reintentos del barrido", 1, 10]],
+  foto2: [["tope_cents", "Tope al mes (en centavos: 1000 = $10)", 0, 100000], ["espera_s", "Tiempo límite (s)", 3, 20], ["intentos", "Reintentos del barrido", 1, 10]],
   foto3: [["reportes", "Reportes de cuentas distintas", 2, 50], ["edad_h", "Cuentas de más de (h)", 0, 720]],
   foto4: [["fotos", "Fotos visibles del negocio", 1, 100], ["dias", "Sin fotos quitadas en (días)", 7, 365], ["nueva_dias", "Cuenta nueva: menos de (días)", 0, 60], ["nueva_hora", "Cuenta nueva: fotos por hora", 1, 60]],
 };
 /* {tope_dolares}: el tope de la capa 2 se guarda en centavos y se lee en dólares. */
-/* Cómo se escribe cada valor: una clave _cents, en dólares; «umbral», con decimales; lo demás, un entero. La misma lectura en la pantalla y en reglaParams. Los límites de PARAMS van como se guardan. */
-export const leerParam = (key: string, min: number, max: number) => (t: unknown): Leido => (key.endsWith("_cents") ? leerDinero(t, { min: min / 100, max: max / 100 }) : key === "umbral" ? leerDecimal(t, { min, max }) : leerEntero(t, { min, max }));
 export const conDolares = (p: Record<string, number>) => ("tope_cents" in p ? { ...p, tope_dolares: (Number(p.tope_cents) / 100).toFixed(2) } : p) as Record<string, number | string>;
 export const textoRegla = (k: ReglaKey, p: Record<string, number>) => REGLAS[k].s.replace(/\{(\w+)\}/g, (_, x) => String(conDolares(p)[x] ?? ""));
 

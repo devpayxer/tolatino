@@ -11,6 +11,8 @@ import { opcionesTexto } from "@/lib/merc-texto";
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
+import type { CierreTarde, TardeCliente } from "@/lib/pedido-tarde-comun";
+import { DecideTarde, textoCierreTarde, textoTarde } from "../../pedido/[num]/Tarde";
 import { mayoreoCancelar, mayoreoDecidir } from "../acciones-mayoreo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,7 +20,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<"Icon" | "Button"
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
-export function MayoreoEstado({ v, es, tz }: { v: MayoreoVista; es: boolean; tz: string }) {
+export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null }: { v: MayoreoVista; es: boolean; tz: string; tarde?: TardeCliente | null; cierre?: CierreTarde | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState(""), [flash, setFlash] = useState(""), [cx, setCx] = useState(false);
@@ -36,8 +38,9 @@ export function MayoreoEstado({ v, es, tz }: { v: MayoreoVista; es: boolean; tz:
   /* Los plazos, con el reloj del negocio (como el día y la hora del pedido). */
   const pared = (iso: string) => nm(momentoTexto(new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))));
   const responde = v.responde ? pared(v.responde) : "";
+  const tt = cierre ? textoCierreTarde(cierre, v.negocio.nombre, es) : tarde ? textoTarde(tarde, v.negocio.nombre, es) : null; // S-89
   const H: [string, string, string, string, string] =
-    st === "espera" ? ["clock", "var(--tl-action)", E2("PEDIDO ENVIADO", "ORDER SENT"), E2(`Esperando a ${v.negocio.nombre}`, `Waiting for ${v.negocio.nombre}`), local ? E2("Pagas en el local al recoger.", "You pay at the store at pickup.") : E2(`Se retuvieron ${money(v.total)}. Se cobran cuando acepte.`, `${money(v.total)} is held. It is charged when they accept.`)]
+    tt ? [tt.ic, tt.fg, tt.eyebrow, tt.title, tt.sub] : st === "espera" ? ["clock", "var(--tl-action)", E2("PEDIDO ENVIADO", "ORDER SENT"), E2(`Esperando a ${v.negocio.nombre}`, `Waiting for ${v.negocio.nombre}`), local ? E2("Pagas en el local al recoger.", "You pay at the store at pickup.") : E2(`Se retuvieron ${money(v.total)}. Se cobran cuando acepte.`, `${money(v.total)} is held. It is charged when they accept.`)]
     : st === "menos" ? ["warning", "var(--tl-pro-ink)", E2("EL NEGOCIO TIENE MENOS", "THE BUSINESS HAS FEWER"), E2("Falta tu respuesta", "Your answer is needed"), E2("Mira lo que hay y decide. Si no contestas a tiempo, el pedido vence y no se cobra nada.", "See what is available and decide. If you do not answer in time, the order expires and nothing is charged.")]
     : st === "aceptado" ? ["check", "var(--tl-open-text)", E2("ACEPTADO", "ACCEPTED"), E2("El mayorista aceptó tu pedido", "The wholesaler accepted your order"), ""]
     : st === "armando" ? ["bag", "var(--tl-action)", E2("ARMANDO", "PACKING"), E2("Están armando tu pedido", "Your order is being packed"), ""]
@@ -95,7 +98,7 @@ export function MayoreoEstado({ v, es, tz }: { v: MayoreoVista; es: boolean; tz:
   const acts = (
     <div className="grid gap-2">
       {factura && <Button block icon="folder" onClick={() => router.push(`/mercado/${v.numero}/factura`)}>{E2("Ver factura", "See invoice")}</Button>}
-      {v.cancelable?.puede && st !== "menos" && (cx ? (
+      {v.cancelable?.puede && st !== "menos" && !tarde?.puede && (cx ? (
         <div data-may-cancelar className="grid gap-2 rounded-[18px] border-[1.5px] border-ink bg-white p-3.5">
           <div className="text-[13px] font-semibold">{local ? E2("¿Cancelar este pedido?", "Cancel this order?") : g.cobrado ? E2(`Te devolvemos ${money(g.cobrado - g.devuelto)}.`, `We refund ${money(g.cobrado - g.devuelto)}.`) : E2("Lo retenido se suelta: no se cobra nada.", "The hold is released: nothing is charged.")}</div>
           <Button block size="md" disabled={ocupado} onClick={() => void hacer(() => mayoreoCancelar(v.numero), E2("Pedido cancelado.", "Order cancelled."))}>{E2("Sí, cancelar el pedido", "Yes, cancel the order")}</Button>
@@ -125,6 +128,7 @@ export function MayoreoEstado({ v, es, tz }: { v: MayoreoVista; es: boolean; tz:
                 {H[4] && <div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/[.62]">{H[4]}</div>}
                 {responde && <div className="mt-1 text-[12px] font-medium text-ink/60">{st === "menos" ? E2(`Contesta antes del ${responde}.`, `Answer before ${responde}.`) : E2(`El mayorista contesta antes del ${responde}.`, `The wholesaler answers before ${responde}.`)}</div>}</div>
             </div>
+            {tarde && <DecideTarde numero={v.numero} t={tarde} es={es} pago={local ? null : { estado: g.estado === "cobrado" ? "captured" : "held", monto: money(g.cobrado || v.total), tarjeta: g.tarjeta }} />}
             {menos}{lineas}<div className="lg:hidden">{dinero}</div><div className="lg:hidden">{acts}</div>
           </div>
           <div className="flex flex-col gap-3 lg:sticky lg:top-6">{vivo && <div className="grid"><OrderTracker steps={pasos} /></div>}<div className="hidden lg:block">{dinero}</div><div className="hidden lg:block">{acts}</div></div>

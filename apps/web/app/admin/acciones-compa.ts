@@ -14,7 +14,6 @@ import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { type CambioPrecio } from "@/lib/dinero-comun";
 
 const SIN = async (): Promise<ResAdm> => { const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { ok: false, mensaje: E2("Tu rol no cambia los interruptores ni el tope de El Compa.", "Your role can't change El Compa's switches or its cap.") }; };
 const res = (r: { ok: boolean; msg: string }): ResAdm => (r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg });
@@ -37,11 +36,10 @@ export async function compaLevantar(id: string, motivo: string): Promise<ResAdm>
   if (!s || !s.puede("compa", "aprobar")) return SIN();
   return res(await levantarPausa(s, String(id ?? ""), String(motivo ?? "")));
 }
-export async function compaTope(dolares: string, motivo: string, confirmado: CambioPrecio[] | null = null): Promise<ResAdm & { confirma?: CambioPrecio[] }> {
+export async function compaTope(dolares: string, motivo: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("compa", "aprobar")) return SIN();
-  const r = await cambiarTope(s, String(dolares ?? ""), String(motivo ?? ""), confirmado);
-  return !r.ok && r.en ? { ok: false, mensaje: dosIdiomas((await idioma()) !== "en", r.msg, r.en), confirma: r.confirma } : res(r);
+  return res(await cambiarTope(s, String(dolares ?? ""), String(motivo ?? "")));
 }
 
 export async function compaAutoNegocio(negocio: string, apagar: boolean, motivo: string): Promise<ResAdm> {

@@ -12,7 +12,6 @@ import { TARIFA_FABRICA } from "./oficios-texto";
 import { EMER, EMER_AUTO } from "./solicitudes";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
-import { leerEntero } from "./dinero-comun";
 
 /* La ficha de un taller (Auto) o un servicio del hogar (Hogar) para el cliente (Fase 4 · 4b). Diseño: neg-auto-book.js
    (TLAutoBook: svcs, sheetVals, compat, depOf, Mi vehículo) y neg-hogar-book.js (TLHogarBook: Mi casa, zona, inquilino).
@@ -176,9 +175,7 @@ export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {
   if (!kind) return { ok: false, msg: { es: "Elige el tipo de casa.", en: "Pick the home type." } };
   if (!tenure) return { ok: false, msg: { es: "Di si eres dueño o inquilino.", en: "Say whether you own or rent." } };
   const beds = p?.beds == null ? null : Math.max(0, Math.min(5, Math.round(Number(p.beds)))), baths = p?.baths == null ? null : [1, 1.5, 2, 3].includes(Number(p.baths)) ? Number(p.baths) : null;
-  const pies = p?.sqft == null || (p.sqft as unknown) === "" ? null : leerEntero(p.sqft, { min: 100, max: 20000 });
-  if (pies && !pies.ok) return { ok: false, msg: { es: `Pies²: ${pies.msg.es}`, en: `Sq ft: ${pies.msg.en}` } };
-  const sqft = pies?.v ?? null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
+  const sqft = p?.sqft ? Math.max(100, Math.min(20000, Math.round(Number(p.sqft)))) : null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
   const AGE = ["5", "10", "20", "mas", "ns"] as const;
   return tx(async (c) => {
     await candado(c, userId);
