@@ -9,6 +9,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (condición de producción, 24 dic) Hace falta un segundo Admin en el equipo: el caso de una foto con apelación no lo cierra quien la quitó.
 - [ ] **→ 9b** · (condición de abrir, 24 dic) Pausar un módulo en una ciudad, o suspender o borrar la cuenta del dueño, con citas vivas: decidir qué pasa con cada una, como al cerrar un día (FM).
 - [ ] **→ 9b** · (condición de abrir, 24 dic) La dirección de una cita a domicilio se borra con la cuenta, no por días: fijar el plazo.
+- [ ] **→ 9t** · (despliegue, 24 dic) Al desplegar la 0774 en producción, se detiene la app anterior antes de aplicar y se arranca la nueva después (sin las dos a la vez).
 - [ ] **→ 9b** · (condición de abrir, 24 dic) Seguridad · S-112 en citas: va en la subida 7.
 - [ ] **→ 9b** · (condición para encender Fiestas, 24 dic) Con un depósito en disputa, el aviso de cancelar no promete devolución.
 - [ ] **→ 9b** · (mejora, 24 dic) El depósito en revisión ya está en la cuenta del negocio; si vuelve, sale de ahí, y un saldo negativo avisa al equipo de dinero: valorar retenerlo mientras se revisa.
