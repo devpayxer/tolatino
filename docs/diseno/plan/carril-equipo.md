@@ -107,3 +107,10 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
 - **La pantalla se lee sola cada 15 s** y al volver a ella; no usa el canal en vivo de Hoy.
 - **Durante el despliegue**, la app anterior no sabe guardar a alguien con «Mis citas»: lo rechaza y no cambia nada. Dura lo que tarda en cambiar la app.
 
+
+### «Ver motivo y nota del paciente» (24 dic)
+- **Clave `pac`**, solo en Doctores (`NEG-SALUD`), apagada de fábrica. Se suma a `ord`; sin `ord` no se guarda. El dueño la tiene siempre y solo la da quien la tiene.
+- **Al salir de Doctores se apaga sola**, y queda en la auditoría.
+- **No se ofrece todavía** (`PACIENTE_LISTO` en `lib/equipo-partes.ts`): se enciende en el mismo cambio en que la ficha de la cita la lea con `leePaciente` y apunte cada lectura. Un guardián exige las dos cosas juntas.
+  La lectura, la pantalla y el registro son de Doctores, y con ellas entra su línea en la ayuda.
+- **Comparación.** Fresha y Square separan ver las citas de ver los datos del cliente; aquí se separa además lo que el paciente escribió.

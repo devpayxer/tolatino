@@ -20,7 +20,9 @@ const casos = [
   [L + 'puerta.ts', "from equipo_hoy m join events e on e.business_id = m.business_id\n          where m.user_id = $1 and m.partes && array['all', 'evt']::text[]", "from business_members m join events e on e.business_id = m.business_id\n          where m.user_id = $1 and m.status = 'active' and m.panel_access && array['all', 'evt']::text[]", SOLA],
   ['apps/web/app/api/puerta/vivo/route.ts', "select equipo_hoy_puede($1, $2::uuid, '{evt}') as si", "select true as si where $1 <> $2::text", 'el Monitor de la puerta en vivo'],
   ['apps/web/app/api/puerta/vivo/route.ts', 'if (parte === null) pronto();', '', 'cuando cambia el equipo'],
-  ['apps/web/app/api/puerta/vivo/route.ts', 'if (!(await sigue().catch(() => false))) { mandar("cerrada", {}); fin(); return; } if (!cerrado)', 'if (!cerrado)', 'en cada latido'],
+  ['apps/web/app/api/puerta/vivo/route.ts', 'if (await mira()) try { ctl', 'if (!cerrado) try { ctl', 'en cada latido'],
+  ['apps/web/app/api/puerta/vivo/route.ts', 'if (!si) {', 'if (false) {', 'en cada latido'],
+  ['packages/db/migrations/1245_quitar_sin_dejar_citas.sql', "p_parte <> 'equipo' and not exists", 'not exists', 'el cambio de equipo se avisa siempre'],
   [L + 'llamada.ts', "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg", 'true as neg', 'la llamada de un envío'],
 ];
 let bien = 0;

@@ -54,7 +54,10 @@ export function equipoUnaSolaPuerta({ existsSync, falla, sinComent, archivos, re
   }
   // S-90 · la conexión en vivo de la puerta vuelve a mirar el acceso cuando cambia el equipo y en cada latido, no solo cuando alguien escanea
   const PV = `${A}api/puerta/vivo/route.ts`, pv = existsSync(PV) ? u(sinComent(PV)) : "";
-  if (!/escucharPanel\(neg, \(parte\) => \{ if \(parte === null\) pronto\(\); \}\)/.test(pv) || !/latido = setInterval\(\(\) => void \(async \(\) => \{ if \(cerrado\) return; if \(!\(await sigue\(\)\.catch\(\(\) => false\)\)\) \{ mandar\("cerrada", \{\}\); fin\(\); return; \}/.test(pv)) falla(G, PV, 0, "la puerta en vivo mira otra vez el acceso cuando cambia el equipo y en cada latido");
+  if (!/escucharPanel\(neg, \(parte\) => \{ if \(parte === null\) pronto\(\); \}\)/.test(pv) || !/latido = setInterval\(\(\) => void \(async \(\) => \{ if \(await mira\(\)\) /.test(pv) || !/const enviar = async \(\) => \{ t = null; if \(!\(await mira\(\)\)\) return;/.test(pv)
+    || !/try \{ si = await sigue\(\); \} catch \{ fin\(\); return false; \} if \(!si\) \{ mandar\("cerrada", \{\}\); fin\(\); \}/.test(pv)) falla(G, PV, 0, "la puerta en vivo mira otra vez el acceso cuando cambia el equipo y en cada latido");
+  const [fa] = ultima(/create or replace function panel_avisar\(/g), ta = fa ? sql(fa) : "", ia = ta.lastIndexOf("create or replace function panel_avisar(");
+  if (!/if p_parte <> 'equipo' and not exists \(select 1 from feature_flags/.test(ta.slice(ia, ia + 900))) falla(G, fa || `${MIG}1245_quitar_sin_dejar_citas.sql`, 0, "panel_avisar: el cambio de equipo se avisa siempre, también con el panel en vivo apagado");
   // (4) la base
   for (const f of migs) if (!VIEJAS.includes(f.slice(MIG.length, -4)) && /\bpanel_access\b\s*(&&|\)|@>)/.test(sql(f)) && /create or replace (function|view)/.test(sql(f))) falla(G, f, 0, "una función nueva lee panel_access: se usa equipo_hoy o equipo_hoy_puede");
   // (5) los sitios

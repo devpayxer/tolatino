@@ -37,19 +37,27 @@ export async function GET(req: Request) {
     async start(ctl) {
       const mandar = (ev: string, data: unknown) => { if (!cerrado) try { ctl.enqueue(enc.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { cerrado = true; } };
       const fin = () => { if (cerrado) return; cerrado = true; parar(); if (latido) clearInterval(latido); if (t) clearTimeout(t); try { ctl.close(); } catch { /* ya cerrado */ } };
+      /* «cerrada» solo con un no de verdad. Si la base no contestó, se corta sin decir nada: la pantalla se vuelve a conectar y mientras pregunta cada 5 s. */
+      const mira = async (): Promise<boolean> => {
+        if (cerrado) return false;
+        let si: boolean;
+        try { si = await sigue(); } catch { fin(); return false; }
+        if (!si) { mandar("cerrada", {}); fin(); }
+        return si && !cerrado;
+      };
       const enviar = async () => {
         t = null;
-        if (!(await sigue().catch(() => false))) { mandar("cerrada", {}); fin(); return; }
-        mandar("resumen", await resumenFecha(f));
+        if (!(await mira())) return;
+        try { mandar("resumen", await resumenFecha(f)); } catch { fin(); }
       };
+      req.signal.addEventListener("abort", fin);
       mandar("resumen", await resumenFecha(f));
       // Varios escaneos seguidos = un solo envío (250 ms).
       const pronto = () => { if (!t && !cerrado) t = setTimeout(() => void enviar(), 250); };
       const deja = escuchar(f, pronto), delEquipo = neg ? escucharPanel(neg, (parte) => { if (parte === null) pronto(); }).parar : () => {};
       parar = () => { deja(); delEquipo(); };
-      if (cerrado) { parar(); return; }
-      latido = setInterval(() => void (async () => { if (cerrado) return; if (!(await sigue().catch(() => false))) { mandar("cerrada", {}); fin(); return; } if (!cerrado) try { ctl.enqueue(enc.encode(": ping\n\n")); } catch { fin(); } })(), 20000);
-      req.signal.addEventListener("abort", fin);
+      if (cerrado || req.signal.aborted) { fin(); parar(); return; }
+      latido = setInterval(() => void (async () => { if (await mira()) try { ctl.enqueue(enc.encode(": ping\n\n")); } catch { fin(); } })(), 20000);
     },
     cancel() { cerrado = true; parar(); if (latido) clearInterval(latido); if (t) clearTimeout(t); },
   });
