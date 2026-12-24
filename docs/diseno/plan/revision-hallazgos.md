@@ -814,3 +814,19 @@ Dónde: `AyudaCita.tsx:124`. Lo ven así el cliente, el negocio y el equipo.
 Dónde: «Cancelar cita» en `/cita/{número}` de una visita de plan. Con la visita normal del mes: al abrir el plan vuelve a crearse sola, confirmada, el mismo día y a la misma hora, sin aviso a nadie. Con la que repone a otra ya pagada: se pierde sin decirlo antes. Decidido el 24 dic (KG): quien cancela a tiempo no pierde lo pagado; escoge otro día o lo usa el mes siguiente. Causa de que vuelva: `planes.ts:169-170` solo lo impide si canceló el negocio o fue «No llegó».
 
 **Comprobación:** Visto dos veces con la que repone y una con la normal; otro modelo llegó a lo mismo leyendo el código. Se repite al arreglarse, con los dos casos.
+
+## Pantallas del panel que guardan (24 dic, copia local de `8374bb4de`, teléfono ES)
+
+En siete negocios de Hogar, Autos, Belleza y Comida se cambió cada interruptor, opción y campo, se guardó, se recargó y se comparó. Aparte de CIT-1, que bloquea todos los cambios de Citas, salieron estos dos. No cubre: crear cosas nuevas (cupones, novedades, vacantes), categorías y grupos del menú, más de un artículo de cada tipo, la computadora ni el inglés.
+
+### GUA-1 · Autos a domicilio: dice «Guardado · el cliente ya lo ve así» y no guarda lo elegido en «El cliente» · se nota
+
+Dónde: `/panel/{negocio}/vendes/servicios?det=of:{id}`. Pasos: elegir «Lo deja», guardar, recargar. Se ve: sigue «Vas donde está el carro». Causa: `lib/oficios.ts:132` lo fuerza si la especialidad exige domicilio, y `Oficios.tsx:216` ofrece las cuatro opciones.
+
+**Comprobación:** Visto en tres servicios y repetido a mano. Otro modelo intentó refutarlo: cierto.
+
+### GUA-2 · Hogar: borrar «Suele salir desde» en un presupuesto borra también «Hasta» sin avisar · menor
+
+Causa: `lib/oficios.ts:186` y `Oficios.tsx:244` solo guardan el rango si están los dos.
+
+**Comprobación:** Visto en dos negocios. Otro modelo intentó refutarlo: cierto.
