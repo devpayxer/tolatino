@@ -51,7 +51,7 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
     sql(`select 'update insc_settings set league_until = ' || coalesce(quote_literal(league_until), 'null') || ' where business_id = ''${LIGA}'';' from insc_settings where business_id = '${LIGA}'`)];
   const limpia = () => sql(`update operations set status = 'cancelled', cancelled_by = 'system' where kind = 'enrollment' and business_id in ('${NIN}', '${LIGA}') and status in ('pending', 'change_proposed', 'confirmed');
     update waitlist_entries set status = 'left' where business_id in ('${NIN}', '${LIGA}') and status in ('waiting', 'offered'); update class_groups set seats_booked = 0 where business_id in ('${NIN}', '${LIGA}')`);
-  limpia(); lic('valid'); fechaLic('null');
+  limpia(); lic('valid'); fechaLic('current_date + 60');
   sql(`update care_openings set openings = 3 where business_id = '${NIN}' and removed_at is null; update class_groups set starts_on = current_date + 9 where business_id in ('${NIN}', '${LIGA}') and starts_on < current_date + 9;
     update insc_settings set league_until = current_date + 5 where business_id = '${LIGA}'; update users set first_name = coalesce(nullif(first_name, ''), 'Prueba') where phone in ('+1${CLI}', '+15705550388')`);
   require('../lib/negocio-nuevo.cjs').tarjeta(CLI);
@@ -64,7 +64,7 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
     await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); let antes = cuantas(); lic('expired'); await enviar(cli);
     await noSale(cli, antes, LIC, 'guardería sin licencia vigente · enviar'); await cli.screenshot({ path: OUT + 'np-licencia-m.png', fullPage: true });
     // 1b · Verificada, pero con su fecha ya pasada: tampoco (nadie tiene que cambiarle el estado).
-    lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); antes = cuantas(); fechaLic('current_date - 2'); await enviar(cli); await noSale(cli, antes, LIC, 'licencia con la fecha pasada · enviar'); fechaLic('null'); lic('expired');
+    lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); antes = cuantas(); fechaLic('current_date - 2'); await enviar(cli); await noSale(cli, antes, LIC, 'licencia con la fecha pasada · enviar'); fechaLic('current_date + 60'); lic('expired');
     // 2 · Entrar directo a la dirección de la solicitud lleva a la ficha, que dice por qué.
     await cli.goto(`${B}/n/${NIN}/inscribirme?svc=${SEM}`); ok(/\/n\/guarderia-mis-angelitos\?tab=svc/.test(cli.url()), 'la solicitud de un servicio cerrado vuelve a la ficha');
     await cli.goto(`${B}/n/${NIN}?tab=svc`); await clic(cli.getByText('Guardería · tiempo completo', { exact: true })); ok(await dice(cli, LIC), 'la ficha dice por qué no se pide por la app');

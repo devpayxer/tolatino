@@ -70,6 +70,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   console.log('3 · Niños');
   const K = await negocio('ninos', 'NEG-NINOS'), NI = cargarApp('apps/web/lib/ninos.ts', STUBS);
   await q(`insert into insc_settings (business_id, city_id, rubro, kind_override) values ($1, 'hzl', 'ninos', 'guard')`, [K]).catch((e) => ok(false, `insc_settings: ${e.message}`));
+  await q(`insert into care_openings (business_id, city_id, band_min, band_max, label, openings, sort) values ($1, 'hzl', 2, 5, '{"es":"2 a 5","en":"2 to 5"}', 3, 0)`, [K]); // con sus cupos por edad: sin ellos no recibe (puertaInsc)
   const k = await lic(K, 'pa_dhs_childcare', 'valid', dia(4));
   let h = await NI.herramientaNinos(K);
   ok(h.cuidado && h.lic.estado === 'valid' && h.recibe === true && h.lic.vence === dia(4), `al día: verificada, recibe solicitudes y dice hasta cuándo vale (${h.lic.vence})`);
