@@ -118,6 +118,25 @@ async function main() {
     const cerrar = async (s, e, c, m = 'Lo confirmó soporte de DoorDash', visto) => ST.cerrarDriveStaff(s, { entrega: e, cierre: c, visto: visto === undefined ? (await ST.previaCulpaStaff(S, { entrega: e }))[c] ?? null : visto, motivo: m });
     const COSTO = async (e) => { const d = await q1(`select fee_cents + tax_cents + tip_cents as n from drive_deliveries where id = $1::bigint`, [e]); return Number(d.n); };
 
+    console.log('0 · Recogido y cancelado: nunca sale otro viaje solo, aunque se pierda la lectura de «recogió»');
+    const caso = async (que, f) => {
+      const p = await pedido(B, u), m = await DD.mandarDrive(p.op, 'siempre'); if (!m.ok) throw new Error('mandar: ' + JSON.stringify(m));
+      const e = (await entrega(p.op))[0]; await f(e);
+      SIM.avanzarDd(e.ext, 'cancelled', { motivo: 'dasher_cancelled', ...(que === 'hora' ? { recogio: new Date().toISOString() } : {}) }); await DD.sincronizarDrive(e.id, 'api');
+      const antes = (await entrega(p.op)).length; const otra = await DD.mandarDrive(p.op, 'nadie_acepta');
+      const d = await q1(`select support_at is not null as soporte, picked_up_at is not null as rec from drive_deliveries where id = $1::bigint`, [e.id]);
+      return { n: antes, otra, d, luego: (await entrega(p.op)).length };
+    };
+    const firme = (r) => r.n === 1 && r.luego === 1 && !r.otra.ok && r.d.rec && r.d.soporte;
+    let r0 = await caso('en camino', async (e) => { SIM.avanzarDd(e.ext, 'enroute_to_dropoff'); await DD.sincronizarDrive(e.id, 'api'); });
+    ok(firme(r0), `se leyó «en camino» sin leer «recogió»: al equipo, sin otro viaje (${JSON.stringify(r0.d)})`);
+    r0 = await caso('aviso', async (e) => q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source) select city_id, id, external_delivery_id, 'DASHER_PICKED_UP', encode(sha256(convert_to('c6r' || id::text, 'UTF8')), 'hex'), 'webhook' from drive_deliveries where id = $1::bigint`, [e.id]));
+    ok(firme(r0), `llegó el aviso de que recogió y al leer ya estaba cancelada: igual (${JSON.stringify(r0.d)})`);
+    r0 = await caso('hora', async () => undefined);
+    ok(firme(r0), `solo la hora de recogida que da DoorDash: igual (${JSON.stringify(r0.d)})`);
+    r0 = await caso('nada', async () => undefined);
+    ok(!r0.d.rec && !r0.d.soporte && r0.n === 2, `cancelada antes de recoger: sí se pide otro (${r0.n} viajes)`);
+
     console.log('1 · Quién puede');
     const A = await recogido();
     ok(!(await cerrar({ ...S, puede: () => false }, A.e, 'perdido')).ok, 'sin el permiso de dinero, no');

@@ -2,7 +2,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'culpaDecidida';
-const ST = 'apps/web/lib/drive-staff.ts', D = 'apps/web/lib/drive-dinero.ts', DD = 'apps/web/lib/drive-despacho.ts', M = 'packages/db/migrations/0858_dd_decidido.sql';
+const ST = 'apps/web/lib/drive-staff.ts', D = 'apps/web/lib/drive-dinero.ts', DD = 'apps/web/lib/drive-despacho.ts', M = 'packages/db/migrations/0858_dd_decidido.sql', M2 = 'packages/db/migrations/0861_dd_recogida_segura.sql';
 const casos = [
   [ST, "x.status in ('needs_response', 'under_review', 'lost', 'accepted')", "x.status in ('needs_response')", 'con una disputa viva'],
   [ST, 'const d = (await qAcceso<{ uid: string | null; biz: string; disputa: boolean }>({ sistema: "drive" },', 'const d = (await db().query<{ uid: string | null; biz: string; disputa: boolean }>(', 'con una disputa viva'],
@@ -27,6 +27,10 @@ const casos = [
   [DD, 'if (!r?.ok) await avisarAtascada(', 'if (false) await avisarAtascada(', 'el equipo de dinero lo sabe'],
   [M, "old.status <> 'confirmed' or new.status <> 'done'", "new.status <> 'done'", 'lo decidido no cambia'],
   [M, 'd.picked_up_at is null or ', '', 'lo decidido no cambia'],
+  [M2, 'drive_estado_orden(new.status) >= 5', "new.status = 'picked_up'", 'cualquier paso posterior'],
+  [M2, "elsif new.status = 'cancelled' then", 'elsif false then', 'cualquier paso posterior'],
+  [DD, 'picked_up_at = coalesce(picked_up_at, case when accepted_at is not null then $9::timestamptz end), ', '', 'la hora de recogida que dice DoorDash'],
+  [DD, '    if (recogido) {\n', '    if (false) {\n', 'nunca a otro viaje solo'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {
