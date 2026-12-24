@@ -32,7 +32,7 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
     [/create trigger operations_cita_quien before insert or update of member_id, status on operations for each row when \(new\.kind = 'appointment' and new\.member_id is not null and new\.status in \('pending', 'change_proposed', 'confirmed'\)\)/, "el disparador de la cita con quien está"]]) if (!re.test(todo)) falla(G, fs, 0, `falta ${m}`);
   for (const f of migs) if (f > `${MIG}1245_` && /drop trigger (?:if exists )?(?:business_members_suelta|operations_cita_quien)(?![\s\S]*create trigger (?:business_members_suelta|operations_cita_quien))/.test(sql(f))) falla(G, f, 0, "quita el disparador que suelta lo de quien se fue");
   // (7) su panel abierto se cierra en el momento
-  if (!/create trigger business_members_panel_vivo after update of status, panel_access, hidden_by_admin on business_members/.test(todo)) falla(G, fs, 0, "los paneles abiertos se enteran de que cambió el equipo");
+  if (!/create trigger business_members_panel_vivo after update of status, panel_access, panel_off_at, hidden_by_admin on business_members/.test(todo)) falla(G, fs, 0, "los paneles abiertos se enteran de que cambió el equipo");
   for (const f of [V, W]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
   if (!u(sinComent(V)).includes('f(esParte(parte) ? parte : null)')) falla(G, V, 0, "el aviso «equipo» hace que cada panel vuelva a mirar su acceso");
   if (!/if \(ev === "cerrada"\) \{ morir\(\); refrescar\(T\.router\); return; \}/.test(u(sinComent(W)))) falla(G, W, 0, "al perder el acceso la pantalla se vuelve a pedir: no sigue enseñando lo del negocio");

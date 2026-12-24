@@ -61,6 +61,14 @@ drop trigger if exists business_members_suelta on business_members;
 create trigger business_members_suelta after update of status on business_members for each row when (new.status = 'removed' and old.status is distinct from 'removed') execute function equipo_suelta_lo_suyo();
 
 /* Si cambia quién está en el equipo o qué puede hacer, los paneles abiertos de ese negocio lo saben en el momento: el de quien se fue se cierra (/api/panel/vivo vuelve a mirar el acceso). */
+-- La de 0568, con un cambio: «equipo» sale aunque el interruptor del panel en vivo esté apagado (la puerta en vivo también lo escucha, para cerrar a quien ya no entra).
+create or replace function panel_avisar(p_negocio text, p_parte text) returns void language plpgsql set search_path = public, pg_temp as $$
+begin
+  if p_negocio is null or p_parte is null then return; end if;
+  if p_parte <> 'equipo' and not exists (select 1 from feature_flags f where f.key = 'panel.en_vivo' and f.enabled) then return; end if;
+  if pg_notification_queue_usage() > 0.5 then return; end if;
+  perform pg_notify('panel', p_negocio || '|' || p_parte);
+end $$;
 create or replace function equipo_panel_vivo() returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
   perform panel_avisar(new.business_id, 'equipo');
@@ -70,8 +78,8 @@ exception when others then
   return null;
 end $$;
 drop trigger if exists business_members_panel_vivo on business_members;
-create trigger business_members_panel_vivo after update of status, panel_access, hidden_by_admin on business_members for each row
-  when (new.status is distinct from old.status or new.panel_access is distinct from old.panel_access or new.hidden_by_admin is distinct from old.hidden_by_admin) execute function equipo_panel_vivo();
+create trigger business_members_panel_vivo after update of status, panel_access, panel_off_at, hidden_by_admin on business_members for each row
+  when (new.status is distinct from old.status or new.panel_access is distinct from old.panel_access or new.panel_off_at is distinct from old.panel_off_at or new.hidden_by_admin is distinct from old.hidden_by_admin) execute function equipo_panel_vivo();
 
 /* Una cita viva, solo con quien está. Mira cuando se pone la persona o cuando la cita pasa a confirmada; lo demás de una cita vieja no se frena. */
 create or replace function cita_con_quien_esta() returns trigger language plpgsql set search_path = public, pg_temp as $$

@@ -37,7 +37,7 @@ const crudo = async (fn) => { const k = await P.db.connect(); try { await k.quer
     const PT = P.accion('app/panel/acciones-puerta'), PE = P.accion('lib/puerta-equipo'), tel = (await q1(`select phone from users where id = $1`, [u.portero])).phone; await P.sesion(u.duena);
     const i = await PT.evtPorteroInvitar(N, 'Pepe', tel, null); await PE.aceptarPortero(u.portero, tel, i.codigo); const st = (await q1(`select id::text from door_staff where business_id = $1 and user_id = $2 and status = 'active'`, [N, u.portero])).id;
     const s = await PU.abrirPuerta(u.portero, F, 'Principal', st, null); const p = await conecta('portero', `sesion=${s.sesion}`); ok(p.st === 200 && (await hasta(() => p.ev.includes('resumen'), 8000)) !== null, 'un portero con su puerta abierta recibe el resumen', [s, p]);
-    await crudo((k) => k.query(`update door_staff set status = 'removed' where id = $1::bigint`, [st])); t = await hasta(() => p.fin, 25000); ok(t !== null && p.ev.at(-1) === 'cerrada', 'lo quitan y su conexión se cierra sola en menos de 25 segundos', [t, p]);
+    await crudo((k) => k.query(`update door_staff set status = 'removed', removed_at = now(), invite_code = null where id = $1::bigint`, [st])); t = await hasta(() => p.fin, 25000); ok(t !== null && p.ev.at(-1) === 'cerrada', 'lo quitan y su conexión se cierra sola en menos de 25 segundos', [t, p]);
     ok(!d.fin, 'la de la dueña sigue abierta');
   } finally {
     for (const a of abiertas) a.abort();
