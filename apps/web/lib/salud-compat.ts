@@ -54,7 +54,7 @@ export function precioSinSeguro(it: SvcSalud, es: boolean): { l: string; s: stri
   if (it.mascota) { const N = precioSinSeguro({ ...it, mascota: false }, es); return { l: N.l, s: N.s.replace(/^(?:SIN SEGURO|UNINSURED)(?: · )?/, "") }; } // DO-2 · en el veterinario no hay seguro de salud
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), cents = sinSeguroDe(it), D = cents ? `${E2("Desde ", "From ")}${usd(cents)}` : "";
   if (it.gratis === true) return { l: E2("Gratis", "Free"), s: "" };
-  if (it.k === "cotiza") return D ? { l: D, s: E2("SE COTIZA EN LA CITA", "QUOTED AT THE VISIT") } : { l: E2("Se cotiza", "Quoted"), s: E2("EN LA CITA", "AT THE VISIT") };
+  if (it.k === "cotiza") return D ? { l: D, s: E2("SE COTIZA EN LA CITA", "QUOTED AT THE VISIT") } : { l: E2("Pregunta el precio", "Ask the price"), s: E2("SE COTIZA EN LA CITA", "QUOTED AT THE VISIT") };
   if (!cents) return { l: E2("Pregunta el precio", "Ask the price"), s: E2("SIN SEGURO", "UNINSURED") };
   if (it.esc) return { l: D, s: E2("SEGÚN TUS INGRESOS", "INCOME-BASED") };
   if (it.k === "desde") return { l: D, s: E2("SIN SEGURO · EL TOTAL SE DICE EN LA CITA", "UNINSURED · THE TOTAL IS GIVEN AT THE VISIT") };
@@ -76,6 +76,9 @@ export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: b
   if (!c.sin) return { l: E2("Con seguro", "With insurance"), s: E2("NO ATIENDEN SIN SEGURO", "NO UNINSURED VISITS") };
   return !cents && !x && it.k !== "cotiza" ? { l: N.l, s: "" } : N;
 }
+
+/* Nadie dijo cuánto cuesta (KE): ni gratis ni sin costo con ese seguro. También con un seguro que aceptan («Pregunta tu copago»). La reserva lo dice antes de confirmar. */
+export const precioSePregunta = (it: SvcSalud, P: { declarado?: boolean }): boolean => !it.gratis && !P.declarado && sinSeguroDe(it) == null;
 
 /* Qué llevar (dentro de la app; nunca en un aviso): por video, nada; sin seguro, sin tarjeta; donde no piden papeles, sin identificación. */
 export function queLlevar(o: { tele: boolean; seguro: boolean; sinid: boolean }, es: boolean): string {

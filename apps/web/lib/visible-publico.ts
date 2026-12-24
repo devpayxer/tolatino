@@ -51,12 +51,15 @@ export const PLANTILLA_MENSUAL = (t: string) => `(coalesce(${t}.svc_kind, '') <>
 /* CA-2a (cambio 1 de la revisión de docs/diseno/plan/catalogo-abierto.md; antes AUTO_CON_PRECIO, solo NEG-AUTO) · «Sin precio no se vende»: un servicio
    ligado a una subcategoría o a una plantilla no sale a $0 (salvo el diagnóstico con su precio aparte). 22 dic (hallazgo E) · Ya NO depende de que la
    categoría tenga la experiencia encendida (catalog_on): esas dos columnas solo las pone el catálogo, así que apagar una categoría (Auto incluida) no deja
-   salir ni reservar a $0 lo que nació sin precio. Es la regla de PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522. Solo lee la fila: ninguna
-   consulta más. La otra excepción (decisión CZ, 0531): lo que el negocio marcó «Gratis» (items.is_free); $0 sin la marca sigue sin salir. La marca solo la
+   salir ni reservar a $0 lo que nació sin precio. Es la regla de PLATO_VIVO, PRODUCTO_MERCADO_VIVO y el disparador de la 0522. Solo lee la fila (la de Doctores,
+   abajo, mira además la categoría del negocio, y solo en lo que está a $0). La otra excepción (decisión CZ, 0531): lo que el negocio marcó «Gratis» (items.is_free); $0 sin la marca sigue sin salir. La marca solo la
    escribe oficioGuardar, de lo que el dueño toca. La repiten tal cual perfil_fuerza (0531, con `i`) y, en el código, tienePrecio (lib/oficios.ts); guardián servicioSinPrecioOculto. La leen
    las fichas y Buscar (SERVICIO_VIVO) y cada motor al reservar (visitas, citas-salud, fiestas-reservas, viajes, noche-reservas, inscripciones). */
 export const CON_PRECIO_CATALOGO = (i: string) =>
-  `not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)`;
+  `not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free and not ((coalesce(${i}.svc_kind, '') = 'cotiza' or (coalesce(${i}.svc_kind, '') = 'free' and (${i}.svc_attrs->'seg'->>0) is not null)) and exists (select 1 from businesses bk where bk.id = ${i}.business_id and bk.category_id = 'NEG-SALUD')))`;
+/* 24 dic (decisión KE) · La tercera excepción de CON_PRECIO_CATALOGO, solo en Doctores: «gratis con tu seguro» con al menos un seguro marcado, y «se cotiza». Salen sin
+   número y dicen «Pregunta el precio» (salud-compat); una consulta, un precio fijo o un «gratis con tu seguro» sin seguros, a $0, siguen sin salir, y las demás
+   categorías, igual. Guardianes servicioSinPrecioOculto y saludPrecioDeclarado (7). Pruebas: doc-sin-precio y cat-abierto-precio (parte 6). */
 /* E-1 (cambios 5 y 18), CA-2a · Cuántos servicios tiene un negocio para el panel, el Super Admin, Publica y la fuerza del perfil. Con filas de servicio del
    catálogo (ligadas a una subcategoría o plantilla, quitadas o no), o con filas de servicio en una categoría que cuenta también las filas sin ligar
    (categories.counts_loose_rows, 0529: hoy solo Auto, cuyos talleres de antes las tienen; que una categoría tenga su catálogo cargado no cambia su cuenta): los que se ven en su página (con precio). Todo lo demás, y los negocios viejos que solo tienen el JSON: el JSON

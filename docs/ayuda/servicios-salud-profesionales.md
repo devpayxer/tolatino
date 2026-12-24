@@ -23,7 +23,8 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
 | Un % con tarifa del gobierno | No se permite. |
 | Gratis con tu seguro | Marca al menos un seguro de los que aceptas. Con ese, tu página dice «Sin costo · normalmente, con tu seguro»; con otro, «Pregunta tu copago». El precio sin seguro lo pones tú; si no, dice «Pregunta el precio». |
 | Un servicio sugerido sin precio | No sale en tu página hasta que le pones el tuyo o lo marcas gratis (donde se puede). |
-| Dejas de aceptar un seguro que tenías marcado | Ese servicio deja de decir que no cuesta con él. |
+| Doctores: «Gratis con tu seguro» o «Se cotiza», sin precio | Sí puede salir: tu página dice «Pregunta el precio». En «Gratis con tu seguro» tiene que haber al menos un seguro marcado. Antes de pedir la cita, la persona ve que el precio lo dices tú y que en la app no se cobra nada. |
+| Dejas de aceptar un seguro que tenías marcado | Ese servicio deja de decir que no cuesta con él. Si era el único y el servicio sugerido no tiene precio, deja de salir hasta que marcas otro o pones tu precio. |
 | Honorario fijo sin honorario | «Ponle el honorario.» |
 | Horas estimadas mal escritas | «Las horas estimadas van así: 8–15.» |
 
@@ -52,7 +53,8 @@ Each service says **how you charge for it**, and the page shows it as is:
 | A % with a government fee | Not allowed. |
 | Free with your insurance | Check at least one of the insurances you take. With that one, your page says "No cost · usually, with your insurance"; with another, "Ask your copay". You set the uninsured price; if you don't, it says "Ask the price". |
 | A suggested service with no price | It does not show on your page until you set yours or mark it free (where allowed). |
-| You stop taking an insurance you had checked | That service no longer says it costs nothing with it. |
+| Doctors: "Free with your insurance" or "Quoted", with no price | It can show: your page says "Ask the price". "Free with your insurance" needs at least one insurance checked. Before booking, the person sees that you tell them the price and that nothing is charged in the app. |
+| You stop taking an insurance you had checked | That service no longer says it costs nothing with it. If it was the only one and the suggested service has no price, it stops showing until you check another or set your price. |
 | Flat fee with no fee | "Enter the fee." |
 | Estimated hours written wrong | "Estimated hours go like this: 8–15." |
 

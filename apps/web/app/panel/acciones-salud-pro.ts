@@ -66,6 +66,10 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
          new_patients = excluded.new_patients, walk_wait_min = excluded.walk_wait_min, walk_wait_at = case when $9 then now() else health_settings.walk_wait_at end,
          sliding = excluded.sliding, no_id = excluded.no_id, interp = excluded.interp, updated_by = excluded.updated_by, updated_at = now()`,
       [a.negocio.id, h.ins, h.sin, h.cash, h.langs, h.tele, h.nuevos, h.wait, espera, h.escala, h.sinid, h.interp, a.yo.id, h.st]); // un seguro que el equipo ocultó no se pierde al guardar: vuelve si se muestra otra vez
+    // KE · Un seguro que ya no aceptan deja de contar en «gratis con tu seguro» (con los ocultados por el equipo no: siguen guardados). Sin ninguno y sin precio, el sugerido deja de salir.
+    if (p?.ins !== undefined) await c.query(`update items i set svc_attrs = jsonb_set(i.svc_attrs, '{seg}', (select coalesce(jsonb_agg(s), '[]'::jsonb) from jsonb_array_elements_text(i.svc_attrs->'seg') s where s in (select unnest(h.insurers)))), updated_at = now()
+        from health_settings h where h.business_id = i.business_id and i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'free' and i.removed_at is null and jsonb_typeof(i.svc_attrs->'seg') = 'array'
+          and exists (select 1 from jsonb_array_elements_text(i.svc_attrs->'seg') s where s <> all (h.insurers))`, [a.negocio.id]);
     // La página y la tarjeta de Buscar leen lo mismo: seguros, precio sin seguro y espera (derivados, no se editan aparte).
     const tocaFee = p?.ins !== undefined || p?.sin !== undefined || p?.cash !== undefined;
     await c.query(

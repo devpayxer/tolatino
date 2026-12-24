@@ -20,6 +20,10 @@ const casos = [
   [CI, 'const dur = Math.max(15, s.dur);\n    const h', 'const cap = "free_ops_cap"; const dur = Math.max(15, s.dur);\n    const h', 'no tienen tope al mes'],
   ['apps/web/app/(app)/publica/acciones.ts', 'if (d.cat === "NEG-SALUD") await nacerSalud(', 'if (d.cat === "NEG-X") await nacerSalud(', 'publicar un consultorio guarda'],
   [M, `update notif_templates set body = '{"es":"Tu cita es {cuando} a las {hora}. Detalles en la app."`, `update notif_templates set body = '{"es":"Tu cita es {cuando} a las {hora}. Lleva tu tarjeta del seguro."`, 'el recordatorio de Doctores'],
+  ['apps/web/app/(app)/n/[id]/consulta/Consulta.tsx', '{precioSePregunta(s, P) && <div', '{false && <div', 'dice antes de confirmar'],
+  [CO, '!P.declarado && sinSeguroDe(it) == null;', '!P.declarado && it.k === "cotiza";', 'dice antes de confirmar'],
+  [CI, "$12, $12, 0, 'local'", "$12, $12, 0, 'app'", 'no lleva depósito ni cobro'],
+  ['apps/web/app/panel/acciones-salud-pro.ts', 'if (p?.ins !== undefined) await c.query(`update items i', 'if (false) await c.query(`update items i', 'al dejar de aceptar un seguro'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

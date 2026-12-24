@@ -145,6 +145,12 @@ const nuevos = [];
     consulta(idV); await c.goto(B + `/n/${idV}`); await c.waitForLoadState('networkidle').catch(() => {}); t = await texto(c); ok(r?.ok === true && /\$120/.test(t), 'puesto en el panel, $120 sale en su ficha');
     r = await accion(v.p, GUARDAR, [idV, { cash: null }]); ok(r?.ok === true && sql(`select cash_cents is null from health_settings where business_id = '${idV}'`) === 't', 'y lo puede quitar');
 
+    // KE · quitar un seguro lo quita de «gratis con tu seguro»: sin ninguno y sin precio, el sugerido deja de salir.
+    const KE = sql(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, duration_min, sell, status, subcategory_id) values ('${idV}', 'svc', '{"es":"Vacuna KE2","en":"Vaccine KE2"}', 0, 'free', '{"seg":["medicaid","highmark"]}', 30, true, 'live', 'NEG-SALUD-01') returning id`).split('\n')[0];
+    const ve = async () => { await c.goto(B + `/n/${idV}?tab=svc`); await c.waitForLoadState('networkidle').catch(() => {}); return /Vacuna KE2/.test(await texto(c)); };
+    r = await accion(v.p, GUARDAR, [idV, { ins: ['medicaid'] }]); ok(r?.ok === true && sql(`select svc_attrs->>'seg' from items where id = ${KE}`) === '["medicaid"]' && await ve(), 'deja de aceptar uno: el servicio conserva el otro y sigue saliendo');
+    r = await accion(v.p, GUARDAR, [idV, { ins: [], sin: true }]); ok(r?.ok === true && sql(`select svc_attrs->>'seg' from items where id = ${KE}`) === '[]' && !(await ve()), 'sin ninguno, «gratis con tu seguro» sin precio deja de salir');
+
     console.log('12 · La migración 1070');
     const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/1070_salud_precio_declarado.sql'), 'utf8'), correr = () => execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: SQL, stdio: ['pipe', 'pipe', 'pipe'] });
     const caso = (tool) => { sql(`delete from health_settings where business_id = '${idV}'`); sql(`update businesses set category_attrs = jsonb_set(category_attrs, '{onb,tool}', '${JSON.stringify(tool)}'::jsonb) where id = '${idV}'`); correr(); correr(); return sql(`select array_to_string(insurers, ',') || '|' || coalesce(cash_cents::text, '-') || '|' || tele from health_settings where business_id = '${idV}'`); };

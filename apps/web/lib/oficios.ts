@@ -197,12 +197,12 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
    subcategoría o plantilla que no lo tiene (el alta lo crea así: price_cents = 0 y sell = false) no se muestra ni se vende hasta que el dueño pone el
    precio: lo hacen cumplir oficioGuardar, servicioGuardar y servicioVisible (acciones-servicios.ts) y, en la base, CON_PRECIO_CATALOGO (lib/visible-publico.ts).
    · Toda categoría: price_cents > 0, el diagnóstico con su precio aparte (alt), o lo que el negocio marcó «Gratis» (CZ: `gratis` es items.is_free, nunca un
-     $0 a secas). Exactamente la regla de la base.
+     $0 a secas). En Doctores, además, «se cotiza» y «gratis con tu seguro» con algún seguro marcado (decisión KE): dicen «Pregunta el precio». Exactamente la regla de la base.
    · Auto, además, lo que exige limpiarOficio: el rango en «cotiza» (rng), los tres tamaños en «lavado» (sz) y la duración. Solo en Auto: en Transporte y
      Fiestas «cotiza» guarda su «desde» en price_cents, sin rango, y pedírselo lo dejaba sin poder salir nunca.
    Prueba: cat-abierto-precio, parte 6 (cada motor, cada forma, contra la base). */
 export function tienePrecio(cat: string, k: string, cents: number, dur: number | null, a: Attrs | null | undefined, gratis = false): boolean {
-  const x = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);
+  const x: Attrs & { seg?: string[] } = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0) || (cat === "NEG-SALUD" && (k === "cotiza" || (k === "free" && Array.isArray(x.seg) && x.seg[0] != null)));
   if (cat !== "NEG-AUTO") return precio;
   if (k === "cotiza" && !(Array.isArray(x.rng) && x.rng[0] > 0 && x.rng[1] >= x.rng[0])) return false;
   if (k === "lav" && !(Array.isArray(x.sz) && x.sz.length === 3 && x.sz.every((v) => Number(v) > 0))) return false;

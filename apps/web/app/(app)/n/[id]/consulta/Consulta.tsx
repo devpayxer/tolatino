@@ -9,7 +9,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { compat, nombreSeguro, precioSalud, sinCostoCon, queLlevar, esDesde, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
+import { compat, nombreSeguro, precioSalud, sinCostoCon, queLlevar, esDesde, precioSePregunta, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
 import { alSitio, mayus, preguntaMotivo, preguntaSeguro, sitioSalud } from "@/lib/salud-tipo";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
@@ -50,7 +50,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
 
   const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st, nombre: x.nombre } : null; })();
-  const cp = compat(conSeg ? sa.clinica : { ...sa.clinica, sin: true }, segRef, sa.cat, es, sinCostoCon(s, sa.clinica, segRef)), P = precioSalud(s, sa.clinica, segRef, es);
+  const cp = compat({ ...sa.clinica, ...(conSeg ? {} : { sin: true }), ...(sinSeguroDe(s) == null ? { cash: null } : {}) }, segRef, sa.cat, es, sinCostoCon(s, sa.clinica, segRef)), P = precioSalud(s, sa.clinica, segRef, es);
   // DO-1 · Si no aceptan ese seguro, hay que decirlo aquí: pagar el precio sin seguro (pagoSin), otro seguro u otro consultorio. El servidor pide lo mismo.
   const pideSin = !!cp && !cp.ok && !cp.sinSeguro && cp.puede && !s.gratis, sinP = sinSeguroDe(s), segOk = !!cp && cp.puede && (!pideSin || pagoSin);
   // DO-1 (S10) · Lo que se elige o se agrega en «Tu seguro» queda elegido aquí en el momento; nada más mueve la elección (antes volvía sola al principal).
@@ -162,6 +162,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
       <div className="flex items-baseline justify-between gap-3"><span className={K}>{E2("PRECIO", "PRICE")}</span><span className="font-display text-[18px] font-extrabold">{P.l}</span></div>
       {P.s && <div className="text-right font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</div>}
       {pideSin && <div className="rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{cp!.t}{E2(". Elegiste pagar el precio sin seguro.", ". You chose to pay the uninsured price.")}</div>}
+      {precioSePregunta(s, P) && <div data-pieza="precio-se-pregunta" className="rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2(`Este servicio no tiene precio puesto. ${Sitio} te lo dice: pregúntalo antes de ir. En la app no se cobra nada.`, `This service has no price set. ${Sitio} tells you: ask before you go. Nothing is charged in the app.`)}</div>}
       <div className="border-t border-ink/[.07] pt-3"><div className={K}>{E2("CÓMO SE PAGA", "HOW YOU PAY")}</div>
         <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{E2("Hoy, al enviar", "Today, when you send")}</span><span>{E2("Nada", "Nothing")}</span></div>
         <div className="text-[11.5px] font-medium text-ink/60">{E2("No se cobra nada al pedir la cita.", "Nothing is charged when you request.")}</div>

@@ -15,6 +15,10 @@ const clic = async (l) => (await visE(l)).click();
 const hasta = async (f, m) => { for (let i = 0; i < 60; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 250)); } throw new Error('no pasó: ' + m); };
 const U = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const PAC = U('5705550122'), OTRA = U('5705550210');
+// La base recién sembrada no trae ninguna licencia vigente en este consultorio: la prueba pone la suya y la quita al final.
+sql(`delete from licenses where status_reason like 'prueba-doc-cambiar%'`);
+sql(`insert into licenses (business_id, kind, title, status, city_id, member_id, status_reason) select '${S}', 'pac', '{"es":"Prueba","en":"Test"}', 'valid', 'hzl', id, 'prueba-doc-cambiar-base' from business_members where business_id = '${S}' and kind = 'staff' and status = 'active' and takes_bookings and show_on_page
+  and not exists (select 1 from licenses l join business_members m on m.id = l.member_id where l.business_id = '${S}' and l.status = 'valid' and m.takes_bookings) order by id limit 1`);
 const [MED, LIC] = sql(`select m.id || '|' || l.id from licenses l join business_members m on m.id = l.member_id where l.business_id = '${S}' and l.status = 'valid' and m.takes_bookings order by m.id limit 1`).split('|');
 const SVC = sql(`select id || '|' || (name->>'es') from items where business_id = '${S}' and module = 'svc' and sell and removed_at is null and name->>'es' = 'Consulta de medicina general'`).split('|');
 const DIAS = sql(`select k || '|' || ((now() at time zone '${TZ}')::date + k)::text from generate_series(3, 13) k where extract(dow from (now() at time zone '${TZ}')::date + k) between 1 and 5`).split('\n').map((x) => ({ i: Number(x.split('|')[0]), ymd: x.split('|')[1] }));
@@ -22,11 +26,11 @@ const [D1, D2, D3, D4] = DIAS;
 const MIAS = `details->>'vc' = 'doc'`;
 const POL = sql(`select auto_approve from booking_policies where business_id = '${S}'`); // '' = el consultorio no tiene fila propia (usa la de siempre)
 const alInstante = (si) => sql(`insert into booking_policies (business_id, auto_approve) values ('${S}', ${si}) on conflict (business_id) do update set auto_approve = excluded.auto_approve`);
-const limpiar = () => sql(`set session_replication_role = replica;
+const limpiar = (fin = false) => sql(`set session_replication_role = replica;
   delete from notifications where ref_kind = 'appointment' and ref_id in (select number from operations where ${MIAS});
   delete from change_proposals where operation_id in (select id from operations where ${MIAS}); delete from op_private where operation_id in (select id from operations where ${MIAS});
   delete from operation_events where operation_id in (select id from operations where ${MIAS}); delete from operations where ${MIAS}; set session_replication_role = origin;
-  ${POL ? `update booking_policies set auto_approve = ${POL === 't'} where business_id = '${S}'` : `delete from booking_policies where business_id = '${S}'`}; update licenses set status = 'valid' where id = '${LIC}'; delete from licenses where status_reason = 'prueba-doc-cambiar';`);
+  ${POL ? `update booking_policies set auto_approve = ${POL === 't'} where business_id = '${S}'` : `delete from booking_policies where business_id = '${S}'`}; update licenses set status = 'valid' where id = '${LIC}'; delete from licenses where status_reason = 'prueba-doc-cambiar'${fin ? " or status_reason = 'prueba-doc-cambiar-base'" : ''};`);
 const cita = ({ uid = PAC, st = 'confirmed', detail = null, dia = D1, hm = '10:00' } = {}) => {
   const num = `C-${sql(`select nextval('operations_appt_seq')`)}`;
   const D = { vc: 'doc', rubro: 'salud', svc: { es: SVC[1], en: 'General medicine visit' }, svcId: SVC[0], k: 'cons', sel: {}, opts: [], adds: [], sms: true, rec24: 'x', rec2: 'x', para: 'yo',
@@ -123,5 +127,5 @@ const rot = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12
   ok((await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, 'teléfono sin scroll de lado');
   await m.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await m.goto(B + `/n/${S}/consulta?cambiar=${H}`); await visE(caja(m).getByText(/Changing your booking for/)); await visE(caja(m).getByText(/Changing it costs nothing/)); await foto(m, 'en-m'); ok(true, 'en inglés, en inglés');
   ok(err.length === 0, 'sin errores en la consola: ' + err.join(' | '));
-  await b.close(); limpiar(); console.log(`LISTO · ${bien} comprobaciones`);
-})().catch(async (e) => { console.error('FALLO', e.message); for (const [i, p] of (globalThis.__p ?? []).entries()) await p.screenshot({ path: OUT + `docc-fallo-${i}.png` }).catch(() => undefined); try { limpiar(); } catch {} process.exit(1); });
+  await b.close(); limpiar(true); console.log(`LISTO · ${bien} comprobaciones`);
+})().catch(async (e) => { console.error('FALLO', e.message); for (const [i, p] of (globalThis.__p ?? []).entries()) await p.screenshot({ path: OUT + `docc-fallo-${i}.png` }).catch(() => undefined); try { limpiar(true); } catch {} process.exit(1); });
