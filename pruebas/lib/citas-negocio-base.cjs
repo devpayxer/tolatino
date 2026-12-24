@@ -72,6 +72,8 @@ const aviso = (num, tpl) => sql(`select body from notifications where tpl = '${t
 const eventos = (num, k) => Number(sql(`select count(*) from operation_events where kind = '${k}' and operation_id = ${deOp(num)}`));
 const abiertas = (num) => sql(`select count(*) from change_proposals where status = 'open' and operation_id = ${deOp(num)}`);
 const barrer = () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((r) => r.json());
+/* KC (24 dic) · Una cita que nadie marcó, ya preguntada dos veces y con el plazo cumplido: falta la vuelta que la cierra. El camino entero, con sus avisos: pruebas/e2e/cita-silencio.cjs. */
+const callada = (num, o = {}) => { sql(`update operations set details = details || jsonb_build_object('sm', jsonb_build_object('p1', now() - interval '2 days', 'p2', now() - interval '1 day', 'hasta', now() - interval '1 minute', 'v', ${o.v ?? 1})) where number = '${num}'`); return num; };
 /* Una vuelta entera del barrido, sin fallos en esas tareas. */
 async function barrido(...tareas) {
   let r; for (let i = 0; i < 40; i++) { r = await barrer(); if (r.corrio) break; await new Promise((s) => setTimeout(s, 500)); }
@@ -88,4 +90,4 @@ function limpiar() {
   if (citas.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${citas.map((x) => `'${x}'`).join(',')}) and status in ('pending', 'change_proposed', 'confirmed')`);
   for (const n of negocios) sql(`update businesses set status = 'closed' where id = '${n}'`);
 }
-module.exports = { B, TZ, TEL, RUN, ENT, sql, ok, primero, entrar, idDe, accion, msg, bien, malo, persona, negocio, miembro, servicio, hace, cita, M0, deOp, op, est, pago, salio, cobros, avisos, aviso, eventos, abiertas, barrido, configurar, limpiar };
+module.exports = { B, TZ, TEL, RUN, ENT, sql, ok, primero, entrar, idDe, accion, msg, bien, malo, persona, negocio, miembro, servicio, hace, cita, M0, deOp, op, est, pago, salio, cobros, avisos, aviso, eventos, abiertas, barrido, callada, configurar, limpiar };

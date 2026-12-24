@@ -2,6 +2,7 @@
 // pushSoloServiciosConocidos, llavesFueraDelRepo, rutasVivas (ampliados). Se inyecta el defecto, el guardián debe fallar; se restaura.
 // «crear»: se crea el archivo, se corre y se borra.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // 23 dic (1167) · el caso sigue a la última definición de la función
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0129_pases_wallet.sql', P = 'apps/web/lib/pases/pases.ts', A = 'apps/web/lib/pases/apple.ts', GO = 'apps/web/lib/pases/google.ts', B = 'apps/web/lib/boletos.ts',
@@ -21,7 +22,7 @@ const casos = [
   ['paseSigueAlBoleto', M, "case when t.status in ('void', 'refunded', 'replaced') then 'boleto'", "case when t.status in ('void', 'refunded') then 'boleto'"],
   ['paseSigueAlBoleto', M, "                when e.status = 'cancelled' then 'evento'\n", ''],
   ['paseSigueAlBoleto', M, 'create trigger event_dates_pase after update of starts_at, ends_at, doors_at, local_date, status on event_dates', 'create trigger event_dates_pase after update of status on event_dates'],
-  ['paseSigueAlBoleto', M, "if (new.version, new.voided_at, new.void_reason) is distinct from (old.version, old.voided_at, old.void_reason) and coalesce(current_setting('tl.pase', true), '') <> 'si' then", "if false then"],
+  ['paseSigueAlBoleto', archivoUltimaFn('ticket_passes_antes'), "if (new.version, new.voided_at, new.void_reason) is distinct from (old.version, old.voided_at, old.void_reason) and coalesce(current_setting('tl.pase', true), '') <> 'si' then", "if false then"],
   ['paseSigueAlBoleto', BD, '  // 8g · El pase de Wallet ya quedó tocado en la transacción (trigger de 0129): que salga ya.\n  pasesPronto();\n', ''],
   ['paseSigueAlBoleto', BD, "      await c.query(`update tickets set holder_name = $2 where id = $1::bigint`, [t.id, nombre || null]);", "      await c.query(`update tickets set holder_name = $2, admits = admits where id = $1::bigint`, [t.id, nombre || null]);"],
   ['paseSigueAlBoleto', BA, '  if (paso !== "reenviar") pasesPronto();\n', ''],

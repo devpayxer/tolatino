@@ -1,10 +1,10 @@
 import "server-only";
 import { db } from "./db";
-import { enLugar } from "./encendido-pendiente";
 import { pasarela } from "./pagos/pasarela";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { diasOcupados } from "./fiestas";
 import { findes, sumarDias, tuFechaValida, type Bi, type CalFiesta, type SvcFiesta, type TuFecha } from "./fiestas-comun";
 
@@ -24,7 +24,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; fv: string[];
     cat: string; zone: number | null; casa: boolean; hoy: string; ciudad: string; langs: string[]; acct: string | null; cancel: number }>(
     `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa,
+            b.modules_on as mods, b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa,
             (now() at time zone ci.timezone)::date::text as hoy, ci.name as ciudad, b.languages as langs,
             (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct,
             (select dias from fiesta_plazo(b.id)) as cancel
@@ -40,7 +40,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
     db().query<SvcFiesta>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.svc_kind, 'fijo') as k,
               (i.svc_attrs->>'h')::float8 as h, (i.svc_attrs->>'cap')::int as cap, coalesce((i.svc_attrs->>'mont')::boolean, false) as mont,
-              coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.photos[1] as foto
+              coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.svc_attrs->'dias' as dias, i.photos[1] as foto
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     diasOcupados(negocio, b.hoy, hasta),
     userId ? db().query<{ e: string; day: string; g: number | null; w: string }>(`select coalesce(kind, '') as e, day::text as day, guests as g, coalesce(where_kind, '') as w from user_event_plans where user_id = $1`, [userId]) : Promise.resolve({ rows: [] }),

@@ -5,7 +5,7 @@
 // Al revés: pruebas/alreves/alrevesPrecioSegunModelo.cjs. Lo que pasa de verdad: pruebas/e2e/modelo-precios.cjs.
 export const NOMBRE = "precioSegunModelo";
 const M = "apps/web/lib/modelo-precios.ts", A = "apps/web/app/panel/acciones-servicios.ts";
-const LEE = { "apps/web/lib/citas.ts": /filter\(\(h\) => h\.item === s\.id\)\.map\(\(h\) => \(\{ \.\.\.h, cents: cadaSilla\(x\.model\) \? h\.cents : null \}\)\)/, "apps/web/lib/citas-negocio.ts": /not \(\$3::boolean and [^`]*s\.price_cents is not distinct from 0[^`]*`, \[svc, o\.biz, cadaSilla\(x\.model\)\]/,
+const LEE = { "apps/web/lib/citas.ts": /filter\(\(h\) => h\.item === s\.id\)\.map\(\(h\) => \(\{ \.\.\.h, cents: cadaSilla\(x\.model\) \? h\.cents : null \}\)\)/, "apps/web/lib/citas-negocio.ts": /not \(\$3::boolean and [^`]*s\.price_cents is not distinct from 0[^`]*`, \[I, biz, cadaSilla\(x\.model\)\]/,
   "apps/web/lib/servicios.ts": /cents: cadaSilla\(x\.model\) \? h\.cents : null/, [A]: /cambiosDePrecio\(/ };
 export function precioSegunModelo({ falla, sinComent, archivos }) {
   const G = NOMBRE, m = sinComent(M);

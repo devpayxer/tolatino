@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
-import { enLugar } from "./encendido-pendiente";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { TIPO_SQL } from "./tipo-negocio";
 import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
@@ -11,7 +11,7 @@ import { esCuidado, porQueNoRecibe, type KindNinos, type LicNinos } from "./nino
 import { KINDS_EDU, rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { datosPuerta } from "./puerta-insc";
 import { cierreInsc, type Cierre } from "./puerta-insc-comun";
-import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
+import { CURSO_INSC, SERVICIO_VIVO, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 
 /* La ficha de Educación, Niños y Deporte (4ed · fase4-edu-ninos-deporte.md §4ed · neg-edu-listing.js priceFor L60–65, metaOf L94–99,
    listingAdd; neg-ninos-kind.js post y tabL L104; neg-deporte-kind.js post, conL L30 y tabL L151). Todo sale de los servicios, sus grupos
@@ -36,8 +36,8 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[]; subs: string[]; tipo: string | null; ov: string | null; hoy: string;
     p: boolean | null; l: boolean | null; h: boolean | null; esp: boolean | null; plan: string }>(
     `select b.id, b.name, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.modules_on as mods, (now() at time zone ci.timezone)::date::text as hoy,
-            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.modules_on as mods, (now() at time zone ci.timezone)::date::text as hoy,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es') from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             s.kind_override as ov, s.how_presencial as p, s.how_linea as l, s.how_hibrido as h, s.esp, coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan
        from businesses b join cities ci on ci.id = b.city_id left join insc_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   const rubro = b ? rubroInsc(b.cat) : null;

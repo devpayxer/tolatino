@@ -47,7 +47,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
 
     // La licencia del negocio (member_id nulo), en la ciudad del negocio.
     const licencia = (neg, o = {}) => q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on)
-      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), coalesce($4, b.city_id), $5::date from businesses b where b.id = $1 returning id::text`, [neg, o.kind ?? KIND, o.st ?? 'valid', o.ciudad ?? null, o.vence ?? null]).then((r) => r.rows[0].id);
+      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), coalesce($4, b.city_id), $5::date from businesses b where b.id = $1 returning id::text`, [neg, o.kind ?? KIND, o.st ?? 'valid', o.ciudad ?? null, o.vence ?? (o.st && o.st !== 'valid' ? null : '2031-01-01')]).then((r) => r.rows[0].id);
     const vigente = async (neg, clase = CLASE, resto = '') => (await v1(`select permiso_vigente($1, $2${resto}) as v`, [neg, clase])).v;
 
     /* ── Comprobación 1 · Uno por uno: el artículo sale, y con control deja de salir ── */
@@ -356,6 +356,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       await q(`update items set template_id = $2 where id = $1`, [p.item, TP.id]);
       await HY.avisarHoyGuardados(); const r = await NV.avisarSeguidores(p.b, p.id, yo);
       ok(mandados.length === 0 && !r.ok && /ya está en vivo/.test(r.msg.es), `sin su permiso, ni «Hoy» ni el aviso del dueño la nombran (${r.msg?.es})`);
+      await q(`update notifications set created_at = now() - interval '2 days' where tpl in ('sal_oferta', 'del_oferta', 'nov_oferta_seguidores') and created_at > now() - interval '2 days'`); await q(`update business_posts set followers_notified_at = null where business_id = $1`, [p.b]); // lo que otra prueba avisó hoy (una oferta al día por persona) no decide esta; todo se deshace
       await licencia(p.b); await HY.avisarHoyGuardados(); const s = await NV.avisarSeguidores(p.b, p.id, yo);
       ok(s.ok && mandados.length === 2 && mandados.every((x) => x.id === p.id && x.n >= 1), 'con su licencia, los dos salen una vez');
     });

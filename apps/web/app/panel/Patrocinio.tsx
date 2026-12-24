@@ -14,7 +14,8 @@ import { TarjetaAlta } from "../(app)/c/[slug]/Patrocinados";
 import { patAceptarPrecio, patAvisame, patComprar, patPuestos, patPuestosRenovar, patRenovarSolo, patTerminar } from "./acciones-patrocinio";
 import type { Ctx } from "./Panel";
 import type { Res } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { conRed } from "@/lib/con-red";
+import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export type PatData = PatPanel;
@@ -27,7 +28,6 @@ export const dia = (d: string, es: boolean) => { const [, m, x] = d.split("-").m
 /* El día de un instante en la zona de la ciudad. */
 export const diaDe = (iso: string, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 export const rango = (a: string, b: string, es: boolean) => { const [, ma] = a.split("-"), [, mb] = b.split("-"); return ma === mb ? (es ? `${a.slice(8).replace(/^0/, "")} – ${dia(b, es)}` : `${dia(a, es)} – ${b.slice(8).replace(/^0/, "")}`) : `${dia(a, es)} – ${dia(b, es)}`; };
-const clave = () => uuid();
 /* AAAA-MM-DD + 7 días o + 1 mes (lo mismo que hace el servidor con la fecha; aquí solo para el rótulo). */
 const sumar = (d: string, k: "week" | "month") => { const [y, m, x] = d.split("-").map(Number); const t = k === "week" ? new Date(Date.UTC(y!, m! - 1, x! + 7)) : new Date(Date.UTC(y!, m!, Math.min(x!, new Date(Date.UTC(y!, m! + 1, 0)).getUTCDate()))); return t.toISOString().slice(0, 10); };   // la clave del intento (un cobro por clave): también sin https (lib/uuid.ts)
 
@@ -162,7 +162,7 @@ export function patBloques(c: Ctx, x: PatData | undefined): Bloque[] {
       const otra = !(sig && vivo), kk = v.dur === "month" ? "month" : "week";
       out.push({ type: "acts", items: [
         ...(otra ? [{ l: kk === "week" ? E2(`Renovar otra semana · ${$c(P.week)}`, `Renew another week · ${$c(P.week)}`) : E2(`Renovar otro mes · ${$c(P.month)}`, `Renew another month · ${$c(P.month)}`), v: "primary",
-          onClick: () => { const de = diaDe(v.hasta, tz); setUi({ patPaso: 2, patDur: kk, patDesde: de, patRenDe: v.id, patClave: clave(), patRen: false, patLib: null }); void patPuestosRenovar(d.id, v.id, kk).then((r) => setUi({ patLib: { k: `${kk}:${de}`, c: r } })); } }] : []),
+          onClick: () => { const de = diaDe(v.hasta, tz); setUi({ patPaso: 2, patDur: kk, patDesde: de, patRenDe: v.id, patClave: abrirLlave("patrocinio", d.id), patRen: false, patLib: null }); void patPuestosRenovar(d.id, v.id, kk).then((r) => setUi({ patLib: { k: `${kk}:${de}`, c: r } })); } }] : []),
         { l: ui.patRecibo ? E2("Ocultar recibo", "Hide receipt") : E2("Ver recibo", "See receipt"), v: "secondary", onClick: () => setUi({ patRecibo: !ui.patRecibo }) },
         { l: act ? E2("Terminar antes", "End early") : E2("Cancelar reserva", "Cancel booking"), v: "secondary", onClick: () => setUi({ patTerminar: v.id }) },
       ] });
@@ -206,11 +206,11 @@ export function patBloques(c: Ctx, x: PatData | undefined): Bloque[] {
       { l: desdeSel !== "hoy" ? dia(desdeSel, es) : E2("Otra fecha", "Another date"), v: desdeSel !== "hoy" ? "selected" : "filter", onClick: () => setUi({ patCal: !ui.patCal }) },
     ] });
     if (ui.patCal) out.push(calendario(c, x, desdeSel, (de) => { setUi({ patDesde: de, patCal: false }); consultar(dur, de); }));
-    if (!sinPuestos) out.push({ type: "acts", items: [{ l: E2(`Continuar · ${$c(precio(dur))}`, `Continue · ${$c(precio(dur))}`), v: "primary", off: !consulta, onClick: () => setUi({ patPaso: 2, patClave: clave(), patRen: false, patRenDe: null }) }] });
+    if (!sinPuestos) out.push({ type: "acts", items: [{ l: E2(`Continuar · ${$c(precio(dur))}`, `Continue · ${$c(precio(dur))}`), v: "primary", off: !consulta, onClick: () => setUi({ patPaso: 2, patClave: abrirLlave("patrocinio", d.id), patRen: false, patRenDe: null }) }] });
     else {
       const libre = consulta.libre, puede = !!libre && libre <= consulta.max;
       out.push({ type: "acts", items: [
-        ...(puede ? [{ l: E2(`Reservar desde el ${libre!.slice(8).replace(/^0/, "")} · ${$c(precio(dur))}`, `Book from the ${libre!.slice(8).replace(/^0/, "")} · ${$c(precio(dur))}`), v: "primary", onClick: () => { setUi({ patDesde: libre, patPaso: 2, patClave: clave(), patRen: false, patRenDe: null }); consultar(dur, libre!); } }] : []),
+        ...(puede ? [{ l: E2(`Reservar desde el ${libre!.slice(8).replace(/^0/, "")} · ${$c(precio(dur))}`, `Book from the ${libre!.slice(8).replace(/^0/, "")} · ${$c(precio(dur))}`), v: "primary", onClick: () => { setUi({ patDesde: libre, patPaso: 2, patClave: abrirLlave("patrocinio", d.id), patRen: false, patRenDe: null }); consultar(dur, libre!); } }] : []),
         ...(x.espera ? [] : [{ l: E2("Avísame si se libera antes", "Notify me if one opens sooner"), v: "ghost", icon: "bell", off: c.pending, onClick: () => c.run(() => patAvisame(d.id), E2("Listo: te avisamos cuando se libere un puesto.", "Done: we will let you know when a slot opens.")) }]),
       ] });
     }
@@ -235,9 +235,9 @@ export function patBloques(c: Ctx, x: PatData | undefined): Bloque[] {
     : { icon: "card", t: E2("Agrega una tarjeta", "Add a card"), s: E2("Se guarda para cobrar el patrocinio.", "It is saved to charge the sponsorship."), onClick: () => setUi({ patHoja: true }) }] });
   out.push({ type: "rows", items: [{ t: cadaL(dur), s: ui.patRen ? E2(`${$c(precio(dur))} el ${q ? dia(q.hasta, es) : "—"}, si hay puesto`, `${$c(precio(dur))} on ${q ? dia(q.hasta, es) : "—"}, if there is a slot`) : E2("Apagada", "Off"), tgOn: !!ui.patRen, onTg: () => setUi({ patRen: !ui.patRen }) }] });
   // 3-D Secure: si el banco pide confirmar, la hoja del banco (c.ver) y, al confirmar, lo MISMO otra vez con la MISMA clave (un solo cobro).
-  const compra = { dur, desde: renDe ? diaDe(x.vivo?.hasta ?? x.siguiente?.hasta ?? new Date().toISOString(), tz) : desdeSel, pm, renovar: !!ui.patRen, clave: ui.patClave, renovarDe: renDe, visto: { total: precio(dur) } };
+  const compra = { dur, desde: renDe ? diaDe(x.vivo?.hasta ?? x.siguiente?.hasta ?? new Date().toISOString(), tz) : desdeSel, pm, renovar: !!ui.patRen, renovarDe: renDe, visto: { total: precio(dur) } };
   const pagar = (): void => void c.run(
-    async () => { const r = await patComprar(d.id, compra); if (!r.ok && c.ver(r, pagar)) return { ok: true, verificando: true } as Res; return r; },
+    async () => { const r = await ((ui.patClave as Llave | null) ?? abrirLlave("patrocinio", d.id)).mandar((clave) => conRed(() => patComprar(d.id, { ...compra, clave }), { repetible: true }), (t) => ({ ok: false as const, mensaje: t }), true); if (!r.ok && c.ver(r, pagar)) return { ok: true, verificando: true } as Res; return r; },
     (r: { estado?: string; verificando?: boolean; aviso?: { es: string; en: string } }) => r?.verificando ? undefined : r?.aviso ? (es ? r.aviso.es : r.aviso.en) : r?.estado === "reservado" ? E2("Listo. Tu puesto quedó reservado.", "Done. Your slot is booked.") : E2("Listo. Ya sales en Patrocinados.", "Done. You now show in Sponsored."),
     (r: { verificando?: boolean }) => { if (!r?.verificando) setUi({ patPaso: 0, patDesde: "hoy", patLib: null, patRenDe: null, patClave: null }); });
   out.push({ type: "acts", items: [{ l: E2(`Pagar ${$(precio(dur))}`, `Pay ${$(precio(dur))}`), v: "action", off: !pm || c.pending || (!!renDe && !q) || (!!q && q.libres === 0 && !renDe), onClick: pagar }] });

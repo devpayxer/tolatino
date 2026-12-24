@@ -12,14 +12,14 @@ import { repAjusteDecidir } from "./acciones-reparto";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { fechaCasa } from "@/lib/zona";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const EST = (E2: EF): Record<string, [string, string]> => ({
   pending: [E2("POR APROBAR", "TO APPROVE"), "action"], approved: [E2("APROBADO", "APPROVED"), "signal"], rejected: [E2("RECHAZADO", "REJECTED"), "neutral"], expired: [E2("VENCIDO", "EXPIRED"), "neutral"],
 });
-const fecha = (iso: string, en = false) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
+const fecha = (iso: string, en = false) => horaAdmin(iso, en);
 
 export function AjustesTx({ d, f }: { d: DatosAjustes; f: FiltroAjustes }) {
   const router = useRouter(), desk = useAncho() >= 1024, k = d.kpi, { E2 } = useE2(), en = E2("", "x") === "x", est = EST(E2);

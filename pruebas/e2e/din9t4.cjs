@@ -195,7 +195,7 @@ const PL = {}, RE = {}, PA = {}, RR = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
 const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': PL, './rentas': RE, './patrocinio': PA,
   './patrocinio-evento': {}, './consulta-pasarela': K });
-Object.assign(PL, cargar('apps/web/lib/planes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
+Object.assign(PL, cargar('apps/web/lib/planes.ts', { './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 // 29 nov · esCobroRenta: trasVerificacionRenta (la hoja, el webhook) la usa para saber de qué cobro es la verificación (sección 7).
 Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },
@@ -444,6 +444,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
                    where city_id = 'hzl' and category_id = 'NEG-BELL' and status in ('activo', 'reservado') and business_id like 'p9w-%'`);
   const PB = await datos('NEG-BELL');
   await db.query(`update businesses set status = 'active' where id = $1`, [PB.b]);
+  await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PB.b, PB.u]);
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [PB.u, PB.pm]);
   const vivos = [];
   async function patrocinio() {
@@ -1754,7 +1755,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const tp = PL.terminarCobroPlan, tr = RE.terminarCobroRenta;
       PL.terminarCobroPlan = (a, ...r) => { if (ids.has(a.idem)) mias.add(a.idem); return tp(a, ...r); };
       RE.terminarCobroRenta = (a, ...r) => { if (ids.has(a.id)) mias.add(a.id); return tr(a, ...r); };
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       const toca = async () => { const L = new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)); return planes.filter((x) => L.has(x.id)).length; };
       try {
         const t0 = await toca();
@@ -2005,7 +2006,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
 
     // ── La renovación sola de un patrocinio (0247) ──
     const PZ = await datos('NEG-BELL');
-    await db.query(`update businesses set status = 'active' where id = $1`, [PZ.b]);
+    await db.query(`update businesses set status = 'active' where id = $1`, [PZ.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PZ.b, PZ.u]);
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [PZ.u, PZ.pm]);
     const patZ = async () => {
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
@@ -2120,7 +2121,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     {
       // (10) El negocio deja de estar publicado mientras la renovación espera: el barrido termina el patrocinio y cierra la renovación en la MISMA vuelta.
       const PY = await datos('NEG-BELL');
-      await db.query(`update businesses set status = 'active' where id = $1`, [PY.b]);
+      await db.query(`update businesses set status = 'active' where id = $1`, [PY.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PY.b, PY.u]);
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [PY.u, PY.pm]);
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                                values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [PY.b, PY.u, PY.pm]))).rows[0].id;
@@ -2182,7 +2183,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // Un negocio y quien lo paga para cada caso de los avisos (no se cruzan con los de arriba).
     const patNuevo = async () => {
       const X = await datos('NEG-BELL');
-      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]);
+      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [X.b, X.u]);
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [X.u, X.pm]);
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                                values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [X.b, X.u, X.pm]))).rows[0].id;
@@ -2472,7 +2473,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(avisosA('plan_espera_negocio', 'u', L.num).length === 1 && await eventos(L.op, 'plan_on_hold') === 1 && (await sub(L2.id)).st === 'paused' && avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && await al() === 1,
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
-      const AT = cargar('apps/web/lib/admin-tx.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
+      const AT = cargar('apps/web/lib/admin-tx.ts', { './cobros': cobros, './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
       const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);
@@ -2480,7 +2481,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(!r1.ok && /espera a que el negocio conecte su cuenta de cobro/.test(r1.msg.es) && r2.ok && (await sub(L.id)).st === 'paused', '«Reanudar» no lo saca (lo dice) y cambiar la tarjeta tampoco: no es su tarjeta');
       // El negocio conecta su cuenta: el barrido central lo toma (TOCA_PLAN) y el plan sigue solo, como «Reanudar»; la alerta se cierra sola.
       await db.query(`update stripe_accounts set charges_enabled = true where business_id = $1`, [SC.b]);
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       const toca = new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id));
       ok(toca.has(L.id) && toca.has(L2.id), 'con la cuenta conectada, el barrido central los toma');
       await PL.barrerPlanes({ negocio: SC.b });
@@ -2591,7 +2592,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const w = await q1(`select status as st, notice_owed is not null as debe from plan_subscriptions where id = $1::bigint`, [L2.id]);
       ok(w.st === 'paused' && w.debe && avisosA('plan_espera_negocio', 'u', L2.num).length === 0 && avisosA('biz_plan_sin_cuenta', 'b', L2.num).length === 1,
         'la espera decidida y el aviso al cliente sin quedar: quedan debidos en el plan (notice_owed); el del negocio sí salió');
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       // 0253 · El intento que no quedó espera su turno: el barrido central no lo toma antes, ni abrir el plan lo manda.
       const tomaL2 = async () => new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(L2.id);
       const antes = await tomaL2();
@@ -2612,7 +2613,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const L = await plan(S);
       await PL.barrerPlanes({ numero: L.num });
       await db.query(`update stripe_accounts set charges_enabled = true, stripe_account_id = $2 where business_id = $1`, [S.b, `acct_live9q_${S.b}`]);
-      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const TOCA = PL.TOCA_PLAN;
       const toma = async (modo) => new Set((await db.query(TOCA, [[], modo])).rows.map((x) => x.id)).has(L.id);
       const [sim, real, apagado] = [await toma('simulador'), await toma('stripe'), await toma('apagado')];
       await PL.barrerPlanes({ numero: L.num });
@@ -2636,7 +2637,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const pasa = (id, min) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int), fail_step_at = fail_step_at - make_interval(mins => $2::int),
                                                            fail_notice_next_at = fail_notice_next_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
     const cerca = (s, min) => s !== null && s !== undefined && Math.abs(s - min * 60) <= 15;
-    const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+    const TOCA = PL.TOCA_PLAN;
     const toma = async (id) => new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(id);
     {
       // (1) El aviso del «no» del plan no queda nunca: cada intento contado y espaciado (1, 5, 15, 30 y después cada 30 min); fuera de su turno nadie lo

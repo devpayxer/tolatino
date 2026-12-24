@@ -43,16 +43,18 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Cerrado hoy | Se ve el menú; los pedidos se abren cuando el negocio abra. |
 | Pedidos en línea en pausa (el negocio) | Se ve el menú, sin +, con la hora en que vuelve. |
 | Después del último pedido en línea (N min antes de cerrar) | «Ya no toma pedidos en línea hoy»: se ve el menú; para pedir, llamar. |
-| El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas en el local.» (solo lo que de verdad ofrece), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
-| Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado. Programado: se puede hasta 30 min antes de que termine. |
+| El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas al recibir o en el local.» (solo lo que de verdad ofrece; si es solo para recoger, «Pagas en el local.»), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
+| Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado, pero se abre: dice cuándo se sirve («Se sirve de 11 AM a 3 PM») y el botón de agregar queda apagado. Programado: se puede hasta 30 min antes de que termine. |
 | Agotado, solo en el local, o la opción obligatoria agotada | Atenuado, sin +. |
 | Cuenta del día o stock | No deja pedir más de lo que queda ni más del máximo por pedido. Al enviar, se descuenta; en 0 se agota solo hasta las 6 AM. |
 | Algo cambió entre el carrito y el pago (se agotó, cambió una opción, el precio) | El servidor no envía el pedido y dice qué pasó; el precio que vale es el del menú de ese momento. |
 | Mismo pedido enviado dos veces (doble toque, se cayó la red) | Queda uno solo. |
 | Tres pedidos esperando respuesta | No deja enviar otro hasta que contesten. |
 | Negocio Free | Una sola página: se ven 5 platos y se piden desde el Resumen, hasta 10 pedidos en línea al mes (lo fija To'Latino). Al llegar, la página muestra la lista y Llamar. |
-| El negocio no contesta en 10 minutos | El pedido queda **SIN RESPUESTA** y no se cobra nada. |
-| El negocio rechaza | Tu pedido y el aviso dicen lo que pasó con tu tarjeta: no se cobró nada y se soltó la retención; si tu tarjeta no la soltó todavía, lo dicen y la seguimos soltando sola. |
+| El negocio no contesta a tiempo | Tiene 10 minutos con el local abierto (uno programado puede tener más). El pedido queda **SIN RESPUESTA**, no se cobra nada y te llega un aviso, también si pagabas en efectivo. |
+| Pides con el local cerrado | Antes de enviar y en tu pedido ves cuándo abre y hasta qué hora contesta: «abre a las 10:00 AM; tiene hasta las 10:10 AM para contestar». |
+| «Puedes tener hasta 4 pedidos esperando respuesta» al enviar | Hay un tope de pedidos sin contestar, por venir y en 24 horas, con cada negocio y en total. Lo que ya tienes sigue igual y no se retiene nada. Si esperan respuesta, espera o cancela uno. Si ya los aceptaron, podrás pedir otro cuando los recibas (cuentan hasta su hora) o llama al negocio. |
+| El negocio rechaza, no contesta a tiempo o cancelas antes de que acepte | Tu pedido y el aviso dicen lo que pasó con tu tarjeta: no se cobró nada y se soltó la retención (tu banco puede tardar unos días en mostrarlo); si tu tarjeta no la soltó todavía, lo dicen y la seguimos soltando sola. Si alcanzó a cobrarse, te devolvemos todo sin que lo pidas. |
 | Ya lo aceptaron o está listo | Ya no se cancela desde la app: la pantalla de cancelar lo dice y ofrece volver al pedido. |
 | To'Latino pausó el Menú o los Pedidos en línea | Sin pestaña Menú, o se ve el menú sin poder pedir. |
 | Delivery: tu dirección queda fuera de la zona del negocio | «No llega a tu dirección · Tu dirección queda a N mi y el negocio lleva hasta 3 mi. Pide para recoger.» Cambiando a Recoger se puede pedir. El servidor lo vuelve a medir al enviar. |
@@ -78,7 +80,7 @@ negocio.
 **¿Por qué no veo delivery?** Ese negocio no lleva a domicilio, tu dirección queda fuera de su zona, ya pasó su último
 delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
-**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga.
+**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, si pagas en efectivo se la queda en el momento; con tarjeta, la recibe el negocio y se la paga.
 
 **¿Cómo pago el delivery?** Con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 
@@ -87,6 +89,10 @@ delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 **¿Cómo sé si un plato lleva algo que no puedo comer?** Abre el plato. Verás hasta tres listas: lo que **lleva**, lo que el negocio dice que **no lleva**, y lo que **el negocio no ha dicho**. Que algo no esté dicho no significa que no lo lleve. Si eliges una opción que sí lo lleva, la hoja del plato te avisa.
 
 **¿Quién dice lo que lleva un plato?** El negocio, no To'Latino: no es una garantía médica. Si tienes una alergia, pregúntale antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+
+**¿Puedo avisar de una alergia al pedir?** Cuando veas **Alergias** al pagar, marca de qué o escríbelo, sin nombres ni edades. El negocio la contesta antes de que se te cobre: la acepta, propone un cambio o rechaza el pedido. Si propone un cambio, lo ves en tu pedido con la hora límite: **Aprobar el cambio** acepta el pedido, y si no lo apruebas se cancela y no se te cobra. Hay negocios que no atienden peticiones de alergia; en ese caso el pago te lo dice. Ninguna cocina puede garantizar cero contacto.
+
+**¿Quién ve mi alergia?** Quien atiende pedidos en ese negocio y, si abres un caso de ese pedido, el equipo de Soporte. El repartidor y DoorDash no la ven. Su detalle se borra 30 días después de cerrar el pedido.
 
 **¿Puedo buscar dentro del menú?** Sí, si el menú tiene seis platos o más. Escribe el plato, un ingrediente o la categoría. Debajo salen los filtros de dieta que algún plato de ese menú cumple; solo muestran lo que el negocio declaró.
 
@@ -136,15 +142,17 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | Closed today | You see the menu; orders open when the business opens. |
 | Online orders paused (by the business) | You see the menu, without +, with the time it comes back. |
 | After the last online order (N min before closing) | «No more online orders today»: you see the menu; to order, call. |
-| A dish has a schedule (e.g. lunch until 4) | Outside its schedule it shows dimmed. Scheduled: you can until 30 min before it ends. |
+| A dish has a schedule (e.g. lunch until 4) | Outside its schedule it shows dimmed, but it opens: it says when it is served («Served from 11 AM to 3 PM») and the add button is off. Scheduled: you can until 30 min before it ends. |
 | Sold out, in-store only, or the required option sold out | Dimmed, without +. |
 | Daily count or stock | It does not let you order more than what is left or more than the maximum per order. When sent, it is deducted; at 0 it sells out on its own until 6 AM. |
 | Something changed between the cart and the payment (it sold out, an option changed, the price) | The server does not send the order and says what happened; the price that counts is the one on the menu at that moment. |
 | Same order sent twice (double tap, the network dropped) | Only one remains. |
 | Three orders waiting for a reply | It does not let you send another until they reply. |
 | Free business | A single page: 5 dishes show and are ordered from the Summary, up to 10 online orders a month (set by To'Latino). When it is reached, the page shows the list and Call. |
-| The business does not reply in 10 minutes | The order is left **UNANSWERED** and nothing is charged. |
-| The business rejects | Your order and the notification say what happened with your card: nothing was charged and the hold was released; if your card has not released it yet, they say so and we keep releasing it automatically. |
+| The business does not reply in time | It has 10 minutes with the store open (a scheduled order can have longer). The order is left **UNANSWERED**, nothing is charged and you get a notice, also if you were paying cash. |
+| You order while the store is closed | Before sending and in your order you see when it opens and until when it answers: “opens at 10:00 AM; it has until 10:10 AM to answer”. |
+| “You can have up to 4 orders waiting for a reply” when sending | There is a limit on orders unanswered, coming up and sent in 24 hours, with each business and in total. What you already have stays the same and nothing is held. If they are waiting for a reply, wait or cancel one. If they were already accepted, you can order again when you receive them (they count until their time) or call the business. |
+| The business declines, does not answer in time, or you cancel before it accepts | Your order and the notification say what happened with your card: nothing was charged and the hold was released (your bank may take a few days to show it); if your card has not released it yet, they say so and we keep releasing it automatically. If it did get charged, we refund all of it without you asking. |
 | It was already accepted or is ready | It can no longer be canceled from the app: the cancel screen says so and offers to go back to the order. |
 | To'Latino paused the Menu or Online orders | No Menu tab, or you see the menu without being able to order. |
 | Delivery: your address is outside the business's area | «It does not reach your address · Your address is N mi away and the business delivers up to 3 mi. Order pickup.» Switching to Pickup lets you order. The server measures it again when sending. |
@@ -168,7 +176,7 @@ If you choose to pay at the place, you pay when you pick up.
 **Why don't I see delivery?** That business does not deliver, your address is outside its area, its last delivery of today already passed or it has it paused.
 Pickup is still available.
 
-**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, the business receives it and pays it to them.
+**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, if you pay in cash they keep it on the spot; by card, the business receives it and pays it to them.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
 
@@ -179,6 +187,10 @@ Pickup is still available.
 **How do I know if a dish has something I can't eat?** Open the dish. You will see up to three lists: what it **contains**, what the business says it is **free of**, and what **the business hasn't said**. Not said does not mean it is free of it. If you pick an option that does contain it, the dish sheet warns you.
 
 **Who says what a dish contains?** The business, not To'Latino: it is not a medical guarantee. If you have an allergy, ask before ordering (Message or Call) and write it in the dish instructions.
+
+**Can I tell them about an allergy when I order?** When you see **Allergies** at checkout, pick what it is or write it, without names or ages. The business answers before you are charged: it accepts, suggests a change or declines the order. If it suggests a change, you see it in your order with the deadline: **Approve the change** accepts the order, and if you do not approve it the order is cancelled and you are not charged. Some businesses do not take allergy requests; checkout tells you so. No kitchen can guarantee zero contact.
+
+**Who sees my allergy?** Whoever handles orders at that business and, if you open a case about that order, the Support team. The driver and DoorDash do not see it. Its details are deleted 30 days after the order closes.
 
 **Can I search inside the menu?** Yes, if the menu has six dishes or more. Type the dish, an ingredient or the category. Below it are the diet filters that some dish on that menu meets; they only show what the business declared.
 

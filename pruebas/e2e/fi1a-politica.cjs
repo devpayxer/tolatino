@@ -23,12 +23,12 @@ const CAP = ENT.S + '/cap/';
     await Dora.p.goto(B + `/panel/${n}/hoy`); await c.goto(B + '/'); await Eva.p.goto(B + '/');
     const politica = (p) => accion(Dora.p, GUARDA, [n, { politica: p }]);
     const dia = (d) => sql(`select ((now() at time zone '${X.TZ}')::date + ${d})::text`);
-    const pide = (d, visto, o = {}) => accion(c, PEDIR, [n, { svc, day: dia(d), m: 1080, e: 'quince', g: 40, vistoCancel: visto, pm, clave: require('crypto').randomUUID(), ...o }]);
+    const pide = (d, visto, o = {}) => accion(c, PEDIR, [n, { svc, day: dia(d), m: 1080, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, vistoCancel: visto, pm, clave: require('crypto').randomUUID(), ...o }]);
     const terms = (num, k) => op(num, `details->'terms'->>'${k}'`), estado = (num) => op(num, `status || '|' || coalesce(cancel_reason, '') || '|' || case when (details->>'perdio')::boolean then 'true' else '' end`);
     /* Una fiesta confirmada de verdad: la pide, el negocio la confirma y se cobra. */
     const lista = async (d, visto) => { const r = bien(await pide(d, visto), `pedir a ${d} días`); hechas.push(r.numero); bien(await accion(Dora.p, RESP, [n, r.numero, 'confirmar']), 'confirmar'); ok(await X_espera(() => pago(r.numero) === 'captured|0'), `${r.numero}: confirmada y cobrada`); return r.numero; };
     const X_espera = async (f) => { for (let i = 0; i < 60; i++) { if (f()) return true; await new Promise((s) => setTimeout(s, 250)); } return false; };
-    const pasaron = (num, h) => sql(`update operations set confirmed_at = now() - interval '${h} hours' where number = '${num}'`), cancela = (num, vioGratis) => accion(c, CX, [num, 'cancelar', vioGratis]);
+    const pasaron = (num, h) => sql(`update operations set confirmed_at = now() - interval '${h} hours' where number = '${num}'`), cancela = (num, vioGratis) => accion(c, CX, [num, 'cancelar', vioGratis ? 0 : 20000]);
     const total = async (num, m) => ok(await X_espera(() => pago(num) === 'refunded|20000') && salio(num) === '1|20000', m);
     let r, f;
 
@@ -60,16 +60,16 @@ const CAP = ENT.S + '/cap/';
     f = await lista(20, 30); await c.goto(B + `/fiesta/${f}`); await c.getByRole('button', { name: 'Cancelar la fecha' }).locator('visible=true').first().click(); await c.getByText(/Hace menos de 24 horas que confirmaron: todavía es gratis/).locator('visible=true').first().waitFor(); ok(true, 'a 20 días y recién confirmada: la pantalla dice que es gratis');
     bien(await cancela(f, true), 'arrepentirse'); ok(estado(f) === 'cancelled|arrepentirse|', 'dentro de las 24 horas: se arrepiente'); await total(f, 'vuelve completo');
     f = await lista(21, 30); pasaron(f, 25);
-    malo(await cancela(f, true), /Ya pasó el plazo/, 'la pantalla decía «gratis» y ya no lo es'); ok(estado(f).startsWith('confirmed|') && pago(f) === 'captured|0', 'sigue confirmada, nada se movió');
+    malo(await cancela(f, true), /Cancelar ahora cuesta \$200\.00/, 'la pantalla decía «gratis» y ya no lo es'); ok(estado(f).startsWith('confirmed|') && pago(f) === 'captured|0', 'sigue confirmada, nada se movió');
     await c.goto(B + `/fiesta/${f}`); await c.getByRole('button', { name: 'Cancelar la fecha' }).locator('visible=true').first().click(); await c.getByText(/Faltan menos de 30 días/).locator('visible=true').first().waitFor();
     bien(await cancela(f, false), 'tarde'); ok(estado(f) === 'cancelled|tarde|true' && pago(f) === 'captured|0' && salio(f) === '0|0', 'tarde y sabiéndolo: el depósito se queda con el negocio');
-    bien(await politica('flexible'), 'flexible'); f = await lista(5, 7); malo(await cancela(f, true), /Ya pasó el plazo/, 'a 5 días no hay rato para arrepentirse');
+    bien(await politica('flexible'), 'flexible'); f = await lista(5, 7); malo(await cancela(f, true), /Cancelar ahora cuesta \$200\.00/, 'a 5 días no hay rato para arrepentirse');
     sql(`update operations set scheduled_at = now() - interval '1 minute' where number = '${f}'`); malo(await cancela(f, false), /Ya es la hora/, 'ya es la hora: no se cancela'); ok(estado(f).startsWith('confirmed|') && pago(f) === 'captured|0', 'la fiesta y el depósito siguen igual');
     r = bien(await pide(6, 7), 'solicitud a 6 días'); hechas.push(r.numero); bien(await cancela(r.numero, true), 'sin confirmar'); ok(estado(r.numero) === 'cancelled|solicitud|' && await X_espera(() => pago(r.numero).startsWith('released|')), 'sin confirmar siempre es gratis: la retención se suelta');
 
     console.log('5 · Lo pedido antes');
     f = await lista(22, 7); sql(`update operations set details = jsonb_set(details, '{terms}', '{"v":1,"cancel":30}') where number = '${f}'`);
-    malo(await cancela(f, true), /Ya pasó el plazo/, 'v1 a 22 días con 30 pactados: tarde aunque la acaben de confirmar');
+    malo(await cancela(f, true), /Cancelar ahora cuesta \$200\.00/, 'v1 a 22 días con 30 pactados: tarde aunque la acaben de confirmar');
     sql(`update operations set details = jsonb_set(details, '{terms}', '{"v":1,"cancel":7}') where number = '${f}'`); bien(await cancela(f, true), 'v1 a tiempo'); ok(estado(f) === 'cancelled|a_tiempo|', 'v1 con 7 pactados: a tiempo'); await total(f, 'vuelve completo');
     volver.push(configurar('fiesta_arrepentirse_h', 0)); f = await lista(23, 7); ok(terms(f, 'arrH') === '0', 'sin rato para arrepentirse si Configuración lo pone en 0');
 

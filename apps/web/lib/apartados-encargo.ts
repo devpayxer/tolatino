@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParteFuera } from "./partes-vivas";
 import { esAlcoholSql } from "./alcohol-comun";
@@ -72,6 +73,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);
       const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1::uuid and client_key = $2::uuid`, [userId, f.clave])).rows[0];
       if (ya) return { ok: true, numero: ya.number };
+      { const cb = await llaveCambiada(c, userId, f.clave, "apartado", f.negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
       const esperando = (await c.query<{ n: number }>(`select count(*)::int as n from operations o where o.user_id = $1::uuid and o.kind = 'hold' and o.status = 'pending' and o.respond_by > now() and ${ES_ENCARGO}`, [userId])).rows[0]!.n;
       if (esperando >= MAX_ESPERANDO) return no(`Tienes ${MAX_ESPERANDO} encargos esperando respuesta. Espera a que te contesten.`, `You have ${MAX_ESPERANDO} special orders waiting for a reply. Wait for an answer.`);
       const res = await reservarEncargo(c, { negocio: f.negocio, userId, modo: "pickup", fecha: f.encargo?.fecha, hora: f.encargo?.hora, lineas: L.map((l) => ({ item: l.item, q: l.qty, campos: l.campos })) });
@@ -123,6 +125,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2::uuid, $3::jsonb)`,
         [op, userId, JSON.stringify({ es: `Mandó el encargo · se retuvieron ${usd(cta.total)}`, en: `Sent the special order · ${usd(cta.total)} held` })]);
       nuevo = true;
+      await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
       return { ok: true, numero };
     });
     if (!r.ok && retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);

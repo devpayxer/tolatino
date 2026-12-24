@@ -72,7 +72,7 @@ const casos = [
   [X, 'if (!q.tabla && TODAS_LAS_COLUMNAS.test(q.sql)) throw', 'if (false) throw', 'conSuTabla: el archivo y la vista previa', GA],
   // 2 dic · La huella de la tarjeta vuelve a salir (NUNCA_SE_EXPORTA sin «fingerprint», o la lista la pone en «sale»).
   [MP, '|search_doc|geom|fingerprint)$', '|search_doc|geom)$', 'card_fingerprint dice «nunca» y NUNCA_SE_EXPORTA no la toma', GA],
-  [MJ, '"no": {"card_fingerprint": "nunca", "stripe_pm_id": "nunca"}', '"no": {"stripe_pm_id": "nunca"}', 'archivo: payment_methods.card_fingerprint no está clasificada', GA],
+  [MJ, '"no": {"card_fingerprint": "nunca", "stripe_pm_id": "nunca", ', '"no": {"stripe_pm_id": "nunca", ', 'archivo: payment_methods.card_fingerprint no está clasificada', GA],
   // 2 dic · Una prueba desde un worktree sin PRUEBAS_DB_CONT vuelve a tocar tlprueba-db-1 (la base de otro).
   ['pruebas/lib/base-explicita.cjs', 'if (enWorktree && !env.ALREVES_SOLO_TEXTOS) {', 'if (false) {', 'en un worktree sin PRUEBAS_DB_CONT la prueba se niega', 'baseExplicitaEnWorktree'],
   ['pruebas/lib/entorno.cjs', "  get DB() { const B = require('./base-explicita.cjs'); return B.contenedorDeLaBase(process.env, B.esWorktree(RAIZ)); },", "  DB: process.env.PRUEBAS_DB_CONT || 'tlprueba-db-1',", 'ENT.DB sale de base-explicita.cjs', 'baseExplicitaEnWorktree'],

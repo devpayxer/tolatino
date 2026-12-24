@@ -9,8 +9,11 @@
 # motivo); a las 15 vueltas fallidas seguidas se vuelve a clonar (con pruebas y las etiquetas) y se despliega; volver a clonar no se salta «solo avanza»
 # (una historia reescrita y un commit sin etiqueta siguen RECHAZADOS) ni vuelve a desplegar una versión que volvió atrás sola; un reset --hard que
 # falla cuenta como no poder bajar; lo que deploy.sh carga se comprueba con bash -n; un deploy.sh colgado se corta en su tope.
+# 23 dic (guardián puertaDeApertura) · la puerta de apertura: con una casilla abierta en docs/LAUNCH-CHECKLIST.md del commit, sin el archivo o sin poder
+# contar, no despliega y dice por qué, sin excepciones; el OK del fundador (Seguridad · S-49); y lo que se despliega es el commit que se comprobó.
 # Uso (root): bash pruebas/infra/sync.test.sh   → «N/N casos».
 set -uo pipefail
+export GIT_CONFIG_GLOBAL=/dev/null # la configuración de git de quien corre la prueba no cuenta (push.negotiate la hacía fallar a ratos)
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
 # shellcheck source=aislar.sh
 . "$RAIZ/pruebas/infra/aislar.sh"
@@ -27,15 +30,19 @@ sleep "$(cat dormir 2>/dev/null || echo 0)"
 exit "$(cat salida 2>/dev/null || echo 0)"
 EOF
 echo 0 > "$T/trabajo/salida"
+LISTA="$T/trabajo/docs/LAUNCH-CHECKLIST.md"; mkdir -p "$T/trabajo/docs"
+lista() { printf '# Lista\n\n- [x] **→ 9a** · hecho.\n' > "$LISTA"; [ -z "${1:-}" ] || printf '%s\n' "$1" >> "$LISTA"; }  # lista [LÍNEA]: una cerrada y, si se pide, LÍNEA
 commit() { echo "$1" > "$T/trabajo/x"; [ -n "${2:-}" ] && echo "$2" > "$T/trabajo/salida"; G add -A; G commit -qm "$1"; G rev-parse --short HEAD; }
-C1=$(commit uno); G remote add origin "$T/origen.git"; G push -q origin pruebas; G push -q origin pruebas:produccion
-G tag -a "ok-produccion/2026-11-14-$C1" "$C1" -m "OK del fundador: «dale» (14 nov 2026)"; G push -q origin --tags
+# C0: el primer commit de todos lleva una casilla abierta.
+lista '- [ ] **→ 9b** · falta algo.'; C0=$(commit cero); G tag -a "ok-produccion/2026-11-13-$C0" "$C0" -m "OK del fundador: «ya» (13 nov 2026)"
+G remote add origin "$T/origen.git"; G push -q origin pruebas; G push -q origin pruebas:produccion; G push -q origin --tags
 correr() { # correr → el último resultado; el registro de despliegues en $T/estado/desplegados, la página en $T/estado/index.html
-  AISLAR_VISIBLES="$T" aislado '
+  SIN_LISTA="${SIN_LISTA:-}" AISLAR_VISIBLES="$T" aislado '
     mkdir -p /etc/tolatino /var/lib/tolatino /var/www/estado
     printf "TOLATINO_ROL=app\nTOLATINO_ENTORNO=produccion\nTOLATINO_RAMA=produccion\n" > /etc/tolatino/rol.conf
+    [ -n "${SIN_LISTA:-}" ] || echo "TOLATINO_OK_IDENTIDADES=\"alguien@t t@t\"" >> /etc/tolatino/rol.conf
     cp -a "$0/estado/." /var/lib/tolatino/ 2>/dev/null
-    TOLATINO_SYNC_REPO="$0/origen.git" TOLATINO_SYNC_DIR="$0/maquina" bash "$0/trabajo/infra/produccion/tolatino-sync"
+    TOLATINO_SYNC_REPO="${SYNC_URL:-}$0/origen.git" TOLATINO_SYNC_DIR="$0/maquina" PATH="${SYNC_PATH:-}$PATH" bash "$0/trabajo/infra/produccion/tolatino-sync"
     [ -e /opt/tolatino ] && echo "$(date -Is)" >> "$0/desobedece"
     rm -rf "$0/estado"; mkdir -p "$0/estado"; cp -a /var/lib/tolatino/. "$0/estado/"; cp /var/www/estado/index.html "$0/estado/index.html" 2>/dev/null' "$T" 2>/dev/null
   cat "$T/estado/last-result" 2>/dev/null
@@ -45,6 +52,9 @@ bien=0; total=0
 ok() { total=$((total + 1)); if [ "$2" = "$3" ]; then bien=$((bien + 1)); echo "  ✓ $1"; else echo "  ✗ $1: «$2» (esperaba «$3»)"; fi; }
 ult() { tail -1 "$T/estado/desplegados" 2>/dev/null | cut -d'|' -f1; }
 echo "tolatino-sync de producción:"
+ok "antes de abrir, con una casilla abierta no se despliega" "$(correr):$(ult)" "RECHAZADO:"
+lista; C1=$(commit uno); G push -q origin pruebas; G push -q origin pruebas:produccion
+G tag -a "ok-produccion/2026-11-14-$C1" "$C1" -m "OK del fundador: «dale» (14 nov 2026)"; G push -q origin --tags
 ok "primer despliegue con la etiqueta del OK" "$(correr)" OK
 ok "… y el OK del fundador llega al despliegue" "$(tail -1 "$T/estado/desplegados" | cut -d'|' -f2 | grep -o 'dale')" dale
 C2=$(commit dos); G push -q origin pruebas; G push -q origin pruebas:produccion
@@ -133,6 +143,69 @@ ok "un deploy.sh que no es bash válido: FALLO y NO se corre" "$(correr):$(grep 
 ok "… /estado/ dice por qué" "$(grep -c 'Motivo:</b> no es bash válido: infra/produccion/deploy.sh' "$P")" 1
 G checkout -q HEAD~1 -- infra/produccion/deploy.sh; C12=$(promover deploy-arreglado)
 ok "el commit que lo arregla se despliega" "$(correr):$(ult)" "OK:$C12"
+
+echo "la puerta de apertura (23 dic):"
+P1="puerta de apertura: 1 casilla(s) abierta(s) en docs/LAUNCH-CHECKLIST.md"
+lista '- [ ] **→ 9b** · falta algo.'; C14=$(promover casilla-abierta)
+ok "una casilla abierta en LAUNCH: no se despliega y sigue el de antes" "$(correr):$(ult)" "RECHAZADO:$C12"
+ok "… el registro y el motivo de /estado/ dicen por qué" "$(grep -cE "^[0-9T:+-]+ RECHAZADO $C14: puerta de apertura: 1 casilla" "$P"):$(grep -cF "<b>Motivo:</b> RECHAZADO $C14: $P1" "$P")" "1:1"
+for l in '  - [ ] con sangría' '* [ ] con asterisco' '1. [ ] numerada' $'- [ ] con retorno\r' '- [] sin espacio'; do
+  lista "$l"; promover "otra-forma" >/dev/null; ok "… también «${l%$'\r'}»" "$(correr):$(ult)" "RECHAZADO:$C12"; done
+printf '# Lista\n' > "$LISTA"; promover lista-vacia >/dev/null
+ok "una lista sin ninguna casilla no cuenta como cero abiertas" "$(correr):$(ult):$(grep -c '<b>Motivo:</b> .*no se pudieron contar' "$P")" "RECHAZADO:$C12:1"
+rm "$LISTA"; C15=$(promover sin-lista)
+ok "sin docs/LAUNCH-CHECKLIST.md: no se despliega y dice por qué" "$(correr):$(ult):$(grep -c '<b>Motivo:</b> .*el commit no tiene docs/LAUNCH-CHECKLIST.md' "$P")" "RECHAZADO:$C12:1"
+lista; C16=$(promover cero-abiertas); mkdir -p "$T/roto" "$T/sinnode"; printf '#!/bin/sh\nexit 127\n' | tee "$T/roto/grep" > "$T/sinnode/node"; mkdir -p "$T/sinsed"; cp "$T/roto/grep" "$T/sinsed/sed"; chmod +x "$T/roto/grep" "$T/sinnode/node" "$T/sinsed/sed"
+ok "si no se puede contar (grep falla): no se despliega" "$(SYNC_PATH="$T/roto:" correr):$(ult)" "RECHAZADO:$C12"
+ok "… ni si falla sed" "$(SYNC_PATH="$T/sinsed:" correr):$(ult)" "RECHAZADO:$C12"
+ok "cero abiertas: se despliega como siempre, y sin node (el servidor no lo tiene)" "$(SYNC_PATH="$T/sinnode:" correr):$(ult)" "OK:$C16"
+
+echo "Seguridad · S-49 (23 dic):"
+rech() { ok "$1" "$(correr):$(ult):$(grep -cE "^[0-9T:+-]+ RECHAZADO $2: " "$P")" "RECHAZADO:$C16:1"; }
+quitar() { G push -q origin ":refs/tags/$1" 2>/dev/null; G tag -d "$1" >/dev/null; git -C "$T/maquina" tag -d "$1" >/dev/null 2>&1; }
+C17=$(commit $'OK del fundador: «dale» en el commit'); G push -q origin pruebas pruebas:produccion 2>/dev/null
+G tag "ok-produccion/ligera" "$C17"; G push -q origin --tags 2>/dev/null; rech "una etiqueta sin anotar" "$C17"; quitar ok-produccion/ligera
+G tag -a dentro "$C17" -m "OK del fundador: «dale»"; G tag -a "ok-produccion/anidada" dentro -m "OK del fundador: «dale»" 2>/dev/null; G push -q origin refs/tags/ok-produccion/anidada 2>/dev/null
+rech "una etiqueta de otra etiqueta" "$C17"; quitar ok-produccion/anidada
+G tag -a "ok-produccion/otro" "$C16" -m "OK del fundador: «dale»"; G push -q origin refs/tags/ok-produccion/otro 2>/dev/null; rech "una etiqueta de otro commit" "$C17"; quitar ok-produccion/otro
+G -c user.email=otra@t tag -a "ok-produccion/ajena" "$C17" -m "OK del fundador: «dale»"; G push -q origin refs/tags/ok-produccion/ajena 2>/dev/null; rech "de una identidad que no está en la lista" "$C17"; quitar ok-produccion/ajena
+G -c user.email=t@t.x -c user.name='t <t@t>' tag -a "ok-produccion/parecida" "$C17" -m "OK del fundador: «dale»"; G push -q origin refs/tags/ok-produccion/parecida 2>/dev/null; rech "de una identidad parecida" "$C17"; quitar ok-produccion/parecida
+G tag -a "ok-produccion/buena" "$C17" -m "OK del fundador: «dale de verdad»"; G push -q origin refs/tags/ok-produccion/buena 2>/dev/null
+SIN_LISTA=1; ok "sin la lista en la máquina no se despliega, y lo dice" "$(correr):$(ult):$(grep -c '<b>Motivo:</b> .*no sabe quién puede dar el OK' "$P")" "RECHAZADO:$C16:1"; SIN_LISTA=""
+ok "anotada, de este commit y de la lista: se despliega con el mensaje de la etiqueta" "$(correr):$(tail -1 "$T/estado/desplegados" | sed 's/ *$//')" "OK:$C17|OK del fundador: «dale de verdad»"
+
+head -c 3000 /dev/zero | tr '\0' 'a' > "$T/estado/last-motivo"; correr >/dev/null
+ok "un motivo larguísimo sale recortado en /estado/ (400 letras)" "$(grep -oE '<b>Motivo:</b> a+' "$P" | tr -cd a | wc -c)" 400
+
+echo "lo comprobado es lo desplegado (23 dic):"
+# Lo desplegado queda fuera de los 90 días (la máquina baja la historia entera) y, justo entonces, entra otro empujón a produccion.
+( T="$T/viejo"; mkdir -p "$T/trabajo/docs" "$T/estado" "$T/w"; git init -q --bare "$T/origen.git"; cp -r "${LISTA%/docs/*}/infra" "$T/trabajo/infra"; git init -q -b pruebas "$T/trabajo"; LISTA="$T/trabajo/docs/LAUNCH-CHECKLIST.md"
+  G remote add origin "$T/origen.git"; GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; export GIT_COMMITTER_DATE; lista; A=$(commit viejo 0); commit otro >/dev/null; unset GIT_COMMITTER_DATE
+  U=$(commit bueno); G tag -a "ok-produccion/u" "$U" -m "OK del fundador: «dale»"; G push -q origin pruebas pruebas:produccion --tags 2>/dev/null
+  G checkout -q -b intruso; lista '- [ ] a'; N=$(commit intruso); G push -q origin intruso 2>/dev/null
+  git clone -q --depth 1 --branch produccion "file://$T/origen.git" "$T/maquina" 2>/dev/null  # sin lo desplegado en su historia
+  echo "$A" > "$T/estado/last-deploy"; G rev-parse "$A" > "$T/estado/last-deploy-sha"; REAL=$(command -v git)
+  printf '#!/bin/bash\ncase " $* " in *" --unshallow "*) echo x >> %s/w/visto; %s -C %s/origen.git update-ref refs/heads/produccion refs/heads/intruso ;; esac\nexec %s "$@"\n' "$T" "$REAL" "$T" "$REAL" > "$T/w/git"; chmod +x "$T/w/git"
+  r=$(SYNC_PATH="$T/w:" SYNC_URL="file://" correr); d=$(ult)
+  echo "$r:$([ "$d" = "$U" ] && echo el-comprobado):$(wc -l < "$T/w/visto"):$([ "$(cut -c1-7 "$T/estado/last-deploy-sha")" = "${U:0:7}" ] && echo anotado)" > "$T/dijo"
+  r=$(SYNC_URL="file://" correr); echo "$r:$([ "$(ult)" = "$U" ] && echo el-comprobado)" >> "$T/dijo" )
+ok "un empujón a mitad de vuelta no cambia lo que se despliega" "$(sed -n 1p "$T/viejo/dijo")" "OK:el-comprobado:1:anotado"
+ok "… y a la vuelta siguiente se comprueba solo, y se rechaza" "$(sed -n 2p "$T/viejo/dijo")" "RECHAZADO:el-comprobado"
+
+# La máquina guarda lo desplegado (más de 90 días), pero la historia que baja ya no lo une a la rama: se baja entera y se despliega.
+( T="$T/dormida"; mkdir -p "$T/trabajo/docs" "$T/estado"; git init -q --bare "$T/origen.git"; cp -r "${LISTA%/docs/*}/infra" "$T/trabajo/infra"; git init -q -b pruebas "$T/trabajo"; LISTA="$T/trabajo/docs/LAUNCH-CHECKLIST.md"
+  G remote add origin "$T/origen.git"; GIT_COMMITTER_DATE="$(date -d '-120 days' -Is)"; export GIT_COMMITTER_DATE; lista; A=$(commit viejo 0); G push -q origin pruebas pruebas:produccion 2>/dev/null
+  git clone -q --depth 1 --branch produccion "file://$T/origen.git" "$T/maquina" 2>/dev/null; echo "$A" > "$T/estado/last-deploy"; G rev-parse "$A" > "$T/estado/last-deploy-sha"
+  mkdir -p "$T/w"; REAL=$(command -v git); printf '#!/bin/bash\ncase " $* " in *" --unshallow "*) echo x >> %s/w/visto ;; esac\nexec %s "$@"\n' "$T" "$REAL" > "$T/w/git"; chmod +x "$T/w/git"
+  commit medio >/dev/null; unset GIT_COMMITTER_DATE; U=$(commit nuevo); G push -q origin pruebas pruebas:produccion 2>/dev/null
+  r=$(SYNC_PATH="$T/w:" SYNC_URL="file://" correr); r="$r $(SYNC_PATH="$T/w:" SYNC_URL="file://" correr)"; echo "$r:$(wc -l < "$T/w/visto")" > "$T/sin-ok"
+  G tag -a "ok-produccion/u" "$U" -m "OK del fundador: «dale»"; G push -q origin pruebas pruebas:produccion --tags 2>/dev/null
+  r=$(SYNC_URL="file://" correr); echo "$r:$([ "$(ult)" = "$U" ] && echo el-nuevo)" > "$T/dijo"
+  G checkout -q --orphan otra; X=$(commit reescrita); G tag -a "ok-produccion/x" "$X" -m "OK del fundador: «dale»"; G push -q -f origin otra:produccion otra:pruebas --tags 2>/dev/null
+  r=$(SYNC_URL="file://" correr); echo "$r:$([ "$(ult)" = "$U" ] && echo el-de-antes)" >> "$T/dijo" )
+ok "tras más de 90 días, sin el OK se rechaza y la historia entera se baja una sola vez" "$(cat "$T/dormida/sin-ok")" "RECHAZADO RECHAZADO:1"
+ok "tras más de 90 días sin desplegar, lo que avanza se despliega" "$(sed -n 1p "$T/dormida/dijo")" "OK:el-nuevo"
+ok "… y una historia reescrita se sigue rechazando" "$(sed -n 2p "$T/dormida/dijo")" "RECHAZADO:el-de-antes"
 
 echo "un deploy.sh colgado (26 nov):"
 echo 30 > "$T/trabajo/dormir"; C13=$(promover deploy-colgado)

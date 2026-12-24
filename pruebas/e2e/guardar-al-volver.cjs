@@ -29,6 +29,7 @@ const hasta = async (f) => { for (let i = 0; i < 40; i++) { if (await f()) retur
       sql(`delete from favorites where user_id = '${uid()}'`); await p.goto(B + `/n/${BIZ}?guardar=1`); await p.waitForTimeout(800); ok(favs('business', BIZ) === 0, 'un enlace no guarda nada');
       await p.evaluate((id) => sessionStorage.setItem('tl:guardar-al-volver', JSON.stringify({ clase: 'negocio', id, at: Date.now() - 31 * 60000 })), BIZ); await p.reload(); await p.waitForTimeout(1000); ok(favs('business', BIZ) === 0, 'pasada media hora ya no');
 
+      if (lang === 'es') process.on('exit', require('../lib/negocio-nuevo.cjs').abiertoTodoElDia(PL[1])); // de noche, cerrado, el plato no se abre
       for (const [que, url, listo, vuelve] of [['un evento', `/eventos/${EV[1]}`, () => favs('event', EV[0]) === 1, /^\/eventos\//],
         ['un plato', `/n/${PL[1]}?tab=menu&plato=${PL[0]}`, () => sql(`select count(*) from item_saves where user_id = '${uid()}' and item_id = ${PL[0]} and removed_at is null`) === '1', new RegExp(`plato=${PL[0]}`)]]) {
         console.log(`${lang} · ${que}`); await c.clearCookies(); await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]);

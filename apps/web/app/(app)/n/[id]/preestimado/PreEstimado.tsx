@@ -2,6 +2,7 @@
 /* APP-NEG-AUTO-PREEST y APP-NEG-HOGAR-PREEST (diseño neg-auto-pre.js / neg-hogar-pre.js › formVals): tu vehículo o tu
    casa, qué pasa (luces y código del escáner en Auto; dónde es, marca y edad del equipo en Hogar), fotos 1–6, para cuándo,
    cómo funciona y lo que falta. Gratis, no te compromete; pedirlo pide entrar. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -9,8 +10,8 @@ import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { DirGuardada, EntradaLugar } from "@/lib/lugar-auto";
 import { LugarCarro, claveLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
-import { subirFoto } from "@/lib/subir-foto";
-import { HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
+import { AvisoServicio, HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { pedirPreEstimado, zonaCarro } from "./acciones";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -64,7 +65,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {
@@ -145,7 +146,9 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       </div>}
-      {P && (P.ask.seguro || P.preguntas.length > 0) && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
+      {/* H-2 · Hogar: el aviso del trabajo (Auto lo lleva dentro de sus preguntas). */}
+      {!auto && pide?.aviso && <AvisoServicio es={es} aviso={pide.aviso} />}
+      {P && (P.ask.seguro || P.preguntas.length > 0 || P.aviso) && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Sobre tu servicio", "About your service")}</div>
         <PreguntasServicio es={es} pide={P} resp={rps} setResp={setRps} seguro={seguro} setSeguro={setSeguro} />
       </div>}
@@ -162,7 +165,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{E2("Es un rango, no un precio final: con fotos no se ve todo. Pedirlo es gratis y no te compromete.", "It is a range, not a final price: photos do not show everything. It is free and there is no commitment.")}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

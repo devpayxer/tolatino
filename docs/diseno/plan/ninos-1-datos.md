@@ -29,3 +29,18 @@ rubro. Las vistas del equipo y del panel se anotan solo en `leerNino`. Con contr
 niño no la cuenta El Compa: es lo seguro, y la ayuda lo dice.
 
 **Guardián:** `datosDeMenores` (fragmento propio) con su «al revés». **Prueba:** `ninos-datos`. **Ayuda:** citas, privacidad de datos de niños, descargar mis datos y Super Admin, ES/EN.
+
+## Relevo (24 dic)
+
+Ni-1 terminada y entregada a Integración (`c389c571e`; migraciones 1201–1206). El carril queda en pausa por la decisión JV: solo cambia el orden, no el plan.
+
+**Al volver, en este orden:**
+1. **Recorrer a mano en pantalla una inscripción completa: pago, cambio, cancelación y devolución** (cliente, negocio y Super Admin; teléfono y computadora; ES/EN). En Ni-1 no se hizo; solo corrieron en verde `nin4b` e `ins4e`.
+2. Mirar por qué `adm4eg` sale roja en una base de trabajo usada y verde en la limpia («dice el rubro y el curso»); parece que otras inscripciones empujan esa fila de la lista, sin confirmar.
+3. Repetir entera `alrevesPuertaInsc`: cazó 17 de 17, pero su pasada final se cortó por tiempo.
+4. Comprobar que la función común de licencias ya está unida en este carril (la une Confianza) y repetir `ninos-puerta`.
+5. Seguir con Ni-2 a Ni-7 y De-1 a De-7 (sin empezar). Las dos categorías siguen apagadas hasta su cierre.
+
+**Para no olvidar:** migraciones libres de este carril, 1207–1219. El motor de inscripciones es de Cursos: lo cambiado ahí se le avisó.
+
+`lib/frenar.ts` (Planes, `claude/carril-planes` @ `32b12c70d`, paquete 6) es la única entrada para frenar un negocio; las inscripciones ya pasan por ahí. Si Ni-2+ o De-1+ cobran algo fuera de `operations` o de las inscripciones, se suma en `frenar-negocio.ts` y en `sinTerminar`, con el candado del negocio primero (guardián frenarPorSeguridad).

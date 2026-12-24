@@ -19,6 +19,6 @@ export type TasaCobro = { que: readonly [string, string]; bp: number; fijo: numb
 export async function tasasDelPanel(cat: string, mods: string[], ped: number): Promise<TasaCobro[]> {
   const L = loQueCobra(cat, mods);
   const R = new Map((await db().query<{ k: string; bp: number; fijo: number }>(
-    `select distinct on (kind) kind as k, rate_bp as bp, fixed_cents as fijo from fee_rules where effective_from <= now() order by kind, effective_from desc, id desc`)).rows.map((r) => [r.k, r]));
+    `select distinct on (kind) kind as k, rate_bp as bp, fixed_cents as fijo from fee_rules where effective_from <= now() and voided_at is null order by kind, effective_from desc, id desc`)).rows.map((r) => [r.k, r]));
   return L.map((m) => ({ que: m.que, bp: m.regla ? R.get(m.regla)?.bp ?? 0 : ped, fijo: m.regla ? R.get(m.regla)?.fijo ?? 0 : 0, ped: !m.regla, porBoleto: m.regla === "bol" })); // comision() cobra el fijo de `bol` por cada boleto
 }

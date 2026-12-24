@@ -8,7 +8,7 @@ import type { DevCancelar } from "@/lib/devolucion-cancelar";
 type Bi = { es: string; en: string };
 /* P-1 · «Lo recogió» de un pagado en línea también dice qué pasó con el cobro: cobrado o pendiente (la pasarela no contestó); y en un «no», caja (la tarjeta no pasó:
    cuánto se cobra en la caja antes de entregarlo) o agotado (el código ya no sirve: queda «Revisé su identificación»). */
-export type ResApartadoPanel = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; devolucion?: DevCancelar; dinero?: Bi } | { ok: false; mensaje: Bi; caja?: { monto: number }; agotado?: true };
+export type ResApartadoPanel = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; devolucion?: DevCancelar; dinero?: Bi; ya?: true } | { ok: false; mensaje: Bi; caja?: { monto: number }; agotado?: true };
 
 /* Apartados (4f-3) desde el panel: lo tengo, falta uno, no lo tengo, lo recogió. Pide «Hoy y pedidos» (ord). Auditoría. */
 const SIN = { ok: false as const, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
@@ -28,7 +28,7 @@ export async function apartadoAccionPanel(id: string, numero: string, a: QueNego
     [x.yo.id, `apartado.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ apartado: numero, ...(a.que === "recogio" && a.identificacion === true ? { con: "identificacion" } : {}) })]));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.caja ? { caja: r.caja } : {}), ...(r.agotado ? { agotado: true as const } : {}) };
   // P-2 · «Lo tengo» de un encargo también dice su cobro (al confirmar se cobra todo), y cancelarlo, qué pasó con la devolución.
-  return { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}), ...(r.dinero ? { dinero: r.dinero } : {}) };
+  return { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}), ...(r.dinero ? { dinero: r.dinero } : {}), ...(r.ya ? { ya: true as const } : {}) };
 }
 /* A-1 · «No se pudo entregar» de un envío de la tienda que ya salió: solo «No pudimos llevarlo», con todo de vuelta (lib/encargo-no-entregado.ts decide). Mueve
    dinero: el dueño, «todo el panel» o quien tiene «Hoy y pedidos» Y «Cobros». */

@@ -28,7 +28,7 @@ const casos = [
   [S, M + '0834_no_me_siento_seguro.sql', 'revoke update, delete on safety_reports from tolatino_app;', ''], // se cambia
   [S, 'apps/web/lib/citas-panel.ts', 'import "server-only";', 'import "server-only";\nconst _x = "select 1 from safety_reports";'], // el panel lo lee
   [S, SG, 'await abrirCaso({ userId: yo, negocio: null }', 'await abrirCaso({ userId: yo, negocio: o.id }'], // el caso con el negocio
-  [S, SG, "m.status = 'active' and (m.id = o.member_id or m.kind = 'owner')", "m.status = 'active'"], // cualquiera del equipo
+  [S, SG, "(m.member_id = o.member_id or m.kind = 'owner')", "true"], // cualquiera del equipo
   [S, D + 'acciones-seguridad.ts', '(await mismoOrigen()) ? await yo() : null', 'await yo()'], // otro origen
   [S, SG, 'enVisita: { id: o.id, ciudad: o.ciudad }', 'enVisita: null'], // sin la visita: no se sabe quién es la otra parte
   [S, 'apps/web/lib/soporte-equipo.ts', ' and not caso_reservado(c.id, $3::uuid)', ''], // la ficha del caso, por su número

@@ -9,7 +9,7 @@ import {
 import type { SelloPub } from "./fe-publico";
 import { retirosDe, type Retiro } from "./retiros";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 
 /* La ficha de Venta de Autos (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3 «Precio en la puerta», §4id; neg-dealer-kind.js
    faq L39–63, metaOf L101–104, btnOf L106, tabL L107, post L110–160).
@@ -39,9 +39,9 @@ type FilaC = Omit<CarroPub, "puerta" | "est" | "bhph"> & { price: number; taxBp:
 export async function autosPublica(negocio: string): Promise<AutosPublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; casaB: boolean; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; plan: string;
     off: Record<string, unknown> | null; ov: string | null; fin: boolean | null; itin: boolean | null; nc: boolean | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null; lot: number | null; tax: number | null }>(
-    `select b.id, b.name, b.phone, b.service_radius_mi as radio, b.works_from_home as "casaB", b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
+    `select b.id, b.name, b.phone, b.service_radius_mi as radio, b.works_from_home as "casaB", ${FILTROS_A_LA_VISTA("b")} as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
             s.kind_override as ov, s.fin, s.itin, s.no_credit as nc, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar, s.lot_total as lot,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax
@@ -65,7 +65,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-DEALER' order by k.sort, l.id`, [negocio]),
+        where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-DEALER' order by k.sort, l.id`, [negocio]),
   ]);
   const carros: CarroPub[] = C.rows.map((x) => ({
     id: x.id, name: x.name, desc: x.desc, fotos: x.fotos ?? [], vin: x.vin, year: x.year, make: x.make, model: x.model, trim: x.trim, body: x.body, miles: x.miles, hours: x.hours, trans: x.trans, fuel: x.fuel,

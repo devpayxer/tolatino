@@ -7,8 +7,8 @@ const TX = 'apps/web/app/admin/acciones-tx.ts', UI = 'apps/web/app/admin/Transac
 // [archivo, texto, defecto, lo que dice el guardián]
 const casos = [
   // (a) El número.
-  [TX, '/^([ACFVNIT]-', '/^([CFVNIT]-', 'no admite el número de «hold»'],
-  [TX, '/^([ACFVNIT]-', '/^([ACFVNI]-', 'no admite el número de «rental»'],
+  [TX, '/^([ACFVNIRT]-', '/^([CFVNIRT]-', 'no admite el número de «hold»'],
+  [TX, '/^([ACFVNIRT]-', '/^([ACFVNIR]-', 'no admite el número de «rental»'],
   [UI, 'const DEVUELVE = new Set(["order",', 'const DEVUELVE = new Set(["visit", "order",', 'no sabe con qué empieza su número'],
   // (b) El plan de pagos.
   [TX, 'if (o.kind === "hold" && (await db().query(`select 1 from layaway_plans', 'if (o.kind === "order" && (await db().query(`select 1 from layaway_plans', 'no se devuelve por monto'],

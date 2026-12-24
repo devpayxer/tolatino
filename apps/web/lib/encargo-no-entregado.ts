@@ -4,7 +4,7 @@ import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { EN_DUDA, quedaDe, type Duda } from "./cobro-queda";
 import { anotarDevolucionPago, cobrarOperacion, deberResto, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { dicho, saldar } from "./devolucion-sola";
-import { deber, decirNegocio, tomarCobros } from "./salida-tienda";
+import { RESUELTA_SQL, yaLaResolvio, deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { db, tx } from "./db";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
@@ -226,9 +226,10 @@ async function comoVa(op: string): Promise<Queda> {
   if (!z) return NADA;
   if (!z.pago) return frases(z, [], 0);
   if (z.kind === "market_order" && z.m === "enc_nadie") { const d = await comoVaNadie(op); return frases(z, d.L, d.queda); }
-  const P = (await qAcceso<{ id: string; st: string; held: number; mano: boolean; queda: number; banco: number; disputa: boolean }>({ sistema: "encargos" },
+  const P = (await qAcceso<{ id: string; st: string; held: number; mano: boolean; queda: number; banco: number; disputa: boolean; resuelta: boolean }>({ sistema: "encargos" },
     `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, cobro_en_duda(p.id) is not distinct from 'mano' as mano,
-            cobro_queda(p.id) as queda, cobro_al_banco(p.id) as banco, cobro_en_disputa(p.id) as disputa from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
+            cobro_queda(p.id) as queda, cobro_al_banco(p.id) as banco, cobro_en_disputa(p.id) as disputa,
+            not exists (select 1 from refund_dues d where d.operation_id = p.operation_id) and ${RESUELTA_SQL("$2::text")} as resuelta from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op, llaveSegun(op, z.kind)])).rows;
   const L: DevCancelar[] = [];
   for (const p of P) {
     if (p.st === "held") L.push({ e: "retenida", monto: p.held });
@@ -239,6 +240,7 @@ async function comoVa(op: string): Promise<Queda> {
       else if (q.queda <= 0 && q.banco > 0) L.push({ e: "banco", monto: q.banco });
       // S-98 · Con una disputa abierta nada va en camino: espera a que el banco la cierre.
       else if (q.disputa) L.push({ e: "disputada", monto: q.queda });
+      else if (q.resuelta) continue; // lo cerró el equipo con la persona: aquí no se promete nada
       else if (d) L.push(d);
       else if (z.m === "enc_no_llevado") L.push(q.queda > 0 ? { e: p.mano ? "fallida" : "en_camino", monto: q.queda } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
     }
@@ -269,14 +271,15 @@ function frases(z: Cierre, L: DevCancelar[], queda: number): Queda {
 async function saldarCierre(op: string, z: Cierre): Promise<DevCancelar[]> {
   if (z.m !== "enc_no_llevado" || z.kind === "market_order") return [];
   const idem = llaveSegun(op, z.kind);
-  await tx(async (c0) => { const c = c0 as PoolClient; await tomarCobros(c, op); await deber(c, { opId: op, idem, motivo: { es: "No se pudo entregar el pedido", en: "The order could not be delivered" }, por: "policy", actorId: null }); });
+  const hay = await tx(async (c0) => { const c = c0 as PoolClient; await tomarCobros(c, op); if (await yaLaResolvio(c, idem)) return false; await deber(c, { opId: op, idem, motivo: { es: "No se pudo entregar el pedido", en: "The order could not be delivered" }, por: "policy", actorId: null }); return true; });
+  if (!hay) return []; // la resolvió el equipo
   return saldar(idem);
 }
 export async function devolverTarde(op: string): Promise<void> { const z = await cierreDe(op); if (z) await saldarCierre(op, z); }
 /* Al cliente, con el motivo y lo que pasó con su dinero; al repartidor, que ya no lo lleva. Una vez cada uno. */
 async function avisarNormal(op: string, d: Queda, barrido = false): Promise<void> {
-  const o = (await db().query<{ uid: string; biz: string; bname: string; num: string; kind: string; m: NoEntrega; sms: boolean; drv: string | null }>(
-    `select o.user_id::text as uid, o.business_id as biz, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
+  const o = (await db().query<{ uid: string; biz: string; bname: string; num: string; kind: string; m: NoEntrega; sms: boolean; drv: string | null; salio: boolean }>(
+    `select o.user_id::text as uid, coalesce(o.stage, '') = 'on_the_way' as salio, o.business_id as biz, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}`, [op])).rows[0];
   if (!o) return;
   const A = await import("./avisos"), l = NO_ENTREGA_L[o.m], mi = (t: string) => t.charAt(0).toLowerCase() + t.slice(1), tienda = o.kind === "hold", comida = o.kind === "order";
@@ -286,7 +289,8 @@ async function avisarNormal(op: string, d: Queda, barrido = false): Promise<void
   if ((await db().query(`select 1 from refund_dues where idem_key = $1 and told_at is not null`, [llave])).rowCount) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`dlv_no_entregado:${op}:${o.uid}`]);
   else await A.avisar(o.uid, "dlv_no_entregado", { negocio: o.bname, num, motivo: { es: mi(l.es), en: mi(l.en) }, dinero: d.cliente },
     { href: tienda ? `/apartado/${o.num}` : comida ? `/pedido/${o.num}` : `/mercado/${o.num}`, ref, unaVez: `dlv_no_entregado:${op}`, ...(tienda && !o.sms ? { sinSms: true } : {}) }).catch(() => undefined);
-  if (o.drv) await A.avisar(o.drv, "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
+  // repartidor2-9 · Si ya había salido, lo tiene en la mano: que lo devuelva al local.
+  if (o.drv) await A.avisar(o.drv, o.salio ? "drv_devuelve" : "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
   if (barrido && !tienda && !comida) return;
   if (barrido) await decirNegocio({ biz: o.biz, kind: o.kind, num: o.num }, llave, d.L); // al cerrarlo lo leyó en su pantalla; si el proceso murió, no
   await dicho(llave);
@@ -304,6 +308,7 @@ export async function barrerNoEntregados(): Promise<void> {
        (select o.id, o.cancelled_at from operations o
          where o.status = 'cancelled' and o.cancel_reason = 'enc_no_llevado' and o.pay_status in ('held', 'captured', 'partially_refunded') and o.cancelled_at between now() - interval '60 days' and now() - interval '2 minutes' and o.kind in ('order', 'hold') and not ${ES_ENCARGO} and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
                and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id))
+               and not ${RESUELTA_SQL("case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id")}
                and not exists (select 1 from refund_dues d where d.operation_id = o.id)
                and cobro_queda(p.id) > 0) order by o.cancelled_at, o.id limit 50)) x
       order by x.cancelled_at, x.id limit 50`)).rows;

@@ -23,6 +23,12 @@ export async function deber(c: PoolClient, x: Deuda & { dicha?: boolean }): Prom
   if (dicha) await c.query(`update refund_dues set told_at = now() where idem_key = $1 and told_at is null`, [d.idem]);
   return true;
 }
+/* Un cierre de antes de S-82 cuya devolución no se pudo anotar y que el EQUIPO ya resolvió (quizá devolvió por fuera de Stripe): no se le abre deuda, saldría otra vez. Solo eso: una alerta
+   abierta, reabierta o cerrada sola no saca nada. llave: la expresión SQL de la llave de esa devolución. */
+export const RESUELTA_SQL = (llave: string) => `exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || ${llave}
+  and (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) in ('resuelta', 'resuelta_a_mano'))`;
+export const yaLaResolvio = async (c: PoolClient, idem: string): Promise<boolean> =>
+  !!(await c.query(`select 1 where not exists (select 1 from refund_dues where idem_key = $1::text) and ${RESUELTA_SQL("$1::text")}`, [idem])).rowCount;
 /* Al negocio, lo que pasó con el dinero cuando nada más se lo dice (venció sola). La misma llave que usa el barrido: una sola vez. */
 export async function decirNegocio(x: { biz: string; kind: string; num: string }, idem: string, L: DevCancelar[]): Promise<void> {
   if (!L.length) return;

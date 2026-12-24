@@ -365,7 +365,7 @@ export async function costosDelMes(s: Staff): Promise<Costos | null> {
 export async function papelesPorRevisarN(s: Staff, tope = 99): Promise<number | null> {
   if (!s.puede("dlv", "ver")) return null;
   return (await qAcceso<{ n: number }>({ equipo: s.id },
-    `select count(*)::int as n from (select 1 from driver_documents d where d.status = 'pending' and ($1::text[] is null or d.city_id = any($1::text[])) limit $2) x`, [ciudades(s), tope + 1])).rows[0]!.n;
+    `select count(*)::int as n from (select 1 from driver_documents d where d.status = 'pending' and not papel_apartado('documento', d.id) and ($1::text[] is null or d.city_id = any($1::text[])) limit $2) x`, [ciudades(s), tope + 1])).rows[0]!.n;
 }
 
 /* El nombre de cada ciudad (las pantallas muestran «Hazleton», no «hzl»). */

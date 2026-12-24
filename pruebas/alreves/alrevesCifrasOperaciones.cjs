@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const R = ENT.RAIZ, G = 'cifrasDeOperaciones';
-const J = 'packages/db/lectura.json', M8 = 'packages/db/migrations/0808_operaciones_en_cifras.sql';
+const J = 'packages/db/lectura.json', M8 = 'packages/db/migrations/1300_cifras_de_mayoreo.sql';
 const D = 'packages/db/migrations', ultima = fs.readdirSync(path.join(R, D)).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().pop();
 const NUEVA = `${D}/${String(Number(ultima.slice(0, 4)) + 1).padStart(4, '0')}_zz_alreves_cifras.sql`;
 let bien = 0, total = 0;
@@ -17,6 +17,7 @@ const casos = [
   [M8, "         case when coalesce(o.details->'seguro'", "         o.details->'seguro' as seguro, case when coalesce(o.details->'seguro'", /saca «o\.details->'seguro' as seguro»/, 'el seguro entero'],
   [M8, "         case when coalesce(o.details->'seguro'", "         o.details->'seguro'->>'kind' as seguro_kind, case when coalesce(o.details->'seguro'", /saca «o\.details->'seguro'->>'kind' as seguro_kind»/, 'la clase del seguro'],
   [M8, "case when coalesce(o.details->'seguro'->>'kind', '') <> 'none' then o.details->'seguro'->>'acepta' end", "case when o.details->'seguro'->>'kind' <> 'none' then o.details->'seguro'->>'acepta' end", /ya no saca «case when coalesce/, 'la cita ya purgada deja de contar'],
+  [M8, "(o.details ? 'mayoreo') as mayoreo", "o.details->'mayoreo' as mayoreo", /saca «o\.details->'mayoreo' as mayoreo»/, 'lo que dice el mayoreo'],
   [M8, 'o.cancelled_by, o.cancel_reason,', 'o.cancelled_by, o.cancel_reason, o.details,', /saca «o\.details»/, '«details» entero'],
   [M8, 'o.cancelled_by, o.cancel_reason,', 'o.cancelled_by, o.cancel_reason, o.customer_note,', /saca «o\.customer_note»/, 'una columna de más'],
   [M8, '    from operations o;', '    from operations o join users u on u.id = o.user_id;', /sin otra tabla/, 'otra tabla'],

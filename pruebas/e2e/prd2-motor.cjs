@@ -89,7 +89,7 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     ok(flag.enabled, 'productos.encargos está encendido en pruebas');
 
     console.log('7 y 9 · Plazos, cambio de hora y medianoche');
-    const pl = (t, fecha, hora, lead, tz = 'America/Denver') => E.plazos(enEl(t), { tz, fecha, hora, lead, responderH: 24 });
+    const pl = (t, fecha, hora, lead, tz = 'America/Denver') => E.plazos(enEl(t), { negocio: B, tz, fecha, hora, lead, responderH: 24 });
     let p = await pl('2027-03-01 12:00Z', '2027-03-15', '10:00', 2);
     ok(p.para === '2027-03-15T16:00:00.000Z' && p.prepFrom === '2027-03-13T17:00:00.000Z' && p.cancelUntil === p.prepFrom, `Denver, pasando al horario de verano: la preparación empieza a las 10 AM de allá (${p.prepFrom})`);
     ok(p.respondBy === '2027-03-02T12:00:00.000Z', 'contesta en 24 h');

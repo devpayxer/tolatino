@@ -140,6 +140,11 @@ export function textoPanelCancelar(d: DevCuenta | undefined): Bi {
     const r0 = dev || ret ? textoPanelCancelar({ ...x, cobradas: 0 }) : null, r = r0 && dev + ret === 1 && x.hechas === 1 ? { es: "Devoluciones: 1 hecha.", en: "Refunds: 1 done." } : r0;
     return r ? { es: `${r.es} ${cobT.es}`, en: `${r.en} ${cobT.en}` } : cobT;
   }
+  // 24 dic · En disputa con su banco (lib/devolucion-sola.ts espera a que se cierre): se dice así, nunca «No se había cobrado nada».
+  if (x.disputadas) {
+    const r = dev || ret ? textoPanelCancelar({ ...x, disputadas: 0 }) : null, t: Bi = { es: "El cobro está en disputa con su banco: cuando se cierre, se le devuelve solo lo que falte.", en: "The charge is in dispute with their bank: once it closes, whatever is still owed is refunded automatically." };
+    return r ? { es: `${r.es} ${t.es}`, en: `${r.en} ${t.en}` } : t;
+  }
   if (!dev && !ret) return { es: "No se había cobrado nada.", en: "Nothing had been charged." };
   if (dev + ret === 1) {
     if (x.fallidas) return { es: "La devolución no salió: el equipo de To'Latino ya tiene el aviso y lo resuelve con el cliente.", en: "The refund did not go through: the To'Latino team already has the alert and sorts it out with the client." };
