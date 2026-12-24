@@ -147,6 +147,12 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     ok(sql(`select status from operations where number = '${P}'`) === 'done', 'recogido');
     await m.goto(B + `/mercado/${P}`); await clic(m.getByRole('button', { name: 'Ayuda con el pedido' })); await m.waitForURL(/ayuda/);
     ok(!/404|No encontramos esta página/.test(await dice(m)), 'la ayuda del pedido abre');
+    // Cerrado porque nadie lo recogió y pagado en la app: 7 días para decir qué pasó (se deja así un momento, sin mover dinero, y se vuelve a como estaba).
+    const deja = (set) => sql(`begin; set local session_replication_role = replica; update operations set ${set}, updated_at = now() where number = '${P}'; commit; select 1;`), etapaP = sql(`select stage from operations where number = '${P}'`);
+    deja(`status = 'cancelled', cancel_reason = 'no_recogido', cancelled_by = 'system', cancelled_at = now(), done_at = null`);
+    for (const [p, x] of [[m, 'm'], [d, 'd']]) { await p.goto(B + `/mercado/${P}`); ok(await espera(p.getByText('Nadie lo recogió')) && await espera(p.getByRole('button', { name: 'Ayuda con el pedido' })), `cerrado sin recoger: su ayuda está a la vista (${x})`); await foto(p, `sin-recoger-${x}`); }
+    await clic(m.getByRole('button', { name: 'Ayuda con el pedido' })); await m.waitForURL(/ayuda/); ok(await espera(m.getByText('Otro problema').or(m.getByText('Otra cosa')).first()), 'y deja decir qué pasó'); await foto(m, 'sin-recoger-ayuda-m');
+    deja(`status = 'done', stage = '${etapaP}', cancel_reason = null, cancelled_by = null, cancelled_at = null, done_at = now()`);
 
     console.log('7 · Super Admin');
     await a.goto(B + `/admin/transacciones?tab=may&q=${N}`);
