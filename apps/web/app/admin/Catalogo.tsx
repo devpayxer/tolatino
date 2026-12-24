@@ -18,6 +18,7 @@ import { useE2 } from "./idioma-admin";
 import { CatalogoAlcohol } from "./CatalogoAlcohol";
 import { CatalogoPermisos } from "./CatalogoPermisos";
 import { CatalogoCuota } from "./CatalogoCuota";
+import { CatalogoReglasDealer } from "./CatalogoReglasDealer";
 import { CatalogoReglasVivienda } from "./CatalogoReglasVivienda";
 import type { CuotaAdmin } from "@/lib/admin-cuota";
 import type { ReglasAdmin } from "@/lib/admin-vivienda-estado";
@@ -57,7 +58,7 @@ export type DatosCatalogo = {
   limites?: { filas: Limite[]; admin: boolean }; histMod?: Hist;
   seg?: { filas: { key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }[]; historial: Hist };
   etq?: { filas: { clave: string; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean }[]; historial: Hist };
-  dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; admin: boolean };
+  dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; historialReglas: Hist; estados: import("@/lib/admin-dealer-estado").ReglasDealerAdmin; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
   perm?: PermisosAdmin & { historial: Hist }; // CA-7a · Permisos por estado (license_rules)
   reglasviv?: ReglasAdmin & { historial: Hist }; // Br-2 · Reglas de vivienda por estado (housing_rules)
@@ -435,7 +436,10 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     const v = d.dealer, usdC = (x: number) => `$${Math.round(x / 100).toLocaleString("en-US")}`;
     cuerpo = (
       <>
-        <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "law", t: `${E2("Tope del estado: se verifica cada año con la junta de vehículos del estado.", "State cap: verify it every year with the state vehicle board.")} ${v.nota ?? ""}` },
+        <PanelBloques bloques={[{ type: "note", tone: "ink", icon: "law", t: E2("Lo que cada estado permite cobrar a un dealer. El cargo de un dealer nunca pasa del tope de su estado, y ningún pago de ejemplo sale con una tasa por encima de la suya. Si un dato falta o venció, no se usa el de otro estado.", "What each state lets a dealer charge. A dealer’s fee never goes over its state’s cap, and no payment example shows with a rate above its state’s. If a rule is missing or expired, another state’s is never used.") }]} />
+        <CatalogoReglasDealer d={v.estados} admin={v.admin} desk={desk} setConf={setConf} setToast={setToast} />
+        {historial(v.historialReglas)}
+        <PanelBloques bloques={[{ type: "group", k: E2("TECHO DE LA APP", "APP CEILING") }, { type: "note", tone: "ink", icon: "shield", t: E2("Por encima de la regla de cualquier estado: ningún cargo de ningún dealer lo pasa.", "Above any state’s rule: no dealer’s fee goes over it.") },
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("TOPE", "CAP"), v: usdC(v.tope) }, { k: "DEALERS", v: String(v.dealers), s: E2(`${v.enTope} en el tope`, `${v.enTope} at the cap`) }, { k: E2("CARROS A LA VISTA", "CARS LISTED"), v: String(v.carros) }] },
           { type: "note", tone: "ink", icon: "dollar", t: E2("Ningún cargo del dealer pasa del tope: al bajarlo, los cargos que pasan bajan al tope y el total en la puerta de cada carro se recalcula por lotes.", "No dealer fee goes over the cap: when it’s lowered, fees above it drop to the cap and each car’s out-the-door total is recalculated in batches.") },
           ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 5 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: (m, _e, val) => topeCargoDealer(val, m) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),

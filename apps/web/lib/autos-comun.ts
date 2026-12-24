@@ -3,6 +3,7 @@
    calcula el servidor (lib/autos.ts) y aquí solo se escriben con sus palabras (siempre con tasa, meses y enganche; siempre «estimado»).
    Tipos de negocio por subcategoría (neg-dealer-kind.js KS L9–14; el prototipo recorre las subcategorías en su orden): venden lot · new ·
    bhph · work · moto · rv · lux · salv · mayor · broker; servicios cash · placas · fin · taller · envio. */
+import type { ReglaDealer } from "./dealer-estado";
 import type { Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { tipoDe } from "./tipo-negocio-comun";
@@ -182,7 +183,7 @@ export type PlanCarro = { off: true } | { down: number; months: number; aprBp?: 
 export type HerrAutos = {
   kind: KindAutos; forzado: boolean; subs: string[]; pro: boolean; carros: CarroAuto[];
   fin: boolean; itin: boolean; noCredit: boolean; itinDown: number | null; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
-  fee: number; tags: number | null; tope: number; taxBp: number | null; vendidos30: number; bhphDown: number | null; bhphWeek: number | null; bhphMonths: number | null; lic: string | null;
+  fee: number; tags: number | null; tope: number; topeRegla: ReglaDealer | null; elec: boolean | null; tasa: ReglaDealer | null; hoy: number; taxBp: number | null; vendidos30: number; bhphDown: number | null; bhphWeek: number | null; bhphMonths: number | null; lic: string | null;
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };

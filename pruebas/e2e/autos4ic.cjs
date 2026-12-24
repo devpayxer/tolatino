@@ -48,7 +48,7 @@ const CARGOS = `update dealer_settings s set doc_fee_cents = x.f, derived_on = n
   sql(`update items set removed_at = now() where id in (select item_id from vehicle_listings where trim_level like 'P4IC%') and removed_at is null`);
   sql(`update platform_config set value = '47700' where key = 'dealer_doc_fee_cap_cents'`);
   sql(CARGOS);
-  sql(`update dealer_settings set doc_fee_cents = 39900, tags_cents = 15000, fin = true, itin = true, no_credit = true, itin_down_cents = 150000, apr_bp = 1490, term_m = 48, trade = true, home_test = false, warranty_default = 3, derived_on = null where business_id = '${NEG}'`);
+  sql(`update dealer_settings set doc_fee_cents = 39900, tags_cents = 15000, doc_electronic = true, fin = true, itin = true, no_credit = true, itin_down_cents = 150000, apr_bp = 1490, term_m = 48, trade = true, home_test = false, warranty_default = 3, derived_on = null where business_id = '${NEG}'`);
   sql(`update items set status = 'live', hidden_reason = null, hidden_by = null where business_id = '${NEG}' and status = 'hidden'`);
   sql(`update vehicle_listings set status = 'lot' where business_id = '${NEG}' and trim_level is distinct from 'P4IC' and trim_level is distinct from 'P4IC SALV' and status <> 'lot'`);
   sql(`update vehicle_listings v set warranty = 'dealer', warranty_months = 3, warranty_miles = 3000 where business_id = '${NEG}' and warranty in ('como_esta', 'dealer') and status <> 'sold'`);

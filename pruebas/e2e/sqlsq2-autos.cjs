@@ -63,7 +63,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     await P.sinSesion(); await P.sesion(dueno);
 
     console.log('2 · El cargo se corrige al recalcular');
-    const tope = Number((await q1(`select cfg_int('dealer_doc_fee_cap_cents') as v`)).v);
+    const tope = Number((await q1(`select least(cfg_int('dealer_doc_fee_cap_cents'), dealer_tope('hzl', null)) as v`)).v);
     await db.query(`update dealer_settings set doc_fee_cents = $2 where business_id = $1`, [B, tope]);
     // El tope de PA baja (Configuración): el cargo guardado ya lo pasa. Se pone por la base y se restaura al final.
     const antes = await q1(`select value::text as v from platform_config where key = 'dealer_doc_fee_cap_cents'`);

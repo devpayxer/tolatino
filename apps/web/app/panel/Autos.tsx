@@ -75,7 +75,7 @@ type FC = {
   vin: string; year: string; make: string; model: string; trim: string; body: Body; miles: string; hours: string; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo;
   history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: string; wMiles: string; street: boolean; cdl: boolean; price: string; placas: string; plan: "gen" | "own" | "off"; pDown: string; pApr: string; pWeek: string; pMon: number | null; desc: string; descEn: string; fotos: string[];
 };
-type Cot = { k: string; puerta: Puerta; est: Pago | null; bhph: Bhph | null };
+type Cot = { k: string; puerta: Puerta; est: Pago | null; bhph: Bhph | null; no?: { apr: number; max: number | null } };
 const dol = (s: string) => Math.round(parseFloat(s.replace(/[^0-9.]/g, "")) || 0) * 100;
 const planF = (q: PlanCarro | null): Pick<FC, "plan" | "pDown" | "pApr" | "pWeek" | "pMon"> => (!q || "off" in q ? { plan: q ? "off" : "gen", pDown: "", pApr: "", pWeek: "", pMon: null }
   : { plan: "own", pDown: String(q.down / 100), pApr: q.aprBp != null ? String(q.aprBp / 100) : "", pWeek: q.week != null ? String(q.week / 100) : "", pMon: q.months });
@@ -103,12 +103,12 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   const F = c.form<FC>(`det:auto:${id}`, base), d = F.d, set = F.set, B = BODY[d.body];
   const vin = limpiarVin(d.vin), yr = Number(d.year) || 0, cents = dol(d.price);
   // El total en la puerta mientras se escribe el precio: lo calcula el servidor (impuesto de la ciudad, placas y cargo ≤ tope).
-  const llave = (z: FC) => `${dol(z.price)}|${z.placas}|${usaPlacasGenerales(z.body, z.street)}|${JSON.stringify(planDeF(z, h.kind === "bhph"))}`;
+  const llave = (z: FC) => `${dol(z.price)}|${z.placas}|${usaPlacasGenerales(z.body, z.street)}|${z.year}|${JSON.stringify(planDeF(z, h.kind === "bhph"))}`;
   const cotizar = (z: FC) => {
     const precio = dol(z.price), k = llave(z);
     if (espera) clearTimeout(espera);
     if (!(precio >= 10000)) { c.setUi({ [`otd:${id}`]: null }); return; }
-    espera = setTimeout(() => { void autosTotal(c.d.id, precio, { placas: z.placas ? dol(z.placas) : null, body: z.body, calle: z.street, plan: planDeF(z, h.kind === "bhph") }).then((r) => c.setUi({ [`otd:${id}`]: r.ok ? ({ k, puerta: r.puerta, est: r.est, bhph: r.bhph } as Cot) : { k, falla: true } })).catch(() => c.setUi({ [`otd:${id}`]: { k, falla: true } })); }, 350);
+    espera = setTimeout(() => { void autosTotal(c.d.id, precio, { placas: z.placas ? dol(z.placas) : null, body: z.body, calle: z.street, plan: planDeF(z, h.kind === "bhph"), anio: Number(z.year) || null }).then((r) => c.setUi({ [`otd:${id}`]: r.ok ? ({ k, puerta: r.puerta, est: r.est, bhph: r.bhph, no: r.no } as Cot) : { k, falla: true } })).catch(() => c.setUi({ [`otd:${id}`]: { k, falla: true } })); }, 350);
   };
   // Lo que mueve el total (precio, placas, qué es, título, si va por la calle) pide la cuenta otra vez.
   const setC = (z: Partial<FC>) => { set(z); cotizar({ ...d, ...z }); };
@@ -129,9 +129,9 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   if (vin.length === 17 && !vinValido(vin)) out.push({ type: "note", tone: "warn", icon: "info", t: E2("Ese VIN no cuadra con su dígito verificador: revisa letra por letra.", "That VIN does not match its check digit: check it character by character.") });
   if (vin.length === 17 && vinValido(vin) && (!d.year || !d.make)) {
     const ay = anioDeVin(vin, new Date().getFullYear()), mk = marcaDeVin(vin);
-    if (ay || mk) out.push({ type: "acts", pt: "0", items: [{ l: E2("Llenar año y marca con el VIN", "Fill year and make from the VIN"), v: "secondary", icon: "check", onClick: () => set({ year: d.year || (ay ? String(ay) : ""), make: d.make || (mk ?? "") }) }] });
+    if (ay || mk) out.push({ type: "acts", pt: "0", items: [{ l: E2("Llenar año y marca con el VIN", "Fill year and make from the VIN"), v: "secondary", icon: "check", onClick: () => setC({ year: d.year || (ay ? String(ay) : ""), make: d.make || (mk ?? "") }) }] });
   }
-  out.push({ type: "field", k: E2("AÑO DEL MODELO", "MODEL YEAR"), val: d.year, im: "numeric", max: 4, ph: "2018", onChange: (v) => set({ year: num(v, 4) }) },
+  out.push({ type: "field", k: E2("AÑO DEL MODELO", "MODEL YEAR"), val: d.year, im: "numeric", max: 4, ph: "2018", onChange: (v) => setC({ year: num(v, 4) }) },
     { type: "field", k: E2("MARCA", "MAKE"), val: d.make, max: 30, ph: "Toyota", onChange: (v) => set({ make: v.slice(0, 30) }) },
     { type: "field", k: E2("MODELO", "MODEL"), val: d.model, max: 40, ph: "RAV4", onChange: (v) => set({ model: v.slice(0, 40) }) },
     { type: "field", k: E2("VERSIÓN · OPCIONAL", "TRIM · OPTIONAL"), val: d.trim, max: 40, ph: "LE AWD", onChange: (v) => set({ trim: v.slice(0, 40) }) });
@@ -168,6 +168,8 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "kv", items: [{ k: E2("EN LA PUERTA · LO CALCULA TO’LATINO", "OUT THE DOOR · CALCULATED BY TO’LATINO"), v: vivo ? puertaTexto(vivo.puerta, es) : cents && falla ? E2("No se pudo calcular ahora. Al guardar sale con su total.", "Could not calculate it now. It gets its total when you save.") : cents ? E2("Calculando…", "Calculating…") : E2("Escribe el precio", "Type the price") }] });
   if (vivo?.est) out.push({ type: "note", tone: "info", icon: "dollar", t: `${pagoTexto(vivo.est, es)}. ${totalPagoTexto(vivo.est, es)}.` });
   if (vivo?.bhph) out.push({ type: "note", tone: "info", icon: "dollar", t: `${bhphTexto(vivo.bhph, es)}.` });
+  if (vivo?.no) out.push({ type: "note", tone: "warn", icon: "law", t: vivo.no.max == null ? E2("Todavía no tenemos la tasa máxima de tu estado: este carro sale sin ejemplo de pago hasta que To’Latino la revise.", "We do not have your state’s maximum rate yet: this car shows no payment example until To’Latino checks it.")
+    : E2(`Este plan sale a ${pctBp(vivo.no.apr)} y tu estado permite hasta ${pctBp(vivo.no.max)} en un carro de ese año: no sale en tu página.`, `This plan comes to ${pctBp(vivo.no.apr).replace(" %", "%")} and your state allows up to ${pctBp(vivo.no.max).replace(" %", "%")} on a car of that year: it does not show on your page.`) });
   // D7 · El plan de este carro. Solo si el negocio financia: el suyo, el general o ninguno.
   const esB = h.kind === "bhph";
   if (esB || h.fin) {
@@ -265,8 +267,9 @@ export function herramientaAutosBloques(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("GARANTÍA CON LA QUE EMPIEZA CADA CARRO NUEVO", "WARRANTY EACH NEW CAR STARTS WITH"), help: E2("no cambia los que ya están: esa se cambia en cada carro", "does not change the ones already there: change it on each car"), items: ([[0, E2("Se vende como está", "Sold as is")], [3, E2("3 meses", "3 months")], [6, E2("6 meses", "6 months")]] as [number, string][]).map(([n, l]) => ({ l, v: h.garantia === n ? "selected" : "filter", onClick: () => save({ garantia: n }) })) });
     out.push({ type: "note", tone: "ink", icon: "law", t: bi(BUYERS_GUIDE, es) });
   }
-  out.push(pasoSrv({ t: E2("Cargo del dealer", "Dealer fee"), s: E2(`Se suma al total en la puerta de cada carro. Tope del estado: ${usd(h.tope)}.`, `Added to each car’s out-the-door total. State cap: ${usd(h.tope)}.`), n: h.fee, fmt: usd,
+  out.push(pasoSrv({ t: E2("Cargo del dealer", "Dealer fee"), s: h.topeRegla ? E2(`Se suma al total en la puerta de cada carro. Tope: ${usd(h.tope)}.`, `Added to each car’s out-the-door total. Cap: ${usd(h.tope)}.`) : E2("To’Latino está revisando el tope de tu estado: por ahora solo lo puedes bajar.", "To’Latino is checking your state’s cap: for now you can only lower it."), n: h.fee, fmt: usd,
     sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : n + 5000 > h.tope ? undefined : n + 5000, tope: () => c.toast(E2(`El cargo del dealer no puede pasar del tope del estado (${usd(h.tope)}).`, `The dealer fee cannot exceed the state cap (${usd(h.tope)}).`)), save: (n) => save({ cargo: n }) }));
+  if (h.topeRegla && h.topeRegla.mode === "cap" && h.topeRegla.num !== h.topeRegla.alt) out.push({ type: "rows", items: [{ icon: "globe", t: E2("Mando las placas y el título por vía electrónica", "I file tags and title electronically"), s: E2(`Tu estado permite hasta ${usd(h.topeRegla.alt ?? 0)} así y ${usd(h.topeRegla.num ?? 0)} si los haces en papel.`, `Your state allows up to ${usd(h.topeRegla.alt ?? 0)} this way and ${usd(h.topeRegla.num ?? 0)} on paper.`), tgOn: h.elec === true, onTg: () => save({ elec: h.elec !== true }), compact: true }] });
   // D1 · Placas y título: el general de los que van por la calle. La app no pone ninguno.
   const plc = (c.ui.placasG as string | undefined) ?? (h.tags != null ? String(h.tags / 100) : ""), plcC = plc ? dol(plc) : null;
   out.push({ type: "field", k: E2("PLACAS Y TÍTULO · LOS QUE VAN POR LA CALLE", "TAGS AND TITLE · STREET-LEGAL ONES"), val: plc, pre: "$", im: "numeric", max: 4, ph: "",
