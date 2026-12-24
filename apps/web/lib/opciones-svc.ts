@@ -21,12 +21,15 @@ export const LIM_OPCION: LimitesNumero = { min: OPC_OFICIO.pMin, max: OPC_OFICIO
 const limpio = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim() : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { if (v === null || v === undefined || v === "") return def; const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
-/* El precio de una opción de Belleza en centavos: vacío = 0; mal escrito o fuera de −$200 a +$500 = NaN (servicioGuardar lo rechaza antes con su frase). */
+const tope = (n: number, min: number, max: number) => (Number.isNaN(n) ? 0 : Math.max(min, Math.min(max, n)));
+/* El precio escrito, en centavos y con su signo. NaN si no se puede leer o se pasa: servicioGuardar lo rechaza antes. */
 export const precioBelleza = (v: unknown): number => numeroDe(v, (t) => leerDinero(t, { signo: true, min: OPC.pMin, max: OPC.pMax }), 0);
+const sinTope = (v: unknown): number => numeroDe(v, (t) => leerDinero(t, { signo: true }), 0);
+
 /* Belleza y las demás de servicioGuardar: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min). */
 export const opcionesDeBelleza = (v: unknown): GrupoOpc[] => (Array.isArray(v) ? (v as Partial<GrupoForm<number>>[]) : []).slice(0, OPC.grupos).map((g) => ({
   t: { es: limpio(g?.t).slice(0, OPC.letras), en: limpio(g?.tEn).slice(0, OPC.letras) },
-  o: (Array.isArray(g?.o) ? g.o : []).slice(0, OPC.max).map((o) => ({ n: { es: limpio(o?.n).slice(0, OPC.letras), en: limpio(o?.nEn).slice(0, OPC.letras) }, p: precioBelleza(o?.p), m: ent(o?.m, OPC.mMin, OPC.mMax, 0) })).filter((o) => o.n.es),
+  o: (Array.isArray(g?.o) ? g.o : []).slice(0, OPC.max).map((o) => ({ n: { es: limpio(o?.n).slice(0, OPC.letras), en: limpio(o?.nEn).slice(0, OPC.letras) }, p: tope(sinTope(o?.p), OPC.pMin * 100, OPC.pMax * 100), m: ent(o?.m, OPC.mMin, OPC.mMax, 0) })).filter((o) => o.n.es),
 })).filter((g) => g.t.es && g.o.length >= OPC.min);
 
 /* ¿Esta forma de cobrar lleva opciones? La emergencia y el plan no se reservan eligiendo; la grúa se llama. */
@@ -106,8 +109,7 @@ export function conLoQueFalta(opts: readonly GrupoOpc[] | null | undefined, eleg
   const L = opts ?? [], falta = L.flatMap((g, gi) => (g.o.length && !g.o[elegidas[String(gi)] ?? -1] ? [gi] : []));
   return { opts: { ...elegidas, ...Object.fromEntries(falta.map((gi) => { const p = L[gi]!.o.map((o) => o.p); return [String(gi), p.indexOf(Math.min(...p))]; })) }, desde: falta.some((gi) => L[gi]!.o.some((o) => o.p !== 0)) };
 }
-/* El precio en la lista de la ficha y del panel (Auto y Hogar): lo más barato si las opciones lo cambian; si no, precioL. Es el precio de UNA unidad (pie², hora, goma…): el cobro mínimo
-   no entra aquí, que es del total (desdeDe, para ordenar y filtrar). El lavado, el de su tamaño chico. */
+/* El precio en la lista de la ficha y del panel (Auto y Hogar): el de desdeDe si las opciones lo cambian; si no, precioL. Por hora y por medida, el de la unidad con lo más barato: el cobro mínimo no es el precio de un pie² (va en el detalle). */
 export function precioLista(s: Parameters<typeof precioL>[0] & { opts?: readonly GrupoOpc[] | null }, es: boolean): string {
   if (s.gratis || !llevaOpciones(s.k) || s.k === "cotiza" || desdeOpciones(s.cents, s.opts) === null) return precioL(s, es);
   const lo = s.k === "lav" ? desdeDe(s) : desdeOpciones(s.cents, s.opts);

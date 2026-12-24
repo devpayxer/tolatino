@@ -21,7 +21,7 @@ export function reporteSeguridadPrivado({ readFileSync, readdirSync, existsSync,
   const s = u(sinComent(SG)), a = u(sinComent(AC)), p = sinComent(PT);
   if (!s.includes("await abrirCaso({ userId: yo, negocio: null }, {") || !s.includes('{ prioridad: "alta", enVisita: { id: o.id, ciudad: o.ciudad } });')) falla(G, SG, 0, "el caso de seguridad lleva el negocio (saldría en su panel) o no entra con prioridad alta");
   if (/avisarNegocio|avisar\(|encolarAviso|lib\/avisos/.test(s + a)) falla(G, SG, 0, "tocar «No me siento seguro» manda un aviso: la otra persona podría enterarse");
-  if (!s.includes("and (o.user_id = $2::uuid or exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $2::uuid and m.status = 'active' and (m.id = o.member_id or m.kind = 'owner')))`")) falla(G, SG, 0, "alguien ajeno a la visita puede abrir un reporte de seguridad");
+  if (!s.includes("and (o.user_id = $2::uuid or exists (select 1 from equipo_hoy m where m.business_id = o.business_id and m.user_id = $2::uuid and (m.member_id = o.member_id or m.kind = 'owner')))`")) falla(G, SG, 0, "alguien ajeno a la visita puede abrir un reporte de seguridad");
   if (!a.includes("(await mismoOrigen()) ? await yo() : null") || !a.includes("return reportarSeguridad(u.id, String(numero))")) falla(G, AC, 0, "quién reporta no sale de la sesión");
   // (6) Quien es del equipo de To'Latino y es la otra parte de la visita no ve el caso: ni en Soporte, ni en Colas, ni por su número (caso_reservado, 0844).
   const SE = "apps/web/lib/soporte-equipo.ts", CO = "apps/web/lib/admin-colas.ts", M5 = `${DM}/0844_caso_reservado.sql`;

@@ -325,6 +325,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
     m: d.k === "grua" ? E2("BOTÓN «LLAMAR»", "“CALL” BUTTON") : sinCita ? E2("SIN BOOKING · LLEGA Y ESPERA", "NO BOOKING · WALK IN") : "BOOKING", chev: false }] });
   const miss = [d.name.trim().length < 2 ? E2("el nombre", "the name") : null, !d.sec && !d.newSec.trim() ? E2("la sección", "the section") : null,
     d.k === "cotiza" ? (!(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango", "the range") : null) : d.k === "lav" ? (!d.sz.every((v) => cts(v) > 0) ? E2("el precio de cada tamaño", "the price for each size") : null)
+      : d.k === "pres" && d.rng.some((v) => v.trim()) && !(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango, desde y hasta, o los dos vacíos", "the range, from and to, or both empty")
       : d.k === "diag" ? (!gratis && !(cts(d.price) > 0 || cts(d.alt) > 0) ? E2("el precio si no hace el arreglo contigo", "the price if they do not repair with you") : null)
       : (["desde", "hora", "area", "emer", "plan"].includes(d.k) || (!!d.tpl && !s0 && !gratis && ["fijo", "insp", "goma", "grua"].includes(d.k))) && !cts(d.price) ? E2("el precio", "the price") : conG && d.sub && !gratis && d.visible && d.k !== "diag" && !cts(d.price) ? E2("el precio, o marca «Gratis»", "the price, or mark “Free”") : sinPrecio && d.visible ? E2("el precio", "the price") : null,
     d.k === "area" && !d.u ? E2("la unidad", "the unit") : null, conOpc ? faltaOpc(d.opts, sinP, E2) : null,
@@ -335,12 +336,13 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
     : { l: E2("Quitar servicio", "Remove service"), v: "secondary", icon: "trash", onClick: () => c.setUi({ ofDel: s0.id }) }, ...(ui.ofDel === s0.id ? [{ l: "No", v: "secondary", onClick: () => c.setUi({ ofDel: null }) }] : [])] : [];
   const hechoT = s0?.fuera && d.fr === (a0.fr ?? "mes") ? E2("Guardado.", "Saved.") : E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.");
+  // Un precio o una opción que ya estaba y cambia diez veces o más se confirma en el panel, con el antes y el después (Panel › confP): una sola confirmación para todo.
   // Las opciones viajan solo si se tocaron (o si el servicio es nuevo): editar lo demás no las cambia.
   const quitaP = opcionSinPrecio(d.k) && base.opts.some((g) => g.o.some((o) => o.p.s === "+" || o.p.s === "-")); // pasó a presupuesto: sus opciones quedan sin precio
   const optsIn = (x: FOf) => (!conOpc ? (auto ? {} : { opts: [] }) : !isNew && !quitaP && JSON.stringify(x.opts) === JSON.stringify(base.opts) ? {} : { opts: x.opts.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: sinP ? "0" : textoOpc(o.p) })) })) });
   const plata = (x: FOf) => [...(x.k === "cotiza" || x.k === "pres" ? x.rng : []), ...(x.k === "lav" ? x.sz : x.k === "cotiza" || gratis ? [] : [x.price]), ...(x.k === "diag" && !gratis && !cts(x.price) ? [x.alt] : []), ...(x.k === "area" ? [x.min] : []), ...(x.k === "emer" ? [x.sur] : []), ...x.x.filter((z) => z.n.trim()).map((z) => z.p)].map((t) => [t, leerDinero] as const);
   const apply = (x: FOf, ok?: CambioPrecio[] | null) => noSiMal(...plata(x)) ?? conRed(() => oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis, ...optsIn(x) } satisfies OficioForm, ok));
-  return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back, toast: hechoT } };
+  return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew || seMueve || dejaSinCita, apply, onDone: back, toast: sinPrecio ? E2("Guardado. Sale en tu página cuando le pongas precio.", "Saved. It shows on your page once you set a price.") : hechoT } };
 }
 
 /* ── Tu herramienta (blocksB): cada toque se guarda ── */

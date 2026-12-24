@@ -123,10 +123,9 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] });
     if (der) return no(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
-    // Opciones: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
+    // Opciones (lib/opciones-svc.ts, lo común con Auto y Hogar): hasta 3 grupos de 2 a 5; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
     // Fuera del tope se dice siempre, también en un grupo que después no se guarda por tener una sola opción.
     if (!extra && (Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => !Number.isFinite(precioBelleza(o?.p))))) return no("Una opción cambia el precio de −$200 a +$500.", "An option changes the price from −$200 to +$500.");
-    // Lo común con Auto y Hogar: lib/opciones-svc.ts.
     const opts = extra ? [] : opcionesDeBelleza(p?.opts);
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
     const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).map((v) => centavosDe(v)).filter((v) => v >= 0);

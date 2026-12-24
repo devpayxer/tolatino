@@ -25,7 +25,7 @@ export async function enviarPedido(p: PedidoIn): Promise<PedidoOut> {
   if (r.ok) after(() => evento("pedir", { ref: r.numero, userId: u.id, props: { negocio: p.negocio } }, ctx));
   // P-2 · Un encargo avisa con su fecha y su plazo. Un pedido, con la hora límite que guardó la base (0704, body_plazo): con el local cerrado, después de abrir.
   if (r.ok && p.encargo) after(async () => (await import("@/lib/encargos-ciclo")).avisarEncargoNuevo(r.numero));
-  else if (r.ok) after(async () => avisarNegocio(String(p.negocio), "biz_req", { tipo: { es: "Nuevo pedido", en: "New order" }, cliente: u.first_name ?? "", min: PEDIDO_MIN, ...(await venceDeAviso(r.numero)) }, { href: `/panel/${p.negocio}/hoy?det=ped:${r.numero}`, ref: ["order", r.numero] }));
+  else if (r.ok) after(async () => avisarNegocio(String(p.negocio), "biz_req", { tipo: { es: "Nuevo pedido", en: "New order" }, cliente: u.first_name ?? { es: "un cliente", en: "a customer" }, min: PEDIDO_MIN, ...(await venceDeAviso(r.numero)) }, { href: `/panel/${p.negocio}/hoy?det=ped:${r.numero}`, ref: ["order", r.numero] }));
   // C-6 · Un reintento puede devolver el pedido de un envío anterior, hecho sin esta alergia: la pantalla lo dice.
   if (r.ok && p.alergia && !(await llevaLaPeticion(r.numero, u.id, p.alergia))) return { ...r, sinAlergia: true };
   return r;

@@ -46,7 +46,7 @@ export function razonesDeCita({ existsSync, falla, sinComent, archivos, readFile
   if (!orden(ne, "await saldar(deuda!)", '"cita_biz_cx"', "await dicho(deuda!)")) mal(N, "el aviso de la cancelación del negocio dice lo que pasó con el dinero y después se marca dicho");
   if (!orden(nv, 'llaveCita("no_atendio", o.num, o.hid)', "await saldar(deuda)", '"cita_noatendio"', '"biz_cita_noatendio"', "await dicho(deuda)")) mal(NA, "los avisos de «No me atendieron» dicen lo que pasó con el dinero y después se marca dicho");
   // (6)
-  if (t[P].split("cancel_reason in ${REPONEN_SQL}").length !== 3 || /cancel_reason in \('(?!ya_no_disponible')/.test(t[P])) mal(P, "qué visita de plan se repone sale de cita-razones");
+  if (t[P].split("cancel_reason in ${REPONEN_SQL}").length !== 4 || /cancel_reason in \('(?!ya_no_disponible'|plan_pausa', 'plan_sin_cuenta')/.test(t[P])) mal(P, "qué visita de plan se repone sale de cita-razones");
   if (!t[A].includes("coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL}")) mal(A, "la que ya devolvió todo por no darse no se amplía en la Ayuda (cita-razones)");
   const ult = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && /create or replace function garantia_perdida\(/.test(readFileSync(x, "utf8"))).sort().at(-1), g = ult ? readFileSync(ult, "utf8") : "";
   const lista = /o\.cancel_reason in \(([^)]*)\)/.exec(g.slice(g.indexOf("function garantia_perdida(")))?.[1] ?? "";

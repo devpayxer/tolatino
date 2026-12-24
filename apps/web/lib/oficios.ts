@@ -223,9 +223,9 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (k === "pres") {
       tope(10_000_000, "El rango", "The range", ...rg);
       const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 10_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 10_000_000);
-      // El rango es opcional, pero a medias o al revés no se descarta en silencio: se dice.
-      if (lo && hi && hi >= lo) a.rng = [lo, hi];
-      else if (lo || hi) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
+      // GUA-2 · El rango es opcional, pero entero: con un solo lado se borraba el otro sin avisar.
+      if ((lo || hi) && !(lo && hi && hi >= lo)) return { ok: false, es: "Pon el rango: desde y hasta, o deja los dos vacíos.", en: "Set the range: from and to, or leave both empty." };
+      if (lo && hi) a.rng = [lo, hi];
       if (s.cred) a.cred = true;
     }
     if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = din(s.sur, 100000); if (sur) a.sur = sur; }

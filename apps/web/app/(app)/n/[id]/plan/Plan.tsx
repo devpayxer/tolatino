@@ -55,6 +55,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
   const mesesL = o.meses ? o.meses.map((m) => MO(es)[m - 1]).join(E2(" y ", " and ")) : null;
   const como = [mesesL ? E2(`Visitas en ${mesesL}, el mismo día de la semana, en una franja de 2 horas.`, `Visits in ${mesesL}, same weekday, in a 2-hour window.`) : E2("El mismo día cada mes, en una franja de 2 horas.", "The same day every month, in a 2-hour window."),
     E2(`Primer cobro de ${dinero(precio)} ${fecha ? `el ${fL(fecha)}` : "el día de la primera visita"}; después cada mes ese mismo día. Hoy no se cobra nada.`, `First ${dinero(precio)} charge ${fecha ? `on ${fL(fecha)}` : "on the first visit"}; then monthly on that same day. Nothing is charged today.`),
+    E2("Si llegan y no hay nadie, esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.", "If they arrive and nobody is home, that visit is made up once a month at no cost. The next one counts as done."),
     E2("Pausas, saltas una visita o cancelas desde tu plan. Si cancelas, no se cobra el mes siguiente.", "Pause, skip a visit or cancel from your plan. If you cancel, next month is not charged.")];
   const barra = (
     <div className="flex flex-col gap-2">

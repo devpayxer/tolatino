@@ -52,8 +52,8 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   subcategory_id?: string | null; template_id?: string | null;
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
   gratis?: boolean;
-  /* H-2 (pieza 4) · Las opciones, con el precio como se escribió («+1.50», «-20», «0»). Sin el campo, al editar se conservan las que tenía. */
-  opts?: { t: string; tEn: string; o: { n: string; nEn: string; p: string; m: number }[] }[] };
+  /* H-2 (pieza 4) · Las opciones, con el precio como se escribió («+1.50», «-20», «0»). Sin el campo, al editar se conservan las que tenía. confirma: un cambio de diez veces, ya visto. */
+  opts?: { t: string; tEn: string; o: { n: string; nEn: string; p: string; m: number }[] }[]; confirma?: CambioPrecio[] | null };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
@@ -75,8 +75,8 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
     // Un precio ya guardado que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
-    // El precio y las opciones van en UNA sola pregunta: con dos, confirmar una borraría la otra.
-    const era = antes ? preciosOficio(antes.cents, antes.at) : [], cambios = antes ? preciosOficio(v.v.cents, v.v.a).map((x) => ({ ...x, antes: era.find((y) => y.campo === x.campo)?.ahora })) : [];
+    // Se pregunta una sola vez, junto con las opciones (abajo).
+    const era = antes ? preciosOficio(antes.cents, antes.at) : [], suben = antes ? preciosOficio(v.v.cents, v.v.a).map((x) => ({ ...x, antes: era.find((y) => y.campo === x.campo)?.ahora })) : [];
     // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
     if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -123,10 +123,10 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       const o = opcionesDeOficio(p.opts);
       if (!o.ok) return no(o.es, o.en);
       if (o.v.length && !llevaOpciones(v.v.k)) return no(SIN_OPCIONES.es, SIN_OPCIONES.en);
-      cambios.push(...cambiosDeOpciones(opts, o.v));
+      suben.push(...cambiosDeOpciones(opts, o.v));
       opts = o.v;
     }
-    const pide = pideConfirmar(cambios, confirmado);
+    const pide = pideConfirmar(suben, confirmado ?? p?.confirma);
     if (pide) return pide;
     if (rub === "hogar" && !llevaOpciones(v.v.k)) opts = [];
     // Un presupuesto no cobra por sus opciones: ni las nuevas ni las que ya tenía al cambiar de forma de cobrar.

@@ -11,6 +11,7 @@ import type { CaidasAdmin } from "@/lib/urgencia-reclamo";
 import { useAncho } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { horaLugar } from "@/lib/hora-admin";
+import { fechaConSigla } from "@/lib/zona";
 import { useCaidas } from "./UrgenciasCaidas";
 
 const SUBS = (E2: (es: string, en: string) => string): [string, string][] => [["NEG-AUTO-34", E2("Grúas", "Towing")], ["NEG-AUTO-35", E2("Auxilio en carretera", "Roadside assistance")], ["NEG-AUTO-33", E2("Cerrajero", "Locksmith")]];
