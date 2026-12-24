@@ -96,9 +96,9 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto" | "sifuimos" | "noestoy", extra: string | number | undefined, msg: string, luego?: () => void) => {
     if (ocupado) return;
     setOcupado(true); setError("");
-    const x = await reservaAccion(r.numero, que, extra, que === "cancelar" ? r.cargoSiCancela ?? undefined : undefined, que === "noestoy" ? nota.trim() : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const x = await reservaAccion(r.numero, que, extra, que === "cancelar" ? r.cargoSiCancela ?? undefined : undefined, que === "noestoy" ? nota.trim() : undefined).catch(() => ({ ok: false as const, red: true, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (!x.ok) { setError(es ? x.msg.es : x.msg.en); setCx(false); refrescar(router); return; } // se vuelve a leer: el cargo de cancelar pudo cambiar mientras miraba
+    if (!x.ok) { setError(es ? x.msg.es : x.msg.en); if ("red" in x) return; setCx(false); refrescar(router); return; } // sin conexión nada cambió: la hoja se queda para tocar otra vez. Si contestó el servidor, se vuelve a leer: el cargo de cancelar pudo cambiar mientras miraba
     setFlash(msg); setCx(false);
     if (luego) luego(); else refrescar(router);
   };

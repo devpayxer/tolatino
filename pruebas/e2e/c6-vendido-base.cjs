@@ -51,6 +51,8 @@ const NEG = 'sabor-dominicano';
     await caso('sin nada cerrado: $0', 0, 0, async () => {});
     await caso('un pedido cerrado hoy, en efectivo', 1000, 1, () => op({ pay_mode: 'entrega' }));
     await caso('una cita cerrada hoy cuenta igual', 4500, 1, () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local' }));
+    // AUT-83, HGR-15 · Un taller o un oficio solo tiene citas: cobradas en la app y en efectivo, las dos cuentan.
+    await caso('solo citas: una cobrada en la app y otra en efectivo', 14500, 2, async () => { const id = await op({ kind: 'appointment', total_cents: 10000, pay_mode: 'app' }); await pago(id, 10000); await op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local' }); });
     await caso('enviado hace tres días y cerrado hoy: entra hoy', 1000, 1, async () => { const id = await op(); await W.query(`update operations set sent_at = now() - interval '3 days' where id = $1`, [id]); });
     await caso('dos pedidos: se suman', 2500, 2, async () => { await op(); await op({ total_cents: 1500 }); });
 
