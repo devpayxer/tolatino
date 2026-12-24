@@ -2,6 +2,7 @@
 /* Menú del panel (Lo que vendes › Menú): platos, categorías, grupos de opciones, inventario y horarios. Cada acción:
    mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Los pedidos ya hechos guardan su copia del plato: cambiar aquí no los toca. */
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -208,6 +209,8 @@ export async function platoAgotar(negocio: string, itemId: string, agotar: boole
   if (!ID.test(itemId)) return no("Ese plato no existe.", "That item doesn’t exist.");
   const u = ["hoy", "vie", "manual"].includes(hasta) ? hasta : "hoy";
   return hacer(negocio, async (c, a) => {
+    const der = !agotar && (await c.query(`select 1 from items where id = $2::bigint and business_id = $1`, [a.negocio.id, itemId])).rowCount ? await avisoPanel(c, "item", itemId) : null;
+    if (der) return no(der.es, der.en);
     const n = (await c.query(
       `update items set sold_out = $3, sold_out_until = $4, sold_out_at = case when $3 then now() end,
               stock_left = case when not $3 and stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end,

@@ -238,6 +238,8 @@ export async function pasoVacante(negocio: string, id: string, paso: PasoVac, al
   return txAuditada(alGuardar, async (c) => {
     const j = (await c.query<{ status: string; hidden: boolean }>(`select status, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 for update`, [id, negocio])).rows[0];
     if (!j) return no("Esa vacante ya no está.", "That job is gone.");
+    const der = j.hidden && paso !== "quitar" ? await (await import("./derechos-retencion")).avisoPanel(c, "job", id) : null;
+    if (der) return no(der.es, der.en);
     if (j.hidden && paso !== "quitar") return no("To’Latino ocultó esta vacante.", "To’Latino hid this job.");
     const [desde, set] = Q[paso];
     if (!desde.includes(j.status)) return no("Esta vacante ya cambió. Actualiza la pantalla.", "This job already changed. Refresh the screen.");

@@ -19,9 +19,11 @@ Alguien nos avisó que algo que publicaste usa una obra suya, y lo ocultamos. Na
 - **Nos avisan de una demanda:** sigue oculto mientras dure.
 - **No contestas en 30 días:** el caso se cierra y sigue oculto.
 - **Quien avisó lo retira, o fue un error nuestro:** vuelve a verse y te avisamos.
-- **Varios avisos aceptados:** con 3 en 12 meses, una persona del equipo decide si se cierra la cuenta. Los que se revirtieron no cuentan. Nunca se cierra sola.
+- **Varias cosas ocultas por avisos:** con 3 en 12 meses, una persona del equipo decide si se cierra la cuenta. Varios avisos sobre lo mismo cuentan uno; lo que se revirtió o tiene tu respuesta pendiente no cuenta.
+- **El aviso terminó y sigue oculto:** hay otro aviso, u otra causa. Te lo decimos, y la ves en Mi cuenta › Moderación. Nunca se cierra sola.
 
 ## Preguntas frecuentes
+- **Lo vuelvo a encender en mi panel y no sale, ¿por qué?** Lo oculta el aviso. Contéstalo en Mi cuenta › Avisos de moderación.
 - **¿Por qué no puedo apelar?** Lo que se oculta por derechos de autor no se apela: se contesta desde su aviso.
 - **Es de mi negocio, ¿quién contesta?** El dueño o quien edita la página.
 - **¿Puedo volver a publicarlo?** Si no es tuyo, no. Si es tuyo, contesta el aviso.
@@ -46,9 +48,11 @@ Someone told us that something you posted uses a work of theirs, and we hid it. 
 - **We are told about a lawsuit:** it stays hidden while it lasts.
 - **You do not answer within 30 days:** the case closes and it stays hidden.
 - **The person withdraws the notice, or it was our mistake:** it shows again and we let you know.
-- **Several accepted notices:** with 3 in 12 months, a person on the team decides whether the account is closed. Reverted ones do not count. It never closes on its own.
+- **Several things hidden by notices:** with 3 in 12 months, a person on the team decides whether the account is closed. Several notices about the same thing count as one; anything reverted or with your answer pending does not count.
+- **The notice ended and it is still hidden:** there is another notice, or another reason. We tell you, and you can see it in My account › Moderation. It never closes on its own.
 
 ### FAQ
+- **I turn it back on in my dashboard and it does not show, why?** The notice keeps it hidden. Answer it in My account › Moderation notices.
 - **Why can't I appeal?** What is hidden over copyright is not appealed: you answer from its notice.
 - **It belongs to my business, who answers?** The owner or whoever edits the page.
 - **Can I post it again?** If it is not yours, no. If it is yours, answer the notice.

@@ -25,7 +25,26 @@ const limpio = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const CORREO = /^[^\s@<>"',;:\\]{1,64}@[a-z0-9](?:[a-z0-9.-]{0,250}[a-z0-9])?\.[a-z]{2,24}$/i;
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
-const huellaCorreo = (c: string) => huella(`dmca:${c.toLowerCase()}`);
+/* Un buzón, una huella: sin la +etiqueta y, en Gmail, sin los puntos (si no, el tope por correo se salta con víctima+1@). El correo al que se escribe no cambia. */
+export function buzon(c: string): string {
+  const [u = "", d = ""] = c.trim().toLowerCase().split("@"), g = d === "gmail.com" || d === "googlemail.com", l = u.split("+")[0]!;
+  return `${g ? l.replace(/\./g, "") : l}@${g ? "gmail.com" : d}`;
+}
+const huellaCorreo = (c: string) => huella(`dmca:${buzon(c)}`);
+/* ¿Lo mandó alguien del equipo? (el correo de su cuenta, o el de una que se juntó con ella). Quien avisó es parte: ni lo decide ni ve los datos. */
+export async function esQuienAviso(c: Q, staff: string, aviso: string): Promise<boolean> {
+  const E = (await (c as PoolClient).query<{ e: string }>(`select lower(email::text) as e from users where id = any ((select sus_cuentas(cuenta_que_queda($1::uuid)))::uuid[]) and email is not null`, [staff])).rows.map((x) => huellaCorreo(x.e));
+  return !!E.length && !!(await (c as PoolClient).query(`select 1 from dmca_notices where id = $1::bigint and email_hash = any ($2::text[])`, [aviso, E])).rowCount;
+}
+/* Todo lo que señala tiene que ser de las ciudades de quien actúa (sin ciudades: todas). */
+export async function deSusCiudades(c: Q, ciudades: string[], aviso: string): Promise<boolean> {
+  return !ciudades.length || !(await (c as PoolClient).query(`select 1 from dmca_items where notice_id = $1::bigint and not (city_id = any ($2::text[])) limit 1`, [aviso, ciudades])).rowCount;
+}
+/* A quien avisó se le escribe algo con datos de otra persona solo si su correo está confirmado, o si el equipo lo dio de alta desde su carta o su correo. */
+export async function correoSirve(c: Q, aviso: string): Promise<"si" | "sin_confirmar" | "no_dejo"> {
+  const n = (await (c as PoolClient).query<{ hay: boolean; ok: boolean }>(`select email_hash is not null as hay, email_confirmed_at is not null or source <> 'formulario' as ok from dmca_notices where id = $1::bigint`, [aviso])).rows[0];
+  return !n?.hay ? "no_dejo" : n.ok ? "si" : "sin_confirmar";
+}
 export const TOPES_DMCA = { intentosHora: 30, ipHora: 5, ipDia: 20, correoDia: 3, dia: 200 } as const;
 const CONFIRMAR_DIAS = 14;
 
@@ -49,8 +68,8 @@ export async function reconocer(c: Q, u: URL): Promise<Senal[]> {
   let m: RegExpExecArray | null;
   if ((m = new RegExp(`^/comunidad/p/(${NUM})$`).exec(p))) {
     const cm = /^#c(\d{1,18})$/.exec(u.hash)?.[1];
-    if (cm) return (await q.query<FilaS>(`select c.id::text, c.city_id as ciudad, c.author_user_id::text as quien, null as negocio from com_comments c join com_posts p on p.id = c.post_id
-      where c.id = $1::bigint and p.id = $2::bigint and c.status = 'visible' and p.status = 'visible' and p.publish_at <= now()`, [cm, m[1]])).rows.map((x) => ({ kind: "com_comment", id: x.id, path: `${p}#c${x.id}`, ciudad: x.ciudad, lado: "persona", quien: x.quien, negocio: null }));
+    if (cm) return (await q.query<FilaS>(`select c.id::text, c.city_id as ciudad, c.author_user_id::text as quien, c.business_id as negocio from com_comments c join com_posts p on p.id = c.post_id
+      where c.id = $1::bigint and p.id = $2::bigint and c.status = 'visible' and p.status = 'visible' and p.publish_at <= now()`, [cm, m[1]])).rows.map((x) => ({ kind: "com_comment", id: x.id, path: `${p}#c${x.id}`, ciudad: x.ciudad, lado: x.negocio ? "negocio" : "persona", quien: x.quien, negocio: x.negocio })); // hecho como negocio: es del negocio (y quien lo escribió también es parte)
     return (await q.query<FilaS>(`select p.id::text, p.city_id as ciudad, case when p.author_kind = 'user' then p.author_user_id::text end as quien, null as negocio from com_posts p
       where p.id = $1::bigint and p.status = 'visible' and p.publish_at <= now()`, [m[1]])).rows.map((x) => ({ kind: "com_post", id: x.id, path: p, ciudad: x.ciudad, lado: x.quien ? "persona" : "nadie", quien: x.quien, negocio: null }));
   }
@@ -129,7 +148,7 @@ async function guardar(c: PoolClient, l: Listo, o: { source: "formulario" | "car
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('dmca', 'dmca_notice', $1, $2, 'normal')`, [n.id, l.S[0]!.ciudad]);
   return n;
 }
-export type ResAviso = { ok: true; numero: string; enlacePrueba?: string } | No;
+export type ResAviso = { ok: true; numero: string; sinAcuse?: true; enlacePrueba?: string } | No;
 const MUCHOS = no("Llegaron muchos avisos seguidos. Inténtalo más tarde o mándalo por correo o carta al agente de derechos de autor.", "Too many notices in a row. Try again later or send it by email or mail to the copyright agent.");
 export async function mandarAviso(p: EntradaAviso, o: { host: string | null; conexion: string | null; en: boolean }): Promise<ResAviso> {
   // El campo que nadie ve: un programa que lo llena recibe la misma respuesta y no se guarda nada.
@@ -143,10 +162,15 @@ export async function mandarAviso(p: EntradaAviso, o: { host: string | null; con
     // Por correo y global: la cuenta se hace con su candado, así dos a la vez no se pasan.
     await c.query(`select pg_advisory_xact_lock(hashtextextended('dmca:dia', 0))`);
     const x = (await c.query<{ mio: number; todos: number }>(`select count(*) filter (where email_hash = $1)::int as mio, count(*)::int as todos from dmca_notices where created_at > now() - interval '1 day' and source = 'formulario'`, [huellaCorreo(l.d.correo)])).rows[0]!;
-    if (x.mio >= TOPES_DMCA.correoDia || x.todos >= TOPES_DMCA.dia) return null;
-    return guardar(c, l, { source: "formulario", staff: null, en: o.en, token });
+    if (x.mio >= TOPES_DMCA.correoDia) return null;
+    // El tope global no cierra la puerta: el aviso entra a la cola igual y solo se deja de mandar el acuse (así nadie usa el formulario para llenar buzones).
+    return { ...(await guardar(c, l, { source: "formulario", staff: null, en: o.en, token })), n: x.todos };
   });
   if (!n) return MUCHOS;
+  if (n.n >= TOPES_DMCA.dia) {
+    if (n.n === TOPES_DMCA.dia) await alEquipo({ ref: ["dmca_notice", n.id], ciudad: l.S[0]!.ciudad, numero: n.numero }, { es: `hoy llegaron más de ${TOPES_DMCA.dia} avisos. Los que siguen entran a la cola sin acuse por correo.`, en: `more than ${TOPES_DMCA.dia} notices arrived today. The next ones enter the queue without an email receipt.` });
+    return { ok: true, numero: n.numero, sinAcuse: true };
+  }
   const href = `/dmca/confirmar?t=${token}`;
   await escribirA(n.id, l.d.correo, o.en, { asunto: { es: `Recibimos tu aviso ${n.numero}`, en: `We received your notice ${n.numero}` },
     texto: { es: "Recibimos tu aviso de derechos de autor. Confirma que este correo es tuyo: así sabemos a dónde escribirte.", en: "We received your copyright notice. Confirm this email is yours so we know where to write to you." },
@@ -178,7 +202,8 @@ export async function escribirA(aviso: string, correo: string, en: boolean, x: C
   if (!correo) return false;
   const L = (b: Bi) => (en ? b.en : b.es);
   const { html, text } = marco({ es: !en, pre: L(x.asunto), titulo: L(x.asunto), intro: L(x.texto), filas: (x.filas ?? []).map(([k, v]) => [L(k), v] as [string, string]), nota: x.nota ? L(x.nota) : undefined, cta: x.cta ? { l: L(x.cta.l), href: `${BASE_URL()}${x.cta.href}` } : undefined });
-  return !!(await encolar({ userId: null, to: correo, tpl: "dmca", subject: L(x.asunto), html, text, ref: ["dmca_notice", aviso], idem: x.idem, privado: true }).catch(() => null));
+  const r = await encolar({ userId: null, to: correo, tpl: "dmca", subject: L(x.asunto), html, text, ref: ["dmca_notice", aviso], idem: x.idem, privado: true }).catch(() => null);
+  return !!r && (await db().query<{ s: string }>(`select status as s from email_outbox where id = $1::bigint`, [r.id])).rows[0]?.s !== "fallo";
 }
 type Quien = { equipo: string } | { sistema: string };
 export async function datosDe(q: Quien, kind: "aviso" | "contra", id: string): Promise<Datos | null> {
@@ -229,20 +254,22 @@ export async function contraFila(id: string): Promise<ContraF | null> {
             coalesce((now() at time zone coalesce(c.timezone, 'America/New_York'))::date >= k.from_on, false) as abre
        from dmca_counters k join dmca_notices n on n.id = k.notice_id join cities c on c.id = k.city_id where k.id = $1::bigint`, [id])).rows[0] ?? null;
 }
-export async function datosDmca(staff: string, kind: string, id: string) {
+/* `datos`: solo quien puede decidir (colas:aprobar) ve los de quien firma. */
+export async function datosDmca(staff: string, kind: string, id: string, datos: boolean) {
   if (kind !== "dmca_notice" && kind !== "dmca_counter") {
     const u = kind === "user", n = (await db().query<{ n: number; tope: number; meses: number }>(`select derechos_reincidencia($1, $2) as n, ${cfgSql("dmca_reincidencia_n")} as tope, ${cfgSql("dmca_reincidencia_meses")} as meses`, [u ? id : null, u ? null : id])).rows[0]!;
     const quien = u ? (await db().query<{ t: string }>(`select /* pantalla */ coalesce(nullif(trim(coalesce(first_name, '') || ' ' || left(coalesce(last_name, ''), 1)), ''), 'Vecino') as t from users where id = $1::uuid`, [id])).rows[0]?.t ?? "—" : null;
     const L = (await db().query<{ numero: string; at: string }>(`select distinct on (n.decided_at, n.id) n.number as numero, n.decided_at::text as at from dmca_items i join dmca_notices n on n.id = i.notice_id where i.status = 'hidden'
       and case when $2::text is not null then i.owner_side = 'negocio' and i.business_id = $2 else i.owner_side = 'persona' and i.user_id = any ((select sus_cuentas(cuenta_que_queda($1::uuid)))::uuid[]) end order by n.decided_at desc, n.id limit 20`, [u ? id : null, u ? null : id])).rows;
-    return { t: "reincide" as const, persona: u, quien, ...n, avisos: L };
+    const curso = u ? [] : await (await import("./negocio-cambios")).enCurso(db(), id);
+    return { t: "reincide" as const, persona: u, quien, ...n, avisos: L, curso };
   }
   const k = kind === "dmca_counter" ? await contraFila(id) : null, aviso = k?.aviso ?? id;
   const n = (await db().query<{ numero: string; work: string | null; source: string; status: string; at: string; confirmado: boolean; lang: string }>(
     `select number as numero, work, source, status, received_at::text as at, email_confirmed_at is not null as confirmado, lang from dmca_notices where id = $1::bigint`, [aviso])).rows[0];
   if (!n) return null;
   const S = await senalados(aviso), pag = [...new Set(S.filter((x) => x.kind === "page" && x.status === "reported").map((x) => x.negocio!))];
-  return { t: k ? ("contra" as const) : ("aviso" as const), ...n, datos: await datosDe({ equipo: staff }, "aviso", aviso), S, contra: k, datosContra: k ? await datosDe({ equipo: staff }, "contra", k.id) : null,
+  return { t: k ? ("contra" as const) : ("aviso" as const), ...n, datos: datos ? await datosDe({ equipo: staff }, "aviso", aviso) : null, puede: datos, correo: await correoSirve(db(), aviso), noSalio: !!k && (await db().query<{ s: string }>(`select status as s from email_outbox where idem_key like $1 order by id desc limit 1`, [`dmca:contra:${k.id}%`])).rows[0]?.s === "fallo", S, contra: k, datosContra: k && datos ? await datosDe({ equipo: staff }, "contra", k.id) : null,
     pagina: Object.fromEntries(await Promise.all(pag.map(async (b) => [b, await deLaPagina(db(), b)] as const))) as Record<string, { k: string; l: string; foto: string | null }[]> };
 }
 export type CasoDmca = NonNullable<Awaited<ReturnType<typeof datosDmca>>>;
@@ -251,18 +278,29 @@ export type CasoDmca = NonNullable<Awaited<ReturnType<typeof datosDmca>>>;
 const PUEDE = `((i.owner_side = 'persona' and i.user_id = any ((select sus_cuentas(cuenta_que_queda($1::uuid)))::uuid[]))
   or (i.owner_side = 'negocio' and exists (select 1 from business_members m where m.business_id = i.business_id and m.user_id = $1::uuid and m.status = 'active' and m.panel_off_at is null
         and (m.kind = 'owner' or m.panel_access && array['all', 'page']))))`;
+/* Mi cuenta › Avisos de moderación: los avisos con algo oculto que esta persona puede ver (lo suyo y lo de sus negocios), también un plato, una vacante o una novedad. */
+export async function misDerechos(userId: string): Promise<{ numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }[]> {
+  return (await db().query<{ numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }>(
+    `select n.number as numero, min(i.kind) as cosa, count(*)::int as n, min(b.name) as negocio, n.decided_at::text as at from dmca_items i join dmca_notices n on n.id = i.notice_id left join businesses b on b.id = i.business_id
+      where n.status = 'accepted' and i.status = 'hidden' and ${PUEDE} group by n.id order by n.decided_at desc limit 50`, [userId])).rows;
+}
+/* Desde cuándo corre el plazo para contestar: desde que se ocultó o, si a su respuesta le faltaba algo, desde que se le pidió. */
+const DESDE_CONTESTAR = `greatest(n.decided_at, (select max(k.decided_at) from dmca_counters k where k.notice_id = n.id and k.status = 'incomplete'))`;
 export async function miAviso(userId: string, numero: string) {
   if (!/^DA-\d{1,12}$/.test(numero)) return null;
-  const n = (await db().query<{ id: string; numero: string; work: string | null; at: string; cerrado: boolean; dias: number }>(
-    `select n.id::text, n.number as numero, n.work, n.decided_at::text as at, n.closed_at is not null as cerrado, ${cfgSql("dmca_contestar_dias")} as dias from dmca_notices n where n.number = $2 and n.status = 'accepted'
+  const n = (await db().query<{ id: string; numero: string; work: string | null; at: string; cerrado: boolean; dias: number; desde: string }>(
+    `select n.id::text, n.number as numero, n.work, n.decided_at::text as at, ${DESDE_CONTESTAR}::text as desde, n.closed_at is not null as cerrado, ${cfgSql("dmca_contestar_dias")} as dias from dmca_notices n where n.number = $2 and n.status = 'accepted'
         and exists (select 1 from dmca_items i where i.notice_id = n.id and i.status in ('hidden', 'restored') and ${PUEDE})`, [userId, numero])).rows[0];
   if (!n) return null;
-  const I = (await db().query<{ id: string; kind: CosaD; path: string; negocio: string | null; status: string; contra: string | null }>(
-    `select i.id::text, i.kind, i.path, b.name as negocio, i.status, i.counter_id::text as contra from dmca_items i left join businesses b on b.id = i.business_id where i.notice_id = $2::bigint and i.status in ('hidden', 'restored') and ${PUEDE} order by i.id`, [userId, n.id])).rows;
+  const I = (await db().query<{ id: string; kind: CosaD; path: string; negocio: string | null; status: string; contra: string | null; t: string }>(
+    `select i.id::text, i.kind, i.target_id as t, i.path, b.name as negocio, i.status, i.counter_id::text as contra from dmca_items i left join businesses b on b.id = i.business_id where i.notice_id = $2::bigint and i.status in ('hidden', 'restored') and ${PUEDE} order by i.id`, [userId, n.id])).rows;
+  // Se soltó, pero otra causa u otro aviso lo tiene oculto: no se dice que se ve.
+  const V = await import("./derechos-vuelta");
+  for (const x of I) if (x.status === "restored" && !(await V.seVe(db(), x.kind, x.t))) x.status = "sigue";
   const k = (await db().query<{ status: string; reason: string | null; desde: string | null; hasta: string | null }>(
     `select k.status, k.reason, k.from_on::text as desde, k.until_on::text as hasta from dmca_counters k where k.notice_id = $1::bigint and (k.user_id = $2::uuid or k.id = any ($3::bigint[])) order by k.id desc limit 1`, [n.id, userId, I.map((x) => x.contra).filter(Boolean)])).rows[0] ?? null;
   const nombre = descifrar((await qAcceso<{ e: Buffer | null }>({ sistema: "derechos" }, `select name_enc as e from dmca_private where ref_kind = 'aviso' and ref_id = $1::bigint`, [n.id])).rows[0]?.e ?? null);
-  return { numero: n.numero, obra: n.work, at: n.at, quien: nombre, items: I, contra: k, puede: !n.cerrado && I.some((x) => x.status === "hidden") && (!k || k.status === "incomplete"), vence: new Date(new Date(n.at).getTime() + n.dias * 86_400_000).toISOString() };
+  return { numero: n.numero, obra: n.work, at: n.at, quien: nombre, items: I, contra: k, puede: !n.cerrado && I.some((x) => x.status === "hidden") && (!k || k.status === "incomplete"), vence: new Date(new Date(n.desde).getTime() + n.dias * 86_400_000).toISOString() };
 }
 export type MiAviso = NonNullable<Awaited<ReturnType<typeof miAviso>>>;
 export async function contestar(userId: string, numero: string, p: EntradaContra): Promise<{ ok: true } | No> {
@@ -275,6 +313,7 @@ export async function contestar(userId: string, numero: string, p: EntradaContra
   if (p.error !== true || p.corte !== true || p.notificar !== true) return no("Marca las tres frases: sin ellas la respuesta no vale.", "Check the three statements: the answer is not valid without them.", "frases");
   if (!d.firma || plano(d.firma) !== plano(d.nombre)) return no("Firma escribiendo tu nombre completo, igual que arriba.", "Sign by typing your full name, the same as above.", "firma");
   return txAcceso({ sistema: "derechos" }, async (c): Promise<{ ok: true } | No> => {
+    await c.query(`select k.id from dmca_counters k join dmca_notices n on n.id = k.notice_id where n.number = $1 order by k.id for update of k`, [numero]); // el orden de candados de siempre: las respuestas y después el aviso
     const n = (await c.query<{ id: string; ciudad: string; cerrado: boolean; status: string }>(`select id::text, city_id as ciudad, closed_at is not null as cerrado, status from dmca_notices where number = $1 for update`, [numero])).rows[0];
     if (!n || n.status !== "accepted") return noEsta;
     const I = (await c.query<{ id: string; status: string; vivo: boolean }>(
@@ -293,7 +332,7 @@ export async function contestar(userId: string, numero: string, p: EntradaContra
 }
 
 /* ── Avisar a quien lo publicó ── */
-export async function avisarDuenos(aviso: string, tpl: "oculto" | "visible", ids: string[] | null = null): Promise<void> {
+export async function avisarDuenos(aviso: string, tpl: "oculto" | "visible" | "sigue", ids: string[] | null = null): Promise<void> {
   const { avisar, avisarNegocio } = await import("./avisos");
   const n = (await db().query<{ numero: string }>(`select number as numero from dmca_notices where id = $1::bigint`, [aviso])).rows[0];
   if (!n) return;
@@ -305,6 +344,19 @@ export async function avisarDuenos(aviso: string, tpl: "oculto" | "visible", ids
     if (x.quien) await avisar(x.quien, `dmca_${tpl}`, v, { ...o, sinSms: true }).catch(() => undefined);
     else if (x.negocio) await avisarNegocio(x.negocio, `biz_dmca_${tpl}`, { ...v, negocio: x.nombre ?? "" }, o).catch(() => undefined);
   }
+}
+/* Al soltar: «se ve otra vez» solo de lo que de verdad volvió; de lo demás, que sigue oculto. */
+export async function avisarVuelta(aviso: string, n: { vuelven: string[]; siguen: string[] }): Promise<void> {
+  if (n.vuelven.length) await avisarDuenos(aviso, "visible", n.vuelven);
+  if (n.siguen.length) await avisarDuenos(aviso, "sigue", n.siguen);
+}
+/* Dos negocios que se juntan: lo señalado del duplicado (y su reincidencia) es del que queda; un caso abierto por reincidencia, también. */
+export async function alFusionar(c: PoolClient, queda: string, dup: string): Promise<void> {
+  const L = (await c.query<{ n: string }>(`update dmca_items set business_id = $1 where business_id = $2 returning notice_id::text as n`, [queda, dup])).rows.map((x) => x.n);
+  await c.query(`update queue_items q set subject_id = $1, business_id = $1 where q.queue = 'dmca' and q.subject_kind = 'business' and q.subject_id = $2 and q.status = 'open'
+    and not exists (select 1 from queue_items o where o.queue = 'dmca' and o.subject_kind = 'business' and o.subject_id = $1 and o.status = 'open')`, [queda, dup]);
+  await c.query(`update queue_items set status = 'decided', decision = 'fusion', reason = 'El negocio se juntó con otro que ya tiene su caso.', decided_at = now() where queue = 'dmca' and subject_kind = 'business' and subject_id = $1 and status = 'open'`, [dup]);
+  for (const n of new Set(L)) await mirarReincidencia(c, n);
 }
 /* Al llegar a dmca_reincidencia_n: un caso para que un Admin decida. Nunca se cierra solo. */
 export async function mirarReincidencia(c: PoolClient, aviso: string): Promise<void> {
@@ -318,9 +370,9 @@ export async function mirarReincidencia(c: PoolClient, aviso: string): Promise<v
 }
 
 /* ── Lo que corre solo (lib/barrido.ts) ── */
-async function alEquipo(k: { id: string; ciudad: string; numero: string }, que: Bi): Promise<void> {
+async function alEquipo(k: { ref: [string, string]; ciudad: string; numero: string }, que: Bi): Promise<void> {
   const ids = (await db().query<{ u: string }>(`select m.user_id::text as u from staff_members m join queue_roles q on q.role = m.role and q.queue = 'dmca' and q.allowed where m.status = 'active' and (cardinality(m.cities) = 0 or $1 = any (m.cities))`, [k.ciudad])).rows.map((x) => x.u);
-  if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "dmca_plazo", { es: { numero: k.numero, que: que.es }, en: { numero: k.numero, que: que.en } }, { href: "/admin/colas?cola=dmca", ref: ["dmca_counter", k.id] }).catch(() => undefined);
+  if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "dmca_plazo", { es: { numero: k.numero, que: que.es }, en: { numero: k.numero, que: que.en } }, { href: "/admin/colas?cola=dmca", ref: k.ref }).catch(() => undefined);
 }
 const HOY = `(now() at time zone coalesce(c.timezone, 'America/New_York'))::date`;
 export async function barrerDerechos(): Promise<number> {
@@ -329,20 +381,32 @@ export async function barrerDerechos(): Promise<number> {
   // Ya se puede volver a mostrar · mañana (hábil) es el último día. Cada aviso, una vez.
   const Q1 = (await db().query<K>(`update dmca_counters k set warned_from_at = now() from cities c, dmca_notices n where c.id = k.city_id and n.id = k.notice_id and k.status = 'sent' and k.warned_from_at is null and ${HOY} >= k.from_on
     returning k.id::text, k.city_id as ciudad, n.number as numero`)).rows;
-  for (const k of Q1) await alEquipo(k, { es: "ya se puede volver a mostrar. Si te avisaron de una demanda, anótala en el caso.", en: "it can show again now. If you were told about a lawsuit, record it in the case." });
+  for (const k of Q1) await alEquipo({ ...k, ref: ["dmca_counter", k.id] }, { es: "ya se puede volver a mostrar. Si te avisaron de una demanda, anótala en el caso.", en: "it can show again now. If you were told about a lawsuit, record it in the case." });
   const Q2 = (await db().query<K>(`update dmca_counters k set warned_last_at = now() from cities c, dmca_notices n where c.id = k.city_id and n.id = k.notice_id and k.status = 'sent' and k.warned_last_at is null and derechos_mas_habiles(${HOY}, 1) >= k.until_on
     returning k.id::text, k.city_id as ciudad, n.number as numero`)).rows;
-  for (const k of Q2) await alEquipo(k, { es: "vuelve a mostrarse solo el próximo día hábil si nadie anota una demanda.", en: "it shows again on its own the next business day unless someone records a lawsuit." });
+  for (const k of Q2) await alEquipo({ ...k, ref: ["dmca_counter", k.id] }, { es: "vuelve a mostrarse solo el próximo día hábil si nadie anota una demanda.", en: "it shows again on its own the next business day unless someone records a lawsuit." });
   n += Q1.length + Q2.length;
   // El último día, sin demanda avisada: vuelve a mostrarse solo.
+  // Una respuesta que nadie pasa en 3 días hábiles: el plazo todavía no corre y quien la mandó espera. Una alerta y prioridad alta.
+  const Q3 = (await db().query<K>(`update dmca_counters k set warned_wait_at = now() from cities c, dmca_notices n where c.id = k.city_id and n.id = k.notice_id and k.status = 'received' and k.warned_wait_at is null
+      and ${HOY} > derechos_mas_habiles((k.created_at at time zone coalesce(c.timezone, 'America/New_York'))::date, 3) returning k.id::text, k.city_id as ciudad, n.number as numero`)).rows;
+  if (Q3.length) await db().query(`update queue_items set priority = 'alta' where queue = 'dmca' and subject_kind = 'dmca_counter' and subject_id = any ($1::text[]) and status = 'open'`, [Q3.map((k) => k.id)]);
+  for (const k of Q3) await alEquipo({ ...k, ref: ["dmca_counter", k.id] }, { es: "su respuesta lleva más de 3 días hábiles sin pasar a quien avisó. Pásala hoy: el plazo corre desde ahí.", en: "its answer has waited more than 3 business days to be passed on. Pass it on today: the deadline starts there." });
+  n += Q3.length;
   const T = (await db().query<{ id: string }>(`select k.id::text from dmca_counters k join cities c on c.id = k.city_id where k.status = 'sent' and k.lawsuit_at is null and ${HOY} >= k.until_on order by k.id limit 50`)).rows;
   const U = await import("./barrido-uno"), B = new U.Fallos("derechos"); // una que falla no deja sin mostrar a las demás; la tarea sale fallida y se repite
   for (const k of T) await B.uno(`respuesta ${k.id}`, async () => { if ((await volverPorContra(k.id, null)).ok) n++; });
   // Nadie contestó en dmca_contestar_dias: el caso se cierra; lo oculto sigue oculto.
   const { cerrarAviso } = await import("./derechos-vuelta"), { tx } = await import("./db");
-  const V = (await db().query<{ id: string }>(`select n.id::text from dmca_notices n where n.status = 'accepted' and n.closed_at is null and n.decided_at < now() - make_interval(days => ${cfgSql("dmca_contestar_dias")})
+  const V = (await db().query<{ id: string }>(`select n.id::text from dmca_notices n where n.status = 'accepted' and n.closed_at is null and ${DESDE_CONTESTAR} < now() - make_interval(days => ${cfgSql("dmca_contestar_dias")})
     and not exists (select 1 from dmca_counters k where k.notice_id = n.id and k.status in ('received', 'sent', 'lawsuit')) limit 100`)).rows;
-  for (const x of V) await B.uno(`aviso ${x.id}`, async () => { await tx((c) => cerrarAviso(c, x.id, true)); n++; });
+  for (const x of V) await B.uno(`aviso ${x.id}`, async () => { if (await tx(async (c) => {
+    // Otra vez, con los candados: pudo llegar una respuesta (o pedirse lo que falta) mientras tanto.
+    await c.query(`select id from dmca_counters where notice_id = $1::bigint order by id for update`, [x.id]);
+    await c.query(`select id from dmca_notices where id = $1::bigint for update`, [x.id]);
+    if (!(await c.query(`select 1 from dmca_notices n where n.id = $1::bigint and n.closed_at is null and ${DESDE_CONTESTAR} < now() - make_interval(days => ${cfgSql("dmca_contestar_dias")}) and not exists (select 1 from dmca_counters k where k.notice_id = n.id and k.status in ('received', 'sent', 'lawsuit'))`, [x.id])).rowCount) return false;
+    await cerrarAviso(c, x.id, true); return true;
+  })) n++; });
   await B.uno("retención", async () => { n += await retenerDerechos(); });
   B.fin();
   return n;
@@ -359,26 +423,29 @@ export async function volverPorContra(id: string, staff: string | null, dentro?:
     const ok = await c.query(`update dmca_counters k set status = 'restored' from cities c where k.id = $1::bigint and c.id = k.city_id and k.status = 'sent' and k.lawsuit_at is null and ${HOY} >= k.from_on`, [id]);
     if (!ok.rowCount) return { err: { es: "Todavía no se puede volver a mostrar, o avisaron una demanda.", en: "It cannot show again yet, or a lawsuit was reported." } };
     const L = (await c.query<{ id: string; kind: CosaD; target_id: string; business_id: string | null }>(`select id::text, kind, target_id, business_id from dmca_items where counter_id = $1::bigint and status = 'hidden' order by dmca_items.id for update`, [id])).rows;
-    const n = await volverAMostrar(c, x.numero, L, { why: "contra", staff });
+    const n = await volverAMostrar(c, L, { why: "contra", staff });
     await c.query(`update queue_items set status = 'decided', decision = 'mostrar', reason = $2, decided_by = $3, decided_at = now() where queue = 'dmca' and subject_kind = 'dmca_counter' and subject_id = $1 and status = 'open'`, [id, "Se cumplió el plazo sin una demanda avisada.", staff]);
     await cerrarAviso(c, k.aviso);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ($1, $2, 'derechos.mostrar', 'dmca_notice', $3, $4, $5::jsonb, $6::jsonb, $7)`,
-      [staff ? "staff" : "system", staff, k.aviso, k.ciudad, JSON.stringify({ aviso: x.numero, estado: "oculto" }), JSON.stringify({ estado: "visible", cosas: n }), staff ? "Contranotificación con el plazo cumplido" : "Último día sin demanda avisada (automático)"]);
-    return { err: null, aviso: k.aviso, numero: x.numero, ids: L.map((y) => y.id), n };
+      [staff ? "staff" : "system", staff, k.aviso, k.ciudad, JSON.stringify({ aviso: x.numero, estado: "oculto" }), JSON.stringify({ estado: "levantado", cosas: n.vuelven.length, siguen: n.siguen.length }), staff ? "Contranotificación con el plazo cumplido" : "Último día sin demanda avisada (automático)"]);
+    return { err: null, aviso: k.aviso, numero: x.numero, n };
   });
   if (r.err || !r.aviso) return { ok: false, msg: r.err ?? "" };
-  await avisarDuenos(r.aviso, "visible", r.ids!);
+  await avisarVuelta(r.aviso, r.n!);
+  if (!r.n!.vuelven.length) return { ok: true, n: 0 };
   await escribirAlAviso({ sistema: "derechos" }, r.aviso, { asunto: { es: `Aviso ${r.numero}: volvimos a mostrarlo`, en: `Notice ${r.numero}: it shows again` },
     texto: { es: "Se cumplió el plazo de la respuesta que te pasamos y no nos avisaste de una demanda: volvimos a mostrar lo que habíamos ocultado.", en: "The deadline of the answer we passed on to you ended and you did not tell us about a lawsuit: what we had hidden shows again." }, idem: `dmca:vuelve:${id}` }).catch(() => false);
-  return { ok: true, n: r.n! };
+  return { ok: true, n: r.n!.vuelven.length };
 }
 /* Los datos de quien firma, a los retener_derechos_meses de cerrado: se vacían (nombre, dirección, teléfono, correo, firma, obra y la huella del correo). Y un
    correo privado que no salió, a los 7 días. */
 export async function retenerDerechos(): Promise<number> {
   const n = await txAcceso({ sistema: "derechos" }, async (c) => {
-    const L = (await c.query<{ id: string }>(`update dmca_notices set purged_at = now(), work = null, email_hash = null, confirm_hash = null, confirm_expires_at = null
+    const L = (await c.query<{ id: string }>(`update dmca_notices set purged_at = now(), work = null, reason = null, email_hash = null, confirm_hash = null, confirm_expires_at = null
       where id in (select id from dmca_notices where closed_at < now() - make_interval(months => cfg_int('retener_derechos_meses')) and purged_at is null order by dmca_notices.id limit 200 for update skip locked) returning id::text`)).rows.map((x) => x.id);
     if (L.length) {
+      await c.query(`update dmca_counters set reason = null where notice_id = any ($1::bigint[]) and reason is not null`, [L]);
+      await c.query(`update queue_items set reason = null where queue = 'dmca' and reason is not null and ((subject_kind = 'dmca_notice' and subject_id = any ($1::text[])) or (subject_kind = 'dmca_counter' and subject_id in (select id::text from dmca_counters where notice_id = any ($2::bigint[]))))`, [L, L]);
       await c.query(`update dmca_items set detail = null where notice_id = any ($1::bigint[])`, [L]);
       await c.query(`update dmca_private set name_enc = null, data_enc = null, purged_at = now() where purged_at is null and ((ref_kind = 'aviso' and ref_id = any ($1::bigint[]))
         or (ref_kind = 'contra' and ref_id in (select id from dmca_counters where notice_id = any ($1::bigint[]))))`, [L]);
@@ -389,13 +456,26 @@ export async function retenerDerechos(): Promise<number> {
     where id in (select id from email_outbox where private_enc is not null and created_at < now() - interval '7 days' order by created_at limit 500)`)).rowCount ?? 0;
   return n + m;
 }
+/* ¿Quien actúa es parte del aviso? Lo publicó su persona o su negocio (también lo que ya no está oculto), lo contestó, o lo mandó. */
+export async function esParte(c: Q, staff: string, aviso: string): Promise<"persona" | "negocio" | null> {
+  const { esSuNegocio, esSuPersona } = await import("./su-persona");
+  const x = (await (c as PoolClient).query<{ u: string[]; b: string[] }>(`select array(select user_id::text from dmca_items where notice_id = $1::bigint and user_id is not null union select user_id::text from dmca_counters where notice_id = $1::bigint) as u,
+    array(select distinct business_id from dmca_items where notice_id = $1::bigint and business_id is not null) as b`, [aviso])).rows[0]!;
+  if (await esSuPersona(c, staff, ...x.u)) return "persona";
+  if (await esQuienAviso(c, staff, aviso)) return "persona";
+  if (await esSuNegocio(c, staff, ...x.b)) return "negocio";
+  return null;
+}
 /* Colas › Derechos de autor: los aceptados, por cursor (nunca quién avisó). */
 export type AvisoAceptado = { id: string; numero: string; cerrado: boolean; cosas: number; ocultas: number; contra: string | null };
-export async function avisosAceptados(ciudades: string[], numero: string | null, despues: string | null): Promise<{ filas: AvisoAceptado[]; mas: string | null }> {
+export async function avisosAceptados(s: { id: string; cities: string[] }, numero: string | null, despues: string | null): Promise<{ filas: AvisoAceptado[]; mas: string | null }> {
   const L = (await db().query<AvisoAceptado>(
     `select n.id::text, n.number as numero, n.closed_at is not null as cerrado, (select count(*)::int from dmca_items i where i.notice_id = n.id and i.kind <> 'page') as cosas, (select count(*)::int from dmca_items i where i.notice_id = n.id and i.status = 'hidden') as ocultas,
             (select k.status from dmca_counters k where k.notice_id = n.id and k.status in ('received', 'sent', 'lawsuit') order by k.id desc limit 1) as contra
-       from dmca_notices n where n.status = 'accepted' and (cardinality($1::text[]) = 0 or n.city_id = any ($1::text[])) and ($2::text is null or n.number = $2) and ($3::bigint is null or n.id < $3::bigint) order by n.id desc limit 31`,
-    [ciudades, numero && numero.trim() ? numero.trim().toUpperCase().slice(0, 20) : null, despues && /^\d{1,18}$/.test(despues) ? despues : null])).rows;
-  return { filas: L.slice(0, 30), mas: L.length > 30 ? L[29]!.id : null };
+       from dmca_notices n where n.status = 'accepted' and (cardinality($1::text[]) = 0 or not exists (select 1 from dmca_items i where i.notice_id = n.id and not (i.city_id = any ($1::text[])))) and ($2::text is null or n.number = $2) and ($3::bigint is null or n.id < $3::bigint) order by n.id desc limit 31`,
+    [s.cities, numero && numero.trim() ? numero.trim().toUpperCase().slice(0, 20) : null, despues && /^\d{1,18}$/.test(despues) ? despues : null])).rows;
+  // Lo suyo (lo publicó, es de su negocio, contestó o lo mandó) no sale: lo lleva otra persona del equipo.
+  const suyos = new Set<string>();
+  for (const x of L) if (await esParte(db(), s.id, x.id)) suyos.add(x.id);
+  return { filas: L.slice(0, 30).filter((x) => !suyos.has(x.id)), mas: L.length > 30 ? L[29]!.id : null };
 }

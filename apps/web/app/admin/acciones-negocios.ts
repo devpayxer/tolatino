@@ -2,7 +2,7 @@
 /* Acciones del 360° de un negocio (ADM-NEG). Cada una: permiso de la matriz (neg:editar / neg:retirar; cerrar = rol
    Admin) y ciudad de la persona → cambio → auditoría con motivo (y antes → después), en una transacción. El dueño ve
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
-import { calla, noVuelve } from "@/lib/derechos-retencion";
+import { calla, noVuelve, otraCausa, soloPorAviso } from "@/lib/derechos-retencion";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
@@ -264,7 +264,7 @@ export async function foto(id: string, mediaId: string, quitar: boolean, motivo:
   const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     if (quitar) {
       const r = await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $3, removed_by = $4, removed_at = now() where id = $2::uuid and owner_kind = 'business' and owner_id = $1 and status = 'visible'`, [b.id, mediaId, m, s.id]);
-      if (!r.rowCount) return E2("Esa foto no existe.", "That photo does not exist.");
+      if (!r.rowCount && !((await c.query(`select 1 from media where id = $2::uuid and owner_kind = 'business' and owner_id = $1`, [b.id, mediaId])).rowCount && (await otraCausa(c, "media", mediaId, m)))) return E2("Esa foto no existe.", "That photo does not exist.");
     } else {
       const dr = await noVuelve(c, "media", mediaId, E2); // 24 dic · lo retiene un aviso de derechos de autor
       if (dr) return dr;
@@ -364,7 +364,7 @@ export async function platoOcultar(id: string, itemId: string, ocultar: boolean,
   return hacer(id, "retirar", motivo, async (c, s, b, m) => {
     const it = (await c.query<{ name: string; status: string }>(`select name->>'es' as name, status from items where id = $1::bigint and business_id = $2 and removed_at is null for update`, [itemId, b.id])).rows[0];
     if (!it) return E2("Ese plato ya no está en el menú.", "That dish is no longer on the menu.");
-    if ((it.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve en el menú.", "It already shows on the menu.");
+    if ((it.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "item", String(itemId))))) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve en el menú.", "It already shows on the menu.");
     const dr = ocultar ? null : await noVuelve(c, "item", String(itemId), E2);
     if (dr) return dr;
     await c.query(`update items set status = $3, hidden_reason = $4, hidden_by = $5, updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id, ocultar ? "hidden" : "live", ocultar ? m : null, ocultar ? s.id : null]);
@@ -383,7 +383,7 @@ export async function resenaOcultar(id: string, resena: string, ocultar: boolean
     if (!r) return E2("Esa reseña ya no está.", "That review is no longer there.");
     // 30 nov (0260 · «Moderar lo tuyo») · Ni ocultar ni restaurar una reseña que escribió su persona. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, r.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
-    if ((r.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if ((r.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "review", String(resena))))) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     const dr = ocultar ? null : await noVuelve(c, "review", String(resena), E2);
     if (dr) return dr;
     await c.query(`update reviews set status = $2, hidden_reason = $3, hidden_by = $4, hidden_at = $5 where id = $1::bigint`, [resena, ocultar ? "hidden" : "visible", ocultar ? m : null, ocultar ? s.id : null, ocultar ? new Date() : null]);
@@ -402,7 +402,7 @@ export async function novedadOcultar(id: string, post: string, ocultar: boolean,
   return hacer(id, "retirar", motivo, async (c, s, b, m) => {
     const p = (await c.query<{ title: string; hidden: boolean }>(`select title, hidden_at is not null as hidden from business_posts where id = $1::bigint and business_id = $2 and status <> 'removed' for update`, [post, b.id])).rows[0];
     if (!p) return E2("Esa novedad ya no está.", "That update is no longer there.");
-    if (p.hidden === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if (p.hidden === ocultar && !(ocultar && (await soloPorAviso(c, "post", String(post))))) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     const dr = ocultar ? null : await noVuelve(c, "post", String(post), E2);
     if (dr) return dr;
     await c.query(`update business_posts set hidden_at = $3, hidden_reason = $4, hidden_by = $5, pinned = case when $3::timestamptz is null then pinned else false end, updated_at = now() where id = $1::bigint and business_id = $2`,
@@ -422,7 +422,7 @@ export async function vacanteOcultar(id: string, job: string, ocultar: boolean, 
   return hacer(id, "retirar", motivo, async (c, s, b, m) => {
     const j = (await c.query<{ title: string; hidden: boolean }>(`select title->>'es' as title, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 and status <> 'removed' for update`, [job, b.id])).rows[0];
     if (!j) return E2("Esa vacante ya no está.", "That job opening is no longer there.");
-    if (j.hidden === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if (j.hidden === ocultar && !(ocultar && (await soloPorAviso(c, "job", String(job))))) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     const dr = ocultar ? null : await noVuelve(c, "job", String(job), E2);
     if (dr) return dr;
     await c.query(`update job_postings set hidden_at = $3, hidden_reason = $4, hidden_by = $5, updated_at = now() where id = $1::bigint and business_id = $2`,
@@ -444,10 +444,10 @@ export async function comentarioOcultar(id: string, comentario: string, ocultar:
     if (!x) return E2("Ese comentario ya no está.", "That comment is no longer there.");
     // 30 nov (0260 · «Moderar lo tuyo») · Ni el comentario que escribió su persona. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, x.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
-    if ((x.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if ((x.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "post_comment", String(comentario))))) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     const dr = ocultar ? null : await noVuelve(c, "post_comment", String(comentario), E2);
     if (dr) return dr;
-    await c.query(`update post_comments set status = $2 where id = $1::bigint`, [comentario, ocultar ? "hidden" : "visible"]);
+    await c.query(`update post_comments set status = $2, hidden_reason = $3 where id = $1::bigint`, [comentario, ocultar ? "hidden" : "visible", ocultar ? m : null]);
     await auditar(c, { actor: s.id, action: ocultar ? "comentario.ocultar" : "comentario.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { comentario: x.body.slice(0, 80), estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
     return null;
   }, ocultar ? E2("Comentario oculto.", "Comment hidden.") : E2("El comentario se ve otra vez.", "The comment shows again."));
@@ -583,7 +583,7 @@ export async function propiedadOcultar(id: string, itemId: string, ocultar: bool
     const it = (await c.query<{ name: string; status: string }>(
       `select i.name->>'es' as name, i.status from items i join property_listings pl on pl.item_id = i.id where i.id = $1::bigint and i.business_id = $2 and i.removed_at is null for update of i`, [itemId, b.id])).rows[0];
     if (!it) return E2("Esa propiedad ya no está.", "That property is no longer there.");
-    if ((it.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if ((it.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "item", String(itemId))))) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     const dr = ocultar ? null : await noVuelve(c, "item", String(itemId), E2);
     if (dr) return dr;
     await c.query(`update items set status = $3, hidden_reason = $4, hidden_by = $5, updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id, ocultar ? "hidden" : "live", ocultar ? m : null, ocultar ? s.id : null]);
@@ -625,7 +625,7 @@ export async function carroOcultar(id: string, itemId: string, ocultar: boolean,
     const it = (await c.query<{ name: string; status: string }>(
       `select i.name->>'es' as name, i.status from items i join vehicle_listings v on v.item_id = i.id where i.id = $1::bigint and i.business_id = $2 and i.removed_at is null for update of i`, [itemId, b.id])).rows[0];
     if (!it) return E2("Ese vehículo ya no está.", "That vehicle is no longer there.");
-    if ((it.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
+    if ((it.status === "hidden") === ocultar && !(ocultar && (await soloPorAviso(c, "item", String(itemId))))) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     const dr = ocultar ? null : await noVuelve(c, "item", String(itemId), E2);
     if (dr) return dr;
     await c.query(`update items set status = $3, hidden_reason = $4, hidden_by = $5, updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id, ocultar ? "hidden" : "live", ocultar ? m : null, ocultar ? s.id : null]);

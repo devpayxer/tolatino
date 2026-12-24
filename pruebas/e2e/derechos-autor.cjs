@@ -170,18 +170,18 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   await dueno([[`update dmca_counters set lawsuit_at = null, lawsuit_by = null, status = 'sent' where id = $1`, [kc.id]]]);
   const antes = (await q1(`select derechos_reincidencia($1, null) n`, [AU])).n; await LD.barrerDerechos();
   ok((await uno('com_posts', P1)).status === 'visible' && (await avisos(AU, 'dmca_visible')).length === 1 && (await uno('media', F1)).status === 'removed', 'el último día, sin demanda, vuelve a mostrarse solo; lo que nadie contestó sigue oculto');
-  ok(antes === 1 && (await q1(`select derechos_reincidencia($1, null) n`, [AU])).n === 0, 'y revertido no cuenta para la reincidencia');
+  ok(antes === 0 && (await q1(`select derechos_reincidencia($1, null) n`, [AU])).n === 0, 'ni con la respuesta pendiente ni revertido cuenta para la reincidencia');
   ok(!(await caso(a1.numero, 'dmca_counter')) && /volvimos a mostrarlo/.test((await correos(a1.numero)).at(-1).abierto.subject), 'su caso se cierra y a quien avisó se le escribe');
 
   console.log('8 · Reincidencia');
-  const ni = [a2.numero]; let QR = null;
-  for (let i = 0; i < 2; i++) { const f = await foto('business', N, DU), a = await mandar(base([`${URL}/medios/n/${f}.jpg`])); await como(E1, async () => AC.decidirDmca(await caso(a.numero), 'aceptar', 'Completo')); ni.push(a.numero);
-    QR = (await q1(`select id::text from queue_items where queue = 'dmca' and subject_kind = 'business' and subject_id = $1 and status = 'open'`, [N]))?.id; if (i === 0) ok((await q1(`select derechos_reincidencia(null, $1) n`, [N])).n === 3 ? !!QR : !QR, 'el caso sale justo al llegar al número'); }
-  ok(!!QR && (await uno('businesses', N)).status === 'active', 'con tres aceptados: se abre un caso y nada se cierra solo');
+  const ni = [], N8 = await negocio('repite'); let QR = null;
+  for (let i = 0; i < 3; i++) { const f = await foto('business', N8, DU), a = await mandar(base([`${URL}/medios/n/${f}.jpg`])); await como(E1, async () => AC.decidirDmca(await caso(a.numero), 'aceptar', 'Completo')); ni.push(a.numero);
+    QR = (await q1(`select id::text from queue_items where queue = 'dmca' and subject_kind = 'business' and subject_id = $1 and status = 'open'`, [N8]))?.id; if (i > 0) ok((await q1(`select derechos_reincidencia(null, $1) n`, [N8])).n === i + 1 && (i === 2) === !!QR, 'el caso sale justo al llegar al número'); }
+  ok(!!QR && (await uno('businesses', N8)).status === 'active', 'con tres aceptados: se abre un caso y nada se cierra solo');
   ok(/solo un Admin/.test(msg(await como(equipo(S1, { role: 'moderador' }), () => AC.decidirReincide(QR, 'cerrar', 'x')))), 'cerrar es solo de un Admin');
-  const kr = await CO.caso(E1, QR); ok(kr.dmca.t === 'reincide' && kr.dmca.n >= 3 && kr.dmca.tope === 3, 'el caso dice cuántos y cuáles');
+  const kr = await CO.caso(E1, QR); ok(kr.dmca.t === 'reincide' && kr.dmca.n === 3 && kr.dmca.tope === 3, 'el caso dice cuántos y cuáles');
   const lev = await como(E1, () => AD.levantarDerechos(ni[1], 'mostrar', 'error', 'Nos equivocamos')), lev2 = await como(E1, () => AD.levantarDerechos(ni[2], 'mostrar', 'retirado', 'Lo retiró'));
-  ok(lev.ok && lev2.ok && (await q1(`select derechos_reincidencia(null, $1) n`, [N])).n < 3 && /Ya no llega/.test(msg(await como(E1, () => AC.decidirReincide(QR, 'cerrar', 'x')))), 'levantado (retirado o error) deja de contar, y ya no se puede cerrar por eso');
+  ok(lev.ok && lev2.ok && (await q1(`select derechos_reincidencia(null, $1) n`, [N8])).n === 1 && /Ya no llega/.test(msg(await como(E1, () => AC.decidirReincide(QR, 'cerrar', 'x')))), 'levantado (retirado o error) deja de contar, y ya no se puede cerrar por eso');
   for (let i = 0; i < 3; i++) { const p = await pub(`Repite ${i}`, AJ), a = await mandar(base([`${URL}/comunidad/p/${p}`])); await como(E1, async () => AC.decidirDmca(await caso(a.numero), 'aceptar', 'Completo')); }
   const QU = (await q1(`select id::text from queue_items where queue = 'dmca' and subject_kind = 'user' and subject_id = $1 and status = 'open'`, [AJ]))?.id;
   ok(!!QU && (await uno('users', AJ)).status === 'active' && (await como(E1, () => AC.decidirReincide(QU, 'cerrar', 'Tres avisos aceptados'))).ok && (await uno('users', AJ)).status === 'banned', 'una persona con tres: un Admin la cierra, con su motivo');
@@ -190,6 +190,176 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   await q(`update items set photos = array[$2] where id = $1`, [IF, uf]); const ai = await mandar(base([`${URL}${uf}`])), ri = await como(E1, async () => AC.decidirDmca(await caso(ai.numero), 'aceptar', 'Completo')), sin = (await uno('items', IF)).photos;
   const vi = await como(E1, () => AD.levantarDerechos(ai.numero, 'mostrar', 'retirado', 'Lo retiró')), con = (await uno('items', IF)).photos;
   ok(ri.ok && !(sin ?? []).includes(uf) && (await uno('items', IF)).status === 'live' && vi.ok && con.includes(uf), 'la foto de un plato: sale del plato, que sigue, y vuelve al levantar el aviso');
+  console.log('8b · Los demás tipos, de punta a punta, y el panel');
+  const M2 = await negocio('dos'), INM = await negocio('inm', 'NEG-INMUEBLE'), DEA = await negocio('dea', 'NEG-DEALER');
+  const PC = await pub('Con comentario'), CC = (await q1(`insert into com_comments (post_id, author_user_id, city_id, body) values ($1, $2, 'hzl', 'Un comentario con el texto de otra persona') returning id::text`, [PC, AU])).id;
+  const RE = (await q1(`insert into reviews (user_id, stars, business_id, city_id, src, body) values ($1, 5, $2, 'hzl', 'pk', 'Una reseña copiada entera de otra persona') returning id::text`, [AU, M2])).id;
+  const VA = (await q1(`insert into job_postings (business_id, city_id, title, kind, pay_from_cents, days, start_min, end_min, status, published_at, created_by) values ($1, 'hzl', '{"es":"Cocinera","en":"Cook"}', 'ft', 1500, '{1,2}', 540, 1020, 'live', now(), $2) returning id::text`, [M2, DU])).id;
+  const EV = await q1(`insert into events (business_id, city_id, title, slug, entry, format, start_date, start_min, end_min, status, approved_at, approved_by) select $1, 'hzl', '{"es":"Noche de prueba","en":"Test night"}', $2, 'free', format, current_date + 20, 1200, 1320, 'live', now(), $3::uuid from events limit 1 returning id::text, slug`, [M2, `noche-${RUN}`, S2]);
+  const PR = (await q1(`insert into items (business_id, module, svc_kind, name, price_cents, sell, status) values ($1, 'svc', 'venta', '{"es":"Casa","en":"House"}', 15000000, true, 'live') returning id::text`, [INM])).id;
+  await q(`insert into property_listings (item_id, business_id, city_id, kind, price_cents, status) values ($1, $2, 'hzl', 'venta_casa', 15000000, 'available')`, [PR, INM]);
+  const CA = (await q1(`insert into items (business_id, module, svc_kind, name, price_cents, sell, status) values ($1, 'svc', 'auto', '{"es":"Carro","en":"Car"}', 900000, true, 'live') returning id::text`, [DEA])).id;
+  await q(`insert into vehicle_listings (item_id, business_id, city_id, tax_bp, tax_cents, tags_cents, doc_fee_cents, otd_cents, year, price_cents, body, make, model, status) select $1, $2, 'hzl', 600, 54000, 0, 0, 954000, 2018, 900000, 'golf', 'Club Car', 'DS', 'lot'`, [CA, DEA]);
+  const SV = (await q1(`insert into items (business_id, module, svc_kind, name, price_cents, sell, status, duration_min) values ($1, 'svc', 'fijo', '{"es":"Corte","en":"Cut"}', 2000, true, 'live', 30) returning id::text`, [M2])).id, NO2 = await novedad(M2, `Con comentario ${RUN}`);
+  const NC = (await q1(`insert into post_comments (post_id, user_id, body) values ($1, $2, 'Comentario en la novedad, copiado') returning id::text`, [NO2, AU])).id;
+  const HO = cargaApp('app/panel/acciones-menu.ts'), SE = cargaApp('app/panel/acciones-servicios.ts'), JO = cargaApp('lib/jobs.ts'), NOV = cargaApp('lib/novedades.ts'), EC = cargaApp('lib/evt-cambios.ts'), INL = cargaApp('lib/inmuebles.ts'), AUL = cargaApp('lib/autos.ts');
+  const pan = (r) => { const m = r?.mensaje ?? r?.msg ?? r, g = r?.err ?? m; return !r.ok && /^Está oculto por un aviso de derechos de autor\. Contéstalo en Mi cuenta › Moderación\.$/.test(g.es) && /^It’s hidden by a copyright notice\. Answer it in My account › Moderation\.$/.test(g.en); };
+  const duena = (f) => como(DU, f), Tn = {};
+  const vio = { com_comments: (x) => x.status === 'visible', post_comments: (x) => x.status === 'visible', reviews: (x) => x.status === 'visible', job_postings: (x) => !x.hidden_at, events: (x) => !x.hidden_at, items: (x) => x.status === 'live' };
+  const CASOS = [['comentario', 'com_comments', CC, `/comunidad/p/${PC}#c${CC}`], ['reseña', 'reviews', RE, `/n/${M2}`, `review:${RE}`], ['vacante', 'job_postings', VA, `/n/${M2}/empleo/${VA}`], ['evento', 'events', EV.id, `/eventos/${EV.slug}`], ['propiedad', 'items', PR, `/n/${INM}?producto=${PR}`],
+    ['carro', 'items', CA, `/n/${DEA}?producto=${CA}`], ['servicio', 'items', SV, `/n/${M2}?producto=${SV}`], ['comentario de una novedad', 'post_comments', NC, `/n/${M2}`, `post_comment:${NC}`]];
+  for (const [n, t, id, ruta, senal] of CASOS) {
+    const a = await mandar(base([senal ? { url: `${URL}${ruta}`, detalle: `El texto de la ${n}` } : `${URL}${ruta}`])), qi = await caso(a.numero); Tn[n] = a.numero;
+    if (senal) { const it = (await CO.caso(E1, qi)).dmca.S.find((x) => x.kind === 'page'), z = await como(E1, () => AC.senalarDmca(qi, it.id, senal, 'Es esta')); if (!z.ok) console.log('    señalar:', msg(z)); }
+    const r = await como(E1, () => AC.decidirDmca(qi, 'aceptar', 'Completo')), oc = !vio[t](await uno(t, id));
+    ok(a.ok && r.ok && oc && (await q1(`select count(*)::int n from businesses where id = any ($1) and status <> 'active'`, [[M2, INM, DEA]])).n === 0, `${n}: se oculta y la página sigue (${msg(a) || msg(r)})`);
+  }
+  ok(pan(await duena(() => JO.pasoVacante(M2, VA, 'publicar'))) && pan(await duena(() => D.tx((c) => INL.cambiarEstadoPropiedad(c, INM, PR, 'pending')))) && pan(await duena(() => D.tx((c) => AUL.cambiarEstadoCarro(c, DEA, CA, 'pending')))), 'el panel lo dice claro, en los dos idiomas: vacante, propiedad y carro');
+  ok(pan(await duena(() => SE.servicioVisible(M2, SV, true))) && pan(await duena(() => HO.platoAgotar(N, IT, false, 'hoy'))) && pan(await duena(() => NOV.pasoNovedad(N, NV, 'otravez'))), 'y un servicio, un plato y una novedad');
+  await q(`update events set status = 'paused' where id = $1`, [EV.id]); const ev = await EC.pausarVenta({ tipo: 'business', negocio: M2, userId: DU }, EV.id, false); await q(`update events set status = 'live' where id = $1`, [EV.id]);
+  ok(pan(ev), `y reanudar un evento (${JSON.stringify(ev).slice(0, 120)})`);
+  ok((await duena(() => HO.platoAgotar(N, IT, true, 'hoy'))).ok && (await duena(() => SE.servicioVisible(M2, SV, false))).ok && (await duena(() => HO.platoAgotar(N, IF, false, 'hoy'))).ok, 'apagarlo sí se puede, y lo que nada retiene se enciende igual');
+  const der = await LD.misDerechos(DU);
+  ok([Tn.vacante, Tn.propiedad, Tn.carro, Tn.servicio].every((x) => der.some((y) => y.numero === x)) && !(await LD.misDerechos(AJ)).some((y) => Object.values(Tn).includes(y.numero)), 'Mi cuenta › Moderación los lista a quien puede contestar, y a nadie más');
+  await q(`update items set sell = true where id = $1`, [SV]);
+  for (const [n, t, id] of CASOS.filter((x) => x[0] !== 'comentario')) { const r = await como(E1, () => AD.levantarDerechos(Tn[n], 'mostrar', 'error', 'Nos equivocamos')); ok(r.ok && vio[t](await uno(t, id)), `${n}: vuelve a mostrarse al levantar el aviso (${msg(r)})`); }
+  const kk = async (n) => { const z = await LD.contestar(AU, n, contra()); return z.ok ? caso(n, 'dmca_counter') : null; };
+  const qn = await kk(Tn.comentario), rno = await como(E1, () => AC.decidirContra(qn, 'no', 'No es la persona que lo escribió.'));
+  ok(rno.ok && (await avisos(AU, 'dmca_contra_no')).some((x) => /No es la persona/.test(x.body)) && !vio.com_comments(await uno('com_comments', CC)) && !(await LD.contestar(AU, Tn.comentario, contra())).ok, '«No procede» una respuesta: se le dice por qué, sigue oculto y no se manda otra');
+  const PD = await pub('Con demanda'), ad = await mandar(base([`${URL}/comunidad/p/${PD}`])); await como(E1, async () => AC.decidirDmca(await caso(ad.numero), 'aceptar', 'Completo'));
+  const qd = await kk(ad.numero); await dueno([[`update dmca_notices set email_confirmed_at = now() where number = $1`, [ad.numero]]]); const antesD = await como(E1, () => AC.decidirContra(qd, 'demanda', 'Llegó la demanda')); await como(E1, () => AC.decidirContra(qd, 'pasar', 'Trae todo')); const dem = await como(E1, () => AC.decidirContra(qd, 'demanda', 'Llegó la demanda por correo'));
+  const kd = await q1(`select k.* from dmca_counters k join dmca_notices n on n.id = k.notice_id where n.number = $1`, [ad.numero]);
+  await dueno([[`update dmca_counters set from_on = current_date - 5, until_on = current_date - 1 where id = $1`, [kd.id]]]); await LD.barrerDerechos();
+  ok(!antesD.ok && dem.ok && kd.status === 'lawsuit' && kd.lawsuit_by === S1 && (await uno('com_posts', PD)).status === 'hidden' && !(await como(E1, () => AC.decidirContra(qd, 'mostrar', 'ya'))).ok && (await avisos(AU, 'dmca_contra_demanda')).length === 1, '«Avisaron una demanda»: solo con el plazo corriendo; pasado el plazo sigue oculto y se le dice a quien lo publicó');
+  const fin1 = await como(E1, () => AD.levantarDerechos(ad.numero, 'cerrar', 'retirado', 'La demanda terminó')); ok(fin1.ok && !!(await aviso1(ad.numero)).closed_at && (await uno('com_posts', PD)).status === 'hidden', 'terminada la demanda, el caso se cierra y sigue oculto');
+
+  console.log('8c · Cerrar un negocio por reincidencia');
+  const CE = await negocio('cierra');
+  for (let i = 0; i < 3; i++) { const f = await foto('business', CE, DU), a = await mandar(base([`${URL}/medios/n/${f}.jpg`])); await como(E1, async () => AC.decidirDmca(await caso(a.numero), 'aceptar', 'Completo')); }
+  const QC = (await q1(`select id::text from queue_items where queue = 'dmca' and subject_kind = 'business' and subject_id = $1 and status = 'open'`, [CE]))?.id;
+  const OP = (await q1(`insert into operations (user_id, business_id, client_key, service_fee_cents, small_order_fee_cents, pay_mode, kind, city_id, number, status, stage, mode, total_cents, subtotal_cents) values ($1, $2, gen_random_uuid(), 0, 0, 'local', 'order', 'hzl', $3, 'confirmed', 'accepted', 'pickup', 1500, 1500) returning id::text`, [AU, CE, `DER-${RUN}`])).id;
+  await q(`update businesses set status = 'hidden' where id = $1`, [CE]); const oc = await como(E1, () => AC.decidirReincide(QC, 'cerrar', 'Tres avisos'));
+  ok(!oc.ok && /ya no está activo/.test(msg(oc)) && (await q1(`select status from queue_items where id = $1`, [QC])).status === 'open', 'si el negocio ya no está activo, lo dice y el caso sigue abierto');
+  await q(`update businesses set status = 'active' where id = $1`, [CE]); const conOp = await como(E1, () => AC.decidirReincide(QC, 'cerrar', 'Tres avisos')), kce = await CO.caso(E1, QC);
+  ok(!conOp.ok && /pedido/.test(msg(conOp)) && (await uno('businesses', CE)).status === 'active' && (await q1(`select status from queue_items where id = $1`, [QC])).status === 'open' && kce.dmca.curso?.some((x) => /pedido/.test(x.es)), `(4) con algo en curso no se cierra, y dice qué (${msg(conOp)})`);
+  await q(`update operations set status = 'cancelled' where id = $1`, [OP]); const rc = await como(E1, () => AC.decidirReincide(QC, 'cerrar', 'Tres avisos aceptados')), bc = await uno('businesses', CE);
+  ok(!!QC && rc.ok && bc.status === 'closed' && bc.status_reason === 'Tres avisos aceptados' && (await q1(`select status from queue_items where id = $1`, [QC])).status === 'decided', `un negocio con tres: un Admin lo cierra, con su motivo (${msg(rc)})`);
+  const PA2 = cargaApp('lib/panel.ts');
+  ok(!!(await duena(() => PA2.accesoPanel(CE))), 'y el dueño sigue entrando a su panel');
+  ok((await uno('users', DU)).status === 'active', 'y la cuenta del dueño sigue');
+  console.log('8d · La revisión de permisos y datos');
+  // (1) y (8) Quien es parte, o solo puede ver, no recibe los datos de nadie.
+  const PX = await pub('Es del equipo'), ax = await mandar(base([`${URL}/comunidad/p/${PX}`], { correo: `v.ictima+1.${RUN}@gmail.com` })), qx = await caso(ax.numero), limpioDe = (k) => !/Calle Secreta|555 0199|ejemplo\.com|gmail\.com|Rosa Marte/i.test(JSON.stringify(k));
+  const kp = await CO.caso(equipo(AU), qx);
+  ok(!!kp && kp.suyoP && !kp.dmca && limpioDe(kp), '(1) quien lo publicó, siendo del equipo: ni la dirección, ni el teléfono, ni el correo, ni la firma');
+  await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Otro', 'active', '{ord}')`, [M2, S2]);
+  const FX = await foto('business', M2, DU), an = await mandar(base([`${URL}/medios/n/${FX}.jpg`])), qan = await caso(an.numero), kn = await CO.caso(equipo(S2), qan);
+  ok(!!kn && kn.suyoN && !kn.dmca && limpioDe(kn), '(1) y quien es del negocio, tampoco');
+  await q(`update users set email = $2 where id = $1`, [S2, `victima@gmail.com`]); await dueno([[`update dmca_notices set email_hash = $2 where number = $1`, [ax.numero, CI.huella('dmca:victima@gmail.com')]]]);
+  const kv = await CO.caso(equipo(S2), qx); ok(!!kv && !kv.dmca && limpioDe(kv) && /tuyo/.test(msg(await como(equipo(S2), () => AC.decidirDmca(qx, 'no', 'x mal')))), '(1) ni quien lo mandó');
+  const kver = await CO.caso(equipo(S1, { puede: (a, b) => b === 'ver' }), qx); ok(!!kver.dmca && !kver.dmca.datos && limpioDe(kver), '(8) con solo ver, el caso sin los datos');
+  // (3) Levantar o cerrar: la misma comprobación, también sin nada oculto.
+  await como(E1, () => AC.decidirDmca(qx, 'aceptar', 'Completo'));
+  ok(/tuyo/.test(msg(await como(equipo(S2), () => AD.levantarDerechos(ax.numero, 'cerrar', 'error', 'lo mandé yo')))), '(3) quien mandó el aviso no lo cierra ni lo levanta');
+  const lista = async (st) => (await LD.avisosAceptados(st, ax.numero, null)).filas.length; ok(await lista(E1) === 1 && await lista(equipo(S2)) === 0 && await lista(equipo(AU)) === 0, '(1) y la lista de aceptados no se lo enseña a quien es parte');
+  await dueno([[`update dmca_items set status = 'kept', held = false where notice_id = (select id from dmca_notices where number = $1)`, [ax.numero]]]);
+  ok(/tuyo/.test(msg(await como(equipo(AU), () => AD.levantarDerechos(ax.numero, 'cerrar', 'error', 'cerrar lo mío')))), '(3) ni lo cierra quien lo publicó, aunque ya no quede nada oculto');
+  // (5) Lo señalado de otra ciudad.
+  const otra = (await q1(`select id from cities where id <> 'hzl' order by id limit 1`)).id, SH = equipo(S1, { cities: ['hzl'] });
+  const ay = await mandar(base([{ url: `${URL}/n/${M2}`, detalle: 'La foto de la entrada' }])), qy = await caso(ay.numero), ny = await aviso1(ay.numero), iy = await q1(`select id::text from dmca_items where notice_id = $1`, [ny.id]);
+  await dueno([[`insert into dmca_items (notice_id, city_id, kind, target_id, path, owner_side, user_id) values ($1, $2, 'com_post', $3, '/x', 'persona', $4)`, [ny.id, otra, PC, AU]]]);
+  const kc5 = await CO.caso(SH, qy); ok(!kc5?.dmca && limpioDe(kc5 ?? {}) && !!(await CO.caso(E1, qy)).dmca, '(5) con algo de otra ciudad, el caso no enseña los datos');
+  ok(/otra ciudad/.test(msg(await como(SH, () => AC.senalarDmca(qy, iy.id, `media:${FX}`, 'Es esta')))), '(5) ni se señala');
+  const PZ = await pub('Dos ciudades'), az = await mandar(base([`${URL}/comunidad/p/${PZ}`])); await como(E1, async () => AC.decidirDmca(await caso(az.numero), 'aceptar', 'Completo')); const qz = await kk(az.numero);
+  const czE = async () => q1(`select k.* from dmca_counters k join dmca_notices n on n.id = k.notice_id where n.number = $1 order by k.id desc limit 1`, [az.numero]);
+  await dueno([[`insert into dmca_items (notice_id, city_id, kind, target_id, path, owner_side, user_id, status) values ((select id from dmca_notices where number = $1), $2, 'com_post', $3, '/x', 'persona', $4, 'kept')`, [az.numero, otra, PC, AU]]]);
+  ok(/otra ciudad/.test(msg(await como(SH, () => AC.decidirContra(qz, 'falta', 'Falta algo')))), '(5) ni se decide la respuesta');
+  if ((await czE()).status !== 'received') await dueno([[`update dmca_counters set status = 'received' where id = $1`, [(await czE()).id]], [`update queue_items set status = 'open' where id = $1`, [qz]]]);
+  // (2) El nombre y la dirección de quien contesta no van a un correo que nadie confirmó.
+  const nCor = async () => (await correos(az.numero)).length, an1 = await nCor(), sinC = await como(E1, () => AC.decidirContra(qz, 'pasar', 'Trae todo'));
+  ok(!sinC.ok && /sin confirmar/.test(msg(sinC)) && /carta/.test(msg(sinC)) && await nCor() === an1 && (await czE()).status === 'received', '(2) con el correo sin confirmar no se pasa por correo: lo dice');
+  const porC = await como(E1, () => AC.decidirContra(qz, 'carta', 'Mandada por carta certificada')); ok(porC.ok && await nCor() === an1 && !!(await czE()).from_on && +(await q1(`select count(*) n from audit_entries where action = 'derechos.contra.carta' and actor_id = $1`, [S1])).n === 1, '(2) mandada por carta: se anota, corre el plazo y no sale ningún correo');
+  // (7) Un comentario hecho como negocio es del negocio.
+  const CN = (await q1(`insert into com_comments (post_id, author_user_id, city_id, body, business_id) values ($1, $2, 'hzl', 'Un comentario del negocio con texto ajeno', $3) returning id::text`, [PC, AJ, M2])).id;
+  const a7 = await mandar(base([`${URL}/comunidad/p/${PC}#c${CN}`])), i7 = await q1(`select i.* from dmca_items i join dmca_notices n on n.id = i.notice_id where n.number = $1`, [a7.numero]), q7 = await caso(a7.numero);
+  await q(`update users set email = null where id = $1`, [S2]);
+  ok(i7.owner_side === 'negocio' && i7.business_id === M2 && /negocio tuyo/.test(msg(await como(equipo(S2), () => AC.decidirDmca(q7, 'falta', 'Falta algo')))), '(7) un comentario hecho como negocio es del negocio: alguien de su equipo no lo decide');
+  const r0 = (await q1(`select derechos_reincidencia(null, $1) n`, [M2])).n; await como(E1, () => AC.decidirDmca(q7, 'aceptar', 'Completo')); ok((await q1(`select derechos_reincidencia(null, $1) n`, [M2])).n === r0 + 1, '(7) y cuenta para la reincidencia del negocio');
+  // (4) Los topes.
+  await dueno([[`delete from rate_counters where scope like 'dmca_%'`, []]]); const mas = []; for (const x of [`Vic.Tima${RUN}@gmail.com`, `victima${RUN}+1@gmail.com`, `victima${RUN}+2@googlemail.com`, `v.i.ctima${RUN}+3@gmail.com`]) mas.push(await mandar(base([`${URL}/comunidad/p/${P2}`], { correo: x })));
+  ok(mas.map((r) => r.ok).join() === 'true,true,true,false', '(4) el mismo buzón con + o con puntos cuenta como uno');
+  const hoyN = +(await q1(`select count(*) n from dmca_notices where created_at > now() - interval '1 day' and source = 'formulario'`)).n;
+  await dueno([[`insert into dmca_notices (city_id, source, lang, work) select 'hzl', 'formulario', 'es', 'Relleno ' || $2::text from generate_series(1, $1::int)`, [Math.max(0, 200 - hoyN), RUN]]]);
+  const g1 = await mandar(base([`${URL}/comunidad/p/${P2}`])), g2 = await mandar(base([`${URL}/comunidad/p/${P2}`]));
+  ok(g1.ok && g2.ok && !!(await caso(g1.numero)) && !!(await caso(g2.numero)) && (await correos(g1.numero)).length === 0 && g1.sinAcuse === true, '(4) pasado el tope global el aviso entra a la cola igual; solo no sale el acuse');
+  ok((await avisos(S1, 'dmca_plazo')).filter((x) => /sin acuse/.test(x.body)).length === 1, '(4) y el equipo recibe una alerta, una sola vez');
+  // (6) Un correo privado que falla no deja la dirección en claro.
+  process.env.TOLATINO_CORREO_MODO = 'ses'; const COR = cargarApp('apps/web/lib/correo/index.ts', { ...STUBS, 'apps/web/lib/correo/ses.ts': { enviarSES: async () => ({ ok: false, error: '400 Email address is not verified: privada@ejemplo.com' }), sesListo: () => true } });
+  const e6 = await COR.encolar({ userId: null, to: `privada.${RUN}@ejemplo.com`, tpl: 'dmca', subject: 'x', html: 'x', text: 'x', ref: ['dmca_notice', String(ny.id)], idem: `der6:${RUN}`, privado: true });
+  for (let i = 0; i < 20 && (await uno('email_outbox', e6.id)).status === 'pendiente'; i++) await new Promise((z) => setTimeout(z, 100)); delete process.env.TOLATINO_CORREO_MODO; const f6 = await uno('email_outbox', e6.id);
+  ok(f6.error === '400' && !/ejemplo/.test(JSON.stringify(f6)), `(6) de un correo privado que falla se guarda solo el código (${f6.status}: ${f6.error})`);
+
+  console.log('8e · Estados y carreras');
+  const acepta = async (n) => como(E1, async () => AC.decidirDmca(await caso(n), 'aceptar', 'Completo')), levanta = (n) => como(E1, () => AD.levantarDerechos(n, 'mostrar', 'retirado', 'Lo retiró')), man = async (u, o) => (await mandar(base([`${URL}${u}`], o))).numero;
+  // (1a) Dos avisos sobre lo mismo.
+  const D1 = await pub('Dos avisos'), n1a = await man(`/comunidad/p/${D1}`), n1b = await man(`/comunidad/p/${D1}`); await acepta(n1a); await acepta(n1b);
+  await levanta(n1a); const e1 = (await uno('com_posts', D1)).status, a1s = (await avisos(AU, 'dmca_sigue')).length, v1s = (await avisos(AU, 'dmca_visible')).length; await levanta(n1b);
+  ok(e1 === 'hidden' && (await uno('com_posts', D1)).status === 'visible' && a1s === 1 && (await avisos(AU, 'dmca_visible')).length === v1s + 1, '(1a) dos avisos sobre lo mismo: vuelve al levantar los dos; con uno solo sigue oculto, y así se dice');
+  // (1b) Otra causa mientras está retenido: publicación, comentario, plato, novedad, comentario de novedad, vacante, evento, reseña, propiedad, carro y foto.
+  const NB = await novedad(M2, `Otra causa ${RUN}`), KB = (await q1(`insert into post_comments (post_id, user_id, body) values ($1, $2, 'Otro comentario en la novedad') returning id::text`, [NB, AU])).id, FB = await foto('business', M2, DU), PB = await pub('Otra causa'), EVR = cargaApp('lib/evt-revision.ts');
+  const CB = (await q1(`insert into com_comments (post_id, author_user_id, city_id, body) values ($1, $2, 'hzl', 'Otro comentario con texto de alguien') returning id::text`, [PC, AU])).id;
+  const OTRA = [['publicación', 'com_posts', PB, `/comunidad/p/${PB}`, null, (o) => CM.pubOcultar(PB, o, 'Otra causa')], ['comentario', 'com_comments', CB, `/comunidad/p/${PC}#c${CB}`, null, (o) => CM.cmComOcultar(CB, o, 'Otra causa')],
+    ['servicio', 'items', SV, `/n/${M2}?producto=${SV}`, null, (o) => AN.platoOcultar(M2, SV, o, 'Otra causa')], ['propiedad', 'items', PR, `/n/${INM}?producto=${PR}`, null, (o) => AN.propiedadOcultar(INM, PR, o, 'Otra causa')], ['carro', 'items', CA, `/n/${DEA}?producto=${CA}`, null, (o) => AN.carroOcultar(DEA, CA, o, 'Otra causa')],
+    ['vacante', 'job_postings', VA, `/n/${M2}/empleo/${VA}`, null, (o) => AN.vacanteOcultar(M2, VA, o, 'Otra causa')], ['evento', 'events', EV.id, `/eventos/${EV.slug}`, null, async (o) => { const e = await EVR.ocultarEvento(E1, EV.id, o, 'Otra causa'); return { ok: !e.err, mensaje: e.err }; }],
+    ['novedad', 'business_posts', NB, `/n/${M2}`, `post:${NB}`, (o) => AN.novedadOcultar(M2, NB, o, 'Otra causa')], ['reseña', 'reviews', RE, `/n/${M2}`, `review:${RE}`, (o) => AN.resenaOcultar(M2, RE, o, 'Otra causa')], ['foto', 'media', FB, `/medios/n/${FB}.jpg`, null, (o) => AN.foto(M2, FB, o, 'Otra causa')],
+    ['comentario de novedad', 'post_comments', KB, `/n/${M2}`, `post_comment:${KB}`, (o) => AN.comentarioOcultar(M2, KB, o, 'Otra causa')]];
+  const ve = { ...vio, com_posts: (x) => x.status === 'visible', business_posts: (x) => !x.hidden_at, media: (x) => x.status === 'visible' };
+  const conAviso = async (ruta, senal) => { const a = await mandar(base([senal ? { url: `${URL}${ruta}`, detalle: 'Lo que se ve en la página' } : `${URL}${ruta}`])), qi = await caso(a.numero); if (!a.ok) console.log('   ', ruta, msg(a)); if (senal) { const it = (await CO.caso(E1, qi)).dmca.S.find((x) => x.kind === 'page'); await como(E1, () => AC.senalarDmca(qi, it.id, senal, 'Es esta')); } return a.numero; };
+  for (const [n, t, id, ruta, senal, oc] of OTRA) {
+    const x1 = await conAviso(ruta, senal); await acepta(x1); const h = await como(E1, () => oc(true)); const l = await levanta(x1), tras = ve[t](await uno(t, id)); const vu = await como(E1, () => oc(false));
+    ok(h.ok && l.ok && !tras && vu.ok && ve[t](await uno(t, id)), `(1b) ${n}: ocultada también por otra causa, al levantar el aviso sigue oculta, y el equipo la restaura (${msg(h)})`);
+  }
+  for (const [n, t, id, ruta, senal, oc] of OTRA) {
+    const x1 = await conAviso(ruta, senal); await como(E1, () => oc(true)); await acepta(x1); await levanta(x1); const queda = !ve[t](await uno(t, id)); await como(E1, () => oc(false));
+    const x2 = await conAviso(ruta, senal); await como(E1, () => oc(true)); await acepta(x2); const rr = await como(E1, () => oc(false)), sigue = !ve[t](await uno(t, id)); await levanta(x2);
+    ok(queda && !rr.ok && sigue && ve[t](await uno(t, id)), `(1c) ${n}: ya oculta por otra causa, sigue; y si esa causa se resuelve mientras tanto, vuelve al levantar el aviso`);
+  }
+  const FR = await foto('com_post', PB, AU), xr = await man(`/medios/n/${FR}.jpg`); await q(`update media set status = 'review' where id = $1`, [FR]); await acepta(xr); await cargaApp('lib/derechos-retencion.ts').noVuelve(db, 'media', FR, (a) => a); await levanta(xr);
+  ok((await uno('media', FR)).status === 'visible', '(1c) una foto en revisión que se aprueba mientras el aviso la retiene vuelve al levantarlo');
+  // (3) La reincidencia cuenta cosas, no avisos, y no lo que tiene una respuesta pendiente.
+  const RZ = await persona('Repite'), PQ = await pub('La misma', RZ), mism = []; for (let i = 0; i < 3; i++) mism.push(await man(`/comunidad/p/${PQ}`)); for (const x of mism) await acepta(x);
+  const cu = async () => (await q1(`select derechos_reincidencia($1, null) n`, [RZ])).n, c3 = await cu(); await LD.contestar(RZ, mism[0], contra()); await LD.contestar(RZ, mism[1], contra()); await LD.contestar(RZ, mism[2], contra());
+  ok(c3 === 1 && await cu() === 0, `(3) tres avisos sobre lo mismo cuentan uno (${c3}), y con una respuesta pendiente, ninguno`);
+  // (5) Una respuesta que nadie pasa.
+  const k5 = await q1(`select k.* from dmca_counters k join dmca_notices n on n.id = k.notice_id where n.number = $1`, [mism[0]]); await dueno([[`update dmca_counters set created_at = now() - interval '9 days' where id = $1`, [k5.id]], [`update queue_items set priority = 'normal' where queue = 'dmca' and subject_kind = 'dmca_counter' and subject_id = $1`, [String(k5.id)]]]);
+  await LD.barrerDerechos(); await LD.barrerDerechos();
+  ok((await avisos(S1, 'dmca_plazo')).filter((x) => x.body.includes(mism[0]) && /sin pasar/.test(x.body)).length === 1 && (await q1(`select priority from queue_items where queue = 'dmca' and subject_kind = 'dmca_counter' and subject_id = $1`, [String(k5.id)])).priority === 'alta', '(5) una respuesta que nadie pasa en 3 días hábiles: una alerta y prioridad alta');
+  await LD.confirmarAviso('x'.repeat(30)); await dueno([[`update dmca_notices set email_confirmed_at = now() where number = any ($1)`, [mism]]]);
+  const q5 = await caso(mism[0], 'dmca_counter'); await como(E1, () => AC.decidirContra(q5, 'pasar', 'Trae todo')); const k5b = await q1(`select until_on::text h, derechos_mas_habiles((now() at time zone 'America/New_York')::date, 14)::text d from dmca_counters where id = $1`, [k5.id]);
+  ok(k5b.h === k5b.d, '(5) el plazo corre desde que se pasa, no desde que llegó');
+  // (6) Todos a la vez, sin bloquearse.
+  const q6 = await caso(mism[1], 'dmca_counter'), k6 = (await q1(`select k.id::text from dmca_counters k join dmca_notices n on n.id = k.notice_id where n.number = $1`, [mism[1]])).id; let trab = 0;
+  for (let i = 0; i < 6; i++) await Promise.all([como(E1, () => AC.decidirContra(q6, 'demanda', 'Demanda')), LD.volverPorContra(k6, S1), como(E1, () => AC.decidirContra(q6, 'mostrar', 'Ya')), como(equipo(S1, { cities: [otra] }), () => AD.levantarDerechos(mism[1], 'mostrar', 'error', 'Nada'))].map((p) => p.catch((e) => { trab++; console.log('   ', e.message); })));
+  ok(trab === 0, '(6) decidir, volver a mostrar y levantar a la vez: nadie se traba');
+  // (7) Una aceptación a medias.
+  const PM = await pub('A medias'), nm7 = await man(`/comunidad/p/${PM}`); await dueno([[`update dmca_items set held = true where notice_id = (select id from dmca_notices where number = $1)`, [nm7]], [`update com_posts set status = 'hidden', hidden_by = 'admin', hidden_at = now(), hidden_reason = $2 where id = $1`, [PM, `Aviso de derechos de autor ${nm7}`]]]);
+  const qm7 = await caso(nm7), rm7 = await como(E1, () => AC.decidirDmca(qm7, 'no', 'No usa la obra'));
+  ok(rm7.ok && (await uno('com_posts', PM)).status === 'visible', `(7) a medias y no procede: lo que se alcanzó a ocultar vuelve (${msg(rm7)})`);
+  const PM2 = await pub('A medias dos'), nm8 = await man(`/comunidad/p/${PM2}`); await dueno([[`update dmca_items set held = true where notice_id = (select id from dmca_notices where number = $1)`, [nm8]], [`update com_posts set status = 'hidden', hidden_by = 'admin', hidden_at = now(), hidden_reason = $2 where id = $1`, [PM2, `Aviso de derechos de autor ${nm8}`]]]);
+  ok((await acepta(nm8)).ok && (await levanta(nm8)).ok && (await uno('com_posts', PM2)).status === 'visible', '(7) a medias y se acepta otra vez: termina');
+  // (8) El cierre por silencio.
+  const q8 = await caso(mism[2], 'dmca_counter'); await como(E1, () => AC.decidirContra(q8, 'falta', 'Falta la dirección')); await dueno([[`update dmca_notices set decided_at = now() - interval '40 days' where number = $1`, [mism[2]]]]); await LD.barrerDerechos(); const ab8 = !(await aviso1(mism[2])).closed_at;
+  await dueno([[`update dmca_counters set decided_at = now() - interval '31 days' where notice_id = (select id from dmca_notices where number = $1)`, [mism[2]]]]); await LD.barrerDerechos();
+  ok(ab8 && !!(await aviso1(mism[2])).closed_at, '(8) el cierre por silencio cuenta desde que se pidió lo que falta');
+  // (9) La fusión de negocios.
+  const Q9 = await negocio('queda'), U9 = await negocio('dup'), F9 = await foto('business', U9, DU), n9 = await man(`/medios/n/${F9}.jpg`); await acepta(n9);
+  const f9 = await D.tx((c) => cargaApp('lib/negocio-cambios.ts').aplicarFusion(c, { queda: Q9, dup: U9, aprobo: S1, motivo: 'Es el mismo' }));
+  ok(f9.ok && (await q1(`select i.business_id b from dmca_items i join dmca_notices n on n.id = i.notice_id where n.number = $1`, [n9])).b === Q9 && (await q1(`select derechos_reincidencia(null, $1) n`, [Q9])).n === 1 && !!(await LD.miAviso(DU, n9)), `(9) al juntar dos negocios, sus avisos pasan al que queda (${f9.msg ?? ''})`);
+  // (10) Pasar por correo: no dejó, no salió, y mandarlo otra vez.
+  const PT = await pub('Por carta'); await como(E1, () => AD.altaDerechos(base([`${URL}/comunidad/p/${PT}`], { correo: '' }), 'carta', false)); const nt = (await q1(`select number n from dmca_notices order by id desc limit 1`)).n; await acepta(nt); const qt = await kk(nt), rt = await como(E1, () => AC.decidirContra(qt, 'pasar', 'Trae todo'));
+  ok(!rt.ok && /no dejó correo/.test(msg(rt)), `(10) sin correo, lo dice (${msg(rt)})`);
+  const c10 = (await correos(mism[0])).length, re10 = await como(E1, () => AC.decidirContra(q5, 'reenviar', 'No le llegó')); ok(re10.ok && (await correos(mism[0])).length === c10 + 1 && (await q1(`select until_on::text h from dmca_counters where id = $1`, [k5.id])).h === k5b.h, '(10) se manda otra vez, sin mover el plazo');
+
   console.log('9 · A mano, cierre y purga');
   const am = await como(E1, () => AD.altaDerechos(base([`${URL}/comunidad/p/${P3}`], { correo: '' }), 'carta', false));
   const nm = await q1(`select * from dmca_notices where entered_by = $1 order by id desc limit 1`, [S1]);
@@ -203,11 +373,14 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
   const nf = await aviso1(a2.numero);
   ok(!pronto && await vacio() && nf.work === null && nf.email_hash === null && nf.purged_at, 'los datos se vacían pasados retener_derechos_meses, no antes');
   await dueno([[`update email_outbox set created_at = now() - interval '8 days' where tpl = 'dmca' and ref_id = $1`, [n1.id]]]); await LD.retenerDerechos();
+  await dueno([[`update dmca_notices set closed_at = now() - interval '37 months' where number = $1`, [ad.numero]]]); await LD.retenerDerechos();
+  const m10 = await q1(`select n.reason a, (select max(k.reason) from dmca_counters k where k.notice_id = n.id) b, (select max(x.reason) from queue_items x where x.queue = 'dmca' and ((x.subject_kind = 'dmca_notice' and x.subject_id = n.id::text) or (x.subject_kind = 'dmca_counter' and x.subject_id in (select k.id::text from dmca_counters k where k.notice_id = n.id)))) c from dmca_notices n where n.number = $1`, [ad.numero]);
+  ok(m10.a === null && m10.b === null && m10.c === null, '(10) y con ellos los motivos que escribió el equipo');
   ok((await correos(a1.numero)).every((x) => !x.private_enc && x.private_purged_at), 'y el correo guardado, a los 7 días');
   ok(!secreto.test(await todo()) && !/Calle Autora/.test(await todo()), 'al final, nada en claro en ninguna tabla');
   } catch (e) { mal++; console.log('  ✗ se cortó:', e.stack?.split('\n').slice(0, 4).join(' | ')); }
   // Deja la semilla como estaba.
-  const ids = (await dueno([[`select id::text from dmca_notices where work like '%' || $3 or id in (select notice_id from dmca_items where user_id = any ($1::uuid[]) or business_id = any ($2::text[]))`, [U, BIZ, RUN]]])).rows.map((x) => x.id);
+  const ids = (await dueno([[`select id::text from dmca_notices where work like '%' || $3 or work is null or id in (select notice_id from dmca_items where user_id = any ($1::uuid[]) or business_id = any ($2::text[]))`, [U, BIZ, RUN]]])).rows.map((x) => x.id);
   await dueno([
     [`delete from queue_items where queue = 'dmca' and ((subject_kind = 'dmca_notice' and subject_id = any ($1::text[])) or (subject_kind = 'dmca_counter' and subject_id in (select id::text from dmca_counters where notice_id = any ($1::bigint[]))))`, [ids]],
     [`delete from queue_items where subject_id = any ($1::text[]) or (subject_kind = 'appeal' and subject_id in (select id::text from appeals where user_id = any ($2::uuid[])))`, [[...U, ...BIZ], U]],
@@ -215,6 +388,7 @@ const dueno = async (L) => { const c = await db.connect(); try { await c.query('
     [`delete from email_outbox where tpl = 'dmca' and ref_id = any ($1::text[])`, [ids]], [`delete from dmca_items where notice_id = any ($1::bigint[])`, [ids]], [`delete from dmca_counters where notice_id = any ($1::bigint[])`, [ids]], [`delete from dmca_notices where id = any ($1::bigint[])`, [ids]],
     [`delete from audit_entries where actor_id = any ($1::text[]) or (target_kind = 'dmca_notice' and target_id = any ($2::text[]))`, [U, ids]], [`delete from staff_reads where staff_id = any ($1::uuid[])`, [U]], [`delete from notifications where user_id = any ($1::uuid[]) or tpl like '%dmca%'`, [U]], [`delete from appeals where user_id = any ($1::uuid[])`, [U]],
     [`delete from sanctions where target_id = any ($1::text[])`, [U]], [`delete from staff_members where user_id = any ($1::uuid[])`, [U]], [`delete from media where uploaded_by = any ($1::uuid[])`, [U]], [`delete from com_posts where author_user_id = any ($1::uuid[])`, [U]],
+    [`delete from operations where business_id = any ($1::text[])`, [BIZ]], ...['vehicle_listings', 'property_listings', 'dealer_settings', 'job_postings', 'reviews'].map((t) => [`delete from ${t} where business_id = any ($1::text[])`, [BIZ]]), [`delete from event_changes where event_id in (select id from events where business_id = any ($1::text[]))`, [BIZ]], [`delete from events where business_id = any ($1::text[])`, [BIZ]], [`delete from post_comments where user_id = any ($1::uuid[])`, [U]], [`delete from com_comments where author_user_id = any ($1::uuid[])`, [U]],
     [`delete from photo_text_refs where media_id not in (select id from media) and tabla = 'items' and fila in (select id::text from items where business_id = any ($1::text[]))`, [BIZ]], [`delete from business_posts where business_id = any ($1::text[])`, [BIZ]], [`delete from items where business_id = any ($1::text[])`, [BIZ]], [`delete from business_members where business_id = any ($1::text[])`, [BIZ]], [`delete from business_stats_cache where business_id = any ($1::text[])`, [BIZ]], [`delete from businesses where id = any ($1::text[])`, [BIZ]],
     [`delete from rate_counters where scope like 'dmca_%'`, []], [`delete from users where id = any ($1::uuid[])`, [U]],
   ]);

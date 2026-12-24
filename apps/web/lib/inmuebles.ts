@@ -247,6 +247,7 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
   if (x.status === st) return { ok: true };
   if (st === "rented" && x.deal !== "renta") return err("«Rentada» es de las propiedades en renta.", "“Rented” is for rentals.");
   if (st === "sold" && x.deal !== "venta") return err("«Vendida» es de las propiedades en venta.", "“Sold” is for properties for sale.");
+  if (visible(st)) { const der = await (await import("./derechos-retencion")).avisoPanel(c, "item", itemId); if (der) return err(der.es, der.en); }
   if (visible(st) && !visible(x.status)) {
     const t = await topeFree(c, negocio, itemId); if (t) return t;
     if (x.deal === "renta" && VIVIENDA(x.kind) && !(x.vp ?? []).some((v) => v.on !== false)) return err("Deja al menos una hora de visita.", "Keep at least one viewing time.");

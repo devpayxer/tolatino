@@ -1,4 +1,5 @@
 "use server";
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
@@ -101,6 +102,8 @@ export async function articuloRentaVisible(negocio: string, itemId: string, visi
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string" || !/^\d{1,18}$/.test(itemId)) return SIN;
   return tx(async (c) => {
+    const der = visible && (await c.query(`select 1 from items where id = $1::bigint and business_id = $2`, [itemId, a.negocio.id])).rowCount ? await avisoPanel(c, "item", itemId) : null;
+    if (der) return noA(der.es, der.en);
     const r = (await c.query<{ n: string }>(`update items set sell = $3, updated_at = now() where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null returning name->>'es' as n`, [itemId, a.negocio.id, !!visible])).rows[0];
     if (!r) return noA("Ese artículo ya no está.", "That item is gone.");
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,

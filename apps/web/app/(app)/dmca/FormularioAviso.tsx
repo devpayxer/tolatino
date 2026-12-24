@@ -7,11 +7,11 @@ import { FRASES, MAX_ENLACES, type Bi, type CampoAviso, type EntradaAviso } from
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { enviarAviso } from "./acciones";
 
-type R = { ok: true; numero?: string } | { ok: false; msg: Bi; campo?: CampoAviso };
+type R = { ok: true; numero?: string; sinAcuse?: true } | { ok: false; msg: Bi; campo?: CampoAviso };
 export function FormularioAviso({ es, mandar, sinCorreo = false }: { es: boolean; mandar?: (p: EntradaAviso) => Promise<R>; sinCorreo?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [f, setF] = useState({ nombre: "", direccion: "", telefono: "", correo: "", obra: "", firma: "" }), [L, setL] = useState([{ url: "", detalle: "" }]);
-  const [c, setC] = useState({ buenaFe: false, exacto: false, perjurio: false }), [err, setErr] = useState<{ m: string; campo?: CampoAviso } | null>(null), [busy, setBusy] = useState(false), [listo, setListo] = useState<string | null>(null);
+  const [c, setC] = useState({ buenaFe: false, exacto: false, perjurio: false }), [err, setErr] = useState<{ m: string; campo?: CampoAviso } | null>(null), [busy, setBusy] = useState(false), [listo, setListo] = useState<string | null>(null), [acuse, setAcuse] = useState(true);
   const web = useRef<HTMLInputElement>(null);
   const campo = (k: keyof typeof f, t: string, o: Partial<Extract<Bloque, { type: "field" }>> = {}): Bloque => ({ type: "field", k: t, val: f[k], onChange: (v) => { setF({ ...f, [k]: v }); if (err) setErr(null); }, max: 240, ...o });
   const enlace = (i: number, x: Partial<{ url: string; detalle: string }>) => { setL(L.map((y, j) => (j === i ? { ...y, ...x } : y))); if (err) setErr(null); };
@@ -23,10 +23,10 @@ export function FormularioAviso({ es, mandar, sinCorreo = false }: { es: boolean
     setBusy(false);
     if (!r) return setErr({ m: E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") });
     if (!r.ok) return setErr({ m: E2(r.msg.es, r.msg.en), campo: r.campo });
-    setListo(r.numero ?? "");
+    setListo(r.numero ?? ""); setAcuse(!r.sinAcuse);
   };
   if (listo !== null) return <div role="status"><PanelBloques bloques={[{ type: "empty", icon: "check", t: listo ? E2(`Recibimos tu aviso ${listo}`, `We received your notice ${listo}`) : E2("Aviso guardado", "Notice saved"),
-    s: E2("Te mandamos un correo: ábrelo y confirma que es tuyo. Una persona del equipo revisa el aviso y te escribe.", "We sent you an email: open it and confirm it is yours. A person on the team reviews the notice and writes to you.") }]} /></div>;
+    s: !acuse ? E2("Una persona del equipo revisa el aviso y te escribe. Guarda este número.", "A person on the team reviews the notice and writes to you. Keep this number.") : E2("Te mandamos un correo: ábrelo y confirma que es tuyo. Una persona del equipo revisa el aviso y te escribe.", "We sent you an email: open it and confirm it is yours. A person on the team reviews the notice and writes to you.") }]} /></div>;
   const B: Bloque[] = [
     { type: "group", k: E2("QUIÉN ERES", "WHO YOU ARE"), first: true },
     campo("nombre", E2("Nombre completo", "Full name"), { max: 120 }), campo("direccion", E2("Dirección", "Address")), campo("telefono", E2("Teléfono", "Phone"), { im: "tel", max: 30 }),

@@ -263,8 +263,12 @@ export async function caso(s: Staff, id: string) {
   // 23 dic · Negocios reportados: qué es, cómo está ahora, cuántas personas, sus motivos y sus notas (nunca quién reportó).
   if (q.queue === "dmca") {
     // 24 dic · Los datos de quien firma se leen solo aquí, con el caso abierto y declarando a la persona del equipo (dmca_private tiene RLS).
-    const dmca = q.status === "open" ? await (await import("./derechos")).datosDmca(s.id, q.subject_kind, q.subject_id) : null;
-    return { ...base, negocio, dmca, esAdmin: s.role === "admin" };
+    // Quien es parte (lo publicó, es de su negocio, contestó o mandó el aviso) no recibe nada de la otra parte; con algo de otra ciudad, tampoco; con solo ver, sin los datos.
+    const Dc = await import("./derechos"), av = q.subject_kind === "dmca_notice" ? q.subject_id : q.subject_kind === "dmca_counter" ? (await Dc.contraFila(q.subject_id))?.aviso ?? null : null;
+    const parte = av ? await Dc.esParte(db(), s.id, av) : null, otraCiudad = !!av && !(await Dc.deSusCiudades(db(), s.cities, av));
+    const ajeno = !suyoP && !suyoN && !pk.desconocido && !parte && !otraCiudad;
+    const dmca = q.status === "open" && ajeno ? await Dc.datosDmca(s.id, q.subject_kind, q.subject_id, base.puedeDecidir) : null;
+    return { ...base, suyoP: suyoP || parte === "persona", suyoN: suyoN || parte === "negocio", otraCiudad, negocio, dmca, esAdmin: s.role === "admin" };
   }
   if (q.queue === "repNeg") {
     const { datosRepNeg } = await import("./admin-rep-neg");

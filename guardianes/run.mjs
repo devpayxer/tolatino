@@ -20993,8 +20993,8 @@ const guardianes = {
       [ACO, "abrir", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /\n  return q;\n/], [ACO, "tomarCaso", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /update queue_items/],
       [ACO, "repartir", P, String.raw`c, uid, \.\.\.k\.cuentas`, /update queue_items set assigned_to = \$2/], [ACO, "repartir", N, String.raw`c, uid, \.\.\.k\.negocios`, /update queue_items set assigned_to = \$2/],
       // 24 dic · Derechos de autor: abrirDmca (de quién es lo señalado; el negocio, en abrir) y levantar un aviso.
-      [ACO, "abrirDmca", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /\n  return q;\n/], [A + "acciones-derechos.ts", "levantarDerechos", P, String.raw`c, s\.id, \.\.\.L\.map\(\(x\) => x\.user_id\)`, /update dmca_counters/],
-      [A + "acciones-derechos.ts", "levantarDerechos", N, String.raw`c, s\.id, \.\.\.L\.map\(\(x\) => x\.business_id\)`, /update dmca_counters/],
+      [ACO, "abrirDmca", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /\n  return q;\n/], [A + "acciones-derechos.ts", "levantarDerechos", P, String.raw`c, s\.id, \.\.\.P\.map\(\(x\) => x\.user_id\)`, /update dmca_counters/],
+      [A + "acciones-derechos.ts", "levantarDerechos", N, String.raw`c, s\.id, \.\.\.P\.map\(\(x\) => x\.business_id\)`, /update dmca_counters/],
       [ACO, "decidirSop", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /anotarDevolucionPago\(|update help_requests|cerrar\(/], [ACO, "reponerSop", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /reponerEn\(|update help_requests/],
       [ACO, "decidirRec", N, String.raw`c, s\.id, bid`, /update recommendations/], [ACO, "verNinoCaso", N, String.raw`db\(\), s\.id, q\.biz`, /leerNino\(/],
       ...[["decidirMedios", /update media|decidirFotoPorPersona\(|cerrar\(/], ["decidirVideo", /update business_videos/], ["decidirRec", /update recommendations/], ["decidirRep", /update reviews|cerrar\(/], ["decidirRepNeg", /cambiarEstado\(|propiedadOcultar\(|update content_reports|cerrar\(/], ["decidirReincide", /aplicarSancion\(|cambiarEstado\(|cerrar\(/],

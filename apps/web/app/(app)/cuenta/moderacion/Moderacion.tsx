@@ -10,13 +10,14 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AvisoMod, MisAvisos } from "@/lib/apelaciones";
+import { COSA_D, type CosaD } from "@/lib/derechos-comun";
 import { APELABLE, MAX_APELACION, MIN_APELACION } from "@/lib/moderacion-comun";
 import { pedirRevisionFoto } from "../../acciones";
 import { apelarAccion } from "./acciones";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export function Moderacion({ es, yo, uno, buscado, lista }: { es: boolean; yo: Yo; uno: AvisoMod | null; buscado: boolean; lista: MisAvisos | null }) {
+export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es: boolean; yo: Yo; uno: AvisoMod | null; buscado: boolean; lista: MisAvisos | null; derechos?: { numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [txt, setTxt] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -85,8 +86,12 @@ export function Moderacion({ es, yo, uno, buscado, lista }: { es: boolean; yo: Y
 
   const L = lista ?? { items: [], decididas: [] };
   const B: (Bloque | null | false)[] = [];
-  if (!L.items.length && !L.decididas.length) B.push({ type: "empty", ic: "shield", t: E2("Nada por aquí", "Nothing here"), s: E2("Si To'Latino oculta algo tuyo o te sanciona, lo ves aquí con el motivo y puedes apelar.", "If To'Latino hides something of yours or sanctions you, you see it here with the reason and can appeal.") });
+  if (!L.items.length && !L.decididas.length && !derechos.length) B.push({ type: "empty", ic: "shield", t: E2("Nada por aquí", "Nothing here"), s: E2("Si To'Latino oculta algo tuyo o te sanciona, lo ves aquí con el motivo y puedes apelar.", "If To'Latino hides something of yours or sanctions you, you see it here with the reason and can appeal.") });
   const fotos = L.items.filter((a) => a.fotoRev), otros = L.items.filter((a) => !a.fotoRev);
+  if (derechos.length) {
+    B.push({ type: "sec", t: E2("Avisos de derechos de autor", "Copyright notices"), s: E2("Alguien dice que usa una obra suya. Toca uno para verlo y contestar.", "Someone says it uses a work of theirs. Tap one to see it and answer.") });
+    B.push({ type: "rows", rows: derechos.map((d) => ({ key: d.numero, ic: "shield", t: `${bi(COSA_D[d.cosa])}${d.n > 1 ? E2(` y ${d.n - 1} más`, ` and ${d.n - 1} more`) : ""}${d.negocio ? ` · ${d.negocio}` : ""}`, s: `${d.numero} · ${dia(d.at)}`, chev: true, on: () => router.push(`/cuenta/derechos/${d.numero}`) })) });
+  }
   if (fotos.length) {
     B.push({ type: "sec", t: E2("Tus fotos sin publicar", "Your unpublished photos"), s: E2("Toca una para ver por qué y pedir que la revise una persona.", "Tap one to see why and ask a person to review it.") });
     B.push({ type: "rows", rows: fotos.map((a) => ({ key: `${a.k}${a.id}`, ph: a.foto, phIc: true, t: que(a), s: a.fotoRev?.motivo ? bi(a.fotoRev.motivo).toUpperCase() : dia(a.at).toUpperCase(),

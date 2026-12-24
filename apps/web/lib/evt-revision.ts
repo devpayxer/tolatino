@@ -1,5 +1,5 @@
 import "server-only";
-import { calla, noVuelve } from "./derechos-retencion";
+import { calla, noVuelve, soloPorAviso } from "./derechos-retencion";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { RUTA_AVISO } from "./apelaciones";
@@ -91,7 +91,7 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
     if (!e || (s.cities.length && !s.cities.includes(e.city_id))) return { err: "Ese evento no existe." };
     // 30 nov (0260) · Ni ocultar ni volver a mostrar un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
-    if (ocultar === !!e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    if (ocultar === !!e.hidden_at && !(ocultar && (await soloPorAviso(c, "event", id)))) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
     const dr = ocultar ? null : await noVuelve(c, "event", id, E2);
     if (dr) return { err: dr };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3 where id = $1::bigint`, [id, s.id, m]);

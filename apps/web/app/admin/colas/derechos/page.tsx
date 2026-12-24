@@ -9,6 +9,6 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ n?: string; despues?: string }> }) {
   const s = await requerir("colas", "ver"), sp = await searchParams;
   if (!colasVisibles(s).includes("dmca")) notFound();
-  const l = await avisosAceptados(s.cities, sp.n ?? null, sp.despues ?? null);
+  const l = await avisosAceptados(s, sp.n ?? null, sp.despues ?? null);
   return <DerechosAdmin filas={l.filas} mas={l.mas} puede={s.puede("colas", "aprobar")} n={sp.n ?? ""} />;
 }

@@ -277,6 +277,7 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
     `select v.status, v.vin from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint and v.business_id = $2 and i.removed_at is null for update of v`, [itemId, negocio])).rows[0];
   if (!x) return err("Ese vehículo ya no está.", "That vehicle is gone.");
   if (x.status === st) return { ok: true };
+  if (visibleCarro(st)) { const der = await (await import("./derechos-retencion")).avisoPanel(c, "item", itemId); if (der) return err(der.es, der.en); }
   if (visibleCarro(st) && !visibleCarro(x.status)) { const t = await topeFree(c, negocio, itemId); if (t) return t; }
   if (desdeHerramienta && st === "sold") {
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and v.status in ('lot', 'pending') and i.status = 'live' and i.removed_at is null`, [negocio])).rows[0]!.n;

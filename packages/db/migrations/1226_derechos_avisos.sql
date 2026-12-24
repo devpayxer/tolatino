@@ -33,7 +33,7 @@ create table if not exists dmca_notices (
   created_at         timestamptz not null default now(),
   check ((source = 'formulario') = (entered_by is null)),
   check ((status = 'received') = (decided_at is null)),
-  check (status = 'received' or (decided_by is not null and reason is not null)),
+  check (status = 'received' or (decided_by is not null and (reason is not null or purged_at is not null))),
   check (closed_at is null or status <> 'received'),
   check (purged_at is null or closed_at is not null),
   check (work is not null or purged_at is not null)
@@ -62,6 +62,7 @@ create table if not exists dmca_counters (
   lawsuit_by      uuid references users (id),
   warned_from_at  timestamptz,
   warned_last_at  timestamptz,
+  warned_wait_at  timestamptz, -- la alerta de una respuesta que nadie pasó
   created_at      timestamptz not null default now(),
   check ((sent_at is null) = (from_on is null) and (sent_at is null) = (until_on is null)),
   check (until_on >= from_on),
@@ -162,10 +163,10 @@ end $$;
 drop trigger if exists dmca_notices_antes on dmca_notices;
 create trigger dmca_notices_antes before update or delete on dmca_notices for each row execute function dmca_notices_antes();
 
--- La contranotificación: los plazos los pone la base al pasarla (entre 10 y 14 días hábiles, aunque Configuración dijera otra cosa) y no se mueven. El
--- mínimo corre desde que se le pasó a quien avisó; el máximo, desde que llegó (nunca antes del mínimo).
+-- La contranotificación: los plazos los pone la base al pasarla (entre 10 y 14 días hábiles, aunque Configuración dijera otra cosa) y no se mueven. Los
+-- dos corren desde que se le pasó a quien avisó (por confirmar con el abogado).
 create or replace function dmca_counters_antes() returns trigger language plpgsql set search_path = public, pg_temp as $$
-declare hoy date; llego date; tz text; mn int; mx int;
+declare hoy date; tz text; mn int; mx int;
 begin
   if tg_op = 'DELETE' then raise exception 'una contranotificación no se borra'; end if;
   if (new.notice_id, new.city_id, new.user_id, new.signed_at, new.created_at) is distinct from (old.notice_id, old.city_id, old.user_id, old.signed_at, old.created_at) then
@@ -175,10 +176,10 @@ begin
     if not ((old.status = 'received' and new.status in ('incomplete', 'rejected', 'sent', 'closed')) or (old.status = 'sent' and new.status in ('lawsuit', 'restored', 'closed'))
          or (old.status = 'lawsuit' and new.status = 'closed')) then raise exception 'la contranotificación no pasa de % a %', old.status, new.status; end if;
     select coalesce(c.timezone, 'America/New_York') into tz from cities c where c.id = old.city_id;
-    hoy := (now() at time zone tz)::date; llego := (old.created_at at time zone tz)::date;
+    hoy := (now() at time zone tz)::date;
     if new.status = 'sent' then
       mn := least(14, greatest(10, cfg_int('dmca_volver_min_dias'))); mx := least(14, greatest(mn, cfg_int('dmca_volver_max_dias')));
-      new.sent_at := now(); new.from_on := derechos_mas_habiles(hoy, mn); new.until_on := greatest(new.from_on, derechos_mas_habiles(llego, mx));
+      new.sent_at := now(); new.from_on := derechos_mas_habiles(hoy, mn); new.until_on := derechos_mas_habiles(hoy, mx);
     elsif new.status = 'restored' and (hoy < old.from_on or old.lawsuit_at is not null) then
       raise exception 'todavía no se puede volver a mostrar: % (o avisaron una demanda)', old.from_on;
     end if;

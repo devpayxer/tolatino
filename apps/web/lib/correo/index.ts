@@ -45,7 +45,7 @@ async function mandar(id: string) {
   const { pv, ...carta } = c;
   const r = await enviarSES({ ...carta, cabeceras });
   if (r.ok) await db().query(`update email_outbox set status = 'enviado', provider_id = $2, sent_at = now(), error = null, private_enc = null, private_purged_at = case when $3 then now() else private_purged_at end where id = $1`, [id, r.id, !!pv]);
-  else await db().query(`update email_outbox set status = 'fallo', error = $2 where id = $1`, [id, r.error]);
+  else await db().query(`update email_outbox set status = 'fallo', error = $2 where id = $1`, [id, pv ? /^(\d{3}|sin_llave)\b/.exec(r.error)?.[1] ?? "red" : r.error]); // de un privado, solo el código: el texto del proveedor puede citar la dirección
 }
 /* Reintenta lo pendiente o fallido (lo llama el proceso perezoso de la app; un reloj propio llega con el lanzamiento). */
 let ultimo = 0;
