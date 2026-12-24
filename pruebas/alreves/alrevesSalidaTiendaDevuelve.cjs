@@ -16,7 +16,7 @@ const casos = [
   [LA, 'if (x.kind === "balance" && x.lst === "cancelled") await soltarCuotas(x.op);', 'if (false) void 0;', 'repararPlanes'],
   [LA, 'await deberPlan(c, x, v.siCancela.cargo,', 'await deberPlan(c, x, 0,', 'cancelarPlan'],
   [LA, 'if (vivo !== "active" && vivo !== "late") return no(', 'if (false) return no(', 'pagarCuota'],
-  [LA, 'if (l.cancelado) return l.ok ? no(', 'if (false) return l.ok ? no(', 'pagarCuota'],
+  [LA, 'if (l.cancelado) return { ...(l.ok ? no(', 'if (false) return { ...(l.ok ? no(', 'pagarCuota'],
   [LA, 'if (!p.vivo) {', 'if (false) {', 'liquidarCuota'],
   [LA, 'else if (["cancelled", "declined", "expired"].includes(x.ost)', 'else if (x.ost !== "pending"', 'repararPlanes'],
   [LA, 'Math.round((pagado * p.cargo) / 100) : 0,', 'Math.round((pagado * 20) / 100) : 0,', 'el cargo del acuerdo aceptado'],

@@ -5,10 +5,10 @@
    resumen al lado. Compuesto con el sistema de diseño.
    P-2 · Si lleva algo por encargo, «Cuándo» son los días y horas del encargo (lleno se ve lleno), solo con tarjeta y solo para recoger, y antes de enviar se ven
    el total con impuesto, cuándo se cobra, hasta cuándo contesta la tienda y hasta cuándo se cancela gratis (como el pago de Comida; todo lo decide el servidor). */
-import { verAviso } from "@/lib/ver-aviso";
+import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentType } from "react";
 import type { OpcionesApartar } from "@/lib/apartados";
 import { guardarCarrito, leerCarrito, lineaValida, llaveLinea, type Carrito } from "../Tienda";
 import { fechasApartado, mandarApartado, verCuenta } from "./acciones";
@@ -24,6 +24,7 @@ import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { refrescar } from "@/lib/nativo/senal";
 
 type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,7 +45,9 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [carro, setCarro] = useState<Carrito | null>(null), [paso, setPaso] = useState(0), [nota, setNota] = useState(""), [sms, setSms] = useState(true);
   const [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
+  const [mandando, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
+  // S-48 · Mientras se vuelven a leer los precios que cambiaron no se puede confirmar: lo que se manda es siempre lo que se ve.
+  const [releyendo, releer] = useTransition(), ocupado = mandando || releyendo;
   // Envío de la tienda (4q-2): ¿cómo lo recibes?, la tarjeta (se retiene hoy, se cobra al enviarlo) y la dirección.
   const puedeEnviar = !!o.envio && !!pago, [como, setComo] = useState<"tienda" | "envio">("tienda");
   const [acepto, setAcepto] = useState(false);
@@ -124,12 +127,14 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
     if (!mandado.current) clave.current = leerIntento("apartado", o.negocio.id, contenido)?.clave ?? clave.current;
     mandado.current = true;
     guardarIntento("apartado", o.negocio.id, contenido, { clave: clave.current, total: null, sin: [] });
-    const r = await mandarApartado({ negocio: o.negocio.id, lineas: L.map((l) => ({ item: l.item, qty: l.qty, v: l.v ?? null, ...(hayEnc && l.c ? { campos: l.c } : {}) })), dia: fuera ? "" : dia!.f, hora: fuera ? 0 : h!, nota, sms, clave: clave.current, envio: envio && tarjeta ? { pm: tarjeta.pm, dir: dir?.id ?? null } : null, plan: conPlan && tarjeta ? { pm: tarjeta.pm, acepto } : null, pago: (ahora || hayEnc) && tarjeta ? { pm: tarjeta.pm } : null, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), visto: cuenta?.total }).then((x) => { if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("apartado", o.negocio.id); return x; }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await mandarApartado({ negocio: o.negocio.id, lineas: L.map((l) => ({ item: l.item, qty: l.qty, v: l.v ?? null, ...(hayEnc && l.c ? { campos: l.c } : {}) })), dia: fuera ? "" : dia!.f, hora: fuera ? 0 : h!, nota, sms, clave: clave.current, envio: envio && tarjeta ? { pm: tarjeta.pm, dir: dir?.id ?? null } : null, plan: conPlan && cu && tarjeta ? { pm: tarjeta.pm, acepto, visto: { abono: cu.abono, cuota: cu.pagos[0]!, regla: o.plan! } } : null, pago: (ahora || hayEnc) && tarjeta ? { pm: tarjeta.pm } : null, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), visto: tot }).then((x) => { if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("apartado", o.negocio.id); return x; }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     const nuevo = await llave.contesto(r, r.ok ? `/apartado/${r.numero}` : null);
     setOcupado(false);
     if (!nuevo) return;
     if (r.ok) { guardarCarrito(o.negocio.id, []); router.push(`/apartado/${r.numero}`); } else if (!V.pide(r, () => { void enviar(); })) {
       setError(es ? r.msg.es : r.msg.en); setVez((v) => v + 1);
+      // S-48 · Cambió lo que cuesta (o la regla del plan): se lee de nuevo, se enseña y se confirma otra vez; en plan, el acuerdo nuevo se lee y se acepta otra vez.
+      if ("cambio" in r && r.cambio) { if (conPlan) { setAcepto(false); setPaso(1); } releer(() => refrescar(router)); verAlerta(); }
       // P-2 · Qué corregir: otro día (se piden otra vez) o una línea (se vuelve a agregar desde la tienda).
       const x = "encargo" in r ? (r.encargo as { fecha?: true; item?: string } | undefined) : undefined;
       if (x?.fecha) { setHoraE(null); setPaso(1); }

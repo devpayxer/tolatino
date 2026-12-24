@@ -1,4 +1,5 @@
 "use server";
+import { respuestaDePedido } from "@/lib/palabra-pedido";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -124,8 +125,8 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));
-  const r = await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
-    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
+  const r = respuestaDePedido(String(numero ?? ""), await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
+    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) })));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true };
 }

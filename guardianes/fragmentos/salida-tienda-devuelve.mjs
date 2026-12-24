@@ -15,7 +15,7 @@ const SALIDAS = [
   [A, "cobrarApartado", ["if (monto <= 0) {", "await tomarCobros(c, opId);", "idem: `cero-${p.num}`", "await saldar(`cero-${p.num}`)", "if (hecho && enCaja) {", "await deberCaja(c, opId, p.num);", "await saldar(`caja-${p.num}`)"]],
   [A, "repararApartados", [TOMA, DEBE, "await saldar(idem)"]],
   [LA, "cancelarPlan", [TOMA, "await planTomado(c, x.op)", "for no key update", "await planDe(x.op, c)", "update layaway_plans set status = 'cancelled'", "await deberPlan(c, x, v.siCancela.cargo,", "await soltarCuotas(x.op)", "await saldar(llavePlan(x.numero))", '"lay_cancelado"', '"biz_apartado"', "await dicho(llavePlan(x.numero))"]],
-  [LA, "pagarCuota", ["await planTomado(c, x.op)", 'if (vivo !== "active" && vivo !== "late") return no(', "cob.retenerPedido(", "await liquidarCuota(", "if (l.cancelado) return l.ok ? no("]],
+  [LA, "pagarCuota", ["await planTomado(c, x.op)", 'if (vivo !== "active" && vivo !== "late") return no(', "cob.retenerPedido(", "await liquidarCuota(", "if (l.cancelado) return { ...(l.ok ? no("]],
   [LA, "liquidarCuota", ["if (!p.vivo) { await soltarCuotas(p.op, p.id); return", "await pasarela.cobrar(", "if (!vivo) return {", "if (hecho?.vivo) await avisarPago("]],
   // Otra talla de algo «Agotado» ni se ofrece ni se acepta; si era lo único, termina con su deuda.
   [A, "apartadoCliente", ["await estaAgotado(c, l.item)", "await cerrarPropuestas(c, x.op, \"expired\")", "await deber(c, { opId: x.op, idem, motivo: { es: \"La otra talla ya no estaba\""]],

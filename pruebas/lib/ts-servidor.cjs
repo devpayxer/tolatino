@@ -81,7 +81,16 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)drive-dinero$/.test(m)) return DOBLE_DRIVE;
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
+    // 24 dic (MER-0b) · «Llegué» y «Va por el pedido» de quien lo lleva ahora (lib/reparto-comun.ts) no tienen importaciones: se carga la real, sin stub.
+    if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
+    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
+    // 24 dic (MER-0a) · Pesar una línea (lib/pesar.ts: solo la conexión que le pasan y la foto nueva), lo que la persona vio (lib/monto-visto.ts) y las unidades y
+    // alérgenos (lib/unidad-venta.ts), sin importaciones: se cargan las reales, sin stub.
+    if (/(^|\/)pesar$/.test(m)) return cargar('apps/web/lib/pesar.ts');
+    if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
+    if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)cobro-queda$/.test(m)) return cargar('apps/web/lib/cobro-queda.ts');
     // 24 dic (S-82) · Lo que se debe devolver (lib/devolucion-sola.ts): se carga la real, con la base, los cobros y los textos que la prueba ya pasó en stubs. Sin su base
@@ -92,8 +101,6 @@ function cargar(rel, stubs = {}) {
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
     if (/(^|\/)llave-servidor$/.test(m)) return DOBLE_LLAVE;
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
-    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
-    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.

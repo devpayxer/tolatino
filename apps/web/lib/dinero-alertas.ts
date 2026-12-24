@@ -97,7 +97,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   visit_stuck: { es: "nadie dijo cómo terminó una cita", en: "nobody said how a booking ended" },
   plan_visit_lost: { es: "una visita de un plan que no se pudo reponer", en: "a plan visit that could not be replaced" },
   served_unbilled: { es: "un mes con servicio que no se cobró", en: "a month with service that was not charged" },
-  entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
+  entrega_stuck: { es: "un pedido sin cerrar", en: "an order not closed" },
   listo_stuck: { es: "un pedido pasó su hora y sigue abierto", en: "an order is past its time and still open" },
   mesa_disputa: { es: "una garantía de mesa por decidir", en: "a table guarantee to decide" },
 };

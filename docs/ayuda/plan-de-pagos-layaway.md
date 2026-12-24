@@ -33,10 +33,13 @@ un **abono** y lo pagas en partes, **sin intereses**. Te lo entregan cuando term
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Cambió el precio o el plan mientras lo mirabas | Si subió, o si cambió la regla del plan, no se retiene nada: ves lo nuevo, lees el acuerdo y lo aceptas otra vez. Si bajó, pagas el menor y te lo decimos. |
+| Ya pagaste esa cuota en otra pantalla o en la tienda | «Pagar $X» paga solo la cuota que ves: te dice que ya está pagada y no cobra otra. |
 | La tienda no lo tiene | Se libera el abono completo. No se cobra nada. |
 | La tienda no responde en 4 horas | Vence y se libera el abono. |
 | Cancelas antes de que confirmen | Se libera el abono. |
 | Cancelas un plan vivo | Te devuelven **lo abonado menos el cargo** (10 % de lo abonado, o lo que diga el acuerdo): lo pagado en la app vuelve a tu tarjeta; lo pagado en la tienda te lo devuelve la tienda. El artículo vuelve al estante. |
+| Ibas a cancelar y el costo cambió (la tienda confirmó o entró un pago) | No se cancela nada: ves lo que cuesta ahora y decides otra vez. |
 | Cancelas mientras un pago se está cobrando | El plan se cancela igual. Ese pago no lleva cargo: si no se cobró, se suelta de tu tarjeta en unos minutos; si se cobró, vuelve completo. |
 | Ya pagaste todo el plan | No se cancela desde la app: pasa a recogerlo o habla con la tienda. |
 | Un pago se atrasa | Se marca atrasado y te avisamos. Te avisamos también 2 días antes de cada pago. |
@@ -87,10 +90,13 @@ pay for it in parts, **with no interest**. They hand it to you when you finish p
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The price or the plan changed while you were looking | If it went up, or the plan rule changed, nothing is held: you see the new amounts, read the agreement and accept it again. If it went down, you pay the lower one and we tell you. |
+| You already paid that installment on another screen or at the store | "Pay $X" pays only the installment you see: it tells you it is already paid and does not charge another one. |
 | The store does not have it | The whole down payment is released. Nothing is charged. |
 | The store does not reply within 4 hours | It expires and the down payment is released. |
 | You cancel before they confirm | The down payment is released. |
 | You cancel a live plan | They refund you **what you paid minus the fee** (10 % of what you paid, or whatever the agreement says): what was paid in the app goes back to your card; what was paid at the store is refunded by the store. The item goes back on the shelf. |
+| You were about to cancel and the cost changed (the store confirmed or a payment went in) | Nothing is cancelled: you see what it costs now and decide again. |
 | You cancel while a payment is being charged | The plan is cancelled anyway. That payment has no fee: if it was not charged, it comes off your card in a few minutes; if it was charged, all of it goes back. |
 | You already paid the whole plan | It cannot be cancelled from the app: pick it up or talk to the store. |
 | A payment is late | It is marked late and we notify you. We also notify you 2 days before each payment. |

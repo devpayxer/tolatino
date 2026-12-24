@@ -10,10 +10,14 @@ const RAIZ = new URL("../..", import.meta.url).pathname;
 const D = RAIZ + "docs/diseno/pantallas/datos/";
 // 23 nov · El prototipo trae un ayudante P(id, h) que arma una dirección de images.pexels.com y que nadie usa (el P que sí se usa lo declara otra función con otros
 // argumentos). Se quita al portar: nada que corra en producción lleva la dirección de otra empresa (guardián sinFotosAjenasEnProduccion).
-const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat");
-const flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
+let datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat");
+let flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
 // 23 dic · Nada viene marcado hasta que el consultorio lo diga: el prototipo ya no trae seguros puestos (si vuelven, esto se para; también lo mira altaConDestino).
 if (/k: 'ins'[^\n]*def: \['/.test(flujo)) throw new Error("el prototipo trae seguros ya marcados: el alta diría que el consultorio los acepta sin haberlo dicho");
+// 24 dic (MER-0b) · «Se pesa delante de ti» solo lo dice el mercado que marca su balanza de frente al cliente: lo que se propone al publicar dice lo que siempre es cierto.
+const PESAR = [["'Se pesa delante del cliente y paga el peso real.', 'Weighed in front of the client, who pays the real weight.'", "'El cliente paga el peso real, con foto de la balanza.', 'The client pays the real weight, with a photo of the scale.'"],
+  ["'Lo que va por peso se pesa delante de ti y pagas el peso real.', 'Anything sold by weight is weighed in front of you and you pay the real weight.'", "'Lo que va por peso se cobra por su peso real.', 'Anything sold by weight is charged at its real weight.'"]];
+for (const [de, a] of PESAR) { if (!(datos + flujo).includes(de)) throw new Error("el prototipo ya no trae ese texto del peso: revisar este paso"); datos = datos.replaceAll(de, a); flujo = flujo.replaceAll(de, a); }
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])
   if (/localStorage|document\.|Date\.now\(|Math\.random/.test(t.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error(`${n}: ya no es puro, revisar`);

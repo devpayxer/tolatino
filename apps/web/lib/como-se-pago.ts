@@ -7,11 +7,11 @@ import { usd } from "./dinero-comun";
 export type Cobro = { ret: number; cob: number; dev: number; camino: number; lib: number; mal: number };
 /* Se interpola en una consulta cuyo alias de operations es `o`, dentro de txAcceso. */
 export const COBRO_SQL = `(select jsonb_build_object(
-    'ret', coalesce(sum(coalesce(p.held_cents, p.amount_cents)) filter (where p.status = 'held'), 0)::int,
+    'ret', coalesce(sum(coalesce(p.held_cents, p.amount_cents)) filter (where p.status = 'held' or (p.status = 'released' and p.failure_code is not distinct from 'soltar')), 0)::int,
     'cob', coalesce(sum(p.amount_cents) filter (where p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int,
     'dev', coalesce(sum(p.refunded_cents), 0)::int,
     'camino', coalesce((select sum(r.amount_cents) from refunds r join payments q on q.id = r.payment_id where q.operation_id = o.id and q.kind in ('full', 'extra') and r.status = 'pending'), 0)::int,
-    'lib', count(*) filter (where p.status = 'released')::int,
+    'lib', count(*) filter (where p.status = 'released' and p.failure_code is distinct from 'soltar')::int,
     'mal', count(*) filter (where p.status = 'failed')::int) from payments p where p.operation_id = o.id and p.kind in ('full', 'extra'))`;
 
 /* vivo: sigue en curso · cerrado: no se dio (cancelado, no aceptado, sin respuesta) · hecho: entregado, recogido o devuelto a la tienda. */

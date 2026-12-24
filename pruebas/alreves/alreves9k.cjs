@@ -107,6 +107,8 @@ const casos = [
   ['devolverDiceLoQueQueda', DEQ, ' party: ["deposit"],', ''],
   ['devolverDiceLoQueQueda', DEQ, "p.kind in ('deposit', 'estimate', 'extra', 'visit')", "p.kind in ('deposit')"],
   ['devolverDiceLoQueQueda', ACO, 'case when o.kind = \'appointment\' then ${QUEDA_CITA}', 'case when o.kind = \'appointment\' then 0'],
+  ['devolverDiceLoQueQueda', ACO, 'then (select max(${TOPE_COBRO_SQL}) from payments p', 'then (select sum(${TOPE_COBRO_SQL}) from payments p'],
+  ['devolverDiceLoQueQueda', ACO, "jsonb_set(${YA_DEL_CASO}, '{sigue}', 'false')", 'null'],
   ['devolverDiceLoQueQueda', SEQ, '(x.disputa ? 0 : x.queda)', 'x.queda'],
   ['devolverDiceLoQueQueda', CLA, 'if (q.k === "appointment") {', 'if (q.k === "nunca") {'],
   ['devolverDiceLoQueQueda', SEQ, 'if (op?.k === "appointment" && !previa)', 'if (op?.k === "nunca" && !previa)'],

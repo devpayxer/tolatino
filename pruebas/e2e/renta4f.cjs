@@ -49,7 +49,8 @@ const limpiar = () => {
     await clic(card.getByRole('button', { name: 'Apartar' })); await m.waitForURL(/\/rentar\?a=/); await m.getByText('¿Cuántos días?').waitFor();
     if (dias) await clic(m.getByRole('button', { name: dias }));
   };
-  const confirmarApartar = async () => { await clic(m.getByRole('button', { name: /^Apartar · \$/ })); await m.waitForURL(/\/renta\/T-\d+/); await m.getByText('APARTADA').first().waitFor(); return m.url().split('/renta/')[1]; };
+  // S-70 · De noche el primer día para recoger es mañana y antes de su día no se entrega: se pone para hoy (la fecha del dato, no el reloj).
+  const confirmarApartar = async () => { await clic(m.getByRole('button', { name: /^Apartar · \$/ })); await m.waitForURL(/\/renta\/T-\d+/); await m.getByText('APARTADA').first().waitFor(); const T = m.url().split('/renta/')[1]; sql(`update rentals r set pick_on = h.d, due_on = h.d + r.days from (select (now() at time zone 'America/New_York')::date as d) h where r.pick_on > h.d and r.operation_id = (select id from operations where number = '${T}')`); return T; };
 
   // ── 1. La Tienda en la ficha ──
   await m.goto(B + `/n/${D}?tab=shop`); await m.locator('[data-screen-label="Ficha · tienda"]').waitFor();
@@ -94,13 +95,16 @@ const limpiar = () => {
   await m.goto(B + `/renta/${T1}`); await m.getByText('SE PASÓ EL DÍA').first().waitFor(); ok(true, 'cliente: SE PASÓ EL DÍA');
   ok(sql(`select count(*) from notifications where tpl = 'renta_tarde' and ref_id = '${T1}'`) === '1', 'aviso de tarde, una sola vez');
   await m.goto(B + `/renta/${T1}`); ok(sql(`select count(*) from notifications where tpl = 'renta_tarde' and ref_id = '${T1}'`) === '1', 'abrir otra vez no repite el aviso');
-  await panelDet(T1); ok(!!(await vis(h.getByText(/Llegó 1 día tarde: al tocar «La devolvió» se descuentan \$25 del depósito y se libera el resto \(\$25\)/))), 'panel: 1 día tarde → $25 del depósito, $25 se libera');
+  await panelDet(T1); ok(!!(await vis(h.getByText(/Llegó 1 día tarde: le pedimos \$25 a .+No se cobra al marcar: tiene al menos 24 horas.+ahí se liberan \$25/))), 'panel: 1 día tarde → pide $25, no se cobra al marcar, $25 se libera');
   await h.screenshot({ path: OUT + 'r6-panel-tarde-d.png', fullPage: true });
   await clic(h.getByRole('button', { name: 'La devolvió', exact: true })); await h.getByText('Listo: devuelta.').first().waitFor();
-  ok(R(T1, "r.status || '|' || r.late_days || '|' || r.late_cents") === 'back|1|2500', 'devuelta: 1 día tarde, $25');
-  ok(P(T1) === 'rental:captured:5000:300,security:captured:2500:150,rental:captured:2500:150', 'del depósito se capturaron $25 (con la comisión de renta) y el resto se liberó');
-  ok(sql(`select captured_cents || '|' || status from sim_intents where id = (select stripe_payment_intent from payments p join operations o on o.id = p.operation_id where o.number = '${T1}' and p.kind = 'security')`) === '2500|succeeded', 'simulador: captura parcial de $25 sobre $50');
+  ok(R(T1, "r.status || '|' || r.late_days || '|' || r.late_asked_cents || '|' || r.late_cents || '|' || r.late_status") === 'back|1|2500|0|asked', 'devuelta: 1 día tarde, se piden $25');
+  ok(P(T1).includes('security:held:5000:0'), 'al marcar no se cobra nada: el depósito sigue retenido');
   ok(STOCK('Culebra de drenaje 25 pies') === '2', 'la unidad volvió (quedan 2)');
+  await m.goto(B + `/renta/${T1}`); await m.getByText('LA CUENTA DE LOS DÍAS TARDE').first().waitFor(); await clic(m.getByRole('button', { name: 'Está bien' })); await m.getByText('DEVUELTA').first().waitFor();
+  for (let i = 0; i < 40 && !P(T1).includes('security:captured'); i++) await m.waitForTimeout(250);
+  ok(P(T1) === 'rental:captured:5000:300,security:captured:2500:150,rental:captured:2500:150', 'aceptó: del depósito se capturaron $25 (con la comisión de renta) y el resto se liberó');
+  ok(sql(`select captured_cents || '|' || status from sim_intents where id = (select stripe_payment_intent from payments p join operations o on o.id = p.operation_id where o.number = '${T1}' and p.kind = 'security')`) === '2500|succeeded', 'simulador: captura parcial de $25 sobre $50');
   await m.goto(B + `/renta/${T1}`); await m.getByText('DEVUELTA').first().waitFor(); ok(!!(await vis(m.getByText(/Se liberó \$25 a VISA ·· 4242. Llegó 1 día tarde/))), 'cliente: se liberó $25 · 1 día tarde');
   await m.screenshot({ path: OUT + 'r7-devuelta-m.png', fullPage: true });
 
@@ -122,14 +126,14 @@ const limpiar = () => {
   await m.goto(B + `/renta/${T2}`); await m.getByText('TE ENSEÑAN UN DAÑO').first().waitFor(); ok(!!(await vis(m.getByText('«Un peldaño llegó doblado»'))), 'cliente: ve la foto, el monto y la nota');
   await m.screenshot({ path: OUT + 'r9-dano-cliente-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'No estoy de acuerdo' })); await m.getByText('EN REVISIÓN').first().waitFor();
-  ok(sql(`select count(*) from queue_items q join rentals r on r.id::text = q.subject_id join operations o on o.id = r.operation_id where q.queue = 'renta' and q.status = 'open' and o.number = '${T2}'`) === '1', 'entra a la cola «Daños de rentas»');
+  ok(sql(`select count(*) from queue_items q join rentals r on r.id::text = q.subject_id join operations o on o.id = r.operation_id where q.queue = 'renta' and q.status = 'open' and o.number = '${T2}'`) === '1', 'entra a la cola «Rentas por decidir»');
   const a = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); a.on('pageerror', e => err.push(e.message));
   await entrar(a, '5705550199');
   const qid = sql(`select q.id from queue_items q join rentals r on r.id::text = q.subject_id join operations o on o.id = r.operation_id where q.queue = 'renta' and q.status = 'open' and o.number = '${T2}'`);
   await a.goto(B + `/admin/colas?cola=renta&caso=${qid}`); await a.getByText('FOTO DEL DAÑO (LA MANDÓ EL NEGOCIO)').waitFor();
   await a.screenshot({ path: OUT + 'r10-admin-dano-d.png', fullPage: true });
-  await clic(a.getByRole('button', { name: 'Descontar $25' })); await clic(a.getByText('La foto muestra el daño y coincide con la herramienta.'));
-  await clic(a.getByRole('button', { name: 'Descontar', exact: true })); await a.getByText(/Descontado del depósito/).first().waitFor();
+  await clic(a.getByRole('button', { name: 'Decidir el daño' })); await clic(a.getByText('La foto muestra el daño y coincide con la herramienta.'));
+  await clic(a.getByRole('button', { name: 'Decidir', exact: true })); await a.getByText(/El caso se cerró y los dos ya lo saben/).first().waitFor();
   ok(R(T2, 'r.damage_status') === 'charged' && P(T2).includes('security:captured:2500'), 'Super Admin descontó $25 del depósito de $80; el resto se liberó');
   ok(sql(`select count(*) from audit_entries where action = 'renta.dano_descontar' and target_id = '${T2}'`) === '1', 'auditoría con motivo');
 
@@ -141,7 +145,7 @@ const limpiar = () => {
   await h.getByLabel('QUÉ SE DAÑÓ').fill('La cuerda llegó rota');
   for (let i = 0; i < 60 && await h.getByRole('button', { name: 'Mandar el daño' }).isDisabled(); i++) await h.waitForTimeout(250);
   await clic(h.getByRole('button', { name: 'Mandar el daño' })); await h.getByText(/ya ve el daño/).first().waitFor();
-  await m.goto(B + `/renta/${T3}`); await clic(m.getByRole('button', { name: 'Está bien' })); await m.getByText(/se descontó del depósito/).waitFor();
+  await m.goto(B + `/renta/${T3}`); await clic(m.getByRole('button', { name: 'Está bien' })); await m.getByText(/aceptaste el daño/).waitFor(); for (let i = 0; i < 40 && !P(T3).includes('security:captured'); i++) await m.waitForTimeout(250);
   ok(R(T3, 'r.damage_status') === 'charged' && P(T3).includes('security:captured:2500'), 'aceptó: $25 del depósito, el resto liberado');
 
   // ── 8. La tarjeta no pasa al recoger → cambia la tarjeta → pasa ──
@@ -391,7 +395,7 @@ const limpiar = () => {
   // ── 9. Vence a las 48 h y ya no la necesito ──
   sql(`update payment_methods set is_default = (stripe_pm_id = '${PM_OK}') where user_id = ${MARISOL}`);
   await apartar('Máquina de lavar alfombras'); const T5 = await confirmarApartar(); ok(STOCK('Máquina de lavar alfombras') === '1', 'alfombras: quedan 1');
-  sql(`update rentals set expires_at = now() - interval '1 minute' where operation_id = (select id from operations where number = '${T5}')`);
+  sql(`update rentals set pick_on = pick_on - 2, due_on = due_on - 2, expires_at = now() - interval '1 minute' where operation_id = (select id from operations where number = '${T5}')`);
   await m.goto(B + `/renta/${T5}`); await m.getByText('VENCIDA').first().waitFor();
   ok(R(T5, 'r.status') === 'expired' && STOCK('Máquina de lavar alfombras') === '2', 'vencida: volvió la unidad');
   ok(sql(`select count(*) from notifications where tpl = 'renta_vence' and ref_id = '${T5}'`) === '1', 'aviso: tu apartado venció');

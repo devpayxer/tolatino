@@ -48,7 +48,7 @@ const casos6 = [
   [RT6, RRF, "  else if (v?.noLlego) quedo = await cerrarSin(x, id, \"nunca_llego\", true);", "  else if (v?.resultado === \"no_hallado\") quedo = await cerrarSin(x, id, \"nunca_llego\", true);"],
   [RT6, RRF, "  if (quedo === \"sigue\") await alertaSigue(x, h);\n", ""],
   // (5) La vieja se suelta en Stripe antes de anotar la nueva.
-  [RT6, RRF, "  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals", "  await soltarSuelta(x.pi, suelta(x, { es: \"\", en: \"\" }));\n  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals"],
+  [RT6, RRF, "  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    const fijo = await cierreFijado(c, x);\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals", "  await soltarSuelta(x.pi, suelta(x, { es: \"\", en: \"\" }));\n  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    const fijo = await cierreFijado(c, x);\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals"],
   // El aviso dice «tu banco» siempre; la base deja dos renovaciones por retención.
   [RT6, ESF, 'm === "banco" ? "hold_fallo" : "hold_no_renovada"', '"hold_fallo"'],
   [RT6, MG4, "  payment_id      bigint not null unique references payments (id),", "  payment_id      bigint not null references payments (id),"],
@@ -222,7 +222,7 @@ const casos = [
   [FA, PLN, "  if (r.enCamino) return false;\n  await falloPlan(a.id);\n  return false;\n}", "  await falloPlan(a.id);\n  return false;\n}"],
   [FA, PLN, "where id = $1::bigint and next_charge_on = $3::date and status = 'active'`", "where id = $1::bigint`"],
   // Rentas: los días tarde fuera de la transacción de la devolución; el depósito con otra llave por toque; vence con un cobro en camino.
-  [FA, REN, 'detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } }, c);', 'detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } });'],
+  [FA, REN, 'que: "tarde", dias: r.lateD } }, c);', 'que: "tarde", dias: r.lateD } });'],
   [FA, REN, 'idem: `${a.idem}-dep`', 'idem: `${a.idem}-dep-${Date.now()}`'],
   [FA, REN, " and status = 'held' and expires_at < now() and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`", " and status = 'held' and expires_at < now()`"],
   // Patrocinios: en camino termina el patrocinio; la intención no se cierra con el patrocinio nuevo; la renovación sin su intención (sin ref).

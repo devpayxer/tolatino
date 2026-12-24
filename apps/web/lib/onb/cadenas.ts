@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 4b91139fce51cda1aa00fbaeda0a121a842f525780f21a1ae2f90f35e28f99be
+// fuente: sha256 de datos.ts = 2e6b5273b3decaecd0409398891e2c9efce6eb1289fb28ac542a0b77e4d20abb
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -42,7 +42,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("productos", "products"),
     E2("Queso de freír Tropical", "Tropical frying cheese"),
     E2("Pedir", "Order"),
-    E2("Lo que va por peso se pesa delante de ti y pagas el peso real.", "Anything sold by weight is weighed in front of you and you pay the real weight."),
+    E2("Lo que va por peso se cobra por su peso real.", "Anything sold by weight is charged at its real weight."),
     E2("Paquetes", "Packages"),
     E2("Reservar fecha", "Book a date"),
     E2("artículos", "items"),
@@ -338,7 +338,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Aceptas EBT / SNAP", "You take EBT / SNAP"),
     E2("Sale como filtro en Mercados.", "Shows as a filter in Markets."),
     E2("Vendes por libra", "You sell by the pound"),
-    E2("Se pesa delante del cliente y paga el peso real.", "Weighed in front of the client, who pays the real weight."),
+    E2("El cliente paga el peso real, con foto de la balanza.", "The client pays the real weight, with a photo of the scale."),
     E2("Tus productos", "Your products"),
     E2("los colmados", "markets"),
     E2("Tómale foto a tus precios", "Snap your price tags"),

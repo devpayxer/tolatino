@@ -150,8 +150,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
   // C-1 · Comida pide por su menú (o por encargo), Mercados por sus productos y Tiendas aparta lo que tiene en catálogo; sin eso, delivery o recoger es llamando.
   const conCupo = f.pro || (menu?.estado.freeLeft ?? 0) > 0; // Free con el tope del mes gastado: tampoco se pide en la app
-  const sePideEnLaApp = !!(menu && !menu.vacio && conCupo && (menu.pide || menu.estado.encargos.on)) || !!merc?.ord || !!(merc && "may" in merc && merc.may) || (f.cat === "NEG-TIENDA" && !!tienda && tienda.L.length + tienda.V.length > 0);
-  if (!sePideEnLaApp) f.hoy = hoySinPedidos(f.hoy, !!f.telefono, lang);
+  const sePideEnLaApp = !!(menu && !menu.vacio && conCupo && (menu.pide || menu.estado.encargos.on)) || !!merc?.ord || !!(merc && !merc.lleno && "may" in merc && merc.may) || (f.cat === "NEG-TIENDA" && !!tienda && tienda.L.length + tienda.V.length > 0);
+  if (!sePideEnLaApp) f.hoy = hoySinPedidos(f.hoy, !!f.telefono, lang, !!merc?.lleno);
   // P-3 · Con puestos, lo que se aparta se paga en el puesto.
   if (puestos) f.hoy = { ...f.hoy, sub: lang === "es" ? "Pagas en el puesto." : "You pay at the stall." };
   // 4id · La tarjeta de Hoy, la FAQ, el rótulo de las reseñas y la variante sin local de las tres (neg-fe-kind / neg-inm-kind /

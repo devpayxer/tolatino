@@ -23,13 +23,13 @@ import type { Reporto } from "@/lib/reporte-resultado";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd as dolares } from "@/lib/dinero-comun";
-import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
+import { centavosDeTexto, esCeroTexto, leerDinero, MONTO_MAL, usd } from "@/lib/dinero-comun";
 import { NO_EXISTE } from "@/lib/fecha-real";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { COBROS_TX } from "@/lib/devolver-equipo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
-import { EN_DISPUTA } from "@/lib/cobro-queda";
+import { EN_DISPUTA, TOPE_COBRO_SQL } from "@/lib/cobro-queda";
 import { DE_PLAN_SQL } from "@/lib/ayuda-cita";
 import { nombreOTel } from "@/lib/nombre-equipo";
 
@@ -973,7 +973,9 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       return { rf: [], pend: [], cancelada: q.op };
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");
-    const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1`, [q.op])).rows[0];
+    // Un pedido del mercado con dos cobros: sale del que alcanza (el más nuevo); la cola ofrece como mucho lo de uno (admin-colas › pago).
+    const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded')
+      order by (o.kind = 'market_order' and ${TOPE_COBRO_SQL} >= $2::int) desc, p.id desc limit 1`, [q.op, cents])).rows[0];
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.
     if (!p) return (await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.status = 'confirmed' and o.stage = 'on_the_way' and p.status = 'held' limit 1`, [q.op])).rowCount
       ? E2("El pago de este pedido está solo retenido y sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta.", "This order's payment is only on hold and it is still on its way: there is no charge to refund. The business closes it with “Could not deliver” › “We could not deliver it”, and the hold is released.")
@@ -1320,8 +1322,9 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
   return { ok: true, mensaje: pausar ? (mod === "svc" ? E2("En pausa. El dueño ve el motivo en su panel.", "Paused. The owner sees the reason in their dashboard.") : E2("Mesas y lista en pausa. El dueño ve el motivo en su panel.", "Tables and waitlist paused. The owner sees the reason in their dashboard.")) : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
-/* Daño de una renta (4f-2): descontarlo del depósito o liberarlo. Pide decidir sobre dinero (tx:aprobar). */
-export async function decidirRenta(id: string, cobrar: boolean, texto: string): Promise<ResAdm> {
+/* Una renta por decidir (4f-2; Seguridad · S-86): UN asunto a la vez, de $0 a lo pedido: el daño, los días tarde, la diferencia entre los dos días, la que no se ha devuelto (qué día volvió, o
+   que no volvió) o la que perdió su retención. El caso se cierra cuando no queda ninguno. Pide decidir sobre dinero (tx:aprobar), su ciudad y que no sea suya. */
+export async function decidirRenta(id: string, d: { asunto: import("@/lib/rentas").AsuntoRenta; monto?: string; dia?: string | null }, texto: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -1338,17 +1341,20 @@ export async function decidirRenta(id: string, cobrar: boolean, texto: string): 
   const x = (await db().query<{ uid: string; cliente: string | null }>(
     `select r.user_id::text as uid, o.user_id::text as cliente from rentals r join operations o on o.id = r.operation_id where r.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, x?.uid, x?.cliente)) return no(E2("Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.", "That rental is yours (from your account or one merged with yours): another team member decides the damage."));
-  const r = await R.resolverDano(num, !!cobrar, s.id);
-  if (!r.ok) return no(r.msg.es);
-  await tx(async (c) => {
+  const asunto = String(d?.asunto ?? ""), n = asunto === "deposito" ? { ok: true as const, v: 0 } : leerDinero(String(d?.monto ?? ""), { min: 0, max: 100_000, cero: true });
+  if (!n.ok) return no(E2(n.msg.es, n.msg.en));
+  // La decisión, el caso y la auditoría, en la misma transacción: la renta se toma primero y el caso después (el orden de la respuesta del cliente).
+  const r = await R.resolverDano(num, { asunto: asunto as import("@/lib/rentas").AsuntoRenta, cents: n.v, dia: d?.dia ?? null }, s.id, async (c, queda) => {
     const q2 = await abrir(c, s, id);
-    if (typeof q2 === "string") return;
-    await cerrar(c, q2, s, cobrar ? "descontar" : "no_descontar", m);
-    await auditar(c, { actor: s.id, action: cobrar ? "renta.dano_descontar" : "renta.dano_no", targetKind: "rental", targetId: num, city: q.city_id,
-      before: { dano: "sin acuerdo" }, after: { dano: cobrar ? "descontado del depósito" : "no se descuenta · depósito liberado" }, reason: m });
+    if (typeof q2 === "string") return { es: q2, en: q2 };
+    if (!queda) await cerrar(c, q2, s, "decidido", m);
+    await auditar(c, { actor: s.id, action: asunto === "dano" ? (n.v ? "renta.dano_descontar" : "renta.dano_no") : `renta.${asunto}`, targetKind: "rental", targetId: num, city: q.city_id,
+      before: { asunto, estado: "por decidir" }, after: { asunto, cobra: usd(n.v), ...(asunto === "volvio" ? { volvio: d?.dia || "no volvió" } : {}), caso: queda ? "quedan asuntos" : "cerrado" }, reason: m });
+    return null;
   });
+  if (!r.ok) return no(E2(r.msg.es, r.msg.en));
   listo();
-  return { ok: true, mensaje: cobrar ? E2("Descontado del depósito. Los dos ya lo saben.", "Deducted from the deposit. Both of them already know.") : E2("No se descuenta: el depósito se liberó. Los dos ya lo saben.", "Not deducted: the deposit was released. Both of them already know.") };
+  return { ok: true, mensaje: r.queda ? E2("Decidido. El caso sigue abierto: todavía queda algo por resolver.", "Decided. The case stays open: something is still left to settle.") : E2("Decidido. El caso se cerró y los dos ya lo saben.", "Decided. The case is closed and both of them already know.") };
 }
 
 /* 4eg · «Cuidado de niños»: ver los datos del niño exige un rol de Soporte o Admin y escribir el motivo; queda en la auditoría y la

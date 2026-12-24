@@ -3,28 +3,29 @@ import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
-import { accesoPanel } from "@/lib/panel";
+import { accesoPanel, puedeParte } from "@/lib/panel";
 import { rentaNegocio, type QueNegocio } from "@/lib/rentas";
 import type { Res } from "./acciones";
 import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
 
-/* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (se
-   libera; los días tarde salen del depósito), la devolvió con un daño (foto y monto; el cliente decide) o cancelar el
-   apartado. Pide «Hoy y pedidos» (ord). Queda en la auditoría. */
+/* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (qué día; los
+   días tarde se piden, S-86), la devolvió con un daño (foto y monto; el cliente decide), no me la han devuelto, no cobrar los días tarde, o cancelar el
+   apartado. Pide «Hoy y pedidos» (ord); deshacer una entrega devuelve dinero y pide además «Cobros y plan» (pay), como devolver un pedido. Queda en la auditoría. */
 const SIN = { ok: false as const, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
-const QUE = new Set(["recogio", "devolvio", "cancelar", "dano"]);
-export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio): Promise<Res> {
+const QUE = new Set(["recogio", "devolvio", "cancelar", "dano", "proponer", "deshacer", "no_volvio", "sin_tarde"]);
+export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio): Promise<Res & { aviso?: { es: string; en: string } }> {
   if (!(await mismoOrigen())) return SIN;
   const x = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!x) return SIN;
   if (!a || !QUE.has(String(a.que))) return { ok: false, mensaje: { es: "Esa acción no existe.", en: "That action does not exist." } };
+  if (a.que === "deshacer" && !puedeParte(x.partes, "pay")) return { ok: false, mensaje: { es: "Deshacer la entrega devuelve dinero: pídeselo al dueño o a alguien con «Cobros y plan».", en: "Undoing the handover refunds money: ask the owner or someone with “Payouts and plan”." } };
   // 9n · La auditoría entra en la misma transacción que el paso de la renta (guardián auditoriaEnLaTransaccion).
   const r = await rentaNegocio(x.negocio.id, String(numero ?? ""), a, x.yo.id, (c) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,
-    [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
+    [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...((a.que === "devolvio" || a.que === "dano") && a.dia ? { recibida: String(a.dia).slice(0, 10) } : {}), ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true };
+  return { ok: true, ...(r.aviso ? { aviso: r.aviso } : {}) };
 }
 
 /* ── 9n-16 · Editor de lo que se renta (LAUNCH «Editor de artículos de Tienda/Renta»): nombre, descripción, precio por día, depósito,

@@ -64,11 +64,14 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   recibo?: ReciboCita | null; // 23 dic (H-1b) · cita cerrada de Auto o de Hogar: lo que pagó en total, la misma cuenta que ve el cliente
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
   // 4f: planes, rentas y apartados (lo cobrado con tarjeta en la app y lo retenido, de todos sus cobros).
+  desh: boolean; // S-70 · renta entregada antes de su día y todavía sin llegar: el equipo la puede deshacer
   cob: number; reten: number;
   // 4m: Doctores (solo si el seguro se aceptó; nunca el servicio, el motivo ni la nota) y Profesionales (el total por escrito y el paso).
   rub: string | null; proTot: number | null; proPaso: string | null;
   // 4p: pedido del mercado (estimado, retenido; lo cobrado y liberado salen de pago/devuelto/cob).
   mEst: number | null; mRet: number | null;
+  // MER-0a · El dinero del pedido del mercado, de todas sus retenciones: ret = cob + lib + sigue; dev, aparte (lo cobrado no baja). null si no pasó por la app o es al por mayor.
+  mDin: { ret: number; sigue: number; sol: number; cob: number; lib: number; dev: number } | null;
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
   tallas: string | null; lay: { st: string; total: number; pagado: number } | null;
   // P-1 · Apartado: pagado en línea para recoger (o que lo era y pasó a la caja) y su impuesto. Nunca el código.
@@ -163,6 +166,10 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.details->>'rubro' = 'pro' then ${TOTAL_VIGENTE_SQL} end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.mayoreo then mayoreo_debe(o.id) when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
+              case when o.kind = 'market_order' and not o.mayoreo then (select jsonb_build_object('ret', coalesce(sum(m.h), 0)::int, 'sigue', coalesce(sum(m.h) filter (where m.status = 'held'), 0)::int, 'sol', coalesce(sum(m.h) filter (where m.sol), 0)::int,
+                  'cob', coalesce(sum(m.a) filter (where m.co), 0)::int, 'lib', coalesce(sum(case when m.sol then 0 when m.status = 'released' then m.h when m.co then m.h - m.a else 0 end), 0)::int, 'dev', coalesce(sum(m.refunded_cents), 0)::int)
+                from (select pm.status, pm.status = 'released' and pm.failure_code is not distinct from 'soltar' as sol, pm.refunded_cents, pm.amount_cents as a, greatest(coalesce(pm.held_cents, pm.amount_cents), case when pm.status in ('captured', 'partially_refunded', 'refunded') then pm.amount_cents else 0 end) as h,
+                  pm.status in ('captured', 'partially_refunded', 'refunded') as co from payments pm where pm.operation_id = o.id and pm.kind in ('full', 'extra') and pm.status in ('held', 'released', 'captured', 'partially_refunded', 'refunded')) m having count(*) > 0) end as "mDin",
               case when o.kind = 'hold' then (select string_agg(distinct l.variant_label, ', ') from operation_lines l where l.operation_id = o.id and l.variant_label is not null) end as tallas,
               case when o.kind = 'party' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD'), 'g', (o.details->>'g')::int, 'v', (select max(t.version) from written_totals t where t.operation_id = o.id and t.status = 'accepted'),
                 'perdio', ${QUEDO}, 'vis', coalesce((o.details->>'visit')::boolean, false),
@@ -203,6 +210,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               (select coalesce(sum(p2.amount_cents), 0)::int from payments p2 where p2.operation_id = o.id and p2.kind in ('estimate', 'extra') and p2.status in ('captured', 'partially_refunded', 'refunded')) as "estCob",
               (select count(*)::int from operation_events ev where ev.operation_id = o.id and ev.kind = 'hold_failed') as "estFallo",
               case when o.kind = 'appointment' then jsonb_build_object('n', o.details->'n', 'u', o.details->'u', 'medida', o.details->'medida', 'nose', o.details->'nose') end as cant,
+              (o.kind = 'rental' and exists (select 1 from rentals r3 join cities c3 on c3.id = r3.city_id where r3.operation_id = o.id and r3.status = 'out' and (now() at time zone c3.timezone)::date < r3.pick_on)) as desh,
               (select coalesce(sum(p3.amount_cents - p3.refunded_cents), 0)::int from payments p3 where p3.operation_id = o.id and p3.status in ('captured', 'partially_refunded')) as cob,
               (select coalesce(sum(coalesce(p3.held_cents, p3.amount_cents)), 0)::int from payments p3 where p3.operation_id = o.id and p3.status = 'held') as reten
          ${DESDE} left join payments py on py.operation_id = o.id and py.kind in ('full', 'deposit') where ${w} order by o.id desc limit ${POR_PAGINA_TX} offset ${(f.pag - 1) * POR_PAGINA_TX}`, v),

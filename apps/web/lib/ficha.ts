@@ -236,17 +236,19 @@ export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k
 }
 
 /* C-1 · Ofrece delivery o recoger pero NO puede recibir pedidos en la app (sin el módulo, sin forma de cobro o sin pedidos Free este mes): la tarjeta de HOY
-   lo dice («pide llamando») y no promete costo de envío. Si no ofrece ninguna de las dos, la tarjeta queda como estaba. */
-export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, conTelefono: boolean, lang: Lang): H {
-  const L = (a: string, b: string) => (lang === "es" ? a : b), { dl = false, pk = false, di = false } = hoy.ofrece ?? {};
-  if (!dl && !pk) return hoy;
+   lo dice («pide llamando») y no promete costo de envío, tampoco dentro del texto que escribió el negocio («en 45 min · envío hoy $4.99»). Si no ofrece ninguna
+   de las dos, la tarjeta queda como estaba. sinEnvio: un mercado Gratis con el mes lleno tampoco ofrece el envío. */
+export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, conTelefono: boolean, lang: Lang, sinEnvio = false): H {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), { dl: dl0 = false, pk = false, di = false } = hoy.ofrece ?? {}, dl = dl0 && !sinEnvio;
+  if (!dl0 && !pk) return hoy;
   const que = dl && pk ? L("Delivery o recoger", "Delivery or pickup") : dl ? "Delivery" : L("Recoger", "Pickup");
   const como = conTelefono ? L("pide llamando", "call to order") : L("pide en el local", "order in store");
-  const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT"));
+  const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT") && !(sinEnvio && c.k === "DELIVERY"))
+    .map((c) => ({ ...c, v: c.v.split(" · ").filter((x) => !/env[ií]o|delivery|\$/i.test(x)).join(" · ") })).filter((c) => c.v);
   const local = L("EN EL LOCAL", "DINE-IN");
   if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
   if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
-  return { ...hoy, sub: `${que}: ${como}. ${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
+  return { ...hoy, sub: `${dl || pk ? `${que}: ${como}. ` : ""}${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */

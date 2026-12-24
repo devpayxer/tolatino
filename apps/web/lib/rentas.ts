@@ -1,10 +1,15 @@
+import { DE_DIA, SILENCIO } from "./silencio";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
+import { msgDuda, type Duda } from "./cobro-queda";
 import { FOTO_ITEM } from "./foto-se-ve";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import "server-only";
+import { millasVistas, montoVisto } from "./monto-visto";
+import { esSuPersona } from "./su-persona";
+import { contestarAdelanto, proponerAdelanto, yaEsHora } from "./ya-es-hora";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -14,7 +19,6 @@ import { anotarRentaDeMas, comision, repararRentasDeMas, soltarSuelta, SU_LLAVE,
 import { sinParte } from "./partes-vivas";
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
-import { esSuPersona } from "./su-persona";
 import { CONTROL_OK } from "./visible-publico";
 
 /* Renta de herramienta (Fase 4 · bloque 4f-2). Diseño: neg-hogar-plan.js (rentForm / rentStatus) y la pestaña Tienda de la
@@ -24,9 +28,11 @@ import { CONTROL_OK } from "./visible-publico";
    - La recogió (el negocio): se retiene el depósito y se cobra la renta, con la comisión «renta» y el resto al negocio. Si el
      banco no deja, no se cobra nada y se le pide cambiar la tarjeta.
    - «Un día más» (el cliente, mientras la tiene): se cobra un día y se corre la fecha de devolver.
-   - La devolvió: si llegó tarde, cada día tarde se descuenta del depósito (hasta el depósito); el resto se libera.
+   - Seguridad · S-86 · «Ya la devolví» (el cliente, con foto) para la cuenta ese día; el negocio dice qué día la recibió. Los días tarde (hasta el menor de los dos
+     días) se piden, no se cobran al marcar: el cliente tiene 24 h desde que su aviso salió. Si no está de acuerdo, o los dos días no coinciden, lo decide To'Latino.
+     Tope: el depósito; sin depósito, lo que costó la renta. «No me la han devuelto», o 48 h sin que el negocio conteste: la cierra To'Latino.
    - Un daño: el negocio lo enseña con foto y monto (hasta lo que queda del depósito). El cliente acepta (se descuenta) o no
-     (lo decide To'Latino; sin respuesta en 72 h, también). El depósito sigue retenido mientras tanto (se renueva).
+     (lo decide To'Latino; sin respuesta en 72 h, también). El depósito se cobra UNA vez, con todo resuelto; mientras tanto sigue retenido (se renueva).
    - El barrido (al abrir la renta o el panel): vencen los apartados de más de 48 h (vuelve la unidad), se avisa una vez cuando
      se pasa del día de devolver, se renuevan los depósitos de más de 6 días y 20 horas, y los daños sin respuesta suben.
    - 4y-4 · Vehículos (Transporte): antes de «La recogió», el negocio confirma que revisó la licencia y la edad (21+) y anota las
@@ -36,7 +42,7 @@ type Bi = { es: string; en: string };
 /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · verificar: el banco pidió autenticar «un día más» y la hoja se abre en la app (la
    pantalla, al confirmar, solo vuelve a leer la renta: NUNCA vuelve a mandar la acción, que con otra clave sería otro día); banco: el cobro de los días tarde espera que el cliente lo confirme con su banco (el aviso
    con el enlace ya salió). */
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; enCamino?: boolean; verificar?: import("./pagos/pasarela").Verificar; banco?: true };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; cambio?: true; enCamino?: boolean; verificar?: import("./pagos/pasarela").Verificar; banco?: true };
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/, NUM = /^T-\d{1,10}$/, ID = /^\d{1,18}$/;
 export const DIAS_RENTA = [1, 2, 3, 7] as const;
@@ -113,7 +119,8 @@ export async function opcionesRenta(negocio: string, itemId: string): Promise<Op
 }
 
 /* ── Apartar ── */
-export type RentaIn = { negocio: string; item: string; dias: number; recoger: string; pm: string; clave: string };
+/* visto (S-48): la renta de esos días y el depósito que la pantalla enseñó, en centavos; se cobran al recoger y quedan fijados aquí. En un vehículo, también las millas incluidas y la de más. */
+export type RentaIn = { negocio: string; item: string; dias: number; recoger: string; pm: string; clave: string; visto?: { total: number; deposito: number; mpd?: number | null; mi?: number | null } };
 export async function apartarRenta(userId: string, f: RentaIn, entorno: string): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.item)) || !YMD.test(String(f?.recoger)) || typeof f.negocio !== "string") return no("Revisa tu renta y vuelve a intentarlo.", "Check your rental and try again.");
   const dias = Number(f.dias);
@@ -128,6 +135,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   if (!o.dias.some((d) => d.f === f.recoger)) return no("Elige uno de los días para recoger.", "Pick one of the pickup days.");
   let aviso: { art: Bi; nombre: string; cliente: string | Bi } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    // De uno en uno por persona, ANTES de mirar la clave (como apartados.ts): dos toques a la vez son la misma renta.
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('rentar:' || $1::text, 0))`, [userId]);
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
@@ -139,21 +148,28 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
     const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
-    // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva.
-    const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
-      `select i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
+    // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva. El candado en su propia sentencia; después se lee.
+    await c.query(`select 1 from items i where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")} for update`, [f.item, f.negocio]);
+    const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string; veh: { mpd: number | null; mi: number | null } | null }>(
+      `select case when b.category_id = 'NEG-TRANS' then jsonb_build_object('mpd', (i.svc_attrs->>'mpd')::int, 'mi', (i.svc_attrs->>'mi')::int) end as veh, i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
         where i.id = $1::bigint and i.business_id = $2 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} for update of i`, [f.item, f.negocio])).rows[0];
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");
+    // Seguridad · S-48 · Lo que vio, antes de tomar la unidad o de guardar nada.
+    const rent = costoRenta(it.p, dias);
+    const vio = montoVisto(f.visto, { total: rent, deposito: it.dep }, { total: { es: "la renta es", en: "the rental is" }, deposito: { es: "el depósito es", en: "the deposit is" } });
+    if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };
+    const km = millasVistas(f.visto, it.veh);
+    if (!km.vale) return { ok: false, msg: km.msg, cambio: true };
     const fj = await fijarTarjeta(c, userId, f.pm); // POR-2 · tomada hasta guardar la renta
     if (!fj.ok) return no(fj.mensaje.es, fj.mensaje.en, { tarjeta: true });
     if (it.mode === "qty") await c.query(`update items set stock_left = stock_left - 1, updated_at = now() where id = $1::bigint`, [f.item]);
     const cliente = (await c.query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
     const numero = `T-${(await c.query<{ n: string }>(`select nextval('rental_seq')::text as n`)).rows[0]!.n}`;
-    const rent = costoRenta(it.p, dias), due = addD(f.recoger, dias);
-    const det = { art: it.n, itemId: f.item, dias, recoger: f.recoger, devolver: due };
+    const due = addD(f.recoger, dias);
+    const det = { ...(vio.bajo ? { bajo: true } : {}), art: it.n, itemId: f.item, dias, recoger: f.recoger, devolver: due, ...(it.veh ? { veh: it.veh } : {}) };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        values ($1, 'rental', $2, $3, $4, 'confirmed', ($5::date)::timestamp at time zone $6, $7::jsonb, $8, $8, $9, 'app', now(), now(), $10::uuid, $11) returning id::text`,
@@ -175,8 +191,32 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   return r;
 }
 
+/* ── Seguridad · S-70 · La entrega no se marca antes de su día ──
+   «La recogió» vale desde que empieza el día de recoger, a la hora del lugar (lib/ya-es-hora.ts: la renta no tiene hora, así que su momento es el día entero). Antes, solo con el sí
+   de la persona en la app, para ese día y esa entrega. Lo marcado antes de tiempo se deshace (deshacerRecogida). Cada vez que se deshace, la entrega que sigue es otra: otro paso
+   para el sí y otro propósito (y otra llave) para el cobro; ni el sí ni el cobro de antes valen para ella. */
+const pasoEntrego = (des: number) => (des ? `entrego-${des + 1}` : "entrego");
+const paraRecoger = (des: number) => (des ? `recoger-${des + 1}` : "recoger");
+/* La renta y su operación, tomadas en ese orden y en su propia sentencia (el de cancelar, devolver y el cierre del cobro); lo que decide se lee después. */
+type Tomada = { id: string; st: Fila["st"]; pick: string; dias: number; des: number; rent: number; dep: number; tz: string; enCamino: boolean;
+  // S-86 · Lo que se lee bajo el candado: el día de hoy y el de la entrega en la ciudad, lo que dijo el cliente, y cómo va cada asunto.
+  p: number; due: string; hoy: string; salio: string | null; dicho: string | null; revisa: boolean; negado: boolean; lateSt: LateSt; lateCalla: boolean; dif: boolean; dmgSt: string | null; dmgCalla: boolean; fijo: boolean };
+type LateSt = "asked" | "accepted" | "disputed" | "charged" | "waived" | "failed" | null;
+async function tomarRenta(c: PoolClient, x: { rid: string; op: string }): Promise<Tomada> {
+  await c.query(`select 1 from rentals where id = $1::bigint for update`, [x.rid]);
+  await c.query(`select 1 from operations where id = $1::bigint for no key update`, [x.op]);
+  return (await c.query<Tomada>(
+    `select o.id::text, r.status as st, r.pick_on::text as pick, r.days as dias, coalesce((o.details->>'deshechas')::int, 0) as des, r.rent_cents as rent, r.deposit_cents as dep, ci.timezone as tz,
+            r.price_cents as p, r.due_on::text as due, (now() at time zone ci.timezone)::date::text as hoy, (r.out_at at time zone ci.timezone)::date::text as salio, r.said_on::text as dicho, r.review_at is not null as revisa, r.not_back_at is not null as negado,
+            r.late_status as "lateSt", coalesce(r.late_answer_by = 'silence', false) as "lateCalla", (r.gap_cents > 0 and r.gap_decided_cents is null) as dif, r.damage_status as "dmgSt", r.damage_timeout_at is not null as "dmgCalla", r.settle_cents is not null as fijo,
+            exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = r.id::text and q.status = 'pending') as "enCamino"
+       from rentals r join operations o on o.id = r.operation_id join cities ci on ci.id = o.city_id where r.id = $1::bigint`, [x.rid])).rows[0]!;
+}
+
 /* ── Lectura ── */
 type Fila = { rid: string; op: string; numero: string; biz: string; uid: string; city: string; st: "held" | "out" | "back" | "cancelled" | "expired"; n: Bi; p: number; dep: number; dias: number; week: boolean; rent: number;
+  des: number; // S-70 · cuántas veces se deshizo su entrega antes de tiempo (0 casi siempre)
+  bajo: boolean; // S-48 · al apartarla costaba menos de lo que la persona vio
   pick: string; due: string; exp: string; pm: string; cardFailed: boolean; lateD: number; lateC: number; dmgC: number | null; dmgNota: string | null; dmgFoto: string | null; dmgSt: string | null; dmgAt: string | null;
   outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; fotoPanel: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
   // 4y-4: vehículo (Transporte): millas incluidas por día, precio de la milla de más, licencia revisada y odómetro.
@@ -184,23 +224,69 @@ type Fila = { rid: string; op: string; numero: string; biz: string; uid: string;
   // 27 nov (LAUNCH 9q) · Apartada y esperando que el cliente confirme el depósito con su banco (3-D Secure al recoger): el intento y los minutos que le quedan.
   // 28 nov (LAUNCH 9q) · que: qué confirma, el depósito o el COBRO de la renta (el banco pidió autenticarlo después de retener el depósito).
   // 29 nov (LAUNCH 9q) · O «un día más» (la tiene: la hoja se abre en la app) o los días tarde (ya volvió: el aviso con el enlace).
-  banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null };
+  banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null;
+  // S-86 · dicho: el día que el cliente dijo que la devolvió (con su foto y, en vehículos, las millas que escribió); recibida: el que dijo el negocio. lateAsk: lo pedido por los días tarde
+  // y lateSt cómo va (lateC, lo aprobado). dif: lo de la diferencia entre los dos días, que decide el equipo (difD, lo que decidió). calla: pasó al equipo porque nadie contestó.
+  dicho: string | null; dichoFoto: string | null; dichoMi: number | null; negado: boolean; revisa: boolean; recibida: string | null; perdida: boolean; lateAsk: number; lateSt: LateSt; lateAt: string | null; lateRec: string | null; lateCalla: boolean;
+  dif: number; difD: number | null; dmgCalla: boolean; dmgDec: number | null; fijo: number | null; sinDep: boolean };
+/* Las millas incluidas y la milla de más son las que la persona aceptó: quedan fijas al apartar (operations.details.veh). El negocio puede cambiar las del artículo; valen para la
+   renta que sigue. Una renta de antes, sin ellas, lee las del artículo hasta que se recoge (cierreRecoger las fija). */
+const VEH_MPD = `(case when o.details ? 'veh' then o.details->'veh'->>'mpd' else i.svc_attrs->>'mpd' end)::int`;
+const VEH_MI = `(case when o.details ? 'veh' then o.details->'veh'->>'mi' else i.svc_attrs->>'mi' end)::int`;
 // Seguridad · S-84 · `foto`: a quien renta, mientras se ve (lib/foto-se-ve.ts); `fotoPanel`: al negocio, siempre (la ve por su ruta). vista() no saca fotoPanel.
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
-    r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
+    coalesce((o.details->>'bajo')::boolean, false) as bajo, coalesce((o.details->>'deshechas')::int, 0) as des, r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
     ${FOTO_ITEM("i")} as foto, i.photos[1] as "fotoPanel", r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
-    b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
+    b.category_id = 'NEG-TRANS' as vehiculo, ${VEH_MPD} as mpd, ${VEH_MI} as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
     (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'que', case when pa.base_idem not like '%-cobro' then 'deposito'
               else coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'renta') end) from payment_actions pa
-      where r.status in ('held', 'out', 'back') and pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco
+      where r.status in ('held', 'out', 'back') and pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,
+    r.said_on::text as dicho, ms.url as "dichoFoto", r.said_miles as "dichoMi", r.not_back_at is not null as negado, r.review_at is not null as revisa, r.received_on::text as recibida, r.lost_at is not null as perdida,
+    r.late_asked_cents as "lateAsk", r.late_status as "lateSt", r.late_asked_at as "lateAt", r.late_reminded_at as "lateRec", coalesce(r.late_answer_by = 'silence', false) as "lateCalla", r.gap_cents as dif, r.gap_decided_cents as "difD",
+    r.damage_timeout_at is not null as "dmgCalla", r.damage_decided_cents as "dmgDec", r.settle_cents as fijo, r.hold_lost_at is not null as "sinDep"
   from rentals r join operations o on o.id = r.operation_id join items i on i.id = r.item_id join businesses b on b.id = r.business_id join cities ci on ci.id = r.city_id join users u on u.id = r.user_id
-  left join media m on m.id = r.damage_photo and m.status = 'visible'`;
+  left join media m on m.id = r.damage_photo and m.status = 'visible' left join media ms on ms.id = r.said_photo and ms.status = 'visible'`;
+/* S-86 · Lo que todavía espera a alguien (con esto abierto no se cobra ni se suelta el depósito) y lo que le toca al equipo (un caso por renta en su cola). */
+const ABIERTA = `(coalesce(r.late_status in ('asked', 'disputed'), false) or (r.gap_cents > 0 and r.gap_decided_cents is null) or coalesce(r.damage_status in ('asked', 'disputed'), false))`;
+const APROBADO = `(coalesce(r.late_status = 'accepted', false) or coalesce(r.gap_decided_cents, 0) > 0 or coalesce(r.damage_status = 'accepted', false))`;
+const DEL_EQUIPO = `((r.status = 'out' and r.review_at is not null) or (r.status = 'back' and (coalesce(r.late_status = 'disputed', false) or (r.gap_cents > 0 and r.gap_decided_cents is null) or coalesce(r.damage_status = 'disputed', false)
+    or (r.hold_lost_at is not null and r.settle_cents is null and r.deposit_cents > 0 and not ${ABIERTA} and ${APROBADO}))))`;
+/* El último día que cuenta para lo tarde: el que dijo el cliente, si ya lo dijo; si no, hoy. */
+const hasta = (dicho: string | null, hoy: string) => (dicho && dicho < hoy ? dicho : hoy);
+/* Tope de lo que se cobra al cerrar: el depósito; sin depósito, lo que costó la renta. Lo que pase no se cobra en la app. */
+const topeDe = (x: { dep: number; rent: number }) => x.dep || x.rent;
+const HORAS_TARDE = 24, HORAS_TARDE_AVISO = 12, HORAS_TARDE_TRAS = 6, HORAS_TARDE_EQUIPO = 72, HORAS_DICHO = 48, HORAS_DICHO_AVISO = 24, HORAS_DANO = 72, HORAS_DANO_AVISO = 48;
+/* Qué pasa si la persona no contesta la cuenta: queda aceptada; pero si se revisaba si volvió, la decide el equipo. */
+const siCalla = (revisa: boolean): Bi => (revisa ? { es: "lo decide To'Latino y mientras tanto no se cobra nada", en: "To'Latino decides and nothing is charged meanwhile" } : { es: "queda aceptada y se cobra", en: "it counts as accepted and is charged" });
+/* Por qué se cobra al cerrar: los días tarde o, si el equipo la cerró sin que volviera, que no volvió. */
+const porQue = (perdida: boolean): Bi & { que: Bi; cobro: Bi; sin: Bi } => (perdida ? { es: "porque no volvió", en: "because it did not come back", que: { es: "No volvió", en: "Did not come back" }, cobro: { es: "el cobro de la renta que no volvió", en: "the charge for the rental that did not come back" }, sin: { es: "Sin cobrar lo de la renta que no volvió", en: "Rental that did not come back, not charged" } }
+  : { es: "por los días tarde", en: "for the late days", que: { es: "Días tarde", en: "Late days" }, cobro: { es: "el cobro de los días tarde", en: "the late-days charge" }, sin: { es: "Días tarde sin cobrar", en: "Late days not charged" } });
+const nDias = (n: number): Bi => ({ es: `${n} ${n === 1 ? "día" : "días"}`, en: `${n} ${n === 1 ? "day" : "days"}` });
 
-export type DepositoSt = "recoger" | "retenido" | "liberado" | "descontado" | "parcial" | "no_retenido" | "devuelto" | "revisa";
-export type RentaVista = Omit<Fila, "fotoPanel" | "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; sinTarjeta: boolean; depSt: DepositoSt; depCobrado: number; /* S-82 · cancelada o vencida con algo cobrado: qué pasó con eso (null: no se cobró nada) */ cobro: Bi | null; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
+/* S-86 · Hasta cuándo se puede contestar la cuenta de los días tarde: 24 horas desde que salió y, además, 6 desde su recordatorio, que sale a las 12 horas y nunca en las horas de silencio
+   de la ciudad (silencio › DE_DIA). Si el recordatorio no ha salido, se cuenta desde la primera hora en que puede salir: el plazo de verdad nunca es antes de lo que se dijo. */
+const enZona = (t: number, tz: string, o: Intl.DateTimeFormatOptions, l = "en-US") => new Date(t).toLocaleString(l, { timeZone: tz, ...o });
+function hastaTarde(pedida: string | number | Date, recordada: string | null, tz: string): Bi {
+  const H = 3600000, p = new Date(pedida).getTime();
+  let rec = recordada ? new Date(recordada).getTime() : Math.max(p + HORAS_TARDE_AVISO * H, Date.now());
+  const noche = (t: number) => { const h = Number(enZona(t, tz, { hour: "2-digit", hourCycle: "h23" })); return h < DE_DIA[0] || h > DE_DIA[1]; };
+  if (!recordada) while (noche(rec)) rec = (Math.floor(rec / H) + 1) * H;
+  const t = Math.max(p + HORAS_TARDE * H, rec + HORAS_TARDE_TRAS * H), hora = enZona(t, tz, { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " "), f = diaCorto(enZona(t, tz, { year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA"));
+  return { es: `${hora.startsWith("1:") ? "la" : "las"} ${hora} del ${f.es}`, en: `${hora} on ${f.en}` };
+}
+
+export type DepositoSt = "recoger" | "soltando" | "retenido" | "liberado" | "descontado" | "parcial" | "no_retenido" | "devuelto" | "revisa";
+export type RentaVista = Omit<Fila, "fotoPanel" | "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "lateAt" | "lateRec" | "cliente"> & { cliente: string; tarjeta: string | null; sinTarjeta: boolean; depSt: DepositoSt; depCobrado: number; /* S-82 · cancelada o vencida con algo cobrado: qué pasó con eso (null: no se cobró nada) */ cobro: Bi | null; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null;
+  // S-70 · antes: todavía no llega su día. adelanto: lo que el negocio propuso para entregarla antes, para este día. puedeDeshacer: se entregó antes de su día y todavía no llega.
+  antes: boolean; adelanto: { id: string; st: "open" | "accepted" | "declined"; detalle: Bi } | null; puedeDeshacer: boolean;
+  // vuelta: lo cobrado por una entrega que se deshizo, ¿ya volvió? (null si no se deshizo ninguna, o si se entregó otra vez).
+  vuelta: Vuelta | null;
+  // S-86 · abierta: algo espera respuesta (el depósito sigue retenido). lateHasta: hasta cuándo puede contestar la cuenta, con su hora (null si su aviso todavía no sale). tope: lo más que se
+  // cobra al cerrar. difDias: los días entre lo que dijo cada uno. perdido: hay algo aprobado y la retención ya no está (lo cierra el equipo). cambiaTarjeta: por cobrar, sin depósito.
+  abierta: boolean; lateHasta: Bi | null; tope: number; difDias: number; perdido: boolean; cambiaTarjeta: boolean; salio: string | null };
 
 /* S-82 (24 dic) · El que se le devuelve solo porque no se debía (cobros › anotarRentaDeMas) no es el de la renta: manda otro, si hay; si no, y la renta ya
    cerró, «vuelve a tu tarjeta» si de verdad vuelve (en camino, hecha o resuelta por el equipo) y «lo revisa To'Latino» si no (Stripe la rechazó, hay una
@@ -208,7 +294,7 @@ export type RentaVista = Omit<Fila, "fotoPanel" | "rid" | "op" | "uid" | "city" 
 async function depositoDe(x: Fila): Promise<{ st: DepositoSt; cobrado: number }> {
   const P = (await qAcceso<{ status: string; amt: number; held: number | null; deMas: boolean; vuelve: boolean }>({ sistema: "rentas" }, `select p.status, p.amount_cents as amt, p.held_cents as held,
       exists (select 1 from refunds d where d.payment_id = p.id and ${SU_LLAVE}) as "deMas", (${VUELVE} or coalesce(p.failure_code, '') = 'dispute_lost') as vuelve from payments p where p.operation_id = $1::bigint and p.kind = 'security' order by "deMas", p.seq desc limit 1`, [x.op])).rows[0];
-  const cerrada = !["held", "out"].includes(x.st), nadaDebe = x.st !== "back" || (!x.lateC && (!x.dmgSt || x.dmgSt === "waived"));
+  const cerrada = !["held", "out"].includes(x.st), nadaDebe = x.st !== "back" || (!x.lateC && !x.difD && !["asked", "disputed"].includes(x.lateSt ?? "") && !(x.dif > 0 && x.difD == null) && (!x.dmgSt || x.dmgSt === "waived"));
   if (!P || (P.deMas && !cerrada)) return { st: "recoger", cobrado: 0 };
   if (cerrada && nadaDebe && ["captured", "partially_refunded", "refunded"].includes(P.status)) return { st: P.vuelve ? "devuelto" : "revisa", cobrado: 0 };
   if (P.status === "held") return { st: "retenido", cobrado: 0 };
@@ -236,11 +322,22 @@ async function vista(x: Fila, quien: "cliente" | "negocio"): Promise<RentaVista>
   const sim = /^pm_sim_(visa|mc|amex|disc)_(\d{4})/.exec(x.pm);
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x), now = await ahoraDe(x.city), cobro = ["cancelled", "expired"].includes(x.st) ? await cobroDe(x.op, quien) : null;
-  const tardeHoy = x.st === "out" ? Math.max(0, diasEntre(x.due, now.h)) : 0;
-  const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, fotoPanel: _f, exp, dmgAt, ...pub } = x;
+  const tardeHoy = x.st === "out" ? Math.max(0, diasEntre(x.due, hasta(x.dicho, now.h))) : 0;
+  const antes = now.h < x.pick, adelanto = antes && x.st === "held" ? (await db().query<{ id: string; st: "open" | "accepted" | "declined"; detalle: Bi }>(
+    `select e.id::text, e.status as st, e.detail as detalle from early_requests e where e.operation_id = $1::bigint and e.step = $2 and e.starts_at = inicio_de($3::date, 0, $4) and e.status <> 'withdrawn' order by e.id desc limit 1`,
+    [x.op, pasoEntrego(x.des), x.pick, x.tz])).rows[0] ?? null : null;
+  // Apartada (o cerrada sin entregarse) con el depósito de una entrega deshecha: el que todavía no se suelta, o el que Stripe cobró, se dice; el ya suelto no cuenta.
+  const sinEntregar = x.st === "held" || x.st === "cancelled" || x.st === "expired", vuelta = x.des && sinEntregar ? await vueltaDe(x.op) : null;
+  const depSt: DepositoSt = !sinEntregar ? d.st : d.st === "retenido" ? "soltando" : x.st === "held" && d.st !== "descontado" && d.st !== "parcial" ? "recoger" : d.st;
+  const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, fotoPanel: _f, exp, dmgAt, lateAt, lateRec, ...pub } = x;
+  const difP = x.dif > 0 && x.difD == null, lateV = x.lateSt === "asked" || x.lateSt === "disputed", abierta = lateV || difP || x.dmgSt === "asked" || x.dmgSt === "disputed";
+  const aprobado = x.lateSt === "accepted" || (x.difD ?? 0) > 0 || x.dmgSt === "accepted";
   // POR-2 · La que se quitó de la cuenta ya no se nombra mientras la renta tenga algo por cobrar: «Sin tarjeta: elige una».
-  return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, sinTarjeta: !!t && !t.activa && (x.st === "held" || x.st === "out"), depSt: d.st, depCobrado: d.cobrado, cobro, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
-    dmgEsperaH: x.dmgSt === "asked" && dmgAt ? Math.max(0, 72 - Math.floor((Date.now() - new Date(dmgAt).getTime()) / 3600000)) : null };
+  return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, sinTarjeta: !!t && !t.activa && (x.st === "held" || x.st === "out"), depSt, depCobrado: d.cobrado, cobro, vuelta, hoy: now.h, tardeHoy, antes, adelanto, puedeDeshacer: antes && x.st === "out" && !x.dicho, vence: new Date(exp).toISOString(),
+    abierta, lateHasta: x.lateSt === "asked" && lateAt ? hastaTarde(lateAt, lateRec, x.tz) : null, tope: topeDe(x), difDias: x.dif && x.recibida ? Math.max(0, diasEntre(x.due, x.recibida)) - x.lateD : 0,
+    perdido: x.st === "back" && x.dep > 0 && x.sinDep && x.fijo == null && (abierta || aprobado), cambiaTarjeta: x.st === "back" && !x.dep && x.fijo == null && (lateV || difP || aprobado),
+    salio: x.outAt ? new Date(x.outAt).toLocaleDateString("en-CA", { timeZone: x.tz }) : null,
+    dmgEsperaH: x.dmgSt === "asked" && dmgAt ? Math.max(0, HORAS_DANO - Math.floor((Date.now() - new Date(dmgAt).getTime()) / 3600000)) : null };
 }
 export async function rentaVista(userId: string, numero: string): Promise<RentaVista | null> {
   if (!NUM.test(String(numero))) return null;
@@ -255,14 +352,16 @@ export async function rentaPanel(negocio: string, numero: string): Promise<Renta
   // El intento de la verificación es del cliente (solo él la abre): al negocio, solo que la espera y cuánto le queda.
   return x ? vista({ ...x, foto: x.fotoPanel, banco: x.banco ? { pi: "", min: x.banco.min, que: x.banco.que } : null }, "negocio") : null;
 }
-/* Las rentas del negocio para Hoy: apartadas, las que tienen fuera y las devueltas con algo pendiente o de los últimos 2 días. */
-export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean };
+/* Las rentas del negocio para Hoy: apartadas, las que tienen fuera y las devueltas con algo pendiente o de los últimos 2 días. Lo aprobado cuenta como pendiente mientras el cierre no está fijado;
+   ya fijado, se ve 2 días más y sale de aquí aunque nunca llegue a «cobrado»: no le quita el lugar a las demás. */
+export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean; dicho: boolean; revisa: boolean; lateSt: LateSt; dif: boolean; perdida: boolean };
 export async function rentasNegocio(negocio: string): Promise<RentaFila[]> {
   await barrerRentas({ negocio });
-  const L = (await db().query<Fila>(`${SEL} where r.business_id = $1 and (r.status in ('held', 'out') or (r.status = 'back' and (r.damage_status in ('asked', 'disputed') or r.back_at > now() - interval '2 days')))
-    order by case r.status when 'out' then 0 when 'held' then 1 else 2 end, r.due_on, r.pick_on limit 40`, [negocio])).rows;
+  const L = (await db().query<Fila>(`${SEL} where r.business_id = $1 and (r.status in ('held', 'out') or (r.status = 'back' and (${ABIERTA} or (r.settle_cents is null and ${APROBADO}) or greatest(r.back_at, case when r.late_status = 'accepted' then r.updated_at end) > now() - interval '2 days')))
+    order by case when r.status = 'out' then 0 when r.status = 'held' then 1 when ${ABIERTA} then 2 else 3 end, r.due_on, r.pick_on limit 40`, [negocio])).rows;
   const out: RentaFila[] = [];
-  for (const x of L) { const now = await ahoraDe(x.city); out.push({ numero: x.numero, st: x.st, n: x.n, cliente: x.cliente ?? "Cliente", pick: x.pick, due: x.due, tarde: x.st === "out" ? Math.max(0, diasEntre(x.due, now.h)) : 0, dmgSt: x.dmgSt, cardFailed: x.cardFailed, banco: !!x.banco }); }
+  for (const x of L) { const now = await ahoraDe(x.city); out.push({ numero: x.numero, st: x.st, n: x.n, cliente: x.cliente ?? "Cliente", pick: x.pick, due: x.due, tarde: x.st === "out" ? Math.max(0, diasEntre(x.due, hasta(x.dicho, now.h))) : 0, dmgSt: x.dmgSt, cardFailed: x.cardFailed, banco: !!x.banco,
+    dicho: !!x.dicho, revisa: x.revisa, lateSt: x.lateSt, dif: x.dif > 0 && x.difD == null, perdida: x.perdida }); }
   return out;
 }
 /* Mi cuenta: las rentas de la persona. */
@@ -582,7 +681,7 @@ const verifCobro = async (idem: string): Promise<VerifC | null> => (await import
 type CobroBanco = import("./cobro-fuera").CobroBanco;
 const QUE_COBRO: Record<"renta" | "dia" | "tarde", (n: string) => Bi> = {
   renta: (n) => ({ es: `Cobro de la renta ${n}`, en: `Rent charge of rental ${n}` }), dia: (n) => ({ es: `Cobro del día de más de la renta ${n}`, en: `Extra day charge of rental ${n}` }),
-  tarde: (n) => ({ es: `Cobro de los días tarde de la renta ${n}`, en: `Late days charge of rental ${n}` }),
+  tarde: (n) => ({ es: `Cobro al cerrar la renta ${n}`, en: `Closing charge of rental ${n}` }),
 };
 /* 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Los días tarde (quien paga no está; su verificación vive horas) se miran en Stripe una vez cada MIRAR_BANCO_MIN
    mientras esperan (espaciar); la renta al recogerla y «un día más» (minutos, con quien paga delante), en cada vuelta, como siempre. */
@@ -681,7 +780,9 @@ function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }
     // 28 nov (LAUNCH 9q (B), revisión) · El depósito de esta intención queda en el libro de la renta (lo suelta o lo cobra su cierre, liquidarDeposito): se
     // anota «booked» en ESTA transacción, y ni el flujo ni el barrido lo vuelven a tomar para soltarlo (cobro-fuera › soltarDepositoDe, depositoSinSoltar).
     if (hold) await c.query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [a.id, hold.pi]);
-    await c.query(`update operations set stage = 'picked_up', pay_status = $2, updated_at = now() where id = $1::bigint`, [x.op, hold ? "held" : "captured"]);
+    // Un vehículo apartado antes de que se fijaran sus millas: quedan las de este momento.
+    await c.query(`update operations set stage = 'picked_up', pay_status = $2, details = case when $3::jsonb is null or details ? 'veh' then details else details || jsonb_build_object('veh', $3::jsonb) end, updated_at = now() where id = $1::bigint`,
+      [x.op, hold ? "held" : "captured", x.vehiculo ? JSON.stringify({ mpd: x.mpd, mi: x.mi }) : null]);
     await ev(c, x.op, "payment_captured", "business", d.actor ?? null, { es: `La recogió: renta ${money(a.monto)}${d.dep ? ` · depósito ${money(d.dep)} retenido` : ""}`, en: `Picked up: rent ${money(a.monto)}${d.dep ? ` · ${money(d.dep)} deposit held` : ""}` });
   };
 }
@@ -730,7 +831,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   // (el cierre y el cambio de la renta van en la misma transacción); si pasa (un arreglo a mano, un fallo) no se contesta «listo» en silencio ni se cobra
   // otra vez: el equipo de dinero decide (offsession_unapplied, una vez) y quien tocó lo lee. La renta no se cambia sola: no sabemos si se entregó.
   if (a.st === "done") {
-    const espera = (d.que === "recoger" && x.st === "held") || (d.que === "dia" && x.st === "out" && x.dias === d.dias);
+    const espera = (d.que === "recoger" && x.st === "held" && a.para === paraRecoger(x.des)) || (d.que === "dia" && x.st === "out" && x.dias === d.dias);
     if (!espera) return { ok: true };
     await CF.alertaSinAplicar(a, { es: `la renta ${x.numero} seguía esperando ese cobro (${x.st}) aunque ya estaba hecho.`, en: `rental ${x.numero} was still waiting for that charge (${x.st}) although it was already done.` });
     return no("Ese cobro ya se hizo y no se aplicó: lo revisa To'Latino. No lo repitas.", "That charge was already made and was not applied: To'Latino reviews it. Do not repeat it.");
@@ -742,6 +843,11 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     // a la pasarela con su llave (Stripe contestaría lo mismo, aunque el cliente ya lo hubiera confirmado): otro toque, otra pestaña, el barrido, la hoja y el
     // webhook leen su verificación y lo que dice Stripe (cobroDelBanco). El depósito de esta intención ya quedó retenido (hold_pi) antes de mandar la renta.
     const VC = await verifCobro(a.idem);
+    // S-70 · Lo que nunca se mandó (ni el depósito) y todavía no es su día se suelta: nada salió. Lo que ya se mandó se termina siempre (el dinero pudo moverse).
+    if (x.st === "held" && !a.enviada && !a.hold && !VC && !(await verifDeposito(`${a.idem}-dep`))) {
+      const h = await yaEsHora(db(), { op: x.op, paso: pasoEntrego(x.des), que: "hecho", cuando: { ymd: x.pick, m: null } });
+      if (!h.vale && (await CF.soltarSinMandar(a.id, "antes_de_su_dia"))) return { ok: false, msg: h.msg };
+    }
     if (x.st !== "held") {
       if (VC) {
         // No pasa (con la intención en camino la renta no se cancela ni vence). Si pasa, la renta ya no lo espera: nada se queda esperando al banco.
@@ -877,10 +983,11 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   }
 
   // Los días tarde (sin depósito): la renta ya volvió; el cierre anota lo cobrado.
+  const por = porQue(x.perdida), TARDE_SIN_VERIFICAR = tardeSinVerificar(x.perdida);
   const cierreT = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     await pagoRenta(c, a, h.pi, h.marca, h.l4);
-    await c.query(`update rentals set late_cents = $2, updated_at = now() where id = $1::bigint`, [x.rid, a.monto]);
-    await ev(c, x.op, "payment_captured", "system", null, { es: `Días tarde: ${money(a.monto)}`, en: `Late days: ${money(a.monto)}` });
+    await c.query(`update rentals set late_cents = $2, late_status = case when late_status is null then null else 'charged' end, updated_at = now() where id = $1::bigint`, [x.rid, a.monto]);
+    await ev(c, x.op, "payment_captured", "system", null, { es: `${por.que.es}: ${money(a.monto)}`, en: `${por.que.en}: ${money(a.monto)}` });
   };
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · Los días tarde se cobran sin el cliente delante (el negocio tocó «La devolvió»): si
   // el banco pide autenticar, la verificación queda a su nombre (VERIFICAR_FUERA_MIN: horas, se le manda el aviso) y le llega renta_verify_tarde con el
@@ -899,15 +1006,18 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     }
     const h = await CF.cerrarConfirmado(a, q, cierreT);
     if (h.ok && !h.ya) {
-      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Confirmaste el cobro con tu banco: se cobraron ${money(a.monto)} por los días tarde.`, en: `You confirmed the charge with your bank: ${money(a.monto)} was charged for the late days.` } }, hrefC);
-      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `confirmó con su banco el cobro de los días tarde · se cobraron ${money(a.monto)}`, en: `confirmed the late-days charge with their bank · ${money(a.monto)} was charged` }, articulo: x.n }, hrefN);
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Confirmaste el cobro con tu banco: se cobraron ${money(a.monto)} ${por.es}.`, en: `You confirmed the charge with your bank: ${money(a.monto)} was charged ${por.en}.` } }, hrefC);
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `confirmó con su banco ${por.cobro.es} · se cobraron ${money(a.monto)}`, en: `confirmed ${por.cobro.en} with their bank · ${money(a.monto)} was charged` }, articulo: x.n }, hrefN);
     }
     return { ok: true };
   }
   const r = await CF.terminarCobro(a, cierreT, { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro`, que: "tarde", minutos: CF.VERIFICAR_FUERA_MIN } });
   if (!r.ok && !r.enCamino && r.verificar) return esperaTarde(x, a, r.verificar, desdeBarrido);
   if (r.ok) {
-    if (!r.ya && desdeBarrido) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se cobraron ${money(a.monto)} por los días tarde.`, en: `${money(a.monto)} was charged for the late days.` } }, hrefC);
+    if (!r.ya && desdeBarrido) {
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se cobraron ${money(a.monto)} ${por.es}.`, en: `${money(a.monto)} was charged ${por.en}.` } }, hrefC);
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `se cobraron ${money(a.monto)} ${por.es}`, en: `${money(a.monto)} was charged ${por.en}` }, articulo: x.n }, hrefN);
+    }
     return { ok: true };
   }
   // 9t5 · Los días tarde que nunca llegaron a Stripe (la consulta): nadie más los vuelve a anotar; otra intención, con otra llave.
@@ -934,15 +1044,15 @@ function esperaDia(a: Intencion, v: { pi: string; vence: string }, secreto: stri
    (unaVez): si el proceso se corta en medio, el barrido de los cobros lo ve sin evento y los vuelve a pedir en la siguiente vuelta, y la llave no deja salir
    dos veces el que ya salió. */
 async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string }, desdeBarrido: Origen): Promise<Res> {
-  const CF = await import("./cobro-fuera");
-  await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme el cobro de los días tarde (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the late-days charge (${money(a.monto)}): the notice with the link was sent` }, async () => {
+  const CF = await import("./cobro-fuera"), { cobro } = porQue(x.perdida);
+  await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme ${cobro.es} (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm ${cobro.en} (${money(a.monto)}): the notice with the link was sent` }, async () => {
     const av = await import("./avisos");
     const cl = await av.avisar(x.uid, "renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero], unaVez: `renta_verify_tarde:${v.pi}` });
-    const ng = desdeBarrido ? await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme el cobro de los días tarde (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm the late-days charge (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_verify_tarde_neg:${v.pi}` }) : true;
+    const ng = desdeBarrido ? await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme ${cobro.es} (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm ${cobro.en} (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_verify_tarde_neg:${v.pi}` }) : true;
     return cl === false || ng === false ? false : true;
   });
-  return { ...no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme el cobro de los días tarde (${money(a.monto)}). Le mandamos el aviso con el enlace: si lo confirma, queda cobrado; si no, se arregla en el local.`,
-    `${x.cliente ?? "Customer"}'s bank asks them to confirm the late-days charge (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
+  return { ...no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme ${cobro.es} (${money(a.monto)}). Le mandamos el aviso con el enlace: si lo confirma, queda cobrado; si no, se arregla en el local.`,
+    `${x.cliente ?? "Customer"}'s bank asks them to confirm ${cobro.en} (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
 }
 /* 29 nov (LAUNCH 9q) · El cliente no confirmó con su banco el cobro de los días tarde (rechazada o vencida, con su intento ya cancelado en Stripe): no se
    cobró nada y se arregla en el local, con su renglón en la línea de tiempo; el cliente y el negocio lo saben (nadie estaba mirando).
@@ -956,7 +1066,7 @@ async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string
    29 nov (revisión de Fable de 7e9b28f, 0251) · Los avisos salen DESPUÉS de la transacción que lo decide: quedan anotados en ella (cobro-fuera ›
    aplicarFallo, 'applied', cada uno con la llave de la intención) y los manda avisarFallo; si el proceso se corta entre confirmar y avisar, barrerCobrosFuera.
    Antes salían primero, con lo leído sin candado. Guardián falloUnaVez; al revés alrevesFalloUnaVez; din9t4 (11). */
-const TARDE_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", en: "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person." };
+const tardeSinVerificar = (perdida: boolean): Bi => { const { cobro } = porQue(perdida); return { es: `Tu banco no confirmó ${cobro.es}: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm ${cobro.en}: nothing was charged and it is settled in person.` }; };
 export async function falloRenta(id: string, desdeBarrido: Origen = false): Promise<void> {
   const CF = await import("./cobro-fuera");
   const a = await CF.intencion(id);
@@ -974,63 +1084,167 @@ export async function falloRenta(id: string, desdeBarrido: Origen = false): Prom
     }
     // Los días tarde: si ya hubo otro cobro de ellos después (otra intención), ese manda: nada que aplicar.
     if ((await c.query(`select 1 from offsession_charges where kind = 'renta' and ref_id = $1 and purpose = $2 and id > $3::bigint`, [a.ref, a.para, id])).rowCount) { await CF.cerrarFallo(c, id, false); return; }
-    await c.query(`update rentals set late_cents = 0, updated_at = now() where id = $1::bigint`, [x.rid]);
-    await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
-      : { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
+    const por = porQue(x.perdida);
+    await c.query(`update rentals set late_cents = 0, late_status = case when late_status is null then null else 'failed' end, updated_at = now() where id = $1::bigint`, [x.rid]);
+    await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `${por.sin.es} (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `${por.sin.en} (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
+      : { es: `${por.sin.es} (${money(a.monto)}): se arregla en el local`, en: `${por.sin.en} (${money(a.monto)}): settled in person` });
     const llave = `renta_tarde_fallo:${id}`, hrefC = `/renta/${x.numero}`, hn = hrefNeg(x), ref: [string, string] = ["renta", x.numero];
     const cliente: import("./cobro-fuera").AvisoDebido = sinVerificar
-      ? { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, href: hrefC, ref, unaVez: llave }
-      : { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, href: hrefC, ref, unaVez: llave };
-    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, href: hn.href, ref: hn.ref, unaVez: llave };
-    await CF.aplicarFallo(c, id, sinVerificar ? [cliente, negocio] : desdeBarrido ? [cliente] : []);
+      ? { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} ${por.es}: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge ${por.en}: nothing was charged and it is settled in person.` } }, href: hrefC, ref, unaVez: llave }
+      : { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} ${por.es}: se arregla en el local.`, en: `${money(a.monto)} could not be charged ${por.en}: it is settled in person.` } }, href: hrefC, ref, unaVez: llave };
+    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: sinVerificar ? { es: `no confirmó con su banco ${por.cobro.es} (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm ${por.cobro.en} (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }
+        : { es: `su tarjeta no dejó cobrar ${money(a.monto)} ${por.es} · no se cobró nada: se arregla en el local`, en: `their card did not allow charging ${money(a.monto)} ${por.en} · nothing was charged: settle it in person` }, articulo: x.n }, href: hn.href, ref: hn.ref, unaVez: llave };
+    await CF.aplicarFallo(c, id, sinVerificar || desdeBarrido ? [cliente, negocio] : [negocio]); // S-86 · el negocio lo sabe siempre: marcar «La devolvió» ya no cobra, nadie lo leyó en su pantalla
   });
   await CF.avisarFallo(id);
 }
 
-/* Lo que se descuenta del depósito al cerrar: los días tarde (hasta el depósito) y el daño si se aceptó o lo decidió To'Latino. */
+/* ── Seguridad · S-86 · El cierre ──
+   Nada se cobra al marcar «La devolvió»: lo que se cobra (los días tarde aprobados, lo que el equipo decidió de la diferencia entre los dos días y el daño aprobado) se fija UNA vez, con la
+   renta tomada y sin nada abierto, en settle_cents, ANTES de llamar a la pasarela; el depósito se captura una sola vez por ese monto y el resto se suelta. Sin depósito, en la misma
+   transacción se anota la intención con su tarjeta. Con otro cobro de la renta en camino no se fija: lo vuelve a intentar el barrido. */
+type Cierre = { op: string; numero: string; uid: string; biz: string; bname: string; city: string; n: Bi; hubo: boolean; tarde: number; dano: number; perdida: boolean;
+  que: { e: "deposito"; pago: string; pi: string; held: number; monto: number } | { e: "tarjeta"; a: Intencion } | { e: "sin_cuenta" } | { e: "perdido" } };
+async function fijarCierre(rid: string): Promise<Cierre | null> {
+  const x = (await db().query<{ rid: string; op: string; numero: string; uid: string; biz: string; bname: string; city: string; n: Bi; pm: string }>(
+    `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.user_id::text as uid, r.business_id as biz, b.name as bname, r.city_id as city, r.item_name as n, r.payment_method as pm
+       from rentals r join operations o on o.id = r.operation_id join businesses b on b.id = r.business_id where r.id = $1::bigint and r.status = 'back'`, [rid])).rows[0];
+  if (!x) return null;
+  const destino = await cuentaDeRenta(x.op, x.biz), CF = await import("./cobro-fuera");
+  return tx(async (c): Promise<Cierre | null> => {
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+    const y = await tomarRenta(c, x);
+    const r = (await c.query<{ abierta: boolean; pide: number; tarde: number; dif: number; dano: number; perdido: boolean; fijo: number | null; hubo: boolean; pm: string; lateD: number; perdida: boolean }>(
+      `select ${ABIERTA} as abierta, r.late_asked_cents as pide, case when r.late_status in ('waived', 'failed') then 0 else r.late_cents end as tarde, coalesce(r.gap_decided_cents, 0) as dif,
+              case when r.damage_status in ('accepted', 'charged') then coalesce(r.damage_decided_cents, r.damage_cents) else 0 end as dano, r.hold_lost_at is not null as perdido, r.settle_cents as fijo,
+              (r.late_status is not null or r.gap_cents > 0 or r.damage_status is not null) as hubo, r.payment_method as pm, r.late_days as "lateD", r.lost_at is not null as perdida from rentals r where r.id = $1::bigint`, [rid])).rows[0]!;
+    if (y.st !== "back" || r.abierta) return null;
+    await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'security' order by id for update`, [x.op]);
+    const tarde = r.fijo == null ? r.tarde + r.dif : r.tarde, base = { op: x.op, numero: x.numero, uid: x.uid, biz: x.biz, bname: x.bname, city: x.city, n: x.n, hubo: r.hubo, dano: r.dano, perdida: r.perdida };
+    const P = (await c.query<{ id: string; pi: string; held: number }>(`select id::text, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as held from payments where operation_id = $1::bigint and kind = 'security' and status = 'held'
+                  and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by seq desc limit 1`, [x.op])).rows[0];
+    // La diferencia que aprobó el equipo entra en lo aprobado de los días tarde, una vez: aquí, en la misma escritura que fija el cierre.
+    const fijar = (monto: number, late: number) => c.query(`update rentals set settle_cents = $2, late_cents = $3, late_asked_cents = case when $4::int > 0 then greatest(late_asked_cents, $3) else late_asked_cents end,
+        late_status = case when $4::int > 0 then 'accepted' else late_status end, updated_at = now() where id = $1::bigint and settle_cents is null`, [rid, monto, late, r.dif]);
+    if (y.dep) {
+      const total = tarde + r.dano;
+      if (P) {
+        const monto = r.fijo ?? Math.min(P.held, total);
+        if (r.fijo == null) await fijar(monto, Math.min(tarde, monto));
+        return { ...base, tarde: Math.min(tarde, monto), que: { e: "deposito", pago: P.id, pi: P.pi, held: P.held, monto } };
+      }
+      if (r.fijo != null && !r.perdido) return null;
+      if (r.fijo == null && (total <= 0 || (await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'security' and status in ('captured', 'partially_refunded', 'refunded')`, [x.op])).rowCount)) { await fijar(0, r.tarde); return null; }
+      if (r.fijo != null) return null;
+      await c.query(`update rentals set hold_lost_at = coalesce(hold_lost_at, now()), updated_at = now() where id = $1::bigint`, [rid]);
+      await caso(c, rid);
+      return { ...base, tarde, que: { e: "perdido" } };
+    }
+    if (r.fijo != null || y.enCamino) return null;
+    if (tarde <= 0) { await fijar(0, 0); return null; }
+    // Una renta de antes de S-86 sin depósito ya cobró (o no) sus días tarde al devolverla: aquí no se cobra otra vez.
+    if (y.lateSt == null && !r.dif) { await fijar(0, r.tarde); return null; }
+    if (!destino) {
+      await c.query(`update rentals set settle_cents = 0, late_status = 'failed', late_asked_cents = greatest(late_asked_cents, $2), late_cents = 0, updated_at = now() where id = $1::bigint`, [rid, tarde]);
+      await ev(c, x.op, "payment_failed", "system", null, { es: `${porQue(r.perdida).sin.es} (${money(tarde)}): se arregla en el local`, en: `${porQue(r.perdida).sin.en} (${money(tarde)}): settled in person` });
+      return { ...base, tarde, que: { e: "sin_cuenta" } };
+    }
+    await fijar(tarde, tarde);
+    const fee = Math.min(await comision(c, "renta", tarde), tarde);
+    const a = await CF.anotarCobro({ kind: "renta", ref: rid, para: "tarde", op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: tarde, fee, destino, pm: r.pm,
+      idem: (k) => `renta-${rid}-tarde-i${k}`, detalle: { meta: { rental: x.numero, business_id: x.biz }, que: "tarde", dias: r.lateD } }, c);
+    if (a.para !== "tarde") throw new Error(`renta ${x.numero}: otro cobro en camino al cerrar`); // todo o nada: el barrido lo vuelve a intentar
+    return { ...base, tarde, que: { e: "tarjeta", a } };
+  });
+}
+/* La retención del depósito ya no está (no se pudo renovar, o la pasarela dice que se soltó): se anota, con la renta ya tomada, y si había algo aprobado pasa al equipo. */
+async function sinRetencion(c: PoolClient, rid: string) {
+  await c.query(`update rentals set hold_lost_at = coalesce(hold_lost_at, now()), updated_at = now() where id = $1::bigint and status in ('out', 'back')`, [rid]);
+  await caso(c, rid);
+}
 async function liquidarDeposito(rid: string): Promise<void> {
-  const x = (await db().query<{ op: string; numero: string; uid: string; biz: string; city: string; lateC: number; dmgC: number | null; dmgSt: string | null; st: string }>(
-    `select r.operation_id::text as op, o.number as numero, o.user_id::text as uid, o.business_id as biz, o.city_id as city, r.late_cents as "lateC", r.damage_cents as "dmgC", r.damage_status as "dmgSt", r.status as st from rentals r join operations o on o.id = r.operation_id where r.id = $1::bigint`, [rid])).rows[0];
-  if (!x || x.st !== "back" || x.dmgSt === "asked" || x.dmgSt === "disputed") return;
-  const P = (await qAcceso<{ id: string; pi: string; held: number }>({ sistema: "rentas" }, `select id::text, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as held from payments where operation_id = $1::bigint and kind = 'security' and status = 'held'
-                and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by seq desc limit 1`, [x.op])).rows[0];
-  if (!P) return;
-  const objetivo = Math.min(P.held, x.lateC + (x.dmgSt === "accepted" || x.dmgSt === "charged" ? x.dmgC ?? 0 : 0));
+  const x = await fijarCierre(rid);
+  if (!x) return;
+  const av = await import("./avisos"), hc = { href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] }, hn = { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero] as [string, string] };
+  const q = x.que;
+  if (q.e === "tarjeta") { await terminarCobroRenta(q.a, true); return; } // el cliente sabe lo que pasó con el cobro (y el negocio, si su banco pide confirmarlo)
+  if (q.e === "sin_cuenta") {
+    const por = porQue(x.perdida);
+    await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(x.tarde)} ${por.es}: se arregla en el local.`, en: `${money(x.tarde)} could not be charged ${por.en}: it is settled in person.` } }, hc);
+    await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `no se pudieron cobrar ${money(x.tarde)} ${por.es}: tu cuenta de cobro no está lista · se arregla en el local`, en: `${money(x.tarde)} could not be charged ${por.en}: your payout account is not ready · settle it in person` }, articulo: x.n }, { ...hn, unaVez: `renta_sin_cuenta:${rid}` });
+    return;
+  }
+  const perdido = async () => {
+    const monto = money(x.tarde + x.dano);
+    await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `La retención del depósito ya no está en tu tarjeta: no se descontaron ${monto}. Lo revisa To'Latino.`, en: `The deposit hold is no longer on your card: ${monto} was not deducted. To'Latino is reviewing it.` } }, { ...hc, unaVez: `renta_perdido:${rid}` });
+    await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `la retención del depósito ya no está: no se descontaron ${monto} · lo revisa el equipo`, en: `the deposit hold is gone: ${monto} was not deducted · the team is reviewing it` }, articulo: x.n }, { ...hn, unaVez: `renta_perdido_neg:${rid}` });
+  };
+  if (q.e === "perdido") { await perdido(); return; } // también si la retención se perdió antes de que hubiera algo aprobado: los dos lo saben, una vez (unaVez)
+  const P = q, objetivo = q.monto;
   if (objetivo > 0) {
-    const fee = Math.min(await comision(db(), "renta", Math.min(objetivo, x.lateC)), objetivo); // la comisión va sobre los días tarde (renta), no sobre el daño
+    const fee = Math.min(await comision(db(), "renta", Math.min(objetivo, x.tarde)), objetivo); // la comisión va sobre los días tarde (renta), no sobre el daño
     const r = await pasarela.cobrar(P.pi, objetivo, fee);
-    if (!r.ok) return; // se reintenta en el próximo barrido
+    // S-86 · La pasarela dice que la retención ya no existe: nada se descontó. El monto deja de estar fijado y lo cierra el equipo.
+    if (!r.ok && r.codigo === "canceled") {
+      if ((await soltarSuelta(P.pi, { ...depSuelto(x, P.held, { es: "la retención ya no estaba al cerrar la renta", en: "the hold was gone when closing the rental" }), pago: P.pago, luego: "sigue" })).e !== "liberada") return;
+      const u = await tx(async (c) => {
+        if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" });
+        await tomarRenta(c, { rid, op: x.op });
+        const v = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.pago]);
+        if (!v.rowCount) return false;
+        await c.query(`update rentals set settle_cents = null, gap_decided_cents = case when gap_decided_cents is null then null else 0 end, updated_at = now() where id = $1::bigint`, [rid]);
+        await sinRetencion(c, rid);
+        await ev(c, x.op, "hold_failed", "system", null, { es: `La retención del depósito ya no estaba: no se descontaron ${money(objetivo)}`, en: `The deposit hold was gone: ${money(objetivo)} was not deducted` });
+        return true;
+      });
+      await estadoDelPago(x.op);
+      if (u) await perdido();
+      return;
+    }
+    if (!r.ok) return; // se reintenta en el próximo barrido, con el mismo monto
     // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
     const real = r.cobrado ?? objetivo;
     const tocada = await tx(async (c) => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
-      const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.id, real, fee]);
+      await tomarRenta(c, { rid, op: x.op });
+      const u = await c.query(`update payments set status = 'captured', amount_cents = $2, fee_cents = least($3::int, $2::int), captured_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.pago, real, fee]);
       if (!u.rowCount) return false;
-      if (x.dmgSt === "accepted") await c.query(`update rentals set damage_status = 'charged', updated_at = now() where id = $1::bigint`, [rid]);
+      await c.query(`update rentals set damage_status = case when damage_status = 'accepted' then 'charged' else damage_status end, late_status = case when late_status = 'accepted' then 'charged' else late_status end, updated_at = now() where id = $1::bigint`, [rid]);
       await ev(c, x.op, "payment_captured", "system", null, { es: `Del depósito se descontaron ${money(real)}; el resto se liberó`, en: `${money(real)} taken from the deposit; the rest was released` });
       return true;
     });
     // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
-    if (tocada) await (await import("./dinero-alertas")).alertarOtroMontoPago(P.id, objetivo, r.cobrado);
+    if (tocada) await (await import("./dinero-alertas")).alertarOtroMontoPago(P.pago, objetivo, r.cobrado);
+    if (tocada) {
+      const de: Bi = x.tarde > 0 && x.dano > 0 ? { es: "los días tarde y el daño", en: "the late days and the damage" } : x.dano > 0 ? { es: "el daño", en: "the damage" } : { es: "los días tarde", en: "the late days" }, por: Bi = x.perdida ? porQue(true) : { es: `por ${de.es}`, en: `for ${de.en}` }, resto = P.held - real;
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se descontaron ${money(real)} del depósito ${por.es}.${resto > 0 ? ` Se liberó el resto (${money(resto)}).` : ""}`, en: `${money(real)} was deducted from the deposit ${por.en}.${resto > 0 ? ` The rest (${money(resto)}) was released.` : ""}` } }, { ...hc, unaVez: `renta_cierre:${rid}` });
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `se descontaron ${money(real)} del depósito ${por.es}`, en: `${money(real)} was deducted from the deposit ${por.en}` }, articulo: x.n }, { ...hn, unaVez: `renta_cierre_neg:${rid}` });
+    }
   } else {
     // 25 nov (LAUNCH g) · Se mira lo que contestó: sin soltar (o ya cobrado en Stripe) no se marca liberado; se reintenta en el próximo barrido. Guardián liberarMira.
     // 26 nov (LAUNCH (1)) · Por cobros › soltarSuelta con su fila: la cobrada queda 'captured' con lo que Stripe capturó y alerta; la que no se suelta se
     // sigue reintentando, ya no en silencio: al tope (SUELTA_INTENTOS) alerta, y la alerta se cierra sola cuando se suelta. Guardián liberarSoloPorLaRegla.
-    if ((await soltarSuelta(P.pi, { ...depSuelto(x, P.held, { es: "nada que descontar al cerrar la renta", en: "nothing to deduct when closing the rental" }), pago: P.id, luego: "sigue" })).e !== "liberada") return;
-    await tx(async (c) => {
+    if ((await soltarSuelta(P.pi, { ...depSuelto(x, P.held, { es: "nada que descontar al cerrar la renta", en: "nothing to deduct when closing the rental" }), pago: P.pago, luego: "sigue" })).e !== "liberada") return;
+    const suelta = await tx(async (c) => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
-      const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.id]);
+      const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [P.pago]);
       if (u.rowCount) await ev(c, x.op, "payment_released", "system", null, { es: "Se liberó el depósito", en: "The deposit was released" });
+      return !!u.rowCount;
     });
+    if (suelta && x.hubo) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se descontó nada: se liberó el depósito de ${money(P.held)}.`, en: `Nothing was deducted: the ${money(P.held)} deposit was released.` } }, { ...hc, unaVez: `renta_cierre:${rid}` });
   }
-  await qAcceso({ sistema: "rentas" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else 'released' end from payments where operation_id = $1::bigint) where id = $1::bigint`, [x.op]);
+  await estadoDelPago(x.op);
+}
+/* El estado del pago de la renta, según lo que quedó en el libro: se recalcula siempre que el depósito cambia al cerrar (cobrado, soltado o perdido). */
+async function estadoDelPago(op: string): Promise<void> {
+  await qAcceso({ sistema: "rentas" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else 'released' end from payments where operation_id = $1::bigint) where id = $1::bigint`, [op]);
 }
 
 /* ── Lo que hace el cliente ── */
-export type QueCliente = "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no";
+export type QueCliente = "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no" | "tarde_ok" | "tarde_no" | "adelanto_si" | "adelanto_no";
 /* 9t8 · clave: la del toque («Un día más»): la pantalla la crea una vez por intento y la cambia solo cuando el servidor contestó. El mismo toque repetido (la red
    se cortó con el día ya cobrado) devuelve lo que ya pasó con ESA clave y nunca es otro día; otro toque (otra clave) sí es otro día. */
-export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string, fin?: string): Promise<Res<{ ya?: true }>> {
+export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string, visto?: unknown, fin?: string): Promise<Res<{ ya?: true }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.user_id = $2`, [numero, userId])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
@@ -1038,6 +1252,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   if (que === "cancelar") {
     const ok = await tx(async (c) => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
+      await tomarRenta(c, x); // S-70 · el que espera el candado ve el cobro que acaba de anotar «La recogió»
       const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', updated_at = now() where id = $1::bigint and status = 'held' and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`, [x.rid]);
       if (!u.rowCount) return false;
       await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.itemId]);
@@ -1067,7 +1282,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
       // LAUNCH 9w («rlsTablasDelicadas, más fino») · «¿hay un cobro en camino?» lee payments (RLS) por la renovación del depósito: sin declarar, la base
       // no veía el cobro y esa parte decía «no» aunque la renovación estuviera en camino. La persona, lo suyo (como su cancelación de arriba).
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });
-      const r = (await c.query<{ cf: boolean }>(`select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update`, [x.rid])).rows[0];
+      const r = (await c.query<{ cf: boolean }>(`select card_failed as cf from rentals where id = $1::bigint and (status in ('held', 'out') or (status = 'back' and deposit_cents = 0 and settle_cents is null and (late_status in ('asked', 'disputed', 'accepted') or gap_cents > 0))) for update`, [x.rid])).rows[0];
       if (!r) return null;
       await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);
       const s = (await c.query<{ banco: boolean; camino: boolean }>(
@@ -1089,6 +1304,11 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     if (antes) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
     return { ok: true };
   }
+  if (que === "tarde_ok" || que === "tarde_no" || que === "dano_ok" || que === "dano_no") {
+    const r = await contestar(x, que, userId, href, visto);
+    if (r.ok) await liquidarDeposito(x.rid); // solo cobra o suelta si ya no queda nada abierto (fijarCierre)
+    return r;
+  }
   if (que === "dia") {
     if (!UUID.test(String(clave ?? ""))) return no("Vuelve a intentarlo.", "Try again.");
     // 9t8 · Ya hubo un cobro con esta clave del toque: lo mismo otra vez, por el mismo cierre (hecho y aplicado → listo; en camino → se termina ESE; rechazado →
@@ -1098,6 +1318,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const ya = await toque();
     if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);
     if (x.st !== "out") return no("Solo mientras la tienes.", "Only while you have it.");
+    if (x.dicho || x.revisa) return no(YA_DICHO.es, YA_DICHO.en);
     // Seguridad · S-65
     if (fin !== undefined && fin < x.due) return { ok: true, ya: true };
     if (fin !== undefined && fin !== x.due) return no("La fecha cambió. Actualiza la pantalla.", "The date changed. Refresh the screen.");
@@ -1107,38 +1328,155 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // 9t4 · La intención antes de la pasarela (lib/cobro-fuera.ts): el día que se agrega (dia-N) se cobra una sola vez, y el mismo toque otra vez (o con
     // Stripe sin contestar) termina ESA intención con su llave, no otra.
     // La clave del toque va con la intención (la base no deja dos con la misma: offsession_charges_toque). Dos a la vez con la misma: la segunda lee la primera.
-    // Seguridad · S-65 · La llave se mira en la transacción que anota el cobro, con el candado de los cobros de esta renta tomado primero (el orden del cierre).
-    const a = await tx(async (c) => {
-      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);
+    // S-70 · La renta tomada y leída otra vez en la transacción que lo anota: quien deshace la entrega (o la recibe de vuelta) en ese instante toma la misma fila, y uno ve al otro.
+    // Seguridad · S-65 · La llave se mira en esa misma transacción, con la renta y el candado de sus cobros ya tomados (en ese orden, el de renovar-retencion).
+    const p = await tx(async (c): Promise<Intencion | "no" | "cambio" | "dicho" | "pasada" | { cambio: Bi }> => {
       if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+      const y = await tomarRenta(c, x);
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);
       const cb = await llaveCambiada(c, userId, String(clave), "renta_dia", numero); if (cb) return { cambio: cb };
+      if (y.st !== "out") return "no";
+      if (y.dicho || y.revisa) return "dicho"; // S-86
+      if (y.dias !== x.dias) return "cambio";
+      if (!y.enCamino && addD(y.due, 1) < y.hoy) return "pasada"; // S-86 · un día no la pone al corriente: no se vende (uno que ya iba en camino se termina)
       return CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
-      idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } }, c); })
-      .catch(async (e) => { const b = (e as { code?: string })?.code === "23505" ? await toque() : null; if (!b) throw e; return (await CF.intencion(b.id))!; });
-    if ("cambio" in a) return no(a.cambio.es, a.cambio.en);
+      idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } }, c);
+    }).catch(async (e) => { const b = (e as { code?: string })?.code === "23505" ? await toque() : null; if (!b) throw e; return (await CF.intencion(b.id))!; });
+    if (typeof p === "object" && "cambio" in p) return no(p.cambio.es, p.cambio.en);
+    if (p === "no") return no("Solo mientras la tienes.", "Only while you have it.");
+    if (p === "dicho") return no(YA_DICHO.es, YA_DICHO.en);
+    if (p === "pasada") return no("Ya se pasó más de un día: agregar uno no la pone al corriente, así que no se cobró nada. Devuélvela o llama al negocio.", "It is more than one day late: adding one would not catch it up, so nothing was charged. Return it or call the business.");
+    // Otro toque agregó ESE día mientras este esperaba: lo mismo que aquel, nunca otro día.
+    const hecho = p === "cambio" ? (await db().query<{ id: string }>(`select id::text from offsession_charges where kind = 'renta' and ref_id = $1 and purpose = $2 and status = 'done' limit 1`, [x.rid, `dia-${x.dias}`])).rows[0] : null;
+    if (p === "cambio" && !hecho) return no("El día de devolverla acaba de cambiar. Míralo y vuelve a tocar.", "The return day just changed. Check it and tap again.");
+    const a = p === "cambio" ? (await CF.intencion(hecho!.id))! : p;
     if (a.para !== `dia-${x.dias}`) { await terminarCobroRenta(a); return caminoOtro(x.rid); }
     return terminarCobroRenta(a);
   }
-  if (que === "dano_ok" || que === "dano_no") {
-    const u = await db().query(`update rentals set damage_status = $2, updated_at = now() where id = $1::bigint and damage_status = 'asked'`, [x.rid, que === "dano_ok" ? "accepted" : "disputed"]);
-    if (!u.rowCount) return no("Eso ya se decidió.", "That was already decided.");
-    if (que === "dano_no") await aCola(x.rid);
-    await ev(db(), x.op, que === "dano_ok" ? "damage_accepted" : "damage_disputed", "user", userId, que === "dano_ok" ? { es: `Aceptó el daño de ${money(x.dmgC ?? 0)}`, en: `Accepted the ${money(x.dmgC ?? 0)} damage` } : { es: "No está de acuerdo con el daño: lo decide To'Latino", en: "Disagrees with the damage: To'Latino decides" });
-    if (que === "dano_ok") await liquidarDeposito(x.rid);
-    await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: que === "dano_ok" ? { es: `aceptó el daño · se descontaron ${money(x.dmgC ?? 0)}`, en: `accepted the damage · ${money(x.dmgC ?? 0)} was deducted` } : { es: "no está de acuerdo con el daño · lo revisa To'Latino", en: "disagrees with the damage · To'Latino is reviewing it" }, articulo: x.n }, href);
+  // S-70 · El negocio propuso entregarla antes de su día: contesta quien la rentó, una vez, para ese día (clave = la propuesta). El sí no cobra: cobra la entrega.
+  if (que === "adelanto_si" || que === "adelanto_no") {
+    const si = que === "adelanto_si", id = String(clave ?? ""), r = await tx(async (c) => {
+      const y = await tomarRenta(c, x);
+      const viva = /^\d{1,18}$/.test(id) && y.st === "held" && !y.enCamino && !!(await c.query(`select 1 from early_requests e where e.id = $1::bigint and e.operation_id = $2::bigint and e.step = $3 and e.starts_at = inicio_de($4::date, 0, $5) and now() < e.starts_at`,
+        [id, x.op, pasoEntrego(y.des), y.pick, y.tz])).rowCount;
+      const resp = { id, op: x.op, userId, si, viva, cuando: { ymd: y.pick, m: null } }, k = await contestarAdelanto(c, resp);
+      if (k.ok) await ev(c, x.op, si ? "early_yes" : "early_no", "user", userId, si ? { es: "Aceptó que se la entreguen antes de su día", en: "Agreed to get it before its day" } : { es: "Prefiere recogerla en su día", en: "Prefers to pick it up on its day" });
+      return k;
+    });
+    if (!r.ok) return r;
+    await av.avisarNegocio(x.biz, si ? "biz_adelanto_si" : "biz_adelanto_no", { num: numero }, href);
     return { ok: true };
   }
   return no("Eso no se puede.", "That cannot be done.");
 }
 
+/* ── Seguridad · S-86 · «Ya la devolví» y la respuesta del cliente ── */
+const YA_DICHO: Bi = { es: "Ya se dijo que la devolviste, o la revisa To'Latino: no se agregan días.", en: "It was already reported as returned, or To'Latino is reviewing it: no days are added." };
+/* Un cobro de la renta en camino («un día más», también el que espera al banco) se termina antes de seguir: cambia el día de devolver. null = ya no hay ninguno. */
+async function terminarOtro(rid: string): Promise<{ ok: false; msg: Bi } | null> {
+  const a = await (await import("./cobro-fuera")).enCamino("renta", rid);
+  if (!a) return null;
+  const r = await terminarCobroRenta(a);
+  if (!(await cobroEnCamino(rid))) return null;
+  return !r.ok && r.verificar ? no("Hay un día más esperando que se confirme con el banco. Cuando se confirme o venza (unos minutos), vuelve a tocar.", "One more day is waiting for the bank confirmation. Once it is confirmed or expires (a few minutes), tap again.") : caminoOtro(rid);
+}
+/* Quien la rentó dice que ya la devolvió: con foto, una vez, con la hora del servidor y el día de la ciudad. No se retira. Desde ese día no suman días tarde.
+   También si el negocio dijo antes que no se la han devuelto (o ya lo revisa el equipo): su versión y su foto quedan con su hora, junto a la del negocio. */
+export async function rentaVolvi(userId: string, numero: string, d: { foto: string; millas?: number | null }): Promise<Res> {
+  if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
+  const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.user_id = $2`, [numero, userId])).rows[0];
+  if (!x) return no("Esa renta no existe.", "That rental does not exist.");
+  const YA = no("Ya nos dijiste que la devolviste. Falta que el negocio lo confirme.", "You already told us you returned it. The business still has to confirm."), NO_LA_TIENES = no("Solo mientras la tienes.", "Only while you have it.");
+  if (x.st !== "out") return NO_LA_TIENES;
+  if (x.dicho) return YA;
+  if (!UUID.test(String(d?.foto))) return no("Falta la foto de dónde la dejaste.", "Add the photo of where you left it.");
+  const millas = x.vehiculo && d.millas != null ? odoOk(d.millas) : null;
+  if (x.vehiculo && d.millas != null && (millas == null || (x.odoOut != null && millas < x.odoOut))) return no(`Revisa las millas del tablero${x.odoOut != null ? ` (salió con ${x.odoOut.toLocaleString("en-US")})` : ""}.`, `Check the dashboard miles${x.odoOut != null ? ` (it left with ${x.odoOut.toLocaleString("en-US")})` : ""}.`);
+  const otro = await terminarOtro(x.rid);
+  if (otro) return otro;
+  const r = await tx(async (c): Promise<"foto" | "no" | "ya" | "camino" | { dia: string; revisa: boolean }> => {
+    if (!(await tomarFotoNueva(c, d.foto, userId))) return "foto";
+    const y = await tomarRenta(c, x);
+    if (y.st !== "out") return "no";
+    if (y.dicho) return "ya";
+    if (y.enCamino) return "camino";
+    await c.query(`update rentals set said_at = now(), said_on = $2::date, said_photo = $3::uuid, said_miles = $4::int, updated_at = now() where id = $1::bigint and status = 'out' and said_at is null`, [x.rid, y.hoy, d.foto, millas]);
+    await ev(c, x.op, "said_returned", "user", userId, { es: `Dijo que la devolvió, con foto${millas != null ? ` · ${millas.toLocaleString("en-US")} mi` : ""}`, en: `Said they returned it, with a photo${millas != null ? ` · ${millas.toLocaleString("en-US")} mi` : ""}` });
+    return { dia: y.hoy, revisa: y.revisa };
+  });
+  if (r === "foto") return no("Vuelve a subir la foto.", "Upload the photo again.");
+  if (r === "no") return NO_LA_TIENES;
+  if (r === "ya") return YA;
+  if (r === "camino") return caminoOtro(x.rid);
+  const f = diaCorto(r.dia);
+  await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: r.revisa ? { es: `dice que ya la devolvió el ${f.es}, con foto · lo revisa To'Latino`, en: `says they returned it on ${f.en}, with a photo · To'Latino is reviewing it` } : { es: `dice que ya la devolvió el ${f.es} · confirma qué día la recibiste`, en: `says they returned it on ${f.en} · confirm which day you received it` }, articulo: x.n }, hrefNeg(x));
+  return { ok: true };
+}
+/* La cuenta de los días tarde y el daño: «Está bien» o «No estoy de acuerdo». Con la renta tomada: el vencimiento, el equipo y otro toque toman la misma fila. Lo que pasó al equipo porque
+   no contestó todavía se puede contestar mientras el equipo no decida; quien ya dijo que no, espera la decisión. */
+async function contestar(x: Fila, que: "tarde_ok" | "tarde_no" | "dano_ok" | "dano_no", userId: string, href: { href: string; ref: [string, string] }, visto?: unknown): Promise<Res> {
+  const si = que === "tarde_ok" || que === "dano_ok", dano = que === "dano_ok" || que === "dano_no";
+  const r = await tx(async (c): Promise<number | null | { msg: Bi }> => {
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
+    const y = await tomarRenta(c, x), st = dano ? y.dmgSt : y.lateSt, calla = dano ? y.dmgCalla : y.lateCalla;
+    if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;
+    const monto = (await c.query<{ n: number }>(`select ${dano ? "damage_cents" : "late_asked_cents"} as n from rentals where id = $1::bigint`, [x.rid])).rows[0]!.n;
+    // La cuenta de los días tarde se acepta con el monto que la pantalla enseñó (S-48): sin él, o si es otro mayor, no se acepta nada.
+    if (que === "tarde_ok") { const v = montoVisto(visto, { total: monto }, { total: { es: "la cuenta de los días tarde es de", en: "the late-days bill is" } }); if (!v.vale) return { msg: v.msg }; }
+    if (dano) await c.query(`update rentals set damage_status = $2, damage_timeout_at = null, damage_decided_cents = case when $2 = 'accepted' then damage_cents else null end, updated_at = now() where id = $1::bigint`, [x.rid, si ? "accepted" : "disputed"]);
+    else await c.query(`update rentals set late_status = $2, late_answer_by = 'user', late_cents = case when $2 = 'accepted' then late_asked_cents else 0 end, updated_at = now() where id = $1::bigint`, [x.rid, si ? "accepted" : "disputed"]);
+    await caso(c, x.rid);
+    await ev(c, x.op, `${dano ? "damage" : "late"}_${si ? "accepted" : "disputed"}`, "user", userId, dano
+      ? si ? { es: `Aceptó el daño de ${money(monto)}`, en: `Accepted the ${money(monto)} damage` } : { es: "No está de acuerdo con el daño: lo decide To'Latino", en: "Disagrees with the damage: To'Latino decides" }
+      : si ? { es: `Aceptó ${money(monto)} por los días tarde`, en: `Accepted ${money(monto)} for the late days` } : { es: "No está de acuerdo con los días tarde: lo decide To'Latino", en: "Disagrees with the late days: To'Latino decides" });
+    return monto;
+  });
+  if (r == null) return no("Eso ya se decidió.", "That was already decided.");
+  if (typeof r !== "number") return { ok: false, msg: r.msg };
+  const de: Bi = dano ? { es: "el daño", en: "the damage" } : { es: "los días tarde", en: "the late days" };
+  await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: si ? { es: `aceptó ${de.es} (${money(r)})`, en: `accepted ${de.en} (${money(r)})` } : { es: `no está de acuerdo con ${de.es} · lo revisa To'Latino`, en: `disagrees with ${de.en} · To'Latino is reviewing it` }, articulo: x.n }, href);
+  return { ok: true };
+}
+/* El aviso con la cuenta de los días tarde. Las 24 horas empiezan cuando SALIÓ (quedó en su campana), no antes; si no quedó, el barrido lo repite.
+   Lo que se guarda es el instante con el que el aviso dijo la hora: guardado después, la pantalla podía decir un minuto más que el aviso. */
+async function pedirTarde(rid: string): Promise<void> {
+  const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint and r.status = 'back' and r.late_status = 'asked' and r.late_asked_at is null`, [rid])).rows[0];
+  if (!x) return;
+  const pedida = new Date();
+  const salio = await (await import("./avisos")).avisar(x.uid, "renta_tarde_pide", { articulo: x.n, negocio: x.bname, monto: money(x.lateAsk), dias: nDias(x.lateD), hasta: hastaTarde(pedida, null, x.tz), calla: siCalla(x.revisa) }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarde_pide:${rid}` });
+  if (salio === true) await db().query(`update rentals set late_asked_at = $2::timestamptz, updated_at = now() where id = $1::bigint and late_status = 'asked' and late_asked_at is null`, [rid, pedida]);
+}
+
+/* Lo que se le debe al negocio al recibirla, con la renta tomada: tarde, hasta el MENOR de los dos días (el que dijo el cliente y el que dice el negocio); la diferencia, si el del negocio es
+   posterior, queda para el equipo; y el daño, dentro de lo que deja el depósito. Nada pasa del tope. */
+type CuentaDev = { dia: string; dicho: string | null; tarde: number; pide: number; dif: number };
+async function cuentaDevuelta(c: PoolClient, x: { rid: string; op: string }, dia: string | null, dano: number): Promise<CuentaDev | "no" | "camino" | { msg: Bi }> {
+  const y = await tomarRenta(c, x);
+  if (y.st !== "out") return "no";
+  if (y.enCamino) return "camino";
+  const d = dia ?? y.dicho ?? y.hoy, tope = topeDe(y);
+  if (d > y.hoy || (y.salio && d < y.salio)) return { msg: { es: "El día en que la recibiste va desde el día de la entrega hasta hoy.", en: "The day you received it goes from the handover day to today." } };
+  const tarde = Math.min(365, Math.max(0, diasEntre(y.due, hasta(y.dicho, d)))), todos = Math.min(365, Math.max(0, diasEntre(y.due, d))), pide = Math.min(tarde * y.p, tope), queda = tope - pide;
+  if (dano > queda) return { msg: queda >= 100 ? { es: `El daño va de $1 a ${money(queda)} (lo que queda del depósito).`, en: `Damage goes from $1 to ${money(queda)} (what is left of the deposit).` } : { es: "Los días tarde ya usan todo el depósito: no queda para un daño.", en: "The late days already use the whole deposit: nothing is left for damage." } };
+  return { dia: d, dicho: y.dicho, tarde, pide, dif: Math.min((todos - tarde) * y.p, queda - dano) };
+}
+/* «Se liberó» solo si la pasarela la soltó; si no contestó, se dice que se está soltando. */
+async function depLiberado(x: Fila): Promise<Bi> {
+  const d = await depositoDe(x);
+  return d.st === "liberado" ? { es: `Se liberó el depósito de ${money(x.dep)}.`, en: `The ${money(x.dep)} deposit was released.` } : d.st === "retenido" ? { es: `Gracias por devolverla. El depósito de ${money(x.dep)} se está soltando.`, en: `Thanks for returning it. The ${money(x.dep)} deposit is being released.` }
+    : { es: "Gracias por devolverla.", en: "Thanks for returning it." };
+}
+
 /* ── Lo que hace el negocio ── */
-export type QueNegocio = { que: "recogio"; lic?: boolean; odo?: number } | { que: "devolvio"; odo?: number } | { que: "cancelar" } | { que: "dano"; cents: number; foto: string; nota: string; odo?: number };
+export type QueNegocio = { que: "recogio"; lic?: boolean; odo?: number } | { que: "proponer" } | { que: "deshacer" } | { que: "devolvio"; dia?: string; odo?: number } | { que: "cancelar" } | { que: "dano"; cents: number; foto: string; nota: string; dia?: string; odo?: number }
+  | { que: "no_volvio" } | { que: "sin_tarde" };
 const odoOk = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 2_000_000 ? n : null; };
 /* Decisión DE (2) · Un negocio que se fue no entrega una renta que nadie recogió: se cancela antes de cobrar nada (con un cobro en camino, no: ese se termina). Lo ya
    recogido sigue hasta devolverse. true = se canceló aquí y el cliente ya lo sabe, sin decirle por qué. */
 async function noRecogida(x: Fila): Promise<boolean> {
   if (!(await db().query<{ v: boolean }>(`select negocio_se_fue($1::text) as v`, [x.biz])).rows[0]?.v) return false;
   const ok = await tx(async (c) => {
+    await tomarRenta(c, x);
     const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = 'held' and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`, [x.rid]);
     if (!u.rowCount) return false;
     await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.itemId]);
@@ -1146,8 +1484,8 @@ async function noRecogida(x: Fila): Promise<boolean> {
     await ev(c, x.op, "cancelled", "system", null, { es: "El negocio no está recibiendo nada nuevo: nadie la había recogido", en: "The business is not taking anything new: nobody had picked it up" });
     return true;
   });
-  const co = ok ? (await cobroDe(x.op, "cliente").catch(() => null)) ?? NADA_COBRADO : NADA_COBRADO;
-  if (ok) await (await import("./avisos")).avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se canceló el apartado: el negocio no la puede entregar. ${co.es}`, en: `The hold was canceled: the business cannot hand it over. ${co.en}` } }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
+  const n = ok ? await loCobrado(x.op) : null;
+  if (n) await (await import("./avisos")).avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se canceló el apartado: el negocio no la puede entregar. ${n.es}`, en: `The hold was canceled: the business cannot hand it over. ${n.en}` } }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
   return ok;
 }
 /* 23 dic (H-1b, P2) · Lo mismo sin esperar a que el negocio toque algo: el barrido (lib/barrido.ts), antes del aviso del negocio que se fue. Cada renta por su cuenta. */
@@ -1162,6 +1500,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
   const av = await import("./avisos"), href = { href: `/renta/${numero}`, ref: ["renta", numero] as [string, string] };
   if (a.que === "cancelar") {
     const ok = await tx(async (c) => {
+      await tomarRenta(c, x);
       const u = await c.query(`update rentals set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', updated_at = now() where id = $1::bigint and status = 'held' and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`, [x.rid]);
       if (!u.rowCount) return false;
       await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.itemId]);
@@ -1171,13 +1510,13 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
       return true;
     });
     if (!ok) return (await cobroEnCamino(x.rid)) ? caminoOtro(x.rid) : no("Ya no está apartada.", "It is no longer on hold.");
-    const co = (await cobroDe(x.op, "cliente").catch(() => null)) ?? NADA_COBRADO;
-    await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `${x.bname} canceló el apartado. ${co.es}`, en: `${x.bname} canceled the hold. ${co.en}` } }, href);
+    const n = await loCobrado(x.op);
+    await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `${x.bname} canceló el apartado. ${n.es}`, en: `${x.bname} canceled the hold. ${n.en}` } }, href);
     return { ok: true };
   }
   if (a.que === "recogio") {
     if (x.st !== "held") return no("Ya no está apartada.", "It is no longer on hold.");
-    if (await noRecogida(x)) return no("Tu página no está recibiendo nada nuevo: esta renta nadie la había recogido y se canceló. No se cobró nada y ya se le avisó al cliente.", "Your page is not taking anything new: nobody had picked up this rental and it was cancelled. Nothing was charged and the customer was told.");
+    if (await noRecogida(x)) return loCobrado(x.op).then((n) => no(`Tu página no está recibiendo nada nuevo: esta renta nadie la había recogido y se canceló. ${n.es} Ya se le avisó al cliente.`, `Your page is not taking anything new: nobody had picked up this rental and it was cancelled. ${n.en} The customer was told.`));
     // Vehículo: la licencia y la edad se revisan en persona; las millas al salir quedan anotadas (antes de cobrar nada).
     const odoOut = x.vehiculo && x.mpd ? odoOk(a.odo) : null;
     if (x.vehiculo && a.lic !== true) return no("Antes de entregarla, revisa la licencia y que tenga 21 años o más.", "Before handing it over, check the license and that they are 21 or older.");
@@ -1187,95 +1526,318 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     // 9t4 · La intención del cobro de la renta ANTES de la pasarela (lib/cobro-fuera.ts), con la auditoría de quien tocó «La recogió» en su transacción y lo
     // que el cierre necesita (licencia, millas). El depósito va con la llave de ESTA intención: otro toque, o el barrido, retienen y cobran con las mismas
     // llaves (nunca dos depósitos ni dos rentas). Sin respuesta de Stripe, la renta sigue apartada y el cobro en camino.
-    const fee = Math.min(await comision(db(), "renta", x.rent), x.rent);
-    const ia = await (await import("./cobro-fuera")).anotarCobro({ kind: "renta", ref: x.rid, para: "recoger", op: x.op, negocio, ciudad: x.city, payer: x.uid, monto: x.rent, fee, destino, pm: x.pm,
-      idem: (k) => `renta-${x.rid}-renta-i${k}`, detalle: { meta: { rental: numero, business_id: negocio }, que: "recoger", dep: x.dep, actor: actorId, lic: x.vehiculo, odo: odoOut } }, null, alGuardar);
-    if (ia.para !== "recoger") { await terminarCobroRenta(ia); return caminoOtro(x.rid); }
+    const CF = await import("./cobro-fuera"), fee = Math.min(await comision(db(), "renta", x.rent), x.rent);
+    // S-70 · La renta y su operación tomadas, y ANTES de anotar el cobro: ¿ya es su día (o la persona dijo que sí)?, y ¿lo de una entrega deshecha ya volvió?
+    const p = await tx(async (c): Promise<{ ok: true; a: Intencion } | { ok: false; msg: Bi }> => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+      const y = await tomarRenta(c, x);
+      if (y.st !== "held") return no("Ya no está apartada.", "It is no longer on hold.");
+      const h = await yaEsHora(c, { op: y.id, paso: pasoEntrego(y.des), que: "hecho", cuando: { ymd: y.pick, m: null } });
+      if (!h.vale) return { ok: false, msg: h.msg };
+      if (y.des && (await sinVolver(c, x.op))) return no("Lo de la entrega que se deshizo todavía no vuelve a su tarjeta: no se cobra otra vez hasta que vuelva. Prueba en unos minutos; si sigue igual, lo revisa To'Latino.", "What was charged for the undone handover has not gone back to their card yet: nothing is charged again until it does. Try in a few minutes; if it stays the same, To'Latino reviews it.");
+      return { ok: true, a: await CF.anotarCobro({ kind: "renta", ref: x.rid, para: paraRecoger(y.des), op: x.op, negocio, ciudad: x.city, payer: x.uid, monto: x.rent, fee, destino, pm: x.pm,
+        idem: (k) => `renta-${x.rid}-renta${y.des ? `-e${y.des + 1}` : ""}-i${k}`, detalle: { meta: { rental: numero, business_id: negocio }, que: "recoger", dep: x.dep, actor: actorId, lic: x.vehiculo, odo: odoOut } }, c, alGuardar) };
+    });
+    if (!p.ok) return p;
+    const ia = p.a;
+    if (ia.detalle.que !== "recoger") { await terminarCobroRenta(ia); return caminoOtro(x.rid); }
     return terminarCobroRenta(ia);
+  }
+  // S-70 · Antes de su día, el negocio lo propone y la persona contesta en su renta. El precio y el día de devolver no cambian: lo que se adelanta es la entrega y su cobro.
+  if (a.que === "proponer") {
+    const r = await tx(async (c): Promise<{ ok: true; detalle: Bi } | { ok: false; msg: Bi; camino?: true }> => {
+      const y = await tomarRenta(c, x);
+      if (y.st !== "held") return no("Ya no está apartada.", "It is no longer on hold.");
+      if (y.enCamino) return { ok: false, msg: CAMINO_OTRO, camino: true }; // lo que de verdad pasa lo dice caminoOtro, fuera
+      const d = diaCorto(y.pick), due = diaCorto(x.due), detalle: Bi = {
+        es: `Es para entregarte ${x.n.es} desde hoy, antes del ${d.es}. Si dices que sí, al entregártela se cobran ${money(y.rent)} de renta${y.dep ? `, se retiene el depósito de ${money(y.dep)}` : ""} y ya no se cancela gratis. El precio y el día de devolverla (${due.es}) no cambian.`,
+        en: `It is to hand you ${x.n.en || x.n.es} from today, before ${d.en}. If you say yes, when they hand it to you ${money(y.rent)} rent is charged${y.dep ? `, the ${money(y.dep)} deposit is held` : ""} and it can no longer be canceled for free. The price and the return day (${due.en}) do not change.` };
+      const p = await proponerAdelanto(c, { op: x.op, paso: pasoEntrego(y.des), que: "hecho", cuando: { ymd: y.pick, m: null }, detalle, actorId });
+      if (!p.ok) return p;
+      await ev(c, x.op, "early_ask", "business", actorId, { es: "Propuso entregarla antes de su día", en: "Proposed handing it over before its day" });
+      await alGuardar?.(c);
+      return { ok: true, detalle };
+    });
+    if (!r.ok) return r.camino ? caminoOtro(x.rid) : r;
+    await av.avisar(x.uid, "adelanto_pide", { negocio: x.bname, detalle: r.detalle }, href);
+    return { ok: true };
+  }
+  if (a.que === "deshacer") return deshacerRecogida(numero, { por: "business", negocio, actorId, motivo: "El negocio deshizo una entrega marcada antes de su día" }, alGuardar);
+  // S-86 · No la han devuelto (el cliente dijo que sí, o ya se pasó su día): la cierra To'Latino. Nada se cobra hasta que decida; si aparece, el negocio todavía puede marcar «La devolvió».
+  if (a.que === "no_volvio") {
+    const otro = await terminarOtro(x.rid);
+    if (otro) return otro;
+    const r = await tx(async (c): Promise<"ok" | "no" | "ya" | "temprano" | "camino"> => {
+      const y = await tomarRenta(c, x);
+      if (y.st !== "out") return "no";
+      if (y.negado) return "ya";
+      if (y.enCamino) return "camino";
+      if (!y.dicho && y.hoy <= y.due) return "temprano";
+      await c.query(`update rentals set review_at = coalesce(review_at, now()), not_back_at = now(), said_denied_at = case when said_at is null then null else now() end, updated_at = now() where id = $1::bigint and status = 'out'`, [x.rid]);
+      await caso(c, x.rid);
+      await ev(c, x.op, "not_returned", "business", actorId, { es: "Dice que no se la han devuelto: lo revisa To'Latino", en: "Says it was not returned: To'Latino is reviewing it" });
+      await alGuardar?.(c);
+      return "ok";
+    });
+    if (r === "camino") return caminoOtro(x.rid);
+    if (r !== "ok") return r === "ya" ? no("Ya lo está revisando To'Latino.", "To'Latino is already reviewing it.") : r === "temprano" ? no("Todavía no pasa el día de devolverla.", "The return day has not passed yet.") : no("Todavía no la tiene o ya volvió.", "They do not have it yet or it is already back.");
+    await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `${x.bname} dice que no se la has devuelto. Lo revisa To'Latino con los dos; no se cobra nada hasta que decida.`, en: `${x.bname} says you have not returned it. To'Latino is reviewing it with both of you; nothing is charged until it decides.` } }, href);
+    return { ok: true };
+  }
+  if (a.que === "sin_tarde") {
+    const ok = await tx(async (c) => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+      const y = await tomarRenta(c, x), pide = y.lateSt === "asked" || y.lateSt === "disputed";
+      if (y.st !== "back" || y.fijo || (!pide && !y.dif)) return false;
+      await c.query(`update rentals set late_status = case when late_status in ('asked', 'disputed') then 'waived' else late_status end, gap_decided_cents = case when gap_cents > 0 and gap_decided_cents is null then 0 else gap_decided_cents end, updated_at = now() where id = $1::bigint`, [x.rid]);
+      await caso(c, x.rid);
+      await ev(c, x.op, "late_waived", "business", actorId, { es: "Decidió no cobrar los días tarde", en: "Decided not to charge the late days" });
+      await alGuardar?.(c);
+      return true;
+    });
+    if (!ok) return no("Los días tarde ya se decidieron.", "The late days were already decided.");
+    await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `${x.bname} no te cobra los días tarde.`, en: `${x.bname} is not charging you for the late days.` } }, href);
+    await liquidarDeposito(x.rid);
+    return { ok: true };
   }
   if (a.que === "devolvio" || a.que === "dano") {
     if (x.st !== "out") return no("Todavía no la tiene o ya volvió.", "They do not have it yet or it is already back.");
     const odoIn = x.vehiculo && x.odoOut != null ? odoOk(a.odo) : null;
     if (x.vehiculo && x.odoOut != null && (odoIn == null || odoIn < x.odoOut)) return no(`Anota las millas al volver (desde ${x.odoOut.toLocaleString("en-US")}).`, `Write down the miles at return (from ${x.odoOut.toLocaleString("en-US")}).`);
-    const now = await ahoraDe(x.city), tarde = Math.max(0, diasEntre(x.due, now.h)), lateC = Math.min(tarde * x.p, x.dep);
+    const dia = a.dia == null || a.dia === "" ? null : String(a.dia);
+    if (dia && !(YMD.test(dia) && d2s(s2d(dia)) === dia)) return no("Elige qué día la recibiste.", "Choose which day you received it.");
     let dano: { cents: number; foto: string; nota: string } | null = null;
     if (a.que === "dano") {
       if (!x.dep) return no("Sin depósito no se descuenta un daño en la app: arréglalo con el cliente en el local.", "With no deposit, damage is not deducted in the app: settle it with the customer in person.");
-      const cents = Math.round(Number(a.cents)), max = x.dep - lateC, nota = String(a.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
-      if (!(cents >= 100 && cents <= max)) return no(`El daño va de $1 a ${money(max)} (lo que queda del depósito).`, `Damage goes from $1 to ${money(max)} (what is left of the deposit).`);
+      const cents = Math.round(Number(a.cents)), nota = String(a.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+      if (!(cents >= 100 && cents <= x.dep)) return no(`El daño va de $1 a ${money(x.dep)} (lo que queda del depósito).`, `Damage goes from $1 to ${money(x.dep)} (what is left of the deposit).`);
       if (!UUID.test(String(a.foto))) return no("El daño va con foto: el cliente la ve antes de que se descuente.", "Damage needs a photo: the customer sees it before it is deducted.");
       if (nota.length < 4) return no("Di qué se dañó.", "Say what was damaged.");
       // F3 · La foto la subió quien la manda (con destino «privado»: el cliente y el negocio la ven por /api/medios/privada, que da permiso desde
       // rentals.damage_photo), recién subida y sin usar en otro daño: nunca la foto de otra persona u otra operación.
       if (!(await db().query(`select 1 from media m where m.id = $1::uuid and m.status = 'visible' and m.uploaded_by = $2::uuid and m.owner_kind = 'user' and m.purged_at is null
-                                and not exists (select 1 from rentals r where r.damage_photo = m.id)`, [a.foto, actorId])).rowCount) return no("Vuelve a subir la foto.", "Upload the photo again.");
+                                and not exists (select 1 from rentals r where r.damage_photo = m.id or r.said_photo = m.id)`, [a.foto, actorId])).rowCount) return no("Vuelve a subir la foto.", "Upload the photo again.");
       dano = { cents, foto: a.foto, nota };
     }
-    // Sin depósito y tarde: los días tarde se cobran con la tarjeta. 9t4 · La intención entra en la MISMA transacción que la devolución (lib/cobro-fuera.ts):
-    // si el proceso muere después, el barrido la termina con su llave; antes la llave era fija y sin tope de 23 h, y un «sin respuesta» quedaba como
-    // «sin cobrar, se arregla en el local» aunque Stripe hubiera cobrado.
-    const destinoT = !x.dep && tarde > 0 ? await cuentaDeRenta(x.op, negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
-    let tardeA: import("./cobro-fuera").Intencion | null = null;
+    // S-86 · «Un día más» en camino cambia el día de devolver: se termina antes.
+    const otro = await terminarOtro(x.rid);
+    if (otro) return otro;
+    // Seguridad · S-86 · Marcar que volvió NO cobra: lo de los días tarde se pide y espera la respuesta del cliente (24 h desde que su aviso salió) o la decisión del equipo.
+    let k: CuentaDev | "no" | "camino" | { msg: Bi } = "no";
     const ok = await tx(async (c) => {
       if (dano && !(await tomarFotoNueva(c, dano.foto, actorId))) return "foto" as const; // S-29 · una foto nueva para cada daño
-      const u = await c.query(`update rentals set status = 'back', back_at = now(), late_days = $2, late_cents = $3, damage_cents = $4, damage_photo = $5::uuid, damage_note = $6, damage_status = $7, damage_asked_at = case when $7::text is null then null else now() end, odometer_in = coalesce($8::int, odometer_in), updated_at = now()
-                               where id = $1::bigint and status = 'out'`, [x.rid, tarde, lateC, dano?.cents ?? null, dano?.foto ?? null, dano?.nota ?? null, dano ? "asked" : null, odoIn]);
+      k = await cuentaDevuelta(c, x, dia, dano?.cents ?? 0);
+      if (k === "no" || k === "camino" || "msg" in k) return false;
+      const u = await c.query(`update rentals set status = 'back', back_at = now(), received_on = $2::date, late_days = $3, late_asked_cents = $4, late_status = case when $4::int > 0 then 'asked' else null end, gap_cents = $5, damage_cents = $6, damage_photo = $7::uuid, damage_note = $8,
+                                 damage_status = $9, damage_asked_at = case when $9::text is null then null else now() end, odometer_in = coalesce($10::int, odometer_in), updated_at = now()
+                               where id = $1::bigint and status = 'out'`, [x.rid, k.dia, k.tarde, k.pide, k.dif, dano?.cents ?? null, dano?.foto ?? null, dano?.nota ?? null, dano ? "asked" : null, odoIn]);
       if (!u.rowCount) return false;
       await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.itemId]);
       await c.query(`update operations set status = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [x.op]);
-      await ev(c, x.op, "returned", "business", actorId, { es: `La devolvió${tarde ? ` ${tarde} ${tarde === 1 ? "día" : "días"} tarde` : ""}${dano ? ` · daño de ${money(dano.cents)} enseñado con foto` : ""}`, en: `Returned${tarde ? ` ${tarde} ${tarde === 1 ? "day" : "days"} late` : ""}${dano ? ` · ${money(dano.cents)} damage shown with a photo` : ""}` });
-      if (destinoT) tardeA = await (await import("./cobro-fuera")).anotarCobro({ kind: "renta", ref: x.rid, para: "tarde", op: x.op, negocio, ciudad: x.city, payer: x.uid, monto: montoT, fee: feeT, destino: destinoT, pm: x.pm,
-        idem: (k) => `renta-${x.rid}-tarde-i${k}`, detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } }, c);
+      const t = nDias(k.tarde);
+      await ev(c, x.op, "returned", "business", actorId, { es: `La devolvió${k.tarde ? ` ${t.es} tarde${k.pide ? ` · pide ${money(k.pide)}` : ""}` : ""}${k.dif ? ` · ${money(k.dif)} por la diferencia entre los dos días, lo revisa To'Latino` : ""}${dano ? ` · daño de ${money(dano.cents)} enseñado con foto` : ""}`,
+        en: `Returned${k.tarde ? ` ${t.en} late${k.pide ? ` · asks for ${money(k.pide)}` : ""}` : ""}${k.dif ? ` · ${money(k.dif)} for the difference between the two days, To'Latino is reviewing it` : ""}${dano ? ` · ${money(dano.cents)} damage shown with a photo` : ""}` });
+      await caso(c, x.rid);
       await alGuardar?.(c);
       return true;
     });
     if (ok === "foto") return no("Vuelve a subir la foto.", "Upload the photo again.");
-    if (!ok) return no("Ya volvió.", "It is already back.");
-    // El cobro de los días tarde (sin depósito): sin cuenta de cobro, no se intenta (se arregla en el local, como siempre).
-    let tardeSt: "cobrado" | "camino" | "banco" | "no" | null = null;
-    if (!x.dep && tarde > 0) {
-      let t = tardeA as import("./cobro-fuera").Intencion | null;
-      // Otro cobro de esta renta iba en camino (un día más): se termina ese; los días tarde no se cobran a la vez (se arreglan en el local).
-      if (t && t.para !== "tarde") { await terminarCobroRenta(t); t = null; }
-      if (t) { const r = await terminarCobroRenta(t); tardeSt = r.ok ? "cobrado" : r.banco ? "banco" : r.enCamino ? "camino" : "no"; }
-      else { tardeSt = "no"; await ev(db(), x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(montoT)}): se arregla en el local`, en: `Late days not charged (${money(montoT)}): settled in person` }); }
-    }
+    const q = k as CuentaDev | "no" | "camino" | { msg: Bi };
+    if (q === "camino") return caminoOtro(x.rid);
+    if (q !== "no" && "msg" in q) return { ok: false, msg: q.msg };
+    // S-70 · Pudo ganarle «Deshacer»: entonces no volvió, sigue apartada.
+    if (!ok || q === "no") return (await db().query(`select 1 from rentals where id = $1::bigint and status = 'held'`, [x.rid])).rowCount ? no("La entrega se deshizo en este momento: sigue apartada para su día.", "The handover was undone just now: it stays on hold for its day.") : no("Ya volvió.", "It is already back.");
+    // Los días tarde y el daño van cada uno con su aviso: son dos respuestas.
+    if (q.pide) await pedirTarde(x.rid);
+    if (dano) await av.avisar(x.uid, "renta_dano", { articulo: x.n, negocio: x.bname, monto: money(dano.cents) }, href);
+    if (q.dif) { const d1 = diaCorto(q.dia), d2 = diaCorto(q.dicho ?? q.dia); await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `${x.bname} dice que la recibió el ${d1.es} y tú dijiste el ${d2.es}. La diferencia (${money(q.dif)}) la decide To'Latino; no se cobra mientras tanto.`, en: `${x.bname} says they received it on ${d1.en} and you said ${d2.en}. To'Latino decides the difference (${money(q.dif)}); it is not charged meanwhile.` } }, href); }
     await liquidarDeposito(x.rid);
-    const que: Bi = dano ? { es: `${x.bname} pide descontar ${money(dano.cents)} del depósito por un daño. Mira la foto y decide.`, en: `${x.bname} asks to deduct ${money(dano.cents)} from the deposit for damage. Look at the photo and decide.` }
-      : tarde && tardeSt === "camino" ? { es: `Llegó ${tarde} ${tarde === 1 ? "día" : "días"} tarde: el cobro de ${money(montoT)} quedó en camino y se termina solo en unos minutos.`, en: `It came back ${tarde} ${tarde === 1 ? "day" : "days"} late: the ${money(montoT)} charge is on its way and finishes on its own in a few minutes.` }
-      : tarde && tardeSt === "no" ? { es: `Llegó ${tarde} ${tarde === 1 ? "día" : "días"} tarde: no se pudo cobrar ${money(montoT)} a tu tarjeta; se arregla en el local.`, en: `It came back ${tarde} ${tarde === 1 ? "day" : "days"} late: ${money(montoT)} could not be charged to your card; it is settled in person.` }
-      : tarde ? { es: `Llegó ${tarde} ${tarde === 1 ? "día" : "días"} tarde: se ${x.dep ? "descontaron del depósito" : "cobraron"} ${money(x.dep ? lateC : tarde * x.p)}${x.dep && x.dep > lateC ? `; se liberó el resto (${money(x.dep - lateC)})` : ""}.`,
-          en: `It came back ${tarde} ${tarde === 1 ? "day" : "days"} late: ${money(x.dep ? lateC : tarde * x.p)} was ${x.dep ? "deducted from the deposit" : "charged"}${x.dep && x.dep > lateC ? `; the rest (${money(x.dep - lateC)}) was released` : ""}.` }
-      : x.dep ? { es: `Se liberó el depósito de ${money(x.dep)}.`, en: `The ${money(x.dep)} deposit was released.` } : { es: "Gracias por devolverla.", en: "Thanks for returning it." };
-    // 29 nov (LAUNCH 9q) · Con los días tarde esperando que confirme con su banco, el aviso renta_verify_tarde (con el enlace) ya le dijo que la devolvió y lo
-    // que se cobra: no va otro a la vez.
-    if (tardeSt !== "banco") await av.avisar(x.uid, dano ? "renta_dano" : "renta_devuelta", dano ? { articulo: x.n, negocio: x.bname, monto: money(dano.cents) } : { articulo: x.n, que }, href);
+    if (!q.pide && !q.dif && !dano) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: x.dep ? await depLiberado(x) : { es: "Gracias por devolverla.", en: "Thanks for returning it." } }, href);
     return { ok: true };
   }
   return no("Eso no se puede.", "That cannot be done.");
 }
 
-/* Un daño en desacuerdo entra a la cola «Daños de rentas» del Super Admin (una vez). */
-async function aCola(rid: string) {
-  await db().query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select 'renta', 'rental', id::text, business_id, city_id, 'normal' from rentals where id = $1::bigint on conflict do nothing`, [rid]);
+/* ── Seguridad · S-70 · Deshacer una entrega marcada antes de su día (el negocio desde su panel, el equipo desde Transacciones) ──
+   Hasta que llega el día de recoger: la renta cobrada vuelve ENTERA (con los días de más y los cargos), el depósito se suelta y la renta queda apartada como estaba, con los días que la
+   persona ya aceptó. Candados: negocio, persona, renta, cobros por id y operación (la renta antes que sus cobros, como la renovación del depósito); se lee otra vez, se anota, y solo entonces la pasarela. Dos toques: el segundo ya no la encuentra fuera. */
+const POR_VOLVER = `select coalesce(sum(cobro_queda(p.id)), 0)::int as n, max(cobro_en_duda(p.id)) as duda
+  from payments p where p.operation_id = $1::bigint and p.kind = 'rental' and p.status in ('captured', 'partially_refunded')`;
+const RETENIDO = `p.kind = 'security' and p.status = 'held' and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))`;
+/* Lo cobrado por una entrega deshecha (y el depósito, si Stripe lo cobró) menos lo que DE VERDAD volvió: la devolución hecha o la que se resolvió por fuera. Una en camino o rechazada sigue
+   sin volver. POR_VOLVER es otra cuenta (lo que falta PEDIR): no sirve para decidir si se cobra otra vez. `sola`: lo que ninguna devolución en camino cubre, así que lo revisa el equipo. */
+const SIN_VOLVER = `select coalesce(sum(greatest(0, p.amount_cents - v.volvio)), 0)::int as falta, coalesce(sum(greatest(0, cobro_queda(p.id) - v.fuera)), 0)::int as sola,
+    exists (select 1 from payments p where p.operation_id = $1::bigint and ${RETENIDO}) as retenido, (select coalesce((o.details->>'deshechas')::int, 0) from operations o where o.id = $1::bigint) as des
+  from payments p cross join lateral (select greatest(p.refunded_cents, coalesce(sum(q.amount_cents) filter (where q.status = 'done'), 0))
+      + coalesce(sum(q.amount_cents) filter (where q.status <> 'done' and coalesce(q.manual_at, q.outside_at, q.chargeback_at) is not null), 0) as volvio,
+      coalesce(sum(q.amount_cents) filter (where q.status not in ('done', 'pending') and coalesce(q.manual_at, q.outside_at, q.chargeback_at) is not null), 0) as fuera from refunds q where q.payment_id = p.id) v
+  where p.operation_id = $1::bigint and p.kind in ('rental', 'security') and p.status in ('captured', 'partially_refunded')`;
+type SinVolver = { falta: number; sola: number; retenido: boolean; des: number };
+const sinVolver = async (c: PoolClient, op: string) => { const v = (await c.query<SinVolver>(SIN_VOLVER, [op])).rows[0]!; return v.falta > 0 || v.retenido; };
+/* Lo mismo, para decirlo: null si nunca se deshizo su entrega. */
+export type Vuelta = { st: "hecha" | "camino" | "revisa"; t: Bi };
+async function vueltaDe(op: string): Promise<Vuelta | null> {
+  const v = (await qAcceso<SinVolver>({ sistema: "rentas" }, SIN_VOLVER, [op])).rows[0]!;
+  if (!v.des) return null;
+  if (v.sola > 0) return { st: "revisa", t: { es: "Lo que se cobró por la entrega que se deshizo todavía no vuelve a la tarjeta: lo revisa To'Latino.", en: "What was charged for the undone handover has not gone back to the card yet: To'Latino reviews it." } };
+  if (v.falta > 0 || v.retenido) return { st: "camino", t: { es: "Lo que se cobró por la entrega que se deshizo va en camino a la tarjeta.", en: "What was charged for the undone handover is on its way back to the card." } };
+  return { st: "hecha", t: { es: "Lo que se cobró por la entrega que se deshizo ya se devolvió.", en: "What was charged for the undone handover was already refunded." } };
+}
+/* Al cancelar: «no se cobró nada» solo si es verdad. */
+const loCobrado = async (op: string): Promise<Bi> => (await vueltaDe(op))?.t ?? (await cobroDe(op, "cliente").catch(() => null)) ?? NADA_COBRADO;
+/* El estado del pago de la operación después de deshacer sale de todos sus cobros, no del último que contestó. */
+async function pagoTrasDeshacer(op: string) {
+  await qAcceso({ sistema: "rentas" }, `update operations o set pay_status = v.st, updated_at = now() from (select case when bool_or(p.status in ('captured', 'partially_refunded')) then case when bool_or(p.refunded_cents > 0) then 'partially_refunded' else 'captured' end
+        when bool_or(${RETENIDO}) then 'held' when bool_or(p.status = 'refunded') then 'refunded' else 'released' end as st from payments p where p.operation_id = $1::bigint having count(*) > 0) v
+      where o.id = $1::bigint and o.details ? 'deshechas' and o.stage is null and o.pay_status is distinct from v.st`, [op]);
+}
+export async function deshacerRecogida(numero: string, q: { por: "business" | "admin"; negocio?: string; actorId: string; motivo: string }, alGuardar?: AlGuardar): Promise<Res<{ aviso?: Bi }>> {
+  if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
+  const x = (await db().query<Fila>(`${SEL} where o.number = $1 and ($2::text is null or r.business_id = $2)`, [numero, q.negocio ?? null])).rows[0];
+  if (!x) return no("Esa renta no existe.", "That rental does not exist.");
+  // Lo suyo no lo devuelve uno mismo: ni el equipo desde Transacciones ni alguien del negocio que rentó en su propio negocio.
+  if (await esSuPersona(db(), q.actorId, x.uid)) return no("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo devuelve otra persona del equipo, o escríbele a To'Latino.", "That money goes to your account, or one merged with yours: another team member refunds it, or write to To'Latino.");
+  const CO = await import("./cobros");
+  const r = await tx(async (c): Promise<{ ok: true; ids: string[]; monto: number } | { ok: false; msg: Bi; camino?: true }> => {
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+    await c.query(`select 1 from businesses where id = $1 for key share`, [x.biz]);
+    await c.query(`select 1 from users where id = $1::uuid for key share`, [x.uid]);
+    await c.query(`select 1 from rentals where id = $1::bigint for update`, [x.rid]);
+    await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [x.op]);
+    const y = await tomarRenta(c, x);
+    if (y.st !== "out") return no("Solo se deshace mientras está marcada como entregada.", "It can only be undone while it is marked as handed over.");
+    if (y.dicho || y.revisa) return no("El cliente ya dijo que la devolvió, o la revisa To'Latino: la entrega no se deshace.", "The customer already said they returned it, or To'Latino is reviewing it: the handover cannot be undone."); // S-86
+    const h = await yaEsHora(c, { op: y.id, paso: pasoEntrego(y.des), que: "hecho", cuando: { ymd: y.pick, m: null } });
+    if (h.vale && !h.antes) return no("Ya llegó su día: la entrega no se deshace. Si la trajo de vuelta, toca «La devolvió».", "Its day has come: the handover cannot be undone. If they brought it back, tap “Returned”.");
+    if (y.enCamino || (await c.query(`select 1 from hold_renewals h join payments p on p.id = h.payment_id where p.operation_id = $1::bigint and h.status = 'pending'`, [x.op])).rowCount) return { ok: false, msg: CAMINO_OTRO, camino: true };
+    if ((await c.query(`select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = $1::bigint and d.status <> 'won'`, [x.op])).rowCount) return no("El banco tiene una disputa de este cobro: no se deshace desde aquí. La revisa To'Latino.", "The bank has a dispute on this charge: it cannot be undone from here. To'Latino reviews it.");
+    const { n: monto, duda } = (await c.query<{ n: number; duda: Duda }>(POR_VOLVER, [x.op])).rows[0]!;
+    if (duda) return { ok: false, msg: msgDuda(duda) }; // S-95 · sin saber cuánto queda no se fija el importe ni se deshace: se vuelve a tocar en unos minutos
+    const todo = { opId: x.op, centavos: monto, kinds: ["rental" as const], actorId: q.actorId, motivo: q.motivo, idem: `renta-deshacer-${x.rid}-${y.des + 1}` };
+    const d = !monto ? { ok: true as const, ids: [] as string[] } : q.por === "admin" ? await CO.anotarDevolucionOperacion(c, { ...todo, por: "admin" }) : await CO.anotarDevolucionOperacion(c, { ...todo, por: "business" });
+    if (!d.ok) throw new NoSeDeshace(d.msg); // todas las partes o ninguna
+    await c.query(`update rentals set status = 'held', out_at = null, card_failed = false, license_checked_by = null, license_checked_at = null, odometer_out = null, late_noticed_on = null, updated_at = now() where id = $1::bigint and status = 'out'`, [x.rid]);
+    await c.query(`update operations set stage = null, details = details || jsonb_build_object('deshechas', $2::int), updated_at = now() where id = $1::bigint`, [x.op, y.des + 1]);
+    await ev(c, x.op, "pickup_undone", q.por, q.actorId, { es: `Se deshizo la entrega marcada antes de su día: se devuelven ${money(monto)}${y.dep ? " y se suelta el depósito" : ""}`, en: `The handover marked before its day was undone: ${money(monto)} is refunded${y.dep ? " and the deposit is released" : ""}` });
+    await alGuardar?.(c);
+    return { ok: true, ids: d.ids, monto };
+  }).catch((e): { ok: false; msg: Bi; camino?: true } => { if (e instanceof NoSeDeshace) return { ok: false, msg: e.msg }; throw e; });
+  if (!r.ok) return r.camino ? caminoOtro(x.rid) : { ok: false, msg: r.msg };
+  for (const id of r.ids) await CO.ejecutarDevolucionPago(id, { nadieMira: true });
+  await soltarDeshecho(x.rid);
+  // Lo que pasó con el dinero, del libro: volvió, va en camino (se termina solo) o Stripe no lo hizo (lo revisa el equipo, con su alerta).
+  const v = (await vueltaDe(x.op))?.st ?? "hecha", dep = x.dep ? { es: " y se suelta el depósito", en: " and the deposit released" } : { es: "", en: "" };
+  const plata: Bi = v === "revisa" ? { es: "Lo que se te cobró todavía no vuelve a tu tarjeta: lo revisa To'Latino, y no se te cobra otra vez hasta que vuelva.", en: "What you were charged has not gone back to your card yet: To'Latino reviews it, and you are not charged again until it does." }
+    : { es: `Se te devuelven ${money(r.monto)}${dep.es}${v === "camino" ? ": va en camino a tu tarjeta" : ""}.`, en: `${money(r.monto)} is being refunded to you${dep.en}${v === "camino" ? ": it is on its way to your card" : ""}.` };
+  const av = await import("./avisos"), d = diaCorto(x.pick), quien = q.por === "admin" ? "To'Latino" : x.bname;
+  await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `${quien} deshizo la entrega que se marcó antes de su día. ${plata.es} Sigue apartada para el ${d.es}.`,
+    en: `${quien} undid the handover that was marked before its day. ${plata.en} It stays on hold for ${d.en}.` } }, { href: `/renta/${numero}`, ref: ["renta", numero] });
+  if (q.por === "admin") await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: `deshizo la entrega marcada antes de su día · sigue apartada para el ${d.es}`, en: `undid the handover marked before its day · it stays on hold for ${d.en}` }, articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${numero}`, ref: ["renta", numero] });
+  if (v === "revisa") return { ok: true, aviso: { es: "Quedó apartada otra vez, pero su dinero no volvió a la tarjeta: lo revisa To'Latino. No se cobra otra vez hasta que vuelva.", en: "It is on hold again, but their money did not go back to the card: To'Latino reviews it. Nothing is charged again until it does." } };
+  return { ok: true, ...(v === "hecha" ? {} : { aviso: { es: "Quedó apartada otra vez. Su dinero todavía va en camino a la tarjeta: se termina solo, no lo repitas.", en: "It is on hold again. Their money is still on its way to the card: it finishes by itself, do not repeat it." } }) };
+}
+class NoSeDeshace extends Error { constructor(public msg: Bi) { super(msg.es); } }
+/* El depósito de una entrega deshecha se suelta (también desde el barrido, si Stripe no contestó): solo con la renta ya apartada otra vez, cancelada o vencida. */
+async function soltarDeshecho(rid: string): Promise<void> {
+  const P = (await qAcceso<{ id: string; pi: string; held: number; op: string; numero: string; uid: string; biz: string; city: string }>({ sistema: "rentas" },
+    `select p.id::text, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.operation_id::text as op, o.number as numero, r.user_id::text as uid, r.business_id as biz, r.city_id as city
+       from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id where r.id = $1::bigint and r.status in ('held', 'cancelled', 'expired') and ${RETENIDO} order by p.id`, [rid])).rows;
+  for (const p of P) {
+    if ((await soltarSuelta(p.pi, { ...depSuelto(p, p.held, { es: "se deshizo la entrega", en: "the handover was undone" }), pago: p.id, luego: "sigue" })).e !== "liberada") continue;
+    await tx(async (c) => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+      const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+      if (u.rowCount) await ev(c, p.op, "payment_released", "system", null, { es: "Se liberó el depósito", en: "The deposit was released" });
+    });
+  }
+  const op = (await db().query<{ op: string }>(`select operation_id::text as op from rentals where id = $1::bigint and status in ('held', 'cancelled', 'expired')`, [rid])).rows[0]?.op;
+  if (op) await pagoTrasDeshacer(op);
 }
 
-/* ── Super Admin: un daño en desacuerdo (o sin respuesta) se cobra o se perdona ── */
-export async function resolverDano(numero: string, cobrar: boolean, adminId: string): Promise<Res> {
+/* ── La cola «Rentas» del Super Admin: UN caso por renta, con todos sus asuntos (S-86) ──
+   Se abre cuando algo le toca al equipo y se cierra solo si ya nada espera respuesta (el cliente aceptó, el negocio no cobra, se marcó devuelta). Con la renta tomada. */
+async function aCola(c: PoolClient, rid: string) {
+  await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select 'renta', 'rental', id::text, business_id, city_id, 'normal' from rentals where id = $1::bigint on conflict do nothing`, [rid]);
+}
+async function caso(c: PoolClient, rid: string) {
+  const r = (await c.query<{ equipo: boolean; abierta: boolean }>(`select ${DEL_EQUIPO} as equipo, ${ABIERTA} as abierta from rentals r where r.id = $1::bigint`, [rid])).rows[0];
+  if (r?.equipo) await aCola(c, rid);
+  else if (r && !r.abierta) await c.query(`update queue_items set status = 'decided', decision = 'resuelto', reason = 'Se resolvió sin el equipo: ya no queda nada por decidir.', decided_at = now() where queue = 'renta' and subject_kind = 'rental' and subject_id = $1 and status = 'open'`, [rid]);
+}
+
+/* ── Super Admin: decide un asunto de la renta, de $0 a lo pedido ──
+   dano · tarde (el cliente no está de acuerdo, o calló y no se podía cobrar) · dif (los días entre lo que dijo cada uno) · volvio (sigue fuera: qué día volvió, o que no volvió, y cuánto) ·
+   deposito (hay algo aprobado y la retención ya no está: se cierra sin cobrar en la app). enCaso cierra el caso y audita en la MISMA transacción (queda: quedan asuntos). */
+export type AsuntoRenta = "dano" | "tarde" | "dif" | "volvio" | "deposito";
+export type DecisionRenta = { asunto: AsuntoRenta; cents: number; dia?: string | null };
+class NoSeDecide extends Error { constructor(public msg: Bi) { super(msg.es); } }
+export async function resolverDano(numero: string, d: DecisionRenta, adminId: string, enCaso?: (c: PoolClient, queda: boolean) => Promise<Bi | null>): Promise<Res<{ queda: boolean }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
-  const x = (await db().query<{ rid: string; op: string; uid: string; biz: string; n: Bi; c: number }>(`select r.id::text as rid, r.operation_id::text as op, r.user_id::text as uid, r.business_id as biz, r.item_name as n, r.damage_cents as c from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [numero])).rows[0];
+  const x = (await db().query<{ rid: string; op: string; uid: string; biz: string; n: Bi; item: string }>(`select r.id::text as rid, r.operation_id::text as op, r.user_id::text as uid, r.business_id as biz, r.item_name as n, r.item_id::text as item from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [numero])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
   // 30 nov (0258 · cuarta revisión de Fable, I2) · Nadie del equipo decide el daño de su propia renta (su cuenta, una fusionada o la cuenta en que terminó):
   // «no descontar» le liberaba su propio depósito. La acción (decidirRenta) ya lo dijo antes; aquí, otra vez antes del update. Guardián equipoNoActuaSobreSuPersona.
   if (await esSuPersona(db(), adminId, x.uid)) return no("Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.", "That rental is yours (from your account or one merged with yours): another team member decides the damage.");
-  const u = await db().query(`update rentals set damage_status = $2, updated_at = now() where id = $1::bigint and damage_status in ('asked', 'disputed')`, [x.rid, cobrar ? "accepted" : "waived"]);
-  if (!u.rowCount) return no("Ese daño ya se decidió.", "That damage was already decided.");
-  await ev(db(), x.op, cobrar ? "damage_charged" : "damage_waived", "admin", adminId, cobrar ? { es: `To'Latino decidió descontar el daño (${money(x.c)})`, en: `To'Latino decided to deduct the damage (${money(x.c)})` } : { es: "To'Latino decidió no descontar el daño", en: "To'Latino decided not to deduct the damage" });
+  const YA = no("Eso ya se decidió.", "That was already decided."), cents = Number(d?.cents), dia = d?.dia ? String(d.dia) : null;
+  if (!Number.isInteger(cents) || cents < 0) return no("Escribe cuánto se cobra, desde $0.", "Type how much is charged, from $0.");
+  let avisoDe: Bi | null = null as Bi | null;
+  const r = await tx(async (c): Promise<{ ok: true; queda: boolean } | { ok: false; msg: Bi } | "camino"> => {
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+    const y = await tomarRenta(c, x);
+    const m = (await c.query<{ dano: number | null; tarde: number; dif: number; perdido: boolean; aprobado: number }>(`select damage_cents as dano, late_asked_cents as tarde, gap_cents as dif, (${DEL_EQUIPO} and r.hold_lost_at is not null and r.status = 'back') as perdido,
+        (case when late_status = 'accepted' then late_cents else 0 end + coalesce(gap_decided_cents, 0) + case when damage_status = 'accepted' then coalesce(damage_decided_cents, damage_cents) else 0 end) as aprobado from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!;
+    const hasta$ = (max: number) => cents <= max ? null : no(`Va de $0 a ${money(max)}.`, `It goes from $0 to ${money(max)}.`);
+    let nota: Bi, kind: string;
+    if (d.asunto === "dano") {
+      if (y.st !== "back" || (y.dmgSt !== "disputed" && y.dmgSt !== "asked")) return YA;
+      if (y.dmgSt === "asked") return no("El cliente todavía tiene tiempo para contestar el daño.", "The customer still has time to answer about the damage.");
+      const mal = hasta$(m.dano ?? 0); if (mal) return mal;
+      await c.query(`update rentals set damage_status = $2, damage_decided_cents = $3, updated_at = now() where id = $1::bigint`, [x.rid, cents ? "accepted" : "waived", cents]);
+      kind = cents ? "damage_charged" : "damage_waived"; nota = cents ? { es: `To'Latino decidió descontar ${money(cents)} por el daño`, en: `To'Latino decided to deduct ${money(cents)} for the damage` } : { es: "To'Latino decidió no descontar el daño", en: "To'Latino decided not to deduct the damage" };
+    } else if (d.asunto === "tarde") {
+      if (y.st !== "back" || y.lateSt !== "disputed") return YA;
+      const mal = hasta$(m.tarde); if (mal) return mal;
+      await c.query(`update rentals set late_status = $2, late_cents = $3, late_answer_by = 'admin', updated_at = now() where id = $1::bigint`, [x.rid, cents ? "accepted" : "waived", cents]);
+      kind = "late_decided"; nota = cents ? { es: `To'Latino decidió cobrar ${money(cents)} por los días tarde`, en: `To'Latino decided to charge ${money(cents)} for the late days` } : { es: "To'Latino decidió no cobrar los días tarde", en: "To'Latino decided not to charge the late days" };
+    } else if (d.asunto === "dif") {
+      if (y.st !== "back" || !y.dif) return YA;
+      const mal = hasta$(m.dif); if (mal) return mal;
+      await c.query(`update rentals set gap_decided_cents = $2, updated_at = now() where id = $1::bigint`, [x.rid, cents]);
+      kind = "late_decided"; nota = cents ? { es: `To'Latino decidió cobrar ${money(cents)} por la diferencia entre los dos días`, en: `To'Latino decided to charge ${money(cents)} for the difference between the two days` } : { es: "To'Latino decidió no cobrar la diferencia entre los dos días", en: "To'Latino decided not to charge the difference between the two days" };
+    } else if (d.asunto === "volvio") {
+      if (y.st !== "out" || !y.revisa) return YA;
+      if (y.enCamino) return "camino";
+      if (dia && (!YMD.test(dia) || d2s(s2d(dia)) !== dia || dia > y.hoy || (y.salio && dia < y.salio))) return no("El día en que volvió va desde el día de la entrega hasta hoy.", "The day it came back goes from the handover day to today.");
+      const mal = hasta$(topeDe(y)); if (mal) return mal;
+      // Volvió: la unidad regresa a la tienda, una vez (esta escritura la saca de «fuera»). Si no volvió, no hay unidad que regresar.
+      await c.query(`update rentals set status = 'back', back_at = now(), received_on = $2::date, lost_at = case when $2::date is null then now() else null end, late_days = $3, late_asked_cents = $4, late_cents = $4, late_status = case when $4::int > 0 then 'accepted' else null end, late_answer_by = 'admin', updated_at = now()
+                      where id = $1::bigint and status = 'out'`, [x.rid, dia, dia ? Math.min(365, Math.max(0, diasEntre(y.due, dia))) : 0, cents]);
+      if (dia) await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.item]);
+      await c.query(`update operations set status = 'done', done_at = now(), updated_at = now() where id = $1::bigint`, [x.op]);
+      const f = dia ? diaCorto(dia) : null, cobro: Bi = cents ? { es: `se cobran ${money(cents)}`, en: `${money(cents)} is charged` } : { es: "no se cobra nada", en: "nothing is charged" };
+      kind = "returned"; nota = f ? { es: `To'Latino cerró la renta: volvió el ${f.es}; ${cobro.es}`, en: `To'Latino closed the rental: it came back on ${f.en}; ${cobro.en}` } : { es: `To'Latino cerró la renta: no volvió; ${cobro.es}`, en: `To'Latino closed the rental: it did not come back; ${cobro.en}` };
+    } else if (d.asunto === "deposito") {
+      if (!m.perdido) return YA;
+      await c.query(`update rentals set settle_cents = 0, late_status = case when late_status = 'accepted' then 'failed' else late_status end, late_cents = case when late_status = 'accepted' then 0 else late_cents end, gap_decided_cents = case when gap_decided_cents is null then null else 0 end,
+                        damage_status = case when damage_status = 'accepted' then 'failed' else damage_status end, updated_at = now() where id = $1::bigint`, [x.rid]);
+      kind = "hold_failed"; nota = { es: `To'Latino cerró la renta sin cobrar ${money(m.aprobado)}: la retención del depósito ya no estaba; se arregla en el local`, en: `To'Latino closed the rental without charging ${money(m.aprobado)}: the deposit hold was gone; settled in person` };
+    } else return no("Elige qué se decide.", "Choose what to decide.");
+    await ev(c, x.op, kind, "admin", adminId, nota);
+    const queda = (await c.query<{ v: boolean }>(`select (${DEL_EQUIPO} or ${ABIERTA}) as v from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!.v;
+    const mal = await enCaso?.(c, queda); // el caso, tomado DESPUÉS de la renta (el mismo orden que la respuesta del cliente)
+    if (mal) throw new NoSeDecide(mal);
+    await caso(c, x.rid);
+    avisoDe = nota;
+    return { ok: true, queda };
+  }).catch((e): { ok: false; msg: Bi } => { if (e instanceof NoSeDecide) return { ok: false, msg: e.msg }; throw e; });
+  if (r === "camino") return caminoOtro(x.rid);
+  if (!r.ok) return r;
   await liquidarDeposito(x.rid);
-  const av = await import("./avisos"), que: Bi = cobrar ? { es: `To'Latino revisó el daño: se descontaron ${money(x.c)} del depósito.`, en: `To'Latino reviewed the damage: ${money(x.c)} was deducted from the deposit.` } : { es: "To'Latino revisó el daño: no se descuenta. Se liberó tu depósito.", en: "To'Latino reviewed the damage: nothing is deducted. Your deposit was released." };
-  await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que }, { href: `/renta/${numero}`, ref: ["renta", numero] });
-  await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: cobrar ? { es: "decidió descontar el daño", en: "decided to deduct the damage" } : { es: "decidió no descontar el daño", en: "decided not to deduct the damage" }, articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${numero}`, ref: ["renta", numero] });
-  return { ok: true };
+  const av = await import("./avisos"), que = avisoDe!;
+  await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `${que.es}.`, en: `${que.en}.` } }, { href: `/renta/${numero}`, ref: ["renta", numero] });
+  const corto = (t: string) => t.replace(/^To'Latino /, "");
+  await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: corto(que.es), en: corto(que.en) }, articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${numero}`, ref: ["renta", numero] });
+  return { ok: true, queda: r.queda };
 }
 export async function numeroDeRenta(rid: string): Promise<string | null> {
   if (!ID.test(String(rid))) return null;
@@ -1296,6 +1858,9 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   await B.cada(V, (x) => x.numero, async (x) => {
     const ok = await tx(async (c) => {
       // 9t4 · Un cobro al recoger que va en camino no deja vencer el apartado (la persona ya pudo llevársela): lo termina el barrido de los cobros.
+      const y = await tomarRenta(c, x);
+      const h = await yaEsHora(c, { op: y.id, paso: "norecogida", que: "falto", cuando: { ymd: y.pick, m: null } }); // S-70 · nunca antes de que termine su día
+      if (!h.vale) return false;
       const u = await c.query(`update rentals set status = 'expired', cancelled_at = now(), cancelled_by = 'system', updated_at = now() where id = $1::bigint and status = 'held' and expires_at < now() and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`, [x.rid]);
       if (!u.rowCount) return false;
       await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [x.item]);
@@ -1303,22 +1868,93 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
       await ev(c, x.op, "expired", "system", null, { es: "Pasaron las 48 horas: volvió a la tienda", en: "48 hours passed: back on the shelf" });
       return true;
     });
-    if (ok) await av.avisar(x.uid, "renta_vence", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
+    // S-70 · El aviso de siempre dice «no se cobró nada»: si se cobró por una entrega que se deshizo, dice qué pasó con eso.
+    const w = await vueltaDe(x.op);
+    if (ok && w) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Pasaron las 48 horas y volvió a la tienda. ${w.t.es}`, en: `The 48 hours passed and it went back on the shelf. ${w.t.en}` } }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
+    else if (ok) await av.avisar(x.uid, "renta_vence", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
   });
   // 2. Se pasó el día de devolver: un aviso (al cliente y al negocio).
   const T = (await db().query<{ rid: string; uid: string; numero: string; n: Bi; p: number; due: string; biz: string; cliente: string | null; hoy: string }>(
     `select r.id::text as rid, r.user_id::text as uid, o.number as numero, r.item_name as n, r.price_cents as p, r.due_on::text as due, r.business_id as biz, nullif(u.first_name, '') as cliente, (now() at time zone ci.timezone)::date::text as hoy
        from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id join cities ci on ci.id = r.city_id
-      where ${W} and r.status = 'out' and r.due_on < (now() at time zone ci.timezone)::date and r.late_noticed_on is null order by r.due_on, r.id limit 50`, A)).rows;
+      where ${W} and r.status = 'out' and r.said_at is null and r.review_at is null and r.due_on < (now() at time zone ci.timezone)::date and r.late_noticed_on is null order by r.due_on, r.id limit 50`, A)).rows;
   await B.cada(T, (x) => x.numero, async (x) => {
     const u = await db().query(`update rentals set late_noticed_on = $2::date, updated_at = now() where id = $1::bigint and late_noticed_on is null`, [x.rid, x.hoy]);
     if (!u.rowCount) return;
     await av.avisar(x.uid, "renta_tarde", { articulo: x.n, dia: diaCorto(x.due), monto: money(x.p) }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });
     await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: ((d) => ({ es: `se pasó del día de devolver (${d.es})`, en: `went past the return day (${d.en})` }))(diaCorto(x.due)), articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero] });
   });
-  // 3. Daños sin respuesta en 72 h: los decide To'Latino.
-  const D = (await db().query<{ rid: string }>(`update rentals r set damage_status = 'disputed', updated_at = now() from operations o where o.id = r.operation_id and ${W} and r.damage_status = 'asked' and r.damage_asked_at < now() - interval '72 hours' returning r.id::text as rid`, A)).rows;
-  await B.cada(D, (x) => `renta ${x.rid}`, (x) => aCola(x.rid));
+  // ── S-86 · Los plazos. Cada paso toma la renta y vuelve a mirar: la respuesta del cliente, del negocio o del equipo que llegó antes, gana. Los recordatorios, uno.
+  const lee = async (cond: string, por = "r.updated_at") => (await db().query<Fila>(`${SEL} where ${W} and ${cond} order by ${por}, r.id limit 50`, A)).rows;
+  const hc = (x: Fila) => ({ href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] }), quien = (x: Fila) => x.cliente ?? { es: "Cliente", en: "Customer" };
+  // 3a. «Ya la devolví» sin que el negocio conteste: a las 24 h se le recuerda; a las 48 pasa al equipo.
+  await B.cada(await lee(`r.status = 'out' and r.said_at < now() - interval '${HORAS_DICHO_AVISO} hours' and r.said_at >= now() - interval '${HORAS_DICHO} hours' and r.said_reminded_at is null and r.review_at is null`), (x) => x.numero, async (x) => {
+    if (!(await db().query(`update rentals set said_reminded_at = now() where id = $1::bigint and status = 'out' and said_reminded_at is null and review_at is null`, [x.rid])).rowCount) return;
+    await av.avisarNegocio(x.biz, "biz_renta", { cliente: quien(x), que: { es: "dice que ya la devolvió y falta tu respuesta · mañana lo revisa To'Latino", en: "says they returned it and your answer is missing · tomorrow To'Latino reviews it" }, articulo: x.n }, hrefNeg(x));
+  });
+  await B.cada(await lee(`r.status = 'out' and r.said_at < now() - interval '${HORAS_DICHO} hours' and r.review_at is null`), (x) => x.numero, async (x) => {
+    const ok = await tx(async (c) => {
+      const y = await tomarRenta(c, x);
+      if (y.st !== "out" || y.revisa || !y.dicho) return false;
+      await c.query(`update rentals set review_at = now(), updated_at = now() where id = $1::bigint`, [x.rid]);
+      await caso(c, x.rid);
+      await ev(c, x.op, "review", "system", null, { es: "El negocio no contestó en 48 horas: lo revisa To'Latino", en: "The business did not answer in 48 hours: To'Latino is reviewing it" });
+      return true;
+    });
+    if (!ok) return;
+    await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `${x.bname} no ha confirmado que la recibió: lo revisa To'Latino. No suman días tarde.`, en: `${x.bname} has not confirmed receiving it: To'Latino is reviewing it. Late days do not add up.` } }, hc(x));
+    await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: "revisa la devolución: pasaron 48 horas sin tu respuesta", en: "is reviewing the return: 48 hours passed without your answer" }, articulo: x.n }, hrefNeg(x));
+  });
+  // 3b. La cuenta de los días tarde: el aviso que no salió se repite; a las 24 h de que salió Y 6 h después de su recordatorio, callado = aceptada… salvo que cobrar en silencio no se
+  // pueda. El recordatorio sale desde las 12 h, fuera de las horas de silencio de la ciudad; sin él (barrido parado, madrugada, no quedó) el silencio no acepta nada.
+  await B.cada(await lee(`r.status = 'back' and r.late_status = 'asked' and r.late_asked_at is null`), (x) => x.numero, (x) => pedirTarde(x.rid));
+  await B.cada(await lee(`r.status = 'back' and r.late_status = 'asked' and ((r.late_asked_at < now() - interval '${HORAS_TARDE} hours' and (r.late_reminded_at is null or r.late_reminded_at < now() - interval '${HORAS_TARDE_TRAS} hours')) or (r.late_asked_at is null and r.back_at < now() - interval '${HORAS_TARDE} hours'))`, "r.late_reminded_at nulls last, r.updated_at"), (x) => x.numero, async (x) => {
+    const r = await tx(async (c): Promise<"cobra" | "equipo" | null> => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
+      const y = await tomarRenta(c, x);
+      if (y.st !== "back" || y.lateSt !== "asked") return null;
+      // El silencio NO cobra si el aviso no salió, si en tres días no hubo cómo recordárselo, si el negocio no está activo o se fue, si la persona cerró su cuenta (o no puede entrar) o si el banco tiene una disputa abierta.
+      const v = (await c.query<{ vencio: boolean; frena: boolean }>(`select coalesce(r.late_asked_at < now() - make_interval(hours => $2::int) and r.late_reminded_at < now() - make_interval(hours => $3::int), false) as vencio,
+          (r.late_asked_at is null or (r.late_reminded_at is null and r.late_asked_at < now() - make_interval(hours => $4::int)) or negocio_se_fue(r.business_id) or not persona_recibe(r.user_id) or u.status not in ('active', 'muted')
+            or exists (select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = r.operation_id and d.status in ('needs_response', 'under_review'))) as frena
+          from rentals r join users u on u.id = r.user_id where r.id = $1::bigint`, [x.rid, HORAS_TARDE, HORAS_TARDE_TRAS, HORAS_TARDE_EQUIPO])).rows[0]!;
+      if (!v.vencio && !v.frena) return null;
+      // Y si se revisaba si volvió (el negocio lo negó, o calló 48 h) y el equipo no llegó a decidir: el silencio nunca acepta. Solo el «Está bien» de la persona, o el equipo.
+      const equipo = v.frena || y.revisa;
+      await c.query(`update rentals set late_status = $2, late_cents = case when $2 = 'accepted' then late_asked_cents else 0 end, late_answer_by = 'silence', updated_at = now() where id = $1::bigint`, [x.rid, equipo ? "disputed" : "accepted"]);
+      await caso(c, x.rid);
+      await ev(c, x.op, equipo ? "late_review" : "late_accepted", "system", null, equipo ? { es: "Sin respuesta a la cuenta de los días tarde: no se cobra en silencio, lo revisa To'Latino", en: "No answer to the late-days bill: nothing is charged in silence, To'Latino is reviewing it" }
+        : { es: `Pasó el plazo sin respuesta: la cuenta de los días tarde (${money(x.lateAsk)}) queda aceptada`, en: `The deadline passed without an answer: the late-days bill (${money(x.lateAsk)}) counts as accepted` });
+      return equipo ? "equipo" : "cobra";
+    });
+    if (r === "equipo") {
+      await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `La cuenta de los días tarde (${money(x.lateAsk)}) la revisa To'Latino. No se cobra nada mientras tanto.`, en: `To'Latino is reviewing the late-days bill (${money(x.lateAsk)}). Nothing is charged meanwhile.` } }, hc(x));
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: "To'Latino", que: { es: "revisa la cuenta de los días tarde", en: "is reviewing the late-days bill" }, articulo: x.n }, hrefNeg(x));
+    }
+  });
+  await B.cada(await lee(`r.status = 'back' and r.late_status = 'asked' and r.late_asked_at < now() - interval '${HORAS_TARDE_AVISO} hours' and r.late_reminded_at is null and not (${SILENCIO("ci.timezone")})`), (x) => x.numero, async (x) => {
+    const hasta = hastaTarde(x.lateAt!, null, x.tz), calla = siCalla(x.revisa);
+    const salio = await av.avisar(x.uid, "renta_recuerda", { articulo: x.n, que: { es: `${x.bname} pide ${money(x.lateAsk)} por los días tarde. Contesta hasta ${hasta.es}; si no, ${calla.es}.`, en: `${x.bname} asks for ${money(x.lateAsk)} for the late days. Answer until ${hasta.en}; otherwise ${calla.en}.` } }, { ...hc(x), unaVez: `renta_recuerda_tarde:${x.rid}` });
+    if (salio === true) await db().query(`update rentals set late_reminded_at = now() where id = $1::bigint and late_status = 'asked' and late_reminded_at is null`, [x.rid]);
+  });
+  // 3c. El daño: un recordatorio a las 48 h; a las 72 sin respuesta lo decide To'Latino (y el cliente todavía puede contestar mientras no decida).
+  await B.cada(await lee(`r.damage_status = 'asked' and r.damage_asked_at < now() - interval '${HORAS_DANO_AVISO} hours' and r.damage_asked_at >= now() - interval '${HORAS_DANO} hours' and r.damage_reminded_at is null`), (x) => x.numero, async (x) => {
+    if (!(await db().query(`update rentals set damage_reminded_at = now() where id = $1::bigint and damage_status = 'asked' and damage_reminded_at is null`, [x.rid])).rowCount) return;
+    await av.avisar(x.uid, "renta_recuerda", { articulo: x.n, que: { es: `${x.bname} pide descontar ${money(x.dmgC ?? 0)} por un daño. Mira la foto y contesta; si no, mañana lo revisa To'Latino.`, en: `${x.bname} asks to deduct ${money(x.dmgC ?? 0)} for damage. See the photo and answer; otherwise To'Latino reviews it tomorrow.` } }, hc(x));
+  });
+  await B.cada(await lee(`r.damage_status = 'asked' and r.damage_asked_at < now() - interval '${HORAS_DANO} hours'`), (x) => x.numero, async (x) => {
+    const ok = await tx(async (c) => {
+      const y = await tomarRenta(c, x);
+      if (y.dmgSt !== "asked") return false;
+      await c.query(`update rentals set damage_status = 'disputed', damage_timeout_at = now(), updated_at = now() where id = $1::bigint`, [x.rid]);
+      await caso(c, x.rid);
+      await ev(c, x.op, "damage_review", "system", null, { es: "Pasaron 72 horas sin respuesta al daño: lo revisa To'Latino", en: "72 hours passed without an answer about the damage: To'Latino is reviewing it" });
+      return true;
+    });
+    if (!ok) return;
+    await av.avisar(x.uid, "renta_revisa", { articulo: x.n, que: { es: `No contestaste a tiempo el daño de ${money(x.dmgC ?? 0)}; lo está revisando To'Latino. Todavía puedes contestar mientras no se decida.`, en: `You did not answer about the ${money(x.dmgC ?? 0)} damage in time; To'Latino is reviewing it. You can still answer until it is decided.` } }, hc(x));
+    await av.avisarNegocio(x.biz, "biz_renta", { cliente: quien(x), que: { es: "no contestó el daño en 72 horas · lo revisa To'Latino", en: "did not answer about the damage in 72 hours · To'Latino is reviewing it" }, articulo: x.n }, hrefNeg(x));
+  });
   // 4. Depósitos retenidos de más de 6 días y 20 horas (la tarjeta los suelta a los 7): se renuevan fuera de sesión.
   // 9t6 · Como una intención (lib/renovar-retencion.ts): «sin respuesta» no suelta la vieja ni avisa; se reintenta con la misma llave mientras se puede y
   // después se le pregunta a la pasarela. La vieja sigue retenida en el libro mientras la renovación va en camino (este paso la vuelve a recorrer); las que
@@ -1326,7 +1962,7 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
   const RR = await import("./renovar-retencion");
   const R = (await qAcceso<{ id: string }>({ sistema: "rentas" }, 
     `select p.id::text from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id
-      where ${W} and p.kind = 'security' and p.status = 'held' and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR})
+      where ${W} and r.status in ('out', 'back') and r.settle_cents is null and p.kind = 'security' and p.status = 'held' and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR})
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
         and not exists (select 1 from hold_renewals h join gateway_checks g on g.subject_kind = 'hold_renewals' and g.subject_id = h.id
                          where h.payment_id = p.id and h.status = 'pending' and g.at > now() - make_interval(mins => ${(await import("./consulta-pasarela")).CADA_MIN}))
@@ -1336,11 +1972,17 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
     const x = await renovacionDeposito(p.id);
     if (x) await RR.renovarRetencion(x);
   });
-  // 5. Devueltas con el depósito todavía retenido y nada pendiente (un cobro que falló): se reintenta.
-  // 9t6 · (Una renovación en camino no estorba: si la renta vuelve mientras tanto, el depósito viejo se liquida y la nueva, si salió, se suelta sola.)
-  const L = (await qAcceso<{ rid: string }>({ sistema: "rentas" }, `select r.id::text as rid from rentals r join operations o on o.id = r.operation_id join payments p on p.operation_id = r.operation_id and p.kind = 'security' and p.status = 'held'
-        and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
-      where ${W} and r.status = 'back' and (r.damage_status is null or r.damage_status in ('accepted', 'waived', 'charged')) order by p.held_at, r.id limit 10`, A)).rows;
+  // 4b. S-70 · Una entrega deshecha con el depósito todavía retenido (Stripe no contestó): se sigue soltando. Y la que dice «devuelto» con un cobro que no ha vuelto: su estado se corrige.
+  const Z = (await qAcceso<{ rid: string }>({ sistema: "rentas" }, `select r.id::text as rid from rentals r join operations o on o.id = r.operation_id
+      where ($1::text is null or o.number = $1) and ($2::text is null or r.business_id = $2) and ($3::uuid is null or r.user_id = $3::uuid) and r.status in ('held', 'cancelled', 'expired') and (exists (select 1 from payments p where p.operation_id = r.operation_id and ${RETENIDO})
+        or (o.details ? 'deshechas' and o.pay_status = 'refunded' and exists (select 1 from payments p where p.operation_id = r.operation_id and p.status in ('captured', 'partially_refunded')))) order by r.id limit 10`, [f.numero ?? null, f.negocio ?? null, f.userId ?? null])).rows;
+  await B.cada(Z, (x) => `renta ${x.rid}`, async (x) => { await soltarDeshecho(x.rid); });
+  // 5. Devueltas y sin nada pendiente: se cobra lo aprobado (una vez) y se suelta el resto. También lo que quedó a medias: una captura sin respuesta, u otro cobro en camino (S-86).
+  // 9t6 · (Una renovación en camino no estorba: con el cierre fijado, la nueva, si salió, se suelta sola.)
+  const L = (await qAcceso<{ rid: string }>({ sistema: "rentas" }, `select r.id::text as rid from rentals r join operations o on o.id = r.operation_id
+      where ${W} and r.status = 'back' and not ${ABIERTA} and (exists (select 1 from payments p where p.operation_id = r.operation_id and p.kind = 'security' and p.status = 'held'
+            and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed')))
+        or (r.settle_cents is null and r.hold_lost_at is null and ${APROBADO} and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = r.id::text and q.status = 'pending'))) order by r.back_at, r.id limit 20`, A)).rows;
   await B.cada(L, (x) => `renta ${x.rid}`, (x) => liquidarDeposito(x.rid));
   // 6. S-82 (24 dic) · Lo que se cobró de más y quedó sin devolver (cobros › repararRentasDeMas).
   if (!f.userId) await B.uno("de más", () => repararRentasDeMas({ negocio: f.negocio, numero: f.numero }));
@@ -1391,7 +2033,7 @@ export async function renovacionDeposito(pago: string): Promise<import("./renova
       return id;
     },
     fallo: async (c, m) => ev(c, p.op, "hold_failed", "system", null, m === "banco" ? { es: `El depósito de ${money(p.held)} no se pudo renovar: el banco no dejó`, en: `The ${money(p.held)} deposit could not be renewed: the bank declined` }
-      : { es: `El depósito de ${money(p.held)} no se pudo renovar`, en: `The ${money(p.held)} deposit could not be renewed` }),
+      : { es: `El depósito de ${money(p.held)} no se pudo renovar`, en: `The ${money(p.held)} deposit could not be renewed` }).then(() => sinRetencion(c, p.rid)),
     // 26 nov (LAUNCH «el dinero dice lo que pasó» (i), Opus) · «ya no hay depósito retenido» solo si Stripe soltó la vieja (s: lo que contestó); si no la
     // soltó, o ya la había cobrado, el negocio lo lee así (con lo que Stripe capturó, nunca con lo retenido como si se hubiera cobrado).
     avisar: async (m, s) => { await (await import("./avisos")).avisarNegocio(p.biz, "biz_renta", { cliente: p.cliente ?? { es: "Cliente", en: "Customer" }, articulo: p.n, que: renovQue(m, s, p.held) }, href); },

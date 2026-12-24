@@ -207,6 +207,8 @@ const crudo = (q) => sql(`set session_replication_role = replica; ${q}`); // sol
     ok(devs(x) === 'ninguna' && DECIDE.test(alerta('offsession_unapplied', a.idem)) && /lo revisa To'Latino/.test(linea(x)) && F.mandadas === 0, m); };
   await unDia('days = 3', 'el día de más de una que sigue fuera: el equipo decide');
   await unDia(`${VOLVIO}, late_days = 1, late_cents = 2500`, '… de una que volvió tarde');
+  for (const [st, por] of [['asked', 'esperando su respuesta'], ['disputed', 'en desacuerdo'], ['accepted', 'aceptados y por cobrar']]) await unDia(`${VOLVIO}, late_status = '${st}', late_asked_cents = 2500, late_asked_at = now()${st === 'accepted' ? ", late_answer_by = 'user'" : ''}`, `… de una con días tarde ${por} (S-86)`);
+  await unDia(`${VOLVIO}, gap_cents = 2500`, '… de una con la diferencia entre las dos versiones por decidir (S-86)');
   await unDia(`${VOLVIO}, damage_status = 'asked', damage_cents = 2000, damage_asked_at = now()`, '… de una que volvió con un daño');
   {
     libre(); const x = renta(); F.despuesDeCobrar = async () => { cambia(x, "status = 'out', out_at = now()"); }; await recoge(x); viejo(x); await RE.barrerRentas({ numero: x.num });

@@ -25,7 +25,7 @@ export function herramientaRetailBloques(c: Ctx): Sec {
   const h = c.ret!, { E2 } = c;
   const head: Bloque = { type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"),
     t: h.rubro === "merc" ? E2("Balanza y pedidos", "Scale and orders") : E2("Tallas y apartados", "Sizes and holds"),
-    s: h.rubro === "merc" ? E2("Lo que va por peso se pesa delante del cliente y se cobra el peso real. Aquí pones el precio por libra y lo que se acabó hoy.", "What goes by weight is weighed in front of the customer at the real weight. Set the price per pound and what ran out today.")
+    s: h.rubro === "merc" ? E2("Lo que va por peso se cobra por su peso real, con foto de la balanza. Aquí pones el precio por libra y lo que se acabó hoy.", "What goes by weight is charged at its real weight, with a photo of the scale. Set the price per pound and what ran out today.")
       : E2("Cuántas quedan de cada talla y cuánto tiempo guardas un apartado. Una talla en 0 no se puede apartar.", "How many are left in each size and how long you hold an item. A size at 0 cannot be held.") };
   // P-3 · Un mayorista ve primero lo suyo: vender por caja.
   if (h.rubro === "merc") { const may = mayoreoHerramienta(c), [, ...resto] = merc(c, h, head);
@@ -52,15 +52,15 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("SI ALGO NO HAY · LO QUE SALE MARCADO AL PEDIR", "IF SOMETHING IS OUT · THE DEFAULT AT CHECKOUT"), items: ([["call", E2("Llamar al cliente", "Call the customer")], ["similar", E2("Uno parecido, con su OK", "A similar one, with their OK")], ["no", E2("Quitarlo", "Remove it")]] as const)
       .map(([k, l]) => ({ l, v: S.sub === k ? "selected" : "filter", onClick: () => save({ sub: k }) })) },
     { type: "rows", k: E2("CÓMO TE PAGAN EN LA TIENDA", "HOW YOU GET PAID IN STORE"), items: [
-      { icon: "card", t: "EBT / SNAP", s: E2("Solo comida que no está caliente. No cubre alcohol, tabaco ni el envío.", "Only food that is not hot. Does not cover alcohol, tobacco or delivery."), tgOn: S.ebt, onTg: () => save({ ebt: !S.ebt }) },
+      { icon: "card", t: "EBT / SNAP", s: E2("Solo comida que no está caliente. Se paga en tu caja: la app no cobra EBT. No cubre alcohol, tabaco, limpieza ni mascotas.", "Only food that is not hot. Paid at your register: the app does not take EBT. Does not cover alcohol, tobacco, cleaning items or pet food."), tgOn: S.ebt, onTg: () => save({ ebt: !S.ebt }) },
       { icon: "dollar", t: E2("Efectivo", "Cash"), tgOn: S.cash, onTg: () => save({ cash: !S.cash }) }] },
-    { type: "rows", items: [{ icon: "scale", t: E2("Se pesa delante del cliente", "Weighed in front of the customer"), s: E2("Sale «Pesan delante de ti» en tu página y en Buscar.", "Shows “Weighed in front of you” on your page and in Search."), tgOn: S.pesa, onTg: () => save({ pesa: !S.pesa }) }] },
-    ...S.prods.filter((p) => p.peso).map((p): Bloque => pasoSrv({ t: nm(p.name), s: E2("Por libra · se pesa delante", "Per pound · weighed in front"),
+    { type: "rows", items: [{ icon: "scale", t: E2("Balanza de frente al cliente", "Scale facing the customer"), s: E2("Enciéndelo solo si en tu tienda el cliente ve la balanza. Sale «Pesan delante de ti» en tu página y en Buscar.", "Turn it on only if customers can see the scale in your store. Shows “Weighed in front of you” on your page and in Search."), tgOn: S.pesa, onTg: () => save({ pesa: !S.pesa }) }] },
+    ...S.prods.filter((p) => p.peso).map((p): Bloque => pasoSrv({ t: nm(p.name), s: E2("Por libra · se cobra lo que pesa", "Per pound · charged by real weight"),
       n: p.price, fmt: (n) => `${usd(n)}/lb`, sig: (n, d) => d < 0 ? Math.max(10, n - 10) : n + 10, save: (n) => c.run(() => mercPrecioLb(c.d.id, p.id, n), ok) })),
     S.prods.length ? { type: "rows", k: E2("SE ACABÓ HOY · TOCA PARA QUITAR DE LA APP", "RAN OUT TODAY · TAP TO HIDE IN THE APP"), cols: cols2, items: S.prods.map((p): Fila => ({ key: p.id, icon: p.peso ? "scale" : "cart", t: nm(p.name), s: `${usd(p.price)}${p.peso ? "/lb" : ""}`,
       tag: p.ago ? E2("AGOTADO HOY", "SOLD OUT TODAY") : null, tone: "danger", tgOn: !p.ago, onTg: () => c.run(() => mercAgotado(c.d.id, p.id, !p.ago), p.ago ? E2("Vuelve a salir en tu página.", "It shows on your page again.") : E2("Agotado hoy · mañana vuelve solo.", "Sold out today · back tomorrow by itself.")), compact: true })) }
       : { type: "note", tone: "info", t: E2("Cuando agregues productos en Productos, salen aquí para marcar lo que se acabó.", "When you add products under Products, they show here to mark what ran out.") },
-    { type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Se pesa delante y con foto", "Weighed in front, with a photo"), E2("El cliente ve la balanza antes de pagar.", "The customer sees the scale before paying.")),
+    { type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Se pesa con foto", "Weighed with a photo"), E2("El cliente ve la foto de la balanza antes de pagar.", "The customer sees the scale photo before paying.")),
       lock(E2("Se cobra el peso real", "Real weight is charged"), E2("Se retiene el estimado + 10 % y se libera el resto.", "The estimate + 10% is held and the rest released.")), lock(E2("Sustituir solo con su OK", "Substitute only with their OK"), E2("Sin OK, no se cobra.", "Without OK, it is not charged."))] },
   ];
 }

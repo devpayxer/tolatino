@@ -15,9 +15,10 @@ const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del 
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
 // 9v (quinta tanda) · retenida: la pasarela no soltó todavía la retención que se soltaba (cobros › soltarRetencion): el panel no dice «se liberó».
 // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
-const r2 = (r: { ok: true; soltada?: SoltadaVista; mensaje?: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? { ...(r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }), ...(r.mensaje ? { mensaje: r.mensaje } : {}) } : { ok: false, mensaje: r.msg });
+// S-82 · mensaje: lo que pasó con el dinero al rechazar (soltado, o cobrado y devuelto), para que el panel lo diga.
+const r2 = (r: { ok: true; soltada?: SoltadaVista; mensaje?: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista; mensaje?: { es: string; en: string } } => (r.ok ? { ...(r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }), ...(r.mensaje ? { mensaje: r.mensaje } : {}) } : { ok: false, mensaje: r.msg });
 
-export async function mercPaso(id: string, numero: string, paso: PasoMerc, motivo?: { m: string; t: string }): Promise<Res> {
+export async function mercPaso(id: string, numero: string, paso: PasoMerc, motivo?: { m: string; t: string }): Promise<Res & { soltada?: SoltadaVista; mensaje?: { es: string; en: string } }> {
   const a = await entrar(id); if (!a) return SIN;
   if (!["aceptar", "rechazar", "mandar", "mas", "listo", "camino", "entregado"].includes(paso)) return { ok: false, mensaje: { es: "Ese paso no existe.", en: "That step does not exist." } };
   // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision, alcohol_ramp…) se dice en palabras, nunca tal cual.

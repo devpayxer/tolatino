@@ -313,6 +313,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const mercDlv = d.cat === "NEG-MERC" && ruta.sec === "dlv"; // 9n · Entrega del mercado (la sección ya pidió la parte «dlv»)
   // P-3 · Al por mayor: los ajustes y «Vender por caja» viven en Tu herramienta (parte «Lo que vendes»); los pedidos, en Hoy.
   const mayHerr = d.cat === "NEG-MERC" && ruta.sec === "mod" && catOk;
+  const mercMod = d.cat === "NEG-MERC" && ruta.sec === "mod" && catOk, mercDrive = ruta.det?.startsWith("merc:") && mercOk ? ruta.det.slice(5) : null; // MER-0b · «Pedidos en línea» del mercado, y el viaje de DoorDash de su pedido
   const mped = mercOk || mercDlv || mayHerr ? await (async () => {
     const M = await import("@/lib/mercado"), W = await import("@/lib/mayoreo");
     const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
@@ -330,7 +331,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       hoy: ruta.sec === "hoy" && mercOk ? await M.mercadoHoy(d.id) : undefined,
       det: ruta.det?.startsWith("merc:") && mercOk ? await M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : undefined,
       prods: ruta.det?.startsWith("merc:") && mercOk ? (await M.opcionesMercado(d.id, null))?.prods.filter((p) => p.puede).map((p) => ({ id: p.id, name: p.name, cents: p.cents, k: p.k })) : undefined,
-      aj: mercDlv ? await ajustesPedidos(d.id) : undefined,
+      ...(mercDlv || mercMod ? await (async () => { const aj = await ajustesPedidos(d.id); return { aj, sinEnvio: await (await import("@/lib/merc-publico")).sinEnvioDe(d.id), cupo: mercMod && !d.pro ? await (await import("@/lib/pedir")).topeFreeDe(d.id) : null }; })() : {}),
+      drv: mercDlv ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined,
+      ...(mercDrive ? await (async () => { const DP = await import("@/lib/drive-panel"), drive = await DP.driveDePedido(d.id, mercDrive); return { drive, driveNo: drive ? null : await DP.drivePorQueNo(d.id, mercDrive) }; })() : {}),
     };
   })() : undefined;
   // P-3 · Puestos: la lista, y el detalle de uno (?puesto=). Cada parte recibe solo lo suyo y lo recorta lib/puestos.ts (ve): sin «Hoy y pedidos» no se lee ningún
@@ -369,7 +372,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Mercados y Tiendas (4s): la ayuda con el pedido / la compra usa el mismo motor y bloque que la ayuda con la cita.
   const compra = d.cat === "NEG-MERC" || d.cat === "NEG-TIENDA";
   // 6i · Restaurantes: la ayuda con un evento privado (EP-…) usa el mismo motor y bloque que la ayuda con la cita.
-  const citas = (verCitas || compra || food) && ord ? {
+  const citas = (verCitas || compra || food || d.mods.includes("renta")) && ord ? { // S-86 · un negocio que solo renta también tiene sus rentas en Hoy
     vivas: verCitas && ruta.sec === "hoy" ? await citasVivas(d.id, acc.yo.id) : undefined,
     // 4e: pre-estimados y presupuestos que esperan su rango (Hoy) y su detalle.
     sol: oficio && ruta.sec === "hoy" ? await solicitudesPanel(d.id) : undefined,

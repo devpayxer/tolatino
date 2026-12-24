@@ -72,6 +72,12 @@ Cancelar DoorDash cancela **solo el viaje, no el pedido**: el pedido sigue acept
 
 ---
 
+## En un mercado
+- Está en **Panel › Entrega**, igual que en Comida, con tu envío encendido y «Mi equipo»: lo enciendes, lo apagas y ves lo que cuesta. La zona y las franjas siguen en Tu herramienta.
+- DoorDash no lleva alcohol ni tabaco, ni un pedido que pase los límites de distancia, valor o peso (la suma de lo que va por libra). Se revisa antes de que el cliente pague, al mandarlo y también con un
+  producto que propones en lugar de otro: el panel te dice cuál es.
+- El viaje sale en el detalle del pedido, y cuando DoorDash lo entrega se cobra lo real.
+
 ## English
 
 ### What it does
@@ -131,3 +137,9 @@ Only the owner sees **Cancel DoorDash**, with its cost by state: **searching for
 - **What does my customer see?** A tracking card that says "DoorDash" and its link.
 - **Why does the example change when I move the limit?** The server recalculates it with what is on screen.
 - **Is it taken out of "You get"?** Yes. When each trip closes, To'Latino pays DoorDash the trip and the full tip, and takes it from what that order was going to pay you (the customer already paid you the delivery fee and tip inside the charge). In Payouts it shows as **DOORDASH TRIPS** (what DoorDash charged minus what we returned) and **YOU GET** already has it taken out: it is what Stripe actually transfers to you. Example: a $35.00 order with a $3.00 delivery fee and a $3.00 tip; the trip costs $9.75. You get $35.00 minus the fee; when the trip closes, $12.75 is taken ($9.75 + the $3.00 tip). The customer paid $6.00 of that: you covered $6.75. Anything that cannot come out of that order stays **PENDING** and is not taken from "You get" until it is collected.
+
+### In a market
+- It is in **Dashboard › Delivery**, same as for Food, with your delivery on and “My team”: turn it on or off and see what it costs. Area and time slots stay in Your tool.
+- DoorDash does not carry alcohol or tobacco, or an order over the distance, value or weight limits (the sum of by-the-pound items). It is checked before the client pays, when it is sent, and also for a product
+  you propose instead of another: the dashboard tells you which one.
+- The trip shows on the order, and the real total is charged when DoorDash delivers it.

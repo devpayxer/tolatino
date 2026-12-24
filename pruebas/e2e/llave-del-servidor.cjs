@@ -90,14 +90,17 @@ const persona = async (nom) => {
       const RE = lib('rentas');
       const it = (await q1(`insert into items (business_id, module, name, price_cents, deposit_cents, stock_mode, stock_left, sell, status) values ($1, 'renta', '{"es":"Taladro","en":"Drill"}', 3000, 5000, 'qty', 3, true, 'live') returning id::text`, [T])).id;
       const o = await RE.opcionesRenta(T, it), clave = (await K.darLlave(C.id, 'renta', `${T}:${it}`)).clave;
-      const apartar = () => RE.apartarRenta(C.id, { negocio: T, item: it, dias: 1, recoger: o.dias[0].f, pm: C.pm, clave }, 'pruebas');
+      const apartar = (visto = { total: 3000, deposito: 5000 }) => RE.apartarRenta(C.id, { negocio: T, item: it, dias: 1, recoger: o.dias[0].f, pm: C.pm, clave, visto }, 'pruebas');
+      // La pantalla manda el precio y el depósito que enseña (S-48): sin ellos, o con los de antes, no se aparta y la misma llave sigue sirviendo.
+      const sin = [await apartar(null), await apartar({ total: 2900, deposito: 5000 }), await apartar({ total: 3000, deposito: 4000 })];
+      ok(sin.every((x) => !x.ok && x.cambio) && await n(`rentals where user_id = $1`, [C.id]) === 0, 'sin el precio que se veía, o con uno viejo: no se aparta', sin);
       const r = await Promise.all([apartar(), apartar()]), h = await K.darLlave(C.id, 'renta', `${T}:${it}`);
       ok(r.every((x) => x.ok) && r[0].numero === r[1].numero && await n(`rentals where user_id = $1`, [C.id]) === 1 && h.hecho?.numero === r[0].numero, 'dos envíos a la vez: una renta; al reabrir se enseña', { r, h });
       const num = r[0].numero, rec = await RE.rentaNegocio(T, num, { que: 'recogio' }, DU.id);
       const due = async () => (await q1(`select r.due_on::text as d from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [num])).d;
       const veces = () => n(`offsession_charges q join operations o on o.id = q.operation_id where o.number = $1 and q.detail->>'que' = 'dia'`, [num]);
       const abre = (como) => K.darLlave(C.id, 'renta_dia', num, como), k1 = (await abre()).clave;
-      const mas = (k, hasta) => RE.rentaCliente(C.id, num, 'dia', undefined, k, hasta), antes = await due();
+      const mas = (k, hasta) => RE.rentaCliente(C.id, num, 'dia', undefined, k, undefined, hasta), antes = await due();
       const d1 = await mas(k1, antes), d2 = await mas(k1, antes), h2 = await abre();
       ok(rec.ok && d1.ok && d2.ok && await veces() === 1 && await due() !== antes, 'el mismo toque dos veces: un día y un cobro', { rec, d1, d2, v: await veces() });
       ok(h2.clave === null && !!h2.hecho, 'si no llegó a verlo, al reabrir se le dice', h2);
