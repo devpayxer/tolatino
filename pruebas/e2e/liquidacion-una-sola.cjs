@@ -3,7 +3,8 @@
 //   2 · una devolución de un lado no mueve la cuenta del otro;
 //   3 · la fecha cancelada: los boletos vivos frenan solo al dueño que los vendió;
 //   4 · los pagos congelados: los del organizador entero (nada sale) y los de la cuenta de un solo dueño (el otro cobra lo suyo);
-//   5 · lo pagado, lo devuelto y lo retenido cuadran con lo vendido al final.
+//   5 · el caso del organizador congelado dice lo retenido una vez, no una por dueño;
+//   6 · lo pagado, lo devuelto y lo retenido cuadran con lo vendido al final.
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/liquidacion-una-sola.cjs
 const crypto = require('crypto'), X = require('../lib/citas-negocio-base.cjs'), { sql, primero } = X, { cargar, cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
 const D = cargar('apps/web/lib/db.ts'), db = D.db(), hex = () => crypto.randomBytes(5).toString('hex');
@@ -80,6 +81,16 @@ const persona = (nom) => ({ id: primero(sql(`insert into users (phone, first_nam
     await q(`update event_organizers set pay_frozen_at = now(), pay_frozen_reason = 'Prueba: congelado' where business_id = $1`, [id]);
     await paga(); let L = [...(await liqs(fin.f)), ...(await liqs(otra.f))];
     ok(L.length === 4 && L.every((x) => !['paying', 'paid'].includes(x.st) && x.net === 0), 'con los pagos del organizador congelados no sale nada, de ninguno de los dos', L);
+    // Lo que ve el equipo en el caso: cada fecha una vez y cada parte lo suyo.
+    await crudo((k) => k(`update events set hidden_cause = 'seguridad', hidden_at = now(), hidden_reason = 'Prueba' where id = any($1::bigint[])`, [[fin.e, otra.e]]));
+    const FR = cargarApp('apps/web/lib/frenar.ts', { 'apps/web/lib/db.ts': D }), ret = (await q1(`select count(distinct event_date_id)::int as f, sum((evt_tramo_calc(event_date_id, tramo)).base)::int as c from event_settlements where business_id = $1 and status = 'held' and hold_kind = 'seguridad'`, [id]));
+    let K = await FR.casoCongelado(id); const emp = (x) => K.eventos.find((e) => e.eid === x.e)?.empezadas[0];
+    ok(ret.c >= 21000 && K.retenido.centavos === ret.c && K.retenido.fechas === ret.f, 'el caso del congelado dice lo retenido una vez, no una por cada dueño', [K.retenido, ret]);
+    ok(emp(fin)?.ordenes === 9 && emp(fin).bruto === 29700, 'y las órdenes de la fecha, con lo cobrado una vez', emp(fin));
+    await crudo((k) => k(`update event_settlements set status = 'paid', hold_kind = null, held_at = null, paid_at = now(), paying_at = now(), destination = $2, transfer_id = 'tr_prueba' where event_date_id = $1::bigint and tramo = 0`, [fin.f, a1])); K = await FR.casoCongelado(id);
+    ok(emp(fin)?.ordenes === 5 && emp(fin).bruto === 16500, 'si a Ana ya se le pagó, quedan a la vista las de Beto y solo esas', emp(fin));
+    await crudo((k) => k(`update event_settlements set status = 'held', hold_kind = 'seguridad', held_at = now(), paid_at = null, paying_at = null, destination = null, transfer_id = null where event_date_id = $1::bigint and tramo = 0`, [fin.f]));
+    await crudo((k) => k(`update events set hidden_cause = null, hidden_at = null, hidden_reason = null where id = any($1::bigint[])`, [[fin.e, otra.e]]));
     ok(igual(await libro(fin.f, null), t), 'y la cuenta sigue diciendo lo mismo');
     await q(`update event_organizers set pay_frozen_at = null, pay_frozen_by = null, pay_frozen_reason = null where business_id = $1`, [id]);
     await crudo((k) => k(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null, held_at = null where business_id = $1 and status = 'held' and hold_kind = 'seguridad'`, [id]));
@@ -110,6 +121,6 @@ const persona = (nom) => ({ id: primero(sql(`insert into users (phone, first_nam
     ok((await debe(a1)) === 0 && (await debe(a2)) === 0, 'nadie queda debiendo');
     await devuelve(A[3]); ok((await debe(a1)) === 3000 && (await debe(a2)) === 0, 'una devolución después de pagar la debe solo quien vendió ese boleto', [await debe(a1), await debe(a2)]);
   } catch (e) { mal++; console.log('  ✗ error:', e.stack ?? e); }
-  finally { await crudo(async (k) => { await k(`update event_settlements set status = 'held', hold_kind = 'manual', held_at = now() where status = 'pending' and business_id like 'cn-liq-%'`).catch(() => undefined); }); }
+  finally { await crudo(async (k) => { await k(`update event_settlements set status = 'held', hold_kind = 'admin', held_at = now() where status = 'pending' and business_id like 'cn-liq-%'`).catch(() => undefined); }); }
   console.log(mal ? `✗ liquidacion-una-sola: ${mal} fallo(s)` : '✓ liquidacion-una-sola: todo en verde'); process.exit(mal ? 1 : 0);
 })();

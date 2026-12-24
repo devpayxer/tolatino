@@ -13,6 +13,8 @@ const casos = [
   [ML, 'evt_liq_calc(fid bigint, out gross int, out fee int, out refunded int, out disputed int, out base int,\n                                        out abiertas int, out pendientes int, out retenidos int, out vivos_cx int)\nlanguage sql stable security definer', 'evt_liq_calc(fid bigint, out gross int, out fee int, out refunded int, out disputed int, out base int,\n                                        out abiertas int, out pendientes int, out retenidos int, out vivos_cx int)\nlanguage sql stable', 'evt_liq_calc: sin security definer'],
   [M, 'revoke execute on function evt_liq_calc(bigint), evt_tramo_calc(bigint, bigint) from public;\n', '', 'cualquiera puede llamar'],
   [MT, 'sum(greatest(0, amt - dev - lost2 - fee2))', 'sum(greatest(0, amt - dev - fee2))', 'el neto no es el bruto'],
+  ['apps/web/lib/frenar.ts', '(evt_tramo_calc(s.event_date_id, s.tramo)).base', '(evt_liq_calc(s.event_date_id)).base', 'la app pregunta por evt_tramo_calc'],
+  ['apps/web/lib/frenar.ts', "s.tramo = evt_tramo(o.business_id, o.sent_at) and s.status in ('paid', 'reversed')", "s.status in ('paid', 'reversed')", 'esconde las ventas del otro'],
 ];
 for (const [f, a, b, texto] of casos) {
   total++; const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
