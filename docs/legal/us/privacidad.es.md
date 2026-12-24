@@ -6,7 +6,7 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
-- Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos.
+- Corregido: fotos a Anthropic; Cloudflare, Stripe y Pexels; punto de una dirección, foto de un mensaje y permisos negados (23 dic).
 - Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado, Vultr y fotos de la carta (23 dic).
 
 ## Lo que no hacemos
@@ -19,7 +19,9 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 - **Tu cuenta:** tu teléfono, tu nombre y, si lo pones, tu correo.
 - **Lo que haces:** tus pedidos, citas, reservaciones, boletos y pagos; tus direcciones de entrega si las guardas.
 - **Lo que publicas:** reseñas, publicaciones, comentarios, fotos y mensajes.
-- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Como cliente, nunca en segundo plano.
+- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca o para completar una dirección. Si la usas en una
+  dirección y la guardas, el punto donde está tu teléfono queda como el de tu puerta; antes de guardar puedes moverlo. Como cliente, nunca en
+  segundo plano.
 - **Si eres repartidor:** durante una entrega tu ubicación se comparte también con la pantalla apagada, con un aviso visible en tu teléfono. El
   negocio del pedido ve dónde vas y por dónde pasaste; quien lo pidió ve tu última posición desde que recoges. El equipo de To'Latino puede ver el
   recorrido, con un motivo anotado. Se guarda 14 días.
@@ -92,15 +94,13 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - **La revisión de las fotos que se ven en público:** la hace primero un modelo de To'Latino, en servidores de To'Latino. Solo si ese modelo duda
   de una foto (o, mientras esté apagado o no responda, de cualquier foto pública nueva), una versión reducida de la foto va a Anthropic para una
   segunda opinión: hasta 640 píxeles por lado, sin los datos de la cámara y sin nada de quién la subió, de su negocio ni de su ciudad. No se
-  difuminan caras ni textos. Si Anthropic no responde, la foto queda en revisión y no se publica. Un negocio verificado, con 10 fotos visibles o
-  más y ninguna quitada en 90 días, publica sus fotos dudosas sin esa segunda opinión.
+  difuminan caras ni textos. Si Anthropic no responde, la foto queda en revisión y no se publica. Quien es dueño o parte del equipo de un negocio comprobado (con sello, reclamo aprobado o licencia verificada) puede publicar fotos dudosas sin esta segunda opinión si el negocio tiene al menos 10 fotos a la vista y ninguna quitada en los últimos 90 días ni oculta por reportes, y si a esa persona no se le rechazó ni ocultó ninguna foto en ese plazo.
 - **Las fotos de la carta de un negocio:** cuando un negocio usa «Leer tu menú de una foto», las fotos de su carta van a Anthropic para sacar los platos y los precios.
   Van reducidas (hasta 1568 píxeles por lado), sin los datos de la cámara ni la ubicación, y sin decir qué negocio es ni quién las subió; si la
   carta trae impreso un nombre o un teléfono, se ven en la foto. Antes las revisa el modelo de To'Latino: una foto que no pasa no se guarda ni se
   manda. No salen en la página del negocio. Se borran cuando el negocio agrega los platos o descarta la lectura, o si la lectura falla; si no
   hace nada, a partir de los 30 días. Una foto que se sube y no se manda a leer se borra a partir de las 24 horas. [pendiente: todavía apagado.]
-- **Las fotos privadas** (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a Anthropic: solo las mira el modelo de
-  To'Latino. La foto de la entrega sí puede ir a Stripe si un banco disputa el cobro (arriba).
+- **Las fotos privadas** (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a Anthropic: las revisa el modelo de To'Latino y, si marca una o no puede revisarla, la mira una persona. Una foto de un mensaje la mira así una persona del equipo aunque nadie la reporte, y queda anotado. La foto de la entrega sí puede ir a Stripe si un banco disputa el cobro (arriba).
 - **«Cómo llegar»:** si lo tocas, la dirección del lugar pasa a la app de mapas de tu teléfono (en una computadora, a Google Maps en tu navegador).
 - **Si la ley lo pide:** [pendiente: cómo respondemos a una orden legal, a escribir con el abogado.]
 
@@ -125,7 +125,8 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   cada uno y por qué.
 - **Corregir:** cambias tu nombre, tu foto, tu correo y tus direcciones en Mi cuenta.
 - **Avisos, sesiones y permisos:** apagas cada tipo de aviso en Mi cuenta › Avisos; cierras tus sesiones y tus llaves en Mi cuenta ›
-  Privacidad; dices que no a la cámara, la ubicación o los avisos, y la app te los vuelve a pedir solo cuando los usa.
+  Privacidad; dices que no a la cámara, la ubicación o los avisos, y la app sigue
+  funcionando; si usas algo que lo necesita, te dice cómo encenderlo en los Ajustes del teléfono o de tu navegador.
 
 ## Seguridad
 Todo viaja cifrado (HTTPS). Lo más delicado (las notas de salud, los datos de niños, los tokens de los avisos) se guarda cifrado. El equipo

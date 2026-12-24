@@ -15,7 +15,7 @@ Todas son propias (solo las lee To'Latino) y ninguna sirve para anuncios.
 | Cookie | Para qué | Cuánto dura |
 |---|---|---|
 | `tl_s` | Tu sesión: que sigas dentro de tu cuenta. | 180 días, o hasta que salgas. |
-| `tl_dev` | Un número al azar de este navegador, para nuestra analítica propia y para frenar el abuso. No dice quién eres. | 5 años. |
+| `tl_dev` | Un número al azar de este navegador, para nuestra analítica propia y para frenar el abuso. Por sí solo no dice quién eres, pero To'Latino lo relaciona con las cuentas que entran desde ese navegador. | 5 años. |
 | `tl_lang` | Tu idioma (español o inglés). | 1 año. |
 | `tl_loc` | La ciudad que estás viendo y desde dónde se mide lo cercano. Si tocaste «Usar mi ubicación», ese punto se guarda en esta cookie, no en tu cuenta. | 1 año. |
 | `tl_bk` | La llave para abrir tus boletos sin señal. Solo existe en Mis boletos. | 180 días, o hasta que salgas. |

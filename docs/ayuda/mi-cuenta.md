@@ -43,7 +43,7 @@ cuenta._
 - **Avisos:** qué te llega (pedidos, reservas, empleos, negocios que guardas, correo) y horas de silencio. Se guarda hoy y
   se aplica cuando salgan los avisos.
 - **Ajustes:** idioma (cambia la pantalla y el idioma de la cuenta), **Letra más grande** (toda la app un poco más grande, más fácil de
-  leer; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
+  leer; no cambia el panel de tu negocio; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
   abierta), avisos, **Privacidad** (quién ve tu teléfono, tus **llaves de acceso** —Face ID o tu huella, con su dispositivo y la última vez;
   «Agregar» y «Quitar», `entrar-con-face-id.md`—, tus sesiones abiertas, con «Cerrar» para las otras, y **El Compa**: qué ve la IA de
   la ayuda y quién lo lee, `privacidad-de-el-compa.md`), tu negocio
@@ -181,7 +181,7 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
 - **Notifications:** what reaches you (orders, bookings, jobs, businesses you save, email) and quiet hours. It is saved today and applies when
   notifications go out.
 - **Settings:** language (it changes the screen and the account's language), **Larger text** (the whole app a bit bigger, easier to read;
-  it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
+  it does not change your business panel; it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
   notifications, **Privacy** (who sees your phone, your **passkeys** — Face ID or your fingerprint, with their device and the last time;
   «Add» and «Remove», `entrar-con-face-id.md` —, your open sessions, with «Close» for the other ones, and **El Compa**: what the AI in help
   sees and who reads it, `privacidad-de-el-compa.md`), your business or list it, sign out and **Delete my account**.
