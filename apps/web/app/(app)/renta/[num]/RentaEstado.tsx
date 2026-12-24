@@ -7,6 +7,7 @@
    (useVerificacion). Al confirmarla, el servidor ya aplicó el día (la verificación sigue la renta por su cierre, una vez): la pantalla solo vuelve a leer la
    renta y nunca vuelve a pedir otro día (como «Volver a Pro» en el panel). Si la cierra, la renta lo dice con «Confirmar con mi banco», que lleva a la hoja
    de ESA verificación (/pago/verificar), como los días tarde que esperan al banco (ya devuelta): ningún botón viejo pide otro día. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -107,7 +108,7 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Renta · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>

@@ -6,6 +6,7 @@
    Lo decide el servidor (reservarViaje); la pantalla solo muestra.
    4y-2: Tu envío (¿cuántas cajas? 1–4, recogida, DESTINATARIO privado, «Lo que no se puede mandar») y Tu mudanza (fotos 1–6,
    recogida y destino; hoy $0, el precio cerrado llega después). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -225,7 +226,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const payK = cot ? E2("HOY", "TODAY") : enApp ? E2("SE RETIENE", "HELD") : "TOTAL";
   const cta = esCaja ? E2("Enviar", "Send") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
   return (

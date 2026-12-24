@@ -2,6 +2,7 @@
 /* App To'Latino Repartidor (plan apps-delivery-checkin.md §1.3; sin pantallas en el diseño: compuesta con los bloques del
    sistema y la barra inferior, anotado en REVISION). Botones grandes, un paso a la vez. Sin señal: el paso se guarda en el
    teléfono y se envía solo cuando vuelve la señal (el servidor ignora un paso repetido). */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { FRASES_CLIENTE } from "@/lib/chat-cliente-frases";
 import * as UI from "@tolatino/ui";
 import type { SalidaC } from "@/lib/chofer";
@@ -560,7 +561,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       { t: E2("Llegué", "Arrived"), s: x.llegue ? E2("HECHO", "DONE") : "", now: en && !x.llegue, future: !en },
       { t: E2("Entregado", "Delivered"), s: x.status === "done" ? E2("HECHO", "DONE") : "", now: en && x.llegue, future: !en },
     ] as never });
-    if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+    if (err) B.push(avisoPanel(err));
     // 8e · «Voy por el pedido» inicia la entrega: el negocio te ve en el mapa desde aquí (el cliente, desde «Recogí»).
     if (vivo && !en && !empezo) B.push({ type: "acts", items: [{ l: E2("Voy por el pedido", "Heading to pick up"), v: "primary", icon: "pin", off: pend, onClick: () => paso(x.numero, "empezar", E2("El negocio ya ve que vas por el pedido.", "The business sees you are heading there.")) }] });
     // 9n · Código de recogida: el negocio te lo dice cuando te da el pedido.
@@ -702,7 +703,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     B.push({ type: "rows", items: filasCuenta });
   }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).
-  if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, { type: "note", tone: "danger", icon: "warning", t: err }); }
+  if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, avisoPanel(err)); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la
   // ruta abierta. Verde con la hora de la última posición que llegó al servidor; sin señal, cuántas esperan; si el teléfono no comparte, por qué.
   const band: Bloque | null = !abierta ? null

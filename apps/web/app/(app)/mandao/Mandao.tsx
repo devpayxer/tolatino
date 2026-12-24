@@ -3,6 +3,7 @@
    sistema (Icon, Button, Chip, Tag, OrderTracker). La pantalla NUNCA calcula el precio ni el total: enseña la cotización que dice el servidor
    (guardián mandaoPrecioDelServidor); El Compa solo prellena el asistente (guardián compaSoloPrellena): quien paga es la persona, en el último paso.
    Una pieza del tablero sin equivalente en el sistema (el mapa dibujado del seguimiento, el chat con el repartidor) no se inventa: queda en LAUNCH. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar, sinRed } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -343,7 +344,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <button type="button" onClick={() => setHojaPago(true)} aria-label={E2("Cambiar la tarjeta", "Change the card")} style={{ ...card(true), padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13px Manrope,sans-serif" }}><Icon name="card" size={15} /><span style={{ flex: 1 }}>{pm ? tarjetaL(pm) : E2("Agregar una tarjeta", "Add a card")}</span><span style={{ color: "var(--tl-action)" }}>{E2("Cambiar", "Change")}</span></button>
             <Nota>{inicio.cancelGratisMin > 0 ? E2(`Mandao no asegura lo que mandas. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `Mandao doesn't insure what you send. Canceling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
               : E2("Mandao no asegura lo que mandas. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "Mandao doesn't insure what you send. Canceling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
-            {errPedido ? <Nota tono="danger">{errPedido}</Nota> : null}
+            {errPedido ? <div role="alert" ref={verAviso}><Nota tono="danger">{errPedido}</Nota></div> : null}
           </>) : null}
       </>
     );
@@ -439,7 +440,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
         {s.linkNo && s.fase !== "esperando" ? <Nota tono="danger">{L(s.linkNo)}</Nota> : null}
         {s.origenLlego && !["entregado", "devuelto", "cancelado"].includes(s.fase) ? <Nota tono="ok">{E2("Le llegó el link a quien entrega: ya puede seguir el envío.", "The link reached the person handing it over: they can follow the delivery now.")}</Nota> : null}
-        {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <Nota tono="danger">{errOtra}</Nota> : null}
+        {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <div role="alert" ref={verAviso}><Nota tono="danger">{errOtra}</Nota></div> : null}
         {s.fase === "sin_repartidor" && s.otraVez && "no" in s.otraVez ? <Nota tono="danger">{L(s.otraVez.no)}</Nota> : null}
         {s.puedeCalificar ? <div style={{ ...card(), cursor: "default", padding: 16, display: "flex", flexDirection: "column", gap: 12 }} data-seccion="calificar">
           <div style={{ font: `800 16px ${SORA}` }}>{E2(`¿Cómo te fue con ${s.repartidor?.nombre ?? "el repartidor"}?`, `How was it with ${s.repartidor?.nombre ?? "the driver"}?`)}</div>

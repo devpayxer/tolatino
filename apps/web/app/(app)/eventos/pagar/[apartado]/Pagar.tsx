@@ -4,6 +4,7 @@
    la tarjeta (MetodoPago: guardada o nueva; simulador en el sandbox), el resumen con lo que decidió el servidor, «CARGOS INCLUIDOS · NADA
    MÁS EN LA PUERTA», ANTES DE PAGAR (y la línea de ID si es 18+ o 21+) y «Pagar $X». Tarjeta rechazada: «No se cobró nada y tus
    boletos siguen guardados.»; agotado mientras pagabas: «Se acabaron mientras pagabas. No se cobró nada.». */
+import { verAviso } from "@/lib/ver-aviso";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -56,7 +57,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
   const cuando = `${diaCorto(p.evento.dia, es).toUpperCase()} · ${hora(p.evento.h0)}`;
 
   const guardado = fin ? (
-    <div role="alert" data-estado="vencido" className="rounded-[16px] bg-danger/[.08] px-4 py-3.5">
+    <div role="alert" ref={verAviso} data-estado="vencido" className="rounded-[16px] bg-danger/[.08] px-4 py-3.5">
       <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-danger">{E2("YA NO ESTÁN GUARDADOS", "NO LONGER HELD")}</div>
       <div className="mt-1 text-[13px] font-semibold leading-[1.45]">{error ?? (p.espera && p.estado === "expired" ? E2("Tu turno venció y el lugar pasó a la siguiente persona. No se cobró nada.", "Your turn expired and the spot went to the next person. Nothing was charged.") : E2("Soltaste estos boletos. No se cobró nada.", "You let these tickets go. Nothing was charged."))}</div>
       <div className="mt-2.5"><Button variant="secondary" onClick={volverElegir}>{E2("Volver a elegir", "Pick again")}</Button></div>
@@ -108,7 +109,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
         <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${cuando} · ${p.evento.venue}`.toUpperCase()}</div></div>
     </div>
   );
-  const errorBox = error && !fin ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error && !fin ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const cta = ocupado ? E2("Pagando…", "Paying…") : `${E2("Pagar", "Pay")} ${dinero(p.total)}`;
   const listo = !!tarjeta && !fin;
   // Solo falta la tarjeta: el botón no se apaga, abre la hoja para agregarla o elegirla.

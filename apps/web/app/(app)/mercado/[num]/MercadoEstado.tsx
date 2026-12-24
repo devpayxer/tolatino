@@ -7,6 +7,7 @@
    pide 3-D Secure) o «No, que corten»; el sustituto por libra dice su precio por libra.
    9n · Con el repartidor del mercado: quién lo lleva, el mapa en vivo desde «Recogí» (MapaVivo, como un pedido de comida), tu código para recibir,
    lo que te escribió y la foto de la entrega. Lo real se cobra cuando el repartidor marca «Entregado». */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaMercado } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -183,7 +184,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10 lg:px-0 lg:pt-0">
           <div className="flex min-w-0 flex-col gap-3">
             {franja}
-            {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+            {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
             {flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}
             {head}
             {aviso}

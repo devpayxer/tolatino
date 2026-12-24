@@ -4,6 +4,7 @@
    dinero, las acciones, LO QUE PEDISTE y, si no pudieron, OTROS QUE HACEN EVENTOS PRIVADOS. Escritorio: la columna con el restaurante y TU EVENTO.
    Los montos vienen del servidor (la propuesta guardada); aquí solo se muestran. Hueco compuesto: «Pedir un cambio» y el cambio de un evento
    confirmado (hoja con los campos del formulario y la misma tarjeta de la propuesta). */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaPrivado } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -142,15 +143,15 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
   // Acciones
   type A = { l: string; v: string; on: () => void; ic: string; off?: boolean };
   let acts: A[] = [];
-  if (st === "pending") acts = [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, { l: E2("Cancelar solicitud", "Cancel request"), v: "secondary", on: () => setCx(true), ic: "close" }];
+  if (st === "pending") acts = [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, { l: E2("Cancelar solicitud", "Cancel request"), v: "secondary", on: () => { setCx(true); setError(null); }, ic: "close" }];
   if (st === "change_proposed" && q) acts = [
     { l: `${det === "alt" ? `${E2("Aceptar el ", "Accept ")}${diaEvp(q.ymd, es, true)}` : E2("Aceptar", "Accept")}${E2(" y pagar ", " and pay ")}${dinero(q.dep)}`, v: "primary", on: () => void aceptar(q), ic: "check", off: ocupado },
-    ...(det !== "counter" && x.asks.length < x.cambiosMax ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "chat" }] : [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }]),
+    ...(det !== "counter" && x.asks.length < x.cambiosMax ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => { setCambio(true); setError(null); }, ic: "chat" }] : [{ l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }]),
     det === "alt" ? { l: E2("Buscar otra fecha", "Find another date"), v: "secondary", on: otraVez, ic: "calendar" } : { l: E2("Agregar al calendario", "Add to calendar"), v: "secondary", on: ics, ic: "calendar" },
     { l: E2("No, gracias", "No, thanks"), v: "secondary", on: () => void correr(() => evpClienteAccion(x.numero, "nogracias"), E2("Listo: no se cobró nada", "Done: nothing was charged")), ic: "close", off: ocupado }];
   if (st === "confirmed") acts = [{ l: E2("Agregar al calendario", "Add to calendar"), v: "secondary", on: ics, ic: "calendar" }, ...(llegar ? [{ l: E2("Cómo llegar", "Directions"), v: "secondary", on: llegar, ic: "pin" }] : []),
-    { l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, ...(!det && x.asks.length < x.cambiosMax && !x.pasada ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => setCambio(true), ic: "edit" }] : []),
-    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => setCx(true), ic: "close" }] : [])];
+    { l: E2("Mensaje", "Message"), v: "secondary", on: mensaje, ic: "chat" }, ...(!det && x.asks.length < x.cambiosMax && !x.pasada ? [{ l: E2("Pedir un cambio", "Ask for a change"), v: "secondary", on: () => { setCambio(true); setError(null); }, ic: "edit" }] : []),
+    ...(cancelaPrivado(x) ? [{ l: E2("Cancelar el evento", "Cancel the event"), v: "secondary", on: () => { setCx(true); setError(null); }, ic: "close" }] : [])];
   if (st === "declined" || st === "expired") acts = [{ l: E2("Probar otra fecha", "Try another date"), v: "primary", on: otraVez, ic: "calendar" }, { l: E2("Reservar mesas aparte", "Book separate tables"), v: "secondary", on: () => router.push(`/n/${x.negocio.id}?tab=rsv`), ic: "restaurant" }];
   if (st === "cancelled") acts = [{ l: E2("Pedir otro evento", "Request another event"), v: "secondary", on: otraVez, ic: "party" }];
   if (st === "done") acts = [...(!x.resena ? [{ l: E2("Calificar", "Rate"), v: "primary", on: () => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`), ic: "star" }] : []),
@@ -214,7 +215,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
           <Icon name={nota[3]} size={17} color={NF[nota[2]]} strokeWidth={2} />
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]"><span className="text-pretty text-[13.5px] font-bold leading-[1.45]" style={{ color: NF[nota[2]] }}>{nota[0]}</span>{nota[1] ? <span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/65">{nota[1]}</span> : null}</div>
         </div>)}
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && !cx && !cambio && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">{acts.map((a) => <div key={a.l} className="flex"><Button block size="lg" variant={a.v} icon={a.ic} disabled={a.off} onClick={a.on}>{a.l}</Button></div>)}</div>
       <div className="flex flex-col gap-2.5"><span className={K}>{E2("LO QUE PEDISTE", "WHAT YOU ASKED FOR")}</span>
         <div className={`px-4 py-1 ${CAJA}`}>{kv.map(([k, v], i) => <div key={`${k}${i}`} className={`flex gap-3.5 py-[11px] ${i ? "border-t border-ink/[.07]" : ""}`}><span className="w-24 flex-none font-mono text-[9.5px] font-bold leading-[1.6] tracking-[0.1em] text-ink/60">{k}</span><span className="min-w-0 flex-1 text-pretty text-[13.5px] font-semibold leading-[1.45]">{v}</span></div>)}</div></div>
@@ -234,17 +235,18 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
       </div>
       {cx && (
         <div data-screen-label="Evento privado · cancelar" className="fixed inset-0 z-[96]">
-          <div onClick={() => setCx(false)} className="absolute inset-0 bg-ink/50" />
+          <div onClick={() => { setCx(false); setError(null); }} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 rounded-t-[26px] bg-white px-[22px] pb-7 pt-[22px] lg:inset-auto lg:left-1/2 lg:top-24 lg:w-[480px] lg:-translate-x-1/2 lg:rounded-[22px]">
             <span className="font-display text-[20px] font-extrabold leading-[1.2] tracking-[-0.03em]">{st === "confirmed" ? E2("¿Cancelar el evento?", "Cancel the event?") : E2("¿Cancelar la solicitud?", "Cancel the request?")}</span>
             <span className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/[.68]">{cxS}</span>
-            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar"), E2("Listo: cancelado", "Done: canceled"), () => setCx(false))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
-            <div className="flex"><Button block variant="secondary" onClick={() => setCx(false)}>{E2("No", "No")}</Button></div>
+            {error && <div role="alert" ref={verAviso} className="text-[12.5px] font-semibold text-danger">{error}</div>}
+            <div className="flex"><Button block disabled={ocupado} onClick={() => void correr(() => evpClienteAccion(x.numero, "cancelar"), E2("Listo: cancelado", "Done: canceled"), () => { setCx(false); setError(null); })}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+            <div className="flex"><Button block variant="secondary" onClick={() => { setCx(false); setError(null); }}>{E2("No", "No")}</Button></div>
           </div>
         </div>)}
       {cambio && (
         <div data-screen-label="Evento privado · pedir un cambio" className="fixed inset-0 z-[96]">
-          <div onClick={() => setCambio(false)} className="absolute inset-0 bg-ink/50" />
+          <div onClick={() => { setCambio(false); setError(null); }} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Pedir un cambio", "Ask for a change")} className="absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col gap-3.5 overflow-y-auto rounded-t-[26px] bg-white px-[22px] pb-7 pt-[22px] lg:inset-auto lg:left-1/2 lg:top-16 lg:w-[480px] lg:-translate-x-1/2 lg:rounded-[22px]">
             <span className="font-display text-[20px] font-extrabold leading-[1.2] tracking-[-0.03em]">{E2("Pedir un cambio", "Ask for a change")}</span>
             <span className="text-pretty text-[13px] font-medium leading-[1.55] text-ink/[.68]">{st === "confirmed" ? E2(`${B} te responde con el cambio. Mientras, sigue lo acordado y no se cobra nada más.`, `${B} replies with the change. Meanwhile, the agreement stands and nothing more is charged.`) : E2(`${B} te manda una propuesta nueva. Mientras, esta sigue y la puedes aceptar.`, `${B} sends you a new proposal. Meanwhile, this one stands and you can accept it.`)}</span>
@@ -260,9 +262,9 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
               <textarea value={cNota} onChange={(e) => setCNota(e.target.value.slice(0, 300))} rows={3} placeholder={E2("Ej.: somos 30, ¿pueden hacer pollo en vez de cerdo?", "E.g.: we are 30, can you do chicken instead of pork?")}
                 className="box-border w-full resize-none rounded-[14px] border-[1.5px] border-ink/[.14] bg-white px-3.5 py-3 text-[14px] font-medium leading-[1.5] outline-none" /></label>
             <span className="text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Va también a Mensajes, con el número de tu solicitud. Sin teléfonos.", "It also goes to Messages, with your request number. No phone numbers.")}</span>
-            {error && <div role="alert" className="text-[12.5px] font-semibold text-danger">{error}</div>}
+            {error && <div role="alert" ref={verAviso} className="text-[12.5px] font-semibold text-danger">{error}</div>}
             <div className="flex"><Button block disabled={ocupado || cNota.trim().length < 4} onClick={() => void correr(() => cambioEvpAccion(x.numero, { nota: cNota, personas: cP, fecha: cFecha || null, m: cFecha ? cH : null }), E2("Listo: le pediste el cambio", "Done: you asked for the change"), () => { setCambio(false); setCNota(""); setCP(null); setCFecha(""); setCH(null); })}>{E2("Enviar", "Send")}</Button></div>
-            <div className="flex"><Button block variant="secondary" onClick={() => setCambio(false)}>{E2("Volver", "Back")}</Button></div>
+            <div className="flex"><Button block variant="secondary" onClick={() => { setCambio(false); setError(null); }}>{E2("Volver", "Back")}</Button></div>
           </div>
         </div>)}
       {V.hoja}

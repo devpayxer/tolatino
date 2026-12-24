@@ -4,6 +4,7 @@
    ajustable sobre el mapa propio (MapaPin). Sin Google, Mapbox ni Here (guardián direccionSinTerceros). La usan Mis direcciones, el pago con
    delivery (por Mis direcciones), Publica tu negocio y el panel (la dirección del negocio). Combobox accesible (WAI-ARIA 1.2): flechas, Enter,
    Escape. Compuesto con los campos de Mi cuenta y SearchResultRow del sistema (REVISION 9m). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useEffect, useId, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { LL } from "@/lib/mapa-geo";
@@ -100,7 +101,7 @@ export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true
         {abierta && !buscando && !items.length && v.calle.replace(/[^a-z0-9]/gi, "").length >= 3 ? (
           <div role="status" style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("No la encontramos así. Revisa el número y la calle, o escríbela completa con el código postal.", "We could not find it like that. Check the number and street, or type it in full with the ZIP code.")}</div>
         ) : null}
-        {err ? <div role="alert" style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{err}</div> : null}
+        {err ? <div role="alert" ref={verAviso} style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{err}</div> : null}
         <button type="button" onClick={miUbicacion} disabled={gps === "buscando"} data-accion="mi-ubicacion"
           style={{ marginTop: 10, display: "inline-flex", alignItems: "center", gap: 8, background: "none", border: 0, padding: "6px 0", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>
           <Icon name="pin" size={15} color="var(--tl-action)" />{gps === "buscando" ? E2("Buscando dónde estás…", "Finding where you are…") : E2("Usar mi ubicación", "Use my location")}

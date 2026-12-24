@@ -2,6 +2,7 @@
 /* APP-NEG-RESENA (prototipo «APP-NEG-RESENA · móvil / · desktop», revWVals): sobre qué visita (verificada si hay un pedido
    o una mesa terminada; si no, visitante), estrellas, lo que importa (Comida), qué recomiendas, el texto (20 a 1000 letras,
    sin teléfonos ni correos), hasta 6 fotos y las reglas. En escritorio, «Así la van a ver» con la ReviewCard real. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { primerNombre } from "@/lib/nombre";
 import * as UI from "@tolatino/ui";
@@ -399,7 +400,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
       <span className="text-pretty text-[12px] font-medium leading-[1.55] text-ink/[.68]">{reglas}</span>
     </div>
   );
-  const fallo = error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
+  const fallo = error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
   const boton = <Button variant="primary" block disabled={!!miss || enviando || subiendo} onClick={publicar}>{editar ? E2("Guardar cambios", "Save changes") : E2("Publicar reseña", "Post review")}</Button>;
   const nota = <div className="text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-ink/60">{miss ? `${E2("FALTA: ", "MISSING: ")}${miss}` : E2("SE PUBLICA AL INSTANTE", "POSTS INSTANTLY")}</div>;
   // 4ef · Niños: la reseña no lleva fotos y no lleva el nombre del niño (el servidor lo revisa).

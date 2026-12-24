@@ -5,6 +5,7 @@
    C-2b · Con el perfil del servicio en «traslado» (39): como uShip y Montway, dos lugares (recoger y entregar, «dónde está tu carro» de C-1), la fecha
    deseada, si enciende y si rueda; la lista es de transportistas que cubren el origen, con las millas desde él; la dirección no va en la nota.
    Con «flota» (30): como YourMechanic Fleet y Fleetio, cuántos vehículos, de qué tipos y cada cuánto; la lista es de quien atiende TODOS los tipos. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -190,7 +191,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{fl ? E2("Son precios para comparar; el precio final de la flota se confirma por escrito antes de empezar. Nada se hace ni se cobra sin tu OK.", "These are prices to compare; the final fleet price is confirmed in writing before starting. Nothing is done or charged without your OK.") : E2("Son precios para comparar; el estimado final sale al ver el vehículo. Nada se hace ni se cobra sin tu OK.", "These are prices to compare; the final estimate comes once they see the vehicle. Nothing is done or charged without your OK.")}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

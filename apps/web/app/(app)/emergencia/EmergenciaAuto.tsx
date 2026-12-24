@@ -3,6 +3,7 @@
    está el carro, luego qué pasa en opciones grandes, el vehículo, el destino solo si es remolque, cuántos pueden ir y el precio de salida ANTES de pedir; como
    AAA, los tipos de auxilio (remolque, ponchadura, sin gasolina, paso de corriente, abrir el carro). La línea del 911 va siempre arriba y nunca se suaviza.
    Una urgencia de Auto es ahora (sin «para cuándo» ni «cómo entrar»). Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -134,7 +135,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

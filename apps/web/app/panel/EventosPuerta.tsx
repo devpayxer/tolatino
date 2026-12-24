@@ -3,6 +3,7 @@
    doorDet L3091 «modo puerta»; apps-delivery-checkin.md §2.5 Monitor en vivo). En vez del «Código de un uso · sin cuenta» del prototipo,
    el portero entra con SU cuenta + el código de invitación (§6 #11), como el Repartidor. El modo puerta del panel abre la sesión de esta
    persona como miembro del negocio y escanea con la misma pieza de To'Latino Puerta (Escanear), con los mismos resultados. Sin montos (D1). */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { refrescar } from "@/lib/nativo/senal";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -123,7 +124,7 @@ export function puertaDetalle(c: Ctx): Sec {
     : { type: "note", tone: "info", icon: "key", t: E2("Ninguna puerta abierta todavía.", "No door open yet.") });
   out.push(...vivoIncidencias(c, P), ...vivoMesas(c, e, P));
   // 9a · Como en la maqueta: escanear y buscar van al final, junto a «Ver el historial» (el monitor sube; los últimos escaneos viven en el historial).
-  if (ui.pRes) { const z = ui.pRes as { t: string; tone: "ok" | "danger" }; esc.push({ type: "note", tone: z.tone, icon: z.tone === "ok" ? "check" : "warning", t: z.t }); }
+  if (ui.pRes) { const z = ui.pRes as { t: string; tone: "ok" | "danger" }; esc.push(z.tone === "ok" ? { type: "note", tone: "ok", icon: "check", t: z.t } : avisoPanel(z.t)); }
   if (P.miSesion) {
     esc.push({ type: "acts", items: [{ l: tix ? E2("Escanear boleto", "Scan ticket") : v.entrada === "free" ? E2("Contar en la puerta", "Count at the door") : E2("Escanear o marcar llegada", "Scan or mark arrival"), v: "primary", icon: "grid", onClick: () => c.setUi({ puertaCam: P.miSesion }) },
       { l: E2("Abrir en To’Latino Puerta", "Open in To’Latino Door"), v: "secondary", icon: "key", onClick: () => c.nav(`/puerta/s/${P.miSesion}`) }] });

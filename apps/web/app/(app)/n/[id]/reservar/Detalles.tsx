@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-RESERVA · móvil y desktop (prototipo rsvDetVals). Te guardamos esta mesa 5 minutos (9t: los de Configuración si la guardó la lista de espera); al enviar, el servidor vuelve
    a revisar que la mesa siga libre (si pasaron los 5 minutos y nadie la tomó, se envía igual). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -69,7 +70,7 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
       const r = await enviarMesa(h.id, { occ, needs, note: note.trim(), other, otherName: otherName.trim(), sms });
       if (r.ok) { router.replace(`/reserva/${r.numero}`); return; }
       if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${h.negocio.id}?tab=rsv`)}`); return; }
-      setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" });
+      setError(es ? r.msg.es : r.msg.en);
     } catch { setError(E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again.")); }
     setEnviando(false);
   };
@@ -91,7 +92,7 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
     </div>
   );
   const fallo = error && (
-    <div role="alert" className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
+    <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
       <span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span>
       <div className="min-w-0"><div className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</div><button type="button" onClick={volver} className="inline-flex min-h-11 items-center mt-2 text-[12.5px] font-bold text-action">{E2("Elegir la hora otra vez", "Pick the time again")}</button></div>
     </div>
