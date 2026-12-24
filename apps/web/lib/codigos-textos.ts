@@ -1,0 +1,3 @@
+/* Lo que lee la persona al llegar a un tope: qué puede hacer ahora. Sin sesión no se puede escribir a Soporte; por eso ahí manda a la llave de acceso y a la Ayuda. */
+export const TOPE_ENTRAR = { es: "Demasiados intentos. Pide otro código. Si no te deja, entra con tu llave de acceso o prueba en una hora. En Ayuda te decimos cómo seguir.", en: "Too many tries. Ask for another code. If you can't, sign in with your passkey or try again in an hour. Help tells you what to do next." };
+export const TOPE_DENTRO = { es: "Demasiados intentos. Pide otro código. Si no te deja, prueba en una hora o escríbele a Soporte.", en: "Too many tries. Ask for another code. If you can't, try again in an hour or write to Support." };

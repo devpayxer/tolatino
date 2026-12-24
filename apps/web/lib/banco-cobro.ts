@@ -3,6 +3,7 @@
    Guardián bancoSoloDueno. */
 import "server-only";
 import { qAcceso } from "./acceso-db";
+import { TOPE_DENTRO } from "./codigos-textos";
 import { db, tx } from "./db";
 import type { Acceso } from "./panel";
 
@@ -34,7 +35,7 @@ export async function pedirCodigoBanco(tel: string): Promise<{ ok: true; codigoP
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
     return { ok: false, mensaje: k === "espera" ? { es: "Espera un momento para pedir otro código.", en: "Wait a moment to ask for another code." }
-      : k === "demasiados" ? { es: "Demasiados intentos. Pide un código nuevo en un rato.", en: "Too many tries. Ask for a new code in a while." }
+      : k === "demasiados" ? TOPE_DENTRO
       : { es: "No pudimos mandar el código ahora. Prueba más tarde.", en: "We could not send the code right now. Try later." } };
   }
 }
@@ -46,7 +47,7 @@ export async function gastarCodigoBanco(a: Acceso, codigo: string): Promise<Bi |
     const v = await consumirCodigo(c, a.yo.phone, "bank_change", codigo);
     if (v === "codigo_incorrecto") return { es: "Ese código no es. Revísalo.", en: "That code is not right. Check it." };
     if (v === "codigo_vencido") return { es: "El código venció. Pide uno nuevo.", en: "The code expired. Ask for a new one." };
-    if (v !== "ok") return { es: "Demasiados intentos. Pide un código nuevo en un rato.", en: "Too many tries. Ask for a new code in a while." };
+    if (v !== "ok") return TOPE_DENTRO;
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'cobros.cambiar_banco', 'business', $2, $3, '{"codigo":"confirmado"}'::jsonb)`, [a.yo.id, a.negocio.id, a.negocio.city_id]);
     return null;
   });

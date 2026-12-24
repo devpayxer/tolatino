@@ -5,7 +5,8 @@ import { cookies, headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { db, tx } from "./db";
 import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
-import { anularCodigos, CODIGO_MIN, codigoVivo, consumirCodigo, emitirCodigo, huellaCodigo, REENVIO_SEG, topeDePedir, type FinCodigo } from "./codigos";
+import { anularCodigos, CODIGO_MIN, codigoVivo, emitirCodigo, gastarCodigo, huellaCodigo, REENVIO_SEG, topeDePedir, type FinCodigo, type ResCodigo } from "./codigos";
+import { TOPE_ENTRAR } from "./codigos-textos";
 import { cookieSegura } from "@/lib/cookie-segura";
 import { fechaEn } from "@/lib/zona";
 
@@ -13,7 +14,6 @@ import { fechaEn } from "@/lib/zona";
    Seguridad: el código y el token solo se guardan como huella; límites de intentos por teléfono y por IP;
    comparación en tiempo constante; el servidor decide todo. */
 
-export { consumirCodigo };
 export const COOKIE = "tl_s";
 /* 6h · La llave de los boletos sin señal de la sesión (lib/boletos-sin-conexion.ts): legible por la app solo bajo /cuenta/boletos, no es una
    credencial (no abre nada en el servidor). */
@@ -66,28 +66,32 @@ export async function ipCliente(): Promise<string | null> {
 export async function pedirCodigo(entrada: string, proposito: FinCodigo = "login"): Promise<{ reenviarEn: number; codigoPrueba?: string }> {
   const tel = normalizarTelefono(entrada);
   if (!tel) throw new ErrorCuenta("telefono_invalido");
-  const ip = await ipCliente();
+  const ip = await ipCliente(), aparato = await dispositivo(true); // el código queda atado a este aparato (S-94)
   // Los topes de pedir, antes de nada (y otra vez al guardarlo, con el candado: lib/codigos.ts).
-  const alto = (t: Awaited<ReturnType<typeof topeDePedir>>) => { if (t) throw new ErrorCuenta(t.codigo, t.seg); };
-  alto(await topeDePedir(db(), tel, proposito, ip));
+  const alto = (t: Awaited<ReturnType<typeof topeDePedir>>) => { if (t) throw new ErrorCuenta(t.codigo, t.seg, t.codigo === "demasiados" ? TOPE_ENTRAR : undefined); };
+  alto(await topeDePedir(db(), tel, proposito, { aparato, ip }));
 
   // 8i · Una cuenta de revisión de Apple o Google (activa, con su interruptor y su secreto): su código FIJO, sin SMS y sin mostrarlo nunca en
   // pantalla (ni en el modo pruebas). Si no puede entrar ahora, sigue el camino normal (lib/tiendas/revision.ts; guardián revisionAcotada).
   if (proposito === "login") {
     const rev = await tx((c) => import("./tiendas/revision").then((m) => m.codigoParaPedir(c, tel, ip)));
-    if (rev === "tope") throw new ErrorCuenta("demasiados");
+    if (rev === "tope") throw new ErrorCuenta("demasiados", undefined, TOPE_ENTRAR);
     if (rev && rev !== "normal") {
-      alto(await emitirCodigo({ tel, fin: "login", huella: huellaCodigo(tel, rev.codigo), ip, canal: 'revision' }));
+      alto(await emitirCodigo({ tel, fin: "login", huella: huellaCodigo(tel, rev.codigo), aparato, ip, canal: 'revision' }));
       return { reenviarEn: REENVIO_SEG };
     }
   }
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  alto(await emitirCodigo({ tel, fin: proposito, huella: huellaCodigo(tel, codigo), ip, canal: MODO_SMS === "pruebas" ? "pruebas" : "sms" }));
+  alto(await emitirCodigo({ tel, fin: proposito, huella: huellaCodigo(tel, codigo), aparato, ip, canal: MODO_SMS === "pruebas" ? "pruebas" : "sms" }));
   // 9l · El SMS del código sale por el único camino de los SMS (plantilla cuenta_codigo; reintentos mientras no venza). En el sandbox, el simulador.
   const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla());
   if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };
   if (!sms || sms.estado === "sin_proveedor" || sms.estado === "fallo") throw new ErrorCuenta("sin_proveedor");
   return { reenviarEn: REENVIO_SEG };
+}
+/* Gasta un código de cualquier otro fin, dentro de la transacción de quien llama y desde el aparato que lo pidió. Lo que no es «ok» se RETORNA, no se lanza. */
+export async function consumirCodigo(c: import("pg").PoolClient, tel: string, fin: Exclude<FinCodigo, "login">, codigo: string): Promise<ResCodigo> {
+  return gastarCodigo(c, tel, fin, codigo, { aparato: await dispositivo(false), ip: await ipCliente() });
 }
 /* El idioma de la pantalla (la cookie del botón ES/EN): el del SMS del código cuando el teléfono todavía no tiene cuenta. */
 async function langPantalla(): Promise<"es" | "en"> {
@@ -103,7 +107,7 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
   const dev = await dispositivo(true);
 
   const res = await tx(async (c) => {
-    const fila = await codigoVivo(c, tel, "login");
+    const fila = await codigoVivo(c, tel, "login", dev);
     if (!fila) return { error: "codigo_vencido" as const };
     // 8i · El código fijo de una cuenta de revisión vale solo si la cuenta SIGUE activa y el interruptor SIGUE encendido.
     const rev = fila.channel === "revision" ? await import("./tiendas/revision") : null;
@@ -111,7 +115,7 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
       await anularCodigos(c, tel, "login");
       return { error: "codigo_vencido" as const };
     }
-    const v = await consumirCodigo(c, tel, "login", codigo);
+    const v = await gastarCodigo(c, tel, "login", codigo, { aparato: dev, ip });
     if (v !== "ok") {
       if (rev && v === "codigo_incorrecto") { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "rechazado", "código incorrecto", ip); }
       return { error: v };
@@ -124,7 +128,7 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
       [tel],
     )).rows[0]!);
   });
-  if ("error" in res) throw new ErrorCuenta(res.error!, undefined, "detalle" in res ? res.detalle : undefined,
+  if ("error" in res) throw new ErrorCuenta(res.error!, undefined, "detalle" in res ? res.detalle : res.error === "demasiados" ? TOPE_ENTRAR : undefined,
     "sancion" in res && res.sancion ? { apelar: await apelarDesdeEntrar(res.sancion.uid, res.sancion.id) } : undefined);
   await ponerSesion(res.token);
   return { nuevo: res.nuevo, nombre: res.nombre, id: res.id };

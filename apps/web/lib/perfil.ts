@@ -1,5 +1,6 @@
 import "server-only";
 import { consumirCodigo, guardarPerfil, normalizarTelefono, pedirCodigo, ErrorCuenta, type Yo } from "./cuenta";
+import { TOPE_DENTRO } from "./codigos-textos";
 import { db, tx } from "./db";
 import type { PruebaLlave } from "./llaves/llaves";
 
@@ -11,7 +12,7 @@ const no = (es: string, en: string, campo?: string): ResP => ({ ok: false, msg: 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const ERR: Record<string, [string, string]> = {
   telefono_invalido: ["Escribe los 10 números.", "Enter all 10 digits."], espera: ["Espera un momento para pedir otro código.", "Wait a moment to ask for another code."],
-  demasiados: ["Demasiados intentos. Pide un código nuevo en un rato.", "Too many tries. Ask for a new code in a while."], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
+  demasiados: [TOPE_DENTRO.es, TOPE_DENTRO.en], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
 };
 const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };

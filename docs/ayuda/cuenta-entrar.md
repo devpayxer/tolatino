@@ -22,8 +22,10 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Número con menos de 10 dígitos o que no es de EE. UU. | «Revisa el número: son 10 dígitos de EE. UU.» | Corregir el número. |
 | Pide otro código antes de 30 segundos | «Espera unos segundos para pedir otro código.» | Esperar y tocar Reenviar. |
 | Código equivocado | «Ese código no es. Revísalo e inténtalo otra vez.» | Revisar el texto recibido. |
-| 5 códigos equivocados, o más de 5 códigos pedidos en una hora | «Demasiados intentos. Prueba otra vez en una hora.» | Esperar una hora. Es para proteger tu cuenta. |
-| Pidió otro código y escribe el primero | «Ese código no es. Revísalo e inténtalo otra vez.» | Usar el último que llegó: al pedir otro, los anteriores dejan de servir. Cada código sirve una sola vez. |
+| 5 códigos equivocados, o muchos códigos pedidos en una hora | «Demasiados intentos. Pide otro código. Si no te deja, entra con tu llave de acceso o prueba en una hora. En Ayuda te decimos cómo seguir.» | Tocar Reenviar. Si no sale otro: entrar con la llave de acceso (Face ID o huella), si la tiene guardada; entrar desde un teléfono o computadora donde ya haya entrado antes; o esperar una hora. |
+| Otra persona pide códigos o se equivoca con tu número | Nada: lo que hace desde su aparato no gasta tus intentos. Donde ya entraste antes tampoco gasta tus códigos. | No compartir ningún código que no pediste. |
+| Pidió el código en un aparato y lo escribe en otro | «El código venció. Pide uno nuevo.» | Pedir el código en el mismo navegador o aparato donde lo va a escribir. |
+| Pidió otro código y escribe el primero | «Ese código no es. Revísalo e inténtalo otra vez.» | Usar el último que llegó: al pedir otro desde el mismo aparato, el anterior deja de servir. Cada código sirve una sola vez. |
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
 | Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el {fecha}. Motivo: {motivo}.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
 | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: {motivo}. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
@@ -64,8 +66,10 @@ straight in; if it is new, we ask for your name.
 | A number with fewer than 10 digits or that is not a US number | «Check the number: 10 US digits.» | Correct the number. |
 | Asks for another code before 30 seconds | «Wait a few seconds to ask for another code.» | Wait and tap Resend. |
 | Wrong code | «That code is not right. Check it and try again.» | Check the text you received. |
-| 5 wrong codes, or more than 5 codes asked in an hour | «Too many attempts. Try again in an hour.» | Wait an hour. It is to protect your account. |
-| Asked for another code and types the first one | «That code is not right. Check it and try again.» | Use the last one received: asking for another one turns off the earlier ones. Each code works only once. |
+| 5 wrong codes, or many codes asked in an hour | «Too many tries. Ask for another code. If you can't, sign in with your passkey or try again in an hour. Help tells you what to do next.» | Tap Resend. If no other code goes out: sign in with your passkey (Face ID or fingerprint) if you saved one; sign in from a phone or computer you have signed in on before; or wait an hour. |
+| Someone else asks for codes or gets them wrong with your number | Nothing: what they do from their device does not use up your tries. Where you signed in before, it does not use up your codes either. | Do not share any code you did not ask for. |
+| Asked for the code on one device and types it on another | «The code expired. Ask for a new one.» | Ask for the code in the same browser or device where you will type it. |
+| Asked for another code and types the first one | «That code is not right. Check it and try again.» | Use the last one received: asking for another one from the same device turns off the earlier one. Each code works only once. |
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
 | Suspended account (14 days) | «Your account is suspended until {date}. Reason: {reason}.» | Wait for the date (it lifts on its own) or write to Support. |
 | Banned, closed or merged account | «This account cannot sign in. Reason: {reason}. Write to Support.» | Pass to a Support person. |
