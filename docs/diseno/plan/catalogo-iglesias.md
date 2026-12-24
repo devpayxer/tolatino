@@ -1,6 +1,6 @@
-# Catálogo de Iglesias y Religión por subcategoría — propuesta para aprobar (21 dic 2026)
+# Catálogo de Iglesias y Religión por subcategoría — aprobada (22 dic 2026)
 
-> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-FE`: el perfil de cada una de sus 43 subcategorías y **360 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-FE`: el perfil de cada una de sus 43 subcategorías y **360 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -1128,7 +1128,7 @@ Dudas para el fundador:
 - ¿Qué color sale de Vela de 7 días si solo caben 5? Se dejó fuera Morada.
 - ¿Se deja Ruda como única hierba o se quitan las hierbas y quedan en Mercados?
 
-## Decisiones que pido
+## Decisiones abiertas (la lista ya aplica lo más conservador)
 
 1. ¿Servicios funerarios (29) y Funeraria (30) siguen como dos subcategorías o se unen en una sola lista?
 2. ¿Se muestran el plan funerario y el de cremación por adelantado antes de que un abogado revise las reglas de ventas por adelantado de PA?

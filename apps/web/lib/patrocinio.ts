@@ -11,6 +11,7 @@ import type { Tarjeta } from "./tarjeta";
 import { llave } from "./llaves-proveedores";
 import { finDePeriodo } from "./periodo-pro";
 import { esSuNegocio } from "./su-persona";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-002 · Patrocinados (canvas tolatino-master+, entrega/cambios.md C-002; migración 0173). Una sola caja para comprar un patrocinio, que usan
    los negocios (aquí) y los eventos (lib/patrocinio-evento.ts, C-003):
@@ -163,6 +164,8 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
   const cliente = await pasarela.cliente(x.payer, x.pm).catch(() => null);
   const meta = { ...x.meta, kind: `patrocinio_${x.kind}` };
   if (x.enSesion) {
+    const tv = await tarjetaParaCobrar(x.payer, x.pm);
+    if (!tv.ok) return { ok: false, msg: tv.mensaje };
     const r = await pasarela.retenerPlataforma({ centavos: x.centavos, pm: x.pm, cliente, idem: x.idem, grupo: `patrocinio-${x.kind}`, meta, usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad } });
     if (!r.ok) return { ok: false, msg: r.mensaje };
     if (r.estado === "accion") {
@@ -620,6 +623,8 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
   if (x.dur !== "week" && x.dur !== "month") return no("Elige 1 semana o 1 mes.", "Choose 1 week or 1 month.");
   if (!CLAVE.test(String(x.clave ?? ""))) return no("Vuelve a intentarlo.", "Try again.");
   if (x.desde !== "hoy" && !FECHA.test(String(x.desde ?? ""))) return no("Elige cuándo empieza.", "Choose when it starts.");
+  const tv = await tarjetaParaCobrar(quien, String(x.pm ?? ""));
+  if (!tv.ok) return { ok: false, msg: tv.mensaje };
   const card = await tarjetaDe(quien, String(x.pm ?? ""));
   if (!card) return no("Elige una tarjeta guardada.", "Choose a saved card.");
   const n = await negocioPat(null, negocio);

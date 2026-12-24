@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
@@ -121,6 +122,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    const tv = await tarjetaParaCobrar(userId, f.pm);
+    if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
     if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
     const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
@@ -710,7 +713,9 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
       } else if (V) return noVerifico(x, a, V.pi, d.dep!, desdeBarrido);
       else {
         const destino = a.destino!, cliente = await pasarela.cliente(x.uid, a.pm).catch(() => null);
-        dep = await pasarela.retener({ centavos: d.dep!, comision: 0, destino, pm: a.pm, cliente, idem: `${a.idem}-dep`, meta: { rental: x.numero, business_id: x.biz, kind: "security" }, fuera: true,
+        // La primera vez que sale, la tarjeta sigue guardada; si no, es el «no» de siempre (falloRecoger pide otra).
+        const viva = !a.enviada && !a.hold && a.n === 0 ? await tarjetaParaCobrar(x.uid, a.pm) : { ok: true as const };
+        dep = !viva.ok ? viva : await pasarela.retener({ centavos: d.dep!, comision: 0, destino, pm: a.pm, cliente, idem: `${a.idem}-dep`, meta: { rental: x.numero, business_id: x.biz, kind: "security" }, fuera: true,
           usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, verif: { kind: "renta", op: x.op } })
           .catch(() => ({ ok: false as const, codigo: "error", mensaje: CF.EN_CAMINO }));
         const pv = dep.ok ? (await import("./pagos/verificacion")).pideVerificar(dep) : null;
@@ -964,6 +969,8 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
   }
   if (que === "tarjeta") {
     if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+    const tv = await tarjetaParaCobrar(userId, String(pm));
+    if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     const own = (await qAcceso<{ v: boolean }>({ usuario: userId }, `select tarjeta_viva($1::uuid, $2) as v`, [userId, pm])).rows[0]?.v; // Seguridad · S-02 (0466): la persona, lo suyo
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la

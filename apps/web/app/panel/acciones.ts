@@ -7,7 +7,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
-import { RENUEVA_DIAS } from "@/lib/licencias-comun";
+import { quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
@@ -147,6 +147,8 @@ export async function logoPoner(id: string, mediaId: string | null): Promise<Res
 }
 
 /* ── Horario ── Free: un tramo por día. Pro: dos. */
+/* Iglesias (Ig-1, S4): la tarjeta de una despensa dice «Hoy 9 AM a 12 PM»; si cambia el horario o un día especial, se rehace en la misma transacción. */
+const alDiaFe = async (c: PoolClient, a: Acceso) => { if (a.negocio.category_id === "NEG-FE") await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); };
 export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
@@ -165,6 +167,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
     await auditar(c, a, "panel.horario", antes, filas);
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -206,6 +209,7 @@ export async function feriadoMarcar(id: string, key: string, dia: string, cierra
       await c.query(`update special_hours set status = 'removed', removed_at = now() where business_id = $1 and holiday_key = $2 and date_from = $3::date and status = 'active'`, [a.negocio.id, key, dia]);
     }
     await auditar(c, a, "panel.feriado", null, { feriado: f.name.es, día: dia, cierra: !!cierra });
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -236,6 +240,7 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
       [a.negocio.id, kind, d1, d2, cerrado, JSON.stringify(ranges), label ? JSON.stringify(label) : null, a.yo.id]);
     await auditar(c, a, "panel.dia_especial", null, { tipo: kind === "vacation" ? "vacaciones" : kind === "season" ? "temporada" : "día propio", desde: d1, hasta: d2, cerrado, horas: ranges.map((r) => r.join("–")).join(", ") || null });
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -246,6 +251,7 @@ export async function especialQuitar(id: string, eid: string): Promise<Res> {
   const r = await tx(async (c) => {
     const r = (await c.query<{ desde: string; hasta: string }>(`update special_hours set status = 'removed', removed_at = now() where id = $1::bigint and business_id = $2 and status = 'active' returning date_from::text as desde, date_to::text as hasta`, [eid, a.negocio.id])).rows[0];
     if (r) await auditar(c, a, "panel.dia_especial_quitar", { desde: r.desde, hasta: r.hasta }, null);
+    await alDiaFe(c, a);
     return r;
   });
   if (!r) return no("Ese día ya no está.", "That day is no longer there.");
@@ -325,7 +331,7 @@ export async function selloCancelar(id: string): Promise<Res> {
 
 /* ── Tus licencias (Trámites y profesionales) ── Agregar una del catálogo (en revisión + caso en la cola Licencias),
    ponerle el número (vuelve a revisión), quitarla (retirada, nada se borra; queda al menos una) y «lo que no hago». */
-export async function licenciaAgregar(id: string, kind: string, miembro?: string | null, numero?: string | null): Promise<Res> {
+export async function licenciaAgregar(id: string, kind: string, miembro?: string | null, numero?: string | null, quien?: string | null): Promise<Res> {
   const a = await entrar(id, "page"); // PERM · las licencias son de Tu página › Tus licencias (y de la hoja de cada persona del equipo)
   if (!a) return SIN_ACCESO;
   if (typeof kind !== "string" || !/^[a-z][a-z0-9_]{1,23}$/.test(kind)) return no("Esa licencia no existe.", "That license doesn’t exist.");
@@ -342,12 +348,16 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
     // CA-7a (P5) · La del negocio: de su categoría o de un permiso que piden sus servicios; el estado sale de la regla, nunca de la pantalla. El licor va por su motor.
     const adm = mid === null ? await (await import("@/lib/permisos-negocio")).licenciaAdmitida(c, a.negocio.id, a.negocio.category_id, kind) : { estado: null };
     if (!adm) return "kind";
+    // 0690 · La que da una autoridad local (estado, condado o ciudad) no entra sin su número y sin quién la dio: es con quien el equipo la comprueba.
+    const local = (await c.query<{ l: boolean }>(`select local_issuer as l from license_kinds where key = $1`, [kind])).rows[0]?.l === true, dio = local ? quienLaDio(quien) : null;
+    if (local && !num) return "numero";
+    if (local && !dio) return "quien";
     const ins = (await c.query<{ id: string }>(
-      `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, member_id, number, state)
+      `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, member_id, number, state, issued_by)
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
-              (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''), $7
+              (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''), $7, $8
          from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
-       on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado])).rows[0];
+       on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado, dio])).rows[0];
     if (!ins) return "ya";
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3)`, [ins.id, a.negocio.id, a.negocio.city_id]);
     await auditar(c, a, "panel.licencia_agregar", null, { kind, ...(mid ? { persona: mid } : {}), ...(adm.estado ? { estado: adm.estado } : {}) });
@@ -356,27 +366,34 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
   if (r === "kind") return no("Esa licencia no existe.", "That license doesn’t exist.");
   if (r === "ya") return mid ? no("Esa persona ya tiene esa licencia.", "That person already has that license.") : no("Ya tienes esa licencia.", "You already have that license.");
   if (r === "persona") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
+  if (r === "numero") return no("Escribe el número como sale en tu licencia.", "Type the number as it appears on your license.");
+  if (r === "quien") return no(...SIN_QUIEN);
   if (r === "muchas") return no("Agregaste muchas licencias hoy. Prueba mañana.", "You added many licenses today. Try tomorrow.");
   return { ok: true };
 }
-export async function licenciaNumero(id: string, licId: string, numero: string): Promise<Res> {
+const SIN_QUIEN = ["Escribe quién te la dio: la ciudad, el condado o el estado (hasta 80 letras).", "Enter who issued it: the city, county or state (up to 80 characters)."] as const;
+/* `quien` solo cuenta en la que da una autoridad local (0690); sin él se queda el que tenía. Cambiar el número o quién la dio la vuelve a revisión y borra su fecha. */
+export async function licenciaNumero(id: string, licId: string, numero: string, quien?: string | null): Promise<Res> {
   const a = await entrar(id, "page"); // PERM · las licencias son de Tu página › Tus licencias (y de la hoja de cada persona del equipo)
   if (!a) return SIN_ACCESO;
   const n = typeof numero === "string" ? numero.trim().slice(0, 40) : "";
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
   if (!n || !/^[A-Za-z0-9 #./-]+$/.test(n)) return no("Escribe el número como sale en tu licencia.", "Type the number as it appears on your license.");
   const r = await tx(async (c) => {
-    const l = (await c.query<{ id: string; number: string | null }>(`select id::text, number from licenses where id = $1::bigint and business_id = $2 and status <> 'withdrawn' for update`, [licId, a.negocio.id])).rows[0];
+    const l = (await c.query<{ id: string; number: string | null; quien: string | null; local: boolean }>(`select l.id::text, l.number, l.issued_by as quien, k.local_issuer as local from licenses l join license_kinds k on k.key = l.kind where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id])).rows[0];
     if (!l) return "no";
-    if (l.number === n) { await auditar(c, a, "panel.licencia_numero", null, { licencia: licId }); return null; }
+    const dio = l.local && quien != null ? quienLaDio(quien) : l.quien;
+    if (l.local && !dio) return "quien";
+    if (l.number === n && l.quien === dio) { await auditar(c, a, "panel.licencia_numero", null, { licencia: licId }); return null; }
     // Un número nuevo se vuelve a revisar: sale «en revisión» hasta que el equipo lo confirme en el registro.
-    await c.query(`update licenses set number = $2, status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, n]);
+    await c.query(`update licenses set number = $2, issued_by = $3, expires_on = null, status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, n, dio]);
     await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     await recalcularFiltrosSP(c, a.negocio.id); // «El médico habla español» sale de las licencias verificadas del equipo
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
     await auditar(c, a, "panel.licencia_numero", null, { licencia: licId });
     return null;
   });
+  if (r === "quien") return no(...SIN_QUIEN);
   if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
   return { ok: true };
 }

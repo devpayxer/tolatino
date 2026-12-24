@@ -271,6 +271,7 @@
   "noPersonales": {
     "subcategory_controls.license_need": "La clase de permiso que pide una subcategoría entera (0570, C-0a): una clave de una lista, no la licencia ni la identificación de una persona.",
     "subcategory_profiles.license_need": "La misma clase en su sitio de antes (0533, CA-7a): desde la 0570 no se lee ni se escribe.",
+    "license_guides.license_class": "La clase de permiso de la guía del equipo (0690): qué autoridad lo da en cada estado y ciudad. Una clave de una lista, no la licencia de nadie.",
     "license_rules.license_class": "La clase de permiso que cumple una licencia en un estado (0532, CA-7a): una clave de una lista («licor»), no la licencia de nadie.",
     "service_templates.license_need": "La clase de permiso que pide un servicio sugerido del catálogo (0528, CA-7a): una clave de una lista («certificacion_epa_608»), no la licencia ni la identificación de una persona.",
     "alcohol_licenses.license_id": "La licencia de licor del NEGOCIO (licenses.id, 9al-1): un número del catálogo de licencias del negocio, no la licencia de conducir ni una identificación de una persona.",

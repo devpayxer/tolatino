@@ -3,6 +3,7 @@
    probar en mi teléfono), Envíos (cada aviso con su estado de SMS, toca para ver a la persona) y Reglas. «Anuncios in-app»
    del diseño queda para cuando exista el banner del home (LAUNCH-CHECKLIST). */
 import { fechaCasa } from "@/lib/zona";
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -55,7 +56,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
       : p.priv ? E2("Apple y Google verán el título y el texto del aviso.", "Apple and Google will see the notification’s title and text.") : E2("Por Apple y Google solo pasa «Tienes un aviso nuevo en To'Latino.»; el detalle se lee al abrirlo.", "Only “You have a new notification on To'Latino.” goes through Apple and Google; the details are read when it’s opened."),
     nota: "interna", hacer: (m) => plantillaPush(p.key, campo, campo === "push" ? (p.push ? "no" : "si") : p.priv ? "no" : "si", m),
   });
-  const probar = (p: Plantilla) => start(async () => { const r = await plantillaProbar(p.key); setToast(r.mensaje ?? E2("Enviada.", "Sent.")); refrescar(router); });
+  const probar = (p: Plantilla) => start(async () => { const r = await conRedAdm(() => plantillaProbar(p.key), E2("", "x") === "x"); setToast(r.mensaje ?? E2("Enviada.", "Sent.")); refrescar(router); });
   const ir = (t: string, antes?: string) => { const q = t === "tpl" && !antes ? "" : `tab=${t}${antes ? `&antes=${antes}` : ""}`; router.push(q ? `/admin/notificaciones?${q}` : "/admin/notificaciones"); };
   const k = d.kpi;
   const B: Bloque[] = [

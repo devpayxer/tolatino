@@ -298,9 +298,9 @@ const casos = [
   ["dineroConUsd", "el mínimo por hora escrito «$7.25» (jobs.ts)", 'apps/web/lib/jobs.ts', 'El pago por hora va desde ${usd(PAGO_MIN)} (el mínimo', 'El pago por hora va desde $7.25 (el mínimo'],
   ["dineroConUsd", "un literal «$0.25» en una pantalla del panel (Menu)", 'apps/web/app/panel/Menu.tsx', 'REDONDEA A ${fp(25)}`', 'REDONDEA A $0.25`'],
   ["dineroConUsd", "el ejemplo de Pagar con un «$12.50» a mano (sistema/ejemplos)", 'apps/web/app/sistema/ejemplos.tsx', 'price: usd(1250)', 'price: "$12.50"'],
-  ["dineroConUsd", "comparar el precio de Salud contra «$0» (el texto, no el dato)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.cubierta ?', 'const pagoT = P.l === "$0" ?'],
-  ["dineroConUsd", "comparar contra «$0.00» (literal y comparación)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.cubierta ?', 'const pagoT = P.l === "$0.00" ?'],
-  ["dineroConUsd", "el monto a la izquierda: «$15» === texto", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.cubierta ?', 'const pagoT = "$15" === P.l ?'],
+  ["dineroConUsd", "comparar el precio de Salud contra «$0» (el texto, no el dato)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = P.l === "$0" ?'],
+  ["dineroConUsd", "comparar contra «$0.00» (literal y comparación)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = P.l === "$0.00" ?'],
+  ["dineroConUsd", "el monto a la izquierda: «$15» === texto", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = "$15" === P.l ?'],
   // ── liberarSoloPorLaRegla (26 nov, LAUNCH (1)) ──
   // El fallo de antes: un rollback vuelve a soltar directo tirando lo que contestó Stripe (citas, la fiesta, el pedido de comida con import dinámico).
   ['liberarSoloPorLaRegla', 'citas: el rollback suelta directo', 'apps/web/lib/citas.ts', 'if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y la cita no se guardó', 'if (retenido) await pasarela.liberar(retenido.pi).catch(() => undefined); // se retuvo y la cita no se guardó'],

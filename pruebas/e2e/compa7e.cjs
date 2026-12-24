@@ -240,7 +240,12 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
   // 7f · Mensajes suma la fila «El Compa contesta por ti» (respuestas automáticas), que dice la verdad sobre ESAS respuestas cuando el canal,
   // la ciudad, el negocio o el tope las apagan; esta prueba es del asistente del panel: esa fila (y su nota) se comparan aparte en compa7f.
   const sinFila7f = (t) => t.replace(/ ?(Encendido · fuera de tu horario|Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre\.|Apagado\. Contesta horario, menú y cómo pedir con los datos de tu página\.|Lo apagó To’Latino\. Escríbele a Soporte\.)( ENCENDIDO)?/g, '').replace(/ ?Cuando El Compa está encendido, contesta él y no sale la respuesta fija\./g, '');
-  const foto = async (p) => { const r = {}; for (const x of PAGS) { await p.goto(B + `/panel/${NEG}${x}`); await p.waitForLoadState('networkidle'); r[x] = sinFila7f(norm(await p.innerText('main'))); } return r; };
+  // 23 dic · Desde A-2 el panel deja abierta su conexión en vivo: la red nunca queda en silencio ('networkidle' no llega). Se espera a que la pantalla deje de cambiar.
+  const quieto = async (p) => { await p.waitForLoadState('load'); let a = null; for (let i = 0; i < 40; i++) { const t = await p.innerText('main').catch(() => null); if (t && t === a) return; a = t; await new Promise((r) => setTimeout(r, 400)); } throw new Error('la pantalla no deja de cambiar: ' + p.url()); };
+  // La franja en vivo de A-2 (lo que espera respuesta, «Sin conexión en vivo») va y viene con la conexión, y tantas cargas seguidas pasan su tope (60 en 10 min): no es de
+  // El Compa. En esta parte el panel la lleva apagada (404, su respuesta de «apagado»), igual en las dos fotos; la franja tiene su prueba, a2-vivo-panel.
+  await pd.route('**/api/panel/vivo*', (r) => r.fulfill({ status: 404, body: '' }));
+  const foto = async (p) => { const r = {}; for (const x of PAGS) { await p.goto(B + `/panel/${NEG}${x}`); await quieto(p); r[x] = sinFila7f(norm(await p.innerText('main'))); } return r; };
   // Precondición propia: ningún pedido ni reservación PENDIENTE del negocio que otra prueba dejó con su plazo corriendo: al vencer entre la foto de
   // antes y la de después, la insignia de la pestaña «Pedidos» / «Reservaciones» desaparece sin que El Compa tenga que ver (confirmación barajada del CI).
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where business_id = '${NEG}' and kind in ('order', 'table') and status in ('pending', 'change_proposed')`);

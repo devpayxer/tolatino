@@ -6,7 +6,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ExpedienteTramo as ExpedienteT } from "@/lib/admin-disputas";
 import type { AntecedenteFila, CadaSemana, CobroDia, CorridaSemana, Costos, Envio, FilaCadaSemana, FilaEnvio, FiltroEnvios, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
 import type { DocPorRevisar } from "@/lib/repartidor-papeles";
@@ -103,6 +103,7 @@ function Marco({ conf, setConf, eyebrow, titulo, onDone, children, toast, desk }
 export function EnviosLista({ filas, mas, q, antes, ciu = {}, f: fl = { estado: "", servicio: "", ciudad: "", negocio: "", repartidor: "" }, quien = null, cuenta = { nadie: 0, buscando: 0 }, ciudades = [] }: { filas: FilaEnvio[]; mas: string | null; q: string; antes: string | null; ciu?: Ciu; f?: FiltroEnvios; quien?: string | null; cuenta?: { nadie: number; buscando: number; codigo?: number }; ciudades?: string[] }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), T = TRAMO(E2);
   const [txt, setTxt] = useState(q), [neg, setNeg] = useState(fl.negocio);
+  useEffect(() => setTxt(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   // 9w-12q2 · Los filtros viajan por la URL (estado, servicio, ciudad, negocio) junto con la búsqueda por número; cambiar uno vuelve al principio (sin cursor).
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, estado: fl.estado || null, servicio: fl.servicio || null, ciudad: fl.ciudad || null, negocio: fl.negocio || null, repartidor: fl.repartidor || null, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/envios?${u}` : "/admin/transacciones/envios"); };
   const en = E2("", "x") === "x";
@@ -149,7 +150,7 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
     plantillas: [E2("El repartidor y quien recibe confirman que se equivocó al escribirlo", "The driver and the recipient confirm it was a typing mistake"), E2("Quien recibe tenía el código y no lo encontraba", "The recipient had the code but could not find it")], nota: "interna", hacer: (m) => tramoCodigoAbrir(t.id, m) });
   const devolver = (c: TramoAdmin["cobros"][number]) => { const llave = uuid(), resto = c.porDevolver; setConf({ titulo: E2(`Devolver al cliente · ${CO[c.clase] ?? c.clase}`, `Refund the customer · ${CO[c.clase] ?? c.clase}`), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2(`Cobrado ${money(c.monto)}, devuelto ${money(c.devuelto)}. Al repartidor no se le quita nada: To’Latino lo absorbe. Un reclamo al repartidor es aparte (en su 360°). Si pasa lo que se devuelve sin segunda firma, espera a que otra persona del equipo la apruebe. Queda en la auditoría.`, `Charged ${money(c.monto)}, refunded ${money(c.devuelto)}. Nothing is taken from the driver: To’Latino absorbs it. A clawback from the driver is separate (in their 360°). If it is over what can be refunded without a second signature, it waits for another team member to approve it. It’s in the audit log.`),
-    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (resto / 100).toFixed(2), max: 8 },
+    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 8 },
     plantillas: [E2("El repartidor no llegó a la recogida", "The driver never reached the pickup"), E2("El envío llegó dañado", "The delivery arrived damaged"), E2("Cobro duplicado", "Duplicate charge")], nota: "interna", hacer: (m, _x, v) => repDevolver(c.id, v, m, llave) }); };
   const PR = PRUEBA(E2), RL = ROL_LINK(E2);
   const revocar = (l: Envio["links"][number]) => setConf({ titulo: E2(`Revocar el link · ${RL[l.rol] ?? l.rol}`, `Revoke the link · ${RL[l.rol] ?? l.rol}`), cta: E2("Revocar", "Revoke"), peligro: true,

@@ -105,7 +105,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 2 · eventoPrivado ──
     {
-      const EP = cargar('apps/web/lib/evento-privado.ts', { './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': base }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
+      const EP = cargar('apps/web/lib/evento-privado.ts', { './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': base }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
         './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
       const molde = await q1(`select id from operations where kind = 'private_event' order by id limit 1`);
       if (!molde) throw new Error('la base no tiene un evento privado (falta la semilla de pruebas)');
@@ -235,7 +235,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const borradas = [];
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': { mediosListos: () => true }, './avisos': AVISOS, './noche-vigilar': {},
         // La llave del almacén la saca la función de verdad (P-2b): aquí se repite, y todas son «privado/a/…», que es su propia llave.
         './fotos-privadas': { DE_URL_PRIVADA: /^\/api\/medios\/privada\/([0-9a-f-]{36})$/, llaveDeUrl: (u) => (/^privado\/[a-z]\/[0-9a-f-]{36}\.jpg$/.test(u) ? u : null),
@@ -636,7 +636,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 34 · ayudaDevuelto: dos «Me lo devolvieron» sin respuesta pasado el plazo; el aviso de cierre de la primera lanza → la segunda recibe el suyo ──
     {
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': MED, './avisos': AVISOS, './noche-vigilar': {}, './fotos-privadas': {} });
       const ayuda = async (o) => (await replica(async () => q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, outside_refund, outside_pending_at)
           values ('H-' || (800000 + floor(random() * 99999))::int, $1::bigint, $2, $3, $4::uuid, 'otro', 'answered', 'pending', '2000-01-01') returning number as n`, [o.id, o.biz, o.city, o.uid]))).n;

@@ -1,0 +1,110 @@
+// Seguridad · S-47 · Prueba al revés del guardián retenidoSeConserva (lo retenido por protección de menores se conserva aparte y lo ve solo un Admin): se
+// quita cada pieza de la regla, el guardián debe fallar con SU nombre; se restaura.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'retenidoSeConserva', L = 'apps/web/lib', API = 'apps/web/app/api';
+const M = 'packages/db/migrations/1123_retencion_legal.sql', RL = `${L}/retencion-legal.ts`, RD = `${L}/retencion-decidir.ts`, FR = `${L}/fotos-revision.ts`, FC = `${L}/fotos-revision-copia.ts`, MED = `${L}/medios.ts`, AP = `${L}/apelaciones.ts`, LEG = `${API}/medios/legal/[id]/route.ts`,
+  ACC = 'apps/web/app/admin/acciones-colas.ts', RESP = 'infra/comun/respaldos/respaldar.sh';
+const casos = [
+  [G, M, "when (new.decision = 'rechazar' and new.motivo = 'menores')", "when (new.decision = 'rechazar' and new.motivo = 'otro')", 'la retención no entra sola'],
+  [G, M, "if tg_op = 'DELETE' then raise exception", "if false then raise exception", 'la tabla se puede borrar'],
+  [G, M, "perform retencion_exigir_admin(p_staff, 'retencion_levantar');", '', 'levanta cualquiera del equipo'],
+  [G, M, "levantada_motivo = p_motivo, datos_cifrados = null", 'levantada_motivo = p_motivo', 'levantar deja los datos'],
+  [G, M, 'create trigger media_retenida_no_vuelve_u before update on media', 'create trigger media_zz before update of w on media', 'media sin su respaldo'],
+  [G, M, 'if retencion_espera(old.id) then return null; end if;', '', 'se vacía sin su copia'],
+  [G, `${L}/datos/purgar.ts`, 'and not retencion_espera(x.id)', '', 'la purga saca lo que espera su copia'],
+  [G, `${L}/datos/purgar.ts`, 'datosAntesDePurgar(c, cuenta)', 'toString()', 'la purga no guarda antes los datos'],
+  [G, MED, 'if (esCopiaAparte(clave)) { console.error', 'if (false) { console.error', 'borrarObjeto lo borra'],
+  [G, MED, 'if (esCopiaAparte(clave)) throw', 'if (false) throw', 'guardarObjeto escribe encima'],
+  [G, `${L}/almacen-huerfanas.ts`, '.filter((p) => !esCopiaAparte(p))', '', 'huérfanas lo recorre'],
+  [G, `${L}/almacen-huerfanas.ts`, 'esCopiaAparte, listarObjetos', 'esCopiaAparte, borrarCopiaAparte, listarObjetos', 'otro archivo puede sacar la copia'],
+  [G, RL, "estado = 'levantada' and copia_fuera_at is null for update", 'copia_fuera_at is null for update', 'la copia sale sin levantarse'],
+  [G, FR, 'if (rechazada && r.d.motivo === "menores") await conservar(c, r.id, { datos: x.datos });', '', 'la subida no la conserva'],
+  [G, FR, 'for (const x of filas) await conservar(c as PoolClient, x.id, { datos });', '', 'el barrido y la capa 3 no la conservan'],
+  [G, FR, '          await conservar(c, f.id, { datos });\n', '', 'la revisión no la conserva si la cuenta se borró'],
+  [G, FR, 'await candadoCopia(c, uuid);\n  const llave = llaveRevision(uuid);', 'const llave = llaveRevision(uuid);', 'su copia de revisión sin candado'],
+  [G, RD, 'const datos = (await bytesDe([m.rev, llaveDeUrl(m.url)]))', 'const datos = (await bytesDe([]))', 'retener sin los bytes'],
+  [G, RD, 'exigir: !retencion', 'exigir: false', 'retener sin exigir la copia'],
+  [G, RD, '[`purga:${u}`]', '[u]', 'retener sin esperar a la purga'],
+  [G, RD, 'union select s.id from media s where s.sha256 = $2::text', '', 'retener sin las de su huella'],
+  [G, RL, 'await guardarCopiaAparte(r.id, cifrarAparte(datos, r.id))', 'await guardarCopiaAparte(r.id, datos)', 'la copia sin cifrar'],
+  [G, RL, 'huella(d) === sha ? d : null', 'd ? d : null', 'una copia distinta vale'],
+  [G, `${L}/cifrado.ts`, 'const v = Buffer.from([APARTE_VERSION])', 'const v = Buffer.alloc(0)', 'sin versión'],
+  [G, 'infra/comun/respaldos/abrir-conservado.mjs', 'tl:conservado:v1', 'otra', 'la restauración usa otra llave'],
+  [G, `${L}/barrido.ts`, '(await import("./retencion-legal")).barrerRetenciones()', 'null', 'el barrido no corre'],
+  [G, RL, 'if (F) await B.uno("copias"', 'if (false) await B.uno("copias"', 'una copia que falta no avisa'],
+  [G, RL, 'B.uno(`copia ${++n}`', 'B.uno(`copia ${x.m}`', 'el registro la nombra'],
+  [G, FR, 'if (await contenidoRetenido(sha, c)) return', 'if (false) return', 'la memoria la deja pasar'],
+  [G, FR, 'if (bloquear) await candadoRetencion(c, id);', '', 'filaRev sin candado'],
+  [G, FR, ' and not retencion_de_foto(id)', '', 'filaRev la devuelve'],
+  [G, FR, 'if (await fotoRetenida(f.id, c)) throw', 'if (false) throw', 'aVisible la publica'],
+  [G, FC, 'if (await fotoRetenida(f.id, c)) return "rechazada";', '', 'vuelve a lo público'],
+  [G, FC, 'await candadoRetencion(c, x.id);', '', 'devolverQuitada sin candado'],
+  [G, `${L}/fotos-decision.ts`, 'MOTIVO_TEXTO[motivoVisible(d.motivo)]', 'MOTIVO_TEXTO[d.motivo]', 'la respuesta dice otro motivo'],
+  [G, FR, 'MOTIVO_TEXTO[motivoVisible(motivo as MotivoRechazo)]', 'MOTIVO_TEXTO[motivo as MotivoRechazo]', 'el aviso dice otro motivo'],
+  [G, AP, 'puedeApelar: !ap && Date', 'puedeApelar: !ap && !x.fm && Date', 'su aviso es distinto'],
+  [G, AP, "|| coalesce(m.rev_capa, '')", "|| coalesce(m.rev_capa, '') || case when retencion_de_foto(m.id) then ':x' else '' end", 'su aviso lleva una marca'],
+  [G, M, 'create trigger retencion_su_cola before insert on queue_items', 'create trigger zz before insert on queue_items', 'su apelación sale en la cola general'],
+  [G, M, 'create trigger retencion_al_apelar after insert on appeals', 'create trigger zz after insert on appeals', 'su apelación no llega al Admin'],
+  [G, ACC, 'await L.seguirApelaciones(', 'void (', 'sus apelaciones se quedan'],
+  [G, AP, 'fotoRetenida(a.tid, c)', 'fotoRetenida("", c)', 'su apelación se decide fuera del caso'],
+  ...['medios/privada/[id]', 'mensajes/foto/[id]', 'ayuda/foto/[id]', 'entrega/foto/[id]'].map((r) => [G, `${API}/${r}/route.ts`, 'if (await fotoRetenida(id)) return no();', '', `${r} la entrega`]),
+  [G, `${API}/admin/reclamo/[id]/route.ts`, 'if (await fotoRetenida(r.media)) return no();', '', 'admin/reclamo la entrega'],
+  [G, `${API}/medios/privada/[id]/route.ts`, 'if (await fotoRetenida(id)) return no();', 'await fotoRetenida(id);', 'se mira sin contestar'],
+  [G, 'guardianes/run.mjs', '"apps/web/app/api/admin/reclamo/[id]/route.ts": "foto",', '"apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/negocio/video/route.ts": "foto",', 'una ruta nueva sin la comprobación'],
+  [G, `${API}/medios/revision/[id]/route.ts`, ' and not retencion_viva(id)', '', 'medios/revision la entrega'],
+  [G, `${API}/mandao/foto/route.ts`, 'if (await fotoRetenida(llave)) return no();', '', 'mandao la entrega'],
+  [G, 'apps/web/app/envio/[token]/foto/route.ts', 'if (await fotoRetenida(llave)) return no();', '', 'envio la entrega'],
+  [G, `${L}/disputas.ts`, ' and not retencion_viva(m.id)', '', 'va como prueba a la pasarela'],
+  [G, LEG, 'if (!s || s.role !== "admin") return no();', 'if (!s) return no();', 'la abre cualquiera del equipo'],
+  [G, LEG, 'if (await esSuPersona(db(), s.id, ...r.cuentas)) return no();', '', 'el Admin abre lo de su persona'],
+  [G, RD, " and r.copiada_at is not null`", '`', 'sin su copia hecha'],
+  [G, LEG, ', abrir: (b) => abrirCopia(b, id, r.sha)', '', 'sale sin abrir ni comparar'],
+  [G, LEG, ', cab, no, ver)', ', cab, no)', 'se entrega sin la auditoría'],
+  [G, LEG, 'const cab = { "cache-control": "private, no-store"', 'const cab = { "cache-control": "private, max-age=60"', 'se guarda en caché'],
+  [G, ACC, " || casoSoloAdmin(s, q.subject_kind)", '', 'el caso lo abre cualquiera'],
+  [G, ACC, "($4::text <> 'retencion_legal' or m.role = 'admin')", '($4::text is not null)', 'el caso se le asigna a cualquiera'],
+  [G, ACC, "        and (q.subject_kind <> 'retencion_legal' or m.role = 'admin')\n", '', 'se le ofrece a cualquiera del equipo'],
+  [G, ACC, "(q.subject_kind <> 'retencion_legal' or $4::boolean)", '$4::boolean is not null', 'le toca a cualquiera'],
+  [G, ACC, 'targetKind: "media", targetId: null, city', 'targetKind: "media", targetId: media, city', 'la auditoría dice qué foto'],
+  ...[['admin-analitica'], ['admin-confianza'], ['reporte-diario']].map(([x]) => [G, `${L}/${x}.ts`, " and q.subject_kind <> 'retencion_legal'", '', `${x} lo cuenta`]),
+  [G, `${L}/admin-confianza.ts`, "retencion_de_foto(uuid_o_nulo(a.target_id))", 'false', 'su apelación sale en la lista'],
+  [G, `${L}/admin-colas.ts`, ' || casoSoloAdmin(s, q.subject_kind)) return null', ') return null', 'el caso lo ve cualquiera'],
+  [G, `${L}/admin-colas.ts`, " and ${LEGAL(3)} group by", ' group by', 'la cuenta lo dice'],
+  [G, RESP, '--exclude "/privado/legal/**" ', '', 'va en la copia general'],
+  [G, RESP, " where estado = 'levantada'", '', 'su copia sale sin levantarse'],
+  [G, RESP, '--format psh --hash MD5', '--format p', 'el respaldo mira solo el nombre'],
+  [G, RESP, '[ "$v" -gt 15 ]', 'false', 'el respaldo acepta algo sin cifrar'],
+  [G, RESP, 'restaurar-prueba.sh" --conservado', 'restaurar-prueba.sh" --nada', 'nadie prueba a restaurarla'],
+  ...['ayuda/foto', 'mandao/foto', 'mensajes/foto', 'repartidor/foto', 'reclamo/documento'].flatMap((x) => [[G, `${API}/${x}/route.ts`, 'return conHuella(', 'return sinHuella(', `${x} sin su huella`], [G, `${API}/${x}/route.ts`, ', sha256) values', ') values', `${x} no la anota`]]),
+  ...[`${API}/negocio/video/route.ts`, `${L}/repartidor-papeles.ts`, `${L}/alcohol-ramp.ts`].map((x) => [G, x, 'rechazoPorHuella({', 'otra({', `${x.split('/').slice(-2)[0]} sin su huella`]),
+  ...['acciones-colas', 'acciones-confianza', 'acciones-negocios'].map((x) => [G, `apps/web/app/admin/${x}.ts`, '.quedoRetenida(', '.otra(', `${x}: un error en vez de un rechazo`]),
+  [G, `${L}/moderacion.ts`, '.quedoRetenida(', '.otra(', 'moderacion: un error en vez de un rechazo'],
+  ['rlsTablasDelicadas', M, "or (select acceso_es_admin()))\n  with check", "or (select acceso_ve_todo()))\n  with check", 'la lee todo el equipo'],
+];
+let bien = 0, total = 0;
+/* Caza solo si la línea nombra la regla Y lo que se tocó (el archivo o su tabla): un fallo ajeno del mismo guardián no cuenta. */
+const lineas = (g) => { try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe', maxBuffer: 64 << 20 }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${g}]`)); } };
+const ANTES = new Map();
+const correr = (g, f) => {
+  const nuevas = lineas(g).filter((x) => !ANTES.get(g).has(x)), l = nuevas.find((x) => (g === 'rlsTablasDelicadas' ? /\bretencion_legal\b/.test(x) : NOMBRA(x, f)));
+  return [!!l, l ?? nuevas[0] ?? ''];
+};
+// Los que la regla dice en otro archivo que el cambiado (el que manda la regla).
+const EN = { [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
+const NOMBRA = (x, f) => [f, ...(EN[f] ?? [])].some((y) => x.includes(y));
+for (const g of new Set(casos.map((x) => x[0]))) ANTES.set(g, new Set(lineas(g)));
+for (const [g, f, a, b, que] of casos) {
+  total++;
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { console.log(`  ✗ no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(g, f); } finally { fs.writeFileSync(ruta, orig); }
+  if (r[0]) bien++;
+  console.log(`  ${r[0] ? '✓' : '✗'} ${g} al revés (${f.split('/').pop()}: ${que})${r[1] ? ' → ' + r[1].trim().slice(0, 150) : ''}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === total && limpio ? 0 : 1);

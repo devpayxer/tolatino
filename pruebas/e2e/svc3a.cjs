@@ -27,7 +27,7 @@ const restaurar = () => { try {
   await entrar(p, '5705550166');
   await p.goto(B + `/panel/${BIZ}/vendes`); await p.getByText('Sillas y agenda').first().waitFor(); ok(!!(await vis(p.getByText('Servicios', { exact: true }).first())), 'Lo que vendes: Servicios, Citas y Sillas');
   await p.goto(B + `/panel/${BIZ}/vendes/servicios`); await p.getByText('CORTES').first().waitFor(); ok(!!(await vis(p.getByText('Fade', { exact: true }).first())), 'lista por categoría');
-  ok(!!(await vis(p.getByText(/PRECIO SEGÚN EL BARBERO/).first())), 'sillas rentadas: precio según el barbero');
+  ok(!!(await vis(p.getByText(/PRECIO SEGÚN LA PERSONA/).first())), 'sillas rentadas: precio según la persona');
   await p.screenshot({ path: OUT + 'a1-servicios-d.png', fullPage: true });
   // Editar Fade: dura 45, Kelvin $26, opción Largo del pelo
   await clic(p.getByText('Fade', { exact: true })); const d = p.locator(DET); await d.getByText('TIEMPO ENTRE CITAS').waitFor();
@@ -79,7 +79,7 @@ const restaurar = () => { try {
   await fc.getByText('Pausar', { exact: true }).click(); await clic(a.getByText('Lo pidió el dueño', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Pausar/ }).last()); await a.waitForTimeout(1200);
   ok(sql(`select modules_off ? 'citas' from businesses where id = '${BIZ}'`) === 't', 'admin pausó Citas');
   const fs = a.locator('div', { has: a.getByText('Afeitado clásico', { exact: true }) }).filter({ has: a.getByText('Ocultar', { exact: true }) }).last();
-  await fs.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Precios o fotos engañosos', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Ocultar/ }).last()); await a.waitForTimeout(1200);
+  await fs.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await clic(a.getByText('Precios o fotos engañosos', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Ocultar/ }).last()); await a.waitForTimeout(1200);
   ok(sql(`select status from items where id = ${SV('Afeitado clásico')}`) === 'hidden', 'admin ocultó un servicio');
   await p.goto(B + `/panel/${BIZ}/vendes/citas`); await p.getByText(/To’Latino pausó tus Citas/).first().waitFor(); ok(true, 'el dueño ve la pausa con el motivo');
   await p.goto(B + `/panel/${BIZ}/vendes/servicios`); await p.getByText('OCULTO POR TO’LATINO').first().waitFor(); ok(true, 'el dueño ve el servicio oculto por To’Latino');

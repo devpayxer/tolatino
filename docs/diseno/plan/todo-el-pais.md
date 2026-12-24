@@ -172,4 +172,4 @@ sobre `claude/integracion` cuando Integración avise de que el Paquete 5 está e
 - Impuesto de un envío a otro estado: hoy sale sin impuesto y así sigue hasta que conteste el contador. No se abrió a medias: pide su tabla con fuente y fecha, su gestión en Super Admin, su guardián y otra
   mirada, y la respuesta puede ser enviar solo dentro de Pensilvania. Ojo: varios estados vecinos suman tasas locales, y la del estado sola no basta.
 - C (reparto y panel) y los informes por día (0781), sobre lo de Pendientes.
-- `compa/contexto-negocio.ts`, `ficha.ts`, `alcohol-reglas.ts`, `legal.ts`, `Entrar.tsx`, la portada y el pie: textos y reglas que dan por hecha Pensilvania.
+- `n/[id]/page.tsx` (el estado de la dirección en los datos para buscadores), `compa/contexto-negocio.ts`, `ficha.ts`, `alcohol-reglas.ts`, `legal.ts`, `Entrar.tsx`, la portada y el pie: textos y reglas que dan por hecha Pensilvania.

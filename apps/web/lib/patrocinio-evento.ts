@@ -8,6 +8,7 @@ import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
    patrocinio de un negocio (lib/patrocinio.ts: cobrar, el libro, la tarjeta, errorDePuestos, fechasPeriodo):
@@ -133,6 +134,8 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
   if (x.dur !== "week" && x.dur !== "month" && x.dur !== "until_event") return no("Elige 1 semana, 1 mes o hasta el evento.", "Choose 1 week, 1 month or until the event.");
   if (!CLAVE.test(String(x.clave ?? ""))) return no("Vuelve a intentarlo.", "Try again.");
   if (x.desde !== "hoy" && !FECHA.test(String(x.desde ?? ""))) return no("Elige cuándo empieza.", "Choose when it starts.");
+  const tv = await tarjetaParaCobrar(quien, String(x.pm ?? ""));
+  if (!tv.ok) return { ok: false, msg: tv.mensaje };
   const card = await tarjetaDe(quien, String(x.pm ?? ""));
   if (!card) return no("Elige una tarjeta guardada.", "Choose a saved card.");
   const e = await eventoPat(null, evento, negocio);

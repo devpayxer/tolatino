@@ -40,7 +40,7 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
       { icon: "truck", t: E2("Envío a casa", "Home delivery"), tgOn: S.env, onTg: () => { if (S.env && !S.pk) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ env: !S.env }); } }] },
     S.env ? pasoSrv({ t: E2("Costo del envío", "Delivery fee"), s: E2("Lo que paga el cliente por llevárselo a su casa.", "What the customer pays to have it brought home."),
       n: S.fee, fmt: (n) => n ? usd(n) : E2("Gratis", "Free"), sig: (n, d) => d < 0 ? Math.max(0, n - 50) : Math.min(5000, n + 50), save: (n) => save({ fee: n }) }) : null,
-    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para pickup no hay mínimo.", "No minimum for pickup."),
+    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para recoger no hay mínimo.", "No minimum for pickup."),
       n: S.min, fmt: (n) => n ? usd(n) : E2("Sin mínimo", "No minimum"), sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(50000, n + 500), save: (n) => save({ min: n }) }) : null,
     // Hueco #3: cuántos pedidos caben por franja (pickup 30 min, envío 1 h).
     pasoSrv({ t: E2("Pedidos por franja", "Orders per time slot"), s: E2("Cuántos pedidos preparas a la vez. Una franja llena no se ofrece.", "How many orders you prepare at once. A full slot is not offered."),
@@ -77,7 +77,7 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("CADA CUÁNTO", "HOW OFTEN"), items: ([7, 14, 30] as const).map((d) => ({ l: E2(`Cada ${d} días`, `Every ${d} days`), v: S.cada === d ? "selected" : "filter", onClick: () => save({ cada: d }) })) },
     pasoSrv({ t: E2("Cargo si no termina de pagar", "Fee if they do not finish"), s: E2("Se dice por escrito antes de aceptar. Lo demás se devuelve.", "Stated in writing before accepting. The rest is refunded."), n: S.cargo, fmt: (n) => `${n} %`, sig: (n, d) => d < 0 ? Math.max(0, n - 1) : Math.min(10, n + 1), save: (n) => save({ cargo: n }) }));
   out.push(
-    pasoSrv({ t: E2("Cambios con el recibo", "Returns with receipt"), s: E2("0 = no acepta cambios. Sale en tu página.", "0 = no returns. Shows on your page."),
+    pasoSrv({ t: E2("Cambios con el recibo", "Exchanges with receipt"), s: E2("0 = no acepta cambios. Sale en tu página.", "0 = no exchanges. Shows on your page."),
       n: S.dev, fmt: (n) => n ? E2(`${n} días`, `${n} days`) : E2("No", "No"), sig: (n, d) => d < 0 ? Math.max(0, n - 7) : Math.min(90, n + 7), save: (n) => save({ dev: n }) }),
     { type: "rows", k: E2("PAGO", "PAYMENT"), items: [{ icon: "dollar", t: E2("Aceptas efectivo", "You take cash"), s: E2("La tarjeta siempre se acepta.", "Cards are always accepted."), tgOn: S.cash, onTg: () => save({ cash: !S.cash }) }] },
     // P-1 · Pagar en línea lo que se recoge: se retiene al apartar y se cobra al entregar. Si algo falta, se dice qué.
@@ -95,7 +95,7 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
       onM: () => (t.stock ? c.run(() => tallaExistencia(c.d.id, t.id, -1), E2("Guardado.", "Saved.")) : undefined), onP: () => c.run(() => tallaExistencia(c.d.id, t.id, 1), E2("Guardado.", "Saved.")) });
   }
   if (!S.inv.length) out.push({ type: "note", tone: "info", t: E2("Cuando un producto tenga tallas en Productos, sale aquí para decir cuántas quedan.", "When a product has sizes under Products, it shows here to say how many are left.") });
-  out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("El precio de la app es el de la caja", "The app price is the register price"), E2("Sin cargos que aparezcan al pagar.", "No fees showing up at checkout.")),
+  out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("El mismo precio en la app y en la caja", "Same price in the app and at the register"), E2("El impuesto se suma si el artículo lo lleva. Nada más.", "Tax is added if the item is taxable. Nothing else.")),
     S.payPickup && S.payPickupPuede ? lock(E2("Pagado en línea se cobra al entregar", "Paid online is charged at handover"), E2("Pide su código de 4 cifras. En la caja, como siempre.", "Ask for the 4-digit code. At the register, as usual.")) : lock(E2("Hoy no se cobra el apartado", "Holding is free today"), E2("Pagas al recoger, en la caja.", "You pay at pickup, at the register."))] });
   return out;
 }

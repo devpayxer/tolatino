@@ -33,6 +33,7 @@ const casos = [
   [GL, 'outline-offset: 2px !important;\n}', 'outline-offset: 2px !important;\n}\n:is(button):focus-visible:not(.sin-anillo) { outline: none; }', 'aparece una segunda excepción del anillo'],
   [BU, '${foco ? "border-ink bg-white" : "border-transparent bg-paper"}', '${foco ? "border-transparent bg-white" : "border-transparent bg-paper"}', 'la caja de Buscar ya no muestra el foco'],
   [DE, 'shadow-[0_0_0_4px_rgba(75,55,245,.12)]', 'shadow-none', 'la caja del desplegable pierde su halo de foco'],
+  ['apps/web/app/(app)/n/[id]/BuscaMenu.tsx', 'focus-within:border-ink focus-within:bg-white', '', 'la caja del menú deja de enseñar el foco'],
   [NUEVO, null, 'export const CajaPrueba = () => <input data-foco="caja" aria-label="x" />;\n', 'otra pantalla le quita el anillo a un campo con data-foco="caja"'],
 ];
 let bien = 0;

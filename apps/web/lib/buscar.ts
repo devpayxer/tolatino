@@ -102,6 +102,10 @@ const termino = (a: string, prefijo: boolean) => {
 export const tsq = (grupos: Grupo[], y: boolean, vivo = false) =>
   grupos.map((g, i) => `(${g.a.map((a) => termino(a, vivo && i === grupos.length - 1)).join(" | ")})`).join(y ? " & " : " | ");
 
+/* 23 dic (BUS-3) · La dirección va en el documento con su propio peso (D, 1120: solo ella). «church» son las iglesias, no los 80 negocios de Church St: primero se
+   busca SIN la dirección (pesos A, B y C) y solo si nada encaja se mira también la calle, así «wyoming» sigue encontrando lo de Wyoming St. */
+export const sinDireccion = (q: string) => q.replace(/([a-z0-9]+)(:\*)?/g, (_m, w: string, p?: string) => `${w}:${p ? "*" : ""}ABC`);
+
 /* Intenciones que filtran negocios (prototipo BZ). */
 const FILTRO: Record<string, string> = {
   open: `negocio_abierto(b.id, t.t)`,
@@ -117,6 +121,7 @@ const FILTRO: Record<string, string> = {
   medicaid: `b.filter_values @> array['medicaid']`,
   medicare: `b.filter_values @> array['medicare']`,
   chip: `b.filter_values @> array['chip']`,
+  ebt: `b.filter_values @> array['ebt']`,
   sinseg: `b.filter_values && array['sinseguro','escala']`,
   sinssn: `(b.filter_values && array['sinssn','itin'] and filtros_a_la_vista(b.id, b.category_id, b.filter_values) && array['sinssn','itin'])`,
   free: `b.filter_values && array['gratis','sincover','gratis1','diagfree','presfree']`,
@@ -132,11 +137,11 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
   const ord = orden === "near" ? "mi asc nulls last" : orden === "best" ? "(case when reviews >= 5 then rating else 0 end) desc, reviews desc" : "score_q desc";
   // 9t · Entran al texto de la consulta (limit/offset): siempre enteros acotados aquí, venga de donde venga la llamada.
   const limite = Math.max(1, Math.min(50, Math.trunc(Number(o.limite ?? POR_PAGINA)) || POR_PAGINA)), off = Math.max(0, Math.min(Math.trunc(Number(o.pagina ?? 0)) || 0, 99)) * limite;
-  const correr = async (y: boolean) => {
+  const correr = async (y: boolean, calle = false, desde = off) => {
     const params: unknown[] = [o.punto.ciudad];
     const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
     const conTexto = E.grupos.length > 0;
-    const q = conTexto ? add(tsq(E.grupos, y, o.vivo)) : null;
+    const q = conTexto ? add(calle ? tsq(E.grupos, y, o.vivo) : sinDireccion(tsq(E.grupos, y, o.vivo))) : null;
     // 9t-2 · Por lo que vende cuenta su NOMBRE (prototipo: el negocio encaja por el nombre del plato, no por su descripción).
     const qn = conTexto ? add(soloNombre(tsq(E.grupos, y, o.vivo))) : null;
     const pre = conTexto ? add(`${E.grupos[0]!.w}%`) : null;
@@ -150,11 +155,13 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
       // nosemgrep: tolatino-sql-con-texto-interpolado — filtros de FILTRO (mapa fijo), add() devuelve $n (también qn de NEGOCIOS_POR_PLATO, fijo), orden por comparación, límite y página enteros acotados
       `${CTE(o.punto)},${qn ? ` pp as (${NEGOCIOS_POR_PLATO(qn)}),` : ""} base as (select ${COLUMNAS}, ${score} as score_q ${DESDE}${w.length ? " and " + w.join(" and ") : ""})
        select base.*, count(*) over () as total, ${FOTOS("base")} from base
-        order by pro desc, ${ord}, id limit ${limite} offset ${off}`, params);
+        order by pro desc, ${ord}, id limit ${limite} offset ${desde}`, params);
     return { items: r.rows.map(({ total: _t, score_q, ...x }) => conFotos({ ...x, score: Number(score_q) }) as Hallado), total: Number(r.rows[0]?.total ?? 0) };
   };
   if (!E.grupos.length && !filtros.length) return { items: [], total: 0, parcial: false };
-  const a = await correr(true);
+  let a = await correr(true);
+  // La calle, solo si nada más encaja. En una página que no es la primera, vacío puede ser «ya no hay más»: lo decide la primera.
+  if (!a.total && E.grupos.length && (off === 0 || !(await correr(true, false, 0)).total)) a = await correr(true, true);
   if (a.total || E.grupos.length < 2) return { ...a, parcial: false };
   const b = await correr(false);
   return { ...b, total: Math.min(b.total, 20), parcial: b.total > 0 };

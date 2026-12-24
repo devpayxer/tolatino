@@ -125,7 +125,7 @@ const PED = cargarApp('apps/web/lib/pedidos.ts', { 'apps/web/lib/db.ts': D, 'app
     await m.goto(B + `/pedido/${A}`);
     ok(await espera(m.getByText('Encargo aceptado')) && !/En la cocina|La cocina ya|AHORA/.test(await dice(m)) && /PAGADO/.test(await dice(m)), 'aceptado y cobrado, sin «En cocina»');
     await foto(m, 'seguimiento-aceptado-m'); await d.goto(B + `/pedido/${A}`); await d.getByText('Encargo aceptado').first().waitFor(); await foto(d, 'seguimiento-d');
-    await m.goto(B + '/cuenta/pedidos'); ok(await espera(m.getByText(new RegExp(`#${A} · PICKUP · ENCARGO PARA EL`))), '«Mis pedidos» dice la fecha'); await foto(m, 'mis-pedidos-m');
+    await m.goto(B + '/cuenta/pedidos'); ok(await espera(m.getByText(new RegExp(`#${A} · PARA RECOGER · ENCARGO PARA EL`))), '«Mis pedidos» dice la fecha'); await foto(m, 'mis-pedidos-m');
     await m.goto(B + '/cuenta'); ok(await espera(m.getByText(/· tu encargo/)), '«Tu semana»: el encargo con su día, no «ahora»'); await m.getByText(/· tu encargo/).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await foto(m, 'cuenta-m');
     sql(`update operations set stage = 'preparing' where number = '${A}'`); await m.goto(B + `/pedido/${A}`); ok(await espera(m.getByText('Preparando tu encargo')), 'preparando');
     sql(`update operations set stage = 'ready' where number = '${A}'`); await m.goto(B + `/pedido/${A}`); ok(await espera(m.getByText('Listo para recoger').first()), 'listo');

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
@@ -13,11 +12,12 @@ import { altaEncendida } from "@/lib/repartidor-papeles";
 import { ubicacion } from "@/lib/ubicacion";
 import { Inicio } from "./Inicio";
 import { yoMarco } from "./yo";
+import { titulo } from "@/lib/titulo";
 
 /* USR-HOME · Mi cuenta (diseño homeV): tu tarjeta de vecino, completa tu cuenta, tu semana, lo que espera de ti, accesos,
    tu apoyo al barrio y tu cuenta. Todo del servidor; lo que todavía no existe (Wallet) no se muestra; los boletos (6c) están en Accesos y en Mi cuenta › Boletos. La tarjeta de vecino
    lleva el rango y las monedas (5g; sin valor en dinero) como el prototipo, y las reseñas en lugar del Wallet. */
-export const metadata: Metadata = { title: "Mi cuenta · To'Latino" };
+export const generateMetadata = titulo("Mi cuenta · To'Latino", "My account · To'Latino");
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
