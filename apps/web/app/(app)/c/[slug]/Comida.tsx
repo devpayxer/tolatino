@@ -126,7 +126,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   // ── Lo marcado, como chips con «×» ──
   const chips: ChipMarcado[] = [];
   if (sub) { const a = ANTOJOS.find((x) => claveAntojo(x.id) === sub); chips.push({ id: sub, label: a ? a.label[lang] : sub, href: href({ sub: null }) }); }
-  for (const k of need) chips.push({ id: `n-${k}`, label: fams.find((x) => x.key === k)!.label[lang], href: href({ need: alt(need, k) }) });
+  for (const k of need) chips.push({ id: `n-${k}`, label: fams.find((x) => x.key === k)?.label[lang] ?? k, href: href({ need: alt(need, k) }) });
   for (const k of f) {
     const g = grupoDe(k), lugar = k.startsWith("lugar-") ? TIPOS_LUGAR.find((x) => x.id === k.slice(6))?.label[lang] : null;
     const label = lugar ?? (claveDieta(k) ? nomDieta(k) : g === "envio" ? nomEnvio[k as (typeof ENVIO)[number]] : g === "dist" ? L(`Hasta ${k.slice(2)} mi`, `Within ${k.slice(2)} mi`) : g === "precio" ? "$".repeat(Number(k.slice(6)))

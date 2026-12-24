@@ -18,6 +18,11 @@ export const PLAZO_CITA = (biz: string, hora: string) => `with z as materialized
 /* El cambio de hora que pide el cliente en una cita confirmada: el plazo del negocio, antes de la primera de las dos horas (la de ahora y la que pide). */
 export const PLAZO_CAMBIO = (biz: string, vieja: string, nueva: string) => `(select vence from plazo_cita(${biz}, least(${vieja}, ${nueva})))`;
 
+/* Un plazo por horas, de los que no son una cita (un pedido de mayoreo): los minutos abiertos que pide y, si son 24 h o más, el suelo de reloj. La misma regla de plazo_cita (0596). `h`: un
+   parámetro o columna con las horas, nunca texto de afuera. */
+export const ABIERTO_MIN = (h: string) => `(case when ${h}::int >= 24 then cfg_int('plazo_min_abierto_h') else ${h}::int end) * 60`;
+export const PISO_RELOJ = (h: string) => `case when ${h}::int >= 24 then now() + make_interval(hours => ${h}::int) end`;
+
 /* ── Lo que tardó en contestar, en minutos (con «o» = operations y answered_at puesto) ── Desde que empezó a contar (la apertura, si pidieron con el local cerrado); contestada antes, 0. */
 export const RESPUESTA_MIN = `(greatest(0, extract(epoch from o.answered_at - coalesce(o.answer_from, o.sent_at))) / 60)`;
 

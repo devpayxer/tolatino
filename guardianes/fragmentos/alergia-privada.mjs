@@ -62,7 +62,7 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   if ((pi.match(/\bp\.alergia\b/g) ?? []).length !== 1) no(PI, "la petición solo pasa por leerPeticion: no se copia a la nota ni a los datos del pedido");
   if (!/if \(paso === "aceptar" && espera === "negocio" && !x\.peticion\) return \{ ok: false, msg: CONTESTA \};/.test(pe) || !/if \(paso === "aceptar" && espera === "cliente" && !x\.cliente\) return/.test(pe)) no(PD, "«Aceptar» sin contestar la petición, o con un cambio sin aprobar, no acepta");
   if (!/if \(x\.cliente && \(paso !== "aceptar" \|\| espera !== "cliente"\)\) return/.test(pe) || (pe.match(/\{ cliente: true \}/g) ?? []).length !== 1) no(PD, "quien pidió solo acepta un cambio que el negocio le propuso, nunca su propio pedido");
-  if (!/\{ peticion: conPeticion === true \}\)/.test(ap) || /cliente: true/.test(ap)) no(AP, "el panel acepta con la petición delante y nunca en nombre del cliente");
+  if (!/\{ peticion: conPeticion === true, motivo: mo && \{ m: mo\.m, t: mo\.t \} \}\)/.test(ap) || /cliente: true/.test(ap)) no(AP, "el panel acepta con la petición delante y nunca en nombre del cliente");
 
   // (f) · La base.
   const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");

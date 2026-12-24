@@ -2,7 +2,7 @@
 // mesa abre la conversación. En el teléfono y en la computadora. Precondiciones propias: sus mesas (por la base) y al final las cierra.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
-const { detalle } = require('../lib/detalle.cjs');
+const { detalle, detalleOPagina } = require('../lib/detalle.cjs');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ, CLI = '5705550122', DUE = '5705550133';
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -28,7 +28,7 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
   const t = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); mira(t, 'panel-tel'); await entrar(t, DUE);
   try {
     // 1 · Cancelar una confirmada
-    await t.goto(B + P + `/hoy?det=rsv:${X}`); const dt = detalle(t);
+    await t.goto(B + P + `/hoy?det=rsv:${X}`); const dt = detalleOPagina(t);
     await dt.getByText('Cancelar la reservación', { exact: true }).click(); await dt.getByText('¿POR QUÉ? · LO VE EL CLIENTE').waitFor();
     const si = dt.getByRole('button', { name: 'Sí, cancelar' });
     ok(await si.isDisabled(), 'sin elegir por qué, «Sí, cancelar» está apagado');
@@ -58,9 +58,9 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
     await m.goto(B + '/reserva/' + Y); await m.getByText('Gracias por venir').first().waitFor(); ok(true, 'el cliente ya no lee que no llegó');
 
     // 3 · Otra hora para una confirmada: la mesa sigue en pie hasta que contesta
-    await t.goto(B + P + `/hoy?det=rsv:${Z}`); await detalle(t).getByText('Proponer otra hora', { exact: true }).click(); await t.getByText('HORAS CON MESA ESE DÍA').waitFor();
-    const ch = detalle(t).getByRole('button', { name: /^\d+:\d\d (AM|PM)$/ }).last(), nueva = (await ch.innerText()).trim(); await ch.click();
-    const prop = detalle(t).getByRole('button', { name: `Proponer ${nueva}` }); await prop.scrollIntoViewIfNeeded(); await shot(t, 'c11-otra-hora-panel-tel.png'); await prop.click(); await t.getByText('ya ve la hora que le propones.').waitFor();
+    await t.goto(B + P + `/hoy?det=rsv:${Z}`); await detalleOPagina(t).getByText('Proponer otra hora', { exact: true }).click(); await t.getByText('HORAS CON MESA ESE DÍA').waitFor();
+    const ch = detalleOPagina(t).getByRole('button', { name: /^\d+:\d\d (AM|PM)$/ }).last(), nueva = (await ch.innerText()).trim(); await ch.click();
+    const prop = detalleOPagina(t).getByRole('button', { name: `Proponer ${nueva}` }); await prop.scrollIntoViewIfNeeded(); await shot(t, 'c11-otra-hora-panel-tel.png'); await prop.click(); await t.getByText('ya ve la hora que le propones.').waitFor();
     ok(de(Z, 'status') === 'confirmed' && aviso(Z, 'rsv_prop') === 1, 'propuesta: la mesa sigue confirmada y el cliente recibe su aviso');
     await m.goto(B + '/reserva/' + Z); await m.getByText('TE PROPONEN OTRA HORA').first().waitFor(); await shot(m, 'c11-otra-hora-cliente-tel.png');
     ok(await m.getByText('Tu mesa está confirmada').first().isVisible(), 'el cliente ve la propuesta con su mesa todavía confirmada');

@@ -21,6 +21,8 @@ import { notaLinea } from "./nota-linea";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, topeFree } from "./pedir";
+import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
+import { topePersona } from "./tope-persona";
 
 /* P-3 (plan docs/diseno/plan/productos-p3.md, «Los cambios de la revisión») · Mayoreo: el mayorista (NEG-MERC-17) vende por caja.
    - Un pedido de mayoreo es un pedido del mercado (M-…) con operations.mayoreo y su fila en operation_encargos: el ciclo del dinero (cobrar al aceptar, el «no» de
@@ -221,6 +223,8 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (modo === "pickup" ? !b.pickup : !b.delivery) alto(modo === "pickup" ? "Este mayorista no tiene recogida ahora." : "Este mayorista no hace entregas ahora. Recoge en el local.", modo === "pickup" ? "This wholesaler has no pickup now." : "This wholesaler is not delivering now. Pick up at the store.");
     if (conTarjeta ? !r.app : forma === "efectivo" ? !r.efectivo : !r.tarjetaLocal) alto("Este mayorista no recibe esa forma de pago. Elige otra.", "This wholesaler does not take that payment method. Choose another.");
     if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes); if (t.usados >= t.cap) alto("Este mayorista no toma más pedidos en línea este mes. Ve directo.", "This wholesaler takes no more online orders this month. Walk in."); }
+    const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta }); // después del candado del negocio y antes de bloquear filas o retener
+    if (tope) throw new Alto({ ok: false, msg: tope });
     const comp = (await c.query<Comprador>(`select nombre, giro, telefono, calle, ciudad, estado, zip from compradores where user_id = $1::uuid`, [userId])).rows[0] ?? null;
     if (r.soloNegocios && !comp?.giro) alto("Este mayorista vende solo a negocios. Completa los datos del tuyo y sigue.", "This wholesaler sells to businesses only. Fill in yours and continue.", { comprador: true });
     const d = (await dias(c, r, b)).find((x) => x.fecha === fecha);
@@ -285,10 +289,10 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
       }
     }
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, free_quota_month,
+      `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, answer_from, free_quota_month,
                                client_key, is_test, details, delivery_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
-       select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, least(now() + make_interval(hours => $12::int), z.para - interval '2 hours'), $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
-         from (select ($21::date + $22::time) at time zone $23 as para) z returning id::text`,
+       select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, pn.vence, pn.abre, $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
+         from (select ($21::date + $22::time) at time zone $23 as para) z cross join lateral plazo_negocio($4, now(), ${ABIERTO_MIN("$12")}, z.para - interval '2 hours', ${PISO_RELOJ("$12")}, true) pn returning id::text`,
       [num, r.bp, b.city, b.id, userId, modo, nota.nota, sub, tax, est, conTarjeta ? "app" : "local", r.responderH, b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
         JSON.stringify({ mayoreo: true, est_cents: est, ...(modo === "delivery" ? { to } : { address: b.address }), ...(forma ? { pago_local: forma } : {}) }), envio, K.servicio, K.pequeno, conTarjeta ? RC.regla : null, fecha, hora, r.tz])).rows[0]!;
     for (const x of L) {

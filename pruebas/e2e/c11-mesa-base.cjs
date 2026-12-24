@@ -6,10 +6,11 @@ const { db, q1, n1, ok } = A;
 const R = A.modulo('apps/web/lib/reservas.ts');
 const M = A.modulo('apps/web/lib/mensajes.ts');
 
+let negocioPropio = null;
 (async () => {
   try {
     const u = await A.usuario('MesaSC'), otro = await A.usuario('MesaOtro'), jefe = await A.usuario('MesaJefe');
-    const B = await A.negocio('c11', 'NEG-FOOD', 'Prueba mesa sin callejon'), B2 = await A.negocio('c11b', 'NEG-FOOD', 'Prueba mesa vecino');
+    const B = negocioPropio = await A.negocio('c11', 'NEG-FOOD', 'Prueba mesa sin callejon'), B2 = await A.negocio('c11b', 'NEG-FOOD', 'Prueba mesa vecino');
     const mesa = async (extra = {}) => {
       const x = { status: 'confirmed', detail: null, cuando: '3 days', hecho: null, kind: 'table', ...extra }, nu = A.num('R');
       const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, duration_min, party_size, details, pay_mode, confirmed_at, done_at, client_key, is_test)
@@ -115,5 +116,9 @@ const M = A.modulo('apps/web/lib/mensajes.ts');
     ok(!(await M.abrirHiloDe(B, otra.num)).ok, 'a una cuenta expulsada no se le escribe');
     await db.query(`update users set status = 'active' where id = $1::uuid`, [u]);
   } catch (e) { A.fallo(e); }
+  finally { // su restaurante queda sin reservas en línea ni horario, como nació
+    await db.query(`delete from reservation_settings where business_id = $1`, [negocioPropio]).catch(() => undefined);
+    await db.query(`delete from business_hours where business_id = $1`, [negocioPropio]).catch(() => undefined);
+  }
   await A.cerrar('c11-mesa-base');
 })();

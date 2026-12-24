@@ -26,6 +26,9 @@ const POR_RELOJ = {
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
   "apartados.ts › apartarPieza": [1, "apartado para recoger: la primera hora que se ofrece es una después de abrir"],
+  "alergia-pedido.ts › proponerAjuste": [1, CLIENTE],           // C-6: el cambio que propone la cocina por una alergia
+  "mayoreo.ts › proponerMenos": [1, CLIENTE],                   // P-3: «tengo menos cajas»
+  "reservas.ts › rsvProponer": [1, CLIENTE],                    // C-11a: otra hora para una mesa ya confirmada; la mesa sigue en pie
   "ayuda.ts › reponerEn": [1, "la reposición nace confirmada: su plazo es nulo"],
   // Por arreglar: cada una sale de aquí cuando pasa a plazo_negocio.
   "reservas.ts › rsvEnviar": [3, SEGUNDA],
