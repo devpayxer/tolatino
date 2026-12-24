@@ -14,6 +14,7 @@ import { alSitio, mayus, preguntaMotivo, preguntaSeguro, sitioSalud } from "@/li
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
 import { horasDeConsulta, pedirConsulta } from "./acciones";
+import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
 import { diasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -191,7 +192,9 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
   );
   const emer = !conSeg ? null : <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es una emergencia, llama al 911. No esperes una cita.", "If it is an emergency, call 911. Do not wait for an appointment.")}</span></div>;
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
-  const enviarL = E2("Enviar solicitud", "Send request");
+  // Si confirma al instante no hay plazo que decir (como en Booking y Visita). Con un seguro que revisar, la cita espera aunque confirme solo: ahí sí se dice.
+  const alInstante = sa.auto && !(cp?.ok && !cp.sinSeguro), antes = alInstante ? null : <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
+  const enviarL = alInstante ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
 
   return (
     <div className="min-h-[100dvh] bg-paper">
@@ -200,7 +203,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
         <div className="flex flex-col gap-3 px-4 pt-4">
           {paso === 0 && bloqueSeguro}
           {paso === 1 && bloqueHora}
-          {paso === 2 && <>{emer}{resumen}{pago}{extras}{bueno}</>}
+          {paso === 2 && <>{emer}{resumen}{antes}{pago}{extras}{bueno}</>}
           {errorBox}
         </div>
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -222,7 +225,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{emer}{extras}{bueno}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}{pago}
+            {resumen}{antes}{pago}
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">

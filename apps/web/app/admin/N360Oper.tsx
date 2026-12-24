@@ -71,6 +71,9 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
           onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "check", t: E2("No ha cancelado pedidos aceptados.", "It has not cancelled accepted orders.") },
   ] : [];
+  if (o.plazoCita != null) B.push({ type: "note", tone: "info", icon: "clock", t: o.plazoCita >= 24
+    ? E2(`Plazo para contestar una cita: ${o.plazoCita} h de reloj, y al menos ${o.plazoMin} h con el local abierto. El negocio lo cambia en su panel, en Citas (de 1 a 48 h).`, `Time to reply to a booking: ${o.plazoCita} clock hours, and at least ${o.plazoMin} h while open. The business changes it in its panel, under Bookings (1 to 48 h).`)
+    : E2(`Plazo para contestar una cita: ${o.plazoCita} h con el local abierto. El negocio lo cambia en su panel, en Citas (de 1 a 48 h).`, `Time to reply to a booking: ${o.plazoCita} h while open. The business changes it in its panel, under Bookings (1 to 48 h).`) });
   const top = o.toques[0]?.n ?? 1;
   const free: Bloque[] = o.free ? [{ type: "note", tone: "info", icon: "info", t: E2(`Free: le ${o.free.quedan === 1 ? "queda" : "quedan"} ${o.free.quedan} de ${o.free.cap} ${o.free.soloPedidos ? "pedidos" : "pedidos o citas"} en línea este mes; después, Llamar.`, `Free: ${o.free.quedan} of ${o.free.cap} online ${o.free.soloPedidos ? "orders" : "orders or bookings"} left this month; then, Call.`),
     cta: E2("Ir a Planes", "Go to Plans"), onCta: () => router.push("/admin/planes?tab=subs") }] : [];

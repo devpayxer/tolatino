@@ -47,5 +47,5 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
     for (const s of t.split(";")) if (/notif_templates/.test(s) && /'(?:biz_)?sal_/.test(s) && [...s.matchAll(/'(\{"es":[^']*\})'/g)].some((m) => /seguro|insurance|uninsured|insured/i.test(m[1]))) falla(G, `${MIG}/${f}`, 0, "un aviso de Doctores no nombra el seguro: se lee en la pantalla bloqueada");
   }
   // (6)
-  if (!/`SUMMARY:\$\{sal \? E2\("Cita", "Appointment"\)/.test(sinComent(ES))) falla(G, ES, 0, "el archivo de calendario de una cita de Doctores dice solo «Cita»");
+  if (!/const reservada = !!sal \|\| !!prof;/.test(sinComent(ES)) || !/\.\.\.\(reservada \? \[`SUMMARY:\$\{prof \? c\.negocio\.nombre : E2\("Cita", "Booking"\)\}`, `URL:\$\{location\.origin\}\/cita\/\$\{c\.numero\}`, `DESCRIPTION:\$\{location\.origin\}\/cita\/\$\{c\.numero\}`\]/.test(sinComent(ES))) falla(G, ES, 0, "el archivo de calendario de una cita de Doctores dice solo «Cita», la hora y el enlace");
 }
