@@ -1188,3 +1188,38 @@ De Fiestas FI-1a pasa lo demás que se miró: la política antes de la tarjeta, 
 **HGR-45, arreglado:** un negocio de Hogar que va a domicilio ya no se publica sin su punto en el mapa: vuelve a la dirección y dice qué revisar. En esta copia no hay mapa cargado, así que el punto se puso a mano para terminar el alta.
 
 **POR-10, arreglado en Salud:** C-4833 en `centro-medico-quisqueya`, teléfono ES. El cliente recibe «Marcaron que no llegaste a tu cita…», su página dice «No llegaste» y no le pide reseña. En Noche el aviso está en el código (`lib/noche-reservas.ts:465`), sin repetirlo en pantalla. Queda, y ya no frena: en la visita de un inmueble y la prueba de manejo la página lo dice bien, pero no llega aviso (`lib/visitas-inm.ts:451`).
+
+## Rentas que se devuelven tarde, repetidas (24 dic, copia local limpia de `8ba28fe96`)
+
+**REN-1 a REN-10, arreglados.** Teléfono ES y computadora EN, rentas T-8100 a T-8106.
+
+- El negocio dice «No me la han devuelto» y el cliente conserva «Ya la devolví», con su foto (REN-1). Después el negocio marca que volvió y el cliente calla: no se cobra nada y decide el equipo. Igual si el cliente habla primero.
+- «Está bien», con doble toque, cobra $50 una sola vez, y lo dice claro: «$50 salieron del depósito» (REN-3).
+- «No volvió» dice «Cerrada · No volvió» y no «Gracias» (REN-4). «Un día más» no se ofrece con la renta tarde (REN-5).
+- Al decir «No estoy de acuerdo» siguen a la vista el monto y la nota del daño (REN-6). Con el daño en el tope, el panel dice que los $30 de diferencia no se cobran en la app (REN-7).
+- Sin depósito, el formulario no habla de depósito (REN-8). Si la tarjeta falla, el negocio recibe el aviso con el monto (REN-2).
+- El caso del equipo avisa de la disputa del banco (REN-9). Con la retención perdida, el panel dice que no se cobró y que lo revisa el equipo (REN-10).
+
+No se repitió: contestar los dos a la vez.
+
+## Prueba `panel-guarda`, ampliada (24 dic)
+
+Ahora abre también las hojas de cada pantalla, publica de verdad un cupón, una novedad y una vacante, y puede correr en computadora (`COMPU=1`) o buscar textos en español con el panel en inglés (`EN=1`). Barbería: 13 pantallas, 4 hojas y 141 cambios. Plomería: 16, 3 y 165. En el restaurante se cortó a los 220 cambios: entero pasa de una hora. No cubre rellenar las hojas de alta, subir fotos ni avisar a seguidores.
+
+### GUA-3 · Corregir el título de una novedad «sin fecha» le pone vencimiento a 24 horas · se nota
+
+Dónde: Panel › Tu página › Novedades › Editar. Pasos: abrir una novedad en vivo sin fecha de fin, cambiar solo el título y Guardar. Se ve: desde ese momento vence en 24 horas y sale como recién publicada. Debería conservar su fecha. Código: `apps/web/app/panel/NovedadesPanel.tsx`, `ends: "24h"` fijo al editar.
+
+**Comprobación:** visto en tres novedades y en la base.
+
+### GUA-4 · Un cupón cuyo único uso se devolvió deja editar y al guardar dice que ya se usó · menor
+
+Código: `apps/web/lib/novedades.ts:219` cuenta solo los usados; al guardar se cuentan todos.
+
+**Comprobación:** visto una vez; el código lo explica.
+
+### GUA-5 · En inglés, la vista previa de un plato nuevo dice «Agregar» · menor
+
+Código: `packages/ui/src/ds/menu/MenuItemRow.js:137` tiene el inglés, pero no le llega el idioma.
+
+**Comprobación:** visto dos veces.

@@ -2591,3 +2591,11 @@ Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 
 - [ ] **→ 9b** · ING-2 · Eventos › Puerta del Super Admin mezcla español e inglés · se nota.
 - [ ] **→ 9b** · ING-3 · Colas de Eventos: «Evento · … · nuevo · nada se publica antes» en español · menor.
+
+### Panel del negocio
+
+Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
+
+- [ ] **→ 9b** · GUA-3 · Corregir el título de una novedad «sin fecha» le pone vencimiento a 24 horas y la vuelve a publicar · se nota.
+- [ ] **→ 9b** · GUA-4 · Un cupón cuyo único uso se devolvió deja editar y al guardar dice que ya se usó · menor.
+- [ ] **→ 9b** · GUA-5 · En inglés, la vista previa de un plato nuevo dice «Agregar» · menor.
