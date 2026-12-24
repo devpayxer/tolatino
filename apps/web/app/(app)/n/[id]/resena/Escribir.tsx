@@ -182,7 +182,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   ];
   const dinero = usd;
   // «Tu visita · dato de la visita» (Hogar) / «Tu cita · dato de la cita» (Auto): no se edita.
-  const Hs = d.hechos, sinGob = Hs.sinGob ? E2(" más la tarifa del gobierno", " plus the government fee") : "", svcV = d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : [];
+  const Hs = d.hechos, sinGob = Hs.sinGob ? E2(" más la tarifa del gobierno", " plus the government fee") : Hs.gobIn != null ? E2(", incluye la tarifa del gobierno", ", includes the government fee") + (Hs.gobIn ? ` (${dinero(Hs.gobIn)})` : "") : "", svcV = d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : [];
   const conV = d.cita?.quien ? [{ k: E2("CON", "WITH"), v: d.cita.quien, fg: "var(--tl-ink)" }] : [];
   const tmC = rub === "salud" && conCita ? [...svcV,
     { k: E2("SEGURO", "INSURANCE"), v: Hs.seg ? (Hs.segOk ? E2("Aceptado", "Accepted") : E2("No lo aceptaron", "Not accepted")) : E2("Sin seguro", "Uninsured"), fg: Hs.seg && !Hs.segOk ? "var(--tl-danger)" : Hs.seg ? "var(--tl-open-text)" : "var(--tl-ink)" },

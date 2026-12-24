@@ -16,11 +16,11 @@ import { cambiaIgual, MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type 
      pidió copia de su expediente el cliente (copia); el motivo y si hay una fecha cerca son privados (citas-pro › guardarCierre). Ninguna dice cuánto se debe.
    - Se reabre solo: un total que venció (por 'vencio'), una consulta que nadie marcó («Sí pasó») y un «No llegó» («Sí estuve»), cada una en su plazo de Configuración.
    Todo cambio toma el candado del negocio, bloquea la cita y después el total, y mira otra vez con el candado puesto. Los trozos que leen otros: total-sql.ts. Guardián proSalidas. Prueba: pruebas/e2e/pro-salidas.cjs. */
-import { ES_UNA_SQL, esUna, llevaGob, SIN_GOB } from "./pro-camino";
+import { conGob, ES_UNA_SQL, esUna, GOB_COMO, gobDe, gobHecho, llevaGob, type GobComo } from "./pro-camino";
 type Bi = { es: string; en: string };
 const NUM = /^C-\d{1,10}$/;
 export type Extra = { name: Bi; cents: number };
-export type TotalVista = { version: number; fee: number; gov: number; credit: number; hours: string | null; extras: Extra[]; note: Bi | null; total: number; status: string; vence: Bi; aceptado: Bi | null; extrasOk: number[]; kept: number; motivo: MotCambio | null };
+export type TotalVista = { version: number; fee: number; gov: number; /* 1188: lo que dijo la oficina de la tarifa (pro-camino › gobDe) */ como: GobComo | null; gobIn: number; credit: number; hours: string | null; extras: Extra[]; note: Bi | null; total: number; status: string; vence: Bi; aceptado: Bi | null; extrasOk: number[]; kept: number; motivo: MotCambio | null };
 export type TotalDe = TotalVista & { cambio: TotalVista | null };
 type Res = { ok: true } | { ok: false; msg: Bi };
 const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
@@ -30,7 +30,7 @@ const NO_PARTE = no("No se puede reabrir: la oficina o el cliente ya no están a
 
 export async function totalDe(opId: string, c?: PoolClient): Promise<TotalDe | null> {
   const L = (await (c ?? db()).query<TotalVista>(
-    `select t.version, t.fee_cents as fee, t.gov_cents as gov, t.credit_cents as credit, t.hours, t.extras, t.note, t.total_cents as total, t.status, t.kept, t.change_reason as motivo,
+    `select t.version, t.fee_cents as fee, t.gov_cents as gov, t.gov_como as como, t.gov_in_cents as "gobIn", t.credit_cents as credit, t.hours, t.extras, t.note, t.total_cents as total, t.status, t.kept, t.change_reason as motivo,
             jsonb_build_object('es', to_char(t.valid_until at time zone ci.timezone, 'FMDD/FMMM/YYYY'), 'en', to_char(t.valid_until at time zone ci.timezone, 'FMMM/FMDD/YYYY')) as vence,
             case when t.accepted_at is not null then jsonb_build_object('es', to_char(t.accepted_at at time zone ci.timezone, 'FMDD/FMMM/YYYY FMHH12:MI AM'), 'en', to_char(t.accepted_at at time zone ci.timezone, 'FMMM/FMDD/YYYY FMHH12:MI AM')) end as aceptado,
             coalesce(t.accepted_extras, '{}') as "extrasOk"
@@ -226,13 +226,18 @@ export async function casoCliente(userId: string, numero: string, que: "cerrar" 
   return r;
 }
 
-export type TotalIn = { fee: number; gov: number; hours?: string | null; extras?: { es: string; en?: string; cents: number }[]; note?: string; motivo?: string | null };
+export type TotalIn = { fee: number; gov: number; /* qué pasa con la tarifa del gobierno; sin decirlo, lo que diga el trámite */ como?: string | null; gobIn?: number; hours?: string | null; extras?: { es: string; en?: string; cents: number }[]; note?: string; motivo?: string | null };
 export async function mandarTotal(negocio: string, numero: string, f: TotalIn, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
   if (!NUM.test(numero)) return no("Esa consulta no existe.", "That consultation does not exist.");
   const fee = Math.round(Number(f?.fee)), gov = Math.round(Number(f?.gov ?? 0));
   if (!(fee >= 0 && fee <= 10_000_000 && fee % 100 === 0)) return no("El honorario va en dólares enteros.", "The fee goes in whole dollars.");
   if (!(gov >= 0 && gov <= 5_000_000 && gov % 100 === 0)) return no("Lo del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
   if (fee + gov <= 0) return no("Pon el honorario.", "Set the fee.");
+  const dijo = f?.como ? GOB_COMO.find((k) => k === f.como) : null, gobIn = Math.round(Number(f?.gobIn ?? 0));
+  if (dijo === undefined) return no("Di si la tarifa del gobierno va aparte, ya está incluida o no lleva.", "Say whether the government fee is separate, already included or does not apply.");
+  if (gov > 0 && dijo && dijo !== "aparte") return no("Esa cantidad se suma al total solo si la tarifa del gobierno va aparte.", "That amount is added to the total only if the government fee is separate.");
+  if (!(gobIn >= 0 && gobIn % 100 === 0) || (gobIn > 0 && dijo !== "incluida")) return no("Lo del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
+  if (gobIn > fee) return no("La tarifa incluida no puede ser más que tu honorario.", "The included fee cannot be more than your own fee.");
   const hours = f?.hours ? limpio(f.hours, 9).replace("-", "–") : null;
   if (hours && !/^\d{1,3}(–\d{1,3})?$/.test(hours)) return no("Las horas estimadas van así: 8–15.", "Estimated hours go like this: 8–15.");
   const extras: Extra[] = [];
@@ -253,16 +258,17 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
     if (!cambia && !o.renueva && !(o.status === "confirmed" && ["consulted", "quote"].includes(o.detail ?? ""))) return no("El total se manda después de la consulta.", "The total is sent after the consultation.");
     if (o.renueva && !o.partes) return NO_PARTE;
     if (o.ayuda_at) return EN_AYUDA;
+    const lleva = llevaGob(o.det), como: GobComo | null = dijo ?? (gov > 0 || lleva ? "aparte" : null);
     const { credit, total } = totalPro(o.det, fee, gov); // la misma cuenta que vio la oficina antes de mandarlo
     let kept: Extra[] = [], motivo: MotCambio | null = null;
     if (cambia) {
-      const t = (await c.query<{ total: number; fee: number; gov: number; hours: string | null; extras: Extra[]; ok: number[] }>(
-        `select total_cents as total, fee_cents as fee, gov_cents as gov, hours, extras, coalesce(accepted_extras, '{}') as ok from written_totals where operation_id = $1::bigint and status = 'accepted' order by version desc limit 1 for update`, [o.id])).rows[0];
+      const t = (await c.query<{ total: number; fee: number; gov: number; como: GobComo | null; gobIn: number; hours: string | null; extras: Extra[]; ok: number[] }>(
+        `select total_cents as total, fee_cents as fee, gov_cents as gov, gov_como as como, gov_in_cents as "gobIn", hours, extras, coalesce(accepted_extras, '{}') as ok from written_totals where operation_id = $1::bigint and status = 'accepted' order by version desc limit 1 for update`, [o.id])).rows[0];
       if (!t) return YA;
       if (!Object.hasOwn(MOT_CAMBIO, String(f?.motivo ?? ""))) return no("Di por qué cambia el precio.", "Say why the price changes.");
       motivo = f.motivo as MotCambio;
       kept = t.extras.filter((_, k) => t.ok.includes(k)); // lo que ya aceptó sigue, con su precio
-      if (cambiaIgual({ fee, gov, hours, nuevos: extras.length }, t)) return no("Es el mismo total que ya aceptó.", "It is the same total they already accepted.");
+      if (cambiaIgual({ fee, gov, como, gobIn, hours, nuevos: extras.length }, { ...t, como: t.como ?? (t.gov > 0 || lleva ? "aparte" : null) })) return no("Es el mismo total que ya aceptó.", "It is the same total they already accepted.");
       if (motivo === "baja" && total >= t.total) return no("Dijiste que sale en menos, pero el total no baja.", "You said it costs less, but the total does not go down.");
     }
     const v = (await c.query<{ v: number }>(`select coalesce(max(version), 0) + 1 as v from written_totals where operation_id = $1::bigint`, [o.id])).rows[0]!.v;
@@ -270,15 +276,15 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
     if (v > 20) return no("Ya mandaste muchas versiones de este total.", "You already sent many versions of this total.");
     await retirarMandado(c, o.id);
     await c.query(
-      `insert into written_totals (operation_id, business_id, city_id, version, fee_cents, gov_cents, credit_cents, hours, extras, note, total_cents, valid_until, created_by, kept, change_reason)
-       values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, now() + make_interval(days => ${cfgSql("sp_total_escrito_dias")}), $12, $13, $14)`,
-      [o.id, o.biz, o.city, v, fee, gov, credit, hours, JSON.stringify([...kept, ...extras]), nota ? JSON.stringify({ es: nota, en: nota }) : null, total, actorId, kept.length, motivo]);
+      `insert into written_totals (operation_id, business_id, city_id, version, fee_cents, gov_cents, credit_cents, hours, extras, note, total_cents, valid_until, created_by, kept, change_reason, gov_como, gov_in_cents)
+       values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, now() + make_interval(days => ${cfgSql("sp_total_escrito_dias")}), $12, $13, $14, $15, $16)`,
+      [o.id, o.biz, o.city, v, fee, gov, credit, hours, JSON.stringify([...kept, ...extras]), nota ? JSON.stringify({ es: nota, en: nota }) : null, total, actorId, kept.length, motivo, como, gobIn]);
     if (o.renueva) await reabrir(c, o.id, "quote");
     else if (!cambia) await c.query(`update operations set status_detail = 'quote', updated_at = now() where id = $1::bigint`, [o.id]);
     const conKept = usd(total + kept.reduce((n, z) => n + z.cents, 0));
     await ev(c, o.id, cambia ? "change_sent" : "total_sent", "member", actorId, cambia ? { es: `Propuso un total nuevo (versión ${v}): ${conKept}`, en: `Proposed a new total (version ${v}): ${conKept}` } : { es: `Mandó el total por escrito (versión ${v}): ${usd(total)}`, en: `Sent the written total (version ${v}): ${usd(total)}` });
-    const aparte = !gov && llevaGob(o.det); // el aviso no llama «total» a algo a lo que le falta la tarifa
-    despues = () => aCliente(o, cambia ? "pro_cambio" : "pro_total", { total: aparte ? { es: `${conKept} ${SIN_GOB.es}`, en: `${conKept} ${SIN_GOB.en}` } : conKept });
+    const g = conGob(gobDe({ gov, como, gobIn }, lleva), usd); // el aviso no llama «total» a algo a lo que le falta la tarifa, y dice si va dentro
+    despues = () => aCliente(o, cambia ? "pro_cambio" : "pro_total", { total: g.es ? { es: `${conKept}${g.es}`, en: `${conKept}${g.en}` } : conKept });
     return { ok: true };
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();
@@ -294,8 +300,8 @@ export async function decidirTotal(userId: string, numero: string, acepta: boole
     if (esUna(o.det)) return ES_UNA;
     const cambio = o.detail === "hired";
     if (o.status !== "confirmed" || !(cambio || o.detail === "quote")) return no("Este total ya cambió. Actualiza la pantalla.", "This total already changed. Refresh the screen.");
-    const t = (await c.query<{ id: string; version: number; total: number; fee: number; credit: number; extras: Extra[]; kept: number; vencido: boolean }>(
-      `select id::text, version, total_cents as total, fee_cents as fee, credit_cents as credit, extras, kept, valid_until < now() as vencido from written_totals
+    const t = (await c.query<{ id: string; version: number; total: number; fee: number; credit: number; gov: number; como: GobComo | null; gobIn: number; extras: Extra[]; kept: number; vencido: boolean }>(
+      `select id::text, version, total_cents as total, fee_cents as fee, credit_cents as credit, gov_cents as gov, gov_como as como, gov_in_cents as "gobIn", extras, kept, valid_until < now() as vencido from written_totals
         where operation_id = $1::bigint and status = 'sent' order by version desc limit 1 for update`, [o.id])).rows[0];
     if (!t) return no("Este total ya no está vigente.", "This total is no longer valid.");
     // Aceptas lo que viste: si la oficina mandó una versión nueva mientras mirabas, la tienes que revisar.
@@ -320,7 +326,7 @@ export async function decidirTotal(userId: string, numero: string, acepta: boole
     // Lo que se paga a la oficina: honorario − crédito + extras aceptados (lo del gobierno nunca pasa por To'Latino).
     await c.query(`update operations set status_detail = 'hired', total_cents = $2, subtotal_cents = $2, details = details - 'disputa', updated_at = now() where id = $1::bigint`, [o.id, t.fee - t.credit + extra]);
     // Una reseña escrita mientras la consulta estaba cerrada decía «no contrató»: ahora sí.
-    await c.query(`update reviews set facts = facts || jsonb_build_object('tot', $2::int, 'hired', true) where operation_id = $1::bigint`, [o.id, t.total + extra]);
+    await c.query(`update reviews set facts = (facts - 'sinGob' - 'gobIn') || $2::jsonb where operation_id = $1::bigint`, [o.id, JSON.stringify({ tot: t.total + extra, hired: true, ...gobHecho(gobDe(t, llevaGob(o.det))) })]);
     await ev(c, o.id, cambio ? "change_accepted" : "total_accepted", "user", userId, { es: `Aceptó el total por escrito (versión ${t.version})${nuevos ? ` con ${nuevos} extra(s)` : ""}`, en: `Accepted the written total (version ${t.version})${nuevos ? ` with ${nuevos} extra(s)` : ""}` });
     despues = () => aOficina(o, cambio ? "biz_pro_cambio_ok" : "biz_pro_ok", { total: usd(t.total + extra), extras: nuevos ? { es: ` (con ${nuevos} extra)`, en: ` (with ${nuevos} extra)` } : "" });
     return { ok: true };

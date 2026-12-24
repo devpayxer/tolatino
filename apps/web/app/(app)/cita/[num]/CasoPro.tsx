@@ -9,6 +9,7 @@ import type { CitaVista } from "@/lib/citas";
 import { usd as dinero } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
+import { conGob, gobDe } from "@/lib/pro-camino";
 import { MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, type MotCliente } from "@/lib/pro-comun";
 import type { TotalVista } from "@/lib/total-escrito";
 import { casoAccion, totalDecidir } from "./acciones";
@@ -40,12 +41,18 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
   const verV = (p.total?.cambio ?? p.total)?.version ?? 0, xOk = marca.v === verV ? marca.l : [], setXOk = (l: number[]) => setMarca({ v: verV, l });
   const abierta = c.st === "ok", contratado = c.paso === "hired", t = p.total, cambio = t?.cambio ?? null, quien = c.negocio.nombre;
   const legal = p.legal && <div className="rounded-[12px] bg-paper px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Nadie te garantiza un resultado. Este total es lo que cobran por el trabajo, no una promesa de resultado.", "No one can guarantee a result. This total is what they charge for the work, not a promise of a result.")}</div>;
+  // La tarifa del gobierno, como la dijo la oficina al mandar ESTE total (pro-camino › gobDe).
+  const gob = (z: TotalVista): string[][] => { const g = gobDe(z, p.gx), k = E2("Gobierno", "Government");
+    return g.k === "monto" ? [[k, dinero(g.cents), E2("Se paga aparte, a la agencia. Lo pagas tú.", "Paid separately, to the agency. You pay it.")]]
+      : g.k === "incluida" ? [[k, g.cents ? dinero(g.cents) : E2("Incluida", "Included"), E2("Ya va dentro del honorario: no la pagas aparte. La oficina la paga a la agencia.", "Already inside the fee: you do not pay it separately. The office pays the agency.")]]
+      : g.k === "no" ? [[k, E2("No lleva", "None"), E2("La oficina dice que este trámite no lleva tarifa del gobierno.", "The office says this case has no government fee.")]]
+      : g.k === "aparte" ? [[k, E2("Aparte", "Separate"), E2("No está en este total. Pregúntale a la oficina cuánto es antes de aceptar.", "It is not in this total. Ask the office how much it is before accepting.")]]
+      : p.legal ? [[k, E2("Sin poner", "Not stated"), E2("La oficina no puso ninguna tarifa. Si tu trámite lleva una, se paga aparte: pregúntale.", "The office stated no fee. If your case has one, it is paid separately: ask them.")]] : []; };
   const filas = (z: TotalVista, decide: boolean): ReactNode => (
     <div className="flex flex-col">
       {[[E2("Honorario", "Fee"), dinero(z.fee), z.hours ? E2(`Estimado de ${z.hours} horas. Si pasa, te piden tu OK antes.`, `Estimated ${z.hours} hours. If it goes over, they ask for your OK first.`) : E2(`A ${quien}`, `To ${quien}`)],
         ...(z.credit ? [[E2("Crédito de la consulta", "Consultation credit"), `−${dinero(z.credit)}`, ""]] : []),
-        ...(z.gov ? [[E2("Gobierno", "Government"), dinero(z.gov), E2("Se paga aparte, a la agencia. Lo pagas tú.", "Paid separately, to the agency. You pay it.")]] : p.gx ? [[E2("Gobierno", "Government"), E2("Aparte", "Separate"), E2("No está en este total. Pregúntale a la oficina cuánto es antes de aceptar.", "It is not in this total. Ask the office how much it is before accepting.")]]
-          : p.legal ? [[E2("Gobierno", "Government"), E2("Sin poner", "Not stated"), E2("La oficina no puso ninguna tarifa. Si tu trámite lleva una, se paga aparte: pregúntale.", "The office stated no fee. If your case has one, it is paid separately: ask them.")]] : [])].map(([k, v2, sub]) => (
+        ...gob(z)].map(([k, v2, sub]) => (
         <div key={k} className="flex items-start justify-between gap-3 border-b border-ink/[.06] py-2.5"><div><div className="text-[13px] font-bold">{k}</div>{sub && <div className="text-[11.5px] font-medium text-ink/60">{sub}</div>}</div><div className="text-[13px] font-bold">{v2}</div></div>))}
       {z.extras.map((e, k) => {
         const acep = z.status === "accepted", fijo = !acep && k < z.kept, on = z.status === "accepted" ? z.extrasOk.includes(k) : fijo || xOk.includes(k);
@@ -58,7 +65,7 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
       <div className="flex justify-between gap-3 py-3 text-[15px] font-extrabold"><span>{decide && contratado ? E2("TOTAL NUEVO", "NEW TOTAL") : E2("TOTAL POR ESCRITO", "TOTAL IN WRITING")}</span><span>{dinero(suma(z, xOk))}</span></div>
     </div>);
   const cabeza = (z: TotalVista) => <div className="flex items-baseline justify-between gap-3"><div className={OJO}>{`${E2("DE ", "FROM ")}${quien}`.toUpperCase()}</div><div className="font-mono text-[9px] font-bold tracking-[0.1em] text-ink/60">{z.status === "accepted" ? `${E2("ACEPTADO ", "ACCEPTED ")}${z.aceptado ? nm(z.aceptado) : ""}` : z.status === "expired" ? `${E2("VENCIÓ EL ", "EXPIRED ")}${nm(z.vence)}` : `${E2("VÁLIDO HASTA ", "VALID UNTIL ")}${nm(z.vence)} · V${z.version}`}</div></div>;
-  const nadaApp = <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Nada se cobra en la app: pagas a la oficina; lo del gobierno, a la agencia.", "Nothing is charged in the app: you pay the office; the government fee, the agency.")}</div>;
+  const nadaApp = (z: TotalVista) => <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{["incluida", "no"].includes(gobDe(z, p.gx).k ?? "") ? E2("Nada se cobra en la app: pagas a la oficina.", "Nothing is charged in the app: you pay the office.") : E2("Nada se cobra en la app: pagas a la oficina; lo del gobierno, a la agencia.", "Nothing is charged in the app: you pay the office; the government fee, the agency.")}</div>;
   const antes = t ? totalConExtras(t) : 0, cerrado = p.cierre;
   const fin = c.st === "done" && c.paso === "sinterminar", porOficina = cerrado?.por === "oficina";
   const conAcuerdo = t && (c.paso === "quote" || contratado || (c.st === "done" && t.status === "accepted"));
@@ -80,13 +87,13 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
       {cabeza(cambio)}
       <div className="font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.03em]">{E2("Te proponen otro total", "They propose a new total")}</div>
       {cambio.motivo && <div className="text-[12.5px] font-bold">{`${E2("Por qué: ", "Why: ")}${nm(MOT_CAMBIO[cambio.motivo]).toLowerCase()}`}</div>}
-      <div className="flex justify-between gap-3 rounded-[12px] bg-paper px-3 py-2.5 text-[12.5px] font-bold"><span>{E2("Ya aceptaste", "You already accepted")}</span><span>{dinero(antes)}</span></div>
+      <div className="flex justify-between gap-3 rounded-[12px] bg-paper px-3 py-2.5 text-[12.5px] font-bold"><span>{E2("Ya aceptaste", "You already accepted")}</span><span className="text-right">{`${dinero(antes)}${nm(conGob(gobDe(t, p.gx), dinero))}`}</span></div>
       {legal}
       {filas(cambio, true)}
       <div className="flex"><Button block disabled={ocupado} onClick={() => void manda(() => totalDecidir(c.numero, true, cambio.version, xOk), E2("Aceptaste el total nuevo.", "You accepted the new total."))}>{E2("Aceptar el total nuevo", "Accept the new total")}</Button></div>
       <div className="flex"><Button block variant="secondary" disabled={ocupado} onClick={() => void manda(() => totalDecidir(c.numero, false, cambio.version, []), E2("Sigue el total que ya aceptaste.", "The total you accepted stands."))}>{E2("No, seguir con el de antes", "No, keep the earlier one")}</Button></div>
       <div className="flex"><Button block variant="ghost" icon="phone" onClick={llamar}>{E2("Llamar para preguntar", "Call to ask")}</Button></div>
-      {nadaApp}
+      {nadaApp(cambio)}
     </div>}
     {conAcuerdo && <div data-screen-label="Cita · total por escrito" className={CAJA}>
       {cabeza(t)}
@@ -96,7 +103,7 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
         <div className="flex"><Button block disabled={ocupado} onClick={() => void manda(() => totalDecidir(c.numero, true, t.version, xOk), E2("Contrataste. Tu acuerdo quedó guardado.", "Hired. Your agreement is saved."))}>{E2("Aceptar y contratar", "Accept and hire")}</Button></div>
         <div className="flex"><Button block variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar para preguntar", "Call to ask")}</Button></div>
         <div className="flex"><Button block variant="ghost" disabled={ocupado} onClick={() => void manda(() => totalDecidir(c.numero, false, t.version, []), E2("Listo: no contrataste nada.", "Done: you did not hire anything."))}>{E2("No, gracias · solo la consulta", "No, thanks · consultation only")}</Button></div>
-        {nadaApp}
+        {nadaApp(t)}
       </>}
     </div>}
     {abierta && (c.paso === "consulted" || contratado) && (!cierra ? <div className="py-1 text-center"><button type="button" onClick={() => setCierra(true)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-danger">{contratado ? (p.legal ? E2("Cerrar mi trámite", "Close my case") : E2("Cerrar mi trabajo", "Close my job")) : E2("Cerrar mi consulta", "Close my consultation")}</button></div>

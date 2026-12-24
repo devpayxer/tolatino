@@ -32,6 +32,7 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
 | Citas al mes con el plan Free | Sin límite. Los pedidos de productos sí tienen el del plan Free. |
 | Publicaste hace poco | Los seguros, el precio y el video que dijiste al publicar ya están aquí. |
 | Quitas el último idioma | No se guarda: «Deja al menos un idioma.» |
+| Mandas el total por escrito | Dices qué pasa con la tarifa del gobierno: **aparte** (se suma si pones la cantidad), **ya incluida** en tu honorario (no se suma; puedes decir cuánto es) o **no lleva**. De fábrica, lo que diga el trámite. El cliente lo lee en su total, en el aviso, en su cita y en la reseña. |
 | Cambias la tarifa del gobierno | El total de tu página cambia. Un total que ya mandaste por escrito a un cliente no cambia. |
 | Una licencia nueva | Sale en tu página solo cuando To'Latino la verifica. |
 | To'Latino | Ve tu herramienta en solo lectura y verifica tus licencias. |
@@ -85,6 +86,7 @@ Every tap is saved right away, and your page and Search say so immediately.
 | Visits per month on the Free plan | No limit. Product orders keep the Free plan limit. |
 | You just published | The insurance, price and video you gave when publishing are already here. |
 | You remove the last language | It is not saved: "Leave at least one language." |
+| You send the written total | You say what happens with the government fee: **separate** (added if you enter the amount), **already included** in your fee (not added; you can say how much it is) or **none**. By default, whatever the service says. The client reads it in the total, the notification, their appointment and the review. |
 | You change the government fee | The total on your page changes. A total you already sent in writing to a customer does not change. |
 | A new license | It shows on your page only when To'Latino verifies it. |
 | To'Latino | Sees your tool read-only and verifies your licenses. |
