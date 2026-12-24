@@ -15616,7 +15616,9 @@ const guardianes = {
     for (const f of PANT) {
       if (!existsSync(f)) { falla(G, f, 0, "falta la pantalla que cobra"); continue; }
       const t = sinComent(f);
-      if (!/useVerificacion\(/.test(t) || !/\{\w+\.hoja\}/.test(t) || !/\w+\.pide\(r, \(\) => \{ void \w+\([^)]*\); \}\)/.test(t)) falla(G, f, 0, "la pantalla abre la hoja del banco y vuelve a enviar lo mismo (useVerificacion, V.pide, {V.hoja})");
+      // 24 dic · La hoja es la de la MISMA pieza que pide: {llave.hoja} (la del intento) dejaba pasar una pantalla sin la del banco.
+      const pide = /(\w+)\.pide\(r, \(\) => \{ void \w+\([^)]*\); \}\)/.exec(t)?.[1];
+      if (!pide || !new RegExp(`const ${pide} = useVerificacion\\(`).test(t) || !t.includes(`{${pide}.hoja}`)) falla(G, f, 0, "la pantalla abre la hoja del banco y vuelve a enviar lo mismo (useVerificacion, V.pide, {V.hoja})");
       if (/clave\.current = uuid\(\);[^\n]*\n[^\n]*V\.pide\(/.test(t)) falla(G, f, 0, "la clave no cambia antes de la hoja: al confirmar se vuelve a enviar con la MISMA (si no, sería otro cobro)");
     }
     const PA = "apps/web/app/panel/Panel.tsx", s = sinComent(S);
