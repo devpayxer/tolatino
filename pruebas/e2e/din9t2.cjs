@@ -150,7 +150,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   {
     // 9t8 (0207) · La devolución de un patrocinio es una intención (sponsorship_refunds): la que quedó en camino hace más de 23 h se le pregunta a la pasarela
     // (con su dato) o, sin él (como la de esta prueba: anotada antes de 0207), solo alerta; nunca vuelve a Stripe con la llave vieja. Lo demás lo prueba din9t8.
-    const PAT = cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({}) }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos,
+    const PAT = cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({}) }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos,
       './cobro-fuera': { SIN_RESPUESTA: new Set(['red', 'api_error', 'error']) }, './consulta-pasarela': K });
     const cat = (await q1(`select id from categories limit 1`))?.id ?? 'NEG-FOOD';
     const s = (await q1(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, refund_cents, refund_days, refund_motive, ended_at)

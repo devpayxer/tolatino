@@ -38,6 +38,8 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 - **Te pidieron dinero por la ayuda:** en Ayuda elige «Me pidieron dinero por la ayuda» (con foto si la tienes). Va **directo a To'Latino**
   con prioridad y «Pedir fecha» de ese lugar queda en pausa mientras se revisa. Lo que pagaste fuera de la app te lo devuelve el lugar y tú
   confirmas «Me lo devolvieron».
+- **«Espera antes de ir»:** tu fecha es hoy o mañana y todavía la estamos confirmando con el lugar. No vayas hasta que te avisemos: te decimos «Tu fecha
+  sigue en pie» o que se canceló. Si pasó mientras esperabas, se cancela y puedes pedir otra. Si se cancela, no es culpa tuya y puedes pedir fecha en otro lugar.
 - **Ayuda migratoria:** solo un representante acreditado del DOJ puede orientarte en un trámite. Si el lugar no tiene ese sello verificado,
   la página dice «Pregunta si tienen un representante acreditado del DOJ». «No es consejo legal.»
 - **Consejería:** «No es terapia médica. Si piensas hacerte daño, llama o escribe al 988.»
@@ -96,6 +98,8 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
 - **They asked you for money for the help:** in Help choose "They asked me for money for the help" (with a photo if you have one). It goes
   **straight to To'Latino** with priority and "Ask for a date" for that place stays paused while it is reviewed. What you paid outside the app
   is returned to you by the place, and you confirm "They refunded me."
+- **"Wait before you go":** your date is today or tomorrow and we are still confirming it with the place. Do not go until we tell you: we say "Your date is
+  still on" or that it was cancelled. If it passed while you waited, it is cancelled and you can ask for another. If it is cancelled, it is not your fault and you can ask for a date somewhere else.
 - **Immigration help:** only a DOJ-accredited representative can guide you on a procedure. If the place does not have that verified seal, the
   page says "Ask whether they have a DOJ-accredited representative." "This is not legal advice."
 - **Counseling:** "This is not medical therapy. If you are thinking of harming yourself, call or text 988."

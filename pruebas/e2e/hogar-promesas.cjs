@@ -115,9 +115,9 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
 
     // El filtro «Planes» guardado: la 0592 se lo quita, una vez y sin tocar las demás etiquetas, a quien no vende un plan de cada mes; repetida, no cambia nada.
     const SQL92 = /update businesses b set filter_values = [\s\S]*?;/.exec(require('fs').readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0592_planes_con_su_frecuencia.sql'), 'utf8'))[0], fl = {};
-    for (const [k, cat, fr] of [['mes', 'NEG-HOGAR', 'mes'], ['temp', 'NEG-HOGAR', 'temp'], ['nada', 'NEG-AUTO', null], ['otra', 'NEG-BELL', null]]) { fl[k] = await negocio(`Filtro ${k}`, { cat }); if (fr) await servicio(fl[k], 'Plan', 'plan', { fr }, { cents: 5000 }); await q(`update businesses set filter_values = '{plan,seguro}' where id = $1`, [fl[k]]); }
+    for (const [k, cat, fr] of [['mes', 'NEG-HOGAR', 'mes'], ['temp', 'NEG-HOGAR', 'temp'], ['nada', 'NEG-AUTO', null], ['otra', 'NEG-BELL', null]]) { fl[k] = await negocio(`Filtro ${k}`, { cat }); if (fr) await servicio(fl[k], 'Plan', 'plan', { fr }, { cents: 5000 }); await q(`update businesses set filter_values = '{plan,h24}' where id = $1`, [fl[k]]); }
     const lee = async () => { const o = {}; for (const k in fl) o[k] = (await v1(`select filter_values as f from businesses where id = $1`, [fl[k]])).f.includes('plan'); return J(o); };
-    await q(SQL92); const f1 = await lee(), r92 = await q(SQL92); ok(f1 === '{"mes":true,"temp":false,"nada":false,"otra":true}' && r92.rowCount === 0 && (await v1(`select filter_values as f from businesses where id = $1`, [fl.temp])).f.includes('seguro'), 'el filtro «Planes» guardado queda solo en quien vende uno de cada mes', f1);
+    await q(SQL92); const f1 = await lee(), r92 = await q(SQL92); ok(f1 === '{"mes":true,"temp":false,"nada":false,"otra":true}' && r92.rowCount === 0 && (await v1(`select filter_values as f from businesses where id = $1`, [fl.temp])).f.includes('h24'), 'el filtro «Planes» guardado queda solo en quien vende uno de cada mes', f1);
     await q(`update businesses set status = 'hidden' where id = any($1::text[])`, [Object.values(fl)]);
 
     console.log('10 · Un pre-estimado vencido no se reserva');

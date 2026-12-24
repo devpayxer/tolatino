@@ -23,7 +23,7 @@ function leer(t, i, q, resolver, prof = 0) {
     if (ch === '\\') { const sig = t[i + 1]; const c = sig === 'n' ? '\n' : sig === 't' ? '\t' : sig; alts = alts.map((a) => a + c); i++; continue; }
     if (q === '`' && ch === '$' && t[i + 1] === '{') {
       let k = i + 2, hondo = 1; for (; k < t.length && hondo; k++) { if (t[k] === '{') hondo++; else if (t[k] === '}') hondo--; }
-      const expr = t.slice(i + 2, k - 1).trim(), v = prof < 8 ? resolver(expr, prof + 1) : null;
+      const expr = t.slice(i + 2, k - 1).trim(), v = prof < 14 ? resolver(expr, prof + 1) : null;
       if (v == null) { armada = true; exprs.push(expr); }
       else {
         conPiezas = true;
@@ -109,7 +109,7 @@ function sitios(raiz) {
       // Un número fijo en una lista (`const A = 1, B = 30_000;`).
       const n = t && new RegExp(',\\s*' + esc(nombre) + '\\s*(?::\\s*number\\s*)?=\\s*(-?\\d[\\d_]*(?:\\.\\d+)?)\\s*[,;]').exec(t);
       if (n) v = [n[1].replace(/_/g, '')];
-      else { const o = origenDe(f, nombre); if (o && prof < 8) v = constante(o.f, o.nombre, prof + 1); }
+      else { const o = origenDe(f, nombre); if (o && prof < 14) v = constante(o.f, o.nombre, prof + 1); }
     }
     memoC.set(k, v); return v;
   };
@@ -163,7 +163,7 @@ function sitios(raiz) {
   // (una lista de textos, o `{ def }` si el parámetro es una función).
   function ev(f, expr, env, prof) {
     expr = expr.trim().replace(/\s+as\s+(const|string|number)$/, '');
-    if (!expr || prof > 12) return null;
+    if (!expr || prof > 18) return null;
     if (expr[0] === '(' && cierra(expr, 0) === expr.length - 1) return ev(f, expr.slice(1, -1), env, prof + 1);
     const q0 = expr[0];
     if (q0 === '`' || q0 === '"' || q0 === "'") {

@@ -44,7 +44,8 @@ const seccion = (id) => sql(`insert into item_sections (business_id, module, nam
       const o = sql(`select number || '|' || subtotal_cents || '|' || tax_cents || '|' || total_cents || '|' || id from operations where business_id = '${biz}' order by id desc limit 1`).split('|');
       ok(o.length === 5 && +o[1] === 1500 && +o[2] === 90 && +o[3] >= 1590, `${que}: $15.00 y $0.90 de impuesto (6 %)`, o); if (o.length < 5) return;
       ok(sql(`select status || '|' || amount_cents from payments where operation_id = ${o[4]} order by id desc limit 1`) === `held|${o[3]}`, `${que}: el total queda retenido en la tarjeta`);
-      await d.goto(B + `/panel/${biz}/hoy?det=ped:${o[0]}`); const ac = d.getByText('Aceptar', { exact: true }).filter({ visible: true }).first(); if (!(await vis(ac))) { ok(false, `${que}: el dueño puede aceptarlo`, (await d.locator('body').innerText()).slice(0, 300)); return; } await ac.click();
+      await d.goto(B + `/panel/${biz}/hoy?det=ped:${o[0]}`); const hoja = d.getByRole('dialog', { name: 'Detalle' }), enVentana = await vis(hoja, 4000), ac = (enVentana ? hoja : d).getByText('Aceptar', { exact: true }).filter({ visible: true }).first(); // en tableta y computadora el detalle es una ventana sobre la lista, que tiene su propio «Aceptar»
+      if (!(await vis(ac))) { ok(false, `${que}: el dueño puede aceptarlo`, (await d.locator('body').innerText()).slice(0, 300)); return; } await ac.click();
       const est = () => sql(`select status || '|' || amount_cents from payments where operation_id = ${o[4]} order by id desc limit 1`);
       for (let i = 0; i < 40 && !est().startsWith('captured'); i++) await new Promise((r) => setTimeout(r, 400));
       ok(est() === `captured|${o[3]}`, `${que}: al aceptar se cobra ese mismo total`, est());

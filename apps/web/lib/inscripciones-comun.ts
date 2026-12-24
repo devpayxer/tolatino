@@ -40,7 +40,7 @@ export const VOC: Record<RubroInsc, { grupo: Bi; grupos: Bi; mat: Bi; inscribir:
 /* Las líneas fijas (verbatim; nunca se suavizan). */
 export const LINEA_EDU: Bi = { es: "El precio del curso es el total: libros y examen incluidos o dichos aparte.", en: "The course price is the total: books and exam included or listed separately." };
 
-export type GrupoH = { id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; total: number; fuera: number; ocupados: number; libres: number; estado: "open" | "cancelled" | "started" | "finished"; enLinea: boolean };
+export type GrupoH = { id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; total: number; fuera: number; ocupados: number; libres: number; estado: "open" | "cancelled" | "started" | "finished"; sigue: boolean; enLinea: boolean };
 export type CursoH = { id: string; name: Bi; k: KindInsc; cents: number; mat: number; plan: number; g1: boolean; sem: number | null; hrs: number | null; cert: Bi | null; oficial: boolean; grupos: GrupoH[]; vende: boolean };
 export type HerrEdu = { hoy: string; how: { presencial: boolean; linea: boolean; hibrido: boolean; esp: boolean }; cursos: CursoH[]; abiertos: number; libres: number; gratis: number };
 
@@ -80,3 +80,22 @@ export function planTexto(cents: number, mat: number, n: number, es: boolean) {
 export const TUTOR: { v: string } & Bi = { v: "1", es: "Soy su mamá, papá o tutor legal.", en: "I am the parent or legal guardian." };
 export const sumarDiasI = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const dowDe = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
+
+/* «empieza el 10 ene», solo si lo de al lado (el nombre del grupo, la fecha que se pidió) no lo dice ya: nunca la misma fecha dos veces (CAT-15). */
+export function empiezaL(junto: string, inicio: string | null, es: boolean): string {
+  if (!inicio) return "";
+  const f = fechaCorta(inicio, es);
+  return new RegExp(`(^|[^0-9A-Za-z])${f}($|[^0-9A-Za-z])`).test(junto) ? "" : `${es ? "empieza" : "starts"} ${f}`;
+}
+
+/* Seguridad · S-62 (23 dic) · Qué pasa si la persona cancela AHORA: lo que pierde (la matrícula de un curso que ya empezó) y si en vez de cancelar pide la baja
+   (una mensual o semanal ya confirmada). UNA cuenta para la hoja que lo enseña y para el servidor que lo hace: la hoja manda lo que enseñó y, si ya no es eso,
+   el servidor no cancela nada y vuelve a preguntar. */
+export type AlCancelar = { cents: number; baja: boolean };
+export function alCancelarInsc(o: { k: string; estado: string; empezo: boolean; mat: number; pago: string | null; monto: number; devuelto: number }): AlCancelar {
+  if (o.estado !== "confirmed") return { cents: 0, baja: false };
+  if (o.k === "mes" || o.k === "semana") return { cents: 0, baja: true };
+  return { cents: o.empezo && o.mat > 0 && (o.pago === "captured" || o.pago === "partially_refunded") ? Math.max(0, o.monto - o.devuelto) : 0, baja: false };
+}
+/* La fecha manda; sin fecha, la marca. */
+export const yaEmpezo = (inicio: string | null, hoy: string, detalle: string | null) => (inicio ? inicio <= hoy : detalle === "started");

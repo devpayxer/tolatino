@@ -70,7 +70,7 @@ const casos = [
   ...[['admin-analitica'], ['admin-confianza'], ['reporte-diario']].map(([x]) => [G, `${L}/${x}.ts`, " and q.subject_kind <> 'retencion_legal'", '', `${x} lo cuenta`]),
   [G, `${L}/admin-confianza.ts`, "retencion_de_foto(uuid_o_nulo(a.target_id))", 'false', 'su apelación sale en la lista'],
   [G, `${L}/admin-colas.ts`, ' || casoSoloAdmin(s, q.subject_kind)) return null', ') return null', 'el caso lo ve cualquiera'],
-  [G, `${L}/admin-colas.ts`, " and ${LEGAL(3)} group by", ' group by', 'la cuenta lo dice'],
+  [G, `${L}/admin-colas.ts`, " and ${LEGAL(3)} and ${NO_RESERVADO(\"$4\")} group by", ' and ${NO_RESERVADO("$4")} group by', 'la cuenta lo dice'],
   [G, RESP, '--exclude "/privado/legal/**" ', '', 'va en la copia general'],
   [G, RESP, " where estado = 'levantada'", '', 'su copia sale sin levantarse'],
   [G, RESP, '--format psh --hash MD5', '--format p', 'el respaldo mira solo el nombre'],

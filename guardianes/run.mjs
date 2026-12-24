@@ -2124,15 +2124,16 @@ const guardianes = {
      inscripción que mira o.pay === "captured" mira también "partially_refunded". Al revés: alrevesPierdeParcial. */
   pierdeConDevolucionParcial() {
     const G = "pierdeConDevolucionParcial";
-    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts"]) {
+    // 23 dic (S-62) · La de Inscripciones vive en la cuenta única que ven la hoja y el servidor (inscripciones-comun › alCancelarInsc).
+    for (const f of ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones-comun.ts", "apps/web/lib/inscripciones.ts"]) {
       if (!existsSync(f)) { falla(G, f, 0, "falta el archivo"); continue; }
       const L = readFileSync(f, "utf8").split("\n"); let vistos = 0;
       L.forEach((l, i) => {
-        if (!/\bpierde = /.test(l) || !/o\.pay === "captured"/.test(l)) return;
+        if (!/\bpierde = |\bcents: o\.empezo && /.test(l) || !/o\.(pay|pago) === "captured"/.test(l)) return;
         vistos++;
-        if (!/o\.pay === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
+        if (!/o\.(pay|pago) === "partially_refunded"/.test(l)) falla(G, f, i + 1, "«pierde» mira solo pay = captured: con una devolución parcial previa (partially_refunded) la cancelación tarde le devolvería al cliente lo que la regla deja al negocio; mira también \"partially_refunded\"");
       });
-      if (!vistos) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
+      if (!vistos && !f.endsWith("/inscripciones.ts")) falla(G, f, 0, "no encontré «pierde = … o.pay === \"captured\"» (¿cambió la forma? actualiza este guardián)");
     }
   },
 
@@ -3314,7 +3315,7 @@ const guardianes = {
     if (tx0 < 0 || lk < tx0 || ya < lk || ins < ya) falla(G, PA, 0, "publicar: el candado de la persona y «ya publicado» van al empezar la transacción, antes de crear el negocio");
     if (al < ins || dr < al || !/e instanceof AltaAutoNo/.test(pb) || (alta.match(/ no\("/g) ?? []).length !== 2 || /return no\(/.test(alta)) falla(G, PA, 0, "publicar: el alta de Auto (altaAuto) corre dentro de la transacción y su fallo deshace todo");
     if (!/if \(auto && !subIds\.length\) return no\(/.test(pb)) falla(G, PA, 0, "publicar: un taller de Auto sin ninguna especialidad viva no se publica");
-    if (!/\.\.\.\(auto \|\| catOn \? \{\} : \{ items: productos \}\)/.test(pb) || !/const productos = auto \|\| catOn \? \[\] :/.test(pb)) falla(G, PA, 0, "publicar: Auto y las categorías con catalog_on no escriben category_attrs.items (son filas)");
+    if (/\bitems:(?! creados\b)|const productos\b|jsonb_build_object\('items'/.test(pb) || !/const attrs = \{ onb: \{/.test(pb)) falla(G, PA, 0, "publicar: ninguna categoría escribe category_attrs.items (lo que vende son filas de items)"); // 23 dic · antes solo Auto y las de catalog_on
     // CA-5 · Otra categoría encendida: catalog_on se relee «for share» antes de crear el negocio y su alta corre dentro de la misma transacción.
     if (cs < ya || cs > ins || ac2 < ins || dr < ac2 || !/if \(e instanceof AltaAutoNo \|\| e instanceof AltaCatNo\) return no\(e\.es, e\.en, e\.paso\);/.test(pb)
       || !/const catOn = !!d\.cat && d\.cat !== "NEG-AUTO" && \(await catalogoOn\(db\(\), d\.cat\)\);/.test(pb)) falla(G, PA, 0, "publicar: el alta del catálogo (altaCatalogo) relee catalog_on «for share» y corre dentro de la transacción; su fallo deshace todo");
@@ -3553,15 +3554,20 @@ const guardianes = {
     const G = "puntoBaseNuncaExacto", PA = "apps/web/app/(app)/publica/acciones.ts", PT = "apps/web/lib/punto.ts";
     if (!existsSync(PA) || !existsSync(PT)) return falla(G, PA, 0, "falta el alta o lib/punto.ts");
     const pb = cuerpoFn(sinComent(PA), "publicar");
-    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa";/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller que va a domicilio");
-    if (!/op === "home" \|\| autoCasa, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
+    if (!/const auto = d\.cat === "NEG-AUTO", autoCasa = auto && op === "casa", hogarCasa = d\.cat === "NEG-HOGAR" && op === "casa", conBase = autoCasa \|\| hogarCasa;/.test(pb)) falla(G, PA, 0, "publicar no distingue el taller de Auto y el oficio de Hogar que van a domicilio");
+    // H-3 · Hogar: sin punto en el mapa no se publica callado (sin él no se sabe hasta dónde llega).
+    if (!/if \(hogarCasa && !pt\) throw new AltaCatNo\([^;]*"E1"\);\s*if \(pt\) await c\.query/.test(pb)) falla(G, PA, 0, "el oficio de Hogar a domicilio se publica sin punto y sin decirlo");
+    if (!/op === "home" \|\| conBase, zona, tel,/.test(pb)) falla(G, PA, 0, "el taller a domicilio no se guarda como «desde casa» (su punto base saldría exacto en la ficha, el mapa y las millas)");
     if (!/op === "casa" \? null : d\.addr\.trim\(\) \|\| null/.test(pb)) falla(G, PA, 0, "el taller a domicilio guarda su dirección (solo va el punto)");
     if (!/when \$\{x\}\.works_from_home then round\(st_y\(\$\{x\}\.geo::geometry\) \/ \$\{ZONA_GRADOS\}\) \* \$\{ZONA_GRADOS\}/.test(readFileSync(PT, "utf8"))) falla(G, PT, 0, "el punto público de quien trabaja desde casa no se redondea");
+    // H-3 · El equipo tampoco escribe la calle de quien trabaja desde su casa (Negocio 360 › editar dirección).
+    const AN = "apps/web/app/admin/acciones-negocios.ts", ec = existsSync(AN) ? cuerpoFn(sinComent(AN), "editarCampo") : "";
+    if (!/category_id in \('NEG-AUTO', 'NEG-HOGAR'\) and \(works_from_home or operation = 'casa'\) as casa[\s\S]*?if \(casa\) return E2\([\s\S]*?update businesses set address/.test(ec)) falla(G, AN, 0, "el Super Admin puede guardar la calle de quien trabaja desde su casa");
     // Revisión E · «Dirección y mapa» del panel: el taller de Auto a domicilio (works_from_home u operation = 'casa') guarda solo el punto y queda «desde casa».
     const AD = "apps/web/app/panel/acciones-direccion.ts";
     if (!existsSync(AD)) return falla(G, AD, 0, "falta la acción de «Dirección y mapa»");
     const dg = cuerpoFn(sinComent(AD), "direccionGuardar");
-    if (!/\(category_id = 'NEG-AUTO' and \(works_from_home or operation = 'casa'\)\) as casa/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no distingue el taller de Auto que va a domicilio");
+    if (!/\(category_id in \('NEG-AUTO', 'NEG-HOGAR'\) and \(works_from_home or operation = 'casa'\)\) as casa/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no distingue a quien va a domicilio en Auto y en Hogar");
     if (!/const address = b\.casa \? null : `\$\{calle\}, \$\{zip\}`;/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» guarda la dirección del taller a domicilio (su casa saldría en la cita confirmada y el recibo)");
     if (!/works_from_home = works_from_home or \$5::boolean,/.test(dg) || !/\[negocio, address, u\.lng, u\.lat, b\.casa\]/.test(dg)) falla(G, AD, 0, "«Dirección y mapa» no deja «desde casa» al taller a domicilio (su punto saldría exacto)");
   },
@@ -4039,7 +4045,7 @@ const guardianes = {
     // (3) Las reglas de la clase.
     const T = J.tablas ?? {}, regla = (t, col) => (T[t]?.reglas ?? []).find((r) => r.col === col), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const OP = [{ tabla: "operations", id: "id", persona: "user_id" }];
-    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", interp: "false", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
+    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", near_enc: "null", close_code: "null", interp: "false", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
       ["operation_events", "operation_id", [{ ...OP[0], si: "kind in ('change_asked', 'counter')" }], { note: `'{"es": "Pidió un cambio", "en": "Asked for a change"}'::jsonb` }],
       ["com_edits", "target_id", [{ tabla: "com_posts", id: "id", persona: "author_user_id", si: "target_kind in ('post')" }, { tabla: "com_comments", id: "id", persona: "author_user_id", si: "target_kind in ('comment')" }], { old_body: "''" }],
       ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }],
@@ -4112,6 +4118,7 @@ const guardianes = {
       "apps/web/lib/evt.ts": ["x.b.geo)", ", true, b.geo)"], // una propiedad del código que ya trae el punto público (regla de abajo)
       "apps/web/lib/reparto-envios.ts": ["if (!b.geo)"], // una propiedad del código, en el panel de envíos del negocio
       "apps/web/lib/oficios-publico.ts": ["b.geo is not null as ubic"], "apps/web/app/(app)/publica/acciones.ts": ["and b.geo is not null and not b.works_from_home"], // solo si tiene punto
+      "apps/web/lib/fiestas-dia.ts": ["(select b.geo from businesses b where b.id = $3"], // FI-1a: «Ya llegué» de una fiesta confirmada; mide en la base y solo sale cerca o lejos, nunca el punto
       "apps/web/lib/lugar-auto.ts": ["(b.geo is not null and st_dwithin(", "b.geo as bgeo"], // solo si tiene punto; y el propio negocio en su panel
       "apps/web/lib/solicitudes.ts": ["and b.geo is not null and b.city_id = $5", "case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)"], // el propio negocio en su panel
       "apps/web/lib/pedir.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], "apps/web/lib/reservas.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`.replaceAll("VE_LA_CASA", "VE_LA_CASA_MESA")], "apps/web/lib/evento-privado.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], // exacto solo con la operación confirmada
@@ -4796,7 +4803,7 @@ const guardianes = {
         }
       }
       const er = sinComent(ER);
-      for (const [fn, k] of [["avisarEvtOculto", "event"], ["avisarOrgBloqueado", "evt_org"]]) { const b = cuerpoFn(er, fn); if (!/motivo/.test(b) || !new RegExp(`href: RUTA_AVISO\\("${k}"`).test(b)) falla(G, ER, 0, `${fn} debe avisar con el motivo y la ruta de la apelación (RUTA_AVISO("${k}", …))`); }
+      for (const [fn, k] of [["avisarEvtOculto", "event"], ["avisarEvtFrenado", "event"], ["avisarOrgBloqueado", "evt_org"]]) { const b = cuerpoFn(er, fn); if (!/motivo/.test(b) || !new RegExp(`href: RUTA_AVISO\\("${k}"`).test(b)) falla(G, ER, 0, `${fn} debe avisar con el motivo y la ruta de la apelación (RUTA_AVISO("${k}", …))`); }
       const mc = sinComent("apps/web/lib/moderacion-comun.ts");
       if (!/"event"/.test(/export type Apelable = [^;]+;/.exec(mc)?.[0] ?? "") || !/"evt_org"/.test(/export type Apelable = [^;]+;/.exec(mc)?.[0] ?? "")) falla(G, "apps/web/lib/moderacion-comun.ts", 0, "un evento oculto y un bloqueo de organizador se pueden apelar (Apelable: event, evt_org)");
       const ant = ultimaFn("appeals_antes");
@@ -6351,7 +6358,7 @@ const guardianes = {
     const m = readFileSync(M, "utf8"), acc = ultimaFn("puerta_puede");
     if (!/now\(\) between d\.doors_at - make_interval\(hours => cfg_int\('puerta_ventana_h'\)\) and d\.ends_at \+ make_interval\(hours => cfg_int\('puerta_ventana_h'\)\)/.test(acc)) falla(G, M, 0, "puerta_puede: solo el día (ventana de Configuración)");
     if (!/f\.user_id = uid and f\.status = 'active' and f\.business_id = e\.business_id\s*and \(f\.scope = 'all' or e\.id = any\(f\.event_ids\)\)/.test(acc)) falla(G, M, 0, "puerta_puede: portero activo, de ese negocio y con ese evento");
-    if (!/m\.status = 'active'\s*and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'evt'\]::text\[\]\)/.test(acc)) falla(G, M, 0, "puerta_puede: el miembro del negocio con «evt»");
+    if (!/m\.status = 'active'\s*and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'evt'\]::text\[\]\)|else equipo_hoy_puede\(e\.business_id, uid, array\['evt'\]::text\[\]\) end\)/.test(acc)) falla(G, M, 0, "puerta_puede: el miembro del negocio con «evt»");
     if (!/s\.user_id = uid and s\.ended_at is null\s*and puerta_puede\(s\.event_date_id, uid, s\.door_staff_id\)/.test(ultimaFn("puerta_acceso"))) falla(G, M, 0, "puerta_acceso: la sesión abierta de esa persona y puerta_puede");
     for (const fn of ["puerta_entrada", "puerta_rsvp", "puerta_contar", "puerta_noche"]) if (!/s := puerta_sesion\(p_session, p_user\);/.test(ultimaFn(fn))) falla(G, M, 0, `${fn}: la base vuelve a revisar la sesión y el acceso`);
     if (!/if not puerta_acceso\(p_session, p_user\) then raise exception 'puerta_sin_acceso/.test(ultimaFn("puerta_sesion"))) falla(G, M, 0, "puerta_sesion: sin acceso = excepción");
@@ -10692,7 +10699,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|fecha-real|numero-escrito|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|tarjeta-viva|cobro\/[a-z]+|llave-servidor|plazo-negocio|citas-tope|tope-persona|cita-recibo|retencion-legal)$/; // retencion-legal (S-47): la carga ts-servidor.cjs · // llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2) // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|cuenta-activa|intento-tarjeta|foto-nueva|fecha-real|numero-escrito|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|tarjeta-viva|cobro\/[a-z]+|llave-servidor|plazo-negocio|citas-tope|tope-persona|cita-recibo|retencion-legal)$/; // retencion-legal (S-47): la carga ts-servidor.cjs · // llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2) // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -10994,6 +11001,7 @@ const guardianes = {
       ["apps/web/lib/inmuebles.ts", /^\s*array\[\$\{HOY_SQL\}::text, \(date_trunc\('month', \$\{HOY_SQL\}\) \+ interval '1 month'\)::date::text, \(date_trunc\('month', \$\{HOY_SQL\}\) \+ interval '1 month 14 days'\)::date::text,$/,
         "Inmuebles: atajos de «disponible desde» sobre date_trunc('month') (siempre un día 1): no desborda y no es dinero"],
       ["apps/web/lib/inmuebles.ts", /^\s*\(date_trunc\('month', \$\{HOY_SQL\}\) \+ interval '2 months'\)::date::text\] as fechas$/, "Inmuebles: el mismo atajo (el día 1 de dentro de dos meses)"],
+      ["apps/web/lib/ninos-sigue.ts", /^\s*coalesce\(\(details->>'starts_on'\)::date, coalesce\(confirmed_at, sent_at\)::date\) \+ make_interval\(months => coalesce\(\(details->>'contract_m'\)::int, 0\)\)\)`; ?$/, "¿Sigue viniendo?: hasta cuándo dura un contrato, contado una sola vez desde su inicio; no es un período de cobro (no mueve dinero ni se encadena)"],
       [PT, /^\s*where patrocinio_a_la_vez\(\$1, \$2, x\.t, x\.t \+ case when \$6 = 'week' then interval '7 days' else interval '1 month' end, null\) < \$5\) as libre`,$/,
         "puestosLibres: el aviso de «desde cuándo se libera un puesto» (una estimación para la pantalla; al pagar, fechasPeriodo y la base lo vuelven a revisar con candado)"],
       [PE, /^\s*where patrocinio_evt_a_la_vez\(\$1, x\.t, case when \$5 = 'until_event' then greatest\(\$3::timestamptz, x\.t \+ interval '1 hour'\) when \$5 = 'month' then x\.t \+ interval '1 month' else x\.t \+ interval '7 days' end, null\) < \$4\) as libre`,$/,
@@ -20773,6 +20781,7 @@ const guardianes = {
       ["apps/web/lib/rentas.ts", "rentaCliente", "liquidarDeposito: la persona misma acepta el daño de su renta (no es el equipo)"],
       ["apps/web/lib/rentas.ts", "rentaNegocio", "liquidarDeposito: el negocio decide sobre su renta desde su panel (no es el equipo; el daño de una renta de su negocio en Colas lo cierra abrir(): equipoNoActuaSobreSuNegocio)"],
       ["apps/web/lib/rentas.ts", "barrerRentas", "liquidarDeposito: el barrido, sin nadie del equipo (los plazos de la renta)"],
+      ["apps/web/lib/inscripciones.ts", "terminarInscSeguridad", "S-46 (decisión IY): devolución total y automática a TODAS las inscripciones de un lugar cerrado por seguridad; nadie elige a quién ni cuánto. Quien cerró el lugar ya pasó por decidirEstafa: ni su negocio ni una ayuda suya"],
     ], dUsadas = new Set(), DINERO = /\b(anotarDevolucionPago|anotarDevolucionOperacion|devolverOperacion|devolverPago|reponerEn)\(/g, CB = "apps/web/lib/cobros.ts";
     let porAdmin = 0;
     for (const f of codigo) {
@@ -21012,8 +21021,10 @@ const guardianes = {
       [AN, "hacer", N, String.raw`c, e\.s\.id, b\.id`, /return fn\(c, e\.s, b, e\.m\)/], [AN, "pedirFusion", N, String.raw`c, s\.id, o\.id`, /encolarCambio\(/],
       [AN, "noEsDuplicado", N, String.raw`c, s\.id, b`, /insert into business_dup_decisions/], [AN, "resenaOcultar", P, String.raw`c, s\.id, r\.autor`, /update reviews/],
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
-      [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
+      [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
+      // FI-1a · Cancelar o cerrar una fiesta desde el equipo: ni la de su propia cuenta ni la de un negocio suyo.
+      [L + "fiestas-equipo.ts", "equipoFiesta", P, String.raw`c, s\.id, o0\.uid`, /update operations set status/], [L + "fiestas-equipo.ts", "equipoFiesta", N, String.raw`c, s\.id, o0\.biz`, /update operations set status/],
       // C-2a · Cerrar una cotización o una pieza desde el equipo: ni la de su propia cuenta ni la que va a un negocio suyo.
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", N, String.raw`c, s\.id, \.\.\.q\.negocios`, /update service_requests set status = 'cancelled'/],
@@ -21024,6 +21035,8 @@ const guardianes = {
       [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // 9dd-9 · La nota de una diferencia de la conciliación de DoorDash (explicar, cerrar, reabrir): el dinero de un negocio suyo lo decide otra persona.
       ["apps/web/lib/drive-conciliacion.ts", "notaDriveDif", N, String.raw`db\(\), s\.id, d\.negocio`, /insert into drive_reconciliation_notes/],
+      // H-3 · Retirar o devolver una declaración (seguro, garantía) de un negocio: nunca la del suyo.
+      [A + "acciones-confianza-hogar.ts", "declaracionQuitar", N, String.raw`c, s\.id, negocio`, /update business_declarations set/],
       // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
@@ -21040,6 +21053,7 @@ const guardianes = {
       [AEV, "evtCancelarAdmin", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /cancelarEvento\(/], [AEV, "evtCongelar", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /congelarVenta\(/],
       [AEV, "evtCasoCancela", N, String.raw`db\(\), s\.id, q\.biz`, /organizadorPaso\(|update queue_items/],
       [ER, "decidirEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/], [ER, "ocultarEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/],
+      ["apps/web/lib/frenar.ts", "soltarPagosEvt", N, String.raw`c, s\.id, negocio`, /update event_organizers/], ["apps/web/lib/frenar.ts", "mantenerPagosEvt", N, String.raw`c, s\.id, negocio`, /update queue_items/],
       [ER, "organizadorPaso", N, String.raw`c, s\.id, negocio`, /insert into event_organizers/], [EA, "ajustarCupo", N, String.raw`c, s\.id, f\.biz`, /insert into event_stock_overrides|update events set/],
       [EA, "extenderVenta", N, String.raw`c, s\.id, f\.biz`, /update event_dates set/], [EL, "retenerLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/],
       [EL, "soltarLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/], [DS, "fijarDestacado", N, String.raw`c, s\.id, p\.negocio`, /insert into featured/],
@@ -21206,10 +21220,11 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
-      [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
-      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
+      [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] },
+      [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
+      [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] },
       [A + "acciones-alcohol.ts"]: { licAlcProponer: [], licAlcConfirmar: [], licAlcRechazar: [], licAlcRevocar: [], alcNegocioPausa: ["hacer"], alcArticuloPausa: ["hacer"],
         alcCuenta: ["cuentaSinAlcohol"], alcCasoCerrar: ["cuentaSinAlcohol"], alcPropuestaCancelar: [], alcCatalogoConfirmar: [] },
@@ -21218,7 +21233,7 @@ const guardianes = {
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopReleer: ["releer"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
       [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
-        liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
+        liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"], evtPagosCongelados: ["soltarPagosEvt", "mantenerPagosEvt"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
@@ -21237,6 +21252,7 @@ const guardianes = {
     };
     const SIN_NEGOCIO = [
       ["apps/web/app/admin/acciones-retirar.ts", ["retirarCambio"], "ADM-20 · quien pidió un cambio sensible retira SU pedido (cuenta_que_queda de quien lo pidió): no aplica, decide ni cambia nada del negocio (guardián deshacerAntesDeQuePase)"],
+      [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [ACG, ["etiquetaGuardar"], "el rótulo ES/EN de una etiqueta de Auto de toda la plataforma (esp_etiquetas, 0516): no recibe ni cambia un negocio"],
       ["apps/web/app/admin/acciones-permisos.ts", ["reglaAgregar", "reglaEstado", "subControl"], "CA-7a: las reglas de permisos de un estado entero y el control de una subcategoría entera (de toda la plataforma): no reciben ni cambian un negocio"],
@@ -21246,7 +21262,7 @@ const guardianes = {
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
       [ATX, ["exportarTx", "verRutaTx", "verLlamadasTx", "disputaSimular", "disputaSimularResultado"], "lectura (con motivo, o las llamadas de un pedido sin números ni PIN), o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
-      [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado"], "las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
+      [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado", "sopGuardia"], "la guardia de quien la toca (solo la suya) y las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
       [AEV, ["evtBoleto", "liqCsv", "evtFormato", "evtFormatoCategoria", "evtGenero", "evtCasoSenal"], "el boleto es de quien lo compró (reenviar, reemitir o anular no mueve dinero), un CSV, el catálogo de formatos y géneros, o abrir un caso de una persona"],
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
@@ -27006,7 +27022,7 @@ const guardianes = {
     // público (falla cerrado) hasta que se agregue a DESTINO_PRIVADO; una consulta que exige private (soporte, repartidor) es de un destino privado.
     const DESTINO_PRIVADO = new Set(["request", "appointment", "trip", "help", "line", "estimate_line", "support", "delivery", "chat", "dm", "claim"]);
     // (b) que toman la foto de la persona para un destino PRIVADO sin exigir private: el daño de una renta (su permiso sale de la renta).
-    const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts"]);
+    const TOMA_PRIVADA = new Set(["apps/web/lib/rentas.ts", "apps/web/lib/foto-nueva.ts" /* la balanza y el daño de una renta: los ven el cliente y el negocio de ESE pedido */]);
     const exige = (q) => /\bnot (?:[a-z]\.)?private\b/.test(q) && /\bnot (?:[a-z]\.)?rev_sin_c2\b/.test(q), pidePrivada = (q) => /\band (?:[a-z]\.)?private\b/.test(q.replace(/\bnot (?:[a-z]\.)?private\b/g, ""));
     for (const x of codigo) {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x)) continue;
@@ -30012,7 +30028,10 @@ const guardianes = {
         const t = T[k]; if (!t) continue;
         const b = new RegExp(`const ${v} = [\\s\\S]*?;\\n`).exec(t)?.[0] ?? "";
         if (!/const pideCx = nm\(pideAlCancelar\(/.test(t) || !/\$\{pideCx \|\| sinCargo\}/.test(b)) falla(G, ANTES[k], 0, `la hoja de cancelar (${v}) no dice lo que se intentará según el cobro (pideCx = pideAlCancelar(…)): diría «te devolvemos» antes de actuar`);
-        if (k === "viaje" ? !/\(retenido \|\| cobrado\) && mitad > 0 \?/.test(b) || !/resto > 0 \?/.test(b) : !/cobrado && queda > 0 \?/.test(b)) falla(G, ANTES[k], 0, `la rama tarde de la hoja (${v}) no mira el cobro (cobrado && queda > 0; el viaje: retenido o cobrado, la mitad y el resto)`);
+        if (k === "viaje" ? !/\(retenido \|\| cobrado\) && mitad > 0 \?/.test(b) || !/resto > 0 \?/.test(b)
+          // S-62 · Inscripciones: el costo sale de la cuenta única que también usa el servidor, y esa cuenta mira el cobro.
+          : k === "insc" ? !/: costoCx\.cents > 0 \? E2\(/.test(b) || !/const costoCx = alCancelarInsc\(\{/.test(t) || !/return \{ cents: o\.empezo && o\.mat > 0 && \(o\.pago === "captured" \|\| o\.pago === "partially_refunded"\) \? Math\.max\(0, o\.monto - o\.devuelto\)/.test(sinComent("apps/web/lib/inscripciones-comun.ts"))
+          : !/cobrado && queda > 0 \?/.test(b)) falla(G, ANTES[k], 0, `la rama tarde de la hoja (${v}) no mira el cobro (cobrado && queda > 0; el viaje: retenido o cobrado, la mitad y el resto)`);
         if (/de \$\{(usdN|dinero|usdI)\((dep|x\.tot|x\.mat|x\.pago\.monto)\)\}\)? se queda/.test(b)) falla(G, ANTES[k], 0, `la hoja (${v}) dice que se queda el depósito entero: va lo que queda de lo cobrado (queda)`);
       }
       for (const k of ["noche", "viaje", "fiesta", "insc"]) if (T[k] && (!/pideSoltarSi\("confirman", /.test(T[k]) || !/pideSoltarSi\("sirve", /.test(T[k]))) falla(G, ANTES[k], 0, "«Si no confirman / no te sirve» no mira si hay algo retenido (pideSoltarSi): prometería que se libera sin depósito");
@@ -37966,8 +37985,8 @@ const guardianes = {
     const G = "cancelarEnvioNegocioDevuelve", EC = "apps/web/lib/envios-cancelar.ts", AC = "apps/web/app/panel/acciones-envios.ts", UI = "apps/web/app/panel/Envios.tsx", RD = "apps/web/lib/repartidor-dinero.ts";
     const t = sinComent(EC), f = cuerpoFn(t, "cancelarEnvioConDevolucion");
     if (!f) { falla(G, EC, 0, "falta cancelarEnvioConDevolucion"); return; }
-    if (!/export async function cancelarEnvioConDevolucion\(quien: \{ userId: string; negocio: string \}, numero: string, llave: string\)/.test(t))
-      falla(G, EC, 0, "cancelarEnvioConDevolucion no recibe monto: solo quién, el número y la llave (el servidor decide lo que se devuelve)");
+    if (!/export async function cancelarEnvioConDevolucion\(quien: \{ userId: string; negocio: string \}, numero: string, llave: string, pagar: boolean\)/.test(t))
+      falla(G, EC, 0, "cancelarEnvioConDevolucion no recibe monto: solo quién, el número, la llave y si tiene «Cobros» (el servidor decide lo que se devuelve)");
     if (/leg_charge_refunds \(|into leg_charge_refunds|update leg_charge_refunds/.test(t)) falla(G, EC, 0, "envios-cancelar.ts no escribe devoluciones: nacen por devolucionDelNegocio (intencionDevolucionTramo)");
     const iTx = f.indexOf("r = await tx(async (c)"), iMov = f.indexOf("tramo_mover("), iDev = f.indexOf("await RD.devolucionDelNegocio(c, quien, k.id, MOTIVO, `dev-env-${llave}-c${k.id}`, ids)"), iAud = f.lastIndexOf("'envio.cancelar_devolucion'"), iRet = f.indexOf("return { ok: true, ids, devs");
     if (iTx < 0 || !(iTx < iMov && iMov < iDev && iDev < iAud && iAud < iRet)) falla(G, EC, 0, "cancelar, devolver (devolucionDelNegocio, con su llave por cobro) y la auditoría, en este orden y en la MISMA transacción (juntos o ninguno)");
@@ -38002,7 +38021,7 @@ const guardianes = {
     if (!/if \(ins\) await c\.query\(`insert into audit_entries \(actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason\) values \('user', \$1, 'repartidor\.devolver_tramo'/.test(it))
       falla(G, RD, 0, "intencionDevolucionTramo (el negocio): auditado como «user» (no «staff»), en la transacción de quien llama");
     const ac = sinComent(AC), ce = cuerpoFn(ac, "envCancelar");
-    if (!/cancelarEnvioConDevolucion\(quien\(a\), String\(numero \?\? ""\), String\(llave\)\)/.test(ce) || /cents|centavos|monto/i.test(ce)) falla(G, AC, 0, "envCancelar manda solo el envío y la llave (nunca un monto) y el negocio sale de la sesión (quien(a))");
+    if (!/cancelarEnvioConDevolucion\(quien\(a\), String\(numero \?\? ""\), String\(llave\), !!\(await accesoPanel\(id, "pay"\)\)\)/.test(ce) || /cents|centavos|monto/i.test(ce)) falla(G, AC, 0, "envCancelar manda solo el envío y la llave (nunca un monto) y el negocio sale de la sesión (quien(a))");
     if (!/c\.setUi\(\{ envCanc: \{ n, llave: nuevaLlave\(\) \} \}\)/.test(sinComent(UI)) || !/envCancelar\(id, n, canc\.llave\)/.test(sinComent(UI))) falla(G, UI, 0, "la pantalla pone UNA llave al abrir la confirmación y la manda al confirmar");
   },
 
@@ -38539,7 +38558,7 @@ const guardianes = {
         const q = async (sql, v) => { A.sql.push(String(sql)); return { rows: [], rowCount: 0 }; };
         const st = { ErrorStripe, stripe: async (...a) => { A.stripe.push(JSON.stringify(a)); throw new ErrorStripe("red", null); }, stripeArchivo: async (...a) => { A.stripe.push(JSON.stringify(a.map((x) => ({ ...x, cuerpo: null })))); throw new ErrorStripe("red", null); } };
         const stubs = { "../db": { db: () => ({ query: q }), tx: async (fn) => fn({ query: q }) }, "../entorno": { ENTORNO: entorno }, "../llaves-proveedores": { llaveYa: () => (clave ? "sk_test_guardian" : null), llave: async () => (clave ? "sk_test_guardian" : null) },
-          "./stripe": st, "../tiendas/revision": { pagoBloqueado: async () => null } };
+          "./stripe": st, "./intento-tarjeta": { ESPERA_BANCO: { es: "", en: "" }, empezarIntento: async (x, llave) => ({ ok: true, i: { id: null, idem: llave, meta: x.meta } }), cerrarIntento: async (_i, r) => r }, "../tiendas/revision": { pagoBloqueado: async () => null } };
         const mod = { exports: {} };
         delete process.env.TOLATINO_PAGOS_SIMULADOR;
         new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m in stubs) return stubs[m]; if (m === "node:crypto") return require("crypto"); throw new Error("sin " + m); });
@@ -39123,7 +39142,7 @@ const guardianes = {
       "action_keys"]) if (!activas.includes(t)) falla(G, J, 0, `${t} sale de «activas»: la tanda 2 (Seguridad · S-02) no se afloja`);
     const vistas = new Set();
     for (const t of [...activas, ...pend, ...fuera]) { if (!/^[a-z_][a-z0-9_]*$/.test(t)) falla(G, J, 0, `«${t}» no es un nombre de tabla`); if (vistas.has(t)) falla(G, J, 0, `${t} está en dos listas`); vistas.add(t); }
-    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "legal"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo o legal)`); }
+    for (const t of activas) { const x = L.activas[t]; if (!x?.motivo || !["persona", "operacion", "sistema", "conversacion", "conversacion_mensaje", "silla", "negocio", "chat_hilo", "chat_mensaje", "reparto_mensaje", "soporte_mensaje", "compa_mensaje", "pago", "encargo", "legal", "comprador", "persona_sola", "mercado", "puesto", "puesto_producto", "puesto_invitacion", "puesto_apartado", "puesto_linea"].includes(x?.politica)) falla(G, J, 0, `${t}: cada activa lleva su motivo y su política (persona, operacion, sistema, conversacion, conversacion_mensaje, silla, negocio, chat_hilo, chat_mensaje, reparto_mensaje, soporte_mensaje, compa_mensaje, pago, encargo, legal o una de los puestos)`); }
     for (const t of pend) { const x = L.pendientes[t]; if (!x?.motivo || !Number.isInteger(x?.tanda) || x.tanda < 2) falla(G, J, 0, `${t}: cada pendiente lleva su tanda (2 o más) y su motivo`); }
     for (const t of fuera) if (typeof L.fuera[t] !== "string" || L.fuera[t].length < 10) falla(G, J, 0, `${t}: lo que queda fuera lleva su motivo`);
     if (!existsSync(M1)) falla(G, M1, 0, "falta la migración de RLS de la tanda 1");
@@ -39137,6 +39156,16 @@ const guardianes = {
     // S-47 (1123) · legal: la más estrecha: solo el sistema y un Admin activo; el resto del equipo, la persona y el negocio NO entran.
     const POL = { legal: /^\(coalesce\(\(select acceso_texto\(\)\) like 'sistema:%', false\) or \(select acceso_es_admin\(\)\)\)$/,
       encargo: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from operations o where o\\.id = operation_line_encargo\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      // 22 dic (P-3, 0557) · tan estrechas como la de los encargos (el equipo no entra): la copia del comprador en un pedido de mayoreo y su perfil.
+      comprador: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from operations o where o\\.id = operation_comprador\\.operation_id and \\(coalesce\\(o\\.user_id = ${US}, false\\) or coalesce\\(o\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      persona_sola: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(user_id = ${US}, false\\)\\)$`),
+      // 22 dic (P-3, 0558) · los puestos: el vendedor, el suyo; el mercado, los suyos. El equipo ve puestos y productos (los oculta), nunca invitaciones ni apartados.
+      mercado: new RegExp(`^${VT} or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto: new RegExp(`^${VT} or coalesce\\(vendedor_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto_producto: new RegExp(`^${VT} or exists \\(select 1 from mercado_puestos p where p\\.id = puesto_productos\\.puesto_id and \\(coalesce\\(p\\.vendedor_id = ${US}, false\\) or coalesce\\(p\\.business_id = ${NE}, false\\)\\)\\)\\)$`),
+      puesto_invitacion: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(business_id = ${NE}, false\\)\\)$`),
+      puesto_apartado: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or coalesce\\(user_id = ${US}, false\\) or coalesce\\(business_id = ${NE}, false\\) or exists \\(select 1 from mercado_puestos p where p\\.id = puesto_apartados\\.puesto_id and coalesce\\(p\\.vendedor_id = ${US}, false\\)\\)\\)$`),
+      puesto_linea: new RegExp(`^\\(coalesce\\(\\(select acceso_texto\\(\\)\\) like 'sistema:%', false\\) or exists \\(select 1 from puesto_apartados a where a\\.id = puesto_apartado_lineas\\.apartado_id\\)\\)$`),
       persona: new RegExp(`^${VT} or user_id = ${US}\\)$`), sistema: new RegExp(`^${VT}\\)$`),
       operacion: new RegExp(`^${VT} or exists \\(select 1 from operations o where o\\.id = op_private\\.operation_id and \\(o\\.user_id = ${US} or o\\.business_id = ${NE}\\)\\)\\)$`),
       // Seguridad · S-02 · las de dos personas (mensajes entre vecinos), con la comparación cerrada: sin declaración, ninguna fila.

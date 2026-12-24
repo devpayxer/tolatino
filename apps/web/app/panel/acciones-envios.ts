@@ -37,7 +37,7 @@ export async function envYaListo(id: string, numero: string): Promise<Res> {
 export async function envCancelar(id: string, numero: string, llave?: string): Promise<Res & { texto?: { es: string; en: string } }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   if (llave !== undefined) {
-    const r = await cancelarEnvioConDevolucion(quien(a), String(numero ?? ""), String(llave));
+    const r = await cancelarEnvioConDevolucion(quien(a), String(numero ?? ""), String(llave), !!(await accesoPanel(id, "pay")));
     return r.ok ? { ok: true, texto: textoCancelado(r) } : { ok: false, mensaje: r.msg };
   }
   const r = await cancelarEnvio(quien(a), String(numero ?? ""), await envioDelNegocio(a.negocio.id, String(numero ?? "")));

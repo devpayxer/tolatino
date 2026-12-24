@@ -65,13 +65,13 @@ export async function modoDeOperacion(numero: string): Promise<ModoPago> {
    que no, no hay pedido), así que la operación todavía no existe para leer operations.alcohol: la base lo cierra al confirmar (0441, payments_alcohol_obo:
    un pedido con alcohol cuyo cobro no salió a nombre del negocio, o uno sin alcohol que sí, no se guarda). La comisión y el cargo de servicio son los de
    siempre (F4, 13 dic: iguales mientras contesta el abogado; el valor separado lo trae 0444). Sin alcohol, lo de siempre byte a byte. */
-export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
+export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean; bp?: number /* P-3 · la comisión de mayoreo, congelada en su pedido */ }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471): el motor de cobros; respeta lo ya declarado
   // 23 dic (TAR-1) · La tarjeta sigue guardada y es de quien paga: comida, mercado, tienda (apartado, envío, encargo) y las cuotas del plan pasan por aquí.
   const tv = await tarjetaParaCobrar(x.userId, x.pm);
   if (!tv.ok) return { ...tv, comision: 0, servicio: 0 };
   const tipo = x.tipo ?? "ped", cargos = Math.max(0, Math.round(x.cargos ?? 0));
-  const com = tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
+  const com = x.bp != null ? Math.max(0, Math.floor((Math.round(x.subtotal) * x.bp + 5000) / 10000)) : tipo === "apt" ? await comision(c, tipo, x.subtotal) : await comisionDeRegla(c, tipo, x.subtotal, x.regla ?? null);
   const fee = Math.min(com + cargos, x.total), servicio = Math.min(cargos, fee);
   const aNombreDe = x.alcohol === true ? await vendedorDelNegocio(c, x.negocio) : null;
   if (x.alcohol === true && aNombreDe !== x.cuenta) return { ok: false, codigo: "a_nombre_de", mensaje: { es: "Este negocio no puede cobrar este pedido ahora. Prueba más tarde o elige otro.", en: "This business cannot charge this order right now. Try later or choose another." }, comision: fee, servicio };
@@ -117,6 +117,11 @@ async function vendedorDelNegocio(c: Q, negocio: string): Promise<string | null>
    lo exige: 0441). */
 export async function vendedorDeOperacion(c: Q, opId: string): Promise<string | null> {
   return (await c.query<{ obo: string | null }>(`select stripe_on_behalf_of as obo from payments where operation_id = $1::bigint order by id limit 1`, [opId])).rows[0]?.obo ?? null;
+}
+/* DF · La persona aceptó menos antes del cobro: lo que se va a cobrar, la comisión y la parte del cargo de servicio bajan juntos en lo retenido. */
+export async function bajarLoRetenido(c: Q, opId: string, total: number, comision: number, servicio: number): Promise<void> {
+  await c.query(`update payments set amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int), updated_at = now()
+    where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId, total, comision, servicio]);
 }
 export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
   // Seguridad · S-02 (0471) · El cobro y la tarjeta son de quien paga (RLS): ANTES de anotarlo, si la transacción aún no declara a nadie, declara a esa
@@ -562,6 +567,16 @@ export async function soltarVerificacion(pi: string, x: ContextoSuelta): Promise
   if (r.e === "liberada") await db().query(`update payment_actions set status = 'soltada' where pi = $1::text and status in ('pendiente', 'verificada')`, [pi]);
   return r;
 }
+/* 23 dic (S-48) · Lo mismo que ya hace el pedido (retenerPedido), para una reserva con su misma llave: si el banco verificó OTRO monto (la matrícula cambió entre el
+   primer toque y el que sigue a la hoja del banco), esa retención se suelta y no se reusa: daría por retenido un monto que no lo está. false = no se soltó: no se sigue. prefijo: con cualquier
+   tarjeta (ahora no se retiene nada y la pantalla ya no manda cuál). */
+export async function soltarOtroMonto(c: Q, x: { base: string; prefijo?: boolean; monto: number; userId: string; negocio: string; ciudad: string | null; numero: string }): Promise<boolean> {
+  const v = (await c.query<{ pi: string; amt: number }>(
+    `select a.pi, a.amount_cents as amt from payment_actions a where (a.base_idem = $1::text or ($4::boolean and left(a.base_idem, length($1::text)) = $1::text)) and a.user_id = $2::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
+        and a.amount_cents <> $3::int and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at desc limit 1`, [x.base, x.userId, x.monto, x.prefijo === true])).rows[0];
+  return !v || (await soltarVerificacion(v.pi, { que: { es: `Verificación del banco de ${x.numero} con otro monto (${money(v.amt)}; ahora ${money(x.monto)})`, en: `Bank verification of ${x.numero} for another amount (${money(v.amt)}; now ${money(x.monto)})` },
+    monto: v.amt, persona: x.userId, negocio: x.negocio, ciudad: x.ciudad, luego: "sigue", ultimo: false })).e === "liberada";
+}
 /* 9dd-10 · El pedido cuyo monto cambió (la pantalla manda otra clave y la del intento anterior): la verificación del banco que ese intento dejó retenida a
    nombre de quien pide (ord-<clave>-…, sin cobro en el libro) se suelta ya, si ese intento no llegó a ser un pedido. Antes quedaba retenida hasta que la
    soltaba el barrido (verificacion_min). Dentro de la transacción del pedido, con el candado del negocio puesto: un envío con la clave vieja espera detrás. */
@@ -596,8 +611,10 @@ export async function soltarVerificacionVieja(c: Q, userId: string, clave: strin
 /* 25 nov (revisión de ae940a7) · «completar»: la regla ya se había empezado a aplicar (reglaCobradaAt) y el proceso murió antes del aviso o de la alerta:
    se vuelve a aplicar (idempotente: la misma llave vcx-, perdio) y se completa lo que falta, con su propio texto. */
 async function cobradaConSuRegla(opId: string, motivo: Msg, como: "soltar" | "barrido" | "reparar" | "completar"): Promise<import("./devolucion-cancelar").Soltada> {
-  const c = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; num: string; kind: string; tarde: boolean }>({ sistema: "cobros" }, 
+  const c = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; num: string; kind: string; tarde: boolean; sola: boolean }>({ sistema: "cobros" }, 
     `select y.id::text, y.amount_cents as amt, y.business_id as biz, y.city_id as city, o.number as num, o.kind,
+            coalesce(o.kind = 'appointment' and o.status = 'cancelled' and o.cancelled_by = 'user' and o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false'
+              and o.cancelled_at > now() - interval '9 days' and o.scheduled_at > now() - interval '9 days' and not exists (select 1 from disputes di where di.operation_id = o.id and di.status <> 'won'), false) as sola,
             coalesce(o.cancel_reason = 'tarde' and o.cancelled_by = 'user', false) as tarde from payments y join operations o on o.id = y.operation_id
       where y.operation_id = $1::bigint and y.kind in ('full', 'deposit') and y.status in ('captured', 'partially_refunded', 'refunded') order by y.id desc limit 1`, [opId])).rows[0];
   if (!c) return { e: "nada", monto: 0 };
@@ -644,6 +661,8 @@ async function cobradaConSuRegla(opId: string, motivo: Msg, como: "soltar" | "ba
     en: `${yaEs.en} The late cancellation was applied: ${money(regla.queda)} was kept${devT.en}. Check in Stripe that it matches; do not refund anything else.${avT.en}` }
     : como === "completar" ? { es: `${yaEs.es} No se pudo completar: aplícala a mano (viaje: devuelve lo que pasa de la mitad; evento privado: el depósito se queda con el restaurante) y díselo a quien pagó y al negocio.${ojo.es}`,
         en: `${yaEs.en} It could not be completed: apply it by hand (trip: refund what is over half; private event: the deposit stays with the restaurant) and tell the payer and the business.${ojo.en}` }
+    // S-82 · La cita que el cliente canceló sin perder nada: su devolución la pide sola citas-salidas › repararCanceladas (llave cx-<número>). Esta alerta es el rastro.
+    : c.sola ? { es: `${yaEs.es} El cliente no perdía nada: se le devuelve solo en la próxima hora (llave cx-${c.num}). No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.`, en: `${yaEs.en} The client owed nothing: it is refunded automatically within the hour (key cx-${c.num}). Do not refund anything by hand meanwhile; if that refund fails, it opens its own alert.` }
     : { es: `${yaEs.es} Revisa en Stripe si ese cobro correspondía: si no, devuélveselo al cliente.${ojo.es}`, en: `${yaEs.en} Check in Stripe whether that charge was due: if not, refund the client.${ojo.en}` };
   const nueva = await (await import("./dinero-alertas")).alertar("hold_stuck", `cobrada:${c.id}`, { monto: c.amt, negocio: c.biz, ciudad: c.city, detalle })
     .catch((e) => { console.error(`[cobrada] ${c.num}: la alerta cobrada:${c.id} no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; });
@@ -1475,8 +1494,10 @@ export type CobrosPanel = {
        (el cliente recibió todo de To'Latino; a ti se te descuenta solo lo que una devolución normal te habría quitado). Esas devoluciones no salen en
        «devuelto» (no tocaron tu transferencia): salen aquí, una sola vez. */
     driveDev: number };
-  cobros: { num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
+  cobros: { num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }[];
   tasa: number;
+  /* IV (POR-7) · La comisión de cada cosa que ESTE negocio cobra (lib/cobro-panel.ts); la pone la página del panel. */
+  tasas?: Array<import("./cobro-panel").TasaCobro>;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
   eventos?: import("./evt-liquidacion").LiqPanel;
   /* Encargo «paga» (BI) · La línea propia de los viajes de repartidores independientes que el negocio cubre (lib/reparto-paga.ts › viajesDeLaSemana): se
@@ -1521,8 +1542,8 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
               coalesce(sum(p.service_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as servicio,
               coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
          from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
-    qAcceso<{ num: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
-      `select o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
+    qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
+      `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
@@ -1550,7 +1571,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
-    cobros: L.rows.map((r) => ({ num: r.num, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
+    cobros: L.rows.map((r) => ({ num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
     viajes,
   };

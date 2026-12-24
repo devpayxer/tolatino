@@ -6,6 +6,7 @@ import { idioma } from "@/lib/idioma";
 import { resumen } from "@/lib/mi-cuenta";
 import { motivoBi, sinPunto } from "@/lib/motivos-plantilla";
 import { misNegocios } from "@/lib/panel";
+import { misPuestos } from "@/lib/puestos";
 import { estadoVecino } from "@/lib/compa/hoja";
 import { casosAbiertos, horario } from "@/lib/soporte";
 import { horarioCorto } from "@/lib/soporte-comun";
@@ -25,7 +26,7 @@ export default async function Page() {
   const u = await yo();
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta")}`);
   const lang = await idioma(), es = lang === "es";
-  const [sanciones, dirs, me, r, nv, negs, del, com, sopN, sopH, compa, repartir] = await Promise.all([
+  const [sanciones, dirs, me, r, nv, negs, del, com, sopN, sopH, compa, repartir, puesto] = await Promise.all([
     db().query<{ kind: string; reason: string; ends_at: string | null }>(
       `select kind, reason, ends_at from sanctions where target_kind = 'user' and target_id = $1::text and kind in ('adv', 'mute7', 'nopub')
           and lifted_at is null and (ends_at is null or ends_at > now()) order by starts_at desc limit 3`, [u.id]),
@@ -39,11 +40,14 @@ export default async function Page() {
     estadoVecino(u.id).then((e) => e.encendido).catch(() => false),
     // 9w-10 · «Reparte con To'Latino» (entrada al alta del independiente): solo si el interruptor reparto.independientes de su ciudad está encendido (la base decide).
     ubicacion(u).then((l) => altaEncendida(l.c.id)).catch(() => false),
+    // P-3 · «Mi puesto»: quien lleva uno, o la entrada del código donde los puestos están encendidos.
+    Promise.all([misPuestos(u.id), ubicacion(u).then((l) => db().query<{ on: boolean }>(`select flag_en_ciudad('mercados.puestos', $1) as on`, [l.c.id])).then((x) => !!x.rows[0]?.on)])
+      .then(([L, on]) => (L.length || on ? { n: L.length, pendientes: L.reduce((a, p) => a + p.pendientes, 0) } : null)).catch(() => null),
   ]);
   const c0 = com.rows[0];
   return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ?? null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
     nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocio={negs[0] ? { id: negs[0].id, name: negs[0].name } : null}
     sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: sinPunto(motivoBi(x.reason)[es ? "es" : "en"]), hasta: x.ends_at }))}
     com={c0?.en ? { rango: c0.rango, nombre: c0.nombre ?? { es: "Recluta", en: "Recruit" }, monedas: c0.monedas } : null}
-    soporte={{ abiertos: sopN, horario: horarioCorto(sopH, es), compa }} repartir={repartir} />;
+    soporte={{ abiertos: sopN, horario: horarioCorto(sopH, es), compa }} repartir={repartir} puesto={puesto} />;
 }

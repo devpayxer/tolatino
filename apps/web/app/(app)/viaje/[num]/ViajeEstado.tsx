@@ -45,7 +45,7 @@ export function ViajeEstado({ x, es, pago, franja = null }: { franja?: ReactNode
     if (r.ok) { setFlash(que === "aceptar" ? E2("Listo: tu mudanza quedó confirmada", "Done: your move is confirmed") : E2("Listo: no se cobró nada", "Done: nothing was charged")); setTimeout(() => setFlash(null), 3200); refrescar(router); }
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, el mismo «Aceptar» con la misma clave.
     else if (que === "aceptar" && V.pide(r, () => { void precio("aceptar"); })) return;
-    else { setError(es ? r.msg.es : r.msg.en); if (que === "aceptar") void llave.otra(); }
+    else setError(es ? r.msg.es : r.msg.en); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
   };
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);

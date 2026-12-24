@@ -49,7 +49,7 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     const c3 = cita(solo.id, Ana, '', { d: 6, h: 10 }), [dd, mm] = sql(`select (t::date - (now() at time zone '${TZ}')::date) || '|' || (ceil((extract(hour from t) * 60 + extract(minute from t)) / 30) * 30)::int from (select (now() at time zone '${TZ}') + interval '3 hours' as t) x`).split('|').map(Number);
     const [d3, m3] = mm > 1350 ? [dd + 1, 0] : [dd, mm]; bien(await prop(solo, c3, d3, m3), 'proponer'); ok(enLaPropuesta(c3) && faltan(c3) < 330, `propone una hora de dentro de tres: vence a esa hora (${faltan(c3)} minutos)`);
     // La solicitud nueva: la hora pedida ya no cuenta (el negocio no puede), la propuesta sí.
-    const c4 = cita(N.bell.id, Ana, '', 120, { status: 'pending' }); bien(await otra(N.bell, c4), 'otra hora'); ok(enLaPropuesta(c4) && !enLaCita(c4) && faltan(c4) > 120, `solicitud para dentro de dos horas: vence a la hora propuesta, no a la pedida (${faltan(c4)} minutos)`);
+    const c4 = cita(N.bell.id, Ana, '', 120, { status: 'pending' }); bien(await otra(N.bell, c4), 'otra hora'); ok(enLaPropuesta(c4) && prop1(c4, `respond_by > (select scheduled_at from operations where id = operation_id)`) === 't', `solicitud para dentro de dos horas: vence a la hora propuesta, no a la pedida (${faltan(c4)} minutos)`);
     // Configuración, por su acción real.
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'); volver = X.configurar('cita_prop_h', 24);
     for (const v of ['1', '73']) if ((await accion(S, CFG, ['cita_prop_h', v, 'prueba']))?.ok !== false) throw new Error('ASSERT fuera de 2 a 72 no entra');

@@ -13,10 +13,11 @@ import type { CambioPrecio } from "@/lib/dinero-comun";
 import { repProponer, repQuitar } from "./acciones-repartidores";
 import { bloquesCobrosIndep, bloquesEnviosLista, bloquesEnvioDetalle, bloquesRepartidorDetalle, bloquesSinRepartidor, type RepFila, type TerminosForm } from "./envios-bloques";
 import { uuid } from "@/lib/uuid";
+import { notaCobros } from "./cobros-permiso";
 import type { Ctx, Sec } from "./Panel";
 
 export type EnvPanel = { filas?: FilaPanel[]; siguiente?: string | null; cobros?: CobroIndep | null; sinRep?: SinRepartidor | null;
-  det?: { e: EnvioVisto; linkVigente: boolean; buscarRestan: number; listo: boolean; busqueda?: BusquedaVivo | null; llamarTramo?: string | null; tramoSin?: string | null; equipo?: { id: string; nombre: string; enLinea: boolean }[] } | null };
+  det?: { e: EnvioVisto; linkVigente: boolean; buscarRestan: number; listo: boolean; cobrado?: boolean; busqueda?: BusquedaVivo | null; llamarTramo?: string | null; tramoSin?: string | null; equipo?: { id: string; nombre: string; enLinea: boolean }[] } | null };
 /* Una llave por confirmación de «Cancelar»: la misma llave otra vez nunca cancela ni devuelve dos veces (el servidor la guarda en la auditoría). */
 const nuevaLlave = () => uuid();
 type Filtro = "todos" | "activos" | "historial";
@@ -48,6 +49,8 @@ export function envioDetalle(c: Ctx): Sec | null {
   const B: Bloque[] = bloquesEnvioDetalle({ E2, e, listo: det.listo, linkVigente: det.linkVigente, volver: () => c.closeDet(), busqueda: det.busqueda, equipo: det.equipo,
     ocupado: c.pending, confirmaCancelar: confirma, no: () => c.setUi({ envCanc: undefined }),
     // Con un repartidor en camino se cancela como siempre («Cancelar · $3 para el repartidor»); sin él, se abre la confirmación que cancela CON devolución completa.
+    // S-50 · Con algo ya cobrado, cancelar devuelve dinero: sin «Cobros» no se abre la confirmación; se dice por qué.
+    sinCobros: conRepartidorEnCamino ? null : notaCobros(c, det.cobrado === true),
     cancelar: () => (conRepartidorEnCamino ? void c.run(() => envCancelar(id, n), E2("Envío cancelado.", "Shipment cancelled.")) : c.setUi({ envCanc: { n, llave: nuevaLlave() } })),
     confirmar: () => { if (canc) void c.run(() => envCancelar(id, n, canc.llave), (r: { texto?: { es: string; en: string } }) => r?.texto?.[lang], () => c.setUi({ envCanc: undefined })); },
     asignar: (rid) => { if (det.tramoSin) void c.run(() => envAsignar(id, n, det.tramoSin!, rid), E2("Asignado a tu equipo. Le llega la oferta.", "Assigned to your team. They get the offer.")); },

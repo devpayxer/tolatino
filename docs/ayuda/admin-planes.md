@@ -11,7 +11,7 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
   Free), cuándo termina o se cobra y el dueño. Acciones con motivo: **Extender prueba** (1 a 60 días), **Cortesía** (Pro sin
   cobro N días), **Quitar cortesía** (pasa a Free; nada se borra), **Reintentar cobro**.
 - **Comisiones:** la vigente por tipo (pedidos y mercado 10 %; citas, planes del hogar, inscripciones, fiestas, viajes y envíos y eventos privados 8 %;
-  apartados y rentas 6 %; boletos y noche 5 % + $1; reservaciones $0) y las programadas. En una ciudad con Márgenes propios, la de pedidos y mercado es
+  apartados y rentas 6 %; boletos y noche 5 % + $1; pedidos al por mayor de un mayorista confirmado 5 %, reservaciones $0) y las programadas. En una ciudad con Márgenes propios, la de pedidos y mercado es
   la de Márgenes. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia. **Anular la programada**
   (permiso aprobar, con motivo): mientras no rija, no entra en vigor y sigue la de hoy. En el último minuto antes de su fecha ya no se puede.
 

@@ -21,8 +21,8 @@ export function inscripcionesReservadas({ readFileSync, existsSync, falla, sinCo
   pide(n, N, ' && !porQueNoRecibe(kind, lic.estado), };', "la ficha y el panel dicen si recibe con la misma regla");
   for (const [de, a, que] of [["export async function inscribirme(", "export async function anotarmeEspera(", "inscribirse"], ["export async function anotarmeEspera(", "export async function ", "la lista de espera"], ["export async function ofrecerCupo(", "export async function ", "ofrecer un cupo"]])
     if (!/noRecibeNinos\(c, x\.id, x\.kn\)/.test(tramo(de, a))) falla(G, I, 0, `${que}: el servidor mira si el lugar recibe solicitudes de Niños, en la misma transacción`);
-  for (const [de, a, que] of [["export async function responderInsc(", "negocio", "confirmar o proponer otro grupo"], ["export async function inscCliente(", "o.biz", "aceptar otro grupo"]])
-    if (!tramo(de, "export async function ").includes(`const cerrado = await negocioNoRecibeNinos(c, ${a}); if (cerrado) return no(cerrado.es, cerrado.en);`)) falla(G, I, 0, `${que}: el servidor mira si el lugar recibe solicitudes de Niños`);
+  for (const [de, a, que, dice] of [["export async function responderInsc(", "negocio", "confirmar o proponer otro grupo", "cerrado.neg"], ["export async function inscCliente(", "o.biz", "aceptar otro grupo", "cerrado"]])
+    if (!tramo(de, "export async function ").includes(`const cerrado = await negocioNoRecibeNinos(c, ${a}); if (cerrado) return no(${dice}.es, ${dice}.en);`)) falla(G, I, 0, `${que}: el servidor mira si el lugar recibe solicitudes de Niños`);
   pide(una(sinComent(P)), P, "!porque", "la ficha no ofrece el botón si el lugar no recibe");
   for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== NC && f !== N && /porQueNoRecibe\s*=|function porQueNoRecibe|function licenciaCuidado/.test(sinComent(f))) falla(G, f, 0, "la regla de quién recibe en Niños vive en un solo sitio (lib/ninos-comun.ts y lib/ninos.ts)");
 
