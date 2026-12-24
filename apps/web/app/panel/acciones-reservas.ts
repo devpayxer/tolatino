@@ -4,7 +4,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { rsvCambio, rsvPaso, type PasoMesa } from "@/lib/reservas";
+import { cancelarMesaNegocio, horasMesaNegocio, proponerMesa, retirarMesa, rsvCambio, rsvPaso, type HorasMesaNegocio, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
 import { mirando, type ResHorario } from "./mirando";
 
@@ -46,6 +46,31 @@ export async function mesaPaso(id: string, numero: string, paso: PasoMesa): Prom
   if (paso in AV) await avisarMesa(String(numero), AV[paso as keyof typeof AV]);
   if (paso === "confirmar") await (await import("@/lib/correo/recibos")).reciboMesa(String(numero)); // 2q: confirmación por correo
   return { ok: true };
+}
+
+/* 24 dic (CIT-3) · Proponer el día y la hora que elige el restaurante, retirar esa propuesta y cancelar una confirmada. Todas piden «ord»; lo que se puede lo decide lib/reservas.ts. */
+export async function mesaHorasNuevas(id: string, numero: string, dia: number): Promise<HorasMesaNegocio | null> {
+  const a = await entrar(id, "ord");
+  return a ? horasMesaNegocio(a.negocio.id, String(numero ?? ""), Number(dia)) : null;
+}
+export async function mesaProponer(id: string, numero: string, dia: number, m: number): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await proponerMesa(a.negocio.id, String(numero ?? ""), { i: Number(dia), m: Number(m) }, a.yo.id, (c, x) => auditar(c, a, "reserva.proponer", { reservacion: numero }, { reservacion: numero, propuesta: `${x.ymd} ${x.hora}` }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function mesaRetirar(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await retirarMesa(a.negocio.id, String(numero ?? ""), a.yo.id, (c, x) => auditar(c, a, "reserva.retirar", { reservacion: numero }, { reservacion: numero, propuesta: `${x.ymd} ${x.hora}` }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function mesaCancelar(id: string, numero: string, motivo: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const mot = String(motivo ?? "");
+  const r = await cancelarMesaNegocio(a.negocio.id, String(numero ?? ""), mot, a.yo.id, (c) => auditar(c, a, "reserva.cancelar", { reservacion: numero }, { reservacion: numero, motivo: mot.trim().slice(0, 200) }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 
 export async function reservasModulo(id: string, on: boolean): Promise<Res> {

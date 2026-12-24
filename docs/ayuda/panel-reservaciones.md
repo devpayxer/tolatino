@@ -10,6 +10,8 @@ negocio. Tema: panel._
   (confirmadas, sentados, otra hora propuesta) van a **Hoy en tu agenda**.
 - **Detalle:** cliente (o a nombre de quién), cuándo, personas, área, nota, ocasión, qué necesitan, si avisó que llega
   tarde, el **historial** y lo que sigue: **Llegaron · en su mesa** / **No llegaron** → **Se fueron · mesa libre**.
+  - En una solicitud, **Otra hora** abre los días y las horas con mesa para ese grupo: eliges una y se la propones.
+  - En una confirmada: **Proponer otra hora**, **Retirar la propuesta** y **Cancelar reservación** (con el motivo, que el cliente lee).
 - **Clientes › Reservaciones:** todas con filtro (todas, esperan tu respuesta, confirmadas y en curso, terminadas, no se
   pudo) con su cuenta, búsqueda por nombre o número y «Ver más». Pestañas Pedidos / Reservaciones con cuántas esperan.
 - **Lo que vendes › Reservaciones:**
@@ -32,7 +34,10 @@ negocio. Tema: panel._
 |---|---|
 | No respondes en 30 minutos (o llega la hora) | La solicitud se cierra sola: **SIN RESPUESTA**. Te llega un aviso («Una solicitud de mesa venció», sin SMS, en el grupo «reservas» de Lo que te avisamos) y el cliente recibe el suyo, una vez cada uno. |
 | «Otra hora» sin ninguna hora libre cerca | Te dice que uses «No hay mesa». |
-| El cliente no contesta tu propuesta en 15 minutos | Se cierra sola y la mesa queda libre. Te llega un aviso («Venció la otra hora») y el cliente recibe el suyo, una vez cada uno. No hay cargo para nadie. |
+| Propones otro día y hora desde el detalle | El cliente tiene un plazo para contestar (el detalle lo dice). La mesa que propones queda guardada mientras tanto. Máximo 3 propuestas por reservación y una a la vez. |
+| La reservación ya estaba confirmada | Sigue a su hora. Si el cliente acepta, se mueve; si dice que no, no contesta o retiras la propuesta, queda como estaba. |
+| Cancelas una confirmada | Escribes el motivo, el cliente recibe un aviso y la mesa queda libre. No hay depósito que devolver. |
+| El cliente no contesta la otra hora de una solicitud a tiempo (15 minutos si la mandaste desde la lista) | Se cierra sola y la mesa queda libre. Te llega un aviso («Venció la otra hora») y el cliente recibe el suyo, una vez cada uno. No hay cargo para nadie. |
 | El cliente cancela tarde | Lo ves en el historial como cancelación tardía. No hay cargo para nadie. |
 | El cliente pide cambiar una reservación confirmada | Sale en **Hoy** con «PIDE CAMBIO» (y te llega un aviso). En el detalle: la hora, personas y área que pide, **Aceptar el cambio** o **No se puede**. Su reservación actual sigue en pie hasta que respondas. |
 | No respondes al cambio en 30 minutos (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
@@ -61,6 +66,8 @@ detalle. Si no puedes, todo queda como estaba.
   nearest free time: ±30, ±60 or +90 min) and **No table**. Today's (confirmed, seated, another time proposed) go to **Today in your agenda**.
 - **Detail:** customer (or in whose name), when, people, area, note, occasion, what they need, whether they warned they are arriving late, the
   **history** and what comes next: **Arrived · seated** / **No-show** → **Left · table free**.
+  - On a request, **Other time** opens the days and times with a table for that group: pick one and propose it.
+  - On a confirmed one: **Propose another time**, **Withdraw the proposal** and **Cancel reservation** (with the reason, which the customer reads).
 - **Clients › Reservations:** all of them with a filter (all, awaiting you, confirmed and in progress, finished, not possible) with their count,
   search by name or number and "See more." Orders / Reservations tabs with how many are waiting.
 - **What you sell › Reservations:**
@@ -83,7 +90,10 @@ detalle. Si no puedes, todo queda como estaba.
 |---|---|
 | You do not reply within 30 minutes (or the time arrives) | The request closes by itself: **NO REPLY**. You get a notice («A table request expired», no SMS, in the «reservations» group of What we tell you) and the customer gets theirs, once each. |
 | "Other time" with no free time nearby | It tells you to use "No table." |
-| The customer does not answer your proposal within 15 minutes | It closes by itself and the table is free again. You get a notice («The other time expired») and the customer gets theirs, once each. No charge for anyone. |
+| You propose another day and time from the detail | The customer has a deadline to answer (the detail shows it). The table you propose is held meanwhile. Up to 3 proposals per reservation, one at a time. |
+| The reservation was already confirmed | It keeps its time. If the customer accepts, it moves; if they decline, do not answer or you withdraw it, it stays as it was. |
+| You cancel a confirmed one | You write the reason, the customer gets a notice and the table opens up. There is no deposit to refund. |
+| The customer does not answer the other time on a request in time (15 minutes if you sent it from the list) | It closes by itself and the table is free again. You get a notice («The other time expired») and the customer gets theirs, once each. No charge for anyone. |
 | The customer cancels late | You see it in the history as a late cancellation. There is no charge for anyone. |
 | The customer asks to change a confirmed reservation | It shows in **Today** with "CHANGE ASKED" (and you get a notice). In the detail: the time, people and area they ask for, **Accept the change** or **Can't**. Their current reservation stays in place until you reply. |
 | You do not reply to the change within 30 minutes (or the time arrives) | It closes by itself and the reservation stays as it was. |
