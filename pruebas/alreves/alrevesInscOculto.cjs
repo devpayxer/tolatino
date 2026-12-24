@@ -2,15 +2,19 @@
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..'), G = 'inscOculto';
-const I = 'apps/web/lib/inscripciones.ts';
+const I = 'apps/web/lib/inscripciones.ts', E = 'apps/web/lib/ayuda-estafa.ts';
 const casos = [
-  [I, 'if (!x || !(await servicio(c, negocio, w.item))) return no(', 'if (!x) return no(', 'ofrecerCupo: no ofrece'],
+  [I, 'if (!x || x.off.svc || !(await servicio(c, negocio, w.item))) return no(', 'if (!x) return no(', 'ofrecerCupo: no ofrece'],
   [I, 'from businesses where id = $1 for share`', 'from businesses where id = $1`', 'con su fila tomada'],
-  [I, 'i?.st === "hidden" ? "servicio" : null', 'null', 'con su fila tomada'], // solo mira el negocio
+  [I, 'i?.st === "hidden" || pausaPorEstafa(b.pausa) ? "servicio" : null', 'null', 'con su fila tomada'], // solo mira el negocio
   [I, 'const oculto = paso !== "nohay" ? await ocultoPorElEquipo(c, negocio, numero) : null;', 'const oculto = false;', 'responderInsc: mira si está oculto'],
   [I, 'const oculto = que !== "cancelar" && que !== "nogracias" ? await ocultoPorElEquipo(c, o0.biz, numero) : null;', 'const oculto = false;', 'inscCliente: mira si está oculto'],
   [I, 'if (oculto) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "cliente")', 'if (false) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "cliente")', 'inscCliente: el «no»'],
   [I, 'if (oculto) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "negocio")', 'if (false) return oculto === "negocio" ? { ok: false, msg: textoParte("negocio", "negocio")', 'responderInsc: el «no»'],
+  [I, ' || pausaPorEstafa(b.pausa)', '', 'con su fila tomada'], // no mira la pausa por estafa
+  [I, "modules_off->'svc'->>'reason' as pausa", "null::text as pausa", 'lee la pausa por posible estafa'],
+  [E, 'const razon = `${MARCA_RETIRO} (', "const razon = `Fuera de To'Latino (", 'por la misma marca'],
+  [E, ' || motivo.startsWith(MARCA_RETIRO)', '', 'por la misma marca'], // solo la de revisión
 ];
 let bien = 0, total = 0;
 const correr = () => {
