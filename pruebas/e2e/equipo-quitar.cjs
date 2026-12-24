@@ -98,6 +98,11 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     await q1(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now() where id = $1::uuid returning id`, [m.meche]);
     await R.barrerRelevos(w3); x = await de(w3); const pg = await q1(`select p.status, p.refunded_cents as d from payments p join operations o on o.id = p.operation_id where o.number = $1`, [w3]);
     ok(x.st === 'cancelled' && pg.d === 1000, 'por asignar y su hora pasó hace mucho: se cancela y se devuelve completa', [x, pg]);
+    const dd = (await P.db.query(`select d.idem_key as k, d.status as st from refund_dues d join operations o on o.id = d.operation_id where o.number = $1`, [w3])).rows, rr = (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = $1`, [w3])).n;
+    ok(dd.length === 1 && dd[0].k === `cbx-${w3}` && dd[0].st === 'done' && rr === 1, 'una sola deuda y una sola devolución', [dd, rr]);
+    const w4 = await cita(null); await pago(w4); await q1(`update operations set status_detail = 'work' where number = $1 returning id`, [w4]); await hace2(w4, 200);
+    await q1(`insert into cita_relevos (operation_id, business_id, city_id, de_member, causa) select id, business_id, city_id, $2::uuid, 'salio' from operations where number = $1 returning id`, [w4, m.meche]);
+    await R.barrerRelevos(w4); x = await de(w4); ok(x.st === 'confirmed' && (await q1(`select p.refunded_cents as d from payments p join operations o on o.id = p.operation_id where o.number = $1`, [w4])).d === 0, 'un trabajo ya empezado no se cancela solo ni se devuelve: lo decide el negocio', x);
     // 10c · Una devolución que no sale: queda anotada, la persona no se quita, y al volver el dinero sí
     await pon('ana', ['ord']); await como('duena'); const f1 = await cita(m.ana); await pago(f1, false);
     r = await E.equipoQuitar(N, m.ana, { que: 'cancelar' }); ok(!r.ok && (await act('ana')) === 'active', 'cancelarlas con una devolución que la pasarela rechaza: no se quita y se dice', r);

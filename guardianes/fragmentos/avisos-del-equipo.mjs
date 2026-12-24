@@ -29,6 +29,13 @@ export function avisosDelEquipo({ existsSync, falla, sinComent, archivos, readFi
     ["p.member_id = e.member_id and p.pref = e.pref and p.off", "avisos_equipo: lo que apagó ESA persona no le llega, y solo a ella"]]);
   pide(vi, fv, [["from equipo_hoy e join notif_templates t on t.key = p_tpl where e.member_id = p_member", "aviso_vive: sigue en el equipo (equipo_hoy)"],
     ["(e.kind = 'owner' or (t.biz_parte is not null and e.partes && array['all', t.biz_parte]))", "aviso_vive: y con la parte que abre el aviso"]]);
+  // (1b) en un negocio delicado el aviso cambia de texto (lib/delicado.ts), no de gente: su variante vive para quien vive el de siempre
+  const sinParte = [...sql(`${MIG}0805_subcategorias_delicadas.sql`).matchAll(/\('(biz_(?:sal|del)_\w+)', 'biz', null, \w+, '\w+', \w+, \w+, 'negocio', \w+, null,/g)].map((m) => m[1]), DE = u(sinComent(`${L}delicado.ts`));
+  if (!sinParte.length) falla(G, `${MIG}0805_subcategorias_delicadas.sql`, 0, "no se encontraron las variantes delicadas de los avisos del negocio");
+  for (const k of sinParte) {
+    const de = [...DE.matchAll(/(\w+): \["(\w+)", "(\w+)"\]/g)].find((m) => m[2] === k || m[3] === k)?.[1], rama = [...vi.matchAll(/p_tpl in \(([^)]*)\) and aviso_vive\(p_member, '(\w+)'\)/g)].some((m) => m[1].includes(`'${k}'`) && m[2] === de);
+    if (!de || !rama) falla(G, fv, 0, `«${k}» no lo ve quien lleva esa parte: aviso_vive lo trata como «${de}»`);
+  }
   // (4) ninguna migración le da parte a lo que es solo de la dueña
   for (const f of migs) for (const m of sql(f).matchAll(/update notif_templates set biz_parte = '\w+' where ([^;]+);/g)) for (const k of m[1].matchAll(/'(\w+)'/g)) if (SOLO_DUENA.test(k[1])) falla(G, f, 0, `«${k[1]}» es de dinero, sanción o licencia: solo la dueña (sin biz_parte)`);
   // (2)

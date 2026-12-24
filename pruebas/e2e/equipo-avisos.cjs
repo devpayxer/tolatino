@@ -26,6 +26,10 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     let r = await manda('biz_msg'); ok(r === 'chat,duena,todo', 'mensaje: la dueña y quien lleva Mensajes', r);
     for (const tpl of ['biz_dispute', 'pay_hold', 'biz_licencia_no', 'evt_bloqueado', 'biz_msg_equipo', 'evt_venta_congelada']) { r = await manda(tpl); ok(r === 'duena', `${tpl}: solo la dueña`, r); }
 
+    // 1b · En un negocio delicado el aviso cambia de texto, no de gente: quien lleva Mensajes lo ve
+    const D = (await P.negocio('NEG-BELL', u.duena, 'Delicado Avisos')).id, md = await P.equipoCon(D, u.chat, ['msg'], 'chat'), mo = await P.equipoCon(D, u.beto, ['ord'], 'beto');
+    for (const t of ['biz_sal_compa', 'biz_del_compa', 'biz_sal_msg', 'biz_del_msg']) { const v = await q1(`select aviso_vive($1::uuid, $3) as si, aviso_vive($2::uuid, $3) as no`, [md, mo, t]); ok(v.si && !v.no, `${t}: vive para quien lleva Mensajes, y para nadie más`, v); }
+
     // 2 · Una cita de verdad, con su persona
     const cita = async (st, mid) => { const num = `C-${crypto.randomInt(1e8, 1e9)}`; await q1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, pay_mode, details, scheduled_at, client_key) values ($1, 'appointment', 'hzl', $2, $3, $4::uuid, $5, 'app', '{"svc":{"es":"Corte","en":"Cut"}}'::jsonb, now() + interval '3 days', gen_random_uuid()) returning id`, [num, N, u.cliente, mid, st]); return num; };
     const CI = P.accion('lib/citas');

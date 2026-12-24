@@ -1,11 +1,11 @@
 import "server-only";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { POR_ASIGNAR } from "./cita-por-asignar";
-import { dicho, saldar, seDebe } from "./devolucion-sola";
+import { dicho, saldar } from "./devolucion-sola";
 import { cfgSql } from "./config";
 import { aQuien, cancelarCitaNegocio } from "./citas-negocio";
 import { AVISOS, citaDelNegocio, citaPaso } from "./citas-flujo";
-import { cambiarPersona } from "./citas-salidas";
+import { cambiarPersona, llaveNegocio } from "./citas-salidas";
 import { db, tx, type AlGuardar } from "./db";
 import { uuidONulo } from "./llave-sql";
 
@@ -61,6 +61,7 @@ export async function cerrarDevueltas(): Promise<number> {
                           and not exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending'))`)).rowCount ?? 0;
 }
 /* Cada minuto. (1) Se cancelan y se devuelven: las que cobró la silla de quien se fue, y las que siguen por asignar cuando ya pasó su hora y el tiempo de marcarlas (nadie la atendió).
+   Un trabajo ya empezado (en el taller, listo para entregar, la visita en curso) no se cancela solo: sigue por asignar y el negocio dice quién lo termina.
    (2) El aviso al cliente: uno por cita, con lo que quedó. Si está por asignar y hay tiempo, espera una hora (lo normal es que el negocio ponga a alguien enseguida); si la cita es en menos
    de un día, sale ya. */
 export async function barrerRelevos(numero: string | null = null): Promise<number> {
@@ -70,14 +71,13 @@ export async function barrerRelevos(numero: string | null = null): Promise<numbe
       where o.id in (select z.operation_id from cita_relevos z where (z.devolver and z.devuelta_at is null) or z.created_at > now() - interval '120 days') and ${POR_ASIGNAR}
         and o.status in ('pending', 'change_proposed', 'confirmed') and ($1::text is null or o.number = $1)
         and (exists (select 1 from cita_relevos z where z.operation_id = o.id and z.devolver and z.devuelta_at is null)
-          or (o.status = 'confirmed' and o.scheduled_at + make_interval(mins => coalesce(o.duration_min, 30)) < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})))
+          or (o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.scheduled_at + make_interval(mins => coalesce(o.duration_min, 30)) < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})))
       order by o.scheduled_at, o.id limit 50`, [numero])).rows;
   for (const x of D) try {
     const r = x.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, x.numero, "Quien te iba a atender ya no está disponible.", null, true) : await citaPaso(x.negocio, x.numero, "nopuedo", "", undefined, null, undefined, true);
     if (!r.ok) { console.error(`[relevos] ${x.numero}: ${r.msg.es}`); continue; }
-    // Lo aprobado y retenido de un trabajo que no se terminó: queda escrito que se debe y lo termina devolucion-sola (si Stripe ya lo cobró, lo devuelve). Al cliente ya se le dijo arriba.
-    await seDebe(db(), { opId: x.op, idem: `relevo-${x.numero}`, motivo: { es: "Quien la atendía se fue", en: "Whoever had it left" }, por: "business", actorId: null, kinds: ["full", "deposit"] });
-    await saldar(`relevo-${x.numero}`); await dicho(`relevo-${x.numero}`);
+    // La deuda se escribió al cancelar (la que estaba por contestar, en citaPaso, que ya la salda y la dice). Al cliente ya se le dijo arriba.
+    if (x.status === "confirmed") { await saldar(llaveNegocio(x.numero)); await dicho(llaveNegocio(x.numero)); }
     n++;
   } catch (e) { console.error(`[relevos] ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
   await cerrarDevueltas();

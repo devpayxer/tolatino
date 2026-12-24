@@ -28,6 +28,7 @@ const casos = [
   [A, 'if (debe) return no(', 'if (false) return no(', 'con una devolución sin salir'],
   ['apps/web/lib/datos/exportar.ts', ', notifications: " and aviso_vive(member_id, tpl)"', '', 'el archivo de sus datos'],
   [R, 'await aQuien(c, o, true), p = q.L.find', 'await aQuien(c, { ...o, det: {} }, true), p = q.L.find', 'relevar mira quién puede'],
+  [R, "and coalesce(o.status_detail, '') in ('', 'road') and o.scheduled_at", 'and o.scheduled_at', 'un trabajo ya empezado se cancela solo'],
   [R, 'set avisado_at = now() where operation_id = $1::bigint and avisado_at is null and', 'set avisado_at = avisado_at where operation_id = $1::bigint and', 'se reclama antes'],
   ['apps/web/app/panel/EnVivo.tsx', '{ morir(); refrescar(T.router); return; }', '{ morir(); return; }', 'no sigue enseñando'],
   ['apps/web/lib/panel-vivo.ts', 'f(esParte(parte) ? parte : null)', 'f(parte as ParteViva)', 'vuelva a mirar su acceso'],

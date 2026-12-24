@@ -17,6 +17,7 @@ const casos = [
   [AV, '`(n.member_id is null or aviso_vive(n.member_id, n.tpl))`', '`true`', 'AVISO_SUYO es la regla de la base'],
   [AV, 'n.id < $2::bigint) and ${AVISO_SUYO} and', 'n.id < $2::bigint) and', 'misAvisos: mira que'],
   [AV, 'not n.held_digest and ${AVISO_SUYO} and', 'not n.held_digest and', 'noLeidos: mira que'],
+  ['packages/db/migrations/1252_aviso_delicado_con_su_parte.sql', "in ('biz_sal_compa', 'biz_del_compa')", "in ('biz_sal_compa')", 'no lo ve quien lleva esa parte'],
   [AV, 'n.user_id = $1 and ${AVISO_SUYO} returning', 'n.user_id = $1 returning', 'abrirAviso: mira que'],
   [AV, "when not aviso_vive(n.member_id, n.tpl) then 'apagado' ", '', 'el SMS de respaldo mira'],
   [RU, 'and ${AVISO_SUYO} returning', 'returning', 'abrir el aviso desde el teléfono'],

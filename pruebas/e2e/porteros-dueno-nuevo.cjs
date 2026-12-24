@@ -37,8 +37,15 @@ const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++
     const s1 = await abre(curso.f[0], 'toda', toda), s2 = await abre(lejos.f[0], 'lejos', soloLejos), s3 = await abre(paso.f[0], 'toda', toda);
     ok(s1.ok && s2.ok && s3.ok, 'y tienen la puerta abierta', [s1, s2, s3]);
 
+    // Quien tiene el candado del equipo todavía escribe filas de este negocio mientras el cambio de dueño espera: ninguno de los dos se cae
+    const NC = P.accion('lib/negocio-cambios'), k1 = await P.db.connect(), k2 = await P.db.connect(); let choque = null;
+    try { await k1.query('begin'); await k2.query('begin'); await k1.query(`select pg_advisory_xact_lock(hashtextextended('equipo:' || $1, 0))`, [N]);
+      const t = NC.aplicarTransferencia(k2, { id: N, a: u.beto }).catch((e) => { choque = e.message; }); await new Promise((r) => setTimeout(r, 500));
+      await k1.query(`select 1 from businesses where id = $1 for key share`, [N]).catch((e) => { choque = e.message; }); await k1.query('rollback'); await t; } finally { await k1.query('rollback'); await k2.query('rollback'); k1.release(); k2.release(); }
+    ok(!choque, 'el cambio de dueño y quien tiene el candado del equipo no se traban', choque);
+
     // Cambia el dueño; Ana invita en ese mismo instante
-    const NC = P.accion('lib/negocio-cambios'), t1 = await P.db.connect(); let aLaVez;
+    const t1 = await P.db.connect(); let aLaVez;
     try { await t1.query('begin'); const t = await NC.aplicarTransferencia(t1, { id: N, a: u.beto }); if (!t.ok) throw new Error(t.msg);
       await P.sesion(u.ana); aLaVez = PT.evtPorteroInvitar(N, 'Colado', '5705550987', null); await new Promise((r) => setTimeout(r, 400)); await t1.query('commit'); } catch (e) { await t1.query('rollback'); throw e; } finally { t1.release(); }
     aLaVez = await aLaVez; ok(!aLaVez.ok && !(await q1(`select 1 as x from door_staff where business_id = $1 and display_name = 'Colado'`, [N])), 'quien pierde el negocio no alcanza a dejar un portero', aLaVez);

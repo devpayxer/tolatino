@@ -62,6 +62,6 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
   if (!/notifications: " and aviso_vive\(member_id, tpl\)"/.test(u(sinComent(X)))) falla(G, X, 0, "el archivo de sus datos, sin los avisos de un negocio donde ya no está");
   // (5)
   pide(fn(rl, "export async function relevar("), R, [["await aQuien(c, o, true)", "relevar mira quién puede tomarla (servicio, licencia, hora libre)"], ["insert into cita_relevos", "relevar lo anota"]]);
-  pide(fn(rl, "export async function barrerRelevos("), R, [[/update cita_relevos set avisado_at = now\(\) where operation_id = \$1::bigint and avisado_at is null[\s\S]*await AVISOS\.cliente\(/, "el aviso se reclama antes de mandarlo"], ["await cancelarCitaNegocio(x.negocio, x.numero,", "lo cobrado por la silla de quien se fue se cancela y se devuelve"]]);
+  pide(fn(rl, "export async function barrerRelevos("), R, [[/update cita_relevos set avisado_at = now\(\) where operation_id = \$1::bigint and avisado_at is null[\s\S]*await AVISOS\.cliente\(/, "el aviso se reclama antes de mandarlo"], ["await cancelarCitaNegocio(x.negocio, x.numero,", "lo cobrado por la silla de quien se fue se cancela y se devuelve"], ["o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.scheduled_at", "un trabajo ya empezado se cancela solo y se devuelve: eso lo decide el negocio"]]);
   pide(u(sinComent(B)), B, [['["relevos", async () => (await import("./citas-relevo")).barrerRelevos()]', "el barrido manda los avisos y las devoluciones de quien se fue"]]);
 }

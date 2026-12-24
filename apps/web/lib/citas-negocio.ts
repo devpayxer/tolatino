@@ -228,6 +228,8 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     if (!cancelable(o) && !deQuienSeFue) return YA;
     if (conDinero(o) && pagar !== true) return SIN_COBROS;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
+    // Lo aprobado y retenido de un trabajo que no se terminó: queda escrito aquí mismo que se debe, con la llave de la devolución de abajo (nunca dos veces). Si esto se corta, lo termina devolucion-sola.
+    if (deQuienSeFue) await (await import("./devolucion-sola")).seDebe(c, { opId: o.id, idem: llaveNegocio(numero), motivo: { es: "Quien la atendía se fue", en: "Whoever had it left" }, por: "business", actorId: null, kinds: ["full", "deposit"] });
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     // La visita de su plan se repone una semana después.
     if (typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
