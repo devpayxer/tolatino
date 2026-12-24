@@ -9,6 +9,8 @@ const casos = [
   [A, 'await deber(c, { opId: x.op, idem, motivo: { es: "El apartado venció', 'void ({ opId: x.op, idem, motivo: { es: "El apartado venció', 'barrerApartados'],
   [A, '    await deberCaja(c, op, u.num);\n', '', 'pasarACaja'],
   [A, 'if (hecho && enCaja) {', 'if (false) {', 'cobrarApartado'],
+  [A, 'const ago = await estaAgotado(c, l.item), hay', 'const ago = false, hay', 'apartadoCliente'],
+  [A, '      if (ago) return no(', '      if (false) return no(', 'apartadoNegocio'],
   [LA, '  await soltarCuotas(x.op);\n  // Lo que', '  // Lo que', 'cancelarPlan'],
   [LA, " and lp.status = 'cancelled' order by p.id`, [opId, yaMismo]", ' order by p.id`, [opId, yaMismo]', 'soltarCuotas'],
   [LA, 'if (x.kind === "balance" && x.lst === "cancelled") await soltarCuotas(x.op);', 'if (false) void 0;', 'repararPlanes'],

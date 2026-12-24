@@ -55,7 +55,7 @@ const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './entrega-tarde-comun': 
 // Pieza 4 · «No se pudo entregar» y el repartidor, con los mismos cobros, avisos y mercado de arriba.
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const SA = { 'apps/web/lib/db.ts': D, 'apps/web/lib/cobros.ts': cobros, 'apps/web/lib/mercado.ts': MER, 'apps/web/lib/avisos.ts': avisos, 'apps/web/lib/dinero-alertas.ts': alertas, 'apps/web/lib/pagos/pasarela.ts': { pasarela: P }, 'apps/web/lib/admin.ts': { auditar }, 'next/cache': { revalidatePath() {} } };
-const NE = cargarApp('apps/web/lib/encargo-no-entregado.ts', SA), REP = cargarApp('apps/web/lib/repartidor.ts', SA), APT = cargarApp('apps/web/lib/apartados.ts', { ...SA, 'apps/web/lib/encargo-no-entregado.ts': NE });
+const SOLA = cargarApp('apps/web/lib/devolucion-sola.ts', SA), NE = cargarApp('apps/web/lib/encargo-no-entregado.ts', { ...SA, 'apps/web/lib/devolucion-sola.ts': SOLA }), REP = cargarApp('apps/web/lib/repartidor.ts', SA), APT = cargarApp('apps/web/lib/apartados.ts', { ...SA, 'apps/web/lib/encargo-no-entregado.ts': NE });
 const AYU = cargarApp('apps/web/lib/ayuda.ts', SA), AYC = cargarApp('apps/web/lib/ayuda-cita.ts', { ...SA, 'apps/web/lib/ayuda.ts': AYU });
 
 const RUN = crypto.randomBytes(4).toString('hex'), B = `a1c-${RUN}`, ops = [], personas = [];
@@ -284,7 +284,7 @@ async function limpiar() {
     const total = (m) => (m.extra ?? 0) + 3300, cierraNo = (m, motivo = NO, visto) => NE.noEntregado({ negocio: B, numero: m.num, userId: U, motivo, visto: visto ?? (motivo === NO ? total(m) : m.kind === 'order' ? 0 : total(m) - 300) });
     const nd = async (op) => (await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'not_delivered'`, [op])).n;
     const suAviso = (m) => new Set(avisados.filter((a) => a[0] === 'dlv_no_entregado' && a[2].unaVez.endsWith(`:${m.op}`)).map((a) => a[2].unaVez)).size;
-    const quedaCon = (m, motivo) => (motivo === NO ? 0 : m.kind === 'order' ? 3300 : 300), red = async () => { await cobros.barrerDevolucionesPago(); await cobros.repararPagos(B).catch((e) => { if (!/ 3 de \d+ fallaron \(mercado, apartados, estimados\)/.test(e.message)) throw e; }); /* esas tres no se cargan aquí: van abajo */ await MER.repararMercado(B); await APT.repararApartados(B); await NE.barrerNoEntregados(); };
+    const quedaCon = (m, motivo) => (motivo === NO ? 0 : m.kind === 'order' ? 3300 : 300), red = async () => { await cobros.barrerDevolucionesPago(); await cobros.repararPagos(B).catch((e) => { if (!/ 3 de \d+ fallaron \(mercado, apartados, estimados\)/.test(e.message)) throw e; }); /* esas tres no se cargan aquí: van abajo */ await MER.repararMercado(B); await APT.repararApartados(B); await NE.barrerNoEntregados(); await SOLA.barrerDeudas(); };
     for (const [kind, que] of KINDS.slice(0, 2)) for (const motivo of [NO, NADIE]) { const g = { done: 0, cancelled: 0 }, mal = [];
       for (let i = 0; i < 6; i++) { const m = await sale(kind, { cobrado: i % 3 === 0 }), fs = [() => cierraNo(m, motivo), () => REP.pasoRepartidor(RP, m.num, 'entregado')], R = await Promise.all((i % 2 ? fs : fs.reverse()).map((f) => f())); if (!(i % 2)) R.reverse();
         await red(); const e = await est(m.op), t = await tarjeta(m); g[e.st]++;
@@ -300,8 +300,8 @@ async function limpiar() {
         if (!(s <= 3300 && t.paga >= 0 && (await est(m.op)).st === 'cancelled' && bien)) mal.push([i, motivo, R, V, t]); }
       ok(!mal.length, `${que}: con «Devolver dinero» a la vez, nunca más de lo cobrado`, mal); }
     for (const [kind, que] of KINDS) for (const motivo of kind === 'hold' ? [NO] : [NO, NADIE]) for (const cobrado of [false, true]) {
-      const m = await sale(kind, { cobrado: cobrado || (kind === 'order' && motivo === NADIE) }); muere = true; const n0 = avisados.length; await cierraNo(m, motivo).catch(() => 'cayó'); muere = false; avisados.length = n0;
-      const e = await est(m.op); await db.query(`update refunds r set created_at = now() - interval '5 minutes' from payments p where p.id = r.payment_id and p.operation_id = $1::bigint and r.status = 'pending'`, [m.op]); await db.query(`update operations set cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [m.op]);
+      const m = await sale(kind, { cobrado: cobrado || (kind === 'order' && motivo === NADIE) }); muere = true; const n0 = avisados.length; await cierraNo(m, motivo).catch(() => 'cayó'); muere = false; if (motivo !== NO) avisados.length = n0; // S-82 · con la deuda escrita, un fallo de la pasarela no corta el aviso: sale al cerrar y no se repite
+      const e = await est(m.op); await db.query(`update refund_dues set next_at = now(), created_at = now() - interval '5 minutes' where operation_id = $1::bigint`, [m.op]); await db.query(`update refunds r set created_at = now() - interval '5 minutes' from payments p where p.id = r.payment_id and p.operation_id = $1::bigint and r.status = 'pending'`, [m.op]); await db.query(`update operations set cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [m.op]);
       await red(); const t = await tarjeta(m), f = await foto(m.op); await red();
       ok(e.st === 'cancelled' && t.viva === 0 && t.paga === quedaCon(m, motivo) && suAviso(m) === 1 && await foto(m.op) === f, `${que} (${motivo}, ${cobrado ? 'cobrado' : 'retenido'}): el proceso muere tras el commit y el barrido lo termina, dinero y aviso`, [e, t, await devs(m.op)]); }
     for (const [kind, que] of KINDS) for (const cuando of ['antes', 'despues']) for (const motivo of kind === 'market_order' ? [NO, NADIE] : [NO]) {

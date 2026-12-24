@@ -40,7 +40,7 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
       // P-2, S-82 · Cancelado, se dice lo que de verdad pasó con el dinero (soltado, devuelto o en camino).
       const dv = "devolucion" in r && r.devolucion ? dineroAlCancelar(r.devolucion) : null;
       if (dv) setFlash(`${x.encargo ? E2("Listo: encargo cancelado.", "Done: special order cancelled.") : E2("Listo: apartado cancelado.", "Done: hold cancelled.")} ${es ? dv.es : dv.en}`); else setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), dv ? 8000 : 3200); refrescar(router);
-    } else setError(es ? r.msg.es : r.msg.en);
+    } else { setError(es ? r.msg.es : r.msg.en); if (que === "otraTalla") refrescar(router); } // la oferta ya se cerró: se ve cómo quedó
   };
   // 9v (sexta tanda) · Lo retenido (el envío o el abono) como está en la base (x.pago): «Se liberó» solo si de verdad se soltó; si sigue retenido, cobrado o
   // devuelto, se dice eso.

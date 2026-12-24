@@ -17,6 +17,9 @@ const SALIDAS = [
   [LA, "cancelarPlan", [TOMA, "await planTomado(c, x.op)", "for no key update", "await planDe(x.op, c)", "update layaway_plans set status = 'cancelled'", "await deberPlan(c, x, v.siCancela.cargo,", "await soltarCuotas(x.op)", "await saldar(llavePlan(x.numero))", '"lay_cancelado"', '"biz_apartado"', "await dicho(llavePlan(x.numero))"]],
   [LA, "pagarCuota", ["await planTomado(c, x.op)", 'if (vivo !== "active" && vivo !== "late") return no(', "cob.retenerPedido("]],
   [LA, "liquidarCuota", ["if (!p.vivo) { await soltarCuotas(p.op, p.id); return", "await pasarela.cobrar(", "if (!vivo) return {", "if (hecho?.vivo) await avisarPago("]],
+  // Otra talla de algo «Agotado» ni se ofrece ni se acepta; si era lo único, termina con su deuda.
+  [A, "apartadoCliente", ["await estaAgotado(c, l.item)", "await cerrarPropuestas(c, x.op, \"expired\")", "await deber(c, { opId: x.op, idem, motivo: { es: \"La otra talla ya no estaba\""]],
+  [A, "apartadoNegocio", ["ln.item ? await estaAgotado(c, ln.item)", "if (ago) return no("]],
   [LA, "activarPlan", ["await tomarCobros(c, opId);", "for update of lp"]],
   [LA, "soltarCuotas", ["interval '10 minutes'", "lp.status = 'cancelled'", "await cob.soltarSuelta("]],
   [LA, "reembolsarPlan", ["await soltarCuotas(opId);", "await tomarCobros(c, opId); await deberPlan(c, p, p.kept,", "await saldar("]],

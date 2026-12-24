@@ -139,7 +139,7 @@ export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
   // Las otras cancelaciones no alcanzan lo que ya salió.
   const pq = de(pc, "porQueNo");
   if (!/const ETAPAS = \["accepted", "preparing", "ready"\];/.test(pc) || !/const ETAPAS_MERC = \["preparando", "pesado", "listo"\];/.test(pc) || (pq.match(/!ETAPAS\.includes\(o\.stage \?\? "preparing"\)/g) ?? []).length !== 2 || !/if \(o\.recogido\) return \{/.test(pq)) no(PC, "porQueNo: lo que ya salió o ya se recogió no se cancela, ni por el negocio ni por el equipo");
-  for (const s of T(AP).match(/update operations set status = '(?:cancelled|expired)'[^`]*`/g) ?? []) if (!/stage <> 'on_the_way'|stage is distinct from 'on_the_way'/.test(s)) no(AP, "un envío de la tienda que ya salió no se cancela ni vence: se entrega o se cierra con «No se pudo entregar»");
+  for (const s of T(AP).match(/update operations set status = '(?:cancelled|expired)'[^`]*`/g) ?? []) if (!/stage is distinct from 'on_the_way'/.test(s)) no(AP, "un envío de la tienda que ya salió no se cancela ni vence: se entrega o se cierra con «No se pudo entregar»");
   const SOLO_SIN_ACEPTAR = "quien pidió cancela solo lo que el negocio todavía no acepta";
   if (!enOrden(de(mc, "cancelarMercado"), 'x.status !== "pending") return null;', "update operations set status = 'cancelled'")) no(MC, SOLO_SIN_ACEPTAR);
   if (!enOrden(de(T(PE), "cancelarDelCliente"), 'if (o.status !== "pending") return', "update operations set status = 'cancelled'")) no(PE, SOLO_SIN_ACEPTAR);

@@ -103,7 +103,7 @@ const casos = [
   // La tienda cancela el de otra o con otra llave; los barridos lo vencen, lo cobran o lo dejan con el dinero; sin código; entregar sin cobrar en la agenda.
   [G, E, 'o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o', 'o.number = $1 and $2::text is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o'],
   [G, E, 'idem: `ccx-${id}`, motivo: { es: `El negocio', 'idem: `ncx-${id}`, motivo: { es: `El negocio'],
-  [G, TA, "o.stage <> 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "o.stage <> 'on_the_way'"],
+  [G, TA, "o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "o.stage is distinct from 'on_the_way'"],
   [G, TA, 'if (x.enc) { await (await import("./apartados-encargo")).soltarSinRespuesta(x.op); return; }', ''],
   [G, TA, "p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "p.status = 'held'"],
   [G, TA, 'if (x.enc) { await (await import("./encargos")).devolverEncargo(x.op, null); return; }', ''],

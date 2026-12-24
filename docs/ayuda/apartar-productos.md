@@ -64,7 +64,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | Quedan menos de los que pides | No deja apartar más de los que hay. Dos personas a la vez por las últimas: una se las lleva. |
 | La tienda no responde a tiempo | Tiene hasta 30 minutos antes de tu hora (al menos 30 minutos). Si no, vence, vuelve al estante y te avisamos. No se cobra nada. |
 | Falta algo | Ves qué falta: **Quitarlo y seguir** (te guardan lo demás) o **Cancelar**. Si no decides en 24 horas, se cierra. |
-| Falta tu talla | La tienda te ofrece otra talla al mismo precio: **Sí, la talla X** (te la guardan si todavía queda), **Quitarlo** (sigues con lo demás) o **Cancelar**. Mientras decides, la otra talla no se aparta. Tienes 24 horas. |
+| Falta tu talla | La tienda te ofrece otra talla al mismo precio: **Sí, la talla X** (te la guardan si todavía queda), **Quitarlo** (sigues con lo demás) o **Cancelar**. Mientras decides, la otra talla no se aparta. Tienes 24 horas. Si al aceptarla ya no hay, o la tienda marcó el producto «Agotado», te lo dice y no se cobra nada: con más artículos sigues sin ese o cancelas; si era lo único, el apartado se cierra ahí. |
 | La talla se agotó mientras apartabas | No deja enviar: «está agotado en talla X». Elige otra. |
 | Dice **Agotado** | La tienda lo marcó así: sale atenuado y no se aparta ni se encarga, aunque sea por talla. Si ya lo llevabas, al enviar te dice cuál quitar. Vuelve en la fecha que puso la tienda o cuando ella lo cambie. |
 | Sale en **Se compra en la tienda** | Es de 21+ (piden identificación) o la tienda no lo aparta en la app. Ves su precio y pasas por el local. |
@@ -158,7 +158,7 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | Fewer are left than you ask for | You cannot hold more than there are. Two people at once for the last ones: one gets them. |
 | The store does not reply in time | It has until 30 minutes before your time (at least 30 minutes). If not, it expires, goes back on the shelf and we tell you. Nothing is charged. |
 | Something is missing | You see what is missing: **Remove it and continue** (they keep the rest for you) or **Cancel**. If you do not decide within 24 hours, it closes. |
-| Your size is missing | The store offers you another size at the same price: **Yes, size X** (they keep it for you if any is still left), **Remove it** (you continue with the rest) or **Cancel**. While you decide, the other size is not held. You have 24 hours. |
+| Your size is missing | The store offers you another size at the same price: **Yes, size X** (they keep it for you if any is still left), **Remove it** (you continue with the rest) or **Cancel**. If it is gone when you accept it, or the store marked the product “Sold out”, we tell you and nothing is charged: with more items you continue without it or cancel; if it was the only one, the hold closes there. While you decide, the other size is not held. You have 24 hours. |
 | The size sold out while you were holding | It does not let you send: "sold out in size X." Pick another. |
 | It says **Sold out** | The store marked it that way: it shows dimmed and cannot be held or special-ordered, in any size. If it was already in your hold, sending tells you which one to remove. It comes back on the date the store set, or when the store changes it. |
 | It shows under **Bought in store** | It is 21+ (they ask for ID) or the store does not hold it in the app. You see its price and stop by the store. |

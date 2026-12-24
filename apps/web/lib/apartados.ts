@@ -54,6 +54,11 @@ const DIA_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DIA = ["dom", 
 const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
 /* TIE-0 · S1 · El reloj de la ciudad de un artículo, para AGOTADO_SQL («hoy» y «hasta el viernes» son los de la tienda). */
 export const RELOJ = (i: string) => `(select rc.timezone from businesses rb join cities rc on rc.id = rb.city_id where rb.id = ${i}.business_id)`;
+/* «Agotado» de un artículo ya bloqueado (misma regla que apartar): otra talla de algo agotado ni se ofrece ni se acepta. Quien lo marca a la vez, espera. */
+const estaAgotado = async (c: PoolClient, item: string): Promise<"agotado" | "fuera" | null> => {
+  const i = (await c.query<{ ago: boolean }>(`select ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items where id = $1::bigint and ${CONTROL_OK("items")} and removed_at is null for update`, [item])).rows[0];
+  return !i ? "fuera" : i.ago ? "agotado" : null;
+};
 export const agotado = (n: Bi): Bi => ({ es: `«${n.es}» está agotado. Quítalo para seguir.`, en: `“${n.en || n.es}” is sold out. Remove it to continue.` });
 export const MAX_LINEAS = 10, MAX_QTY = 3;
 
@@ -635,15 +640,30 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
     return { ok: true };
   }
   if (a?.que === "otraTalla") {
-    // «Sí, la otra talla»: la línea pasa a la talla ofrecida (mismo precio) si todavía queda; lo demás sigue guardado.
-    const r = await tx(async (c): Promise<Res> => {
+    // «Sí, la otra talla»: la línea pasa a la talla ofrecida (mismo precio) si todavía queda y la tienda no lo marcó «Agotado»; lo demás sigue guardado.
+    // Si ya no hay, la oferta se cierra: con más artículos decide si sigue sin ese; si era lo único, el apartado termina ahí y todo vuelve (como «No lo tengo»).
+    const idem = llaveSalida(numero);
+    const r = await tx(async (c): Promise<Res<{ cerrado?: Bi }>> => {
+      await tomarCobros(c, x.op);
       const o = (await c.query(`select 1 from operations where id = $1::bigint and status = 'change_proposed' for update`, [x.op])).rowCount;
       if (!o) return no("Eso ya se decidió.", "That was already decided.");
       const P = (await c.query<{ id: string; line: string; v: string; label: string }>(
         `select cp.id::text, cp.line_id::text as line, cp.proposed->>'variant' as v, cp.proposed->>'label' as label from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open' order by cp.id for update`, [x.op])).rows;
       if (!P.length) return no("No te ofrecieron otra talla.", "No other size was offered.");
+      const D: { p: (typeof P)[number]; qty: number }[] = [];
       for (const p of P) {
-        const q = (await c.query<{ qty: number }>(`select qty from operation_lines where id = $1::bigint`, [p.line])).rows[0]!.qty;
+        const l = (await c.query<{ qty: number; item: string; n: Bi }>(`select qty, item_id::text as item, name as n from operation_lines where id = $1::bigint`, [p.line])).rows[0]!;
+        const ago = await estaAgotado(c, l.item), hay = !ago && !!(await c.query(`select 1 from item_variants where id = $1::bigint and stock_left >= $2 and removed_at is null for update`, [p.v, l.qty])).rowCount;
+        if (hay) { D.push({ p, qty: l.qty }); continue; }
+        const por: Bi = ago === "fuera" ? { es: `«${l.n.es}» ya no está en la tienda.`, en: `“${l.n.en || l.n.es}” is no longer in the store.` } : ago ? { es: `«${l.n.es}» ya está agotado en la tienda.`, en: `“${l.n.en || l.n.es}” is now sold out at the store.` } : { es: `La talla ${p.label} ya se acabó.`, en: `Size ${p.label} just sold out.` };
+        await cerrarPropuestas(c, x.op, "expired");
+        if ((await c.query(`select 1 from operation_lines where operation_id = $1::bigint and status = 'ok' limit 1`, [x.op])).rowCount) return no(`${por.es} Quítalo y sigue con lo demás, o cancela.`, `${por.en} Remove it and keep the rest, or cancel.`);
+        await c.query(`update operations set status = 'declined', status_detail = 'sin_existencia', updated_at = now() where id = $1::bigint`, [x.op]);
+        await ev(c, x.op, "declined", "system", null, { es: `Aceptó la otra talla, pero ya no había: ${por.es}`, en: `Accepted the other size, but it was gone: ${por.en}` });
+        await deber(c, { opId: x.op, idem, motivo: { es: "La otra talla ya no estaba", en: "The other size was gone" }, por: "policy", actorId: null });
+        return { ok: true, cerrado: por };
+      }
+      for (const { p, qty: q } of D) {
         const v = await c.query(`update item_variants set stock_left = stock_left - $2, updated_at = now() where id = $1::bigint and stock_left >= $2 and removed_at is null`, [p.v, q]);
         if (!v.rowCount) return no(`La talla ${p.label} ya se acabó. Quítalo o cancela.`, `Size ${p.label} just sold out. Remove it or cancel.`);
         await c.query(`update operation_lines set status = 'ok', variant_id = $2::bigint, variant_label = $3 where id = $1::bigint`, [p.line, p.v, p.label]);
@@ -655,6 +675,13 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
       await ev(c, x.op, "accepted", "user", userId, { es: `Aceptó la otra talla (${P.map((p) => p.label).join(", ")})`, en: `Accepted the other size (${P.map((p) => p.label).join(", ")})` });
       return { ok: true };
     }).catch(sinParte("cliente")); // Decisión DE
+    if (r.ok && r.cerrado) {
+      const L = await saldar(idem), din = L.length ? conEspacio(dineroCliente(L)) : { es: " No se cobró nada.", en: " Nothing was charged." };
+      await avisarSuDinero(idem, L);
+      await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: conDinero({ es: "aceptó la otra talla, pero ya no había · el apartado se cerró", en: "accepted the other size, but it was gone · the hold was closed" }, L) }, href);
+      await dicho(idem);
+      return no(`${r.cerrado.es} Era lo único de tu apartado: quedó cerrado.${din.es}`, `${r.cerrado.en} It was the only item in your hold, so it is closed.${din.en}`);
+    }
     if (r.ok) await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "aceptó la otra talla · guárdasela", en: "accepted the other size · set it aside for them" } }, href);
     return r;
   }
@@ -738,6 +765,9 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
     if (!ln || !ID.test(String(a.variante))) return no("Elige la talla que ofreces.", "Pick the size you offer.");
     let otra = "";
     const ok = await tx(async (c): Promise<Res> => {
+      const ago = ln.item ? await estaAgotado(c, ln.item) : "fuera";
+      if (ago === "fuera") return no("Ese artículo ya no está en la tienda: usa «No lo tengo».", "That item is no longer in the store: use “Not in stock”.");
+      if (ago) return no(`«${ln.n.es}» está marcado «Agotado»: quítale la marca en Productos para ofrecer otra talla, o usa «No lo tengo».`, `“${ln.n.en || ln.n.es}” is marked “Sold out”: remove the mark in Products to offer another size, or use “Not in stock”.`);
       const v = (await c.query<{ label: string; left: number }>(`select v.label, v.stock_left as left from item_variants v join operation_lines l on l.item_id = v.item_id where l.id = $1::bigint and v.id = $2::bigint and v.removed_at is null and v.id <> l.variant_id`, [ln.id, a.variante])).rows[0];
       if (!v) return no("Esa talla no es de este artículo.", "That size is not for this item.");
       if (v.left < ln.qty) return no(`De la talla ${v.label} no quedan suficientes.`, `Not enough left in size ${v.label}.`);
@@ -886,7 +916,7 @@ export async function barrerApartados(f: { negocio?: string; userId?: string; nu
   const V = (await db().query<{ op: string; numero: string; st: St; uid: string; biz: string; bname: string; cliente: string | null; sms: boolean; hh: number; ship: boolean; pagado: boolean; enc: boolean }>(
     `select o.id::text as op, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, o.number as numero, o.status as st, coalesce((o.details->>'sms')::boolean, true) as sms, coalesce((o.details->>'hold_hours')::int, 48) as hh, o.mode = 'delivery' as ship, (o.details->>'como' = 'pagado' and o.pay_mode = 'app') is true as pagado, o.user_id::text as uid, o.business_id as biz, b.name as bname, nullif(u.first_name, '') as cliente
        from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id
-      where ${W} and o.kind = 'hold' and ((o.status in ('pending', 'change_proposed') and o.respond_by < now()) or (o.status = 'confirmed' and o.ready_at < now() and o.stage <> 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id) and not exists (select 1 from layaway_plans lp where lp.operation_id = o.id and lp.status in ('active', 'late', 'paid'))))
+      where ${W} and o.kind = 'hold' and ((o.status in ('pending', 'change_proposed') and o.respond_by < now()) or (o.status = 'confirmed' and o.ready_at < now() and o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id) and not exists (select 1 from layaway_plans lp where lp.operation_id = o.id and lp.status in ('active', 'late', 'paid'))))
       order by case when o.status = 'confirmed' then o.ready_at else o.respond_by end, o.id limit 50`, A)).rows;
   const av = await import("./avisos");
   await B.cada(V, (x) => x.numero, async (x) => {
