@@ -57,6 +57,17 @@ class ErrorStripe extends Error { constructor(tipo, codigo, estado) { super(codi
     await extra(x, 6000); r = await si(x, '4242'); igual([r.ok, (await libro(x)).slice(1), (await q1(`select string_agg(status, ',' order by id) as s from card_attempts where base_idem like $1`, [`extra-${x.id}-%`])).s],
       [true, ['extra 5000 5000 requires_capture', 'extra 6000 6000 requires_capture'], 'retenido,retenido'], 'el «Sí» guardado sin la respuesta anotada no frena el siguiente, ni se suelta');
 
+    // El banco tiene varias retenciones de ese intento y una respalda el «Sí»: las otras se sueltan; si una no se puede soltar, se espera y el intento sigue abierto.
+    for (const suelta of [true, false]) {
+      x = await cita([31800]); await aprueba(x, x.L, '4242'); await extra(x, 5000); await si(x, '4242');
+      const a = await q1(`update card_attempts set status = 'enviado', payment_intent = null, sent_at = now() - interval '5 minutes' where base_idem like $1 returning id::text`, [`extra-${x.id}-%`]);
+      for (const k of ['a', 'b']) await db.query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, metadata) values ($1, 5000, 0, $2, $3, $4, $5, jsonb_build_object('tl_intencion', 'card_attempts:' || $6::text))`,
+        [`pi_sim_extra-${x.id}-doble-${k}`, `acct_sim_${n.id}`, k === 'b' && !suelta ? 'succeeded' : 'requires_capture', k === 'b' && !suelta ? 5000 : 0, PM['4242'], a.id]);
+      await extra(x, 6000); r = await si(x, '4242');
+      const st = (await db.query(`select status as s from sim_intents where id like $1 order by id`, [`pi_sim_extra-${x.id}-doble-%`])).rows.map((z) => z.s), it = (await q1(`select status as s from card_attempts where id = $1::bigint`, [a.id])).s;
+      if (suelta) igual([r.ok, st, (await libro(x)).slice(1), it], [true, ['canceled', 'canceled'], ['extra 5000 5000 requires_capture', 'extra 6000 6000 requires_capture'], 'retenido'], 'dos retenciones de más del mismo intento se sueltan; la que respalda el «Sí» queda');
+      else igual([r.ok, r.codigo ?? null, st[1], (await libro(x)).slice(1), it], [false, r.codigo ?? null, 'succeeded', ['extra 5000 5000 requires_capture'], 'enviado'], 'si una no se puede soltar, no se retiene otra vez y el intento queda por averiguar');
+    }
     // Sin respuesta en una pregunta y «Sí» a la siguiente: primero se averigua la primera, y se suelta lo que quedó retenido.
     x = await cita([31800]); await aprueba(x, x.L, '4242'); await extra(x, 5000); const l1 = x.X, idA = `extra-${x.id}-l${l1}-${PM['4242'].slice(-24)}`;
     await db.query(`insert into card_attempts (base_idem, grp, n, user_id, pm, amount_cents, status, sent_at) values ($1, $2, 0, $3, $4, 5000, 'sin_respuesta', now() - interval '5 minutes')`, [idA, `extra-${x.id}-*`, cli, PM['4242']]);
