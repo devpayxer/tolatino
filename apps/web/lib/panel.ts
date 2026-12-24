@@ -6,6 +6,7 @@ import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { db } from "./db";
+import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
 import { TLOnbNeg } from "./onb/datos";
@@ -235,8 +236,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             count(*) filter (where p.status = 'live' and p.hidden_at is null and p.publish_at > now())::int as prog
        from business_posts p where p.business_id = $1`, [id])).rows[0]!;
   // Cupones por monedas (5g): cuántos en la Comunidad y por aprobar, para «Tu página › Cupones por monedas».
-  const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await db().query<{ vivos: number; pend: number }>(
-    `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!;
+  const cu = !pag && !ord ? { vivos: 0, pend: 0, codigos: 0, hasta: null } : { ...(await db().query<{ vivos: number; pend: number }>(
+    `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!,
+    ...(await (await import("./cupones")).codigosVivos(id)) }; // los códigos por validar, también en Free
   // 9n · Días especiales (feriados que cierra, vacaciones, días propios con otro horario) y «Abro por temporada»; el catálogo de feriados del año.
   const esp = !pag ? [] : (await db().query<EspecialPanel>(
     `select s.id::text, s.kind, s.date_from::text as desde, s.date_to::text as hasta, s.closed as cerrado, s.ranges, s.label, s.holiday_key as feriado
@@ -259,6 +261,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
     trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, compaReservado: b.compa_lee !== true,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
+    // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
+    cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },

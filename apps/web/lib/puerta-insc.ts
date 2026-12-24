@@ -7,16 +7,15 @@ import { cierreInsc, type Cierre, type DatosPuerta } from "./puerta-insc-comun";
 import { TIPO_SQL } from "./tipo-negocio";
 
 /* 23 dic (Niños y Deporte) · Lo que la regla necesita saber del negocio, leído dentro de la transacción de quien pregunta. Se llama en cada paso que mete a
-   alguien (inscribirse, anotarse en la espera, ofrecer un cupo, confirmar, proponer y aceptar otro grupo): guardián puertaInsc. */
+   alguien nuevo (inscribirse, anotarse en la espera, ofrecer un cupo); lo ya pedido a tiempo se contesta aunque la fecha haya pasado: guardián puertaInsc. */
 export async function datosPuerta(negocio: string, c: Pool | PoolClient): Promise<DatosPuerta | null> {
-  const x = (await c.query<{ cat: string; tipo: string | null; ov: string | null; hasta: string | null; hoy: string; lic: boolean; bandas: number }>(
+  const x = (await c.query<{ cat: string; tipo: string | null; ov: string | null; hasta: string | null; hoy: string; bandas: number }>(
     `select b.category_id as cat, ${TIPO_SQL()} as tipo, s.kind_override as ov, s.league_until::text as hasta, (now() at time zone ci.timezone)::date::text as hoy,
-            exists (select 1 from licenses l where l.business_id = b.id and l.kind = 'pa_dhs_childcare' and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())) and licencia_vale(l.id)) as lic,
             (select count(*)::int from care_openings o where o.business_id = b.id and o.removed_at is null) as bandas
        from businesses b join cities ci on ci.id = b.city_id left join insc_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!x) return null;
   const rubro = rubroInsc(x.cat);
-  return { rubro, kn: rubro === "ninos" ? kindNinosDe(x.tipo, x.ov) : null, licencia: x.lic, kd: rubro === "dep" ? kindDepDe(x.tipo, x.ov) : null, hasta: x.hasta, hoy: x.hoy, bandas: x.bandas };
+  return { rubro, kn: rubro === "ninos" ? kindNinosDe(x.tipo, x.ov) : null, kd: rubro === "dep" ? kindDepDe(x.tipo, x.ov) : null, hasta: x.hasta, hoy: x.hoy, bandas: x.bandas };
 }
 export async function puertaInsc(negocio: string, svc: { id: string; k: KindInsc }, c: Pool | PoolClient): Promise<Cierre | null> {
   const d = await datosPuerta(negocio, c);

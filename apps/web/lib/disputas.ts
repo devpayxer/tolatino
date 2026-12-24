@@ -258,11 +258,12 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   if (!e) return [];
   const { pdfTexto } = await import("./pdf-simple");
   const o = (await db().query<{ op: string; num: string; total: number; sub: number; tax: number; env: number; tip: number; negocio: string; dir: string | null }>(
-    `select o.id::text as op, o.number as num, o.total_cents as total, coalesce(o.subtotal_cents, 0) as sub, coalesce(o.tax_cents, 0) as tax, coalesce(o.delivery_cents, 0) as env, coalesce(o.tip_cents, 0) as tip,
+    `select o.id::text as op, o.number as num, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, coalesce(case when o.mayoreo then k.sub else o.subtotal_cents end, 0) as sub, coalesce(case when o.mayoreo then k.tax else o.tax_cents end, 0) as tax, coalesce(case when o.mayoreo then k.envio else o.delivery_cents end, 0) as env, coalesce(o.tip_cents, 0) as tip,
             b.name as negocio, b.address as dir
-       from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id where d.id = $1::bigint`, [disputa])).rows[0];
+       from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id left join lateral mayoreo_cuenta(o.id) k on o.mayoreo where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];
-  const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(linea_nombre(item_id, name, operation_id) ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
+  // Al por mayor: las cajas que de verdad quedaron (con «Tengo menos» o «Faltó algo» son menos que las pedidas).
+  const L = (await db().query<{ q: number; n: string; t: number }>(`select l.qty - coalesce(m.q_falta, 0) as q, coalesce(linea_nombre(l.item_id, l.name, l.operation_id) ->> 'es', l.name::text, '') as n, l.line_total_cents - coalesce(m.q_falta, 0) * coalesce(l.unit_price_cents, 0) as t from operation_lines l left join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = $1::bigint and (m.line_id is null or l.status = 'ok' and l.qty > m.q_falta) order by l.id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
   // 22 dic (D4) · Una cita cobra lo reservado, lo aprobado del estimado y de «algo más», menos el descuento: el recibo lleva esas líneas y cuadra con su total final.
   const cita = await reciboCita(o.op, L, staffId);
   const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 

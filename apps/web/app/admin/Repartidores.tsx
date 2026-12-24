@@ -30,7 +30,7 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", sanc = SANC(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
-  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); const h = await direccionDe(path, u, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>

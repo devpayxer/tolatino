@@ -78,8 +78,10 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // Lo que espera respuesta en los bloques propios de cada categoría (fiestas, viajes, mercado) también cuenta aquí:
   // la cifra de arriba es TODO lo que espera al negocio, y «Nada pendiente» solo sale si de verdad no hay nada.
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
-    + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length; // 4ie: visitas y pruebas de manejo
-  const nDia = pend.length + (H?.nPend ?? 0) + otros, nPend = nDia + (c.enc?.pend ?? 0); // P-2 · los encargos por contestar también esperan; su plazo es otro (hasta 24 h)
+    + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length // 4ie: visitas y pruebas de manejo
+    + (c.ins?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length + (c.ins?.panel?.bajas ?? []).length; // CAT-15: inscripciones, fechas de iglesia y bajas pedidas
+  const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
+    nPend = nDia + (c.enc?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
     { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (nDia && (c.ped || c.mped) ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
     { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
@@ -97,7 +99,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
       `You cancelled ${x.cancelados} of ${x.aceptados} accepted orders in the last 30 days (${t} %). To’Latino reviews it when it goes over ${CX_ROJO_PCT} %: cancel only if there is no other way.`),
       cta: E2("Cómo funciona", "How it works"), onCta: () => window.open("/ayuda/panel-cancelar-pedido-aceptado", "_blank", "noopener") }); }
   out.push(filaEncargos(c, "hoy")); // P-2 · los encargos se cuentan aparte de los del día
-  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
+  if (nPst) out.push({ type: "rows", k: E2("PUESTOS DEL MERCADO", "MARKET STALLS"), items: [{ icon: "store", t: E2("Apartados en tus puestos", "Reservations at your stalls"), s: E2(`${nPst} ${nPst === 1 ? "espera" : "esperan"} tu respuesta`, `${nPst} waiting for your reply`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(`/panel/${d.id}/hoy/puestos`) }] });
+  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !nMay && !nPst)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
   if (H) out.push(...hoyTablero(c));
   if (agenda.length) out.push({ type: "rows", k: E2("HOY EN TU AGENDA", "TODAY’S AGENDA"), link: E2("Ver Clientes", "See Clients"), onLink: () => c.go("cli"), cols: cols2, items: agenda });
@@ -123,7 +126,7 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
     if (v.l) s.set("l", v.l);
     if (v.p) s.set("p", "1");
     if (v.antes) s.set("antes", v.antes);
-    const h = await direccionDe(`/panel/${c.d.id}/hoy`, s, "q", () => c.toast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) c.nav(h);
+    const h = await direccionDe(`/panel/${c.d.id}/hoy`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   const activos = (H.modo ? 1 : 0) + (H.quien ? 1 : 0) + (H.prog ? 1 : 0);
   const abierto = c.desk || !!c.ui.hoyFil;
@@ -257,6 +260,8 @@ export function pedidoDetalle(c: Ctx): Sec {
         s: [ENT.drop.at.map((k) => (c.es ? AT[k]?.[0] : AT[k]?.[1])).filter(Boolean).join(" · "), ENT.drop.note ? `“${ENT.drop.note}”` : ""].filter(Boolean).join(" · ") || undefined, chev: false, compact: true } as Fila] : []),
     ] });
   }
+  // S-74 · La calle deja de verse a las 24 horas y el teléfono a las 48 (lib/ve-telefono.ts): entre una y otra se puede llamar.
+  else if (x.telCliente) out.push({ type: "acts", items: [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", onClick: () => { location.href = `tel:${x.telCliente}`; } }] });
   // 8e · Entrega › Despacho: el repartidor en el mapa mientras dura la entrega (lo trae el SSE; RutaPanel.tsx).
   if (x.drive) out.push(...driveDetalle(c, x, x.drive));
   if (ENT && !ENT.ext && !x.drive?.vivo) out.push(rutaBloque(c.ui.ruta as RutaUi | undefined, x.numero, es, x.repartidor?.nombre ?? null));
@@ -460,7 +465,7 @@ export function clientesBloques(c: Ctx): (Bloque | null)[] {
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
-    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", () => c.toast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) c.nav(h);
+    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   out.push(clientesTabs(c, "ped") ?? { type: "tabs", items: [{ l: E2("Pedidos", "Orders"), n: L.pend ? String(L.pend) : undefined, on: true, onClick: () => ir({ antes: null }) }] });
   out.push({ type: "search", val: q, ph: E2("Buscar por nombre o número", "Search by name or number"),

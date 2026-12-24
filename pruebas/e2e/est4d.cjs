@@ -75,7 +75,10 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   // Lo final: las pastillas salen $10 más baratas
   const pads = sql(`select l.id || '|' || l.line_total_cents from estimate_lines l join operations o on o.id = l.operation_id where o.number = '${A}' and l.title->>'es' = 'Pastillas delanteras'`).split('|');
   await d.goto(B + `/panel/${T}/hoy?det=cita:${A}`); await clic(dt.getByRole('button', { name: /^Lo final/ }));
-  const campo = dt.getByLabel(/^PASTILLAS DELANTERAS/); await campo.fill(String((Number(pads[1]) - 1000) / 100));
+  // 24 dic · Borrar el monto no es $0: se pide.
+  const campo = dt.getByLabel(/^PASTILLAS DELANTERAS/); await campo.fill(''); await dt.getByText('Si no la cobras, pon 0.').waitFor(); ok(await dt.getByRole('button', { name: 'Guardar lo final' }).isDisabled(), 'con el monto borrado no deja guardar');
+  await campo.fill('89..5'); await dt.getByText(/Ese número no se entiende/).filter({ visible: true }).first().waitFor(); ok(await dt.getByRole('button', { name: 'Guardar lo final' }).isDisabled() && sql(`select final_cents is null from estimate_lines where id = ${pads[0]}`) === 't', '«89..5» no se guarda como $0: dice qué corregir');
+  await campo.fill(String((Number(pads[1]) - 1000) / 100));
   await clic(dt.getByRole('button', { name: 'Guardar lo final' }));
   ok(await espera(() => sql(`select final_cents from estimate_lines where id = ${pads[0]}`), String(Number(pads[1]) - 1000)) === String(Number(pads[1]) - 1000), 'lo final bajó $10 en las pastillas');
   await d.goto(B + `/panel/${T}/hoy?det=cita:${A}`); await clic(dt.getByRole('button', { name: 'Listo para recoger' }));

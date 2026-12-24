@@ -8,6 +8,7 @@ import type { ArtPanel } from "@/lib/rentas";
 import { subirFoto } from "@/lib/subir-foto";
 import { articuloRentaGuardar, articuloRentaQuitar, articuloRentaVisible } from "./acciones-rentas";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera, esperaCobro } from "./cobro-espera";
 
 type FA = { n: string; nEn: string; d: string; dEn: string; p: string; dep: string; u: number; fotos: string[]; mpd: string; mi: string };
 import { centavosDe, enteroDe, leerDinero, leerDolares, leerEntero, malEscrito, noSiMal, tecleo, usd as money, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
@@ -17,7 +18,7 @@ export function filasRenta(c: Ctx): Bloque[] {
   const { E2, es } = c, L = c.arts ?? [];
   if (!c.d.mods.includes("renta")) return [];
   const items: Fila[] = L.map((r) => ({ key: r.id, icon: r.veh ? "car" : "wrench", t: es ? r.n.es : r.n.en || r.n.es,
-    s: E2(`${money(r.p)} por día · depósito ${money(r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unidad" : "unidades"}`, `${money(r.p)} a day · deposit ${money(r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unit" : "units"}`),
+    s: E2(`${money(r.p)} por día · depósito ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unidad" : "unidades"}`, `${money(r.p)} a day · deposit ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unit" : "units"}`),
     tag: !r.on ? E2("APAGADO", "OFF") : r.vivas ? `${r.vivas} ${E2("FUERA", "OUT")}` : null, tone: !r.on ? "neutral" : "signal", chev: true, onClick: () => c.det(`art:${r.id}`) }));
   return [{ type: "rows", k: E2(`LO QUE RENTAS · ${L.length}`, `WHAT YOU RENT · ${L.length}`), items: [...items,
     { key: "new", icon: "plus", t: E2("Agregar algo para rentar", "Add something to rent"), s: E2("Nombre, precio por día, depósito, unidades y foto.", "Name, daily price, deposit, units and photo."), chev: true, onClick: () => c.det("art:new") }] }];
@@ -56,7 +57,7 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
     { type: "field", k: E2("QUÉ INCLUYE EN INGLÉS · OPCIONAL", "WHAT’S INCLUDED IN ENGLISH · OPTIONAL"), val: d.dEn, max: 280, area: true, onChange: (v: string) => set({ dEn: v.slice(0, 280) }) },
     { type: "group", k: E2("PRECIO", "PRICE") },
     cajaDinero(E2, { k: E2("POR DÍA", "PER DAY"), val: d.p, cero: false, max: 1000, enteros: true, ph: "45", help: E2("En dólares enteros. La semana cuesta 5 días.", "In whole dollars. A week costs 5 days."), onChange: (v: string) => set({ p: v }) }),
-    cajaDinero(E2, { k: E2("DEPÓSITO · SE LIBERA AL DEVOLVER", "DEPOSIT · RELEASED ON RETURN"), val: d.dep, cero: true, max: 5000, enteros: true, ph: "100", help: E2("De 5 en 5. Se retiene en la tarjeta al recoger; los días tarde o un daño salen de aquí.", "In $5 steps. Held on the card at pickup; late days or damage come out of it."), onChange: (v: string) => set({ dep: v }) }));
+    cajaDinero(E2, { k: E2("DEPÓSITO · SE LIBERA AL DEVOLVER", "DEPOSIT · RELEASED ON RETURN"), val: d.dep, cero: true, max: 5000, enteros: true, ph: "100", help: E2("De 5 en 5. Se retiene en la tarjeta al recoger; los días tarde o un daño salen de aquí.", "In $5 steps. Held on the card at pickup; late days or damage come out of it."), onChange: (v: string) => set({ dep: v }) }), ...esperaCobro(c, depC));
   if (veh) out.push({ type: "group", k: E2("MILLAS", "MILES") },
     cajaCantidad(E2, { k: E2("INCLUIDAS POR DÍA", "INCLUDED PER DAY"), val: d.mpd, decimales: 0, suf: E2("millas", "miles"), ph: "150", onChange: (v: string) => set({ mpd: v }) }),
     cajaDinero(E2, { k: E2("LA MILLA DE MÁS", "EACH EXTRA MILE"), val: d.mi, cero: true, ph: "0.35", help: E2("0 si no cobras las millas de más.", "0 if you don’t charge extra miles."), onChange: (v: string) => set({ mi: v }) }));

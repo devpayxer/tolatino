@@ -7,7 +7,7 @@
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesCifrasOperaciones.cjs (también contra la base).
 export const NOMBRE = "cifrasDeOperaciones";
 const J = "packages/db/lectura.json", MD = "packages/db/migrations";
-const COLUMNAS = ["id", "kind", "city_id", "business_id", "status", "status_detail", "mode", "pay_mode", "total_cents", "sent_at", "answered_at", "confirmed_at", "cancelled_by", "cancel_reason", "answer_from"];
+const COLUMNAS = ["id", "kind", "city_id", "business_id", "status", "status_detail", "mode", "pay_mode", "total_cents", "sent_at", "answer_from", "answered_at", "confirmed_at", "cancelled_by", "cancel_reason", "answer_from"];
 const CLAVES = { "->>'rubro'": "rubro", "->>'k'": "k", "->>'item_id'": "item_id", "->>'svcid'": "svc_id", "->>'est_cents'": "est_cents", "->>'como'": "como", "->>'cobromitad'": "cobro_mitad" };
 // Del seguro sale una sola cosa: si lo aceptan (nulo si la persona paga por su cuenta). Nunca de qué clase es, ni la aseguradora, ni el número.
 const SEGURO = "case when coalesce(o.details->'seguro'->>'kind', '') <> 'none' then o.details->'seguro'->>'acepta' end as seguro_acepta";

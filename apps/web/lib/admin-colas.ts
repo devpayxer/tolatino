@@ -7,6 +7,7 @@ const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "O
 export const MOTIVO_DM: Record<string, string> = { acoso: "Acoso o amenazas", spam: "Spam o ventas", priv: "Pide o comparte datos privados", otro: "Otra cosa" };
 import type { Staff } from "./admin";
 import { INCIDENTE_SQL, UMBRAL_NOCHE } from "./noche-vigilar";
+import { FALLO_FIESTA } from "./fiestas-vigilar";
 import { AYUDA_DE, COLAS, MOTIVO_RESENA, ORDEN_COLAS, espera, slaCase, uneTicket, type ClaveCola, type Cola } from "./colas";
 import { cfgSql, valor, valores } from "./config";
 import { AYUDA_HORAS } from "./plazo-negocio";
@@ -66,8 +67,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   for (const c of cuentas) { conteo[c.queue] = c.n; vencidos += c.late; total += c.n; }
   const hay = await db().query<{ n: number }>(
     `select count(*)::int as n from queue_items q ${UNE_TICKET}
-      where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)} and ${NO_RESERVADO("$5")}`,
+      where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) and ${NO_RESERVADO("$5")}
+        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)}`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos, esAdmin(s)]);
   const nHay = hay.rows[0]?.n ?? 0;
   const pag = Math.min(Math.max(1, Math.floor(f.pag ?? 1) || 1), Math.max(1, Math.ceil(nHay / CASOS_POR_PAGINA)));
@@ -162,6 +163,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "salir" ? { title: `No le dejan cancelar · ${b}`, sub: "Membresía con la baja pedida en la app" }
       : x.queue === "grupo" ? { title: `Grupos que no abrieron · ${b}`, sub: "3 o más grupos cancelados en 90 días" }
       : x.queue === "estafa" ? { title: `Posible estafa · ${b}`, sub: `${ESTAFA_L[x.sopr ?? ""] ?? "Le pidieron dinero"} · el anuncio está en pausa` }
+      : x.queue === "fcancela" ? { title: `Fiestas canceladas · ${b}`, sub: "Canceló o no llegó a fiestas confirmadas · mira cada una" }
       : x.queue === "plantones" ? { title: `Plantones · ${b}`, sub: "3 o más «No vino» en 30 días · mira cada una" }
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
@@ -176,6 +178,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "apel" ? { title: `Apelación ${(x.apel ?? "").split("|")[0]} · ${APELABLE[(x.apel ?? "|sanction").split("|")[1] as Apelable]?.es ?? "contenido"}`, sub: "Segunda revisión · la decide otra persona" }
       // 6a · Eventos a revisar: un evento nuevo o un cambio que importa (la versión anterior sigue en vivo).
       : x.queue === "evtcx" ? { title: `Organizador que cancela · ${b}`, sub: "Canceló eventos con boletos vendidos · a cada comprador se le devolvió todo" }
+      : x.queue === "evtpago" && x.subject_kind === "business" ? { title: `Pagos de eventos congelados · ${b}`, sub: "Se ocultó un evento suyo por seguridad · los suelta el equipo con un motivo" }
       : x.queue === "evtpago" ? { title: `Pago de evento retenido · ${b}`, sub: "Primer evento grande de un organizador nuevo · revisa antes de pagar" }
       : x.queue === "evt" ? { title: `Evento · ${(x.evt ?? "|").split("|").slice(1).join("|")}`, sub: `${b}${(x.evt ?? "").startsWith("cambio") ? " · cambio que importa · sigue en vivo la versión anterior" : " · nuevo · nada se publica antes"}` }
       : x.subject_kind === "retencion_legal" ? { title: "Protección de menores", sub: "Foto retenida · la decide un Admin" }
@@ -311,7 +314,9 @@ export async function caso(s: Staff, id: string) {
       cuentas: [{ id: sc.target_id, queda: false, nombre: sc.nombre, tel: tel(sc.phone, ciudad_id), ciudad: sc.ciudad, alta: sc.creado, tz, ve: ve(ciudad_id) },
         { id: sc.hacia_id, queda: true, nombre: sc.hacia, tel: tel(h_tel, h_ciudad_id), ciudad: h_ciudad, alta: h_creado, tz: h_tz, ve: ve(h_ciudad_id) }],
       // Ya decidida, no hay nada que contar: lo que pasó queda en Privacidad de las dos.
-      resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!)) : null,
+      resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => { const x = await (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!);
+        // Qué dinero o reclamo tiene se dice a quien puede ver cuentas; a los demás, solo que falta algo.
+        return s.puede("usr", "ver") || !x.frena.length ? x : { ...x, frena: [{ es: "Esta cuenta tiene algo por resolver: lo ve quien tiene permiso de Usuarios.", en: "This account has something to resolve: whoever has the Users permission can see it." }] }; }) : null,
     } : null;
     return { ...base, negocio: null, cambio: { ...r, phone: tel(sc.phone, ciudad_id), fusion, mio: sc.requested_by === s.id, retira: q.status === "open" && sc.status === "pending" && sc.mia && s.puede("usr", "editar"), suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } };
   }
@@ -398,6 +403,7 @@ export async function caso(s: Staff, id: string) {
     const o = (await db().query<{ bloqueado: string | null }>(`select blocked_reason as bloqueado from event_organizers where business_id = $1`, [q.business_id])).rows[0];
     return { ...base, negocio, evtcx: { L, bloqueado: o?.bloqueado ?? null, puedeBloquear: s.puede("evt", "retirar") } };
   }
+  if (q.queue === "evtpago" && q.subject_kind === "business") return { ...base, negocio, congelado: await (await import("./frenar")).casoCongelado(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "evtpago") return { ...base, negocio, evtpago: await (await import("./evt-liquidacion")).casoLiquidacion(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "apel") {
     const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(s.id, q.subject_id) : null;
@@ -481,6 +487,8 @@ export async function caso(s: Staff, id: string) {
               case when o.kind = 'visit' then jsonb_strip_nulls(jsonb_build_object('rent', o.details->'rent_cents', 'dep', o.details->'deposit_cents', 'moveIn', o.details->'move_in_cents', 'price', o.details->'price_cents', 'otd', o.details#>'{puerta,otd}', 'item', o.details#>'{item,es}', 'que', o.details->'what')) end as copia,
               (select count(*)::int from help_requests x where x.business_id = h.business_id and x.id <> h.id and x.reason in ('ver', 'mudar', 'cobro') and x.created_at > now() - interval '90 days') as otras
          from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [q.subject_id])).rows[0] ?? null : null;
+    // S-46 · Iglesias: a cuántas personas se les cancela lo pendiente si se confirma.
+    const personasEstafa = pausa?.kind === "svc" && !pausa.fin && pausa.ref ? await (await import("./inscripciones")).personasInscSeguridad(db(), pausa.ref) : 0;
     // 7g · «Sugerir respuesta con El Compa» solo en la cola «sop» (nunca Cuidado de niños, No me dejan cancelar ni Posible estafa), para quien
     // resuelve (colas:aprobar), con la ayuda abierta, nunca de Salud, Profesionales ni inscripciones, y con el copiloto encendido y bajo el tope.
     // Lectura barata y con .catch: apagado, al tope o con un error, la ficha es la de siempre.
@@ -490,7 +498,7 @@ export async function caso(s: Staff, id: string) {
       ? await import("./compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: q.city_id, negocio: q.business_id })).catch(() => false) : false;
     // 30 nov (0258 · segunda revisión de Fable, I1) · «suya»: la ayuda es de su propia persona (su cuenta, una fusionada o la cuenta en que terminó). Sin
     // botones y con el candado; decidirSop, reponerSop, decidirEstafa y pausaEstafa lo vuelven a exigir. Guardián equipoNoActuaSobreSuPersona.
-    return { ...base, negocio, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
+    return { ...base, negocio, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
   }
   if (q.queue === "renta") {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.
@@ -567,6 +575,17 @@ export async function caso(s: Staff, id: string) {
         order by o.night_date desc, o.id desc limit 50`, [q.business_id])).rows;
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'rsv', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
     return { ...base, negocio, noche: { L, pausado: off } };
+  }
+  if (q.queue === "fcancela") {
+    // FI-1a · Las fiestas confirmadas que canceló o a las que no llegó en el período, con lo que pasó con el depósito, y si «Pedir fecha» ya está en pausa.
+    const L = (await qAcceso<{ num: string; dia: string; k: string; cx: string; faltan: number; dep: number; devuelto: number; quien: string; uid: string; motivo: string | null }>({ equipo: s.id },
+      `select o.number as num, (o.scheduled_at at time zone ci.timezone)::date::text as dia, coalesce(o.details->'svc'->>'es', 'Fiesta') as k, o.cancel_reason as cx, ceil(extract(epoch from o.scheduled_at - o.cancelled_at) / 86400)::int as faltan,
+              coalesce(o.deposit_cents, 0) as dep, coalesce(p.refunded_cents, 0) as devuelto, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, u.id::text as uid,
+              coalesce(o.details->>'motivoNeg', o.details->>'motivoEq') as motivo
+         from operations o join cities ci on ci.id = o.city_id join users u on u.id = o.user_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
+        where o.business_id = $1 and ${FALLO_FIESTA} and o.cancelled_at > now() - make_interval(days => ${cfgSql("fiesta_cancelan_dias")}) order by o.cancelled_at desc limit 50`, [q.business_id])).rows;
+    const e = (await db().query<{ off: boolean; baja: boolean }>(`select coalesce(b.modules_off ? 'svc', false) as off, coalesce(f.baja_hasta > now(), false) as baja from businesses b left join fiesta_settings f on f.business_id = b.id where b.id = $1`, [q.business_id])).rows[0];
+    return { ...base, negocio, fcancela: { L, pausado: e?.off ?? false, baja: e?.baja ?? false } };
   }
   if (q.queue === "rec") {
     const r = (await db().query<{ business_name: string; cat: string | null; cat_id: string | null; where: string | null; address: string | null; contact_phone: string | null; how_known: string | null; note: string | null; ciudad: string; by_user_id: string; quien: string | null; reveal_me: boolean; is_mine: boolean }>(

@@ -20,7 +20,7 @@ import type { CambiosPanel } from "@/lib/evt-cambios";
 import type { LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemana } from "@/lib/plazo-txt";
 import type { FechaPanel } from "@/lib/evt";
-import { evtCancelarAdmin, evtCongelar, evtCupo, evtExtenderVenta } from "./acciones-eventos";
+import { evtCancelarAdmin, evtCongelar, evtCupo, evtExtenderVenta, evtPagosCongelados } from "./acciones-eventos";
 import { destacadoEvtFijar, destacadoRetirar } from "./acciones-crecimiento";
 import { sumarDias } from "@/lib/evt-comun";
 import type { CuposFecha, Sobreventa } from "@/lib/evt-admin";
@@ -43,7 +43,7 @@ export function EventosAdmin({ f, filas, total, cab, siguiente, sla, orgs, puede
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
-  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); const h = await direccionDe(path, u, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const chip = (k: string) => { const l = f.chips.includes(k) ? f.chips.filter((x) => x !== k) : [...f.chips, k]; ir({ f: l.join(",") || null }); };
   const head: Bloque[] = [
@@ -200,6 +200,7 @@ const CAMBIO_L = (E2: EF): Record<string, string> => ({ paused: E2("Venta pausad
 function cambiosAdm(e: EvtAdm, K: CambiosPanel | null, L: LiqPanel | null, puede: { retirar: boolean; editar?: boolean; dinero?: boolean }, setConf: (c: Confirmar) => void, E2: EF, en: boolean): Bloque[] {
   const B: Bloque[] = [], usd = (c: number) => `$${(c / 100).toFixed(2)}`, LQ = LIQ_ST(E2), CL = CAMBIO_L(E2), t = txt(e.t, en);
   if (K?.cancelacion) B.push({ type: "note", tone: "danger", icon: "ban", t: `${E2("CANCELADO", "CANCELED")} · ${K.cancelacion.motivo} · ${E2(`${K.cancelacion.ordenes} órdenes devueltas`, `${K.cancelacion.ordenes} orders refunded`)} (${usd(K.cancelacion.devuelto)})${K.cancelacion.st === "running" ? E2(" · siguen las que faltan (barrido)", " · the rest are still in progress (sweep)") : ""}${K.cancelacion.pendientes ? E2(` · ${K.cancelacion.pendientes} devoluciones pendientes en Stripe`, ` · ${K.cancelacion.pendientes} refunds pending in Stripe`) : ""}` });
+  if (e.congelado) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("PAGOS DE EVENTOS DEL ORGANIZADOR CONGELADOS POR SEGURIDAD · se sueltan aquí, desde Colas o desde Liquidaciones", "ORGANIZER’S EVENT PAYOUTS FROZEN FOR SAFETY · release them here, from Queues or from Payouts") });
   if (K?.congelado) B.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("VENTA CONGELADA POR TO'LATINO", "SALES FROZEN BY TO'LATINO")} · ${K.congelado}` });
   if (K?.cambios.length) B.push({ type: "timeline", k: E2("CAMBIOS DEL EVENTO", "EVENT CHANGES"), items: K.cambios.map((x) => ({ t: CL[x.kind] ?? x.kind,
     s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${horaLugar(x.at, en, e.tz)}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
@@ -210,8 +211,9 @@ function cambiosAdm(e: EvtAdm, K: CambiosPanel | null, L: LiqPanel | null, puede
   if (vivo && puede.editar) A.push(K?.congelado
     ? { l: E2("Descongelar ventas", "Unfreeze sales"), icon: "check", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve a vender «${t}»?`, `Why is “${t}” selling again?`), plantillas: [E2("Se resolvió con el organizador", "Resolved with the organizer"), E2("Revisión terminada", "Review finished")], cta: E2("Descongelar", "Unfreeze"), nota: "interna", hacer: (m) => evtCongelar(e.id, false, m) }) }
     : { l: E2("Congelar ventas", "Freeze sales"), icon: "lock", onClick: () => setConf({ titulo: E2(`Congelar la venta de «${t}»`, `Freeze sales for “${t}”`), sub: E2("La venta en línea se detiene; los que compraron entran igual. El organizador recibe el motivo y no la puede reabrir.", "Online sales stop; people who already bought still get in. The organizer gets the reason and can’t reopen sales."), peligro: true, plantillas: [E2("Reportes de que el evento no va a pasar", "Reports that the event won’t happen"), E2("Revisión de Confianza", "Trust review"), E2("Sobreventa o problema con el lugar", "Overselling or a venue problem")], cta: E2("Congelar", "Freeze"), nota: "persona", hacer: (m) => evtCongelar(e.id, true, m) }) });
+  if (e.congelado && puede.dinero) A.push({ l: E2("Soltar los pagos del organizador", "Release the organizer’s payouts"), icon: "check", onClick: () => setConf({ titulo: E2("Soltar los pagos de eventos", "Release event payouts"), sub: E2("Todos sus pagos de eventos vuelven a salir en su día. El negocio recibe un aviso, sin tu motivo.", "All its event payouts go out on their day again. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: [E2("Revisado: no era una estafa", "Reviewed: it was not a scam"), E2("Se aclaró con el organizador", "Cleared up with the organizer")], nota: "interna", hacer: (m) => evtPagosCongelados(e.org.id, true, m) }) });
   if (vivo && puede.retirar) A.push({ l: E2("Cancelar y devolver todo", "Cancel and refund everything"), v: "danger", icon: "ban", onClick: () => setConf({ titulo: E2(`Cancelar «${t}» y devolver todo`, `Cancel “${t}” and refund everything`), sub: E2("Regla del módulo: cancela el evento → devolución total a cada comprador (boletos, mesa y extras; la comisión no se cobra). Avisamos a cada persona; no se puede deshacer.", "Module rule: canceling the event → full refund to every buyer (tickets, table and extras; no fee is charged). We notify each person; it can’t be undone."), peligro: true,
-    plantillas: [E2("El evento no va a pasar", "The event won’t happen"), E2("El lugar no tiene permiso", "The venue has no permit"), E2("Fraude del organizador", "Organizer fraud")], cta: E2("Cancelar y devolver", "Cancel and refund"), nota: "persona", hacer: (m) => evtCancelarAdmin(e.id, m) }) });
+    plantillas: [E2("El evento no va a pasar", "The event won’t happen"), E2("El lugar no tiene permiso", "The venue has no permit")], cta: E2("Cancelar y devolver", "Cancel and refund"), nota: "persona", hacer: (m) => evtCancelarAdmin(e.id, m) }) });
   if (A.length) B.push({ type: "acts", items: A });
   return B;
 }

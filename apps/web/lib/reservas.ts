@@ -1,3 +1,4 @@
+import { cuentaActiva } from "./cuenta-activa";
 import { notaLinea } from "./nota-linea";
 import { VE_LA_CASA_MESA } from "./lugar-pedido";
 import "server-only";
@@ -201,7 +202,7 @@ export async function rsvPublica(negocio: string, userId: string | null): Promis
     areas: areasOn(x.s).map((k) => ({ k, l: AREAS[k]! })),
     dias: Array.from({ length: x.s.maxD }, (_, i) => { const d = dia(x, i); return { i, ymd: d.ymd, dow: d.dow, num: Number(d.ymd.slice(8)), off: !d.abierto }; }),
     turnos: Object.keys(TURNOS).filter((k) => x.s.periods[k]?.on).map((k) => ({ k, t: TURNOS[k]!, f: x.s.periods[k]!.f, z: x.s.periods[k]!.t })),
-    mia, evp: !!(await db().query(`select 1 from private_event_settings where business_id = $1 and is_on`, [x.id])).rowCount,
+    mia, evp: !!(await db().query(`select 1 from private_event_settings where business_id = $1 and is_on`, [x.id])).rowCount && await cuentaActiva(x.id),
   };
 }
 

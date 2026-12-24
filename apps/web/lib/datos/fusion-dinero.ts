@@ -1,0 +1,78 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { txAcceso } from "../acceso-db";
+import type { Staff } from "../admin";
+import type { Bi } from "./fusionar";
+
+/* 24 dic · El dinero no se queda en la cuenta que se va. Mientras la cuenta tenga algo de esta lista, fusionar no sigue (lo mira con las cuentas ya bloqueadas) y la hoja de
+   Colas dice qué falta, con la misma lista. Con todo en cero, se fusiona. Las que se fusionaron antes con algo de esto salen en Colas › Cambios sensibles (fusionesConDinero).
+   Las condiciones se escriben en ATRAS y en ningún otro sitio. Lo que ya se movió con la persona (sus cobros, sus ayudas) no cuenta para la fusionada.
+   Guardián: fusionSinDineroAtras. */
+export type Falta = { k: string; t: Bi };
+export const DINERO: readonly Falta[] = [
+  { k: "saldo", t: { es: "Saldo de repartidor sin pagar: se le paga solo el lunes, o antes si la persona toca «Cobrar ahora». Si ya no puede cobrarlo, se resuelve con un ajuste en su ficha de Repartidores.", en: "Unpaid driver balance: it is paid automatically on Monday, or sooner if the person taps “Cash out now”. If they can no longer be paid, resolve it with an adjustment in their Drivers page." } },
+  { k: "pago", t: { es: "Un pago de repartidor en camino al banco: espera a que llegue.", en: "A driver payout on its way to the bank: wait until it arrives." } },
+  { k: "entrega", t: { es: "Una entrega que está haciendo como repartidor: espera a que la termine.", en: "A delivery they are making as a driver: wait until they finish it." } },
+  { k: "ajuste", t: { es: "Un ajuste de su saldo de repartidor sin decidir: apruébalo o recházalo.", en: "An undecided adjustment to their driver balance: approve or reject it." } },
+  { k: "premio", t: { es: "Un premio por recomendar un negocio que se le debe: págaselo antes.", en: "A reward for referring a business that is still owed: pay it first." } },
+  { k: "semanal", t: { es: "Un Mandao de cada semana sin terminar: la persona lo quita, o lo quitas tú en el envío, y lo vuelve a pedir en la cuenta que queda.", en: "An active weekly Mandao: the person removes it, or you remove it in the delivery, and they request it again in the account that stays." } },
+  { k: "retencion", t: { es: "Dinero retenido en su tarjeta: espera a que se cobre o se suelte (7 días como mucho).", en: "Money on hold on their card: wait until it is charged or released (7 days at most)." } },
+  { k: "cobro", t: { es: "Un cobro de una renta o de un plan en camino: espera a que el banco conteste.", en: "A rental or plan charge on its way: wait for the bank to answer." } },
+  { k: "devolucion", t: { es: "Una devolución sin terminar: espera a que llegue o resuélvela en Transacciones.", en: "An unfinished refund: wait until it arrives or resolve it in Transactions." } },
+  { k: "reclamo", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery or a bank dispute. Close it first." } },
+];
+/* Solo cuenta lo que alguien puede resolver: una devolución que Stripe rechazó cuenta mientras su alerta siga abierta, y una ayuda ya contestada espera a la persona, no al equipo (y pasa
+   con ella). Una retención que nadie contestó deja de existir a los 7 días.
+   La consulta, fija y una sola (la comprueba sql9u): de cada cuenta de $1, las claves de DINERO que tiene sin resolver. */
+const ATRAS = `select u.id::text, array_remove(array[
+    case when exists (select 1 from driver_balances b where b.user_id = u.id and b.balance_cents <> 0)
+       or exists (select 1 from leg_charges l where l.driver_user = u.id and l.driver_cents > 0 and (l.status in ('pending', 'held') or (l.status in ('captured', 'partially_refunded', 'refunded') and not exists (select 1 from driver_ledger e where e.charge_id = l.id))))
+      then 'saldo' end,
+    case when exists (select 1 from driver_payouts y where y.user_id = u.id and y.status in ('created', 'in_transit'))
+      then 'pago' end,
+    case when exists (select 1 from delivery_drivers v join delivery_legs t on t.driver_id = v.id where v.user_id = u.id and t.status in ('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning'))
+      then 'entrega' end,
+    case when exists (select 1 from driver_adjust_requests a where a.user_id = u.id and a.status = 'pending')
+      then 'ajuste' end,
+    case when exists (select 1 from business_referrals b where b.promoter_user_id = u.id and b.status = 'calificado')
+      then 'premio' end,
+    case when exists (select 1 from mandao_recurrences m where m.user_id = u.id and m.status <> 'ended')
+      then 'semanal' end,
+    case when exists (select 1 from payments p where p.user_id = u.id and p.status = 'held') or exists (select 1 from leg_charges l where l.payer_user = u.id and l.status in ('pending', 'held'))
+       or exists (select 1 from card_attempts k where k.user_id = u.id and k.status in ('enviado', 'sin_respuesta', 'revisar') and k.sent_at > now() - interval '7 days')
+      then 'retencion' end,
+    case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta') and f.status = 'pending')
+      then 'cobro' end,
+    case when exists (select 1 from leg_charge_refunds r join leg_charges l on l.id = r.charge_id where l.payer_user = u.id and (r.status in ('awaiting', 'pending') or (r.status = 'failed' and exists (select 1 from money_alerts a where a.kind = 'refund_failed' and a.subject_id = 'leg_charge_refunds:' || r.id
+         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')))))
+       or exists (select 1 from refunds r where r.payment_id in (select p.id from payments p where p.user_id = u.id) and r.status = 'pending') or exists (select 1 from support_refunds r where r.payment_id in (select p.id from payments p where p.user_id = u.id) and r.status = 'pending')
+      then 'devolucion' end,
+    case when exists (select 1 from help_requests h where h.user_id = u.id and h.status in ('open', 'escalated')) or exists (select 1 from rentals x where x.user_id = u.id and x.damage_status in ('asked', 'disputed'))
+       or exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')
+       or exists (select 1 from operations o join delivery_incidents i on i.operation_id = o.id and i.status = 'open' where o.user_id = u.id)
+       or exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.user_id = u.id and d.status in ('needs_response', 'under_review'))
+       or exists (select 1 from leg_charges l join disputes d on d.leg_charge_id = l.id where l.payer_user = u.id and d.status in ('needs_response', 'under_review'))
+      then 'reclamo' end
+  ]::text[], null) as k from users u where u.id = any ($1::uuid[])`;
+const textos = (K: string[]) => DINERO.filter((f) => K.includes(f.k)).map((f) => f.t);
+
+/* Lo que falta por resolver de UNA cuenta, en el orden de la lista. */
+export async function dineroAtras(c: PoolClient, uid: string): Promise<Bi[]> {
+  return textos((await c.query<{ id: string; k: string[] }>(ATRAS, [[uid]])).rows[0]?.k ?? []);
+}
+
+export type FusionConDinero = { id: string; nombre: string | null; queda: string | null; at: string; tz: string | null; faltan: Bi[] };
+/* Colas › Cambios sensibles: las cuentas ya fusionadas que tienen algo atrás, de las ciudades del rol. Sin montos: están en la ficha de la persona, con su permiso. */
+export async function fusionesConDinero(s: Staff): Promise<{ L: FusionConDinero[]; hay: number }> {
+  if (!s.puede("usr", "ver")) return { L: [], hay: 0 };
+  return txAcceso({ equipo: s.id }, async (c) => {
+    const F = (await c.query<Omit<FusionConDinero, "faltan">>(
+      `select u.id::text, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), '') as queda, m.at, ci.timezone as tz
+         from account_merges m join users u on u.id = m.from_user_id join users h on h.id = m.to_user_id left join cities ci on ci.id = u.home_city_id
+        where u.status = 'merged' and ($1::text[] is null or u.home_city_id = any ($1::text[])) order by m.at desc limit 5000`, [s.cities.length ? s.cities : null])).rows;
+    if (!F.length) return { L: [], hay: 0 };
+    const K = new Map((await c.query<{ id: string; k: string[] }>(ATRAS, [F.map((x) => x.id)])).rows.map((x) => [x.id, x.k]));
+    const T = F.map((x) => ({ ...x, faltan: textos(K.get(x.id) ?? []) })).filter((x) => x.faltan.length);
+    return { L: T.slice(0, 100), hay: T.length };
+  });
+}

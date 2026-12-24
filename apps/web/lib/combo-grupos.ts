@@ -77,7 +77,7 @@ const ID = /^[1-9]\d{0,17}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
 /* «1.50» o «1,50» → 150, con el lector de toda la app (lib/dinero-comun.ts). En blanco, negativo o mal escrito → null: nunca se guarda como gratis. */
 export function centavosDe(v: unknown): number | null {
-  const r = typeof v === "string" ? leerDinero(v, { min: 0, max: EXTRA_MAX, cero: true }) : null;
+  const r = typeof v === "string" ? leerDinero(v, { min: 0, max: EXTRA_MAX / 100, cero: true }) : null;
   return r?.ok ? r.v : null;
 }
 const entero = (v: unknown, a: number, z: number): number | null => (typeof v === "number" && Number.isInteger(v) && v >= a && v <= z ? v : null);

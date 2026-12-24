@@ -1262,7 +1262,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       let next = siguienteVisita(hoy, s.dow, s.nth, s.meses);
       while (enPie.has(next.slice(0, 7))) next = siguienteVisita(next, s.dow, s.nth, s.meses);
       perd = await perdonadas(c, s.id, next);
-      await c.query(`update plan_subscriptions set status = 'active', paused_until = null, next_visit_on = $2::date, next_charge_on = greatest($2::date, case when $3 then $2::date else greatest(coalesce(next_charge_on, $2::date), $2::date) end), retry_on = null, fail_count = 0, updated_at = now() where id = $1::bigint`, [s.id, next, !!cobrados && !cobrados.has(next.slice(0, 7))]);
+      await c.query(`update plan_subscriptions set status = 'active', paused_until = null, next_visit_on = $2::date, next_charge_on = case when $3 then $2::date else greatest(coalesce(next_charge_on, $2::date), $2::date) end, retry_on = null, fail_count = 0, updated_at = now() where id = $1::bigint`, [s.id, next, !!cobrados && !cobrados.has(next.slice(0, 7))]);
       aviso = { tpl: "", v: {}, biz: s.biz, que: { es: "reanudó el plan", en: "resumed the plan" }, cl: s.cl, plan: s.plan };
       return { ok: true };
     }

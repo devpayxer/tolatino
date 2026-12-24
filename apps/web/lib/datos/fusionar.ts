@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { dineroAtras } from "./fusion-dinero";
 import { ident, mapa } from "./mapa";
 import { ponerAcceso } from "../acceso-db";
 
@@ -116,6 +117,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
+  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
@@ -189,7 +191,7 @@ async function unicos(c: PoolClient, tabla: string, col: string): Promise<string
      sobra  qué estado toma la que choca, para no guardar dos lugares a la misma persona (rsvps_antes y las listas de espera dejan ese paso).
    El orden importa: el pase de Wallet antes que su boleto (pase_tocar anula el pase que no es de quien tiene el boleto) y el apartado de una oferta antes que su lugar
    en la lista. La base deja cambiar la persona de estas filas solo dentro de esta fusión y si no cambia nada más (1167). */
-type Bi = { es: string; en: string };
+export type Bi = { es: string; en: string };
 export type Vivo = { tabla: string; columna: string; vivo: string; choque?: string; sobra?: string; fn?: "cup_fusionar"; t: Bi };
 const FECHA_VIVA = (a: string) => `exists (select 1 from event_dates d where d.id = ${a}.event_date_id and d.ends_at > now())`;
 const BOLETO_VIVO = (a: string) => `${a}.status in ('valid', 'used') and ${FECHA_VIVA(a)}`;
@@ -277,7 +279,7 @@ const MUEVE_L: Record<string, Bi> = {
   "user_addresses.user_id": { es: "Direcciones", en: "Addresses" }, "favorites.user_id": { es: "Guardados", en: "Saved items" }, "reviews.user_id": { es: "Reseñas", en: "Reviews" },
   "com_posts.author_user_id": { es: "Publicaciones", en: "Posts" }, "com_comments.author_user_id": { es: "Comentarios", en: "Comments" },
 };
-export type ResumenFusion = { mueve: { t: Bi; n: number }[]; queda: { t: Bi; n: number }[]; frena: Bi | null };
+export type ResumenFusion = { mueve: { t: Bi; n: number }[]; queda: { t: Bi; n: number }[]; frena: Bi[] };
 export async function resumenFusion(c: PoolClient, desde: string, hacia: string): Promise<ResumenFusion> {
   const M = (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona");
   const partes: string[] = [];
@@ -293,7 +295,6 @@ export async function resumenFusion(c: PoolClient, desde: string, hacia: string)
     `select 'monedas' as k, 0 as si, coalesce((select p.coins from community_profiles p where p.user_id = $1::uuid), 0)::int as no`,
     `select 'pasados' as k, 0 as si, count(*)::int as no from tickets x where x.holder_user_id = $1::uuid and not (${BOLETO_VIVO("x")})`,
     `select 'mensajes' as k, 0 as si, count(*)::int as no from chat_threads x where x.user_id = $1::uuid`,
-    `select 'semanal' as k, 0 as si, count(*)::int as no from mandao_recurrences x where x.user_id = $1::uuid and x.status <> 'ended'`,
     `select 'mandao' as k, 0 as si, (${MANDAO_VIVO})::int as no`);
   // nosemgrep: tolatino-sql-con-texto-interpolado — nombres de data_map y de LO_VIVO por ident(); las condiciones son constantes de este archivo; los valores van como $1/$2
   const R = new Map((await c.query<{ k: string; si: number; no: number }>(partes.join("\nunion all\n"), [desde, hacia])).rows.map((x) => [x.k, x]));
@@ -305,9 +306,9 @@ export async function resumenFusion(c: PoolClient, desde: string, hacia: string)
       { t: { es: "Lo demás suyo: su casa, sus carros, a quién sigue, sus alertas", en: "The rest of theirs: home, vehicles, who they follow, alerts" }, n: otras.reduce((a, k) => a + si(k), 0) }].filter((x) => x.n > 0),
     queda: [{ t: { es: "Tarjetas guardadas: las vuelve a guardar", en: "Saved cards: they save them again" }, n: no("tarjetas") }, { t: { es: "Monedas", en: "Coins" }, n: no("monedas") },
       { t: { es: "Boletos usados, devueltos o de eventos que ya pasaron", en: "Tickets used, refunded or for past events" }, n: no("pasados") }, { t: { es: "Conversaciones con negocios", en: "Conversations with businesses" }, n: no("mensajes") },
-      { t: { es: "Mandaos de cada semana: los vuelve a pedir", en: "Weekly Mandaos: they request them again" }, n: no("semanal") },
       { t: { es: "Repetido o de las dos cuentas entre sí: la que queda ya lo tiene", en: "Duplicates or between the two accounts: the one that stays already has it" }, n: repetido }].filter((x) => x.n > 0),
-    frena: no("mandao") ? { es: "Tiene un Mandao en camino o programado: no se puede fusionar hasta que termine o lo cancele.", en: "They have a Mandao on its way or scheduled: it can’t be merged until it finishes or they cancel it." } : null,
+    // 24 dic · Todo lo que falta por resolver, lo mismo que mira fusionar: el Mandao vivo y el dinero que se quedaría atrás.
+    frena: [...(no("mandao") ? [{ es: "Tiene un Mandao en camino o programado: no se puede fusionar hasta que termine o lo cancele.", en: "They have a Mandao on its way or scheduled: it can’t be merged until it finishes or they cancel it." }] : []), ...(await dineroAtras(c, desde))],
   };
 }
 
@@ -357,6 +358,10 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 23 dic (ADM-17) · Un Mandao vivo es de quien lo pidió hasta que termina: su cobro y su propina se cierran con esa cuenta. Se espera, no se deja atrás.
   // nosemgrep: tolatino-sql-con-texto-interpolado — MANDAO_VIVO es una constante de este archivo; el valor va como $1
   if ((await c.query<{ si: boolean }>(`select ${MANDAO_VIVO} as si`, [o.desde])).rows[0]?.si) return { ok: false, msg: "La cuenta que se va tiene un Mandao en camino o programado: espera a que termine, o que la persona lo cancele, antes de fusionar." };
+  // 24 dic · El dinero no se queda atrás: con saldo, retención, devolución o reclamo sin resolver, no sigue. Con las cuentas ya bloqueadas (for update): lo que se escribe a su nombre
+  // espera por la llave foránea y no se cuela entre mirar y fusionar. Lo que nazca DESPUÉS (una propina, algo que cuelga de un cobro viejo) sale en la lista de Colas.
+  const falta = await dineroAtras(c, o.desde);
+  if (falta.length) return { ok: false, msg: `Antes de fusionar falta resolver esto en la cuenta que se va: ${falta.map((x) => x.es).join(" ")}` };
   const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};
   // 29 nov · Seguridad: los bloqueos y silencios vivos de la cuenta que se va —los que hizo y los que otras personas le hicieron— pasan también a la que
   // queda (es la misma persona), salvo el que haya entre las dos. Antes de mover: el disparador del bloqueo (user_blocks_despues, 0099) quita los

@@ -28,6 +28,8 @@ create or replace function plan_pagadas_sin_visita(p_plan bigint) returns table 
    limit greatest(0, (select count(*) from pg) - (select count(*) from vs where status in ('pending', 'confirmed', 'change_proposed', 'done', 'expired') and not details ? 'repuestaPor'))
 $$;
 comment on function plan_pagadas_sin_visita(bigint) is 'Visitas que la persona quitó de un plan de cada mes en un mes ya cobrado, cuando sobran cobros sobre visitas (S-88). Solo lee.';
+-- Con los permisos de su dueño: los pagos, las devoluciones y las disputas tienen acceso por fila, y quien cancela solo ve lo suyo. Solo la app la ejecuta, con el plan ya comprobado.
+alter function plan_pagadas_sin_visita(bigint) security definer set search_path = public, pg_temp;
 revoke execute on function plan_pagadas_sin_visita(bigint) from public;
 grant execute on function plan_pagadas_sin_visita(bigint) to tolatino_app;
 

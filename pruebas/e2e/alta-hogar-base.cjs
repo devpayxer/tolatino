@@ -18,36 +18,12 @@ const accion = async (p, id, args) => {
 };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const seguir = (p) => p.getByText('Seguir', { exact: true }).last().click();
+const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
 const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, ESC = { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 };
-
-// Hasta D1 por la pantalla, como alta-catalogo.
-async function hastaD1(p, tel, cat, subs, nombre) {
-  await p.goto(B + '/publica'); await p.getByText('Publica tu negocio en 5 minutos').waitFor();
-  await p.getByPlaceholder('(570) 555-0134').fill(tel); await p.getByText('Enviarme el código').click();
-  const cod = await p.locator('[data-modo-pruebas] b').textContent({ timeout: 8000 });
-  await p.getByPlaceholder('······').fill(cod.trim()); await p.getByText('Verificar').click();
-  await p.getByText('¿Cómo te llamas?').waitFor();
-  await p.getByPlaceholder('Rafael').fill('Ramiro'); await p.getByPlaceholder('Núñez').fill('Prueba'); await seguir(p);
-  await p.getByText('¿Qué tipo de negocio tienes?').waitFor({ timeout: 10000 });
-  if (!(await p.getByText(cat, { exact: true }).count())) await p.getByText('Todas', { exact: true }).first().click();
-  await p.getByText(cat, { exact: true }).first().click(); await p.locator('text=/¿QUÉ HACES/').waitFor({ timeout: 8000 });
-  const B1 = '[data-screen-label="ONB-NEG-B1 · tu negocio"]';
-  for (const s of subs) { const x = p.locator(`${B1} span:has-text("${s}")`).first(); if (!(await x.count())) await p.getByText(/^Ver (más|todas)/).first().click().catch(() => {}); await x.click(); }
-  await p.getByPlaceholder(/^Ej\.: /).first().fill(nombre); await p.waitForTimeout(700);
-  await seguir(p);
-  await p.locator('[data-screen-label^="ONB-NEG-C1"], [data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
-  for (let i = 0; i < 6; i++) {
-    if (!(await p.locator('text=RESPONDE LO QUE FALTA').count())) break;
-    const grupos = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().locator(':scope > div'); const n = await grupos.count();
-    for (let g = 0; g < n; g++) { const opc = grupos.nth(g).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await opc.count()) await opc.click().catch(() => {}); await p.waitForTimeout(80); }
-  }
-  if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir(p);
-  await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
-}
 
 const E1 = '[data-screen-label^="ONB-NEG-E1"]';
 async function aE1(p, tel, nombre) {
-  await hastaD1(p, tel, 'Hogar', ['Plomería'], nombre);
+  await hastaD1(p, B, tel, 'Hogar', ['Plomería'], nombre);
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator(E1).first().waitFor({ timeout: 20000 });
 }
 const negocios = (tel) => sql(`select count(*) from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel}'`);

@@ -14,7 +14,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
   te lo preguntan con «Encontré algo más» y solo se hace con tu OK.
 - **Saltar la próxima** o **pausar un mes:** se quita esa visita y se salta un cobro. Ese mes no hay visita ni cobro. Si ya pagaste tu próxima
   visita, sigue en pie: lo que se salta o se pausa es el mes siguiente, y la app te dice las fechas.
-  En un plan de meses fijos se quita la próxima visita y no se hace el próximo cobro, aunque sea de otro mes; esos planes no se pueden pausar un mes. **Cancelar:** no se cobra el mes siguiente;
+  En un plan de meses fijos se quita la próxima visita y no se hace el próximo cobro, aunque sea de otro mes; esos planes no se pueden pausar un mes por ahora: puedes saltar la próxima visita o cancelar. **Cancelar:** no se cobra el mes siguiente;
   lo ya cobrado no cambia.
 
 ### Para el negocio
@@ -75,7 +75,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 **Mi plan dice «En espera»: ¿qué hago?** Nada: el negocio todavía no puede cobrar en la app. No se te cobra ni hay visitas mientras tanto, y te avisamos cuando siga. Si quieres, escríbele al negocio o cancela el plan.
 **¿Cuándo me cobran?** El día de tu primera visita y después cada mes ese mismo día del mes. **¿Cobran si no hay visita?**
 Un plan de meses fijos (como el Plan de confort) se cobra cada mes, aunque ese mes no tenga visita; si saltas la próxima, se salta un solo cobro: el próximo. En los demás, si saltas o pausas antes del cobro de ese mes, ese mes no se cobra; si ya
-pagaste la próxima visita, sigue en pie y lo que se salta es el mes siguiente. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
+pagaste la próxima visita, sigue en pie y lo que se salta es el mes siguiente. **¿Me cobran de golpe los meses que estuvo parado?** No: nunca. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
 **No había nadie cuando llegaron: ¿pierdo la visita?** La primera vez en el mes, no: se repone sin costo. La siguiente cuenta como hecha. **¿Puedo cambiar la hora de la que repone?** Sí, desde la cita.
 **El negocio ya no da servicio: ¿pierdo lo que pagué?** Si pagaste una visita que no recibiste, cancela el plan y ese cobro vuelve a tu tarjeta. Si la hora de la visita ya pasó, lo revisa el equipo.
 
@@ -98,7 +98,7 @@ conditioning in April), charged every month to your card.
   ask you with "Found something else" and it is only done with your OK.
 - **Skip the next one** or **pause a month:** that visit is removed and one charge is skipped. That month there is no visit and no charge. If you already paid for your next
   visit, it still stands: what is skipped or paused is the following month, and the app tells you the dates.
-  In a plan with fixed months, the next visit is removed and the next charge is not made, even if it is for another month; those plans cannot be paused for a month. **Cancel:** the following month is not charged; what
+  In a plan with fixed months, the next visit is removed and the next charge is not made, even if it is for another month; those plans cannot be paused for a month for now: you can skip the next visit or cancel. **Cancel:** the following month is not charged; what
   was already charged does not change.
 
 #### For the business
@@ -159,7 +159,7 @@ conditioning in April), charged every month to your card.
 **My plan says «On hold»: what do I do?** Nothing: the business cannot charge in the app yet. You are not charged and there are no visits meanwhile, and we will let you know when it continues. If you want, write to the business or cancel the plan.
 **When am I charged?** On the day of your first visit and then every month on that same day of the month. **Do they charge if there is no visit?**
 A plan with fixed months (like the Comfort plan) is charged every month, even in a month with no visit; if you skip the next one, only one charge is skipped: the next. In the others, if you skip or pause before that month's charge, that month is not charged; if you
-already paid for the next visit, it still stands and what is skipped is the following month. **Can I change the day?** Cancel and start again with the new day (or write to the business).
+already paid for the next visit, it still stands and what is skipped is the following month. **Am I charged at once for the months it was stopped?** No, never. **Can I change the day?** Cancel and start again with the new day (or write to the business).
 **Nobody was home when they came: do I lose the visit?** The first time in the month, no: it is made up at no cost. The next one counts as done. **Can I change the time of the make-up visit?** Yes, from the visit.
 **The business no longer gives service: do I lose what I paid?** If you paid for a visit you did not get, cancel the plan and that charge goes back to your card. If the visit's time already passed, the team reviews it.
 
