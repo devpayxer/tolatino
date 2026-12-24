@@ -120,7 +120,8 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 | Many attempts with wrong codes | It is stopped for an hour. |
 | The code expired | Ask the business for a new one (Cancel and invite again). |
 | No signal | The step is saved on the phone and sent by itself when the signal returns; it is not repeated. |
-| Cash payment | You have to confirm the exact amount before marking delivered; it goes into the reconciliation. |
+| Cash payment | Before marking delivered, the screen separates "Hand to the business" and "Your tip": you keep the tip on the spot. It goes into the reconciliation. |
+| You were given less or more than the total | Tap "I was given another amount" and type it. If it is less, what is missing comes out of your tip first; if that is not enough, the business sees how much it is short. If it is more, the extra is your tip. |
 | Paid by card | Nothing is collected: it says "Paid by card." |
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The driver leaves the team | They cannot if they have active deliveries. |
