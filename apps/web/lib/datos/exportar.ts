@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
 import { db, tx } from "../db";
-import { hayAcceso, ponerAcceso, qAcceso } from "../acceso-db";
+import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
 import { zipPorPartes } from "../pases/zip";
 import { OPERACION_DELICADA } from "../operacion-delicada";
@@ -130,11 +130,12 @@ export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not b
    sus partes vacías (siHay). Guardián fusionSigueALaPersona. */
 export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Consulta[]> {
   const M = await mapa(c), refs = await columnasDePersona(c);
-  // Dentro de la transacción de quien llama (c) y sin declarar todavía, por ella: otra conexión no ve lo suyo y puede quedarse esperándola. Si quien llama ya declaró (el equipo),
-  // aparte: estas tablas no se le abren al equipo y su declaración no se cambia.
+  // Dentro de la transacción de quien llama (c), por ella: otra conexión no ve lo suyo y puede quedarse esperándola. Sirve si ya declaró el sistema o si no declaró nadie. Si declaró
+  // otro (el equipo), aparte: estas tablas no se le abren al equipo y su declaración no se cambia.
   const leer = async (q: string, p: unknown[]) => {
-    if (!c || (await hayAcceso(c))) return qAcceso({ sistema: "exportar" }, q, p);
-    await ponerAcceso(c, { sistema: "exportar" });
+    const ya = c ? (await c.query<{ x: string | null }>(`select acceso_texto() as x`)).rows[0]?.x : null;
+    if (!c || (ya && !ya.startsWith("sistema:"))) return qAcceso({ sistema: "exportar" }, q, p);
+    if (!ya) await ponerAcceso(c, { sistema: "exportar" });
     return c.query(q, p);
   };
   const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
