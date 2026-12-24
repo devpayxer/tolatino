@@ -20,7 +20,7 @@ escritorio. Acceso: «Tu página». Versión: 23 dic 2026. Audiencia: negocio. T
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Respondes | La respuesta sale debajo de la reseña («Respuesta *del negocio*») y el cliente ve «El negocio respondió». |
+| Respondes | La respuesta sale debajo de la reseña («Respuesta *del negocio*») y el cliente ve «El negocio respondió». A quien la escribió le llega un aviso, uno por respuesta: si la editas, no se repite. |
 | Ya respondiste | «Respondida. Se ve debajo de la reseña.» No se cambia. |
 | Pides revisión | El cliente ve «En revisión». To'Latino decide: se queda («Revisada») o se oculta con motivo. |
 | Ya la pediste | No se pide dos veces; ves en qué va. |
@@ -53,7 +53,7 @@ calma; si rompe las reglas, pide revisión.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You reply | The reply shows below the review («Reply from *the business*») and the customer sees «The business replied». |
+| You reply | The reply shows below the review («Reply from *the business*») and the customer sees «The business replied». The person who wrote it gets a notification, one per reply: if you edit it, it isn't sent again. |
 | You already replied | «Replied. It shows below the review.» It can't be changed. |
 | You ask for a review | The customer sees «In review». To'Latino decides: it stays («Reviewed») or is hidden with a reason. |
 | You already asked | It can't be asked twice; you see where it stands. |

@@ -65,6 +65,7 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
       ["evtR", E2("Recordatorios", "Reminders"), E2(`EL DÍA ANTES Y «¡ES HOY!» · DESDE LAS ${hora12(horaRecordatorio)}`, `THE DAY BEFORE AND «IT'S TODAY!» · FROM ${hora12(horaRecordatorio)}`)],
       ["evtG", E2("Eventos que guardas", "Events you save"), E2("UN DÍA ANTES", "ONE DAY BEFORE")]]],
     [E2("EMPLEOS", "JOBS"), [["emp", E2("Respuesta a tus solicitudes", "Replies to your applications"), E2("VISTA · TE VAN A LLAMAR · ENTREVISTA", "SEEN · THEY WILL CALL · INTERVIEW")]]],
+    [E2("TUS RESEÑAS", "YOUR REVIEWS"), [["res", E2("Respuesta a tus reseñas", "Replies to your reviews"), E2("APAGADO: SOLO EN LA CAMPANA", "OFF: ONLY IN THE BELL")]]],
     [E2("NEGOCIOS QUE GUARDAS", "SAVED BUSINESSES"), [["hoy", E2("Lo que traen hoy", "What they have today"), E2("SUS NOVEDADES", "THEIR UPDATES")], ["of", E2("Ofertas", "Deals"), E2("MÁXIMO 1 AL DÍA", "AT MOST 1 A DAY")]]],
     [E2("CORREO", "EMAIL"), [["mailR", E2("Recibos", "Receipts"), E2("DE CADA PEDIDO Y RESERVACIÓN", "FOR EVERY ORDER AND BOOKING")], ["mailW", E2("Resumen semanal del barrio", "Weekly neighborhood digest"), E2("LOS LUNES", "MONDAYS")]]],
     // 9h · Las campañas de Crecimiento: solo a quien lo enciende (apagado de fábrica), nunca de noche y con tope por semana.
