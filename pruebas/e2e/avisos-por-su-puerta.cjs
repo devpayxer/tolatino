@@ -12,7 +12,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 
 (async () => {
   const cli = new Client({ connectionString: ENT.DBURL }); await cli.connect();
-  let n = 0, rota = false, ipx = null;
+  let n = 0, rota = false, ipx = null; const tarro = {}; // S-94: el código es del aparato que lo pide
   const q = (t, v) => (rota && /compa_canal_consent|sms_en_baja|compa_canal_en_baja/.test(typeof t === 'string' ? t : t.text) ? Promise.reject(new Error('la base no contesta')) : cli.query(typeof t === 'string' ? t.replace("cfg_int('com_resumen_hora')", '0') : t, v)); // el resumen, a cualquier hora
   const cx = () => { const pila = []; return { release() {}, query: (t, v) => {
     if (/^begin/.test(t)) { pila.push(`ap${++n}`); return cli.query(`savepoint ${pila.at(-1)}`); }
@@ -29,7 +29,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const FCM = { ...cargarApp(`${P}fcm.ts`, {}, O), tokenAcceso: async () => 'a', enviarFcm: async (_u, _p, _a, x) => { salio.push({ por: 'fcm', x }); return bien; } };
   const WEB = { ...cargarApp(`${P}webpush.ts`, {}, O), enviarWebPush: async (_d, carga, o) => { salio.push({ por: 'web', x: { carga, tema: o.tema } }); return bien; } };
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, [`${P}llaves.ts`]: LL, [`${P}apns.ts`]: APNS, [`${P}fcm.ts`]: FCM, [`${P}webpush.ts`]: WEB,
-    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: (n) => (tarro[n] ? { value: tarro[n] } : undefined), set: (n, v) => { tarro[n] = v; }, delete: (n) => { delete tarro[n]; } }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
   const q1 = async (t, v) => Object.values((await cli.query(t, v)).rows[0] ?? {})[0];
   // El tope al día aguanta peticiones a la vez: ocho conexiones, ocho números distintos (fuera de la transacción; su fila se quita).
   { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));
@@ -172,7 +172,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
       const RE = cargarApp('apps/web/app/api/cuenta/_respuesta.ts', { 'apps/web/lib/cuenta.ts': CU, 'next/server': { NextResponse: { json: (j, o) => ({ j, st: o.status }) } } }, O), dice = async (tel) => { try { await CU.pedirCodigo(tel); return null; } catch (e) { return JSON.stringify(RE.respuestaError(e)); } };
       const h0 = t4(); for (let i = 0; i < 5; i++) { await CU.pedirCodigo(h0); await cli.query(`update otp_codes set created_at = created_at - interval '1 minute' where phone = $1`, [h0]); }
       const porHora = await dice(h0), porDia = await dice(a); ipx = '198.51.100.9'; const porDia2 = await dice(a); ipx = null;
-      ok(!!porHora && /"st":429/.test(porHora) && /más tarde/.test(porHora) && porHora === porDia2 && (porDia === null || porDia === porHora), `el tope al día contesta igual que el de la hora (${porDia2})`);
+      ok(!!porHora && /"st":429/.test(porHora) && /espera una hora/.test(porHora) && porHora === porDia2 && (porDia === null || porDia === porHora), `el tope al día contesta igual que el de la hora (${porDia2})`);
 }
     const de0 = t4(), v0 = []; for (let i = 0; i < 6; i++) v0.push(await codigo(() => CU.pedirCodigo(de0), de0)); ok(v0.every((x) => x === 'ok'), 'a los demás no les cambia nada');
     const yo = await persona(), U = { id: yo.id, phone: yo.tel, lang: 'es' }, de2 = t4(); await K.procesar(await llega(de2, 'STOP', hace(2)));
