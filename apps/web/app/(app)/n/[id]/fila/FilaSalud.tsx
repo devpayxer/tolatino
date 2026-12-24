@@ -73,7 +73,7 @@ export function FilaSalud({ es, negocio, on, n, espera, servicios, svc0, mio, vi
           <div className="mt-2 font-mono text-[10.5px] font-semibold tracking-[0.06em] text-ink/60">{[vivo ? "" : n === 0 ? E2("NADIE EN LA FILA", "NO ONE IN LINE") : n === 1 ? E2("1 LUGAR EN LA FILA", "1 SPOT IN LINE") : E2(`${n} LUGARES EN LA FILA`, `${n} SPOTS IN LINE`), espera ? E2(`ESPERA ~${espera.min} MIN · HACE ${espera.hace} MIN`, `~${espera.min} MIN WAIT · ${espera.hace} MIN AGO`) : ""].filter(Boolean).join(" · ")}</div></div>
         {grave}{falla}
         {mio && !vivo && <div role="status" className={`${caja} text-pretty text-[13px] font-semibold leading-[1.5]`}>{mio.st === "done" ? E2("Ya te atendieron. Gracias por venir.", "You have been seen. Thanks for coming.") : E2("Tu lugar se soltó: no estabas cuando te llamaron o pasaron 3 horas. Si todavía vienes, aparta otro.", "Your spot was released: you were not there when they called you, or 3 hours passed. If you are still coming, save another.")}</div>}
-        {!vivo && on && <QueTraer trae={servicios.find((s) => s.id === svc)?.trae ?? []} tele={false} es={es} />}
+        {!vivo && on && <QueTraer trae={servicios.find((s) => s.id === svc)?.trae ?? []} tele={false} quien={negocio.nombre} es={es} />}
         {lugar || pedir || <div className={`${caja} text-pretty text-[13px] font-semibold leading-[1.5]`}>{E2("Ahora no se puede apartar un lugar aquí. Llama o ve directo.", "You can’t save a spot here right now. Call or just walk in.")}</div>}
         {negocio.telefono && <div className="grid"><Button variant="secondary" size="md" icon="phone" onClick={() => { location.href = `tel:${negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}
       </div>

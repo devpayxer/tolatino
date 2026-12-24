@@ -106,15 +106,15 @@ export type CitaPanel = FilaCita & {
     emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
   prof: { modo: string; sit: string | null; nota: string | null; /* PR-2b · lo que contestó a las preguntas del trámite (cifrado; la vista del equipo no lo abre) */ resp: Array<import("./catalogo-sub").Respuesta>; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
-  sal: { seguro: Bi | null; acepta: boolean; ninguno: boolean; last4: string | null; para: string | null; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel } | null;
+  sal: { seguro: Bi | null; acepta: boolean; ninguno: boolean; last4: string | null; para: string | null; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel; ses: import("./salud-sesiones").Sesion | null } | null;
 };
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number } | null; chg_hasta: Limite | null;
-    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null }>({ negocio },
-    `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
+    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string }>({ negocio },
+    `select o.id::text, o.user_id::text as uid, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -177,13 +177,14 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
     sal: d.rubro === "salud" && !soloLectura() ? await (async () => {
-      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi };
+      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi; gratis?: boolean };
+      const S = await import("./salud-sesiones"), ses = await S.sesionDe({ userId: r.uid, negocio, numero: r.numero, det: r.det }); // DO-7 · qué sesión del paquete es
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; interp: boolean }>({ negocio }, `select reason, note_enc, interp from op_private where operation_id = $1::bigint`, [r.id])).rows[0];
       // Seguridad · S-36 · El seguro, los 4 últimos y «para quién»: solo mientras la cita sigue viva y nunca en la vista del equipo.
       const viva = !soloLectura() && r.viva, seg = viva ? z.seguro ?? null : null, corto = (t: string) => (viva ? t : t.split(" · ")[0]!);
       const vo = (await qAcceso<ProximaPanel>({ negocio }, `select p.follow_on::text as fecha, ${PUEDE_MARCAR} and p.follow_sent_at is null as puede from operations o left join op_private p on p.operation_id = o.id where o.id = $1::bigint`, [r.id])).rows[0];
       return { seguro: seg?.nombre ?? null, acepta: !!seg?.acepta, ninguno: seg?.kind === "none", last4: seg?.last4 ?? null, para: viva ? z.para ?? null : null,
-        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, tele: !!z.tele, precio: { es: corto(z.precio?.es ?? ""), en: corto(z.precio?.en ?? "") },
+        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, ses, tele: !!z.tele, precio: S.precioDeSesion({ es: corto(z.precio?.es ?? ""), en: corto(z.precio?.en ?? "") }, ses, viva && !z.seguro?.acepta && !z.gratis),
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora con «No aceptamos su seguro» (Configuración)
     })() : null,
     of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, hogar: !!d.casa, casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, piezas: !!d.piezas,

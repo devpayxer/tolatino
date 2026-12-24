@@ -26,12 +26,12 @@ const NUEVAS = [];
   try {
     console.log('A · El consultorio lo marca');
     await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText(NOM, { exact: true })); await visE(m.getByRole('button', { name: 'Elegir hora' })); ok(await caja.count() === 0, 'sin nada marcado no hay recuadro');
-    await con.goto(B + `/panel/${S}/vendes/servicios?det=svc:${SVC}`); await visE(det.getByText('QUÉ TRAER · OPCIONAL'));
+    await con.goto(B + `/panel/${S}/vendes/servicios?det=svc:${SVC}`); await visE(det.getByText('QUÉ TRAER · OPCIONAL')); ok(await con.getByText(/OPCIONES · EL CLIENTE ELIGE UNA|El paciente elige una/).count() === 0 && await con.getByText('Extras', { exact: true }).count() === 0, 'el editor no ofrece opciones ni extras: la reserva no los pide');
     await clic(det.getByRole('button', { name: 'La orden del doctor' })); await clic(det.getByRole('button', { name: /^Venir en ayunas/ })); await clic(det.getByRole('button', { name: 'Sin joyas ni ropa con metal' })); await foto(con, 'panel-d'); await clic(det.getByRole('button', { name: 'Guardar', exact: true }));
     for (let i = 0; i < 40 && !/ayuno/.test(trae()); i++) await con.waitForTimeout(250); ok(trae() === '["orden", "ayuno", "metal"]', 'se guarda lo marcado');
 
     console.log('B · Se lee en el servicio, antes de enviar y en la cita');
-    const tiene = async () => { const t = await (await visE(caja)).innerText(); return /QUÉ TRAER\s+La orden del doctor\s+CÓMO PREPARARTE\s+Venir en ayunas: pregunta desde qué hora\s+Sin joyas ni ropa con metal\s*$/.test(t); };
+    const tiene = async () => { const t = await (await visE(caja)).innerText(); return /QUÉ TRAER\s+La orden del doctor\s+CÓMO PREPARARTE\s+Venir en ayunas: pregunta desde qué hora\s+Sin joyas ni ropa con metal\s+Lo pide Centro Médico Familiar Quisqueya, no To’Latino\. Si tomas medicinas, pregunta a tu doctor antes de dejarlas\.\s*$/.test(t); };
     // Lo que no es de la lista (escrito a mano en la base) tampoco se enseña.
     sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{trae}', '["orden", "ayuno", "metal", "otra cosa"]') where id = ${SVC}`);
     await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText(NOM, { exact: true })); ok(await tiene(), 'en el servicio'); ok(!/otra cosa/.test(await caja.first().innerText()), 'lo que no es de la lista no sale'); await foto(m, 'servicio-m');

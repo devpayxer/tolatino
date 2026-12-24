@@ -13,6 +13,9 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   de vacunas, papeles por llenar, sus lentes, un acompañante; para el examen DOT, su licencia de manejar, el formulario médico, informes de su doctor y sus aparatos
   para oír). En **«Cómo prepararse»** marcas lo de laboratorio, imagen y vacunas: en ayunas, vejiga llena, mangas fáciles de subir, sin metal, sin
   desodorante, y llamarte antes si llevan un implante, si puede haber embarazo o si tienen alergias. Sale en el servicio, antes de pedir la cita y dentro de su cita; nunca en un aviso.
+  Si una **Consulta** o algo que **se cotiza** va por partes (una corona, un implante), toca **«Va en varias visitas»** y di qué se hace en cada una (de 2 a 6) y, si quieres, cuánto cuesta sin
+  seguro. Si pones precio en todas, tienen que sumar el precio del servicio (o no menos que tu «desde»); si el servicio no tiene precio, las visitas tampoco. Si después cambias el precio y ya no cuadra, las visitas salen sin precio hasta que las
+  corrijas. Escribe solo lo que haces siempre, nunca el caso de un paciente. La app no cobra nada de esto: se paga en tu local.
 - **Profesionales:** Consulta (gratis o con precio; **«se descuenta si lo contrata»**) · **Honorario fijo** (+ la **tarifa
   del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; si no sabes cuánto es, marca
   **«Sí, va aparte»** y tu página lo dice; en algunos trámites sale siempre; o «por mes») · **Por hora** (con las horas
@@ -23,7 +26,8 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
 - **Lo que no dices no sale (Profesionales).** En **Tu herramienta**, los días de entrega, la garantía, el presupuesto antes, las compañías, el plan
   de pagos y los casos urgentes empiezan en **«Sin decir: no sale en tu página»**. Salen cuando los tocas, aunque dejes el valor de partida.
   Bajando del mínimo vuelven a «Sin decir».
-- Como en todos los servicios: nombre (ES/EN), descripción, categoría, duración, quién lo hace, foto, opciones y si se ve.
+- Como en todos los servicios: nombre (ES/EN), descripción, categoría, duración, quién lo hace, foto y si se ve. En Profesionales, también opciones; en Doctores no hay opciones ni extras: si algo
+  cambia el precio o el tiempo (primera vez o seguimiento), haz un servicio para cada uno.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -53,6 +57,9 @@ Each service says **how you charge for it**, and the page shows it as is:
   record, forms to fill out, their glasses, someone to come along; for the DOT physical, their driver's license, the medical form, reports from their doctor and hearing
   aids). Under **"How to get ready"** you mark what labs, imaging and vaccines need: fasting, full bladder, sleeves that roll up, no metal, no
   deodorant, and calling you first if they have an implant, could be pregnant or have allergies. It shows on the service, before requesting the visit and inside their visit; never in a notification.
+  If a **Visit** or something **quoted** goes in stages (a crown, an implant), tap **"It takes several visits"** and say what is done at each one (2 to 6) and, if you want, what it costs without
+  insurance. If you price all of them, they must add up to the service price (or no less than your "from"); if the service has no price, neither do the visits. If you change the price later and it no longer adds up, the visits show without a price
+  until you fix them. Write only what you always do, never a patient's case. The app does not charge any of this: it is paid at your place.
 - **Professionals:** Consultation (free or priced; **"credited if they hire you"**) · **Flat fee** (+ the **government fee** separately: the page
   states the **total**, e.g. $350 + $465 = $815; if you do not know the amount, choose
   **"Yes, separate"** and your page says so; some cases always show it; or "per month") · **Hourly** (with estimated hours, "8–15") · **Percentage** (1 to 50 %, and of what: the check, the bond, per load, or
@@ -61,7 +68,8 @@ Each service says **how you charge for it**, and the page shows it as is:
 - **What you do not state does not show (Professionals).** In **Your tool**, delivery days, warranty, estimate first, insurers, payment plan and
   urgent cases start as **"Not stated: it does not show on your page"**. They show once you touch them, even if you keep the starting value. Going
   below the minimum takes them back to "Not stated".
-- As with all services: name (ES/EN), description, category, duration, who does it, photo, options and whether it shows.
+- As with all services: name (ES/EN), description, category, duration, who does it, photo and whether it shows. Professionals also have options; Doctors have no options or extras: if something
+  changes the price or the time (first visit or follow-up), make one service for each.
 
 ### What happens in each case
 | Case | What happens |

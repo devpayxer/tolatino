@@ -40,13 +40,17 @@ const FORMA = /^(Consulta|Cita) (hoy|mañana|lunes|martes|miércoles|jueves|vier
     console.log('B · Cuando no puede cumplirla'); sql(`update health_settings set new_patients = false where business_id = '${S}'`); ok(!(await mirar()), 'sin pacientes nuevos, no promete una hora');
     sql(`update health_settings set new_patients = true where business_id = '${S}'; update businesses set temp_closed_until = now() + interval '40 days' where id = '${S}'`); ok(!(await mirar()) && !filtro(), 'cerrado un mes, tampoco (ni en el filtro «Cita hoy»)');
     sql(`update businesses set temp_closed_until = null where id = '${S}'`); ok(FORMA.test((await mirar())?.es ?? ''), 'abierto otra vez, vuelve');
+    // «Cerrar por hoy» y un cambio de sus herramientas: el barrido siguiente lo ve, sin esperar la hora.
+    const calc = () => sql(`select category_attrs->'prox'->>'calc' from businesses where id = '${S}'`), vuelve = async (q) => { sql(`update businesses set updated_at = now() - interval '1 hour', category_attrs = jsonb_set(category_attrs, '{prox,calc}', to_jsonb(now() - interval '1 minute')) where id = '${S}'`); const a = calc(); sql(q); for (let i = 0; i < 20 && calc() === a; i++) { await barrer(); await new Promise((r) => setTimeout(r, 300)); } return calc() !== a; };
+    ok(await vuelve(`update businesses set closed_on = (now() at time zone 'America/New_York')::date, updated_at = now() where id = '${S}'`) && !filtro() && !/ hoy /.test(eta()?.es ?? ''), '«Cerrar por hoy» quita la hora de hoy en el barrido siguiente');
+    ok(await vuelve(`update businesses set closed_on = null, updated_at = now() where id = '${S}'`) && await vuelve(`update health_settings set new_patients = false, updated_at = now() where business_id = '${S}'`) && !eta(), '«no tomo pacientes nuevos», también'); sql(`update health_settings set new_patients = true, updated_at = now() where business_id = '${S}'`); await mirar();
     sql(`update businesses set category_attrs = (category_attrs || '{"tarjeta":{"eta":{"es":"Sin cita","en":"Walk-in"}}}') - 'prox' where id = '${S}'`); await barrer(); ok(eta()?.es === 'Sin cita', 'lo que puso el consultorio no se toca');
 
     console.log('C · La semilla'); const L = fs.readFileSync(path.join(ENT.RAIZ, 'infra/pruebas/semilla/0001_negocios.sql'), 'utf8').split('\n').filter((l) => l.startsWith('values (') && l.includes("'NEG-SALUD'"));
     ok(L.length > 20 && !L.some((l) => /"eta":\{"es":"[^"]*(\d (AM|PM)|hoy|mañana|Próxima|espera ~)/i.test(l) || /'hoy'/.test(l)), 'ningún consultorio trae una hora, un día ni una espera escritos a mano');
     ok(err.length === 0, 'sin errores en la página: ' + err.join(' · '));
   } finally {
-    sql(`update businesses set category_attrs = $j$${A0}$j$::jsonb, filter_values = '${F0}', temp_closed_until = nullif('${T0}', '')::timestamptz where id = '${S}'${H0 ? `; update health_settings set new_patients = ${H0 === 't'} where business_id = '${S}'` : ''}`);
+    sql(`update businesses set category_attrs = $j$${A0}$j$::jsonb, filter_values = '${F0}', closed_on = null, temp_closed_until = nullif('${T0}', '')::timestamptz where id = '${S}'${H0 ? `; update health_settings set new_patients = ${H0 === 't'} where business_id = '${S}'` : ''}`);
     await C.end(); await b.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

@@ -6,7 +6,7 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaVolver, citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
+import { citaSesion, citaVolver, citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
 import { VUELVE } from "@/lib/salud-proxima-comun";
 import type { HorasNegocio, SalidasNegocio } from "@/lib/citas-negocio";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
@@ -315,6 +315,7 @@ export function citaDetalle(c: Ctx): Sec {
       // Seguridad · S-36 · Cerrada la cita (o en la vista del equipo) no llegan: la fila no sale.
       ...(s.para !== "mascota" && (s.ninguno || s.seguro) ? [{ k: E2("SEGURO", "INSURANCE"), v: s.ninguno || !s.seguro ? E2("Sin seguro", "No insurance") : `${nm(s.seguro)}${s.last4 ? ` · ••• ${s.last4}` : ""}${s.acepta ? "" : E2(" · no está en tu lista: paga sin seguro", " · not on your list: pays uninsured")}` }] : []),
       ...(s.para ? [{ k: E2("PARA", "FOR"), v: (PA[s.para] ?? PA.yo!)[es ? 0 : 1] }] : []), { k: E2("EN LA CONSULTA", "AT THE VISIT"), v: nm(s.precio) },
+      ...(s.ses ? [{ k: E2("SESIÓN DEL PAQUETE", "PACKAGE SESSION"), v: E2(`${s.ses.n} de ${s.ses.de}`, `${s.ses.n} of ${s.ses.de}`) }] : []),
       ...(s.motivo ? [{ k: E2("MOTIVO", "REASON"), v: (MOT[s.motivo] ?? [s.motivo, s.motivo])[es ? 0 : 1] }] : []),
       ...(s.tele ? [{ k: E2("CÓMO", "HOW"), v: E2("Por video", "By video") }] : []),
       ...(s.interp ? [{ k: E2("INTÉRPRETE", "INTERPRETER"), v: E2("Lo pidió · si no tienes, avísale antes de la cita", "Requested · if you have none, tell them before the visit") }] : []),
@@ -441,6 +442,11 @@ export function citaDetalle(c: Ctx): Sec {
     out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
   }
   if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
+  // DO-7 · Doctores: la sesión del paquete, si alguna se hizo sin la app.
+  if (x.sal?.ses && (x.st === "ok" || x.st === "done")) {
+    const S = x.sal.ses;
+    out.push({ type: "chips", k: E2("SESIÓN DEL PAQUETE · CORRÍGELA SI HIZO ALGUNA SIN LA APP", "PACKAGE SESSION · FIX IT IF THEY HAD ANY WITHOUT THE APP"), items: [S.n - 1, S.n + 1].filter((n) => n >= 1 && n <= S.de).map((n) => ({ l: E2(`Es la ${n} de ${S.de}`, `It is ${n} of ${S.de}`), v: "filter", off: c.pending, onClick: () => c.run(() => citaSesion(c.d.id, x.numero, n), E2("Corregido. Las que siguen cuentan desde aquí.", "Fixed. The next ones count from here.")) })) });
+  }
   // DO-3 · Doctores: cuándo volver. La persona lo ve en su cita y le avisamos cuando ya puede pedirla.
   if (x.st === "done" && x.sal && (x.sal.volver.puede || x.sal.volver.fecha)) {
     const V = x.sal.volver, dia = V.fecha ? new Date(`${V.fecha}T12:00:00Z`).toLocaleDateString(c.es ? "es-US" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null;

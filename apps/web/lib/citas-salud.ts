@@ -1,4 +1,5 @@
 import "server-only";
+import { sesionQueSigue } from "./salud-sesiones";
 import { alSitio, preguntaMotivo, preguntaSeguro, sitioSalud, tipoSalud } from "./salud-tipo";
 import { conOpciones, type GrupoPro } from "./pro-opciones";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
@@ -161,7 +162,9 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const tope = await topeSolicitudes(c, userId, x);
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // Lo que paga sin seguro (null = el consultorio no lo dijo). Nada se cobra en la app: con seguro, o sin precio dicho, el total queda en 0 y la pantalla enseña el texto.
-    const sinSeg = sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
+    // DO-7 · El precio del paquete es de todas sus sesiones: solo la primera lo lleva.
+    const ses = s.k === "pack" && s.ses ? await sesionQueSigue(c, userId, negocio, s.id, s.ses, para, (await c.query<{ t: number }>(`select extract(epoch from ($1::date + make_interval(mins => $2::int)) at time zone $3)::float8 as t`, [fecha(x.hoy, i), m, x.tz])).rows[0]!.t) : null, sigue = !!ses?.sigue;
+    const sinSeg = sigue ? null : sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
     const visto = f.visto?.total ?? 0, subio = !acc && sinSeg === null && visto > 0
       ? { es: `Algo cambió mientras reservabas: el consultorio ya no dice el precio (viste ${usd(visto)}). No se envió nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: the clinic no longer lists the price (you saw ${usd(visto)}). Nothing was sent. If you agree, send it again.` }
       : subioLoVisto(f.visto, { total });
@@ -172,7 +175,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const det = {
       ...(s.gratis ? { gratis: true } : {}), ...(esDesde(it) ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, ...(tipo !== "consulta" ? { tipo } : {}), sms: f.sms !== false, cualquiera: f.con === "any",
       seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, ...(pagoSin ? { pagoSin: true } : {}), nombre: { es: nombreSeguro(seg, cat, true, H.st), en: nombreSeguro(seg, cat, false, H.st) } },
-      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, precioSin: { es: frase(true), en: frase(false) }, sinSeg, sinid: H.sinid,
+      ...(s.k === "pack" && s.ses ? { ses: s.ses } : {}), precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, precioSin: { es: frase(true), en: frase(false) }, sinSeg, sinid: H.sinid,
     };
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}

@@ -16,11 +16,19 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - En el **veterinario** no hay seguro de salud ni «para quién es»: la cita es para tu mascota y ves el precio que puso la veterinaria. Se paga ahí.
 
 ## Laboratorio, imagen, vacunas y examen DOT
+- Si el tratamiento va por partes, lees **«En 3 visitas»**: qué se hace en cada una y lo que calculan sin seguro. Puede cambiar cuando te examinen y se paga allá. Si vas sin seguro, tienes derecho a
+  pedirles el estimado por escrito.
 - Antes de pedir la cita, y en tu cita, lee **Qué traer** y **Cómo prepararte**: lo marca el consultorio. Si dice **llámales antes** (un marcapasos, un
   posible embarazo, alergias), llama antes de ir. La app no da indicaciones médicas: no dejes una medicina por tu cuenta.
 - **Examen DOT** (para manejar un camión o un autobús): lleva tu licencia, la lista de medicinas, tus lentes o aparatos para oír y los informes de tu
   doctor si te tratan por algo. Solo vale con un examinador del registro nacional de la agencia federal (FMCSA): pregúntalo antes de ir. El resultado te lo da
   el consultorio; la app no lo guarda.
+
+## Paquetes de sesiones
+- En un paquete (terapia, ajustes, un programa de varias semanas) tu cita dice **qué sesión es**: «3 de 6 de tu paquete». Al pedir la siguiente te decimos cuál sería, y, si pagas sin seguro, el precio
+  es del paquete completo, no de cada sesión.
+- Cuentan las citas de ese paquete que hiciste o tienes pedidas. **Cancelar una o no llegar no la suma** en la app; si el consultorio la descuenta, te lo dice el consultorio.
+- Si hiciste alguna sin la app, o tienes dos hijos con el mismo paquete, el consultorio corrige el número. El paquete se paga en el consultorio, y qué pasa con las que no uses lo decide el consultorio: pregúntalo antes de pagar.
 
 ## Tu privacidad
 - **El motivo** lo ve solo el consultorio de esa cita, nunca sale en reseñas y se borra 30 días después de la cita, con la nota.
@@ -56,7 +64,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | Quien te atendería ya no recibe citas en línea | La app te lo dice y te deja llamar o escribir al consultorio. |
 | Quieres cambiar el servicio, la persona o el seguro | Eso es otra cita: cancela y pide la nueva. |
 | El consultorio no acepta tu seguro | Tu hora sigue guardada **2 horas**. Eliges: **Seguir sin seguro · $85** (queda confirmada), **Cambiar de seguro** o **Buscar otro lugar** (cancelan gratis). Si no eliges, la hora se libera sola. |
-| La tarjeta dice «Consulta hoy · 4 PM» | Es la primera hora libre de su agenda, y la app la vuelve a calcular sola. Alguien puede tomarla antes que tú: la hora queda tuya cuando el consultorio la confirma. El filtro **Cita hoy** usa lo mismo. Si no sale una hora, el consultorio no tiene lugar en 14 días, no toma pacientes nuevos o no da citas en la app. |
+| La tarjeta dice «Consulta hoy · 4 PM» | Es la primera hora libre de su agenda, y la app la vuelve a calcular sola. Alguien puede tomarla antes que tú: la hora queda tuya cuando el consultorio la confirma. El filtro **Cita hoy** usa lo mismo. Si no sale una hora, el consultorio no tiene lugar en 14 días, no toma pacientes nuevos, no puede recibir citas ahora o no da citas en la app. |
 | Confirmada | La app te dice qué llevar: tu tarjeta del seguro si vas con seguro, y una identificación si el consultorio la pide. Si el consultorio marcó algo más para ese servicio (la orden del doctor, estudios de antes, venir en ayunas…), sale en **Qué traer** y **Cómo prepararte**, antes de enviar y dentro de tu cita mientras está por venir. Si dice «en ayunas», pregúntale desde qué hora: la app no da indicaciones médicas. El recordatorio no lo dice (se lee en la pantalla bloqueada). Por video: escríbele al consultorio en Mensajes para acordar el enlace; la app todavía no lo manda sola. |
 
 ## Para el consultorio (Panel › Hoy › la cita)
@@ -68,6 +76,8 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - Si un día está lleno, en **Hoy** ves **Lista de espera**: cuántas personas esperan ese día, nunca quiénes. Si se cancela una cita o abres más horario, les avisamos solas por orden; no tienes que hacer nada.
 - Al terminar: en **Cuándo volver** eliges de 2 semanas a 1 año (hasta 30 días después de la cita). La persona lo ve y le avisamos una vez cuando ya pueda pedirla. Es solo un recordatorio: no aparta una hora.
 - Si alguien falta mucho: en **Lo que vendes › Seguros e idiomas** enciende **Que llame si faltó 3 veces**. Viene apagado.
+- **Paquete de sesiones:** la cita dice qué sesión es. Si la persona hizo alguna sin la app, corrígela con «Es la 4 de 6»: las que siguen cuentan desde ahí. Se puede en una cita
+  confirmada, o hasta 30 días después de terminar. Para que la app las cuente, pon **cuántas sesiones** trae el paquete en Servicios.
 
 ## English
 
@@ -86,11 +96,19 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - At the **vet** there is no health insurance or «who is it for»: the visit is for your pet and you see the price the vet set. You pay there.
 
 ### Labs, imaging, vaccines and the DOT physical
+- If the treatment goes in stages, you read **"In 3 visits"**: what is done at each one and their estimate without insurance. It may change once they examine you, and you pay there. If you are uninsured,
+  you have the right to ask them for the estimate in writing.
 - Before booking, and in your visit, read **What to bring** and **How to get ready**: the clinic marks it. If it says **call them first** (a pacemaker, a
   possible pregnancy, allergies), call before you go. The app does not give medical instructions: do not stop a medicine on your own.
 - **DOT physical** (to drive a truck or a bus): bring your license, your list of medicines, your glasses or hearing aids, and reports from your doctor if
   you are being treated for something. It only counts with an examiner on the federal agency's (FMCSA) National Registry: ask before you go. The clinic gives
   you the result; the app does not keep it.
+
+### Session packages
+- In a package (therapy, adjustments, a program of several weeks) your visit says **which session it is**: "3 of 6 in your package". When you book the next one we tell you which it
+  would be, and, if you pay without insurance, the price is for the whole package, not for each session.
+- The visits from that package you had or have booked count. **Canceling one or not showing up does not add it** in the app; if the clinic takes it off your package, the clinic tells you.
+- If you had any without the app, or two children have the same package, the clinic fixes the number. The package is paid at the clinic, and what happens with the ones you do not use is up to the clinic: ask before you pay.
 
 ### Your privacy
 - **The reason** is seen only by the clinic of that appointment, never appears in reviews and is deleted 30 days after the appointment, with the
@@ -128,7 +146,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | The person who would see you no longer takes online bookings | The app tells you and lets you call or message the clinic. |
 | You want to change the service, the person or the insurance | That is another appointment: cancel and request the new one. |
 | The clinic does not accept your insurance | Your time stays held for **2 hours**. You choose: **Continue without insurance · $85** (it is confirmed), **Change insurance** or **Find another place** (they cancel for free). If you do not choose, the time is released automatically. |
-| The card says "Consult today · 4 PM" | It is the first open time on their schedule, and the app recalculates it by itself. Someone may take it before you: the time is yours when the clinic confirms it. The **See today** filter uses the same. If no time shows, the clinic has no opening in 14 days, is not taking new patients, or does not book in the app. |
+| The card says "Consult today · 4 PM" | It is the first open time on their schedule, and the app recalculates it by itself. Someone may take it before you: the time is yours when the clinic confirms it. The **See today** filter uses the same. If no time shows, the clinic has no opening in 14 days, is not taking new patients, cannot take visits right now, or does not book in the app. |
 | Confirmed | The app tells you what to bring: your insurance card if you use insurance, and an ID if the clinic asks for one. If the clinic marked anything else for that service (the doctor's order, earlier tests, fasting…), it shows under **What to bring** and **How to get ready**, before you send the request and inside your visit while it is upcoming. If it says to come fasting, ask them from what time: the app does not give medical instructions. The reminder does not say it (it shows on the lock screen). By video: message the office to agree on the link; the app does not send it by itself yet. |
 
 ### For the clinic (Dashboard › Today › the appointment)
@@ -142,3 +160,5 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 - If a day is full, **Today** shows **Waitlist**: how many people are waiting for that day, never who they are. If a visit is cancelled or you add hours, we notify them in order automatically; you do not have to do anything.
 - When it ends: under **When to come back** you pick from 2 weeks to 1 year (up to 30 days after the visit). The person sees it and we notify them once when they can request it. It is only a reminder: it does not hold a time.
 - If someone misses a lot: in **What you sell › Insurance and languages** turn on **Ask for a call after 3 no-shows**. It starts off.
+- **Session package:** the visit says which session it is. If the person had any without the app, fix it with "It is 4 of 6": the next ones count from there. You can do it on a
+  confirmed visit, or up to 30 days after it ends. For the app to count them, enter **how many sessions** the package has in Services.

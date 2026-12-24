@@ -219,7 +219,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   if (sal) {
     const PA: Record<string, string> = { yo: E2("Para mí", "For me"), hijo: E2("Para mi hijo o hija", "For my child"), otro: E2("Para otra persona", "For someone else"), mascota: E2("Tu mascota", "Your pet") };
     const mas = sal.para === "mascota"; // DO-2 · en el veterinario no hay seguro
-    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
+    rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], ...(sal.ses ? [[E2("SESIÓN", "SESSION"), E2(`${sal.ses.n} de ${sal.ses.de} de tu paquete`, `${sal.ses.n} of ${sal.ses.de} in your package`)] as [string, string]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
       ...(!mas && nm(sal.seguro) ? [[E2("SEGURO", "INSURANCE"), nm(sal.seguro)] as [string, string]] : []), ...(sal.para ? [[mas ? E2("PARA", "FOR") : E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""]] : []), [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   const rest = Math.max(0, c.total - c.dep), tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
@@ -403,7 +403,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
         {sal?.parada && <OtrosConsultorios p={sal.parada} volver={otra} es={es} />}
         {dead && c.cxRazon !== "chg" && !sal?.parada && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
         {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
-        {sal && (ok || pend || alt) && <QueTraer trae={sal.trae} tele={sal.tele} es={es} />}
+        {sal && (ok || pend || alt) && <QueTraer trae={sal.trae} tele={sal.tele} quien={c.negocio.nombre} mascota={sal.para === "mascota"} es={es} />}
         <div className="grid"><OrderTracker steps={steps} /></div>
         <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
           <div className="flex items-center gap-3 border-b border-ink/[.07] px-[15px] py-3.5">

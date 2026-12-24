@@ -12,6 +12,7 @@ import type { Seguro } from "@/lib/mis-seguros";
 import { alSitio, mayus, preguntaSeguro, sitioSalud } from "@/lib/salud-tipo";
 import { compat, nombreSeguro, precioSalud, sinCostoCon, type SeguroRef } from "@/lib/salud-compat";
 import { QueTraer } from "./QueTraer";
+import { Visitas } from "./Visitas";
 import type { SaludPublico, SvcPub } from "@/lib/salud-publico";
 import { seguroGuardar, seguroUsar } from "../../cuenta/seguros/acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -187,7 +188,8 @@ export function SaHoja({ v }: { v: Sa }) {
                 <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("IMPORTANTE", "IMPORTANT")}</div>
                 {s.no.map((z) => <div key={z.es} className="mt-1.5 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/80">{nm(z)}</div>)}
               </div>)}
-            <QueTraer trae={s.trae} tele={s.k === "tele"} es={es} />
+            <Visitas fases={s.fases} conSeguro={v.conSeg} es={es} />
+            <QueTraer trae={s.trae} tele={s.k === "tele"} quien={sp.negocio.nombre} mascota={!v.conSeg} es={es} />
             {!walk && <TuSeguro v={v} it={s} />}
             {!walk && docs.length > 0 && (
               <div>
