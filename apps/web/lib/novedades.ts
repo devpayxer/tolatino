@@ -415,6 +415,8 @@ export async function pasoNovedad(negocio: string, id: string, paso: PasoNov, al
   return txAuditada(alGuardar, async (c) => {
     const p = (await c.query<{ st: string }>(`select ${ESTADO_SQL} as st from business_posts p where p.business_id = $1 and p.id = $2::bigint and p.status <> 'removed' for update`, [negocio, id])).rows[0];
     if (!p) return no("Esa publicación ya no está.", "That post is gone.");
+    const der = p.st === "adm" && paso !== "quitar" ? await (await import("./derechos-retencion")).avisoPanel(c, "post", id) : null;
+    if (der) return no(der.es, der.en);
     if (p.st === "adm" && paso !== "quitar") return no("To'Latino ocultó esta publicación.", "To'Latino hid this post.");
     const Q: Record<PasoNov, [string[], string]> = {
       detener: [["live", "prog"], `status = 'stopped', stopped_at = now(), pinned = false`],

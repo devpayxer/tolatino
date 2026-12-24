@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { SOLO_AVISO } from "./derechos-retencion";
 
 /* 4if · «Posible estafa» (fase4-iglesias-inmuebles-autos.md §3 «Estafas de renta» y §4if). «Me cobraron por ver la propiedad», «Pidieron más
    para mudarme de lo publicado» y, en Iglesias, «Me pidieron dinero por la ayuda» no esperan al negocio: van directo a To'Latino con prioridad
@@ -30,7 +31,7 @@ export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" 
     const ya = r.rowCount ? 1 : (await c.query(`select 1 from businesses where id = $1 and modules_off->'svc'->>'reason' like $2`, [h.business_id, `${MARCA_PAUSA}%`])).rowCount;
     if (ya) { kind = "svc"; ref = h.business_id; nombre = "Pedir fecha e inscripciones"; }
   } else if (o.kind === "visit" && o.item && /^\d{1,18}$/.test(o.item)) {
-    const r = await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'live' and removed_at is null`, [o.item, h.business_id, motivo]);
+    const r = await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and (status = 'live' or (status = 'hidden' and hidden_reason ~ $4 and derechos_retenido('item', id::text) is not null)) and removed_at is null`, [o.item, h.business_id, motivo, SOLO_AVISO]); // también si ya lo ocultaba un aviso de derechos: al soltarlo sigue en pausa
     if (!r.rowCount && (await c.query(`select 1 from items where id = $1::bigint and status = 'hidden' and hidden_reason like $2`, [o.item, `${MARCA_PAUSA}%`])).rowCount) { kind = "item"; ref = o.item; nombre = o.nombre; }
     else if (r.rowCount) {
       kind = "item"; ref = o.item; nombre = o.nombre;
@@ -57,8 +58,12 @@ export async function reanudarPausa(c: PoolClient, helpId: string, staffId: stri
   const otra = (await c.query(`select 1 from help_requests where paused_kind = $1 and paused_ref = $2 and paused_at is not null and unpaused_at is null and id <> $3::bigint limit 1`, [h.kind, h.ref, helpId])).rowCount;
   if (otra) return null;
   if (h.kind === "item") {
-    const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
-    if (!r.rowCount) return null;
+    const r = await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $3 and derechos_retenido('item', id::text) is null`, [h.ref, h.business_id, `${MARCA_PAUSA}%`]);
+    if (!r.rowCount) {
+      // Lo retiene un aviso de derechos: la pausa queda resuelta y vuelve cuando se suelte.
+      await c.query(`update items set hidden_reason = 'Aviso de derechos de autor ' || derechos_retenido('item', id::text), updated_at = now() where id = $1::bigint and status = 'hidden' and hidden_reason like $2 and derechos_retenido('item', id::text) is not null`, [h.ref, `${MARCA_PAUSA}%`]);
+      return null;
+    }
     if (h.cat === "NEG-INMUEBLE") { const I = await import("./inmuebles"); await I.horasVisita(c, h.business_id, h.ref); await I.recalcularFiltrosInm(c, h.business_id); }
     if (h.cat === "NEG-DEALER") await (await import("./autos")).recalcularFiltrosAutos(c, h.business_id);
   } else {

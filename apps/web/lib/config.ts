@@ -169,7 +169,7 @@ export type ClaveConfig =
   // 9al-6 · alcohol: minutos que vale la revisión «ok», metros de la revisión a la dirección, reposición de lo devuelto (0443; las usa la base)
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
   // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
-  | "cola_sla_alc" | "cola_sla_repneg" | "alcohol_comision_pct" | "alcohol_servicio"
+  | "cola_sla_alc" | "cola_sla_repneg" | "dmca_revisar_horas" | "dmca_volver_min_dias" | "dmca_volver_max_dias" | "dmca_contestar_dias" | "dmca_reincidencia_n" | "dmca_reincidencia_meses" | "retener_derechos_meses" | "alcohol_comision_pct" | "alcohol_servicio"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

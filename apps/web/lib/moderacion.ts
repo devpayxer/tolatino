@@ -204,10 +204,10 @@ export async function revisarFotosCom(postId: string): Promise<{ revision: numbe
   let revision = 0;
   await Promise.all(F.map(async (f) => {
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (sin rev_llave): una oculta por la revisión automática no se publica aquí.
-    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]); return; }
+    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null and derechos_retenido('media', id::text) is null`, [f.id]); await (await import("./derechos-retencion")).noVuelve(db(), "media", f.id, (a) => a); return; }
     const datos = await leerObjeto(f.url.replace(/^\/medios\//, "")).catch(() => null);
     const r = datos ? await revisarImagen(datos, R.img.p.umbral ?? 0.6) : { estado: "sin_servicio" as const, desnudez: null, ms: null };
-    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [f.id]); return; }
+    if (r.estado === "ok") { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null and derechos_retenido('media', id::text) is null`, [f.id]); await (await import("./derechos-retencion")).noVuelve(db(), "media", f.id, (a) => a); return; }
     revision++;
     await tx((c) => marcar(c, { kind: "media", id: f.id, regla: "img", autor: f.autor, ciudad: f.ciudad,
       detalle: r.estado === "marcada" ? `El modelo la marcó por desnudez (${Math.round((r.desnudez ?? 0) * 100)} %). No se ve hasta que la revises.` : "El modelo no respondió: revisión manual. No se ve hasta que la revises." }));

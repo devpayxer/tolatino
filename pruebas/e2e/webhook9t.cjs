@@ -420,7 +420,7 @@ async function tel() {
 
   console.log('10 · El recibo de Pro con la misma llave no sale dos veces');
   {
-    const CI = cargar('apps/web/lib/correo/index.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
+    const CI = cargar('apps/web/lib/correo/index.ts', { '../cifrado': { cifrar: () => null, descifrar: () => null }, '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
       './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
     const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) }, '@/lib/zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     await db.query(`update users set email = $2, email_verified = true where id = $1`, [u, `w9t-${RUN}@example.com`]);
