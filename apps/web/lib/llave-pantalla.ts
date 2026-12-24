@@ -56,8 +56,9 @@ export function llaveDe(clase: ClaseLlave, sobre: string, alHecho: (h: Hecho) =>
       avisado = !!falta && !!h;
       if (falta) return no(h ? YA_EQUIPO(h) : falta);
       const r = await fn(clave.current);
-      await l.contesto(r);
-      if (otraTrasNo && !r.ok && !(r as { verificar?: unknown }).verificar) await l.otra();
+      // Un «no» conserva la llave (el mismo toque sigue lo que quedó a medias); un «hecho» que ya se había enseñado no se dice como nuevo.
+      if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho)); } }
+      else if (otraTrasNo && !(r as { verificar?: unknown }).verificar) await l.otra();
       return r;
     },
   };

@@ -1,5 +1,5 @@
 // Seguridad · S-65 · La llave de un cobro, un pedido o una devolución la da y la guarda el servidor (lib/llave-servidor.ts, 1170). Con los archivos reales y el simulador de pagos: viaje, renta,
-// «un día más», devolución y ajuste a un repartidor. Cuenta filas, no textos. Precondiciones propias (corre dos veces seguidas). Guardián: reintentoNoRepite.
+// «un día más», devolución, ajuste a un repartidor, precio de una mudanza y cambio de hora de una cita; y quién ve la llave (RLS). Cuenta filas, no textos. Precondiciones propias (corre dos veces seguidas). Guardián: reintentoNoRepite.
 const ENT = require('../lib/entorno.cjs');
 const crypto = require('crypto');
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
@@ -10,13 +10,17 @@ const VAN = 'van-express-nyc', RUN = crypto.randomBytes(4).toString('hex'), id =
 let fallas = 0, checks = 0;
 const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + JSON.stringify(d).slice(0, 400)}`); } };
 const D = cargar('apps/web/lib/db.ts'), db = D.db(), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
+// Los motores corren con el rol de la app (con RLS), como el sandbox; la preparación y las cuentas, como la dueña de la base.
+const DA = cargar('apps/web/lib/db.ts'), app = DA.db();
+if (app === db) { console.error('✗ los motores usan la misma conexión que la preparación: no probaría la RLS'); process.exit(1); }
+app.on('connect', (c) => { c.query('set session authorization tolatino_app').catch(() => process.exit(1)); });
 const n = async (s, v) => Number((await q1(`select count(*)::int as n from ${s}`, v)).n);
 const SES = { staff: null };
 const avisos = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : k === '__esModule' ? true : async () => undefined) });
 const auditar = (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
 const STUBS = {
-  'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
+  'apps/web/lib/db.ts': DA, 'apps/web/lib/avisos.ts': avisos, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
   'apps/web/lib/admin.ts': { staff: async () => SES.staff, requerir: async () => SES.staff, auditar },
   'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
   'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
@@ -69,6 +73,15 @@ const persona = async (nom) => {
       const e = (await K.darLlave(C.id, 'viaje', VAN)).clave, carrera = await Promise.all([pedir(e, 1080), abre({ no: e })]), quedo = (await estado(e)).st;
       if (carrera[0].ok) fin.push(() => V.viajeCliente(C.id, carrera[0].numero, 'cancelar'));
       ok(carrera[0].ok ? quedo === 'done' && carrera[1].hecho?.numero === carrera[0].numero : quedo === 'no' && !!carrera[1].clave && carrera[1].clave !== e, 'pedir y cambiar la llave a la vez: o se hizo y se enseña, o no se hizo y hay otra', { carrera, quedo });
+      const f1 = (await K.darLlave(C.id, 'viaje', VAN, { otro: true })).clave, verif = (st) => db.query(`insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, status, expires_at)
+        values ($1, $2, $2, $3, $4, 'hzl', 'en_sesion', 6000, $5, $6, now() + interval '20 minutes')`, [`pi_sim_${id()}`, `viaje-${f1}-${id()}`, C.id, VAN, C.pm, st]);
+      await verif('pendiente');
+      ok((await abre({ no: f1 })).clave === f1 && (await estado(f1)).st === 'open', 'con el banco verificando un cobro de esa llave, no se cambia');
+      await db.query(`update payment_actions set status = 'fallo' where user_id = $1 and base_idem like $2`, [C.id, `viaje-${f1}-%`]);
+      const f2 = (await abre({ no: f1 })).clave; ok(!!f2 && f2 !== f1, 'cuando el banco dijo que no, sí');
+      const otroTipo = (await K.darLlave(C.id, 'fiesta', VAN)).clave, otroSobre = (await K.darLlave(C.id, 'viaje', T)).clave, t0 = await viajes();
+      const m1 = await pedir(otroTipo, 600), m2 = await pedir(otroSobre, 600);
+      ok(!m1.ok && !m2.ok && await viajes() === t0 && (await estado(otroTipo)).st === 'open', 'una llave de otra clase o de otro negocio no pide este viaje', { m1, m2 });
       ok(!(await K.darLlave(C.id, 'lo-que-sea', VAN)).ok && !(await K.darLlave(C.id, 'viaje', "x' or 1")).ok, 'una clase o un sobre que no existen no dan llave');
     }
 
@@ -105,6 +118,12 @@ const persona = async (nom) => {
       const k = (await abre()).clave, dev = (kk, v) => ATX.devolverTx(o.number, '5.00', 'Llegó incompleto', kk, v);
       const a = await dev(k, 0), h = await abre(), a2 = await dev(k, 0);
       ok(a.ok && a2.ok && h.clave === null && !!h.hecho && await filas() === 1, 'sale una vez; al reabrir la hoja se dice que ya salió', { a, a2, h });
+      const mal = await ATX.devolverTx(o.number, '7.00', 'Llegó incompleto', k, 500), menos = await ATX.devolverTx(o.number, '3.00', 'Llegó incompleto', k, 500);
+      ok(!mal.ok && !menos.ok && /devolvieron \$5\./.test(mal.mensaje) && /devolvieron \$5\./.test(menos.mensaje) && await filas() === 1, 'la misma llave con otro monto: que no, con lo que ya se devolvió', { mal, menos });
+      const CO = lib('cobros'), directo = await CO.devolverPago({ paymentId: pid, centavos: 900, por: 'admin', actorId: F.id, motivo: 'Llegó incompleto', idem: `adm-${k}-p${pid}` });
+      ok(!directo.ok && /devolvieron \$5\./.test(directo.msg.es) && await filas() === 1, 'el motor tampoco dice «listo» con otro monto', directo);
+      const ajena = (await K.darLlave(F.id, 'devolucion_tx', 'otra-operacion')).clave, d9 = await dev(ajena, 500);
+      ok(!d9.ok && await filas() === 1, 'la llave de otra operación no devuelve esta', d9);
       const k2 = (await abre({ otro: true })).clave, b = await dev(k2, 500);
       ok(b.ok && k2 !== k && await filas() === 2, 'otra a propósito sí sale', b);
     }
@@ -115,11 +134,58 @@ const persona = async (nom) => {
       await db.query(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'Rolando')`, [R.id]);
       const filas = async () => (await n(`driver_ledger where user_id = $1`, [R.id])) + (await n(`driver_adjust_requests where user_id = $1`, [R.id]));
       const abre = (como) => K.darLlave(F.id, 'ajuste_rep', R.id, como), k = (await abre()).clave;
-      const aj = (llave, centavos, nota) => RD.asientoDelEquipo(SES.staff, { repartidor: R.id, clase: 'adjustment', centavos, nota, llave });
+      const aj = (llave, centavos, nota) => RD.asientoDelEquipo(SES.staff, { repartidor: R.id, clase: 'adjustment', centavos, nota, llave: `adm-${llave}` });
       const dos = await Promise.all([aj(k, 100, 'Bono por la lluvia'), aj(k, 100, 'Bono por la lluvia')]), h = await abre();
       ok(dos.every((x) => x.ok) && await filas() === 1 && h.clave === null && !!h.hecho, 'dos a la vez: un asiento; al reabrir se dice', { dos, h, f: await filas() });
+      const mal = await aj(k, 250, 'Bono por la lluvia');
+      ok(!mal.ok && await filas() === 1, 'la misma llave con otro monto: que no', mal);
+      const R2 = await persona('Ramiro'); await db.query(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'Ramiro')`, [R2.id]);
+      const kR2 = (await K.darLlave(F.id, 'ajuste_rep', R2.id)).clave, cruz = await aj(kR2, 100, 'Bono cruzado');
+      ok(!cruz.ok && await filas() === 1, 'la llave de otro repartidor no anota en este', cruz);
       const k2 = (await abre({ otro: true })).clave, k3 = (await abre({ no: k2 })).clave, viejo = await aj(k2, 150, 'Bono por la nieve'), otro = await aj(k3, 150, 'Bono por la nieve');
       ok(!viejo.ok && otro.ok && await filas() === 2, 'la llave cambiada no anota; la que da el servidor sí', { viejo, otro });
+    }
+
+    console.log('5 · Aceptar el precio de una mudanza');
+    {
+      const EN = lib('envios'), num = `V-${Date.now() % 1e9}`; await cobra(VAN);
+      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}', 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, VAN, C.id])).id;
+      const precio = (v) => db.query(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', $3, 50000, 50000, now() + interval '1 day', 'sent')`, [op, VAN, v]);
+      const pagos = () => n(`payments where operation_id = $1::bigint`, [op]), k = (await K.darLlave(C.id, 'viaje_precio', num)).clave, acepta = (v, kk) => EN.aceptarPrecio(C.id, num, v, C.pm, null, kk);
+      await precio(1); const a = await acepta(1, k), p1 = await pagos();
+      ok(a.ok && p1 === 1 && (await estado(k)).st === 'done', 'se acepta y se retiene una vez', { a, p1 });
+      const otra = await acepta(2, k);
+      ok(otra.ok && await pagos() === 1, 'la misma llave otra vez contesta lo que ya se hizo: no vuelve a retener', otra);
+    }
+
+    console.log('6 · Cambiar la hora de una cita');
+    {
+      const CI = lib('citas'), S = `llaves-${RUN}`;
+      await db.query(`insert into businesses (id, city_id, category_id, subcategory_ids, name, status, origin, operation, address, geo, filter_values, modules_on, category_attrs, is_demo, owner_user_id, svc_model)
+        select $1, city_id, category_id, subcategory_ids, $3, 'active', 'self', 'local', address, geo, '{}', array['svc','citas','staff'], '{}'::jsonb, false, $2, 'emp' from businesses where id = 'barberia-el-primo'`, [S, DU.id, `Salón ${RUN}`]);
+      await db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do nothing`, [S]);
+      await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["08:00","20:00"]]'::jsonb from generate_series(0, 6) d`, [S]);
+      await db.query(`insert into business_members (business_id, user_id, kind, display_name, status, show_on_page, takes_bookings, panel_access, sort, same_as_business_hours) values ($1, $2, 'owner', 'Dora', 'active', true, true, '{all}', 0, true)`, [S, DU.id]);
+      await cobra(S); await db.query(`insert into booking_policies (business_id, deposit_cents, auto_approve) values ($1, 0, false) on conflict (business_id) do update set deposit_cents = 0, auto_approve = false`, [S]);
+      const svc = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, sell) values ($1, 'svc', '{"es":"Corte","en":"Cut"}', 5000, 'fijo', 60, true) returning id::text`, [S])).id;
+      const cita = (clave, m, cambiar = null) => CI.enviarCita(C.id, S, { svc, opts: {}, adds: [], con: 'any', i: 3, m, para: 'me', clave, pm: null, cambiar }, 'pruebas');
+      const c = await cita((await K.darLlave(C.id, 'cita', S)).clave, 600), hora = async () => (await q1(`select scheduled_at::text as t from operations where number = $1`, [c.numero]))?.t;
+      const k = (await K.darLlave(C.id, 'cita', `${S}:${c.numero}`)).clave, a = await cita(k, 660, c.numero), h1 = await hora(), b = await cita(k, 780, c.numero);
+      ok(c.ok && a.ok && b.ok && b.numero === c.numero && await hora() === h1, 'la misma llave no mueve la cita dos veces', { c, a, b });
+      const suelta = (await K.darLlave(C.id, 'cita', S, { otro: true })).clave, cruz = await cita(suelta, 840, c.numero);
+      ok(!!suelta && !cruz.ok && await hora() === h1, 'la llave de pedir una cita no cambia otra', cruz);
+    }
+
+    console.log('7 · Quién ve la llave (con el rol de la app)');
+    {
+      const AC = lib('acceso-db'), k = (await K.darLlave(C.id, 'plan', `${T}:1`)).clave;
+      const como = async (declara, fn) => { const c = await app.connect(); try { await c.query('begin'); if (declara) await AC.ponerAcceso(c, declara); return await fn(c); } finally { await c.query('rollback').catch(() => undefined); c.release(); } };
+      const ve = (d) => como(d, async (c) => (await c.query(`select 1 from action_keys where id = $1::uuid`, [k])).rowCount);
+      ok(await ve(null) === 0 && await ve({ usuario: OTRA.id }) === 0 && await ve({ negocio: T }) === 0 && await ve({ usuario: C.id }) === 1 && await ve({ sistema: 'purga-llaves' }) === 1, 'sin declarar, otra persona y un negocio: ninguna; ella y el sistema: la suya');
+      ok((await app.query('select session_user as u')).rows[0].u === 'tolatino_app', 'los motores de esta prueba entran con el rol de la app');
+      const mira = (d) => como(d, async (c) => { const a = await K.llaveCambiada(c, C.id, k, 'plan', `${T}:1`), b = await K.llaveCambiada(c, C.id, k, 'plan', `${T}:2`); await K.cerrarLlave(c, C.id, k, 'plan', `${T}:1`, { numero: 'P-1' }); return { a, b: !!b, h: await K.llaveHecha(c, C.id, k) }; }).catch((e) => ({ cod: e.code }));
+      for (const [d, que] of [[{ usuario: C.id }, 'como ella'], [{ equipo: F.id }, 'como el equipo'], [{ sistema: 'cobros' }, 'como el sistema']]) { const x = await mira(d); ok(x.a === null && x.b && x.h?.numero === 'P-1', `el motor ${que}: mira y cierra la llave`, x); }
+      for (const [d, que] of [[null, 'sin declarar'], [{ negocio: T }, 'como un negocio'], [{ usuario: OTRA.id }, 'como otra persona']]) { const x = await mira(d); ok(x.cod === '42501', `el motor ${que}: se para, no la da por ajena`, x); }
     }
   } catch (e) { fallas++; console.log('  ✗ ' + (e.stack || e.message).split('\n').slice(0, 5).join(' · ')); }
   finally { for (const f of fin.reverse()) await Promise.resolve().then(f).catch((e) => { fallas++; console.log('  ✗ al dejarlo como estaba: ' + e.message); }); }

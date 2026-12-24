@@ -18,7 +18,7 @@ const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () =>
 const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), fijarTarjeta: async () => ({ ok: true }), TARJETA_QUITADA: { es: 'Esa tarjeta ya no está guardada: elige otra.', en: 'That card is no longer saved: choose another.' }, noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
 // Seguridad · S-65 · La llave de un cobro (lib/llave-servidor.ts) pregunta a la base: sin stub, este doble dice «no es de aquí» (lo que contesta para una app anterior). La de verdad
 // corre con cargarApp y en el servidor (pruebas/e2e/llave-del-servidor.cjs).
-const DOBLE_LLAVE = { llaveCambiada: async () => null, cerrarLlave: async () => undefined, llaveDentro: () => '', purgarLlaves: async () => 0 };
+const DOBLE_LLAVE = { llaveCambiada: async () => null, cerrarLlave: async () => undefined, llaveHecha: async () => null, otroMonto: (c) => ({ es: `Ya se devolvieron ${c}`, en: `Already refunded ${c}` }), llaveDentro: () => null, purgarLlaves: async () => 0 };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan

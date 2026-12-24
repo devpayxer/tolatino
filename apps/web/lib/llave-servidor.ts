@@ -1,7 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { ponerAcceso } from "./acceso-db";
-import { db, tx } from "./db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
+import { tx } from "./db";
+import { usd } from "./dinero-comun";
 
 /* Seguridad · S-65 · La llave de un cobro, un pedido o una devolución la da y la guarda el servidor (action_keys, 1170).
    - darLlave: la abierta de esa persona, clase y sobre qué (la misma al recargar, al volver y en otro teléfono suyo); o, si lo último se hizo y todavía no lo vio, lo que hizo.
@@ -38,6 +39,9 @@ async function enPie(c: Q, persona: string, x: { id: string; ref: string | null 
 }
 /* «Un día más» puede esperar al banco fuera de la transacción: mientras espera, su llave no se cambia. */
 const enCamino = async (c: Q, clave: string) => !!(await c.query(`select 1 from offsession_charges where kind = 'renta' and detail->>'toque' = $1 and status = 'pending'`, [clave])).rowCount;
+/* El banco está verificando (o ya verificó) un cobro con esta llave: la confirmación vuelve con la misma, así que no se cambia. */
+const conElBanco = async (c: Q, persona: string, clave: string) => !!(await c.query(
+  `select 1 from payment_actions where user_id = $1::uuid and status in ('pendiente', 'verificada') and position(lower($2::text) in lower(base_idem)) > 0`, [persona, clave])).rowCount;
 
 export async function darLlave(persona: string, clase: string, sobre: string, como: Como = null): Promise<Dada> {
   if (!Object.hasOwn(VER, clase) || !SOBRE.test(String(sobre)) || (como?.no !== undefined && !UUID.test(String(como.no)))) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
@@ -47,7 +51,7 @@ export async function darLlave(persona: string, clase: string, sobre: string, co
     if (como?.no) {
       // Espera a quien la tenga en uso: si la operación entró, abajo se enseña; si no, esta llave ya no sirve en ningún motor.
       const v = (await c.query<{ st: string }>(`select status as st from action_keys where id = $4::uuid and user_id = $1::uuid and kind = $2 and subject = $3 for update`, [...D, como.no])).rows[0];
-      if (v?.st === "open" && !(k === "renta_dia" && (await enCamino(c, como.no)))) await c.query(`update action_keys set status = 'no' where id = $1::uuid and status = 'open'`, [como.no]);
+      if (v?.st === "open" && !(k === "renta_dia" && (await enCamino(c, como.no))) && !(await conElBanco(c, persona, como.no))) await c.query(`update action_keys set status = 'no' where id = $1::uuid and status = 'open'`, [como.no]);
     }
     if (como?.otro) await c.query(`update action_keys set seen_at = now() where user_id = $1::uuid and kind = $2 and subject = $3 and status = 'done' and seen_at is null`, D);
     const H = (await c.query<{ id: string; numero: string | null; ref: string | null; cuando: string }>(
@@ -68,30 +72,58 @@ export async function darLlave(persona: string, clase: string, sobre: string, co
   });
 }
 
-/* Dentro de la transacción del motor, después de «ya nació»: la fila queda tomada hasta el commit. Devuelve el mensaje si la llave se cambió por otra; null si sirve o si no es de aquí. */
-export async function llaveCambiada(c: Q, persona: string, clave: string): Promise<Bi | null> {
+/* El motor declaró a esta persona, al equipo o al sistema: si no, se para (42501). Con RLS su llave no se vería y pasaría por una que no es de aquí. */
+const deQuien = (c: PoolClient, persona: string) => c.query(`select acceso_exigir_persona($1::uuid, 'la llave de un cobro')`, [persona]);
+
+/* Dentro de la transacción del motor, después de «ya nació»: la fila queda tomada hasta el commit. Devuelve el mensaje si la llave se cambió por otra o es de otra cosa (otra clase, otro
+   sobre qué); null si sirve o si no es de aquí. sobre null: quien llama no lo tiene (lo miró antes el que sí). */
+export async function llaveCambiada(c: PoolClient, persona: string, clave: string, clase: ClaseLlave, sobre: string | null): Promise<Bi | null> {
   if (!UUID.test(String(clave))) return null;
-  return (await c.query<{ st: string }>(`select status as st from action_keys where id = $1::uuid and user_id = $2::uuid for update`, [clave, persona])).rows[0]?.st === "no" ? LLAVE_CAMBIO : null;
+  await deQuien(c, persona);
+  const v = (await c.query<{ st: string; k: string; q: string }>(`select status as st, kind as k, subject as q from action_keys where id = $1::uuid and user_id = $2::uuid for update`, [clave, persona])).rows[0];
+  return v && (v.st === "no" || v.k !== clase || (sobre !== null && v.q !== sobre)) ? LLAVE_CAMBIO : null;
 }
 
-/* La cierra con lo que se hizo, con el cliente de la transacción que lo hace: entran juntos o ninguno. */
-export async function cerrarLlave(c: Q, persona: string | null, clave: string, x: { numero?: string | null; ref?: string } = {}): Promise<void> {
+/* Después de llaveCambiada: esta llave ya hizo lo suyo (con qué número y qué monto). Quien no guarda la llave en su operación contesta con esto y no vuelve a ejecutar. */
+export async function llaveHecha(c: PoolClient, persona: string, clave: string): Promise<{ numero: string | null; monto: number | null } | null> {
+  if (!UUID.test(String(clave))) return null;
+  await deQuien(c, persona);
+  return (await c.query<{ numero: string | null; monto: number | null }>(`select result as numero, amount_cents as monto from action_keys where id = $1::uuid and user_id = $2::uuid and status = 'done'`, [clave, persona])).rows[0] ?? null;
+}
+/* La misma llave con otro monto: nunca «listo». Dice lo que ya salió con ella. */
+export const otroMonto = (hecho: number): Bi => {
+  const m = usd(hecho);
+  return { es: `Con este envío ya se devolvieron ${m}. No se devolvió nada más: actualiza la pantalla antes de hacer otra.`, en: `This request already refunded ${m}. Nothing else was refunded: refresh the screen before making another.` };
+};
+
+/* La cierra con lo que se hizo, con el cliente de la transacción que lo hace: entran juntos o ninguno. monto: el total que la persona mandó. */
+export async function cerrarLlave(c: PoolClient, persona: string | null, clave: string, clase: ClaseLlave, sobre: string | null, x: { numero?: string | null; ref?: string; monto?: number } = {}): Promise<void> {
   if (!persona || !UUID.test(String(clave))) return;
-  await c.query(`update action_keys set status = 'done', result = $3, ref = $4 where id = $1::uuid and user_id = $2::uuid and status = 'open'`, [clave, persona, x.numero ?? null, x.ref ?? null]);
+  await deQuien(c, persona);
+  await c.query(`update action_keys set status = 'done', result = $3, ref = $4, amount_cents = $7::int where id = $1::uuid and user_id = $2::uuid and status = 'open' and kind = $5 and ($6::text is null or subject = $6)`,
+    [clave, persona, x.numero ?? null, x.ref ?? null, clase, sobre, x.monto ?? null]);
 }
 
-/* Las devoluciones llevan su llave dentro de la suya («adm-», «neg-», «tk-», «dev-» y la llave). */
-export const llaveDentro = (idem: string): string => /^(?:adm|neg|tk|dev)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i.exec(idem)?.[1] ?? "";
+/* Las devoluciones llevan su llave dentro de la suya, y con ella su clase: «adm-» (Transacciones), «neg-» (el panel), «tk-» (Soporte), «dev-» (un tramo; con «-c», al cancelar el envío). */
+export function llaveDentro(idem: string): { clave: string; clase: ClaseLlave } | null {
+  const m = /^(adm|neg|tk|dev)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(-c)?/i.exec(idem);
+  if (!m) return null;
+  const clase: ClaseLlave = m[1] === "adm" ? "devolucion_tx" : m[1] === "neg" ? "devolucion_pedido" : m[1] === "tk" ? "devolucion_caso" : m[3] ? "cancelar_envio" : "devolucion_tramo";
+  return { clave: m[2]!, clase };
+}
 
 /* La pantalla recibió la respuesta. antes: otra pantalla de la misma persona ya la había enseñado. */
 export async function llaveVista(persona: string, clave: string): Promise<{ antes: boolean }> {
   if (!UUID.test(String(clave))) return { antes: false };
-  const u = await db().query(`update action_keys set seen_at = now() where id = $1::uuid and user_id = $2::uuid and status = 'done' and seen_at is null`, [clave, persona]);
-  if (u.rowCount) return { antes: false };
-  return { antes: !!(await db().query(`select 1 from action_keys where id = $1::uuid and user_id = $2::uuid and status = 'done'`, [clave, persona])).rowCount };
+  return tx(async (c) => {
+    await ponerAcceso(c, { usuario: persona });
+    const u = await c.query(`update action_keys set seen_at = now() where id = $1::uuid and user_id = $2::uuid and status = 'done' and seen_at is null`, [clave, persona]);
+    if (u.rowCount) return { antes: false };
+    return { antes: !!(await c.query(`select 1 from action_keys where id = $1::uuid and user_id = $2::uuid and status = 'done'`, [clave, persona])).rowCount };
+  });
 }
 
 /* El barrido: las de hace más de 30 días, de a 5 000 por vuelta. */
 export async function purgarLlaves(): Promise<number> {
-  return (await db().query(`delete from action_keys where id in (select id from action_keys where opened_at < now() - interval '30 days' and coalesce(closed_at, opened_at) < now() - interval '30 days' order by opened_at, id limit 5000)`)).rowCount ?? 0;
+  return (await qAcceso({ sistema: "purga-llaves" }, `delete from action_keys where id in (select id from action_keys where opened_at < now() - interval '30 days' and coalesce(closed_at, opened_at) < now() - interval '30 days' order by opened_at, id limit 5000)`)).rowCount ?? 0;
 }

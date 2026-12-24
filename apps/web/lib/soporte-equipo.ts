@@ -379,6 +379,8 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     `select r.id::text, r.status, r.amount_cents as amount, r.payment_id::text as pid, r.fail_reason as fail, r.created_at < now() - interval '30 seconds' as viejo,
             (select d.id::text from refunds d where d.idem_key = r.idem_key) as rf
        from support_refunds r join support_cases c on c.id = r.case_id where r.idem_key = $1 and c.number = $2 and r.staff_id = $3`, [idem, numero, s.id])).rows[0];
+  // Seguridad · S-65 · la misma llave con otro monto no es la misma devolución
+  if (fila && cents > 0 && fila.amount !== cents) { const o = (await import("./llave-servidor")).otroMonto(fila.amount); return no(E2(o.es, o.en)); }
   if (fila?.status === "done") return { ok: true, mensaje: "Ya se devolvió." };
   if (fila?.status === "failed") return no(fila.fail ?? "No se pudo devolver.");
   if (fila && !fila.viejo) return no("La devolución ya está en camino. Actualiza en un momento.");
@@ -389,6 +391,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { equipo: s.id }); // Seguridad · S-02 (0470 y 0471)
       const k = await abrir(c, s, numero);
+      { const cb = await (await import("./llave-servidor")).llaveCambiada(c, s.id, clave, "devolucion_caso", numero); if (cb) return E2(cb.es, cb.en); } // Seguridad · S-65
       if (typeof k === "string") return k;
       if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");
       // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un caso de su propio negocio (el que lo abrió desde su panel o el

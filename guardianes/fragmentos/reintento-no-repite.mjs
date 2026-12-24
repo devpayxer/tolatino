@@ -47,7 +47,7 @@ const PANTALLAS = [
 
 /* La llave de lo que cobra, pide o devuelve la da y la guarda el servidor (lib/llave-servidor.ts). [motor de lib/, veces que mira si la llave se cambió, veces que la cierra]: siempre con el cliente
    de la transacción (c); un número solo sube cuando nace otra forma de pedir o cobrar. */
-const MOTORES = [["apartados-encargo", 1, 1], ["apartados", 2, 2], ["citas-pro", 1, 1], ["citas-salud", 1, 1], ["citas", 1, 3], ["cobros", 1, 1], ["envios", 1, 1], ["evento-privado", 2, 2], ["fiestas-reservas", 1, 1], ["inscripciones", 1, 1], ["mercado", 1, 1], ["noche-reservas", 1, 1], ["patrocinio-evento", 1, 1], ["patrocinio", 1, 1], ["pedir", 1, 1], ["planes", 1, 1], ["rentas", 2, 2], ["repartidor-dinero", 2, 3], ["reparto-admin-vivo", 1, 1], ["reparto-envios", 1, 1], ["viajes", 1, 1]];
+const MOTORES = [["apartados-encargo", 1, 1], ["apartados", 2, 2], ["citas-pro", 1, 1], ["citas-salud", 1, 1], ["citas", 1, 3], ["cobros", 1, 1], ["envios", 1, 1], ["evento-privado", 2, 2], ["fiestas-reservas", 1, 1], ["inscripciones", 1, 1], ["mercado", 1, 1], ["noche-reservas", 1, 1], ["patrocinio-evento", 1, 1], ["patrocinio", 1, 1], ["pedir", 1, 1], ["planes", 1, 1], ["rentas", 2, 2], ["soporte-equipo", 1, 0], ["repartidor-dinero", 2, 3], ["reparto-admin-vivo", 1, 1], ["reparto-envios", 1, 1], ["viajes", 1, 1]];
 // La pantalla la pide, la mira antes de mandar y dice qué contestó: [archivo, clase].
 const DEL_SERVIDOR = [
   [`${N}pagar/Pagar.tsx`, "comida"], [`${N}mercado/PedidoMercado.tsx`, "mercado"], [`${N}apartar/Apartar.tsx`, "apartado"], [`${A}(app)/pre/[num]/apartar/ApartarPieza.tsx`, "pieza"], [`${N}rentar/Rentar.tsx`, "renta"],
@@ -90,6 +90,21 @@ const PROPIA = [
   `${A}repartidor/Repartidor.tsx`,
 ];
 
+/* La misma llave con otro monto nunca contesta «listo», y lo que no guarda la llave en su operación contesta lo ya hecho en vez de volver a ejecutar. [archivo, textos en orden, función, mensaje] */
+const MONTO = "la misma llave con otro monto contesta «listo»", YA_HECHA = "una llave que ya hizo lo suyo vuelve a ejecutar";
+ORDEN.push(
+  [`${L}cobros.ts`, ["for update", "if (lla && ya.pid === p.id && ya.amt !== Math.round(x.centavos)) return { ok: false, msg: otroMonto(ya.amt) };", "h.monto !== Math.round(x.total ?? x.centavos)) return { ok: false, msg: otroMonto(h.monto) };", "monto: Math.round(x.total ?? x.centavos) });"], "anotarDevolucionPago", MONTO],
+  [`${L}cobros.ts`, ["if (falta < 0 || (h?.monto != null && h.monto !== n)) return { ok: false, msg: otroMonto(ya) };", "if (falta <= 0) return { ok: true", ", total: n"], "devolverOperacion", MONTO],
+  [`${L}repartidor-dinero.ts`, ['if (ya) return centavos !== "resto" && centavos !== Number(ya.monto) ? { ok: false, msg: otroMonto(Number(ya.monto)) } : ya;'], "intencionDevolucionTramo", MONTO],
+  [`${L}repartidor-dinero.ts`, ['const suya = x.llave.replace(/^adm-/, "")', "llaveCambiada(c, s.id, suya, clase, x.repartidor)", "l.amount_cents = $4", 'return "otraLlave" as const;', "cerrarLlave(c, s.id, suya, clase, x.repartidor,"], "asientoDelEquipo", "un ajuste contesta «listo» con la llave de otro monto o de otro repartidor"],
+  [`${L}soporte-equipo.ts`, ["if (fila && cents > 0 && fila.amount !== cents)", 'fila?.status === "done"', 'llaveCambiada(c, s.id, clave, "devolucion_caso", numero)'], "resolverYDevolver", MONTO],
+  [`${L}citas.ts`, ["llaveCambiada(c, userId,", "if (cambia && (await llaveHecha(c, userId, f.clave))) {", "moverHora("], "enviarCita", YA_HECHA],
+  [`${L}envios.ts`, ["llaveCambiada(c, userId,", "if (await llaveHecha(c, userId, clave))", "pasarela.retener("], "aceptarPrecio", YA_HECHA],
+  [`${L}evento-privado.ts`, ["llaveCambiada(c, userId,", "if (await llaveHecha(c, userId, clave))", "pasarela.retener("], "aceptarEvp", YA_HECHA],
+  [`${L}rentas.ts`, ["const a = await tx(async (c) => {", "'cobro-fuera:renta:'", 'llaveCambiada(c, userId, String(clave), "renta_dia", numero)', "return CF.anotarCobro(", "}, c); })"], "rentaCliente", "«un día más» no mira la llave en la transacción que anota el cobro"],
+  [`${L}llave-pantalla.ts`, ["if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho)); } }"], null, "la hoja dice «listo» por algo que ya se había enseñado"],
+);
+
 export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
   const cache = {}, lee = (f) => (cache[f] ??= existsSync(f) ? u(sinComent(f)) : null);
   const trozo = (t, fn) => { if (!fn) return t; const i = t.indexOf(`export async function ${fn}(`) >= 0 ? t.indexOf(`export async function ${fn}(`) : t.indexOf(`export function ${fn}(`); if (i < 0) return ""; const j = t.indexOf(" export ", i + 10); return t.slice(i, j < 0 ? undefined : j); };
@@ -105,13 +120,18 @@ export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
   }
   for (const [f, x] of PANTALLAS) { const t = lee(f); if (t === null || !t.includes(x)) falla(G, f, 0, "la pantalla no manda lo que estaba viendo"); }
   const S = `${L}llave-servidor.ts`, s = lee(S) ?? "", pide = (x, msg) => { if (!s.includes(x)) falla(G, S, 0, msg); };
-  pide("where id = $1::uuid and user_id = $2::uuid for update`, [clave, persona])).rows[0]?.st === \"no\"", "llaveCambiada: toma la llave de ESA persona y dice si ya se cambió");
-  pide("where id = $1::uuid and user_id = $2::uuid and status = 'open'`, [clave, persona, x.numero ?? null, x.ref ?? null]", "cerrarLlave: solo la abierta y de ESA persona");
+  pide("where id = $1::uuid and user_id = $2::uuid for update`, [clave, persona])).rows[0];", "llaveCambiada: toma la llave de ESA persona");
+  pide("where id = $1::uuid and user_id = $2::uuid and status = 'open' and kind = $5 and ($6::text is null or subject = $6)`", "cerrarLlave: solo la abierta y de ESA persona, clase y sobre qué");
+  if (!s.includes("select acceso_exigir_persona($1::uuid, 'la llave de un cobro')") || (s.match(/await deQuien\(c, persona\);/g) ?? []).length !== 3) falla(G, S, 0, "mirar o cerrar una llave exige en la base quién pide: sin declararlo, se para");
+  pide('v.st === "no" || v.k !== clase || (sobre !== null && v.q !== sobre)) ? LLAVE_CAMBIO : null;', "llaveCambiada: dice que no si ya se cambió, o si es de otra clase o de otro sobre qué");
+  pide("&& !(await conElBanco(c, persona, como.no)))", "darLlave: con el banco verificando un cobro de esa llave, no se cambia");
+  pide("where user_id = $1::uuid and status in ('pendiente', 'verificada') and position(lower($2::text) in lower(base_idem)) > 0", "darLlave: con el banco verificando un cobro de esa llave, no se cambia");
+  pide('qAcceso({ sistema: "purga-llaves" }', "la llave se lee y se escribe declarando a su persona; la purga, como sistema");
   pide("if (await enPie(c, persona, h)) return { ok: true, clave: null, hecho:", "darLlave: con lo último hecho y sin ver no da llave, enseña lo que se hizo");
   pide("and kind = $2 and subject = $3 for update`, [...D, como.no])", "darLlave: antes de cambiar la llave espera a quien la tenga en uso");
   for (const [k, miran, cierran] of MOTORES) {
     const f = `${L}${k}.ts`, t = lee(f) ?? "";
-    if ((t.match(/\bllaveCambiada\((c|db\(\)), /g) ?? []).length < miran) falla(G, f, 0, "un motor que cobra o pide no mira si la llave se cambió");
+    if ((t.match(/\bllaveCambiada\(c, /g) ?? []).length < miran) falla(G, f, 0, "un motor que cobra o pide no mira si la llave se cambió");
     if ((t.match(/\bcerrarLlave\(c, /g) ?? []).length < cierran || /\bcerrarLlave\((?!c, )/.test(t)) falla(G, f, 0, "un motor no cierra la llave en la transacción que lo hace");
   }
   for (const [f, k] of DEL_SERVIDOR) {
