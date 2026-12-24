@@ -280,6 +280,8 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(rf.ok, 'la cuenta de servicio de FCM subida al llavero');
     Object.assign(sim.cfg, { saPublica: rsa.publicKey, saCorreo: SA.client_email });
     const FTOK = 'fcm:' + crypto.randomBytes(80).toString('base64url');
+    // Apps listas para tiendas · Android pide el token solo si SU build lleva Firebase: el build 7 de Negocios, que lo lleva.
+    sql(`set session_replication_role = replica; delete from app_builds where app = 'negocio' and platform = 'android' and build = 7; insert into app_builds (app, platform, version, build, channel, status, fail_reason, con_firebase) values ('negocio', 'android', '1.0.0', 7, 'play_interno', 'fallo', 'prueba 8c', true)`);
     const pn = await ctx(390, AND + rot('negocio', 'android'), { puente: FTOK, k: 'android' });
     await entrar(pn, DUENO); await pn.goto(B + `/panel/${BIZ}`);
     await pn.getByText('Avisos en este teléfono').first().waitFor({ timeout: 15000 });
@@ -387,6 +389,7 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(!malos.length, `los simuladores no cazaron ningún pedido fuera de la especificación${malos.length ? ' — ' + JSON.stringify(malos.map((x) => [x.prov, x.status, x.fallo])).slice(0, 400) : ''}`);
     ok(!errs.length, `sin errores de página (${errs.length})${errs.length ? ' — ' + errs.slice(0, 3).join(' · ') : ''}`);
   } finally {
+    sql(`set session_replication_role = replica; delete from app_builds where fail_reason = 'prueba 8c'`);
     await br.close(); await sim.cerrar();
     sql(`update feature_flags set enabled = true where key like 'push.%'`);
     // Lo de esta prueba no queda vivo para la regresión (el SMS de Marisol, Pedro y Ana sigue como hoy).

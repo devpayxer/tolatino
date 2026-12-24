@@ -22,11 +22,11 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
    **Ayuda con la iglesia**.
 
 ## Qué pasa en cada caso
-- **Responden en 48 horas.** Si no, la solicitud queda sin respuesta y te avisamos; pide otra fecha cuando quieras. Si te proponen otra fecha y no contestas a tiempo, la solicitud se cancela sola y te avisamos («Venció la otra fecha»; en consejería y oración, con un aviso que no dice el lugar ni el servicio); pide otra cuando quieras.
+- **Responden en 48 horas.** Si no, la solicitud queda sin respuesta y te avisamos; pide otra fecha cuando quieras. Si te proponen otra fecha y no contestas a tiempo, la solicitud se cancela sola y te avisamos («Venció la otra fecha»); pide otra cuando quieras.
 - **Se acabó por hoy:** la despensa lo marca y la tarjeta lo dice solo ese día; a la medianoche se vuelve a prender sola.
 - **Sin papeles:** si la despensa marca «Sin papeles ni seguro social», no te piden ID. Si piden una, la página lo dice.
-- **Consejería, capellanía, oración y recuperación:** los avisos a tu teléfono no dicen el lugar ni el servicio («Tienes una cita
-  confirmada»); tu nota va cifrada y se borra a los 30 días.
+- **Toda solicitud a una iglesia es reservada:** los avisos a tu teléfono no dicen el lugar, el servicio ni el motivo («Tienes una cita
+  confirmada»); tu nota va cifrada y se borra 30 días después de la fecha que pediste, o de confirmarse si es una ayuda por mes o semana. A la oficina le llega un aviso solo con el número.
 - **Te pidieron dinero por la ayuda:** en Ayuda elige «Me pidieron dinero por la ayuda» (con foto si la tienes). Va **directo a To'Latino**
   con prioridad y «Pedir fecha» de ese lugar queda en pausa mientras se revisa. Lo que pagaste fuera de la app te lo devuelve el lugar y tú
   confirmas «Me lo devolvieron».
@@ -72,11 +72,11 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
    for **Church help**.
 
 ### What happens in each case
-- **They reply within 48 hours.** If not, the request is left unanswered and we tell you; ask for another date whenever you want. If they propose another date and you do not answer in time, the request is cancelled on its own and we tell you («The other date expired»; for counseling and prayer, with a notice that does not name the place or the service); ask for another whenever you want.
+- **They reply within 48 hours.** If not, the request is left unanswered and we tell you; ask for another date whenever you want. If they propose another date and you do not answer in time, the request is cancelled on its own and we tell you («The other date expired»); ask for another whenever you want.
 - **Out for today:** the food pantry marks it and the card says so only that day; at midnight it turns back on by itself.
 - **No papers:** if the food pantry marks "No papers or SSN," they do not ask for ID. If they ask for one, the page says so.
-- **Counseling, chaplaincy, prayer and recovery:** the notices to your phone do not name the place or the service ("You have a confirmed
-  appointment"); your note is encrypted and is deleted after 30 days.
+- **Every request to a church is private:** the notices to your phone do not name the place, the service or the reason ("You have a confirmed
+  appointment"); your note is encrypted and is deleted 30 days after the date you asked for, or after it is confirmed if it is monthly or weekly help. The office gets a notice with only the number.
 - **They asked you for money for the help:** in Help choose "They asked me for money for the help" (with a photo if you have one). It goes
   **straight to To'Latino** with priority and "Ask for a date" for that place stays paused while it is reviewed. What you paid outside the app
   is returned to you by the place, and you confirm "They refunded me."

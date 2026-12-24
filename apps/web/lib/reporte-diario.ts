@@ -172,7 +172,8 @@ export async function mandarmeElReporte(s: Staff): Promise<{ ok: boolean; mensaj
 /* Arma y manda el de hoy: correo a cada Admin con correo y push a cada Admin. Queda en founder_reports con a dónde salió (por número, nunca a quién). */
 export async function enviarReporteDiario(): Promise<{ id: string; created_at: string } | null> {
   const b = await armarReporte();
-  const admins = (await dbAnalisis().query<{ id: string; email: string | null; lang: string }>(
+  // Seguridad · S-36 · A quién le llega se lee por la conexión de la app; por la de análisis van solo las cifras.
+  const admins = (await db().query<{ id: string; email: string | null; lang: string }>(
     `select u.id::text, u.email::text as email, coalesce(u.lang, 'es') as lang from staff_members m join users u on u.id = m.user_id where m.role = 'admin' and m.status = 'active' order by u.id`)).rows;
   const correos: string[] = [];
   let push = 0;

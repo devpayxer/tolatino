@@ -29,6 +29,14 @@ export type HerrNinos = {
   // Puede recibir solicitudes por la app: el cuidado solo con licencia del DHS vigente (§6 #9); niñera y nana nunca (§6 #10).
   recibe: boolean;
 };
+/* Seguridad · S-36 · LA regla de quién recibe solicitudes de Niños por la app (§6 #9 y #10): niñera y nana, nunca; guardería y cuidado en casa, solo con la licencia del DHS
+   vigente. Devuelve null si recibe o, si no, por qué. La usan la herramienta, la ficha, la inscripción y la lista de espera (guardián inscripcionesReservadas). */
+export function porQueNoRecibe(kind: KindNinos, lic: LicNinos["estado"]): Bi | null {
+  if (kind === "ninera") return { es: "Con una niñera o nana no se pide cupo por la app: llámala o escríbele.", en: "With a babysitter or nanny you do not ask for a spot in the app: call or message them." };
+  if (!esCuidado(kind) || lic === "valid") return null;
+  return { es: "Este lugar no tiene una licencia del estado vigente en To’Latino: por ahora no recibe solicitudes por la app. Llama o escribe al lugar.",
+    en: "This place has no current state license on To’Latino: it is not taking requests in the app for now. Call or message the place." };
+}
 export const usdN0 = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export function libresNinos(h: HerrNinos) { return h.bandas.reduce((a, b) => a + b.libres, 0); }
 export function edadTexto(e: [number, number] | null, es: boolean) {

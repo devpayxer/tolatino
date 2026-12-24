@@ -1,4 +1,5 @@
 import "server-only";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
 import type { Staff } from "./admin";
 import { db } from "./db";
@@ -115,8 +116,8 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'es' from subcategories x where x.id = ${SUB_TX}) end as "subEs",
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
-              case when o.details->>'rubro' = 'salud' then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
-              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and coalesce(o.details->'seguro'->>'kind', 'none') <> 'none' then (o.details->'seguro'->>'acepta')::boolean end as "segOk",
+              case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
+              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub, case when o.details->>'rubro' = 'salud' and (o.details->'seguro' ? 'acepta' and coalesce(o.details->'seguro'->>'kind', '') <> 'none') then (o.details->'seguro'->>'acepta')::boolean end as "segOk",
               case when o.details->>'rubro' = 'pro' then (select t.total_cents from written_totals t where t.operation_id = o.id order by t.version desc limit 1) end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
@@ -129,10 +130,10 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                 'precioV', (select max(t.version) from written_totals t where t.operation_id = o.id and t.status = 'accepted'), 'rastreo', o.details->'tracking'->>'code') end as vi,
               case when o.kind = 'night' then jsonb_build_object('k', o.details->>'k', 'noche', o.night_date::text, 'pax', coalesce(o.party_size, 1), 'inN', (o.details->>'in_n')::int,
                 'cierre', o.status_detail, 'perdio', ${QUEDO}) end as no,
-              case when o.kind = 'enrollment' then jsonb_build_object('rub', o.details->>'rubro', 'k', o.details->>'k', 'grupo', o.details->'group'->>'es', 'inicio', o.details->>'starts_on',
+              case when o.kind = 'enrollment' then jsonb_build_object('rub', o.details->>'rubro', 'k', o.details->>'k', 'grupo', case when not ${OPERACION_DELICADA("o")} then o.details->'group'->>'es' end, 'inicio', o.details->>'starts_on',
                 'plan', coalesce((o.details->>'plan_n')::int, 0), 'cert', coalesce((o.details->>'cert_given')::boolean, false), 'cierre', coalesce(o.cancel_reason, o.status_detail),
                 'perdio', ${QUEDO}, 'para', o.details->>'for') end as ins,
-              case when o.kind = 'visit' then jsonb_build_object('rub', o.details->>'rubro', 'que', o.details->>'what', 'item', o.details->'item'->>'es', 'dia', o.details->>'dia', 'min', (o.details->>'min')::int,
+              case when o.kind = 'visit' then jsonb_build_object('rub', o.details->>'rubro', 'que', o.details->>'what', 'item', case when not ${OPERACION_DELICADA("o")} then o.details->'item'->>'es' end, 'dia', o.details->>'dia', 'min', (o.details->>'min')::int,
                 'mudar', (o.details->>'move_in_cents')::int, 'otd', (o.details->>'otd_cents')::int, 'precio', (o.details->>'price_cents')::int, 'cierre', coalesce(o.status_detail, o.cancel_reason),
                 'casa', coalesce((o.details->>'at_home')::boolean, false), 'linea', (select string_agg(e.kind, ' > ' order by e.at, e.id) from operation_events e where e.operation_id = o.id)) end as vis,
               case when o.kind = 'private_event' then jsonb_build_object('dia', to_char(o.scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI'), 'pax', o.party_size,
@@ -203,5 +204,5 @@ export async function filasExportTx(s: Staff, f: FiltrosTx) {
             ${nombreOTel("u")} as quien, o.total_cents as total, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
-  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
+  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
 }

@@ -24,6 +24,7 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
 - **Lo que vio la persona queda copiado** (renta, depósito, para mudarse, precio, total en la puerta, pago de ejemplo): si cambias el precio, sus
   visitas no cambian.
 - **Prueba en casa:** la dirección del cliente la ves solo después de confirmar; cada vista queda registrada y se borra a los 30 días.
+- **Carro a cambio:** lo ves con la visita abierta y hasta 30 días después de cerrarla.
 - **Licencia:** el cliente marca que la tiene vigente; tú la ves en persona. To'Latino nunca guarda el número.
 - **Nota:** si trae un seguro social o un número de tarjeta, ya llega tapada.
 - **3 «No vino» en 30 días** abren una revisión de To'Latino («Plantones»): «No vino» no abre la reseña, así que no se usa para frenarlas.
@@ -72,6 +73,7 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
 - **What the person saw is saved as a copy** (rent, deposit, move-in total, price, out-the-door total, example payment): if you change the price,
   their visits do not change.
 - **Test drive at home:** you see the customer's address only after confirming; each view is recorded and is deleted after 30 days.
+- **Trade-in car:** you see it while the visit is open and up to 30 days after it closes.
 - **License:** the customer marks that they have a current one; you see it in person. To'Latino never keeps the number.
 - **Note:** if it carries a Social Security number or a card number, it already arrives covered.
 - **3 "No-shows" in 30 days** open a To'Latino review ("No-shows"): "No-show" does not open the review, so it is not used to hold reviews back.
