@@ -40,6 +40,7 @@ export function garantiaDeMesa({ existsSync, falla, sinComent }) {
   if (/verif:/.test(termina) || !/\? "due" : "failed";/.test(l) || !/case when forgiven_at is null then 'charged' else 'owed_back' end/.test(termina)) no(L, "un no del banco termina ahí, y lo cobrado que se perdonó se debe entero");
   if (!/a\.kind === "mesa" \? \(await import\("\.\/mesa-garantia"\)\)\.terminarCobroMesa\(a\)/.test(sinComent(CF)) || !/\["garantiasMesa", async \(\) => \(await import\("\.\/mesa-garantia"\)\)\.barrerGarantias\(\)\]/.test(sinComent(BA))) no(BA, "lo que se corta lo termina el barrido");
 
+  if (!/avisaEquipoDias: 5 /.test(l) || !/D\.alertar\("mesa_disputa", `mesa:\$\{x\.op\}`/.test(l) || !/D\.cerrarAlertaSola\("mesa_disputa"/.test(l) || !/n \+= await alertasDeDisputa\(B\);\s*B\.fin\(\);/.test(l)) no(L, "una disputa que nadie decide avisa al equipo antes de soltarse sola");
   if (!/if \(x\.fallo\) return;/.test(de(l, "devolverGarantia"))) no(L, "una devolución que Stripe rechazó no se repite sola");
   if (!/if not flag_en_ciudad\('mesa_garantia', g\.city_id\) then\s*update reservation_guarantees set status = 'released'/.test(sigue)) no(Q, "apagada, nadie llega a deber");
 

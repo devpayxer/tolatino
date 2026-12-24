@@ -160,7 +160,7 @@ async function avisarFila(uid: string, negocio: string, id: string, tpl: "fila_l
   await (await import("./avisos")).avisar(uid, tpl, { negocio: n, min: GUARDA_MIN }, { href: `/n/${negocio}/fila`, ref: ["fila", id], unaVez: `${tpl}:${id}` });
 }
 
-/* ── El barrido (cada minuto, lib/barrido.ts) ── El local cerró: los que esperaban salen de la fila; a los que ya se llamó se les deja media hora (están llegando). También termina la fila de
+/* ── El barrido (cada minuto, lib/barrido.ts) ── El local cerró: los que esperaban salen de la fila; a los que ya se llamó se les deja media hora (están llegando), también con «Cerrar por hoy» (closed_on_at: ese cierra la fecha entera, y sin su hora no se sabía hace cuánto). También termina la fila de
    un local que ya no está activo, la de quien lleva FILA_HORAS (un local de 24 horas no cierra nunca) y el lugar de una cuenta suspendida o borrada: a esa no se le escribe. A los demás se les
    dice, también a los ya llamados. Y el nombre que se anotó en la puerta se borra a las 24 horas. */
 const FILA_HORAS = 12;
@@ -172,7 +172,8 @@ export async function barrerFila(): Promise<number> {
                from walkin_queue w join cities c on c.id = w.city_id join businesses b on b.id = w.business_id left join users u on u.id = w.user_id
               where w.status in ${VIVA} and (b.status <> 'active' or w.joined_at < now() - make_interval(hours => $1::int) or cuenta_estado(u.status, u.status_until) not in ('active', 'muted')
                  or (not negocio_abierto(w.business_id, now() at time zone c.timezone)
-                     and (w.status = 'waiting' or not negocio_abierto(w.business_id, (now() - interval '30 minutes') at time zone c.timezone))))
+                     and (w.status = 'waiting' or case when b.closed_on = (now() at time zone c.timezone)::date and b.closed_on_at is not null then b.closed_on_at < now() - interval '30 minutes'
+                                                          else not negocio_abierto(w.business_id, (now() - interval '30 minutes') at time zone c.timezone) end)))
               order by w.id limit 200 for update of w skip locked) x
       where q.id = x.id and q.status in ${VIVA} returning q.id::text, q.user_id::text as uid, q.business_id as b, x.avisa`, [FILA_HORAS])).rows;
   const U = await import("./barrido-uno"), B = new U.Fallos("filaHoy");

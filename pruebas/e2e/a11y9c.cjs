@@ -78,7 +78,11 @@ async function recorrerConTab(p, pasos) {
     await p.keyboard.press('Tab');
     const f = await p.evaluate(() => {
       const e = document.activeElement; if (!e || e === document.body || e === document.documentElement) return null;
-      const s = getComputedStyle(e), vis = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
+      // 24 dic · El texto de una caja de búsqueda (data-foco="caja", la única excepción del anillo: guardián buscarAlMomento) enseña el foco en la caja entera:
+      // su borde tiene que estar puesto de verdad (transparente sin foco) y ser del color de la tinta, no un gris claro.
+      const s = getComputedStyle(e), cj = e.dataset.foco === 'caja' ? getComputedStyle(e.parentElement) : null, bc = cj && (cj.borderTopColor.match(/[\d.]+/g) || []).map(Number);
+      const vis = cj ? parseFloat(cj.borderTopWidth) >= 1 && cj.borderTopStyle !== 'none' && (bc[3] ?? 1) > 0.9 && Math.max(bc[0], bc[1], bc[2]) < 100
+        : (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
       const r = e.getBoundingClientRect();
       return { id: e.tagName + '|' + (e.getAttribute('aria-label') || (e.innerText || '').slice(0, 30)) + '|' + Math.round(r.top + scrollY) + '|' + Math.round(r.left), vis, nombre: (e.getAttribute('aria-label') || e.innerText || e.getAttribute('placeholder') || '').trim().slice(0, 30), tag: e.tagName };
     });
@@ -288,6 +292,7 @@ const CLAVE = ['/', '/negocios', '/buscar?q=pollo', '/n/sabor-dominicano', '/n/s
       const elegido = await p.locator('[data-screen-label^="ONB-NEG-C1"] [aria-checked=true], [data-screen-label^="ONB-NEG-C1"] [aria-pressed=true]').allInnerTexts().catch(() => []);
       throw new Error('el paso 2 no avanzó · elegido: ' + elegido.join(' | ') + ' · nombres: ' + nombres.slice(-6).join(' · ') + ' · la página dice: ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1500));
     }
+    await act(p, p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first()); // 23 dic · nada viene marcado
     await act(p, p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last()); await dormir(900);
     const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
     await dormir(400); await seg(); await dormir(900);

@@ -3,12 +3,13 @@
    lo propio de tu categoría, lo que vendes, dónde y cuándo, tu foto y tu página) y «publicada». Teléfono: barra arriba y
    botón fijo abajo. Escritorio: pasos a la izquierda, tu página en vivo a la derecha. El borrador se guarda solo, en el
    servidor (para seguir desde otro teléfono) y en este equipo. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto, sugeridosCatalogo } from "./acciones";
-import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
+import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, panelDe, puntoBase, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
 import { PasoD1, PasoE1 } from "./PasosDE";
 import { fechasPrueba, foto, PasoF1, PasoH1, type Publicado } from "./PasosFH";
@@ -85,7 +86,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   // ¿Ya existe ese nombre en la ciudad? (lo decide el servidor)
   // «Reclámalo gratis» (fila SIN RECLAMAR de una categoría): la semilla viaja en el borrador hasta publicar.
   useEffect(() => { const s0 = sp.get("semilla"); if (s0 && /^\d{1,18}$/.test(s0)) setD((x) => (x.semilla === s0 ? x : { ...x, semilla: s0 })); }, [sp]);
-  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
+  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }).catch(() => undefined), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
 
   // ── En qué paso estamos (mismas reglas del prototipo) ──
   const pedido = (sp.get("paso") ?? "A1").toUpperCase();
@@ -173,7 +174,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   const len = d.promoOk ? (d.promoDias || 60) : 30; // 9h · los días del código (promo_codes)
   const subsDone = [
     d.cat ? ((kc ? (es ? kc[1] : kc[2]) : "") + (d.subs[0] ? " · " + subL(d.cat, d.subs[0], es) : "")).toUpperCase() : "",
-    f && Fl.valid(d.cat, d.own, d) && (d.reach || 0) >= 1 ? f.sum(o, es) : "",
+    f && ok("C1", d) && (d.reach || 0) >= 1 ? f.sum(o, es) : "",
     its.length && (d.reach || 0) >= 2 ? its.length + " " + iw.toUpperCase() : "",
     (d.reach || 0) >= 3 ? (op === "casa" ? zoneOf(d) + (es ? " MILLAS" : " MILES") : String(d.addr || "").toUpperCase()) : "",
     E2(`PRO ${len} DÍAS GRATIS`, `PRO FREE FOR ${len} DAYS`),
@@ -206,11 +207,11 @@ export function Publica({ v }: { v: VistaPublica }) {
   }
   if (st === "B1") { H.t = E2("¿Qué tipo de negocio tienes?", "What kind of business do you have?"); H.s = E2("Con esto armamos lo demás: tus preguntas, tu lista y tu página.", "Everything else builds from this: your questions, your list and your page.");
     if (!d.cat) note = E2("ELIGE TU CATEGORÍA", "PICK YOUR CATEGORY"); else if (!(d.subs || []).length) note = E2("ELIGE QUÉ HACES", "PICK WHAT YOU DO"); else if ((d.name || "").trim().length < 2) note = E2("FALTA EL NOMBRE", "NAME MISSING"); else if (dupPend) note = E2("DINOS SI ES TUYO", "TELL US IF IT’S YOURS"); }
-  if (st === "C1" && f) { const W = f.word ? f.word(d.subs) : null; H.t = E2(f.own.t[0], f.own.t[1]).replace("{w}", W ? E2(W[0], W[1]) : E2("tu negocio", "your business")); H.s = E2(f.own.s[0], f.own.s[1]); if (!Fl.valid(d.cat, d.own, d)) note = E2("RESPONDE LO QUE FALTA", "ANSWER WHAT’S MISSING"); }
-  if (st === "D1" && f) { const who = (f.sell.whoF && f.sell.whoF(d.subs)) || f.sell.who, on = its.length; H.t = sellT; H.s = conCat ? E2("Servicios comunes en tu especialidad. Marca los que haces: el precio lo pones en tu panel.", "Common services in your specialty. Check the ones you do: you set the price in your dashboard.") : E2(`Lo más común en ${who[0]}. Marca lo que haces y ajusta tu precio.`, `What is common in ${who[1]}. Check what you do and set your price.`);
-    if (!on) note = E2("MARCA AL MENOS UNO", "CHECK AT LEAST ONE"); else goB.label = on === 1 ? E2("Seguir · 1 marcado", "Continue · 1 checked") : `${E2("Seguir · ", "Continue · ")}${on} ${iw}`; }
+  if (st === "C1" && f) { const W = f.word ? f.word(d.subs) : null, alt = f.own.alt && f.own.alt.si(d.subs) ? f.own.alt : null; H.t = alt ? E2(alt.t[0], alt.t[1]) : E2(f.own.t[0], f.own.t[1]).replace("{w}", W ? E2(W[0], W[1]) : E2("tu negocio", "your business")); H.s = alt ? E2(alt.s[0], alt.s[1]) : E2(f.own.s[0], f.own.s[1]); if (!ok("C1", d)) note = E2("RESPONDE LO QUE FALTA", "ANSWER WHAT’S MISSING"); }
+  if (st === "D1" && f) { const who = (f.sell.whoF && f.sell.whoF(d.subs)) || f.sell.who, on = its.length; H.t = sellT; H.s = panelDe(d) ? "" : conCat ? E2("Servicios comunes en tu especialidad. Marca los que haces: el precio lo pones en tu panel.", "Common services in your specialty. Check the ones you do: you set the price in your dashboard.") : E2(`Lo más común en ${who[0]}. Marca lo que haces y pon tu precio.`, `What is common in ${who[1]}. Check what you do and set your price.`);
+    if (!on && !ok("D1", d)) note = E2("MARCA AL MENOS UNO", "CHECK AT LEAST ONE"); else if (on) goB.label = on === 1 ? E2("Seguir · 1 marcado", "Continue · 1 checked") : `${E2("Seguir · ", "Continue · ")}${on} ${iw}`; }
   if (st === "E1") { H.t = E2("¿Dónde y cuándo?", "Where and when?"); H.s = E2("Así saben dónde estás y si estás abierto ahora.", "So people know where you are and whether you are open now.");
-    if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && op !== "casa" ? E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING") : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
+    if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && (op !== "casa" || puntoBase(d)) ? (op === "casa" ? E2("FALTA TU PUNTO BASE", "HOME BASE MISSING") : E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING")) : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
   if (flow && !ok(st, d, dupPend)) goB.disabled = true;
 
   // F1 (tu foto y tu página) y H1 (publicada): textos del diseño; publicar lo hace el servidor.
@@ -236,9 +237,10 @@ export function Publica({ v }: { v: VistaPublica }) {
         verPromo(); return;
       }
       setPublicando(true);
-      const r = await publicar(d);
+      const r = await conRed(() => publicar(d));
       setPublicando(false);
       // El código escrito no vale (lo dice el servidor): el campo queda abierto, en rojo, con lo escrito; nada se publicó.
+      if (esFallo(r)) { toast(r.msg[v.lang]); return; }
       if (!r.ok) { if (r.campo === "promo") { up({ promoOk: false, promoDias: 0 }); setPromoMal(true); toast(r.mensaje[v.lang]); verPromo(); return; } toast(r.mensaje[v.lang]); if (r.paso) go(r.paso as Paso); return; }
       try { localStorage.removeItem(KEY); } catch { /* */ }
       setPublicado(r.negocio); router.push(`${ruta}?paso=H1`);

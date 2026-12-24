@@ -15,6 +15,7 @@ const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), m
 const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); },
   // 0432 · cobros llama a estas dos al devolver tras un reverso de Drive: sin reverso no hay parte que anotar ni que mandar.
   anotarParteDevolucion: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para devolver tras un recobro de DoorDash'); }, mandarPartesDevolucion: async () => undefined };
+const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
@@ -74,10 +75,21 @@ function cargar(rel, stubs = {}) {
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
+    // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
+    if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
     // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
+    // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.
+    if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
+    // 24 dic · Los plazos y las horas de un pedido que va tarde (lib/pedido-tarde-comun.ts): solo textos y SQL, la real. Lo que la prueba pasó en stubs manda.
+    if (/(^|\/)pedido-tarde-comun$/.test(m)) return cargar('apps/web/lib/pedido-tarde-comun.ts', { './encargos-comun': cargar('apps/web/lib/encargos-comun.ts', stubs), './entrega-tarde-comun': cargar('apps/web/lib/entrega-tarde-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts', stubs), ...stubs }), ...stubs });
+    // 24 dic (ADM-50) · La llave de cada intento con tarjeta (lib/pagos/intento-tarjeta.ts): se carga la real, con la base que la prueba ya pasó.
+    if (/(^|\/)intento-tarjeta$/.test(m)) return cargar('apps/web/lib/pagos/intento-tarjeta.ts', { '../db': stubs['../db'] });
+    // 23 dic (IV) · «¿Este negocio cobra con tarjeta ahora?» (lib/cuenta-activa.ts): se carga la real, con la base y la pasarela que la prueba ya pasó en stubs.
+    if (/(^|\/)cuenta-activa$/.test(m)) return cargar('apps/web/lib/cuenta-activa.ts', { './db': stubs['./db'], './pagos/pasarela': stubs['./pagos/pasarela'] });
     // 22 dic · El filtro de las notas (lib/nota-linea.ts), con sus dos piezas sin importaciones: las reales, sin stub (un doble dejaría pasar un teléfono).
     if (/(^|\/)nota-linea$/.test(m)) return cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
     // 9 dic · La lista blanca de formatos de las subidas (lib/formato-imagen.ts: solo sharp) se carga la real, sin stub: un doble la dejaría pasar todo.

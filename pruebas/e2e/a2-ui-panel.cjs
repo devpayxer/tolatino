@@ -183,6 +183,8 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     const perdido = await op('order'); await dormir(1000);
     ok(await espera(() => seVe(sc, perdido.num), 17000), 'sin la conexión, pregunta cada 15 s y lo nuevo aparece');
     ok(await tonos(sc) === 0 && await enFranja(sc, /Sin conexión en vivo\. El panel se actualiza cada 15 segundos y no suena/), 'lo dice, y no suena a ciegas');
+    // Safari no deja sonar hasta que la persona toca algo (cualquier cosa): aquí toca el aire de la pantalla, sin activar nada.
+    await sc.locator('body').click({ position: { x: 3, y: 3 } });
     await tc.unroute('**/api/panel/vivo**');
     ok(await espera(() => enFranja(sc, /1 pedido espera tu respuesta/), 20000), 'al volver la conexión se pone al día');
     { const sono = await espera(async () => await tonos(sc) > 0, 8000); ok(sono, 'y vuelve a sonar', sono ? undefined : [await franja(sc).innerText(), await sc.evaluate(() => (window.__audio ?? []).map((x) => x.state))]); }

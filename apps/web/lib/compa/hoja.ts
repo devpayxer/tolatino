@@ -62,7 +62,7 @@ const fecha = (iso: string, tz: string, es: boolean) => {
   return `${dia} · ${h}`;
 };
 
-type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"]; sinLlegar: boolean; enPlan: boolean };
+type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"]; enPlan: boolean; sinLlegar: boolean };
 /* Las operaciones que El Compa puede tocar con esta persona: suyas y no sensibles. `extra` = más condiciones sobre «o». */
 const SQL_OPS = (extra: string) => `
   select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid, o.city_id as ciudad,
@@ -70,8 +70,8 @@ const SQL_OPS = (extra: string) => `
          exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda,
          case when o.kind = 'tickets' then (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') end as vigentes,
          case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento,
-         o.kind in ('order', 'market_order', 'hold') and ${SIN_LLEGAR_SQL} as "sinLlegar",
-         o.kind = 'hold' and exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as "enPlan"
+         o.kind = 'hold' and exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as "enPlan",
+         o.kind in ('order', 'market_order', 'hold') and ${SIN_LLEGAR_SQL} as "sinLlegar"
     from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
    where o.user_id = $1 and o.kind <> 'plan' and o.kind <> 'quote'
      and not (o.kind = 'appointment' and (coalesce(o.details->>'rubro', '') in ('salud', 'pro') or b.category_id in ('NEG-SALUD', 'NEG-PRO')))

@@ -63,7 +63,7 @@ const MAPA_JSON = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/ma
 const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
 const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
 // 29 nov · La exportación y la sanción reales (con sus importaciones de la app: las que no tocan la base, las reales; avisos y config, dobles).
-const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
+const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
 const AP = cargar('apps/web/lib/apelaciones.ts', { './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },
   './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts'), './sanciones': cargar('apps/web/lib/sanciones.ts') });
 const { leerZip } = require('../lib/zip.cjs');
@@ -129,16 +129,13 @@ const CASOS = {
     await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
     return [{ donde: `operation_id = ${o}` }];
   },
-  // Mercado de agricultores (0558) · Lo apartado en un puesto se mueve con la persona, también en un puesto que lleva la cuenta que queda.
+  // P-3 (0558) · Lo apartado en un mercado de agricultores (no cobra nada) se mueve, también en el puesto que lleva la cuenta que queda.
   'puesto_apartados.user_id': async (x) => {
-    const m = `f9b-merc-${RUN}`;
-    await x.q(`insert into businesses (id, city_id, category_id, subcategory_ids, name, status) values ($1, 'hzl', 'NEG-MERC', array['NEG-MERC-18'], $2, 'active')`, [m, `Mercado ${RUN}`]);
-    const ap = async (vendedor) => {
-      const p = (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre, vendedor_id, vendedor_at) values ($1, 'hzl', 'Finca Uno', $2, case when $2::uuid is null then null else now() end) returning id`, [m, vendedor])).id;
-      return (await x.q1(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents)
-        values ($1, $2, 'hzl', $3, gen_random_uuid(), 'Prueba', 'Finca Uno', current_date + 2, now() + interval '48 hours', now() + interval '53 hours', now() + interval '36 hours', now() + interval '12 hours', 500) returning id`, [p, m, x.D])).id;
-    };
-    return [{ donde: `id = ${await ap(null)}` }, { donde: `id = ${await ap(x.H)}`, que: 'en un puesto que lleva la cuenta que queda' }];
+    const aparta = async (nombre) => { const p = (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre) values ('mercado-agricultores-hzl', 'hzl', $1) returning id`, [nombre])).id;
+      return { p, id: (await x.q1(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents)
+        values ($1, 'mercado-agricultores-hzl', 'hzl', $2, gen_random_uuid(), 'Rosa', $3, current_date + 3, now() + interval '3 days', now() + interval '3 days 6 hours', now() + interval '2 days', now() + interval '1 day', 500) returning id`, [p, x.D, nombre])).id }; };
+    const a = await aparta('Verduras F9B'), b = await aparta('Quesos F9B'); await x.q(`update mercado_puestos set vendedor_id = $2, vendedor_at = now() where id = $1`, [b.p, x.H]);
+    return [{ donde: `id = ${a.id}` }, { donde: `id = ${b.id}`, que: 'apartó en el puesto que lleva la cuenta que queda' }];
   },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents) values ($1, $2, $3, 1200) returning id`, [x.op, x.D, x.biz])).id}` }],
   'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)

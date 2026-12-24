@@ -4,6 +4,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { usd } from "@/lib/dinero-comun";
+import { montoDe } from "@/lib/monto";
 import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
 import { MOTIVOS_CX_MESA, rsvCambio, rsvPaso, rsvProponer, type MotivoCxMesa, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
@@ -123,7 +124,7 @@ export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
     maxD: pick(d.maxD, [7, 14, 30], 14), resp: pick(d.resp, [5, 10, 15, 30], 10),
   };
   // C-11a · La garantía solo se activa si To'Latino la abrió en su ciudad y el negocio ya cobra con tarjeta. Apagarla se puede siempre. Las reservaciones ya hechas no cambian.
-  const gar = typeof d.gOn === "boolean" ? { on: d.gOn, monto: Math.round(Number(d.gMonto)), desde: Math.round(Number(d.gDesde)) } : null;
+  const gar = typeof d.gOn === "boolean" ? { on: d.gOn, monto: montoDe(d.gMonto, 1_000_000) || 0, desde: montoDe(d.gDesde, 100) || 0 } : null;
   if (gar?.on) {
     const G = await import("@/lib/mesa-garantia");
     if (!(gar.monto >= 100 && gar.monto <= G.GARANTIA_TOPE) || !(gar.desde >= 1 && gar.desde <= 20)) return no("La garantía es de $1 a $25 por persona.", "The guarantee is $1 to $25 per person.");

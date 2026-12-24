@@ -1,3 +1,4 @@
+import { VE_TELEFONO } from "./ve-telefono";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_NOTA } from "./lugar-pedido";
 import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
@@ -12,7 +13,7 @@ import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
 import { AUTO_MAX_FABRICA } from "./aceptar-solo";
-import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
+import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
@@ -123,7 +124,7 @@ function sub(x: FilaDb, st: Est): Bi {
 }
 const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, o.total_cents, o.status, o.stage,
   to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, greatest(0, floor(extract(epoch from now() - o.sent_at) / 60))::int as mins,
-  to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
+  to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
   to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, to_char(o.done_at at time zone c.timezone, 'HH24:MI') as hecho,
   ((now() at time zone c.timezone)::date - (o.done_at at time zone c.timezone)::date)::int as dias_hecho,
   to_char(o.cancelled_at at time zone c.timezone, 'HH24:MI') as cancelado, o.cancelled_by, (o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}) as no_entrega, case when o.status = 'cancelled' then o.cancel_reason end as cxr,
@@ -306,10 +307,11 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
   const VE = soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts
+  const VT = soloVer ? "false" : VE_TELEFONO("o"); // lib/ve-telefono.ts
   const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string | null; rid: string | null; rnombre: string | null; equipo: boolean }>(
     `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
-            ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VE} then u.phone end as phone, ${VE} as ve,
+            ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VT} then u.phone end as phone, ${VE} as ve,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
@@ -325,7 +327,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
          from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id
         where e.operation_id = $1 order by e.at, e.id`, [o.id]),
   ]);
-  const recorta = o.mode === "delivery" && !o.ve; // la base ya la mandó sin calle ni teléfono
+  const recorta = o.mode === "delivery" && !o.ve; // la base ya la mandó sin calle
   const pago = await pagoDe(o.id, { negocio });
   const rep9n = o.mode === "delivery" ? await (async () => {
     const k = (await qAcceso<{ recogida: string | null; recogido: boolean; pide_rec: boolean; pide_prueba: boolean; prueba: string[] | null; foto: string | null; mensajes: number }>({ negocio }, 
@@ -356,7 +358,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
   return {
     ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.service_fee_cents + o.small_order_fee_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
     // El teléfono del cliente solo en delivery (para avisar al llegar).
-    telCliente: o.mode === "delivery" && !recorta ? o.phone : null,
+    telCliente: o.mode === "delivery" ? o.phone : null,
     entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,

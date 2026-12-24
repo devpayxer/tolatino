@@ -205,6 +205,7 @@ export async function cambiarCocinasCasa(s: Staff, ciudad: string, permitir: boo
 /* ── Operación en vivo ── */
 export type EstadoVivo = "activas" | "soporte" | "terminadas" | "todas";
 export type FilaVivo = {
+  tz: string;
   id: string; opId: string; numero: string; negocio: string; negocioId: string; ciudad: string; estado: string; intento: number; dasher: string | null; vehiculo: string | null; seguir: string | null;
   recoge: string | null; entrega: string | null; soporte: string | null; soporteDesde: string | null; cancelo: string | null; motivoCancel: string | null; costo: number | null; propina: number | null;
   creada: string; cambio: string; puedeCancelar: boolean; puedeVolver: boolean;
@@ -230,7 +231,7 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
   const despues = f.despues && ID.test(f.despues) ? f.despues : null;
   const [L, C] = await Promise.all([
     db().query<Omit<FilaVivo, "puedeCancelar" | "puedeVolver" | "puedeLiberar" | "puedeResolver" | "puedeDevolver" | "puedeCreditar" | "cuentas" | "firmantes" | "firma"> & { vivoOtro: boolean; opEstado: string; ultimo: boolean; recogida: boolean; detalle: string | null; como: string | null; devCierre: number; ayuda: number; credito: number }>(
-      `select d.id::text, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, d.status as estado, d.attempt as intento,
+      `select d.id::text, d.operation_id::text as "opId", o.number as numero, b.name as negocio, d.business_id as "negocioId", d.city_id as ciudad, zona_ciudad(d.city_id) as tz, d.status as estado, d.attempt as intento,
               d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguir, ${ISO("d.pickup_eta")} as recoge, ${ISO("d.dropoff_eta")} as entrega,
               d.support_reason as soporte, ${ISO("d.support_at")} as "soporteDesde", d.cancelled_by as cancelo, d.cancel_reason as "motivoCancel",
               case when d.accepted_at is not null then d.fee_cents + d.tax_cents end as costo, d.tip_cents as propina, ${ISO("d.created_at")} as creada, ${ISO("d.updated_at")} as cambio,

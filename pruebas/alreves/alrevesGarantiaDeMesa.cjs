@@ -28,6 +28,7 @@ const casos = [
   [AT, 'if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'if (!s) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'decidir pide su permiso'],
   [RS, 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'el monto que el cliente leyó'],
   ['apps/web/app/(app)/pago/acciones.ts', 'tarjetaEnGarantia(u.id, pm);', 'tarjetaEnGarantia(u.id, "");', 'no se quita mientras tanto'],
+  [L, '  n += await alertasDeDisputa(B);\n', '', 'avisa al equipo antes'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {

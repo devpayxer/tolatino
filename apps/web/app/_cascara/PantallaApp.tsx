@@ -11,14 +11,14 @@ type N = "Icon" | "Button";
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 type Boton = { l: string; onClick: () => void; icon?: string };
 
-export function PantallaApp({ id, eye, icono, titulo, texto, boton, boton2, children }: {
-  id: string; eye: string; icono: string; titulo: string; texto: string; boton?: Boton; boton2?: Boton; children?: ReactNode;
+export function PantallaApp({ id, eye, icono, titulo, texto, boton, boton2, dentro = false, children }: {
+  id: string; eye: string; icono: string; titulo: string; texto: string; boton?: Boton; boton2?: Boton; dentro?: boolean /* dentro del marco de la app (con su encabezado): sin logo y sin llenar la pantalla */; children?: ReactNode;
 }) {
   return (
-    <div data-pantalla={id} style={{ minHeight: "100dvh", background: "var(--tl-paper)", color: "var(--tl-ink)", display: "flex", flexDirection: "column" }}>
+    <div data-pantalla={id} style={{ minHeight: dentro ? "70dvh" : "100dvh", background: "var(--tl-paper)", color: "var(--tl-ink)", display: "flex", flexDirection: "column" }}>
       <div style={{ flex: 1, width: "100%", maxWidth: 460, margin: "0 auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 18,
         padding: "calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))" }}>
-        <div><Wordmark size={24} /></div>
+        {dentro ? null : <div><Wordmark size={24} /></div>}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 14 }}>
           <span style={{ width: 56, height: 56, borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", display: "grid", placeItems: "center" }}><Icon name={icono} size={26} /></span>
           <div role="status" style={{ alignSelf: "flex-start", padding: "6px 12px", borderRadius: 99, background: "var(--tl-ink)", color: "var(--tl-white)", font: "700 10.5px 'JetBrains Mono',monospace", letterSpacing: ".12em" }}>{eye}</div>

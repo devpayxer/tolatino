@@ -11,6 +11,8 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { conRed } from "@/lib/con-red";
+import { TarjetaConfianza } from "./Confianza";
 import * as UI from "@tolatino/ui";
 import { PestanasFicha } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -28,6 +30,7 @@ import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { Hoja } from "../../eventos/Despues";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { guardarNegocio } from "../../acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { horasDeCita } from "./acciones-cita";
 import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, SvcHoja, useSvc, type Svc } from "./Servicios";
@@ -273,11 +276,12 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   const compartir = async () => { contarToque(f.id, "share", "ficha"); if ((await compartirNativo({ titulo: f.nombre, url: location.href })) === "copiado") avisar(E2("Enlace copiado", "Link copied")); };
   const guardar = async () => {
     const antes = guardado; setGuardado(!antes);
-    const r = await guardarNegocio(f.id);
+    const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
   };
+  useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) { setGuardado(!!r.on); if (r.on) avisar(E2("Guardado en tus negocios", "Saved to your places")); } });
   const verFotos = () => router.push(`/n/${f.id}/fotos`);
 
   // ── Encabezado (una sola vez el estado) ──
@@ -312,6 +316,8 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
     ].slice(0, 3);
     return { eyebrow: f.hoy.eyebrow, title, cols };
   }, [sv, f, es]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sin nada que pedir ni reservar y sin datos de hoy (solo quedaría la frase general del pago), la tarjeta no sale: arriba ya está si abre y hasta cuándo.
+  const hoyVacia = !porContrato && !sv && !vende && !hoy.cols.length;
 
   // ── La barra de abajo (una sola acción) y la tarjeta de la derecha ──
   const primera = useMemo(() => {
@@ -352,9 +358,10 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   ) : null;
   const hechos = rs ? aspectos(rs).slice(0, 3) : [];
   // Lo que la ficha de siempre ya tenía y no se pierde: «¿Puede hacerlo por ley?» (Profesionales) y «¿Es tu negocio?» (sin dueño en To'Latino).
+  const conf = f.conf ? <TarjetaConfianza conf={f.conf.l} garantia={f.conf.garantia} es={es} /> : null;
   const ley = f.ley ? (
     <button type="button" data-screen-label="Resumen · puede hacerlo por ley" disabled={!f.ley.enlace} onClick={() => router.push(`/n/${f.id}/licencia`)} className="flex w-full items-center gap-3 rounded-[17px] border border-line bg-white px-3.5 py-[13px] text-left">
-      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
+      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.rev ? "law" : f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
       <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{f.ley.enlace ? t.leyK : t.leyNoK}</span>
         <span className="mt-1 block text-[14px] font-bold leading-[1.3]">{f.ley.titulo}</span>{f.ley.texto ? <span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{f.ley.texto}</span> : null}</span>
       {f.ley.enlace ? <span className="flex-none text-[12.5px] font-bold text-action">{t.leyCta}</span> : null}
@@ -526,11 +533,11 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
             <div className="flex flex-col gap-6 px-5 pt-5" data-screen-label="Ficha · resumen">
               <div className="flex flex-col gap-3">
                 {miCita}
-                <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>
+                {hoyVacia ? null : <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}
                 {oferta}
               </div>
               {dueno(false)}
-              {ley}
+              {ley}{conf}
               {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}
               {!sv && mn ? <MenuResumen mn={mn} desk={false} onAll={() => setTab("cat")} /> : null}
               <FilaTarjeta fila={fila} negocio={f.id} es={es} />
@@ -653,7 +660,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_372px] items-start gap-12 pt-8">
           <div className="flex min-w-0 flex-col gap-16">
-            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}<div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
+            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
             {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (

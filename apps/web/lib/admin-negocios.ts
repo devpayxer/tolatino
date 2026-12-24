@@ -273,7 +273,7 @@ export async function negocio360(s: Staff, id: string) {
       const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./inmuebles-comun");
       return { titulo: C.sinPropiedades(h.kind) ? "Por servicios" : C.tituloInm(h, true), resumen: C.resumenAdminInm(h), kind: h.kind, forzado: h.forzado, linea: C.lineaInm(h.kind, h.subs).es,
-        props: h.props.map((p) => ({ id: p.id, name: p.name.es, adm: p.adm, espera: esp[p.id] ?? 0, senior: p.senior ? p.seniorSt : null,
+        props: h.props.map((p) => ({ id: p.id, rev: p.rev, name: p.name.es, adm: p.adm, espera: esp[p.id] ?? 0, senior: p.senior ? p.seniorSt : null,
           sub: [C.PROP[p.kind].es, p.rent != null ? `${C.usd(p.rent)}${C.porL(p.kind, true)}` : p.price != null ? C.usd(p.price) : "", p.moveIn != null ? `Para mudarte ${C.usd(p.moveIn)}` : "",
             p.cuota != null ? C.cuotaTexto(p.cuota, p.downPct, true) : "", C.ESTADO(ES)[p.status], p.deal === "renta" ? (p.ssnReq ? "piden seguro social" : "sin seguro social") : "",
             p.addrPublic ? "dirección en su página" : "solo la zona", `${p.horas} horas de visita`].filter(Boolean).join(" · ") })) }; })() : null,
@@ -295,7 +295,8 @@ export async function negocio360(s: Staff, id: string) {
       // La semana anunciada (quién toca), en solo lectura.
       const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
       return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
-    herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true) } : null; })() : null,
+    confianzaHogar: b.cat_id === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // H-3 · lo que declara y su garantía
+    herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true, !(await (await import("./cuenta-activa")).cuentaActiva(id))) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,
     filaOn: !!mods.rows[0]?.fon, filaViva: mods.rows[0]?.fviva ?? 0, filaHoy: mods.rows[0]?.fhoy ?? 0, filaSent: mods.rows[0]?.fsent ?? 0, filaSal: mods.rows[0]?.fsal ?? 0, // C-11a · la fila de hoy: cuántos, nunca quiénes
@@ -303,6 +304,8 @@ export async function negocio360(s: Staff, id: string) {
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
     puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },
     suyo,
+    // IV (POR-6) · ¿rige ya lo que pide de depósito? Sin cuenta de cobro activa espera, y el 360° lo dice.
+    cobraActiva: await (await import("./cuenta-activa")).cuentaActiva(id),
     // A6 · Especialidades (subcategorías): la lista ordenada, las que se pueden elegir y qué trae cada una (perfil y servicios del negocio ligados).
     esp: await opcionesEspecialidades(b.id, b.cat_id),
     // Contenido · reseñas (las 8 más recientes, visibles u ocultas; el caso abierto si alguien la reportó).

@@ -10,12 +10,13 @@ export function BuscaMenu({ b, es, className = "" }: { b: BuscaMn; es: boolean; 
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   return (
     <div data-busca-menu="" className={className}>
-      <div className="flex h-12 min-w-0 items-center gap-[9px] rounded-[14px] border-[1.5px] border-transparent bg-paper pl-[13px] pr-0.5 focus-within:border-ink focus-within:bg-white">
-        <Icon name="search" size={18} color="rgba(11,14,18,.6)" />
-        <input value={b.q} onChange={(e) => b.onQ(e.target.value.slice(0, 60))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} enterKeyHint="search" autoComplete="off" data-foco="caja"
+      {/* El campo ES la caja entera: el contorno de foco del sistema (globals.css) la rodea, sin un rectángulo dentro ni excepción. */}
+      <div className="relative">
+        <span className="pointer-events-none absolute left-[14.5px] top-[15px]"><Icon name="search" size={18} color="rgba(11,14,18,.6)" /></span>
+        <input value={b.q} onChange={(e) => b.onQ(e.target.value.slice(0, 60))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} enterKeyHint="search" autoComplete="off"
           placeholder={E2("Busca en el menú", "Search the menu")} aria-label={E2("Busca en el menú", "Search the menu")}
-          className="h-full min-w-0 flex-1 border-none bg-transparent p-0 text-[15px] font-semibold text-ink outline-none placeholder:text-ink/60" />
-        {b.q && <button type="button" aria-label={E2("Borrar", "Clear")} onClick={() => b.onQ("")} className="grid size-11 flex-none place-items-center"><span className="grid size-[30px] place-items-center rounded-full bg-ink/[.07]"><Icon name="close" size={13} strokeWidth={2.2} /></span></button>}
+          className="box-border h-12 w-full min-w-0 rounded-[14px] border-none bg-paper py-0 pl-[41px] pr-12 text-[15px] font-semibold text-ink placeholder:text-ink/60 focus:bg-white" />
+        {b.q && <button type="button" aria-label={E2("Borrar", "Clear")} onClick={() => b.onQ("")} className="absolute right-0.5 top-0.5 grid size-11 place-items-center"><span className="grid size-[30px] place-items-center rounded-full bg-ink/[.07]"><Icon name="close" size={13} strokeWidth={2.2} /></span></button>}
       </div>
       {b.ofrece.length > 0 && (
         <div className="hs mt-2.5 flex gap-2 overflow-x-auto">

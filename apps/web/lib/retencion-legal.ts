@@ -96,7 +96,7 @@ const TANDA = 20;
 export async function barrerRetenciones(): Promise<{ copiadas: number; publicas: number; levantadas: number; vistas: number }> {
   const out = { copiadas: 0, publicas: 0, levantadas: 0, vistas: 0 };
   if (!mediosListos()) return out;
-  const U = await import("./barrido-uno"), B = new U.Fallos("retenciones"), S = { sistema: "barrido" } as const;
+  const U = await import("./barrido-uno"), B = new U.Fallos("retencion_legal"), S = { sistema: "barrido" } as const;
   let n = 0;
   const P = (await qAcceso<{ m: string }>(S, `select media_id::text as m from retencion_legal
       where estado <> 'levantada' and ((copiada_at is null and sin_archivo_at is null) or datos_cifrados is null) order by puesta_at limit ${TANDA}`)).rows;

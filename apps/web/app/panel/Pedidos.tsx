@@ -10,6 +10,7 @@ import { horaLocal } from "./Menu";
 import type { Ayuda } from "@/lib/ayuda";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
 import { cobroDelPedido, cobrosPorDecidir } from "./CobroTardePanel";
+import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
 import type { DriveVista } from "@/lib/drive-panel";
@@ -103,7 +104,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // la cifra de arriba es TODO lo que espera al negocio, y «Nada pendiente» solo sale si de verdad no hay nada.
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
     + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length // 4ie: visitas y pruebas de manejo
-    + (c.ped?.ayudas ?? []).length; // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
+    + (c.ped?.ayudas ?? []).length // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
+    + (c.ins?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length + (c.ins?.panel?.bajas ?? []).length; // CAT-15: inscripciones, fechas de iglesia y bajas pedidas
   const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
     nPend = nDia + (c.enc?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
@@ -116,7 +118,9 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   // Con los pedidos en pausa, Hoy lo dice y deja reanudar (antes solo se veía dentro de Menú).
   if (c.ped?.pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, c.ped.pausa)}.`, `Online orders paused until ${horaLocal(c, c.ped.pausa)}.`),
     ...(c.ped.puedePausa ? { cta: E2("Reanudar", "Resume"), onCta: () => { c.run(() => menuAjustes(d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")); } } : {}) });
-  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
+  // DO-1 (GL-1) · Un consultorio no tiene tope de citas: solo se cuenta lo que vende (si recibe pedidos).
+  if (!d.pro && d.citasSinTope) { if (!d.sinTope) out.push({ type: "note", tone: d.usadosMes >= d.tope ? "warn" : "info", icon: "star", t: E2(`Free: ${Math.min(d.usadosMes, d.tope)} de ${d.tope} pedidos en línea este mes. Tus citas no tienen límite.`, `Free: ${Math.min(d.usadosMes, d.tope)} of ${d.tope} online orders this month. Your visits have no limit.`) }); }
+  else if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: d.usadosMes >= d.tope
     ? E2(`Free: llegaste a ${d.tope} de ${d.tope} pedidos o citas en línea este mes. Hasta el día 1, los vecinos te llaman o te escriben. Con Pro no hay límite.`, `Free: you reached ${d.tope} of ${d.tope} online orders or bookings this month. Until the 1st, neighbors call or message you. Pro has no limit.`)
     : E2(`Free: ${d.usadosMes} de ${d.tope} pedidos o citas en línea este mes. Al llegar a ${d.tope}, te contactan por teléfono.`, `Free: ${d.usadosMes} of ${d.tope} online orders or bookings this month. After ${d.tope}, clients call you.`) });
   // BZ · Aviso (no pausa nada): cancelaste varios pedidos ya aceptados y la tasa de 30 días pasó del umbral. Lo decide el servidor (cancelaciones-aviso).
@@ -297,6 +301,8 @@ export function pedidoDetalle(c: Ctx): Sec {
         s: [ENT.drop.at.map((k) => (c.es ? AT[k]?.[0] : AT[k]?.[1])).filter(Boolean).join(" · "), ENT.drop.note ? `“${ENT.drop.note}”` : ""].filter(Boolean).join(" · ") || undefined, chev: false, compact: true } as Fila] : []),
     ] });
   }
+  // S-74 · La calle deja de verse a las 24 horas y el teléfono a las 48 (lib/ve-telefono.ts): entre una y otra se puede llamar.
+  else if (x.telCliente) out.push({ type: "acts", items: [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", onClick: () => { location.href = `tel:${x.telCliente}`; } }] });
   // 8e · Entrega › Despacho: el repartidor en el mapa mientras dura la entrega (lo trae el SSE; RutaPanel.tsx).
   if (x.drive) out.push(...driveDetalle(c, x, x.drive));
   if (ENT && !ENT.ext && !x.drive?.vivo) out.push(rutaBloque(c.ui.ruta as RutaUi | undefined, x.numero, es, x.repartidor?.nombre ?? null));
@@ -366,12 +372,15 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (ENT && !aunNo && x.equipo && !ENT.ext && !x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) {
     const R = (c.reps ?? []).filter((r) => r.estado === "active").sort((p, q) => Number(q.enLinea) - Number(p.enLinea));
     const k9 = x.rep9n;
-    if (x.repartidor) out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: x.repartidor.nombre, s: x.st === "out" ? E2("Va en camino", "On the way") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app"), chev: false, compact: true,
+    if (x.repartidor) {
+      out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: x.repartidor.nombre, s: x.st === "out" ? E2("Va en camino", "On the way") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app"), chev: false, compact: true,
       acts: x.st !== "out" ? [{ l: E2("Cambiar", "Change"), v: "secondary", off: c.pending, onClick: () => {
         // REP-1 · En efectivo, quien no tiene señal puede haberlo entregado y cobrado sin que se sepa todavía.
         if (!x.pago && !window.confirm(E2(`Este pedido se cobra en efectivo. Si ${x.repartidor!.nombre} no tiene señal, puede que ya lo haya entregado y cobrado: llámale antes. ¿Quitarle el pedido?`, `This order is paid in cash. If ${x.repartidor!.nombre} has no signal, they may already have delivered it and collected: call them first. Take the order away?`))) return;
         c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Asígnalo a otro.", "Removed. Assign someone else."));
       } }] : undefined }] });
+      if (x.st === "out") out.push(...paseBloques(c, x.numero, x.repartidor)); // repartidor2-6 · ya lo tiene en la mano: cambia cuando la otra persona confirma
+    }
     // 9n · Una oferta abierta con su cuenta regresiva (el primero que acepta se la lleva); si vence, te llega el aviso.
     else if (k9?.oferta) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Ofrecido ${k9.oferta.a ? `a ${k9.oferta.a}` : "a tus repartidores en línea"} · vence en ${k9.oferta.seg} s${k9.oferta.rechazos ? ` · ${k9.oferta.rechazos} lo rechazaron` : ""}. El primero que acepta va por él.`,
       `Offered ${k9.oferta.a ? `to ${k9.oferta.a}` : "to your online drivers"} · expires in ${k9.oferta.seg} s${k9.oferta.rechazos ? ` · ${k9.oferta.rechazos} declined` : ""}. The first to accept heads there.`),

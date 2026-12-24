@@ -281,6 +281,8 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(rf.ok, 'la cuenta de servicio de FCM subida al llavero');
     Object.assign(sim.cfg, { saPublica: rsa.publicKey, saCorreo: SA.client_email });
     const FTOK = 'fcm:' + crypto.randomBytes(80).toString('base64url');
+    // Apps listas para tiendas · Android pide el token solo si SU build lleva Firebase: el build 7 de Negocios, que lo lleva.
+    sql(`set session_replication_role = replica; delete from app_builds where app = 'negocio' and platform = 'android' and build = 7; insert into app_builds (app, platform, version, build, channel, status, fail_reason, con_firebase) values ('negocio', 'android', '1.0.0', 7, 'play_interno', 'fallo', 'prueba 8c', true)`);
     const pn = await ctx(390, AND + rot('negocio', 'android'), { puente: FTOK, k: 'android' });
     await entrar(pn, DUENO); await pn.goto(B + `/panel/${BIZ}`);
     await pn.getByText('Avisos en este teléfono').first().waitFor({ timeout: 15000 });
@@ -309,6 +311,7 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(await espera(() => sql(`select enabled from feature_flags where key = 'push.webpush'`) === 'f'), 'Web Push apagado');
     ok(sql(`select count(*) from audit_entries where action = 'push.canal.apagar' and reason = 'El proveedor está fallando' and at >= '${T0}'`) === '1', 'en la auditoría con su motivo');
     await configLista(); // la Configuración llegó al servidor (config-lista.cjs mira que la escucha viva)
+    require('../lib/negocio-nuevo.cjs').yaListos('5705550122'); // van seis aceptados en esta prueba: sin esto llega al tope de pedidos por delante
     const n7 = await pedir(po); await aceptar(pd, n7);
     ok(await espera(() => /\|sin_app\|pruebas$/.test(aviso(MARI, 'ord_ok', n7))), 'con el canal apagado: el aviso no va por push y el SMS sale como hoy');
     await pa.reload(); await pa.locator('[role="switch"][aria-label="Web Push (navegadores y la web instalada)"]').click();
@@ -365,6 +368,7 @@ const PUENTE = (token) => `if (window === window.top) {
 
     console.log('12 · La hoja previa en el momento útil (el primer pedido) y la cola sin duplicados');
     // La web INSTALADA en la pantalla de inicio (display-mode standalone; en una pestaña no se interrumpe con la hoja).
+    require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // ya van ocho pedidos hoy, solo en esta prueba
     const pt = await ctx(390, IOS, { k: 'pestaña' }); await entrar(pt, MARI); await pedir(pt); await dormir(2500);
     ok(!(await texto(pt)).includes('¿Te avisamos cuando tu pedido'), 'en una pestaña del navegador, la hoja no interrumpe (se encienden en Mi cuenta › Avisos)');
     const pf = await ctx(390, IOS, { k: 'momento' });
@@ -388,6 +392,7 @@ const PUENTE = (token) => `if (window === window.top) {
     ok(!malos.length, `los simuladores no cazaron ningún pedido fuera de la especificación${malos.length ? ' — ' + JSON.stringify(malos.map((x) => [x.prov, x.status, x.fallo])).slice(0, 400) : ''}`);
     ok(!errs.length, `sin errores de página (${errs.length})${errs.length ? ' — ' + errs.slice(0, 3).join(' · ') : ''}`);
   } finally {
+    sql(`set session_replication_role = replica; delete from app_builds where fail_reason = 'prueba 8c'`);
     await br.close(); await sim.cerrar();
     sql(`update feature_flags set enabled = true where key like 'push.%'`);
     // Lo de esta prueba no queda vivo para la regresión (el SMS de Marisol, Pedro y Ana sigue como hoy).

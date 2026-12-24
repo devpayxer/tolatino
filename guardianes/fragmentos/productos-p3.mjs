@@ -122,15 +122,17 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(M, fa, 'if (todo && o.status !== "done") return no(', "si falta todo antes de entregar, se cancela");
   pide(M, fa, "if (todo) monto = (await c.query<{ n: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as n", "si faltó todo vuelve lo que sigue cobrado, nunca más");
   for (const n of ["proponerMenos", "decidirMenos", "faltoMayoreo", "cancelarMayoreo", "cancelarMayoreoNegocio"]) pide(M, fn(m, n), "await conTexto(() => ", `${n}: un rechazo de la base se contesta con palabras`);
-  // Tres en espera de cada clase: lo de mayoreo no ocupa el sitio de lo de siempre, ni al revés.
-  pide(M, cr, "kind = 'market_order' and mayoreo and status = 'pending'", "el tope de pedidos en espera es el de mayoreo");
+  // 24 dic · El tope de pedidos en espera es el común (topePersona, 0720): dentro de la transacción, después del candado del negocio y antes de los productos y de la tarjeta.
+  pide(M, cr, 'const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta });', "el tope de pedidos en espera es el de cada persona (topePersona)");
+  pide(M, cr, 'if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }', "si el tope dice que no, el pedido no se guarda y se explica");
+  if (!(cr.indexOf("hashtext('pedido:' || $1)") < cr.indexOf("await topePersona(") && cr.indexOf("await topePersona(") < cr.indexOf("await leerCajas(") && cr.indexOf("await leerCajas(") < cr.indexOf("await retenerPedido("))) falla(G, M, 0, "el tope por persona va después del candado del negocio y antes de bloquear los productos y retener la tarjeta");
   pide(ME, sinComent(ME), "where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'", "el tope del mercado no cuenta los de mayoreo");
   pide(ME, fn(sinComent(ME), "repararMercado"), "and not o.mayoreo and", "el arreglo del mercado no toca un pedido de mayoreo");
   pide(L + "comision-aviso.ts", sinComent(L + "comision-aviso.ts"), "least($7::int, mayoreo_comision_de(b.id, false)) end as despues", "el aviso de la comisión dice la que ese mayorista va a pagar");
   // El local y el panel.
   pide(M, fn(m, "vistaMayoreo"), "estado: o.pago !== \"app\" ? \"en_local\"", "lo que se paga en el local no sale como cobrado");
   const ap = sinComent(AP);
-  for (const n of ["mayoreoFalto", "mayoreoCancelar"]) pide(AP, fn(ap, n), "if (!conDinero(a)) return SIN_DINERO;", `${n} devuelve dinero: dueño o pagos`);
+  for (const n of ["mayoreoFalto", "mayoreoCancelar"]) pide(AP, fn(ap, n), 'if (!conDinero(a, "pay")) return SIN_DINERO;', `${n} devuelve dinero: dueño o pagos`);
   pide(AP, ap, "(await mismoOrigen()) && typeof id === \"string\" ? accesoPanel(id, parte) : null", "el panel: mismo sitio y miembro con esa parte");
   // DF · El cargo de servicio baja con lo que de verdad se recibe y nunca sube: una sola cuenta, la de la base, para el mercado de siempre y el de mayoreo.
   const mer = sinComent(ME), co = sinComent(CO), tx = sinComent(L + "admin-tx.ts");

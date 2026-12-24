@@ -112,6 +112,10 @@ export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "syste
 export const NO_RECOGIDO_SQL = `(o.kind = 'order' and o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and o.cancelled_at > now() - interval '7 days')`;
 export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
 
+/* A qué hora está listo hoy: la que el cliente aceptó o, si no, la de siempre. */
+export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays td where td.operation_id = o.id and td.accepted_at is not null), o.ready_at)`;
+/* Y a qué hora empieza la franja de un encargo con entrega: la de la hora que aceptó (null: la suya de siempre). */
+export const FRANJA_NUEVA_SQL = `(select td.new_at - interval '${FRANJA_MIN} minutes' from operation_delays td where td.operation_id = o.id and td.accepted_at is not null and o.kind = 'order')`;
 /* Lo que ve el cliente en su pedido y el negocio en su panel. Las horas ya vienen en palabras y en el reloj del negocio. */
 export type TardeCliente = { era: Bi; nueva: Bi | null; hora: Bi | null; dd: boolean; visto: string | null; paso: boolean; veces: number; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null };
 export type TardePanel = { era: Bi; dd: boolean; paso: boolean; nueva: Bi | null; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null; propone: { min: number; hora: Bi }[] };

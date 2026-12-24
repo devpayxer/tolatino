@@ -12,6 +12,9 @@
    lib/platos-guardados.ts) y cada lector que no pasa por ellas (guardián controlEnTodoLector: el texto es idéntico). Lo ya confirmado sigue: ninguna lista de citas u órdenes lo lee. */
 export const CONTROL_OK = (i: string) =>
   `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end and ${i}.business_id <> all ((select cocinas_de_casa())::text[])) or articulo_permitido(${i}.business_id, ${i}.template_id, ${i}.subcategory_id, ${i}.created_at))`;
+/* S-41 · La vivienda que se declara «para mayores de 62» sale cuando To'Latino confirma la declaración; la que no la declara, siempre. `pl` es el alias de
+   property_listings. Lo leen la ficha, Buscar, la reserva de visitas y los filtros (guardián anuncioDeViviendaRevisado). */
+export const MAYORES_OK = (pl: string) => `${pl}.senior_status in ('none', 'ok')`;
 /* La novedad u oferta ligada a un artículo que su control no deja salir tampoco sale (la que no lleva artículo, sí). `p` es el alias de business_posts. */
 export const NOVEDAD_CONTROL_OK = (p: string) => `(${p}.item_id is null or novedad_permitida(${p}.item_id))`;
 
@@ -78,6 +81,8 @@ export const SERVICIO_BELLEZA = (i: string) => `${i}.module = 'svc' and ${CON_PR
    servidor; nulo = se reserva de nuevo y solo vale el control. */
 export const DE_LA_OPERACION = (i: string, op: string) =>
   `(${op}::bigint is not null and exists (select 1 from operations oc where oc.id = ${op}::bigint and oc.business_id = ${i}.business_id and (${i}.id::text in (oc.details->>'svcId', oc.details->>'item', oc.details->>'item_id') or exists (select 1 from operation_lines ol where ol.operation_id = oc.id and ol.item_id = ${i}.id))))`;
+/* Lo mismo con la vivienda para mayores: la visita ya hecha sigue aunque su propiedad vuelva a revisión. */
+export const MAYORES_O_SUYA = (pl: string, i: string, op: string) => `(${MAYORES_OK(pl)} or ${DE_LA_OPERACION(i, op)})`;
 /* Lo de una cita ya reservada, para cambiarla de hora: lo mismo que SERVICIO_BELLEZA menos el control, y solo si está en esa cita. */
 export const ESTA_EN_LA_CITA = (i: string, op: string) => `(${DE_LA_OPERACION(i, op)} and ${i}.module = 'svc' and ${CON_PRECIO_CATALOGO(i)} and ${i}.removed_at is null and ${i}.sell and ${i}.status <> 'hidden')`;
 

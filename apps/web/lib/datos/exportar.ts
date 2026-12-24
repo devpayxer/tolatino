@@ -10,6 +10,7 @@ import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
 import { VE_LA_NOTA } from "../lugar-pedido";
 import { zipPorPartes } from "../pases/zip";
+import { OPERACION_DELICADA } from "../operacion-delicada";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
 
@@ -42,9 +43,25 @@ const TANDA = 2_000;
 type Fila = Record<string, unknown>;
 /* tabla: la de un «select *» (las notas y motivos de esa tabla salen según NOTAS de lib/datos/mapa.ts; 9u-2). siHay: la parte sale solo si trae algo
    (las de una cuenta fusionada; las de la persona salen siempre, aunque vengan vacías). */
-export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Set<string>; tabla?: string; siHay?: boolean };
+export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Set<string>; tabla?: string; siHay?: boolean; privado?: () => Promise<Fila[]> };
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
+
+/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada, lo que habló con ese negocio y lo que su reseña guarda de
+   la visita (Profesionales, entero). La condición, por tabla; las columnas, juntas: solo se vacían en una fila marcada. Su seguro médico, nunca. El archivo que pide la propia persona
+   lo trae todo: es suyo. Guardián inscripcionesReservadas. */
+const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"]);
+const OCULTO_AL_EQUIPO: Record<string, string> = {
+  operations: OPERACION_DELICADA("operations"),
+  chat_threads: "conversacion_reservada(chat_threads.business_id)",
+  chat_messages: "hilo_reservado(chat_messages.thread_id)",
+  reviews: "conversacion_reservada(reviews.business_id)",
+  user_insurances: "true",
+};
+/* Las mismas consultas, marcando esas filas: «limpiar» las vacía. Lo privado que escribió la persona (Ni-1: su niño, su nota) no va, ni la cuenta de cuánto hay. */
+export const paraElEquipo = (todas: Consulta[]): Consulta[] => marcadas(todas.filter((q) => !q.privado));
+const marcadas = (Q: Consulta[]): Consulta[] =>
+  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
@@ -55,6 +72,7 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     // 2 dic · La puerta: solo lo que «archivo» del mapa dice que sale, por tabla y columna (una columna sin clasificar, de cualquier nombre, no sale).
     if (tabla && !columnaSale(tabla, k)) continue;
     if (tabla && columnaInterna(tabla, k)) continue; // 22 nov · «internas» del mapa de datos (el nombre de búsqueda de la puerta, la ruta de la copia de revisión)
+    if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
@@ -125,6 +143,7 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
       if (f.tabla === "users") fuera.add("merged_into");
       out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
     }
+    out.push(privadaDe(pre, k));
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
     // P-3 · Lo suyo que cuelga de un pedido o de un apartado (su tabla no tiene columna de persona): los datos de su negocio en cada pedido al por mayor y lo que apartó en el mercado.
@@ -153,7 +172,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
                              o.cancelled_at as cancelado, case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end as subtotal_cents, case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end as delivery_cents, o.tip_cents, case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end as tax_cents,
                              o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
-                             case when ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
+                             case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),
@@ -175,9 +194,13 @@ export function conSuTabla(q: Consulta): Consulta {
 }
 
 /* Leer una consulta de PARTE en PARTE con un cursor (dentro de la transacción de c). Cada tanda sale limpia. */
+/* Ni-1 · Lo privado que la persona escribió (su niño, su nota) se abre solo en el archivo que pide ella, leído como ella (ninos-privado › privadoDe): paraElEquipo quita la parte entera y
+   el archivo del negocio no la tiene. Guardián datosDeMenores. */
+const privadaDe = (pre: string, cuenta: string): Consulta => ({ nombre: `${pre}datos_privados_que_escribiste`, sql: "select null where false order by 1", args: [], fuera: new Set(), siHay: true, privado: async () => (await import("../ninos-privado")).privadoDe(cuenta) });
 async function* porPartes(c: PoolClient, q: Consulta, n: number, tam = PARTE): AsyncGenerator<Fila[]> {
   conSuTabla(q);
   const cur = `exp_${n}`;
+  if (q.privado) { const L = await q.privado(); if (L.length) yield L; return; }
   // 28 nov · El archivo lee TODAS las filas: el plan tiene que ser el del total, no el de las primeras (un cursor, por defecto, optimiza para el 10 %).
   // Con «order by» la llave, el plan de las primeras recorría la tabla entera por su llave primaria filtrando a la persona (compa_messages, medido).
   await c.query("set local cursor_tuple_fraction = 1");
@@ -447,7 +470,7 @@ export async function bajarExportacion(id: string, userId: string, ip: string | 
    - Lo arma, en el momento, la persona del equipo con usr:exportar (la acción revisa el permiso, la ciudad y el motivo): una fila de data_exports con
      requested_by = quien lo arma (Usuarios 360° la pinta en «Sus archivos»: «Lo pidió <nombre> (equipo)»). La persona no la ve ni le cuenta (su
      pantalla, su «uno vivo a la vez» y su «uno cada 7 días» miran solo requested_by is null; el índice único también, migración 0227).
-   - El ZIP es el MISMO que el de la persona, byte a byte: armarADisco → armarZip(datosDeCuenta(su cuenta)) a un archivo temporal (se borra en el
+   - El ZIP es el MISMO que el de la persona, byte a byte, salvo lo que pidió en una operación delicada (Seguridad · S-36), que va vacío: armarADisco → armarZip(datosDeCuenta(su cuenta)) a un archivo temporal (se borra en el
      finally), sube al almacén privado desde el disco (guardarArchivo) con su sha256 y su tamaño, y queda «listo» EQUIPO_VENCE_MIN minutos.
    - Se baja UNA vez, solo por quien lo armó, con POST /api/admin/usuarios/archivo/<id> (el permiso usr:exportar y la ciudad se revisan OTRA vez en
      cada descarga: bajarExportacionEquipo) y en flujo desde el almacén. La dirección lleva solo el id de la fila (al azar), nada de la persona.
@@ -472,7 +495,7 @@ export async function armarParaEquipo(id: string, userId: string, alListo: (c: P
     const t0 = Date.now();
     await mkdir(DIR_EXPORTES(), { recursive: true, mode: 0o700 });
     ruta = join(DIR_EXPORTES(), `${id}.zip`);
-    const { secciones, sha256, bytes } = await armarADisco(await datosDeCuenta(userId), false, ruta);
+    const { secciones, sha256, bytes } = await armarADisco(paraElEquipo(await datosDeCuenta(userId)), false, ruta);
     const clave = `privado/exportes/${id}.zip`;
     await guardarArchivo(clave, ruta, "application/zip", sha256);
     await tx(async (c) => {

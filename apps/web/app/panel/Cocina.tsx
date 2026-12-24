@@ -18,7 +18,7 @@ export function abrirRechazo(c: Ctx, det: string, numero: string) {
   c.setUi({ [kRec(numero)]: { m: null } });
   if (c.ruta.det !== det) c.det(det);
 }
-export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; tarjeta: boolean; hacer: (x: { m: string; t: string }) => void }): Bloque[] {
+export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; tarjeta: boolean; rechazar: (x: { m: string; t: string }) => void }): Bloque[] {
   const { E2, es } = c, key = kRec(o.numero), h = c.ui[key] as { m: MotivoCxNeg | null; t?: string } | null | undefined;
   if (!h) return [];
   const t = h.t ?? "", tOk = h.m !== "otro" || (t.trim().length >= OTRO_MIN && t.trim().length <= OTRO_MAX);
@@ -26,7 +26,7 @@ export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; ta
     { type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => o.entrega || !SOLO_ENTREGA_CX.includes(m)).map((m) => ({ l: MOTIVO_CX_NEG_L[m][es ? "es" : "en"], v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { m, t } }) })) },
     ...(h.m === "otro" ? [{ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: t, max: OTRO_MAX, count: `${t.length}/${OTRO_MAX}`, ph: E2("Ej.: se dañó el refrigerador", "E.g. the fridge broke down"), onChange: (v: string) => c.setUi({ [key]: { m: h.m, t: v.slice(0, OTRO_MAX) } }) } as Bloque] : []),
     { type: "note", tone: "info", t: o.tarjeta ? E2("El cliente recibe el aviso con el motivo y se suelta lo retenido en su tarjeta.", "The client gets the notice with the reason and the hold on their card is released.") : E2("El cliente recibe el aviso con el motivo. No hay dinero que devolver.", "The client gets the notice with the reason. There is no money to refund.") },
-    { type: "acts", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { if (h.m) o.hacer({ m: h.m, t }); } },
+    { type: "acts", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { if (h.m) o.rechazar({ m: h.m, t }); } },
       { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] }];
 }
 

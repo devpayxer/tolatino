@@ -102,7 +102,7 @@ let bandera = null, propios = [];
 
     const noshow = async (t, p) => { const z = await nueva(t, p); await antes(z, '20 minutes'); if (!(await R.rsvPaso(B, z, 'nollegaron', jefe)).ok) throw new Error('nollegaron'); await G.seguirNumero(z); return z; };
     const s5 = await noshow(pm.no); await vence(s5); await G.seguirNumero(s5); await vence(s5).catch(() => 0); await G.barrerGarantias();
-    ok((await g(s5)).status === 'failed' && (await pagos(s5)).length === 0 && (await intentos(s5)) === 1 && avisados.filter((x) => x[2] === 'biz_mesa_gar_nopaso').length === 1, 'el banco dice que no: sin cargo, un solo intento y el restaurante lo sabe');
+    ok((await g(s5)).status === 'failed' && (await pagos(s5)).length === 0 && (await intentos(s5)) === 1 && avisados.filter((x) => x[2] === 'biz_mesa_gar_nopaso' && x[1] === B).length === 1, 'el banco dice que no: sin cargo, un solo intento y el restaurante lo sabe');
     const s6 = await noshow(pm.tds); await vence(s6); await G.seguirNumero(s6);
     ok((await g(s6)).status === 'failed' && (await pagos(s6)).length === 0, 'el banco pide verificar: también es un no');
     const s7 = await noshow(pm.calla); await vence(s7); await G.seguirNumero(s7); const m7 = (await g(s7)).status, op7 = (await g(s7)).op;
@@ -126,8 +126,13 @@ let bandera = null, propios = [];
     ok(!(await G.garantiasPorDecidir({ id: eq, cities: ['atw'] })).some((x) => x.num === s9) && !(await G.decidirGarantia({ id: eq, cities: ['atw'] }, s9, 'cobrar', aud)).ok, 'quien no lleva esa ciudad ni la ve ni la decide');
     ok(!(await G.decidirGarantia({ id: u, cities: [] }, s9, 'soltar', aud)).ok, 'nadie decide sobre la suya');
     ok((await G.decidirGarantia(s, s9, 'cobrar', async (_c, x) => { visto9 = x; })).st === 'charged' && visto9.op === (await g(s9)).op && (await g(s9)).status === 'charged' && !(await G.decidirGarantia(s, s9, 'soltar', aud)).ok, 'el equipo decide cobrar: sale en el momento, una vez');
-    const s10 = await noshow(pm.ok); await R.rsvCliente(u, s10, 'sifuimos'); const m10 = (await g(s10)).status;
+    const s10 = await noshow(pm.ok); await R.rsvCliente(u, s10, 'sifuimos'); const m10 = (await g(s10)).status, k10 = `mesa:${(await g(s10)).op}`;
+    const vieja = (dias) => crudo((k) => k.query(`update reservation_guarantees set status_at = now() - make_interval(days => $2) where 'mesa:' || operation_id = $1`, [k10, dias])), al = () => q1(`select count(*)::int as n, max(a.detail->>'es') as t, max((select x.action from money_alert_notes x where x.alert_id = a.id order by x.at desc, x.id desc limit 1)) as nota from money_alerts a where a.kind = 'mesa_disputa' and a.subject_id = $1`, [k10]);
+    await vieja(4); await G.barrerGarantias(); ok((await al()).n === 0, 'a los 4 días sin decidir, todavía no molesta al equipo');
+    await vieja(5); await G.barrerGarantias(); await G.barrerGarantias(); const a10 = await al(); ok(a10.n === 1 && a10.t.includes(s10) && a10.t.includes('en 2 días se suelta') && a10.nota === null && (await g(s10)).status === 'disputed', `a los 5, una sola alerta y sigue por decidir (${a10.t})`);
+    ok((await G.garantiasPorDecidirN({ id: eq, cities: [], puede: () => true })) >= 1 && (await G.garantiasPorDecidirN({ id: eq, cities: ['atw'], puede: () => true })) === 0 && (await G.garantiasPorDecidirN({ id: eq, cities: [], puede: () => false })) === null, 'Colas las cuenta por ciudad y solo a quien ve Transacciones');
     ok(m10 === 'disputed' && (await G.decidirGarantia(s, s10, 'soltar', aud)).ok && (await g(s10)).status === 'released' && (await pagos(s10)).length === 0, '«Sí fuimos» también lo detiene; el equipo lo suelta sin cargo');
+    await G.barrerGarantias(); ok((await al()).nota === 'resuelta_sola', 'decidida, la alerta se cierra sola');
 
     console.log(' · lo que se suelta a favor del cliente');
     const s11 = await noshow(pm.ok); await vence(s11); await db.query(`update feature_flags set enabled = false where key = 'mesa_garantia'`); await G.seguirNumero(s11); await db.query(`update feature_flags set enabled = true where key = 'mesa_garantia'`);
@@ -146,7 +151,7 @@ let bandera = null, propios = [];
     real.pasarela.devolver = async () => ({ ok: false, codigo: 'charge_disputed', mensaje: { es: 'no', en: 'no' } });
     try { await G.perdonarGarantia(B, s17, jefe, true); await G.barrerGarantias(); await G.barrerGarantias(); await G.seguirNumero(s17); } finally { real.pasarela.devolver = dev; }
     ok((await g(s17)).status === 'owed_back' && (await fallidas()) === 1, `Stripe no deja devolver: queda debiéndose con su alerta, y no se repite sola (${await fallidas()})`);
-    const s18 = await noshow(pm.ok); await vence(s18); await G.seguirNumero(s18); const op18 = (await g(s18)).op, dv = () => avisados.filter((x) => x[2] === 'mesa_gar_devuelta').length, dv0 = dv();
+    const s18 = await noshow(pm.ok); await vence(s18); await G.seguirNumero(s18); const op18 = (await g(s18)).op, dv = () => avisados.filter((x) => x[2] === 'mesa_gar_devuelta' && x[1] === u).length, dv0 = dv();
     await cobros.devolverOperacion({ opId: op18, centavos: 2000, kinds: ['full'], por: 'admin', actorId: eq, motivo: 'prueba', idem: `adm-${A.hex()}` }); await G.garantiaDevuelta(op18);
     ok((await g(s18)).status === 'charged' && (await R.mesaDetalle(B, s18)).gar.devuelto === 2000, 'el equipo devolvió una parte: el restaurante lo lee');
     await cobros.devolverOperacion({ opId: op18, centavos: 4000, kinds: ['full'], por: 'admin', actorId: eq, motivo: 'prueba', idem: `adm-${A.hex()}` }); await G.garantiaDevuelta(op18);
@@ -169,6 +174,8 @@ let bandera = null, propios = [];
     ok(p5.ok && !x16.ok, 'pasar de 5 a 6 cambiando una sin garantía no se puede: se hace una nueva');
   } catch (e) { A.fallo(e); } finally {
     await db.query(`update feature_flags set enabled = $1 where key = 'mesa_garantia'`, [bandera ? bandera.enabled : false]).catch(() => 0);
+    // El cobro que se dejó sin respuesta a propósito no se queda en camino: el barrido de otra prueba lo tomaría.
+    await db.query(`update offsession_charges set status = 'failed', last_error = 'fin_de_prueba' where kind = 'mesa' and status = 'pending' and business_id = any($1::text[])`, [propios]).catch(() => 0);
     for (const b of propios) { await db.query(`update reservation_settings set guarantee_on = false where business_id = $1`, [b]).catch(() => 0); await db.query(`update businesses set status = 'paused' where id = $1`, [b]).catch(() => 0); }
     await A.cerrar('c11-garantia-base');
   }

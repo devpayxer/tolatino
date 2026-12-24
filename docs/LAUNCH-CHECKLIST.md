@@ -2407,6 +2407,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Seguridad · S-29** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-40** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-41** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-36** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). Condición de apertura: ninguna categoría se enciende en producción mientras esté abierta (23 dic).
+- [x] **→ después de abrir (DA-29)** · **El Compa en las iglesias de culto (23 dic):** al abrir queda apagado en todas las iglesias; encenderlo en las de culto se decide después.
 - [ ] **→ 9b** · El flujo «Estado del sandbox» sale verde aunque el despliegue deje avisos: que salga rojo si hay avisos (cambio del CI, va solo, con `deploy.sh`: el aviso publica solo que lo hay y el código del error, nunca el texto; el registro es público). Lo vio la sesión organizadora el 22 dic: el contenido de muestra llevaba tres días sin cargar y nadie lo notó.
 - [ ] **→ 9b** · Auto y Hogar: «Diagnóstico gratis · si no, $X» (`svc_attrs.alt`) y «visita gratis con el arreglo»: comprobar que la app cobre ese precio si el cliente no aprueba nada; si no, quitar la promesa (mandato H-1a).
 - [ ] **→ 9b** · Citas de Auto y Hogar: si el cliente no aprueba nada (o aprueba menos que el depósito), el depósito se queda con el negocio, y desde el 22 dic el total lo dice. Decidir con el fundador si debe devolverse lo que sobra (mandato H-1a).
@@ -2498,9 +2500,46 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Plazo del negocio, segunda subida: pre-estimados, presupuestos, preguntas por una pieza y evento privado (`solicitudes.ts`, `evento-privado.ts`): 24 o 48 horas y al menos 4 con el local abierto; con varios negocios, el plazo más largo de los elegidos (regla 11). Con ellos, las cifras públicas del tiempo de respuesta (`panel-actividad.ts`, `svc_resp_ciudad_rehacer`).
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · Plazo del negocio en Comida programada y Mercado con el local cerrado (`pedir.ts`, `mercado.ts`): vencen a los 10 minutos de reloj. Lo lleva Productos con `plazo_negocio`; al arreglarlo, sus dos líneas salen de `POR_RELOJ`.
 - [ ] **→ 9b** · «Booking es una solicitud» en español (23 dic): sigue en las fichas de Belleza, Doctores y Profesionales (`Servicios.tsx`, `Salud.tsx`, `Pro.tsx`); en Hogar, Auto y la vista previa del panel ya dice «Es una solicitud».
+- [ ] **→ 9k** · Herramienta del CI (24 dic; va sola, después de la puerta de la fase 9): `scripts/ci/subir.mjs --dirigida` no hace caso de `--ensayo` y lanza de verdad. Tiene que decir qué lanzaría y no lanzar nada, como `--repaso --ensayo`.
+- [ ] **→ 9k** · Herramienta de pruebas (24 dic; va sola): las suites «al revés» cuentan `ESTADO.md` (fuera de git; lo reescribe el arranque de cada sesión) como un cambio del árbol. Una roja falsa canceló la dirigida 51515982160 con las 80 siembras cazadas.
+- [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.
+- [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
+- [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
+- [ ] **→ 9k** · a2-ui-panel en iPhone SE con WebKit (24 dic): sin confirmar. Lo confirma la próxima corrida con los anchos extremos.
 - [ ] **→ 9b** · **BLOQUEA ENCENDER Iglesias y Noche** (23 dic): el Super Admin ve el programa por noche, las fechas especiales y el enlace de transmisión, pero no puede ocultar uno suelto; falta esa acción (cierres Ig-8 y No-9).
 - [ ] **→ 9b** · **Mi casa (H-7)** (23 dic): no guarda fotos ni recibos.
 - [ ] **→ 9b** · **Mi casa y Mis vehículos** (23 dic): el texto de un recordatorio escrito por la persona se ve en el registro de Notificaciones del Super Admin.
 - [ ] **→ 9b** · **Fusionar cuentas** (23 dic): `lib/datos/fusionar.ts` no mueve las direcciones que chocan con el índice parcial (ya pasaba antes).
 - [ ] **→ 9b** · **Recordatorios del carro** (23 dic): el barrido marca como avisado aunque el aviso falle; en la casa ya está arreglado.
 - [ ] **→ 9b** · **Buscador** (23 dic): el de Recomendar aún encuentra por la calle, y «snap» suelto siempre filtra por EBT.
+- [ ] **→ 9b** · **Niños** (23 dic): la etiqueta y el filtro «Con licencia» se recalculan con la fecha de vencimiento; va en Ni-2.
+- [ ] **→ 9b** · **Condición para encender Doctores** (23 dic): la licencia vencida todavía no frena citas nuevas; espera la función única de licencia vigente (Pendientes).
+- [ ] **→ 9b** · **Doctores** (23 dic): las filas de `health_settings` que ya tenían $85 no se tocaron: hoy son solo de ejemplo.
+- [ ] **→ 9b** · **Super Admin, Auditoría** (23 dic): enseña solo las 50 últimas filas, sin filtro por acción ni persona.
+- [ ] **→ 9b** · **Avisos después de contestar** (23 dic): no se repiten si el servidor cae de golpe en ese instante; garantizarlo pide una tabla de pendientes.
+- [ ] **→ 9b** · **Seguridad · S-65** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
+- [ ] **→ 9b** · **Seguridad · S-47** · segunda pieza, pendiente; bloquea abrir la Comunidad.
+- [ ] **→ 9b** · CI, pieza que va sola: `contexto-imagen.test.sh` cae si Docker Hub limita las bajadas (429). Reintentar con espera o una copia de la imagen, sin dejar de fallar si no pudo mirar (24 dic).
+- [ ] **→ 9b** · Restaurante cerrado: en «Populares» los platos se ven normales pero al tocarlos no pasa nada; en la lista de abajo sí salen apagados. Que abran la ficha solo para mirar, o que se vean apagados (24 dic).
+- [ ] **→ 9b** · Bienes Raíces no se enciende sin Br-5 y Br-6 (24 dic).
+- [ ] **→ 9b** · Pruebas y la hora: faltan por mirar las que usan negocios propios con horario de 06:00–22:00, 08:00–20:00 o 09:00–18:00 (hogar-medida, llanta-cantidad, hogar-promesas, belleza-catalogo, pro-catalogo, impuesto-cobro, prd2-*, tie0-*, vivo-motores), las reservas para «hoy» y Mandao de madrugada; las de platos ya tienen su negocio abierto todo el día (24 dic).
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · 0806 crea sus comprobaciones y su índice sin `concurrently`/`not valid`: vale en el sandbox; con producción encendida y datos, va en dos pasos (23 dic).
+- [ ] **→ 9o** · Con producción encendida, una migración que quita permisos de lectura al rol de Analítica (como la 0809) va en el despliegue siguiente al de la app que deja de usarlos (24 dic).
+- [ ] **→ 9b** · Super Admin: pantalla para ver y cambiar qué subcategorías son delicadas y cuáles puede leer El Compa (hoy solo por migración) (23 dic).
+- [ ] **→ 9b** · El borrado por plazos (notas de citas, datos de Niños) recorre todo de una vez: por lotes antes de tener volumen (23 dic).
+- [ ] **→ 9b** · Una vacante publicada o en pausa sin fecha de fin nunca cierra sus solicitudes: falta el barrido (23 dic).
+- [ ] **→ 9b** · Un caso de Profesionales abierto más de 60 días pierde su nota (23 dic).
+- [ ] **→ 9b** · Niños por mes o por semana: comprobar que su plazo de borrado empieza cuando se cierra la inscripción por «¿Sigue viniendo?» (Ni-1, 1201) (24 dic).
+- [ ] **→ 9b** · Alta: la comisión de mercado que se enseña usa la regla de pedidos y el cobro la suya; hoy las dos son 10 %. Unificar antes de cambiar una (24 dic).
+- [ ] **→ 9b** · Alta: el aviso «ya puedes cobrar» no sale con el `account.updated` real de Stripe (`lib/stripe-eventos.ts`) (24 dic).
+- [ ] **→ 9b** · Renta: qué hacer con «La recogió» si el negocio pierde su cuenta de cobro a mitad (24 dic).
+- [ ] **→ 9o** · Profesionales PR-1: vuelta atrás de la 1180. Antes de volver a la app anterior, correr el `update` escrito en la cabecera de la migración (24 dic).
+- [ ] **→ 9b** · Profesionales PR-1: una consulta en espera de total de más de 30 días que ya exista al estrenar se cierra sin recordatorio previo. Comprobar si hay alguna antes de encender (24 dic).
+- [ ] **→ 9b** · Profesionales: los 12 meses de Ayuda del caso entran con PR-2a (24 dic).
+- [ ] **→ 9b** · «No se renovó tu patrocinio» llega a los dueños; si quien paga es otra persona, no le llega (24 dic).
+- [ ] **→ 9b** · Al volver a «rentan silla», una combinación de opciones con precio guardado puede quedar sin precio y no reservarse hasta ponerlo (no cobra de más) (24 dic).
+- [ ] **→ 9b** · H-3 · Siete servicios que piden permiso siguen apagados hasta la respuesta del abogado (24 dic).
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · H-3 · Poner personas y teléfonos reales en la guardia de seguridad, y el envío de SMS real (hoy, simulador) (24 dic).
+- [ ] **→ 9b** · H-3 · Quitar `con-seguro` y `con-licencia` de los negocios de ejemplo que no tienen nada que lo respalde (24 dic).
+- [ ] **→ 9b** · Tope del depósito · Falta enganchar 0835–0837 al aprobar un presupuesto (Auto) y cobrar el resto al terminar (24 dic).
+- [ ] **→ 9b** · Transacciones › Cancelar pedido con uno al por mayor: probado por el motor, falta su prueba en navegador (24 dic).

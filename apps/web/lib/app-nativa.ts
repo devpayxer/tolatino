@@ -19,6 +19,15 @@ export async function deLaApp(): Promise<AppNativa | null> {
   try { return leerRotulo((await headers()).get("user-agent")); } catch { return null; }
 }
 
+/* Apps listas para tiendas · ¿El build de Android que pregunta lleva la configuración de Firebase? Sin ella, pedir el token de avisos cerraría la app. Se busca por app,
+   plataforma y build (el número se repite entre iPhone y Android); uno que no conocemos, o la base sin contestar = no. Solo QUITA: no da permiso de nada. */
+export async function appConFirebase(): Promise<boolean> {
+  const a = await deLaApp();
+  if (!a || a.plataforma !== "android") return false;
+  return (await db().query<{ si: boolean }>(`select coalesce(bool_and(con_firebase), false) as si from app_builds where app = $1 and platform = $2 and build = $3`, [a.app, a.plataforma, a.build])
+    .catch(() => ({ rows: [] as { si: boolean }[] }))).rows[0]?.si === true;
+}
+
 export const PLATAFORMAS: Plataforma[] = ["ios", "android"];
 export const claveMin = (a: ClaveApp, p: Plataforma) => `app_min_build_${a}_${p}` as ClaveConfig;
 export const claveAviso = (a: ClaveApp, p: Plataforma) => `app_aviso_build_${a}_${p}` as ClaveConfig;

@@ -75,6 +75,7 @@ async function publicarBarberia(browser, { tel = telLibre(), nombre: dueno = 'Ma
   }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
+  await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first().click(); // 23 dic · nada viene marcado
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
   const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
@@ -162,9 +163,14 @@ function sinTopeDeAyuda(tel) {
 function sinTopeDeCitas(tel) {
   sql(`update operations set sent_at = sent_at - interval '1 day' where kind = 'appointment' and user_id = (select id from users where phone = '+1${tel}') and sent_at > now() - interval '1 day'`);
 }
+/* Los que otra prueba (o esta) dejó aceptados tampoco cuentan como «por delante»: su hora de estar listos ya llegó. */
+function yaListos(tel) {
+  sql(`update operations set ready_at = now() where kind = 'order' and status = 'confirmed' and scheduled_at is null and ready_at > now() and user_id = (select id from users where phone = '+1${tel}')`);
+}
 /* 24 dic (C-4a, K1b) · Lo mismo con los pedidos de Comida: Marisol pide en Sabor Dominicano en una veintena de pruebas. El tope en sí lo prueba c4a-plazo. */
 function sinTopeDePedidos(tel) {
   sql(`update operations set sent_at = sent_at - interval '1 day' where kind = 'order' and user_id = (select id from users where phone = '+1${tel}') and sent_at > now() - interval '1 day'`);
+  yaListos(tel);
 }
 /* Lo mismo para mesas y eventos privados (reservas.ts y evento-privado.ts pasan por el tope desde el 24 dic). */
 function sinTopeDe(kind, ...tels) {
@@ -237,4 +243,4 @@ function abiertoTodoElDia(biz) {
   sql(`update business_hours set open = true, ranges = '[["00:00","00:00"]]'::jsonb where business_id = '${biz}' and module = ''`);
   return () => { for (const [d, o, r] of JSON.parse(antes)) sql(`update business_hours set open = ${o}, ranges = '${JSON.stringify(r)}'::jsonb where business_id = '${biz}' and module = '' and weekday = ${d}`); };
 }
-module.exports = { abiertoTodoElDia, lejosDeMedianoche, lejosDelCambioDeNoche, publicarBarberia, negocioSinDueno, entrarComo, telLibre, tarjeta, sinTopeDeAyuda, sinTopeDeCitas, sinTopeDePedidos, sinTopeDe, sinTopesComunidad, smsEsperado, equipo, direccion, medios, servirMedio, delAlmacen, PUERTO_MEDIOS, sql };
+module.exports = { abiertoTodoElDia, lejosDeMedianoche, lejosDelCambioDeNoche, publicarBarberia, negocioSinDueno, entrarComo, telLibre, tarjeta, sinTopeDeAyuda, sinTopeDeCitas, sinTopeDePedidos, yaListos, sinTopeDe, sinTopesComunidad, smsEsperado, equipo, direccion, medios, servirMedio, delAlmacen, PUERTO_MEDIOS, sql };

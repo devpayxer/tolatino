@@ -20,7 +20,7 @@ const casos = [
   [M, '    if (t.bloq) return "bloq" as const;', '', 'a quien bloqueó'],
   [M, 'on conflict (user_id, business_id) do update set last_at = chat_threads.last_at returning id::text`, [o.uid', 'on conflict (user_id, business_id) do update set context = excluded.context returning id::text`, [o.uid', 'no le cambia nada'],
   [M, "const t = (await qAcceso<{ id: string }>({ negocio },\n", "const t = (await db().query<{ id: string }>(\n", 'el acceso de ese negocio'],
-  [M, '    if (t.vacia && !(', '    if (false && !(', 'a los 7 días'],
+  [M, '    if (t.vacia && !CITA_HILO.test(threadId) && !(', '    if (false && !(', 'a los 7 días'],
   [V, '    if (o.abierta) return no(', '    if (false) return no(', 'sin otro cambio esperando'],
   [V, "      where o.business_id = $1 and o.kind = 'table' and o.status = 'confirmed' and o.status_detail is null and ${PROP_VIVA(\"p\")} and", "      where o.business_id = $1 and o.kind = 'table' and o.status = 'confirmed' and o.status_detail is null and", 'queda guardada'],
   [V, " and p.respond_by > clock_timestamp()", "", 'la hora que vio'],

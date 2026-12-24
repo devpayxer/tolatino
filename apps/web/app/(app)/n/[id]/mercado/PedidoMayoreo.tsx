@@ -172,7 +172,7 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
     ...(KC.servicio ? [[E2("Cargo de servicio (de To’Latino)", "Service fee (To’Latino’s)"), money(KC.servicio)] as [string, string]] : []), ...(KC.pequeno ? [[E2("Pedido pequeño", "Small order fee"), money(KC.pequeno)] as [string, string]] : [])];
   const condiciones: [string, string][] = [[dl ? E2("Te lo entregan", "Delivered") : E2("Lo recoges", "Pickup"), cuando],
     [E2("Se cobra", "You’re charged"), conTarjeta ? E2("Cuando el mayorista acepte", "When the wholesaler accepts") : E2("En el local, al recoger", "At the store, at pickup")],
-    [E2("El mayorista contesta en", "The wholesaler answers within"), E2(`${cat.responderH} h con el local abierto, y al menos 2 h antes de tu hora`, `${cat.responderH} open hours, and at least 2 h before your time`)],
+    [E2("El mayorista contesta en", "The wholesaler answers within"), E2(`${cat.responderH} h con el local abierto como mucho, y al menos 2 h antes de tu hora`, `${cat.responderH} open hours at most, and at least 2 h before your time`)],
     [E2("Cancelas gratis", "Free cancellation"), dia && horaOk ? E2(`Hasta ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH)).es}, o hasta que empiece a armarse`, `Until ${momentoTexto(antes(dia.fecha, horaOk, cat.cancelarH)).en}, or until packing starts`) : E2(`Hasta ${cat.cancelarH} h antes de tu hora`, `Until ${cat.cancelarH} h before your time`)]];
   const revisar = (
     <div className={`${caja} flex flex-col gap-3`} data-may-revisar>

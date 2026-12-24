@@ -3,6 +3,7 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -115,7 +116,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
     router.push(`${u.pathname}?${u.searchParams}`);
   };
   const pedirAlerta = async () => {
-    const r = await avisameBusqueda(v.q, v.cat?.slug ?? null);
+    const r = await conRed(() => avisameBusqueda(v.q, v.cat?.slug ?? null));
     if (r.ok) setAlerta(true);
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   };
