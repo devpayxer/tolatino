@@ -35,6 +35,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Abriste «Cancelar» cuando era gratis y al tocar ya cuesta | No se cancela nada. La hoja te dice cuánto cuesta ahora y tú decides otra vez. |
 | El negocio marca que no llegaste | Te avisamos, y tu cita dice qué pasó con el depósito. Si no fue así, toca **Ayuda con la cita**. Esa cita no abre una reseña. |
 | Reservaste con «desde» y el precio final fue mayor | Te avisamos con el precio final y el que viste al reservar. Si no es lo que acordaron, toca **Ayuda con la cita**. |
+| El precio, el depósito o la cancelación gratis cambian mientras reservas | Si algo sube o se acorta, la cita no se crea: te decimos qué cambió y tú decides si la envías otra vez. Si baja, pagas lo más bajo. |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
 | Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
@@ -109,6 +110,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You opened «Cancel» when it was free and by the time you tap it has a cost | Nothing is canceled. The sheet tells you what it costs now and you decide again. |
 | The business marks that you did not show | We let you know, and your booking says what happened to the deposit. If that is not right, tap **Appointment help**. That booking does not open a review. |
 | You booked with a «from» price and the final price was higher | We let you know the final price and the one you saw when you booked. If that is not what you agreed, tap **Appointment help**. |
+| The price, the deposit or the free cancellation changes while you are booking | If something goes up or gets shorter, the booking is not created: we tell you what changed and you decide whether to send it again. If it goes down, you pay the lower amount. |
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
 | Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |

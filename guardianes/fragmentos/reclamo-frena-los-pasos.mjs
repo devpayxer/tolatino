@@ -1,0 +1,16 @@
+// 24 dic · Guardián reclamoFrenaLosPasos (S-85; dinero: CE, nace con su «al revés»). Con «No me atendieron» sin contestar, ningún paso del negocio mueve la cita ni cambia lo que se le dijo al cliente.
+//   (1) Una sola pregunta (lib/ayuda-etapa › frenoPorReclamo): abierto o en revisión. (2) citaPaso la hace antes de cualquier paso de una cita confirmada, y citaCambio antes de mover la hora.
+//   (3) «Sí se atendió» le llega al cliente con su plazo.   Al revés: pruebas/alreves/alrevesReclamoFrenaLosPasos.cjs. De verdad: pruebas/e2e/ayuda-media-cita.cjs (7).
+export const NOMBRE = "reclamoFrenaLosPasos";
+const F = "apps/web/lib/citas-flujo.ts", E = "apps/web/lib/ayuda-etapa.ts", A = "apps/web/lib/ayuda-cita.ts";
+const FRENO = "const freno = await frenoPorReclamo(c, o.id); if (freno) return { ok: false, msg: freno };";
+export function reclamoFrenaLosPasos({ falla, sinComent }) {
+  const f = sinComent(F), fn = (n) => { const i = f.indexOf(`export async function ${n}(`); return i < 0 ? "" : f.slice(i).split(/\n}\n/)[0]; };
+  if (!sinComent(E).includes("where operation_id = $1::bigint and reason = 'noatendio' and status in ('open', 'escalated')")) falla(NOMBRE, E, 0, "el freno no mira el reclamo abierto y el que está en revisión");
+  const p = fn("citaPaso"), i = p.indexOf(FRENO), conf = p.indexOf('if (o.status !== "confirmed") return ya;'), primero = p.search(/if \(\["recibido", "camino"/), belleza = p.indexOf('if (paso === "llego")');
+  if (i < 0) falla(NOMBRE, F, 0, "citaPaso mueve la cita sin mirar si el cliente reclamó que no lo atendieron");
+  else if (conf < 0 || i < conf || primero < 0 || i > primero || belleza < 0 || i > belleza) falla(NOMBRE, F, 0, "el freno va antes de todos los pasos de una cita confirmada, no dentro de uno");
+  const c = fn("citaCambio"), j = c.indexOf(FRENO), m = c.indexOf("moverHora(");
+  if (j < 0 || m < 0 || j > m) falla(NOMBRE, F, 0, "citaCambio mueve la hora con el reclamo abierto");
+  if (!sinComent(A).includes('if (noAtendio && dec === "no") await avisarSiAtendio(numero);')) falla(NOMBRE, A, 0, "«sí se atendió» no le llega al cliente con su plazo");
+}

@@ -8265,6 +8265,7 @@
   {"id":"APP-CITA-AYUDA.e2-a6a28f5accd1","es":"TU ORDEN","en":"YOUR ORDER","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx","app/(app)/eventos/pagar/[apartado]/Pagar.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-a74372bd37a1","es":"RESPUESTA DE TO’LATINO","en":"TO’LATINO’S ANSWER","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-a91bc712e01d","es":"INSCRIPCIÓN #","en":"ENROLLMENT #","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx","app/(app)/insc/[num]/InscEstado.tsx"]},
+  {"id":"APP-CITA-AYUDA.e2-ac5db35fd40b","es":" dice que sí te atendió","en":" says they did see you","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-ac8efcace8b0","es":"Elige qué pasó","en":"Pick what happened","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-ace321d92d69","es":"TE DIJERON","en":"THEY SAID","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-adc8c49d0957","es":"Ej.: me cobraron $80 de más por una pieza que no aprobé…","en":"E.g. they charged $80 more for a part I did not approve…","max_len":90,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
