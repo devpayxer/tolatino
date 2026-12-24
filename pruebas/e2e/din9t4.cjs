@@ -444,6 +444,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
                    where city_id = 'hzl' and category_id = 'NEG-BELL' and status in ('activo', 'reservado') and business_id like 'p9w-%'`);
   const PB = await datos('NEG-BELL');
   await db.query(`update businesses set status = 'active' where id = $1`, [PB.b]);
+  await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PB.b, PB.u]);
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [PB.u, PB.pm]);
   const vivos = [];
   async function patrocinio() {
@@ -2005,7 +2006,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
 
     // ── La renovación sola de un patrocinio (0247) ──
     const PZ = await datos('NEG-BELL');
-    await db.query(`update businesses set status = 'active' where id = $1`, [PZ.b]);
+    await db.query(`update businesses set status = 'active' where id = $1`, [PZ.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PZ.b, PZ.u]);
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [PZ.u, PZ.pm]);
     const patZ = async () => {
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
@@ -2120,7 +2121,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     {
       // (10) El negocio deja de estar publicado mientras la renovación espera: el barrido termina el patrocinio y cierra la renovación en la MISMA vuelta.
       const PY = await datos('NEG-BELL');
-      await db.query(`update businesses set status = 'active' where id = $1`, [PY.b]);
+      await db.query(`update businesses set status = 'active' where id = $1`, [PY.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [PY.b, PY.u]);
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [PY.u, PY.pm]);
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                                values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [PY.b, PY.u, PY.pm]))).rows[0].id;
@@ -2182,7 +2183,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // Un negocio y quien lo paga para cada caso de los avisos (no se cruzan con los de arriba).
     const patNuevo = async () => {
       const X = await datos('NEG-BELL');
-      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]);
+      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [X.b, X.u]);
       await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [X.u, X.pm]);
       const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                                values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [X.b, X.u, X.pm]))).rows[0].id;
@@ -2472,7 +2473,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(avisosA('plan_espera_negocio', 'u', L.num).length === 1 && await eventos(L.op, 'plan_on_hold') === 1 && (await sub(L2.id)).st === 'paused' && avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && await al() === 1,
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
-      const AT = cargar('apps/web/lib/admin-tx.ts', { './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
+      const AT = cargar('apps/web/lib/admin-tx.ts', { './cobros': cobros, './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
       const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);

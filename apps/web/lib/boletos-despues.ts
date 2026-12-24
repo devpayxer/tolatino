@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
@@ -165,7 +166,7 @@ export async function verTransferencia(token: string, viewer: { id: string; phon
             (select n.code from tickets n where n.id = x.new_ticket_id) as nuevo, ${QUIEN("u")} as de, b.name as org,
             tt.name as tn, et.zone as mz, t.admits, case when x.kind = 'comp' then (select count(*)::int from tickets z where z.operation_id = x.operation_id and z.kind = 'comp' and z.status in ('valid', 'used')) else 1 end as cuantas,
             e.slug, d.id::text as fid, e.title, d.local_date::text as dia, ${H0("d")} as h0, case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, f.dark, e.min_age as edad, ci.timezone as tz,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img, (${EN_PIE}) as ok
+            ${FOTO_EVENTO("e")} as img, (${EN_PIE}) as ok
        from ticket_transfers x join tickets t on t.id = x.ticket_id join event_dates d on d.id = x.event_date_id join events e on e.id = d.event_id join businesses b on b.id = e.business_id
        join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format join users u on u.id = x.from_user_id
        left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id

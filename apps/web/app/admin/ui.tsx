@@ -1,6 +1,7 @@
 "use client";
 /* Piezas cliente del Super Admin, compuestas con el sistema de diseño (patrones 2aj–2aq). */
 import { AvisoBusqueda } from "@/app/_buscar/AvisoBusqueda";
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -191,7 +192,7 @@ export function ConMotivo({
         onConfirm={() => { if (motivo.trim() && !pendiente) formRef.current?.requestSubmit(); }}
         onBack={() => setAbierto(false)}
       />
-      {estado && !estado.ok && <p className="px-4 pb-3 text-[12.5px] font-semibold text-danger">{estado.mensaje}</p>}
+      {estado && !estado.ok && <p role="alert" ref={verAviso} className="px-4 pb-3 text-[12.5px] font-semibold text-danger">{estado.mensaje}</p>}
     </form>
   );
 }

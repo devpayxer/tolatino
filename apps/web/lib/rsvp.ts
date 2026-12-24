@@ -1,5 +1,6 @@
 import "server-only";
 import { avisar } from "./avisos";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import { db, tx } from "./db";
 import { cfgSql } from "./config";
 import { bi, diaCorto, hora, type Bi } from "./evt-comun";
@@ -101,14 +102,14 @@ export async function misEventos(userId: string, es: boolean) {
       `select d.id::text as fid, e.slug, e.title, d.local_date::text as ldate,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               case when e.venue_mode = 'other' then e.venue_name else b.name end as lugar, r.party,
-              (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as foto
+              ${FOTO_EVENTO("e")} as foto
          from rsvps r join event_dates d on d.id = r.event_date_id join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
         where r.user_id = $1 and r.status = 'going' and d.ends_at > now() and d.listable order by d.starts_at limit 50`, [userId]),
     db().query<{ eid: string; slug: string; title: Bi; ldate: string; h0: number; lugar: string; foto: string | null }>(
       `select distinct on (e.id) e.id::text as eid, e.slug, e.title, d.local_date::text as ldate,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               case when e.venue_mode = 'other' then e.venue_name else b.name end as lugar,
-              (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as foto
+              ${FOTO_EVENTO("e")} as foto
          from favorites f join events e on e.id = entero_o_nulo(f.target_id) join event_dates d on d.event_id = e.id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
         where f.user_id = $1 and f.kind = 'event' and d.listable and d.ends_at > now() order by e.id, d.starts_at limit 50`, [userId]),
   ]);

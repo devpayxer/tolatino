@@ -296,6 +296,9 @@ export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
       const n = (await c.query(`update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
                                status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
                          where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext])).rowCount ?? 0;
+      // 24 dic (1144) · La de un dueño anterior del negocio: sigue recibiendo lo suyo (sus pagos al banco y lo que se le liquide).
+      const h = (await c.query(`update stripe_accounts_past set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4), updated_at = now()
+                         where stripe_account_id = $1 and restored_at is null`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext && /^[0-9]{4}$/.test(ext) ? ext : null])).rowCount ?? 0;
       // La cuenta propia de una silla rentada (3d).
       // 9w-2 · O (si no es de una silla) la cuenta de pagos de un repartidor independiente (persona): pagos, pago al momento y lo que pide Stripe. Aquí
       // mismo, como las otras dos (4 dic, tanda 9w: el import de lib/repartidor-dinero desde aquí no lo resolvían las pruebas que cargan este archivo).
@@ -309,7 +312,7 @@ export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
          ni pagos, pendiente), que es lo que dice Stripe hasta que la persona entra al alta, y el enlace del alta se pide DESPUÉS de insertar la fila: todo
          cambio real llega en un account.updated posterior (o lo lee cobrosActualizar al volver). Reintentarlo dejaría en alerta webhook_stuck, un día
          después, cada cuenta huérfana (dos «Conectar» a la vez: on conflict do nothing deja una en Stripe sin fila) sin nada que arreglar. */
-      return { aplicado: n + m > 0, motivo: "la cuenta no está en el libro (todavía sin fila)", despues: null };
+      return { aplicado: n + m + h > 0, motivo: "la cuenta no está en el libro (todavía sin fila)", despues: null };
     }
     case "charge.dispute.created":
     case "charge.dispute.updated": {

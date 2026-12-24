@@ -20,7 +20,7 @@ const casos = [
   ['notaInternaNoSale', L, ' where m.case_id = $1 and not m.internal order by m.at, m.id`;', ' where m.case_id = $1 order by m.at, m.id`;'],
   ['notaInternaNoSale', L, 'txAcceso(quienSop(q), (t) => t.query<MsjVecino>(HILO_VECINO_SQL, [c.id, q.userId])', 'txAcceso(quienSop(q), (t) => t.query<MsjVecino>(`select * from support_messages m where m.case_id = $1 and $2::uuid is not null`, [c.id, q.userId])'],
   ['notaInternaNoSale', L, "left join lateral (select m.* from support_messages m where m.case_id = c.id and not m.internal and m.sender <> 'system'", "left join lateral (select m.* from support_messages m where m.case_id = c.id and m.sender <> 'system'"],
-  ['notaInternaNoSale', UI, 'import { subirFotoPrivada } from "@/lib/subir-foto";', 'import { subirFotoPrivada } from "@/lib/subir-foto";\nimport type { CasoEquipo } from "@/lib/soporte-equipo";'],
+  ['notaInternaNoSale', UI, 'import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";', 'import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";\nimport type { CasoEquipo } from "@/lib/soporte-equipo";'],
   ['notaInternaNoSale', UI, 'const yo = m.sender === "user" && m.mio;', 'const yo = m.sender === "user" && m.mio && !(m as { internal?: boolean }).internal;'],
   // soporteDevolverConTope
   ['soporteDevolverConTope', M, "when exists (select 1 from role_permissions where role = rol and section = 'sop' and action = 'editar' and allowed) then cfg_int('soporte_devolver_max_cents')", "when exists (select 1 from role_permissions where role = rol and section = 'sop' and action = 'editar' and allowed) then null"],

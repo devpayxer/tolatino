@@ -3,11 +3,12 @@ import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { avisar } from "./avisos";
 import { db, tx } from "./db";
+import { dondeSubio, seVe, type DondeSubio } from "./foto-propia";
 import { calla, noVuelve } from "./derechos-retencion";
 import { tapar } from "./compa/tapar";
 import type { Lang } from "./idioma";
 import { EVENTO_EN, EVENTO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
-import { MOTIVO_TEXTO, type MotivoRechazo } from "./fotos-decision";
+import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "./fotos-decision";
 import { APELABLE, MAX_APELACION, MIN_APELACION, type Apelable } from "./moderacion-comun";
 import { EVT_NO } from "./evt-comun";
 import { motivoBi } from "./motivos-plantilla";
@@ -85,7 +86,7 @@ export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string |
     `insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ends_at, ref_kind, ref_id) values ('user', $1, $2, $3, $4, $5, ${fin}, $6, $7) returning id::text`,
     [s.userId, s.ciudad, s.kind, s.motivo, s.staffId, s.ref?.[0] ?? null, s.ref?.[1] ?? null])).rows[0]!.id;
   await ponerCuentaAlDia(c, s.userId); // manda la sanción más fuerte que siga viva, no la última
-  if (s.kind === "susp14" || s.kind === "ban") await c.query(`update sessions set signed_out_at = now() where user_id = $1 and signed_out_at is null`, [s.userId]);
+  if (s.kind === "susp14" || s.kind === "ban") await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where user_id = $1 and (signed_out_at is null or salio_solo)`, [s.userId]);
   return id;
 }
 
@@ -137,6 +138,8 @@ export type AvisoMod = {
   porque: Bi | null;
   /* R3 · Una foto que la revisión automática no publicó: su estado y el motivo en los dos idiomas (la pantalla elige). null = lo demás. */
   fotoRev: { estado: "retenida" | "rechazada" | "oculta"; motivo: Bi | null } | null;
+  /* S-47 · De una foto suya: cuándo la subió, dónde y cuál era de las que iban juntas. Una rechazada no lleva `foto`. null = no es una foto. */
+  donde: DondeSubio | null;
   apelacion: { numero: string; estado: "open" | "upheld" | "lifted"; texto: string; at: string; decision: Bi | null; decidida: string | null } | null;
 };
 type Fila = { k: Apelable; id: string; motivo: string | null; at: string; texto: string; foto: string | null; auto: boolean; href: string | null; kind: Sancion | null; hasta: string | null; fm?: string | null; fin?: AvisoMod["fin"]; porque?: string | null };
@@ -148,14 +151,14 @@ const FILAS = (filtro: string, frase: string) => `
   select 'com_comment', c.id::text, c.hidden_reason, c.hidden_at, left(c.body, 280), null, c.hidden_by = 'auto', '/comunidad/p/' || c.post_id, null, null, null
     from com_comments c where c.author_user_id = $1 and c.status = 'hidden' and c.hidden_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'com_comment'").replace(/\$X/g, "c.id::text")}
   union all
-  select 'media', m.id::text, m.removed_note, m.removed_at, coalesce(left(p.body, 120), ''), case when not retencion_de_foto(m.id) then m.url end, false, '/comunidad/p/' || p.id, null, null, null
+  select 'media', m.id::text, m.removed_note, m.removed_at, coalesce(left(p.body, 120), ''), null, false, '/comunidad/p/' || p.id, null, null, null
     from media m join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)
    where m.uploaded_by = $1 and m.status = 'removed' and m.removed_reason = 'admin' and m.removed_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'media'").replace(/\$X/g, "m.id::text")}
   union all
   -- AJ · La foto que la revisión automática retuvo, rechazó u ocultó por reportes («Pedir revisión»): sin dirección pública (está en la llave privada).
-  -- R3 · Su miniatura sale del visor privado (/api/medios/revision/{id}: solo quien la subió) y «fm» lleva su estado: status:motivo:capa.
+  -- R3 · La que sigue en revisión enseña su miniatura (/api/medios/revision/{id}: solo quien la subió; seVe); una rechazada, nunca. Y «fm» lleva su estado: status:motivo:capa.
   -- 9u-2 · Sin rev_nota (la nota de la revisión es del equipo): la pantalla pinta el motivo traducido de «fm» (rev_motivo), nunca esta nota.
-  select 'media', m.id::text, null::text, m.rev_at, '', case when m.rev_llave is not null and not retencion_de_foto(m.id) then '/api/medios/revision/' || m.id end, m.rev_capa = 'c3', null, null, null,
+  select 'media', m.id::text, null::text, m.rev_at, '', case when m.rev_llave is not null and ${seVe("m")} then '/api/medios/revision/' || m.id end, m.rev_capa = 'c3', null, null, null,
          m.status || ':' || coalesce(m.rev_motivo, '') || ':' || coalesce(m.rev_capa, '')
     from media m
    where m.uploaded_by = $1 and (m.rev_llave is not null or m.removed_reason = 'revision') and m.rev_at is not null and m.purged_at is null and (m.status = 'review' or (m.status = 'removed' and m.removed_reason = 'revision'))
@@ -180,12 +183,13 @@ const QUE_FOTO: Record<NonNullable<AvisoMod["fotoRev"]>["estado"], Bi> = {
 };
 async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
   if (!F.length) return [];
-  const [A, dias, DR] = await Promise.all([
+  const [A, dias, DR, D] = await Promise.all([
     db().query<{ k: Apelable; id: string; numero: string; estado: "open" | "upheld" | "lifted"; texto: string; at: string; decision: string | null; decidida: string | null }>(
       `select target_kind as k, target_id as id, number as numero, status as estado, text as texto, created_at as at, decision_reason as decision, decided_at as decidida
          from appeals where user_id = $1 and (target_kind, target_id) in (select * from unnest($2::text[], $3::text[]))`, [userId, F.map((x) => x.k), F.map((x) => x.id)]),
     db().query<{ d: number }>(`select ${DIAS} as d`),
     db().query<{ k: string; id: string; n: string }>(`select x.k, x.id, derechos_retenido(x.k, x.id) as n from unnest($1::text[], $2::text[]) as x (k, id) where derechos_retenido(x.k, x.id) is not null`, [F.map((x) => x.k), F.map((x) => x.id)]),
+    dondeSubio(userId, F.filter((x) => x.k === "media").map((x) => x.id)),
   ]);
   const d = dias.rows[0]!.d;
   return F.map((x) => {
@@ -193,11 +197,11 @@ async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
     const s = x.kind ? SANCIONES[x.kind] : null, der = DR.rows.find((d) => d.k === x.k && d.id === x.id)?.n ?? null;
     // fm = «status:motivo:capa» de una foto de la revisión automática: rechazada (removed), oculta por reportes (review · c3) o retenida (review).
     const [fst, fmot, fcapa] = (x.fm ?? "").split(":");
-    const fotoRev: AvisoMod["fotoRev"] = fst ? { estado: fst === "removed" ? "rechazada" : fcapa === "c3" ? "oculta" : "retenida", motivo: fst === "removed" && fmot && fmot in MOTIVO_TEXTO ? MOTIVO_TEXTO[fmot as MotivoRechazo] : null } : null;
+    const fotoRev: AvisoMod["fotoRev"] = fst ? { estado: fst === "removed" ? "rechazada" : fcapa === "c3" ? "oculta" : "retenida", motivo: fst === "removed" && fmot && fmot in MOTIVO_TEXTO ? MOTIVO_TEXTO[motivoVisible(fmot as MotivoRechazo)] : null } : null;
     return {
       k: x.k, id: x.id, que: x.k === "sanction" && s ? { es: s.es, en: s.en } : fotoRev ? QUE_FOTO[fotoRev.estado] : { es: APELABLE[x.k].oculto.es, en: APELABLE[x.k].oculto.en }, motivo: x.motivo ? motivoBi(x.motivo, EVT_NO) : null, at: new Date(x.at).toISOString(),
       texto: x.texto, foto: x.foto, auto: x.auto, href: x.href, efecto: s ? s.com : null, hasta: x.hasta ? new Date(x.hasta).toISOString() : null, vence,
-      porque: x.porque ? motivoBi(x.porque, EVT_NO) : null, fin: x.fin ?? null, puedeApelar: !ap && !x.fin && Date.now() < new Date(vence).getTime() && !der, derechos: der, fotoRev,
+      porque: x.porque ? motivoBi(x.porque, EVT_NO) : null, fin: x.fin ?? null, puedeApelar: !ap && !x.fin && Date.now() < new Date(vence).getTime() && !der, derechos: der, fotoRev, donde: x.k === "media" ? D.get(x.id) ?? null : null,
       apelacion: ap ? { numero: ap.numero, estado: ap.estado, texto: ap.texto, at: new Date(ap.at).toISOString(), decision: ap.decision ? motivoBi(ap.decision, EVT_NO) : null, decidida: ap.decidida ? new Date(ap.decidida).toISOString() : null } : null,
     };
   });
@@ -306,6 +310,9 @@ export async function apelacionDeCaso(staff: string, appealId: string) {
   if (a.k === "media") contenido = (await db().query<{ texto: string; foto: string; href: string | null }>(
     `select '' as texto, case when retencion_viva(id) then null when rev_llave is not null then '/api/medios/revision/' || id::text else url end as foto, case when owner_kind = 'com_post' then '/comunidad/p/' || owner_id end as href
        from media where id = $1::uuid`, [a.tid])).rows[0] ?? contenido;
+  // S-47 · El motivo de la revisión, si no es el que recibió la persona: solo para el equipo.
+  const real = a.k === "media" ? await (await import("./fotos-revision")).motivoDelEquipo(db(), a.tid) : null;
+  const motivoReal = real && real in MOTIVO_TEXTO && motivoVisible(real) !== real ? MOTIVO_TEXTO[real as MotivoRechazo] : null;
   if (a.k === "dm_message" && a.estado === "open") contenido = { texto: (await (await import("./admin-dm")).dmApelado(staff, a.tid)) ?? "", foto: null, href: null };
   if (a.k === "sanction" && a.sancion) contenido = { texto: `${SANCIONES[a.sancion].es} · ${SANCIONES[a.sancion].com.es}`, foto: null, href: null };
   if (a.k === "event") contenido = (await db().query<{ texto: string; href: string; foto: string | null }>(
@@ -319,7 +326,7 @@ export async function apelacionDeCaso(staff: string, appealId: string) {
       `select kind, starts_at as at, reason, lifted_at is not null as lifted, target_id <> $1::text as fusionada from sanctions
         where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at desc, id desc limit 10`, [a.uid]),
   ]);
-  return { ...a, contenido, historial: hist.rows };
+  return { ...a, motivoReal, contenido, historial: hist.rows };
 }
 
 /* 23 dic (ADM-4) · El orden de los candados, uno solo para apelar, decidir y devolver: primero lo apelado (una sanción: la cuenta; el contenido: su caso de reportes o de fotos y después su
@@ -362,13 +369,14 @@ export async function cerrarApelacionesDe(c: PoolClient, k: Apelable, ids: strin
 }
 
 /* Seguridad · S-47 · Las apelaciones que esperaban un caso del Admin, con lo que él decidió (lib/retencion-decidir.ts, en su transacción). No cierra la que
-   escribió su persona ni la de algo que ella sancionó: la misma regla de appeals_antes; esa la decide otro Admin en Apelaciones. */
+   escribió su persona ni la de algo que ella sancionó o quitó (S-66): la misma regla de appeals_antes; esa la decide otro Admin en Apelaciones. */
 export type ApelacionCerrada = { k: "media"; numero: string; tid: string; uid: string; estado: "upheld" | "lifted"; motivo: string };
 export async function cerrarPorElCaso(c: PoolClient, medias: string[], staffId: string, estado: "upheld" | "lifted", motivo: string): Promise<ApelacionCerrada[]> {
   if (!medias.length) return [];
   return (await c.query<{ uid: string; numero: string; tid: string }>(
     `update appeals set status = $3, decided_by = $2::uuid, decided_at = now(), decision_reason = $4 where target_kind = 'media' and target_id = any($1::text[]) and status = 'open'
         and cuenta_que_queda(user_id) is distinct from cuenta_que_queda($2::uuid) and (sanctioned_by is null or cuenta_que_queda(sanctioned_by) is distinct from cuenta_que_queda($2::uuid))
+        and coalesce(cuenta_que_queda(apelado_oculto_por(target_kind, target_id)) <> cuenta_que_queda($2::uuid), true)
       returning user_id::text as uid, number as numero, target_id as tid`, [medias, staffId, estado, motivo])).rows.map((x) => ({ ...x, k: "media" as const, estado, motivo }));
 }
 

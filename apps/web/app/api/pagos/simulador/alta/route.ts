@@ -26,8 +26,9 @@ export async function GET(req: NextRequest) {
     const a = await (await import("@/lib/repartidor-dinero")).simAltaRepartidor(u.id, cuenta);
     return a ? new NextResponse(null, { status: 303, headers: { location: a } }) : new NextResponse("Enlace no válido", { status: 400 });
   }
-  const m = /^acct_sim_([a-z0-9-]{1,80})$/.exec(cuenta);
-  if (!m || !/^\/panel\/[a-z0-9-]{1,80}\/cobros\?vuelta=1$/.test(volver)) return new NextResponse("Enlace no válido", { status: 400 });
+  // El negocio sale del panel al que vuelve, no del nombre de la cuenta (la del segundo dueño lleva otra clave); abajo se exige que la cuenta sea la de ESE negocio.
+  const m = /^\/panel\/([a-z0-9-]{1,80})\/cobros\?vuelta=1$/.exec(volver);
+  if (!m || !/^acct_sim_[a-z0-9-]{1,100}$/.test(cuenta)) return new NextResponse("Enlace no válido", { status: 400 });
   const a = await accesoPanel(m[1]!, "pay");
   if (!a) return new NextResponse("Sin acceso", { status: 403 });
   // 9n · La cuenta habilitada y su auditoría, en la misma transacción (guardián auditoriaEnLaTransaccion).

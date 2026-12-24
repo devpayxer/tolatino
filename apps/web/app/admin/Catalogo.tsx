@@ -62,7 +62,7 @@ export type DatosCatalogo = {
 type EF = (es: string, en: string) => string;
 const TX = (E2: EF): Record<string, string> => ({ order: E2("Pedido", "Order"), booking: E2("Cita / solicitud", "Appointment / request"), ticket: E2("Boletos", "Tickets"), none: E2("Sin transacción", "No transaction") });
 /* Lo que ve Free y lo que ve Pro (diseño, Módulos y Free/Pro). Las cifras salen de los límites del plan (Configuración). */
-const FP = (items: number): [string, string, boolean, boolean][] => [["Página con pestañas", "Page with tabs", false, true], [`Hasta ${items} ítems / carta completa`, `Up to ${items} items / full menu`, true, true], ["Pedidos y citas en línea", "Online orders and appointments", true, true], ["Techo mensual en línea", "Monthly online cap", true, false],
+const FP = (items: number): [string, string, boolean, boolean][] => [["Página con pestañas", "Page with tabs", false, true], [`${items} ítems a la vista / todos`, `${items} items in view / all`, true, true], ["Pedidos y citas en línea", "Online orders and appointments", true, true], ["Techo mensual en línea", "Monthly online cap", true, false],
   ["Novedades y Hoy en el barrio", "Updates and Today in the neighborhood", false, true], ["Staff, Relacionados, Jobs", "Staff, Related, Jobs", false, true], ["Responder reseñas", "Reply to reviews", false, true], ["Destacado en la categoría", "Featured in the category", false, true], ["Insights", "Insights", false, true]];
 const VERBO = (E2: EF): Record<string, string> => ({
   "catalogo.sinonimo.agregar": E2("agregó un sinónimo", "added a synonym"), "catalogo.sinonimo.apagar": E2("apagó un sinónimo", "turned off a synonym"), "catalogo.sinonimo.encender": E2("encendió un sinónimo", "turned on a synonym"),

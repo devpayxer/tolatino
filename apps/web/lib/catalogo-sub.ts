@@ -6,7 +6,7 @@ import type { Attrs, Bi } from "./oficios";
 import type { Modulo, ReglasCat } from "./catalogo-kinds";
 import type { GrupoOpc } from "./opciones-svc";
 import { vehiculoTexto as _vehiculoTexto } from "./catalogo-auto-comun";
-import { PLANTILLA_MENSUAL } from "./visible-publico";
+import { PLANTILLA_MENSUAL, SUBS_A_LA_VISTA } from "./visible-publico";
 /* Para el servidor (solicitudes y citas), que ya lee este archivo: el texto de un vehículo con el nombre de su marca. */
 export const vehiculoTexto = _vehiculoTexto;
 
@@ -228,7 +228,7 @@ export async function edadMinima(negocio: string, svcs: string[], c: Q = db()): 
 export async function subsDeNota(negocio: string, svc: string, c: Q = db()): Promise<string[]> {
   if (!/^\d{1,18}$/.test(String(svc))) return [];
   return (await c.query<{ subs: string[] | null }>(
-    `select case when i.subcategory_id is not null then array[i.subcategory_id]::text[] else n.subcategory_ids::text[] end as subs
+    `select case when i.subcategory_id is not null then array[i.subcategory_id]::text[] else ${SUBS_A_LA_VISTA("n")}::text[] end as subs
        from items i join businesses n on n.id = i.business_id where i.id = $1::bigint and i.business_id = $2`, [svc, negocio])).rows[0]?.subs ?? [];
 }
 export function respuestasDe(raw: unknown, preguntas: readonly Bi[]): { ok: true; v: Respuesta[] | null } | { ok: false; msg: Bi } {

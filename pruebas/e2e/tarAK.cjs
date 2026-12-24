@@ -60,7 +60,7 @@ const cerca = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
     crear('largo', LARGO, { fotos: 3, attrs: sinOferta });
     crear('video', `${T} Video`, { fotos: 3, attrs: sinOferta });
     const V = uuid();
-    sql(`insert into business_videos (business_id, city_id, url, poster_url, seconds, status, uploaded_by, reviewed_at) values ('${NEG.video}', 'hzl', '/medios/v/${V}.mp4', '/medios/v/${V}.jpg', 12, 'aprobado', '${DUENO}', now())`);
+    sql(`insert into business_videos (business_id, city_id, url, poster_url, seconds, status, uploaded_by, reviewed_at, publico_at, conciliar_desde) values ('${NEG.video}', 'hzl', '/medios/v/${V}.mp4', '/medios/v/${V}.jpg', 12, 'aprobado', '${DUENO}', now(), now(), now() + interval '1 day')`);
     crear('hoy', `${T} Hoy`, { fotos: 3, attrs: sinOferta });
     POST.push(sql(`insert into business_posts (business_id, city_id, kind, title, body, ends_at, created_by)
       select '${NEG.hoy}', 'hzl', 'novedad', 'Hoy hay sancocho ${k}', 'Desde las 11.', now() + interval '1 day', '${DUENO}' returning id`).split('\n')[0]);

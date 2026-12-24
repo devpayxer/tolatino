@@ -356,6 +356,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       await q(`update items set template_id = $2 where id = $1`, [p.item, TP.id]);
       await HY.avisarHoyGuardados(); const r = await NV.avisarSeguidores(p.b, p.id, yo);
       ok(mandados.length === 0 && !r.ok && /ya está en vivo/.test(r.msg.es), `sin su permiso, ni «Hoy» ni el aviso del dueño la nombran (${r.msg?.es})`);
+      await q(`update notifications set created_at = now() - interval '2 days' where tpl in ('sal_oferta', 'del_oferta', 'nov_oferta_seguidores') and created_at > now() - interval '2 days'`); await q(`update business_posts set followers_notified_at = null where business_id = $1`, [p.b]); // lo que otra prueba avisó hoy (una oferta al día por persona) no decide esta; todo se deshace
       await licencia(p.b); await HY.avisarHoyGuardados(); const s = await NV.avisarSeguidores(p.b, p.id, yo);
       ok(s.ok && mandados.length === 2 && mandados.every((x) => x.id === p.id && x.n >= 1), 'con su licencia, los dos salen una vez');
     });

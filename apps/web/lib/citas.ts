@@ -3,8 +3,9 @@ import { alguienRecibe } from "./recibe-citas";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { cadaSilla } from "./modelo-precios";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_ITEM, FOTO_PERSONA, LOGO_NEG } from "./foto-se-ve";
 import { diasEspeciales } from "./dias-especiales";
-import { CONTROL_OK, ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
+import { CONTROL_OK, ESTA_EN_LA_CITA, SERVICIO_BELLEZA, SUBS_A_LA_VISTA } from "./visible-publico";
 import type { DatosNino } from "./ninos-privado";
 import { valores } from "./config";
 import { askServicio, edadMinima, respuestasDe } from "./catalogo-sub";
@@ -89,9 +90,9 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
     id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
     hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[];
   }>(
-    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off,
+    `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, ${LOGO_NEG("b")} as foto, b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            b.svc_model as model, b.subcategory_ids as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
+            b.svc_model as model, ${SUBS_A_LA_VISTA("b")} as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
             to_jsonb(p) as pol, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join booking_policies p on p.business_id = b.id
       where b.id = $1 and ${ESTADO_NEGOCIO("$3")} and b.category_id = any($2::text[])`, [negocio, cats, !!o.loAceptado])).rows[0]; // el Booking de Belleza pide solo Belleza (Auto y Hogar tienen el suyo, Fase 4)
@@ -142,7 +143,7 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const S = await c.query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [x.id]);
   const I = await c.query<Omit<ServicioPub, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur,
-              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
+              i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, ${FOTO_ITEM("i")} as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
          from items i where i.business_id = $1 and (${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")}) order by i.is_extra, i.sort, i.id`, [x.id, op]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
@@ -442,7 +443,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Depósito: se retiene antes de guardar la cita (si el banco la rechaza, no hay cita).
-    // La llave lleva el monto: si el depósito cambió después de verificar la tarjeta (3-D Secure), no se toma la retención de antes por otro monto; esa la suelta el barrido.
+    // Si el depósito cambió después de verificar la tarjeta (3-D Secure), la pasarela suelta lo de antes y retiene el monto nuevo con otra llave (soltarPrevioDeOtroMonto, empezarIntento).
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
@@ -451,7 +452,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
+      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -640,8 +641,8 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean; rep_dia: string | null;
   } & FilaPregunta>({ usuario: userId }, 
-    `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, b.logo_url as foto, b.svc_model as model, b.subcategory_ids as subs,
-            m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, m.photo_url as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
+    `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, ${LOGO_NEG("b")} as foto, b.svc_model as model, ${SUBS_A_LA_VISTA("b")} as subs,
+            m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, ${FOTO_PERSONA("m")} as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
             floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${PEDIR_AYUDA_SQL}, ${CIERRE_SQL},
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
             (select (x.scheduled_at at time zone c.timezone)::date::text from operations x where x.number = o.details->>'repuesta') as rep_dia,
@@ -716,7 +717,7 @@ export async function sillaPublica(negocio: string, n: number) {
   if (!Number.isInteger(n) || n < 1 || n > 30) return null;
   const r = (await db().query<{ id: string; nombre: string; foto: string | null; silla: number; since: number | null; bio: Bi | null; kind: string; negocio: string; logo: string | null; direccion: string | null; alConfirmar: boolean; subs: string[] }>(
     `select m.id::text, m.display_name as nombre, m.photo_url as foto, m.chair_seat as silla, m.since_year as since, m.bio, m.kind,
-            b.name as negocio, b.logo_url as logo, case when b.works_from_home then null else b.address end as direccion, b.subcategory_ids as subs
+            b.name as negocio, b.logo_url as logo, case when b.works_from_home then null else b.address end as direccion, ${SUBS_A_LA_VISTA("b")} as subs
        from business_members m join businesses b on b.id = m.business_id
       where m.business_id = $1 and m.chair_seat = $2 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and b.svc_model = 'chair' and b.status = 'active'`, [negocio, n])).rows[0];
   if (!r) return null;

@@ -16,7 +16,7 @@ import {
   alMes, conCuota, cortoVis, cuotaTexto, fechaInm, lineaInm, mudarteTexto, porL, reglasInm, resumenInm, sinPropiedades, soloZona, tituloInm, usd, visible,
   type Deal, type EstadoProp, type HerrInm, type KindProp, type Laundry, type PropInm, type Util, type VisitaPat,
 } from "@/lib/inmuebles-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { inmEstado, inmGuardar, inmHerramienta } from "./acciones-inm";
 import type { Ctx, Sec } from "./Panel";
 import { enteroDe, leerDolares, leerEntero, malEscrito, noSiMal, numeroDe, tecleo } from "@/lib/numero-escrito";
@@ -108,7 +108,7 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   if (p0?.senior && p0.seniorSt === "review") out.push({ type: "note", tone: "info", icon: "clock", t: E2("To’Latino revisa la declaración de vivienda para mayores. Sale en tu página cuando la confirme.", "To’Latino is reviewing the senior housing declaration. It shows on your page once confirmed.") });
   // Fotos (las que ya están en tu galería o nuevas).
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN LA LISTA", "PHOTOS · THE FIRST ONE SHOWS IN THE LIST"), count: `${d.fotos.length}/8`, cols: 4, items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((x) => x !== u) }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of fs.slice(0, 8 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of juntas("item", fs.slice(0, 8 - L.length))) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
   if (d.fotos.length) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca una foto para quitarla. Nada de personas ni papeles en las fotos.", "Tap a photo to remove it. No people or documents in photos.") });
   if (isNew) out.push({ type: "chips", k: E2("¿SE RENTA O SE VENDE?", "FOR RENT OR FOR SALE?"), items: (["renta", "venta"] as Deal[]).map((x) => ({ l: x === "renta" ? E2("En renta", "For rent") : E2("En venta", "For sale"), v: d.deal === x ? "selected" : "filter",
     onClick: () => set({ deal: x, kind: x === "venta" ? "venta_casa" : "apto", zona: false }) })) });
@@ -193,7 +193,7 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   const miss = [d.name.trim().length < 3 ? E2("nombre", "name") : null, d.deal === "renta" ? (dol(d.rent) ? null : E2("renta", "rent")) : precio ? null : E2("precio", "price"),
     d.addr.trim().length < 4 ? E2("dirección", "address") : null, d.zip.length !== 5 ? E2("código postal", "ZIP") : null,
     d.deal === "renta" && VIV(d.kind) && !d.visitas.some((v) => v.on) ? E2("una hora de visita", "a viewing time") : null, d.kind === "mayores" && !d.mayores ? E2("la declaración de mayores", "the senior declaration") : null].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
     apply: (x: FP) => noSiMal([x.sqft, leerEntero], ...(x.deal === "renta" ? [x.rent, x.dep, x.fee, x.otroL.trim() ? x.otroC : ""] : [x.price]).map((t) => [t, leerDolares] as const)) ?? inmGuardar(c.d.id, isNew ? "new" : id, {

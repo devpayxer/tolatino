@@ -2,16 +2,16 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
 import { db, tx } from "./db";
+import { dicho, dineroCliente, saldar, seDebe } from "./devolucion-sola";
 import { NOMBRE, RUTA } from "./negocio-se-fue";
-import type { Bi } from "./partes-vivas";
 
 /* 23 dic (decisión DE, «lo vivo», subida 2) · Lo que nadie llegó a aceptar cuando una de las partes ya no sigue: el negocio (negocio_se_fue) o la persona (persona_recibe, su
    borrado pedido). Se cancela, su retención se suelta o lo cobrado vuelve, y la otra parte recibe un aviso que no dice por qué. Lo aceptado no se toca: se cumple.
    - «No aceptado»: pendiente o con un cambio propuesto, y confirmed_at vacío. Un cambio sobre algo ya aceptado no entra.
    - Cada una en su transacción: el candado de su motor, el cobro (por id), la operación y, ya bloqueada, se vuelve a mirar. Si aceptarla llegó antes, no se toca; si el negocio
      volvió o la persona se arrepintió, tampoco. Lo cancelado no revive.
-   - Repetirlo no cambia nada: la cancelación es una (el estado en el where), la devolución va con la llave de su cobro y se anota en la misma transacción, y el aviso con la suya.
-     Si el proceso se corta después, la retención la suelta el barrido de cobros, la devolución la manda el suyo y el aviso lo repite este.
+   - Repetirlo no cambia nada: la cancelación es una (el estado en el where), lo que se debe devolver se escribe en la misma transacción (lib/devolucion-sola.ts), y el aviso lleva su llave.
+     Si el proceso se corta después, el dinero lo termina el barrido de las deudas y el aviso lo repite este.
    - Rige siempre, con el interruptor de la base apagado o encendido (lib/partes-vivas.ts).
    La llaman el barrido, suspender o cerrar un negocio y pedir el borrado (la persona o el equipo). Guardián parteQueSeVa; pruebas/e2e/vivo-cierre.cjs. */
 
@@ -74,7 +74,7 @@ export async function cerrarUna(id: string): Promise<boolean> {
     if (!o0 || !M) return null;
     await M.candado?.(c, o0);
     await ponerAcceso(c, { sistema: "cobros" });
-    const P = (await c.query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint order by payments.id for update`, [id])).rows;
+    await c.query(`select 1 from payments where operation_id = $1::bigint order by payments.id for update`, [id]);
     await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);
     // Con todo tomado, se mira otra vez: el estado y si de verdad falta una de las partes.
     const o = (await c.query<{ ok: boolean }>(`select ${SIN_ACEPTAR} and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok from operations o where o.id = $1::bigint`, [id])).rows[0]?.ok ? await leer(c, id) : null;
@@ -84,42 +84,22 @@ export async function cerrarUna(id: string): Promise<boolean> {
     await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [id]);
     await c.query(`update written_totals set status = 'expired' where operation_id = $1::bigint and status = 'sent'`, [id]);
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'cancelled', 'system', $2::jsonb)`, [id, JSON.stringify({ es: "No llegó a confirmarse y se canceló sola", en: "It was not confirmed and was cancelled automatically" })]);
-    // Lo que ya estuviera cobrado vuelve entero: anotado aquí, con el cobro tomado. Si algo de ese cobro ya va en camino, no se anota otra.
-    const D: string[] = [], cob = await import("./cobros");
-    for (const p of P) {
-      const q = (await c.query<{ falta: number }>(`select p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as falta
-          from payments p where p.id = $1::bigint and p.status in ('captured', 'partially_refunded') and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))`, [p.id])).rows[0];
-      if (!q || q.falta <= 0) continue;
-      const a = await cob.anotarDevolucionPago(c, { paymentId: p.id, centavos: q.falta, por: "policy", actorId: null, motivo: "No llegó a confirmarse", idem: llave(p.id), nadieMira: true });
-      if (!a.ok) throw new Error(`la devolución de ${o.numero} no se pudo anotar: ${a.msg.es}`); // nada queda a medias: se repite en la siguiente vuelta
-      D.push(a.id);
-    }
-    return { o, D };
+    // Todo lo pagado o retenido vuelve: se escribe aquí, con el cobro tomado. saldar lo mueve después de guardar, también si Stripe ya había cobrado lo que creíamos retenido.
+    await seDebe(c, { opId: id, idem: llave(id), motivo: { es: "No llegó a confirmarse", en: "It was not confirmed" }, por: "policy", actorId: null });
+    return o;
   });
   if (!hecho) return false;
-  const cob = await import("./cobros"), { o, D } = hecho;
-  for (const d of D) await cob.ejecutarDevolucionPago(d, { nadieMira: true }).catch((e) => console.error(`[cierre] ${o.numero}: la devolución la retoma el barrido`, e));
-  const s = await cob.soltarRetencion(id, { es: "No llegó a confirmarse", en: "It was not confirmed" }).catch((e) => { console.error(`[cierre] ${o.numero}: la retención la suelta el barrido`, e); return null; });
-  if (s?.e === "retenida") console.warn(`[cierre] ${o.numero}: la pasarela todavía no soltó la retención; el barrido la repite y el aviso dice que está en camino`);
+  const o = hecho;
+  await saldar(llave(id)).catch((e) => console.error(`[cierre] ${o.numero}: su dinero lo sigue el barrido`, String((e as Error)?.message ?? e).slice(0, 200)));
   await avisarCierre(id);
   await CIERRE[o.kind]?.despues?.(o)?.catch?.((e: unknown) => console.error(`[cierre] ${o.numero}: después de cancelar`, e));
   return true;
 }
-const llave = (pid: string) => `cierre-${pid}`;
+const llave = (op: string) => `cierre-op-${op}`; // la de su deuda (lib/devolucion-sola.ts): una por operación, y cada cobro con la suya
 const leer = async (c: PoolClient, id: string) => (await c.query<Op>(
   `select o.id::text, o.number as numero, o.kind, o.business_id as biz, o.user_id::text as uid, o.status as st, coalesce(o.details, '{}'::jsonb) as det, (o.scheduled_at at time zone ci.timezone)::date::text as ymd
      from operations o left join cities ci on ci.id = o.city_id where o.id = $1::bigint`, [id])).rows[0] ?? null;
 
-/* Lo que de verdad pasó con el dinero, leído de la base (así el aviso que se repite dice lo mismo): lo soltado, lo que sigue retenido, lo devuelto o en camino. */
-async function dineroDe(id: string): Promise<Bi> {
-  const DC = await import("./devolucion-cancelar"), cob = await import("./cobros"), { qAcceso } = await import("./acceso-db");
-  const L: Array<import("./devolucion-cancelar").DevCancelar> = [];
-  for (const p of (await qAcceso<{ id: string; st: string; monto: number }>({ sistema: "cobros" }, `select id::text, status as st, amount_cents as monto from payments where operation_id = $1::bigint and amount_cents > 0 order by payments.id`, [id])).rows)
-    if (p.st === "released") L.push({ e: "liberada", monto: p.monto });
-    else if (p.st === "held") L.push({ e: "retenida", monto: p.monto });
-    else if (["captured", "partially_refunded", "refunded"].includes(p.st)) L.push((await cob.devDeLaLlave(p.id, llave(p.id))) ?? { e: p.st === "refunded" ? "hecha" : "cobrada", monto: p.st === "refunded" ? 0 : p.monto });
-  return DC.dineroAlCancelarVarios(L);
-}
 /* A quien sigue: al cliente si el negocio se fue (con su dinero), al negocio si se fue la persona. Nunca por qué. Uno por operación y destinatario. */
 async function avisarCierre(id: string): Promise<void> {
   const x = (await db().query<{ numero: string; kind: string; biz: string; uid: string; negocio: string; neutro: boolean; ido: boolean; borra: boolean }>(
@@ -127,8 +107,9 @@ async function avisarCierre(id: string): Promise<void> {
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.cancel_reason = $2`, [id, RAZON])).rows[0];
   if (!x) return;
   const A = await import("./avisos"), cosa = NOMBRE[x.kind] ?? { es: "Solicitud", en: "Request" }, unaVez = `cierre:${id}`;
-  if (x.ido || !x.borra) await A.avisar(x.uid, x.neutro ? "sal_cierre" : "cierre_cliente", x.neutro ? {} : { negocio: x.negocio, cosa, numero: x.numero, dinero: await dineroDe(id) }, { href: `${RUTA[x.kind] ?? "/cuenta"}/${x.numero}`, ref: [x.kind, x.numero], unaVez });
-  if (!x.ido) await A.avisarNegocio(x.biz, x.neutro ? "biz_sal_cierre" : "biz_cierre", x.neutro ? {} : { cosa, numero: x.numero }, { href: `/panel/${x.biz}/hoy`, ref: [x.kind, x.numero], unaVez });
+  const uno = !(x.ido || !x.borra) || await A.avisar(x.uid, x.neutro ? "sal_cierre" : "cierre_cliente", x.neutro ? {} : { negocio: x.negocio, cosa, numero: x.numero, dinero: dineroCliente(await saldar(llave(id))) }, { href: `${RUTA[x.kind] ?? "/cuenta"}/${x.numero}`, ref: [x.kind, x.numero], unaVez });
+  const otro = x.ido || await A.avisarNegocio(x.biz, x.neutro ? "biz_sal_cierre" : "biz_cierre", x.neutro ? {} : { cosa, numero: x.numero }, { href: `/panel/${x.biz}/hoy`, ref: [x.kind, x.numero], unaVez });
+  if (uno !== false && otro !== false) await dicho(llave(id)); // el barrido de las deudas no lo repite
 }
 
 /* Las solicitudes de precio de la persona: sin dinero. Se cancelan como si ella las cancelara; quien iba a contestar deja de verlas. */

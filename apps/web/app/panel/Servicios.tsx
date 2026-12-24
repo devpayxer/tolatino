@@ -10,7 +10,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
 import { editorOpciones } from "./opciones-editor";
 import { OPC } from "@/lib/opciones-svc";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
@@ -21,7 +21,9 @@ import { plazoChips } from "./plazo-chips";
 import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
-import { horasL } from "@/lib/fiestas-comun";
+import { diasVenta, horasL } from "@/lib/fiestas-comun";
+/* El nombre de un paquete que dice un día de la semana sin tenerlo marcado. */
+const NOMBRA_DIA = /\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|(mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i;
 import { filaHerramientaTrans } from "./Transporte";
 import { filaHerramientaNoche } from "./Noche";
 import { filaHerramientaEdu } from "./Edu";
@@ -36,6 +38,7 @@ import { DONATIVO, FE_DE_ITEM, LINEA_FE, LINEA_FUN } from "@/lib/fe-comun";
 import { hNoche } from "@/lib/noche-comun";
 
 import { textoDeCentavos, centavosDe, enteroDe, leerDinero, leerDolares, leerEntero, leerPorcentaje, malEscrito, noSiMal, numeroDe, tecleo, usd as fp, cajaDinero, cajaCantidad, LIM_NUM, type CambioPrecio } from "@/lib/dinero-comun";
+import { enRevision, esMano, etiquetaOculto, notaMano } from "@/lib/escrito-comun";
 const durL = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 const minPositivo = (L: number[]) => { const P = L.filter((v) => v > 0); return P.length ? Math.min(...P) : 0; };
 const first = (n: string) => n.split(" ")[0] ?? n;
@@ -85,7 +88,8 @@ export function serviciosBloques(c: Ctx): Sec {
     act: { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") } }];
   if (X.off.svc != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Servicios: no salen en tu página. Motivo: ${X.off.svc}`, `To’Latino paused your Services: they do not show on your page. Reason: ${X.off.svc}`) });
   if (c.d.pausas.cot != null && ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"].includes(c.d.cat)) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Cotizaciones: tu página no recibe pedidos de precio nuevos (pre-estimado, presupuesto o precio por escrito); lo ya pedido sigue. Motivo: ${c.d.pausas.cot}`, `To’Latino paused your Quotes: your page takes no new price requests (pre-estimate, quote or written price); existing ones continue. Reason: ${c.d.pausas.cot}`) });
-  const nAdm = X.servicios.filter((s) => s.adm != null).length;
+  const nMano = X.servicios.filter((s) => esMano(s.adm)).length, nAdm = X.servicios.filter((s) => s.adm != null).length - nMano;
+  if (nMano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(...enRevision(nMano)) });
   if (nAdm) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`${nAdm === 1 ? "1 servicio lo ocultó" : `${nAdm} servicios los ocultó`} To’Latino: no ${nAdm === 1 ? "sale" : "salen"} en tu página.`, `${nAdm} service${nAdm === 1 ? " was" : "s were"} hidden by To’Latino.`) });
   if (X.rubro !== "noche") out.push({ type: "rows", k: E2("CÓMO TRABAJA TU NEGOCIO", "HOW YOUR BUSINESS WORKS"), items: [{ icon: "users", t: MODEL(c)[X.model][0], s: MODEL(c)[X.model][1], r: X.model === "chair" && X.rent ? E2(`${fp(X.rent)}/semana`, `${fp(X.rent)}/week`) : X.model === "comm" && X.comm != null ? `${X.comm} %` : undefined, chev: true, onClick: () => c.det("svm") }] });
   if (X.dijoSilla) out.push({ type: "note", tone: "info", icon: "info", t: E2("Dijiste que rentan su silla. Por ahora quedaste como «Empleados»: tú pones los precios y los depósitos llegan a tu cuenta. Todavía no se puede invitar a cada persona con su propia cuenta. Si pagas por porcentaje, elige «A comisión» arriba.",
@@ -110,7 +114,7 @@ export function serviciosBloques(c: Ctx): Sec {
     out.push({ type: "rows", k: v === "ext" ? g.name.es : g.name.es.toUpperCase(), cols: c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : undefined, items: G.map((s, j) => fila(c, X, s, j, G.length)) });
   }
   if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); // CA-5 · categoría con el catálogo encendido
-  if (!c.d.pro) out.push({ type: "note", tone: "warn", t: c.d.citasSinTope ? E2(`Con Free se ven ${c.d.itemsFree} en la página. Tus citas en línea no tienen límite.`, `On Free, ${c.d.itemsFree} show on the page. Your online visits have no limit.`) : E2(`Con Free se ven ${c.d.itemsFree} en la página y hasta ${c.d.tope} pedidos o citas al mes.`, `On Free, ${c.d.itemsFree} show on the page and up to ${c.d.tope} online orders or bookings a month.`), ...ctaPro(c, "Pro") });
+  if (!c.d.pro) out.push({ type: "note", tone: "warn", t: c.d.citasSinTope ? E2(`Con Free tu página enseña ${c.d.itemsFree}; el resto sale con «Ver todos». Tus citas en línea no tienen límite.`, `On Free, your page shows ${c.d.itemsFree}; the rest open with “See all”. Your online visits have no limit.`) : E2(`Con Free tu página enseña ${c.d.itemsFree} (el resto sale con «Ver todos») y recibes hasta ${c.d.tope} pedidos o citas al mes.`, `On Free, your page shows ${c.d.itemsFree} (the rest open with “See all”) and you get up to ${c.d.tope} online orders or bookings a month.`), ...ctaPro(c, "Pro") });
   return { blocks: out, ed: null };
 }
 function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
@@ -122,7 +126,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
   return {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
     m: `${durL(s.dur)}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN LA PERSONA", " · PRICE BY PERSON") : X.gente.length > 1 ? E2(` · LO HACEN ${s.hacen.length} DE ${X.gente.length}`, ` · ${s.hacen.length} OF ${X.gente.length} DO IT`) : ""}${s.opts.length ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
-    r: precio, tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null,
+    r: precio, tag: s.adm != null ? E2(...etiquetaOculto(s.adm)) : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null,
     ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
     onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])],
@@ -142,7 +146,7 @@ function filaNoche(c: Ctx, s: Servicio, j: number, n: number): Fila {
     : s.k === "evento" ? (c.svc?.eventos?.find((x) => x.id === s.a?.event_id)?.vivo ? E2("NOCHE ESPECIAL · ABRE SU EVENTO", "SPECIAL NIGHT · OPENS ITS EVENT") : E2("NOCHE ESPECIAL · SALE CUANDO SU EVENTO ESTÉ PUBLICADO", "SPECIAL NIGHT · SHOWS ONCE ITS EVENT IS LIVE")) : E2("POR FECHA · TE PIDEN LA FECHA POR MENSAJE", "BY DATE · THEY ASK FOR THE DATE BY MESSAGE");
   const dias = a.dows?.length ? ` · ${a.dows.map((d) => DOW[d]).join(", ").toUpperCase()}` : "";
   return { key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined, m: m + dias, r,
-    tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : s.k === "evento" && !c.svc?.eventos?.find((x) => x.id === s.a?.event_id)?.vivo ? E2("SIN EVENTO PUBLICADO", "NO LIVE EVENT") : null,
+    tag: s.adm != null ? E2(...etiquetaOculto(s.adm)) : s.oculto ? E2("OCULTO", "HIDDEN") : s.k === "evento" && !c.svc?.eventos?.find((x) => x.id === s.a?.event_id)?.vivo ? E2("SIN EVENTO PUBLICADO", "NO LIVE EVENT") : null,
     tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null || (s.k === "evento" && !c.svc?.eventos?.find((x) => x.id === s.a?.event_id)?.vivo), onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])] };
 }
@@ -154,14 +158,14 @@ function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
   const m = [f === "curso" ? E2(`CURSO · ${a.sem ?? 0} SEMANAS`, `COURSE · ${a.sem ?? 0} WEEKS`) : f === "tot" ? E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE") : f === "don" ? E2("DONATIVO SUGERIDO · SI NO PUEDEN, NO SE COBRA", "SUGGESTED DONATION · IF THEY CANNOT, NO CHARGE") : E2("GRATIS · LLEGAN A LA HORA", "FREE · THEY COME AT THE TIME"),
     a.dur ? (c.es ? a.dur.es : a.dur.en || a.dur.es).toUpperCase() : ""].filter(Boolean).join(" · ");
   return { key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined, m, r,
-    tag: s.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null, onClick: () => c.det(`svc:${s.id}`),
+    tag: s.adm != null ? E2(...etiquetaOculto(s.adm)) : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null, onClick: () => c.det(`svc:${s.id}`),
     acts: [...(j > 0 ? [{ l: E2("Subir", "Up"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }] : []), ...(j < n - 1 ? [{ l: E2("Bajar", "Down"), v: "soft", onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [])] };
 }
 
 /* ── Servicio: el editor (svcDet) ── */
 type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string;
   // Fiestas (4t): horas del paquete, invitados, montaje, lo que incluye (una por línea), unidad, invitados por unidad, mínimo.
-  fh: number; fcap: string; fmont: boolean; finc: string; fu: string; fper: string; fmin: number;
+  fh: number; fcap: string; fmont: boolean; finc: string; fdias: number[]; fu: string; fper: string; fmin: number;
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
   tsal: number[]; tfrom: string; tto: string; tdmin: number; tpax: number; tchild: string; twait: number;
   // Noche (4na): lista hasta, personas, cuántas mesas, por hora, depósito y noches en que vale.
@@ -183,7 +187,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     eg1: !!s0?.a?.g1, eteam: s0?.a?.team ?? true, fdur: s0?.a?.dur?.es ?? "", eno: (s0?.a?.no ?? []).map((z) => z.es).join("\n"), elvl: !!s0?.a?.lvl,
     nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
     tsal: s0?.a?.sal ?? [], tfrom: s0?.a?.from?.es ?? "", tto: s0?.a?.to?.es ?? "", tdmin: s0?.a?.dmin ?? 120, tpax: s0?.a?.pax ?? (s0?.k === "priv" ? 4 : 14), tchild: s0?.a?.child ? String(s0.a.child / 100) : "", twait: s0?.a?.wait ?? 0,
-    fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
+    fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fdias: s0?.a?.dias ?? [], fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
     unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : textoDeCentavos(s0.cents), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
@@ -191,7 +195,9 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
     : { ...sp0, name: "", en: "", desc: "", descEn: "", sec: sec0, newSec: ex && !secEx ? "Extras" : "", price: ex ? "5" : "", desde: !ex, dur: ex ? 10 : 30, buf: 0, foto: null, visible: true, hacen: Object.fromEntries(X.gente.map((p) => [p.id, ""])), opts: [] };
   const F = c.form<FSvc>(`det:svc:${id}`, base), d = F.d, setF = F.set, out: (Bloque | null)[] = [];
-  if (s0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este servicio: no sale en tu página. Motivo: ${s0.adm}`, `To’Latino hid this service: it is not on your page. Reason: ${s0.adm}`) });
+  const mano = notaMano(s0?.adm); // 1146 · en revisión por lo que dice su nombre: con cómo seguir
+  if (mano) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(mano.es, mano.en) });
+  else if (s0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este servicio: no sale en tu página. Motivo: ${s0.adm}`, `To’Latino hid this service: it is not on your page. Reason: ${s0.adm}`) });
   const secName = X.secciones.find((s) => s.id === d.sec)?.name.es ?? d.newSec;
   // CZ (0536) · «Gratis» lo marca el dueño, como en Oficios.tsx: las formas de GRATIS_K. Las que ya se llaman gratis (visita al salón, lo gratis de una iglesia) no llevan interruptor.
   // Al marcarlo se quita lo que cobra: un servicio gratis no lleva precio, «desde», opciones con precio ni depósito (el servidor lo vuelve a mirar).
@@ -200,7 +206,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     opts: d.opts.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: 0 })) })), hacen: Object.fromEntries(Object.entries(d.hacen).map(([k, v]) => [k, v == null ? null : ""])) }) }] }); };
   out.push({ type: "head", eye: `${ex ? "EXTRA" : E2("SERVICIO", "SERVICE")}${secName && !ex ? ` · ${secName.toUpperCase()}` : ""}`, t: isNew ? (ex ? E2("Nuevo extra", "New extra") : E2("Nuevo servicio", "New service")) : s0!.name.es, s: isNew ? (rub === "fe" ? E2("Con nombre y cómo se da ya sale en tu página.", "A name and how it is offered are enough to show on your page.") : rub === "noche" ? E2("Con nombre y qué es ya sale en tu página.", "A name and what it is are enough to show on your page.") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book.")) : undefined, onBack: back });
   out.push({ type: "photos", k: E2("FOTO · LA VE EL CLIENTE EN SERVICIOS Y AL RESERVAR", "PHOTO · CLIENTS SEE IT IN SERVICES AND WHEN BOOKING"), count: `${d.foto ? 1 : 0}/1`, cols: 3, items: d.foto ? [{ key: d.foto, bg: `url("${d.foto}")`, onClick: () => setF({ foto: null }) }] : [],
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.foto ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.url) setF({ foto: r.url }); else c.toast(r.mensaje ? r.mensaje[c.es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.foto ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("item", fs[0]!)); if (r.ok && r.url) setF({ foto: r.url }); else c.toast(r.mensaje ? r.mensaje[c.es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
   const gal = c.d.fotos.map((x) => x.url);
   if (gal.length && !d.foto) { out.push({ type: "acts", items: [{ l: ui.svGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ svGal: !ui.svGal }) }] });
     if (ui.svGal) out.push({ type: "photos", cols: 4, items: gal.slice(0, 12).map((ph) => ({ key: ph, bg: `url("${ph}")`, onClick: () => { setF({ foto: ph }); c.setUi({ svGal: false }); } })) }); }
@@ -241,6 +247,10 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       cajaCantidad(E2, { k: E2("INVITADOS POR UNIDAD · OPCIONAL", "GUESTS PER UNIT · OPTIONAL"), val: d.fper, decimales: 0, ph: "8", help: E2("Con esto la página dice cuántas necesitas: 120 invitados = 15 juegos.", "With this the page says how many you need: 120 guests = 15 sets."), onChange: (v) => setF({ fper: v }) }),
       { type: "step", t: E2("Mínimo de unidades", "Minimum units"), s: E2("1 = sin mínimo.", "1 = no minimum."), v: String(d.fmin), onM: () => setF({ fmin: Math.max(1, d.fmin - 1) }), onP: () => setF({ fmin: Math.min(1000, d.fmin + (d.fmin >= 10 ? 5 : 1)) }) });
     if (d.k === "pack" || d.k === "fijo" || d.k === "cotiza") out.push(cajaCantidad(E2, { k: E2("INVITADOS · OPCIONAL", "GUESTS · OPTIONAL"), val: d.fcap, decimales: 0, ph: "250", help: E2("Sale «HASTA 250 INVITADOS».", "Shows “UP TO 250 GUESTS”."), onChange: (v) => setF({ fcap: v }) }));
+    // S-59 · Los días en que se vende: el calendario del cliente ofrece solo esos y el servidor no acepta otro.
+    if (d.k !== "visita") out.push({ type: "chips", k: E2("DÍAS EN QUE SE VENDE", "DAYS IT IS SOLD"), help: d.fdias.length ? E2(`SE PIDE SOLO PARA ${diasVenta(d.fdias, true, true).toUpperCase()}`, `CAN ONLY BE REQUESTED ON ${diasVenta(d.fdias, false, true).toUpperCase()}`)
+      : NOMBRA_DIA.test(d.name) ? E2("EL NOMBRE DICE UN DÍA Y SE PUEDE PEDIR CUALQUIERA: MÁRCALOS AQUÍ", "THE NAME SAYS A DAY AND ANY CAN BE REQUESTED: MARK THEM HERE") : E2("SIN MARCAR, TODOS LOS DÍAS", "NONE MARKED MEANS EVERY DAY"),
+      items: [1, 2, 3, 4, 5, 6, 0].map((n) => ({ l: E2(diasVenta([n], true), diasVenta([n], false)).replace(/^./, (z) => z.toUpperCase()), v: d.fdias.includes(n) ? "selected" : "filter", onClick: () => setF({ fdias: d.fdias.includes(n) ? d.fdias.filter((z) => z !== n) : [...d.fdias, n] }) })) });
     if (d.k !== "visita") out.push({ type: "chips", items: [[false, E2("Sin montaje", "No setup")], [true, E2("Montaje incluido", "Setup included")]].map(([v, l]) => ({ l: l as string, v: d.fmont === v ? "selected" : "filter", onClick: () => setF({ fmont: v as boolean }) })) });
     if (d.k === "pack" || d.k === "cotiza" || d.k === "fijo") out.push({ type: "field", k: E2("LO QUE INCLUYE · UNO POR LÍNEA · OPCIONAL", "WHAT IS INCLUDED · ONE PER LINE · OPTIONAL"), val: d.finc, area: true, rows: 3, max: 360, ph: E2("Mesas, sillas y manteles\nPista y sonido básico", "Tables, chairs and linens\nDance floor and basic sound"),
       help: E2("Lo que no está escrito, no está incluido.", "What is not written is not included."), onChange: (v) => setF({ finc: v.slice(0, 360) }) });
@@ -389,7 +399,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "group", k: E2("EN TU PÁGINA", "ON YOUR PAGE") }, { type: "rows", items: [{ icon: "search", t: E2("Se ve en tu página", "Shows on your page"), s: d.visible ? E2("Sale en Servicios y se puede reservar.", "Shows in Services and can be booked.") : E2("Apagado: no sale ni se reserva. Queda guardado.", "Off: not shown or booked. It stays saved."), tgOn: d.visible, onTg: () => setF({ visible: !d.visible }) }] });
   const pr = prV, algunPrecio = gratis ? true : rub === "noche" && !ex ? (d.k !== "evento" || pr > 0) : rub === "fe" && !ex ? (d.k === "gratis" || d.k === "curso" || pr > 0) : rub && !ex ? (["free", "cotiza", "walk"].includes(d.k) || (d.k === "cons") || (rub === "ninos" && d.k !== "curso" && d.price !== "") || pr > 0) : chair && !ex ? Object.values(d.hacen).some((v) => enD(v) > 0) : pr > 0 || ex;
   const miss = [d.name.trim().length < 2 ? E2("nombre", "name") : null, algunPrecio ? null : E2("precio", "price"), ex || d.sec || d.newSec.trim() ? null : E2("categoría", "category")].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   const askDel = !isNew && ui.svDel === id;
   if (askDel) out.push({ type: "note", tone: "danger", icon: "trash", t: E2(`¿Quitar «${s0!.name.es}»? Las citas ya pedidas lo conservan. Si solo no lo ofreces por ahora, mejor apaga «Se ve en tu página».`, `Remove “${s0!.name.es}”? Booked appointments keep it. If you just don’t offer it for now, turn off “Shows on your page”.`) });
   const tail = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ svDel: null }); c.run(() => servicioQuitar(c.d.id, id), E2("Quitado. Las citas ya pedidas lo conservan.", "Removed. Booked appointments keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "ghost", onClick: () => c.setUi({ svDel: null }) }]
@@ -409,7 +419,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
     hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? enD(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
     opts: x.opts.map((g) => ({ ...g, tEn: enGuardado(g.t, gAntes), o: g.o.map((o) => ({ ...o, nEn: enGuardado(o.n, oAntes) })) })),
-    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, cap: enteroDe(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: enteroDe(x.fper) || undefined, u: uno(x.fu, a0?.u),
+    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, dias: x.fdias, cap: enteroDe(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: enteroDe(x.fper) || undefined, u: uno(x.fu, a0?.u),
       inc: lista(x.finc, 6, a0?.inc) } }
       : rub === "fe" && !ex ? { k: x.k, a: { sem: x.k === "curso" ? x.esem : undefined, dur: uno(x.fdur, a0?.dur),
         inc: lista(x.finc, 8, a0?.inc), no: lista(x.eno, 6, a0?.no) } }

@@ -20,7 +20,7 @@ const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const LANG = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { es: E2("Español", "Spanish"), en: E2("English", "English"), pt: E2("Português", "Portuguese"), ht: E2("Kreyòl", "Haitian Creole") }; };
 
-export function usePro(pp: ProPublico | null, es: boolean) {
+export function usePro(pp: ProPublico | null, es: boolean, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   if (!pp) return null;
@@ -55,7 +55,7 @@ export function usePro(pp: ProPublico | null, es: boolean) {
   const desde = cons && !cons.cents ? E2("Consulta gratis", "Free consultation") : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
   const llamar = () => { if (pp.negocio.telefono) location.href = `tel:${pp.negocio.telefono}`; };
   const llegar = () => abrirComoLlegar({ dir: pp.negocio.direccion ?? pp.negocio.nombre });
-  return { pp, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, 4).map(item), llamar, llegar };
+  return { pp, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, tope).map(item), total: pp.servicios.length, llamar, llegar };
 }
 export type Pr = NonNullable<ReturnType<typeof usePro>>;
 

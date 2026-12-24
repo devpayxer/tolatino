@@ -160,7 +160,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const borradas = [];
       let rotaKey = null;
       const MED = { mediosListos: () => true, borrarObjeto: async (k) => { if (k === rotaKey) throw new Error('almacenamiento 503 (prueba)'); borradas.push(k); } };
-      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
+      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
       const arch = async () => { const u = await usuario('Datos'), k = `privado/exportes/${randomUUID()}.zip`;
         // Sin el disparador (al insertar, la base la deja «pendiente» y sin archivo): uno que falló con su archivo en el almacén, de hace mucho.
         return { k, id: (await replica(() => q1(`insert into data_exports (user_id, status, media_key, requested_at, error) values ($1::uuid, 'fallo', $2, now() - interval '400 days', 'prueba') returning id::text`, [u, k]))).id }; };
@@ -613,7 +613,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 32 · fotosRevision: dos fotos retenidas; la primera lanza → la segunda se vuelve a revisar ──
     {
       const R0 = { on: false, p: {} };
-      const FR = cargar('apps/web/lib/fotos-revision.ts', { './motivos-plantilla': { MOTIVO_VOLVIO: { es: '', en: '' } }, './apelaciones': { cerrarApelacionesDe: async () => [] }, './avisos': AVISOS, './db': base, './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './fotos-privadas': {}, './fotos-variantes': {}, './fotos-segunda-opinion': {},
+      const FR = cargar('apps/web/lib/fotos-revision.ts', { './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': base }), './motivos-plantilla': { MOTIVO_VOLVIO: { es: '', en: '' } }, './apelaciones': { cerrarApelacionesDe: async () => [] }, './avisos': AVISOS, './db': base, './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './fotos-privadas': {}, './fotos-variantes': {}, './fotos-segunda-opinion': {},
         './medios': { ...MED, leerObjeto: async () => { throw new Error('almacenamiento 404: NoSuchKey'); } }, './moderacion': { reglasMod: async () => ({ foto1: R0, foto2: { on: true, p: {} }, foto3: R0, foto4: R0 }) }, './moderacion-img': {},
         './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './db': base, './medios': MED, './fotos-privadas': {}, './fotos-variantes': {} }) });
       const ret = async () => { const id = await foto({ kind: 'business', owner: 'b9t9b', url: '/medios/n/ID.jpg', by: subio2, privada: false, status: 'review' });

@@ -5,13 +5,13 @@ import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { motivoVigente } from "@/lib/rastro-lectura";
-import { llavesAEntregar } from "@/lib/fotos-privadas";
+import { llavesAEntregar, RESERVADA_SQL } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
 import { fotoRetenida } from "@/lib/retencion-legal";
 import { ayudaDeSalud, ayudaResuelta, vidrioVigente } from "@/lib/sistema/vidrio";
 
 /* Ver una foto privada de una ayuda (Salud y Pro). La ven: quien la subió; el negocio de esa solicitud (con permiso de
-   citas); el equipo de To'Latino que trabaja Soporte en esa ciudad, y cada vez queda en la auditoría («vidrio roto»). 9j: si la ayuda es de Salud,
+   citas), salvo en un reporte de seguridad; el equipo de To'Latino que trabaja Soporte en esa ciudad, y cada vez queda en la auditoría («vidrio roto»). 9j: si la ayuda es de Salud,
    el equipo primero escribe el motivo (break_glass, 10 minutos); sin eso, 404.
    7b · La foto de un caso de Soporte (owner_kind 'support'): quien la subió, quien abrió el caso, el dueño del negocio si el caso es de
    su negocio, y el equipo con Soporte › ver en esa ciudad (auditado). El negocio de una operación NUNCA ve la foto de un caso con To'Latino.
@@ -24,9 +24,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
   if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
-  const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null;
+  const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null; reservada: boolean;
     tk: string | null; tkcerrado: boolean | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
-    `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum,
+    `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum, coalesce(${RESERVADA_SQL}, false) as reservada,
             sc.number as tk, sc.status in ('resolved', 'merged') as tkcerrado, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
        from media m left join help_requests h on m.owner_kind = 'help' and h.id = entero_o_nulo(m.owner_id)
        left join support_cases sc on m.owner_kind = 'support' and sc.id = entero_o_nulo(m.owner_id)
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
   }
-  if (!ok && m.biz) ok = !!(await accesoPanel(m.biz, "ord"));
+  if (!ok && m.biz && !m.reservada) ok = !!(await accesoPanel(m.biz, "ord"));
   if (!ok && m.biz) {
     const s = await staff();
     // 9j · «Vidrio roto»: la foto de una ayuda de Salud (consultorio) solo con un motivo escrito y vigente de esta persona (lib/sistema/vidrio.ts).

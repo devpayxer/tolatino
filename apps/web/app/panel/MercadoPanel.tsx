@@ -13,7 +13,7 @@ import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMerc, MercadoVista } from "@/lib/mercado";
 import type { AjustesPed } from "@/lib/pedidos";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { mercCancelarNegocio, mercNoEntregado, mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
 import { avisoTarde, noEntregaBloques, puedeCerrar } from "./NoEntrega";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, motivoCxNegTexto, OTRO_MAX, OTRO_MIN, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
@@ -127,7 +127,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   out.push(avisoTarde(c, x.tarde));
   if (x.st === "declined" && x.rechazo) out.push({ type: "note", tone: "ink", icon: "close", t: `${E2("No lo aceptaste", "You declined it")}: ${nm(x.rechazo)}.` });
   // C-4a · «No puedo» pide el motivo; aceptado y no listo, «Más minutos».
-  if (x.st === "pending") out.push(...rechazoBloques(c, { numero: x.numero, entrega: x.modo === "delivery", tarjeta: !x.local, rechazar: (m) => c.run(() => mercPaso(c.d.id, x.numero, "rechazar", m), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : x.local ? E2("Listo: el cliente ya lo sabe.", "Done: the client knows.") : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }));
+  if (x.st === "pending") out.push(...rechazoBloques(c, { numero: x.numero, entrega: x.modo === "delivery", tarjeta: !x.local, rechazar: (m) => c.run(() => mercPaso(c.d.id, x.numero, "rechazar", m), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : r?.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Listo: el cliente ya lo sabe.", "Done: the client knows."))) }));
   if (x.st === "pending" && !rechazoAbierto(c, x.numero)) out.push({ type: "acts", items: [
     { l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "aceptar"), E2("Aceptado. Ahora arma y pesa.", "Accepted. Now prepare and weigh.")) },
     { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => abrirRechazo(c, `merc:${x.numero}`, x.numero) }] });
@@ -148,7 +148,7 @@ export function mercadoDetalle(c: Ctx): Sec {
     if (l.peso) {
       out.push(cajaCantidad(E2, { k: `${E2("PESO REAL · LB", "REAL WEIGHT · LB")} · ${nm(l.name).toUpperCase()}`, val: w.lb, decimales: 3, ph: String(l.lb), onChange: (v) => c.setUi({ [k]: { ...w, lb: v } }) }));
       out.push({ type: "photos", k: `${E2("FOTO DE LA BALANZA · OBLIGATORIA", "SCALE PHOTO · REQUIRED")} · ${nm(l.name).toUpperCase()}`, cols: 3, items: w.foto ? [{ key: w.foto.id, bg: `url("${w.foto.url}")` }] : (l.foto ? [{ key: l.foto, bg: `url("${l.foto}")`, tag: E2("GUARDADA", "SAVED") }] : []),
-        addL: `${E2("Foto de", "Photo of")} ${nm(l.name)}`, onAdd: () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!, "privado"); if (r.ok && r.id && r.url) c.setUi({ [k]: { ...w, foto: { id: r.id, url: r.url } } }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
+        addL: `${E2("Foto de", "Photo of")} ${nm(l.name)}`, onAdd: () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("request", fs[0]!), "privado"); if (r.ok && r.id && r.url) c.setUi({ [k]: { ...w, foto: { id: r.id, url: r.url } } }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
     }
     const elegir = ui.mNoHay === l.id;
     out.push({ type: "acts", items: [

@@ -32,6 +32,7 @@ const casos = [
   [L + 'avisos.ts', 'return punto && /[.!?…]\\s*$/.test(s) ? s.trimEnd() : s + punto;', 'return s + punto;', 'no pone un punto después'],
   // (7) S-66 · (8) nunca baja · (9) la cuenta borrada
   [AP, '  if (a.oculta_hoy) a.por_suya = true;\n', '', 'S-66 en el servidor'],
+  [AP, '        and coalesce(cuenta_que_queda(apelado_oculto_por(target_kind, target_id)) <> cuenta_que_queda($2::uuid), true)\n', '', 'S-66 al cerrar por el caso'],
   [MG, "    if cuenta_que_queda(new.decided_by) = cuenta_que_queda(apelado_oculto_por(old.target_kind, old.target_id)) then raise", '    if false then raise', 'S-66 en la base'],
   [L + 'admin-colas.ts', 'const mia = sanciono || hoy;', 'const mia = sanciono;', 'S-66 en la ficha'],
   [AP, '  await ponerCuentaAlDia(c, s.userId);', "  if (s.kind !== \"adv\") await c.query(`update users set status = $2, status_reason = $3 where id = $1`, [s.userId, k.estado, s.motivo]);", 'lo pone solo ponerCuentaAlDia()'],

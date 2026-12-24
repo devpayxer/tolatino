@@ -34,6 +34,8 @@ const guarda = (n, min) => mueve(n, (c, id) => c.query(`update operation_delays 
 const DD = (n) => mueve(n, (c, id) => c.query(`insert into drive_deliveries (operation_id, business_id, city_id, attempt, external_delivery_id, status) select o.id, o.business_id, o.city_id, 1, 'tl-prueba-' || o.id, 'created' from operations o where o.id = $1`, [id]));
 const barre = async () => { try { await T.barrerPedidosTarde(); return true; } catch (e) { return String(e.message); } };
 
+// COM-26 · Como el panel: se manda la hora que decía el botón.
+const propon = async (b, n, u, min) => T.proponerHora(b, n, u, min, (await T.tardeDelPanel(b, n))?.propone?.find((o) => o.min === min)?.at ?? null);
 (async () => {
   try {
     const RC = await MARG.reglaCargos(db, 'hzl');
@@ -67,7 +69,7 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     let n = await pide(), x = await est(n);
     ok(x.status === 'confirmed' && x.pago === 'captured', 'aceptado y cobrado', x);
     ok((await T.tardeDelCliente(U, n)) === null && (await T.tardeDelPanel(B, n)) === null && !(await CX.cancelarTardeCliente(U, n)).ok, 'antes de su hora: nada que decidir y no se cancela por aquí');
-    ok(!(await T.proponerHora(B, n, DU, 15)).ok, 'antes de su hora no se propone otra');
+    ok(!(await propon(B, n, DU, 15)).ok, 'antes de su hora no se propone otra');
     await era(n, 1); ok((await barre()) === true, 'el barrido corre'); let a = await avisos(n, 'biz_tarde');
     ok(a.length === 1 && a[0].uid === DU && a[0].body.includes(`#${n}`) && (await avisos(n, 'ord_tardando')).length === 0, `a su hora se entera el negocio: «${a[0]?.body}»`, a);
     ok((await PED.pedidoNegocio(B, n)).vaTarde === true && /^Va tarde · era para las? /.test((await PED.pedidoNegocio(B, n)).s.es), 'la lista del panel dice que va tarde', (await PED.pedidoNegocio(B, n)).s);
@@ -78,7 +80,7 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     ok((await T.seguirEsperando(U, n)).ok && (await T.tardeDelCliente(U, n)).espera && (await T.tardeDelPanel(B, n)).espera, '«Seguir esperando»: lo ven los dos');
     await barre(); ok((await avisos(n, 'biz_tarde')).length === 1 && (await avisos(n, 'ord_tardando')).length === 1, 'los avisos salen una vez');
     await era(n, 31); ok((await T.tardeDelCliente(U, n)).puede, 'a los 30 min puede cancelar, aunque dijo que esperaba');
-    ok(!(await CX.cancelarTardeCliente(U2, n)).ok && (await T.tardeDelCliente(U2, n)) === null && !(await T.seguirEsperando(U2, n)).ok && (await T.tardeDelPanel(B2, n)) === null && !(await T.proponerHora(B2, n, DU, 15)).ok && !(await T.cerrarNoRecogido({ negocio: B2, userId: DU }, n)).ok, 'otra persona u otro negocio: nada');
+    ok(!(await CX.cancelarTardeCliente(U2, n)).ok && (await T.tardeDelCliente(U2, n)) === null && !(await T.seguirEsperando(U2, n)).ok && (await T.tardeDelPanel(B2, n)) === null && !(await propon(B2, n, DU, 15)).ok && !(await T.cerrarNoRecogido({ negocio: B2, userId: DU }, n)).ok, 'otra persona u otro negocio: nada');
     const dos = await Promise.all([CX.cancelarTardeCliente(U, n), CX.cancelarTardeCliente(U, n), CX.cancelarTardeSolo(n)]); x = await est(n);
     ok(dos.some((r) => r.ok) && x.status === 'cancelled' && x.por === 'user' && x.motivo === 'sin_listo' && x.pago === 'refunded' && x.ref === x.cobro && x.devs === 1, 'dos toques y el reloj a la vez: se cancela una vez y vuelve todo, una vez', [dos, x]);
     ok((await avisos(n, 'ord_cx_tarde')).length === 1 && (await avisos(n, 'biz_cx_tarde')).length === 1, `los dos se enteran: «${(await avisos(n, 'ord_cx_tarde'))[0]?.body}» · «${(await avisos(n, 'biz_cx_tarde'))[0]?.body}»`);
@@ -89,17 +91,35 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     console.log('2 · La otra hora');
     n = await pide(); await era(n, 5); await barre(); let p = await T.tardeDelPanel(B, n);
     ok(p.propone.length === 6 && p.propone.every((o) => /^(las?|el) /.test(o.hora.es)), 'el panel ofrece horas ya calculadas', p.propone);
-    ok(!(await T.proponerHora(B, n, DU, 7)).ok && !(await T.proponerHora(B, n, DU, 'x')).ok && !(await T.proponerHora(B, n, DU, 1440)).ok, 'una hora que no está en la lista, no');
-    const r1 = await T.proponerHora(B, n, DU, 30); t = await T.tardeDelCliente(U, n);
+    ok(!(await propon(B, n, DU, 7)).ok && !(await propon(B, n, DU, 'x')).ok && !(await propon(B, n, DU, 1440)).ok, 'una hora que no está en la lista, no');
+    // COM-26 · El botón decía una hora y, entre medias, la lista avanzó cinco minutos: se manda la que decía. Lo que no salió en la lista, no.
+    const o30 = p.propone.find((o) => o.min === 30), hace = (o, m) => new Date(Date.parse(o.at) - m * 60000).toISOString(), malas = [undefined, null, '', 'x', hace(o30, 20), hace(o30, 3), hace(o30, -10), '2020-01-01T10:00:00.000Z'], res = [];
+    for (const v of malas) res.push((await T.proponerHora(B, n, DU, 30, v)).ok); ok(res.every((r) => !r) && !(await T.tardeDelPanel(B, n)).nueva, 'sin la hora que se vio, o con una que no estaba, no se propone nada', res);
+    { const m = await pide(); await era(m, 5); const pm = await T.tardeDelPanel(B, m), v = hace(pm.propone.find((o) => o.min === 30), 5), rv = await T.proponerHora(B, m, DU, 30, v), g = await q1(`select d.new_at from operation_delays d join operations o on o.id = d.operation_id where o.number = $1`, [m]);
+      ok(rv.ok && g?.new_at?.toISOString() === v, 'la lista ya avanzó cinco minutos: se guarda la hora que decía el botón', [rv, v, g]); }
+    const r1 = await propon(B, n, DU, 30); t = await T.tardeDelCliente(U, n);
     ok(r1.ok && t.nueva && !t.acepto && t.puede && (await avisos(n, 'ord_otra_hora')).length === 1, `el cliente la ve y puede decir que no: «${(await avisos(n, 'ord_otra_hora'))[0]?.body}»`, [r1, t]);
-    ok(!(await T.proponerHora(B, n, DU, 30)).ok, 'otra encima, no: primero pasa la que propuso');
+    ok(!(await propon(B, n, DU, 30)).ok, 'otra encima, no: primero pasa la que propuso');
     ok(!(await T.aceptarHora(U, n, '2020-01-01 10:00')).ok && !(await T.aceptarHora(U2, n, t.visto)).ok, 'acepta solo quien pidió y solo la hora que vio');
     ok((await T.aceptarHora(U, n, t.visto)).ok && !(await T.aceptarHora(U, n, t.visto)).ok, 'la acepta, una vez'); t = await T.tardeDelCliente(U, n);
     ok(t.acepto && !t.puede && !(await CX.cancelarTardeCliente(U, n)).ok && (await avisos(n, 'biz_otra_hora_ok')).length === 1, 'aceptada: ya no se cancela y el negocio lo sabe', t);
     await era(n, 200); await avisado(n, 190); await barre(); ok((await est(n)).status === 'confirmed', 'con la otra hora por llegar, el reloj viejo no lo cancela');
     await otraFue(n, 16); ok((await T.tardeDelCliente(U, n)).puede, 'pasó también la otra: puede cancelar otra vez');
+    { // Con entrega, aceptar otra hora de salida mueve la de llegada en las tres pantallas, y una segunda propuesta no suma el viaje dos veces (COM-11).
+      const nd = await pide({ envio: true }), et = async () => (await q1(`select (o.details->'eta'->>'d1')::int as d1, (o.details->'eta'->>'d2')::int as d2, extract(hour from d.new_at at time zone c.timezone)::int * 60 + extract(minute from d.new_at at time zone c.timezone)::int as sale,
+        extract(hour from o.ready_at at time zone c.timezone)::int * 60 + extract(minute from o.ready_at at time zone c.timezone)::int as listo from operations o join cities c on c.id = o.city_id left join operation_delays d on d.operation_id = o.id where o.number = $1`, [nd]));
+      const m = (a, b) => (a - b + 1440) % 1440, a0 = await et(), viaje = m(a0.d1, a0.listo), ancho = m(a0.d2, a0.d1);
+      const acepta = async (min) => { const r = await propon(B, nd, DU, min); if (!r.ok) throw new Error(r.msg.es); const antes = await et(); if (!(await T.aceptarHora(U, nd, (await T.tardeDelCliente(U, nd)).visto)).ok) throw new Error('no la aceptó'); return [antes, await et()]; };
+      await mueve(nd, (c, id) => c.query(`update operations set promised_at = now() - interval '5 minutes' where id = $1`, [id])); const [p1, e1] = await acepta(30);
+      ok(p1.d1 === a0.d1 && m(e1.d1, e1.sale) === viaje && m(e1.d2, e1.d1) === ancho, 'con entrega: al aceptar, la llegada es la salida nueva más el viaje; antes de aceptar no se mueve', [a0, p1, e1]);
+      const hh = (x) => `${Math.floor(x / 60) % 12 || 12}:${String(x % 60).padStart(2, '0')}`, pv = await PEDIR.pedidoDe(U, nd, 'es'), pn = await PED.pedidoNegocio(B, nd);
+      ok(pn.entrega.llega.startsWith(hh(e1.d1)) && pv.entrega.llega.startsWith(hh(e1.d1)), 'el panel y el cliente leen la misma llegada', [pn.entrega.llega, pv.entrega.llega]);
+      await otraFue(nd, 1); const [, e2] = await acepta(45); ok(m(e2.d1, e2.sale) === viaje && m(e2.d2, e2.d1) === ancho, 'la segunda vez tampoco se alarga el viaje', e2); }
+    { // Listo para recoger: su página dice hasta cuándo se guarda y qué pasa después, desde el primer momento (COM-12).
+      const nl = await pide(); ok((await T.guardaDelCliente(U, nl)) === null, 'antes de estar listo no dice hasta cuándo se guarda'); if (!(await PED.cambiarPaso(B, nl, 'listo', DU)).ok) throw new Error('no se marcó listo');
+      const g = await T.guardaDelCliente(U, nl); ok(/^Te lo guardan hasta /.test(g?.es) && /no se devuelve/.test(g.es) && /not refunded/.test(g.en) && (await T.guardaDelCliente(U2, nl)) === null, `listo: «${g?.es}»; solo a quien pidió`, g); }
     await barre(); ok((await avisos(n, 'biz_tarde')).length === 2 && (await avisos(n, 'ord_tardando')).length === 1, 'y se vuelve a avisar, por la hora nueva', [await avisos(n, 'biz_tarde'), await avisos(n, 'ord_tardando')]);
-    ok((await T.proponerHora(B, n, DU, 10)).ok, 'puede proponer una segunda'); await otraFue(n, 1); ok(!(await T.proponerHora(B, n, DU, 10)).ok, 'una tercera, no');
+    ok((await propon(B, n, DU, 10)).ok, 'puede proponer una segunda'); await otraFue(n, 1); ok(!(await propon(B, n, DU, 10)).ok, 'una tercera, no');
     ok((await PED.cambiarPaso(B, n, 'listo', DU)).ok && (await T.tardeDelCliente(U, n)) === null && !(await CX.cancelarTardeCliente(U, n)).ok, 'marcado listo: ya no se cancela por tarde');
 
     console.log('3 · Nadie contesta: el equipo y el cierre solo');
@@ -131,7 +151,7 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     p = await T.tardeDelPanel(B, n); // De madrugada, «mañana a la misma hora» que ayer a las 11:31 PM es hoy: se compara el instante, no la palabra.
     const mm = await q1(`select extract(epoch from (o.scheduled_at + interval '1 day') - now())::int as s from operations o where o.number = $1`, [n]), hoyLocal = (await q1(`select ((now() + make_interval(secs => $1::int)) at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date as v`, [mm.s])).v;
     ok(p.propone.some((o) => o.min === 1440 && /^el /.test(o.hora.es) === !hoyLocal), 'puede proponer mañana a la misma hora', p.propone);
-    const antes = await pide({ enc: dia }); await era(antes, -120); p = await T.tardeDelPanel(B, antes); ok(p.propone.length && p.propone.every((o) => o.min >= 120) && !(await T.proponerHora(B, antes, DU, 60)).ok, 'antes de su hora solo se ofrecen horas después de la prometida', p.propone);
+    const antes = await pide({ enc: dia }); await era(antes, -120); p = await T.tardeDelPanel(B, antes); ok(p.propone.length && p.propone.every((o) => o.min >= 120) && !(await propon(B, antes, DU, 60)).ok, 'antes de su hora solo se ofrecen horas después de la prometida', p.propone);
     await era(n, 61); await barre(); ok(!(await alerta(n)), 'al equipo no a la hora'); await era(n, 181); await barre(); ok(!!(await alerta(n)) && (await est(n)).status === 'confirmed', 'sí a las 3 horas, y sigue vivo');
     await era(n, 24 * 60 + 1); await avisado(n, 24 * 60); await barre(); x = await est(n); ok(x.status === 'cancelled' && x.por === 'system' && x.ref === x.cobro && x.devs === 1, 'a las 24 h se cancela solo y vuelve todo', x);
     await mueve(n, (c, id) => c.query(`update operations set updated_at = now() - interval '1 hour' where id = $1`, [id])); await ENCS.barrerEncargosSinDevolver(); ok((await est(n)).devs === 1, 'el barrido de los encargos no devuelve otra vez');

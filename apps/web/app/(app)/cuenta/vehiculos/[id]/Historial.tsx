@@ -91,7 +91,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     acts: [[E2("Reservar", "Book"), "primary", () => recRes(r)], [E2("Ya lo hice", "Done"), "secondary", () => recYa(r)], ...(r.toca ? [[E2("En 2 semanas", "In 2 weeks"), "secondary", () => recOtra(r)] as [string, string, () => void]] : []), [E2("No me avises", "Stop"), "secondary", () => recNo(r)]] });
 
   const blocks: (Bloque | false)[] = nuevo ? [
-    !!err && { type: "note", tone: "danger", ic: "warning", s: err },
+    !!err && { type: "note", tone: "danger", ic: "warning", s: err, fallo: true },
     { type: "form", fields: [
       { k: E2("¿QUÉ TE RECORDAMOS?", "WHAT SHOULD WE REMIND YOU?"), v: fr.que, onV: (x) => { setFr({ ...fr, que: x }); setErr(null); }, max: 80, ph: E2("Ej.: Cambiar las plumas del limpiaparabrisas", "E.g. Replace the wiper blades") },
       { k: E2("FECHA", "DATE"), opt: E2("LO QUE LLEGUE PRIMERO", "WHICHEVER COMES FIRST"), v: fr.fecha, onV: (x) => { setFr({ ...fr, fecha: x }); setErr(null); }, type: "date", max: 10 },
@@ -101,7 +101,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     { type: "note", tone: "info", ic: "bell", s: E2("Te avisamos por la app a la hora de tu ciudad. Puedes apagarlos en Mi cuenta › Avisos.", "We notify you in the app at your city's time. You can turn them off in My account › Notifications.") },
     { type: "acts", btns: [[E2("Crear recordatorio", "Create reminder"), "primary", "check", crearRec, ocupado], [E2("Volver", "Back"), "secondary", "chevronLeft", () => { setNuevo(false); setErr(null); }]], cols: "repeat(2,minmax(0,220px))" },
   ] : anotar ? [
-    !!err && { type: "note", tone: "danger", ic: "warning", s: err },
+    !!err && { type: "note", tone: "danger", ic: "warning", s: err, fallo: true },
     { type: "form", fields: [
       { k: E2("¿QUÉ LE HICISTE?", "WHAT DID YOU DO?"), v: f.que, onV: (x) => { setF({ ...f, que: x }); setErr(null); }, max: 80, ph: E2("Ej.: Cambio de aceite y filtro", "E.g. Oil and filter change") },
       { k: E2("FECHA", "DATE"), v: f.fecha, onV: (x) => { setF({ ...f, fecha: x }); setErr(null); }, type: "date", max: 10 },

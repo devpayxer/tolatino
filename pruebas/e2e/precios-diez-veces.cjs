@@ -62,8 +62,8 @@ const persona = (rol, cities) => { const tel = telefonoLibre('5705552'); const i
     console.log('4 · Muy por encima de lo suyo');
     // Un negocio de prueba propio: cuatro precios más y el suyo. La mediana de $10, $11, $13 y $20 es $12: a $120 salta y a $119.99 no.
     const cat = (c) => sql(`select id from businesses where status = 'active' and category_id = '${c}' and city_id = 'hzl' and id not like 'alta%' and exists (select 1 from items i where i.business_id = businesses.id and i.module = 'svc' and i.removed_at is null) order by id limit 1`);
-    const nuevo = (biz, mod, n, c, col = '', val = '') => { const id = sql(`insert into items (business_id, module, name, price_cents, unit${col}) values ('${biz}', '${mod}', '{"es": "${n} ${T}", "en": "${n} ${T} EN"}', ${c}, 'z${T}'${val}) returning id`).split('\n')[0]; lej.push(id); return id; };
-    // La unidad propia («z…») separa este grupo de lo que el negocio ya tiene.
+    const nuevo = (biz, mod, n, c, col = '', val = '') => { const id = sql(`insert into items (business_id, module, name, price_cents, unit${col}) values ('${biz}', '${mod}', '{"es": "${n} ${T}", "en": "${n} ${T} EN"}', ${c}, 'semana'${val}) returning id`).split('\n')[0]; lej.push(id); return id; };
+    // La unidad («semana», que ningún servicio de ejemplo usa) separa este grupo de lo que el negocio ya tiene.
     const AUTO = cat('NEG-AUTO'); for (const c of [1000, 1100, 1300]) nuevo(AUTO, 'svc', 'Normal', c);
     const X = nuevo(AUTO, 'svc', 'Bujías', 12000), lista = async (q) => { await q.goto(B + '/admin/negocios?vista=px&de=lejos'); let s = ''; for (let i = 0; i < 40; i++) { await q.getByText('Muy por encima de lo suyo').waitFor(); s += await txt(q); const sig = q.getByRole('button', { name: /Siguiente/ }); if (!(await sig.count()) || !(await sig.isEnabled())) break; const u = q.url(); await sig.click(); await q.waitForURL((x) => x.href !== u); } return s; };
     ok(!(await lista(p)).includes(`Bujías ${T}`), 'con tres precios más, no dice nada');

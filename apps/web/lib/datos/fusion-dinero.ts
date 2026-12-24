@@ -18,6 +18,7 @@ export const DINERO: readonly Falta[] = [
   { k: "semanal", t: { es: "Un Mandao de cada semana sin terminar: la persona lo quita, o lo quitas tú en el envío, y lo vuelve a pedir en la cuenta que queda.", en: "An active weekly Mandao: the person removes it, or you remove it in the delivery, and they request it again in the account that stays." } },
   { k: "retencion", t: { es: "Dinero retenido en su tarjeta: espera a que se cobre o se suelte (7 días como mucho).", en: "Money on hold on their card: wait until it is charged or released (7 days at most)." } },
   { k: "cobro", t: { es: "Un cobro de una renta o de un plan en camino: espera a que el banco conteste.", en: "A rental or plan charge on its way: wait for the bank to answer." } },
+  { k: "mesa", t: { es: "La garantía de una mesa sin cerrar: espera a que pase la reservación o a que se cancele; si está por cobrar, en disputa o por devolver, decídela en Transacciones.", en: "An open table guarantee: wait until the reservation passes or is cancelled; if it is to be charged, disputed or owed back, decide it in Transactions." } },
   { k: "devolucion", t: { es: "Una devolución sin terminar: espera a que llegue o resuélvela en Transacciones.", en: "An unfinished refund: wait until it arrives or resolve it in Transactions." } },
   { k: "reclamo", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery or a bank dispute. Close it first." } },
 ];
@@ -43,6 +44,8 @@ const ATRAS = `select u.id::text, array_remove(array[
       then 'retencion' end,
     case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta') and f.status = 'pending')
       then 'cobro' end,
+    case when exists (select 1 from reservation_guarantees g where g.user_id = u.id and g.status in ('active', 'due', 'disputed', 'charging', 'owed_back'))
+      then 'mesa' end,
     case when exists (select 1 from leg_charge_refunds r join leg_charges l on l.id = r.charge_id where l.payer_user = u.id and (r.status in ('awaiting', 'pending') or (r.status = 'failed' and exists (select 1 from money_alerts a where a.kind = 'refund_failed' and a.subject_id = 'leg_charge_refunds:' || r.id
          and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')))))
        or exists (select 1 from refunds r where r.payment_id in (select p.id from payments p where p.user_id = u.id) and r.status = 'pending') or exists (select 1 from support_refunds r where r.payment_id in (select p.id from payments p where p.user_id = u.id) and r.status = 'pending')

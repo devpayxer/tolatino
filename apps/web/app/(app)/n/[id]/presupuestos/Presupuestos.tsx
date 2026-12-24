@@ -2,13 +2,14 @@
 /* APP-NEG-HOGAR-PRESUPUESTOS (diseño neg-hogar-mas.js › pqForm): «Presupuesto a hasta 3». Tu casa, qué quieres hacer (lo
    mismo para todos, para poder comparar), dónde, medidas, lo que pide el perfil del servicio (preguntas, fotos, seguro) y a quién se lo mandas (hasta sol_hg_n; el de la ficha primero, luego
    los más cerca; quien no puede tomarlo dice por qué y no se elige). Con un solo negocio, la pantalla lo dice y no promete comparar. Gratis, no te compromete. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { CandPq } from "@/lib/solicitudes";
 import { horasTxt } from "@/lib/plazo-txt";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { HojaCasa, PreguntasServicio, casaMeta, compatCasa, useOficio } from "../Oficios";
 import { pedirPresupuestos } from "./acciones";
@@ -46,7 +47,7 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {
@@ -127,7 +128,7 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{E2("Son rangos para comparar; el presupuesto por línea sale en la visita. Apruebas cada parte.", "These are ranges to compare; the line-by-line estimate comes at the visit. You approve each part.")}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

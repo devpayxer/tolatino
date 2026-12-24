@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, CONTROL_OK } from "./visible-publico";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
@@ -19,13 +20,13 @@ import { diasEspeciales, horasDelDia, rangosDia, type Semana } from "./dias-espe
      items_fe_sin_deposito), el plan de pagos es texto. */
 type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
-type Fila = { subs: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; answers: RespFe | null; confirmado: string | null; transmision: string | null; agot: string | null;
+type Fila = { subs: string[]; vista: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; answers: RespFe | null; confirmado: string | null; transmision: string | null; agot: string | null;
   cat: boolean | null; h24: boolean | null; plan_n: number | null; rep: RepFe | null; hoy: string; ahora: number; cerrado: string | null; rep0: string | null };
 
 export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrFe | null> {
   const b = (await c.query<Fila>(
     `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
-            b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.answers, s.sched_checked_on::text as confirmado, s.stream_url as transmision, s.out_today_on::text as agot, s.catequesis_open as cat,
+            coalesce((select array_agg(sc.name->>'es' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as vista, b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.answers, s.sched_checked_on::text as confirmado, s.stream_url as transmision, s.out_today_on::text as agot, s.catequesis_open as cat,
             s.h24, s.plan_n, s.rep_days as rep, ${HOY_SQL}::text as hoy, b.category_attrs->>'rep' as rep0,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
             case when b.temp_closed_until > now() then (b.temp_closed_until at time zone ci.timezone)::date::text end as cerrado
@@ -33,8 +34,8 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   if (!b) return null;
   // Una tras otra: herramientaFe también corre dentro de la transacción del panel (guardián transaccionEnFila).
   const H = await c.query<HorarioFe>(`select id::text, dow, start_min as min, end_min as fin, label, lang, kind from worship_times where business_id = $1 and removed_at is null order by dow, start_min, worship_times.id`, [negocio]);
-  const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean }>(
-    `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende from items
+  const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean; ok: boolean }>(
+    `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende, ${CONTROL_OK("items")} as ok from items
       where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by sort, items.id`, [negocio]);
   const fv = b.fv ?? [], kind = kindFeDe(b.tipo, b.ov), help = (b.help ?? AYUDA.map((a) => a[0]).filter((a) => fv.includes(a))) as HelpFe[];
   const E = conHorarios(kind) ? (await c.query<FechaFe>(
@@ -54,13 +55,14 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   const ayudaViva = ayudaHor.filter((x) => help.includes(x.que) || (kind === "ayuda" && x.que === "despensa"));
   const ayudaDia = lleva ? await diaDeAyuda(c, negocio, kind, ayudaViva, b.hoy) : null;
   return {
-    kind, forzado: !!b.ov, subs: b.subs, horarios: H.rows,
+    kind, forzado: !!b.ov, subs: b.subs, subsVista: b.vista, horarios: H.rows,
     // Sin fila todavía: lo que dice hoy la página (los tags del prototipo), como state() L183–184.
     bil: b.bil ?? fv.includes("bil"), help, sinid: b.sinid ?? fv.includes("sinid"),
     resp: b.answers ?? (fv.includes("sinid") ? { papeles: "no" } : {}), fechas: E, ayudaHor, ayudaViva, sinCulto, ayudaDia, confirmado: b.confirmado, transmision: b.transmision, cerradoHasta: b.cerrado, ahora: b.ahora,
     agotado: b.agot === b.hoy, catequesis: b.cat ?? true, hayCurso: I.rows.some((x) => x.k === "curso" && x.vende),
     h24: b.h24 ?? fv.includes("24h"), plan: (b.plan_n ?? 0) > 0, rep: b.rep ?? ((REP as readonly string[]).includes(b.rep0 ?? "") ? (b.rep0 as RepFe) : "5–7"),
     repatria: b.subs.includes("Repatriación de restos") || I.rows.some((x) => x.vende && /^repatriaci/i.test(x.name.es)),
+    repatriaVista: b.vista.includes("Repatriación de restos") || I.rows.some((x) => x.vende && x.ok && /^repatriaci/i.test(x.name.es)),
     totales: I.rows.filter((x) => x.fe === "tot").map((x) => ({ id: x.id, name: x.name, cents: x.cents })), hoy: b.hoy,
   };
 }
@@ -313,7 +315,7 @@ export async function recalcularFiltrosFe(c: Q, negocio: string) {
     DER = DER_FUN;
     if (h.h24) F.add("24h");
     if (h.repatria) F.add("repatria");
-    if (h.repatria) tj.eta = { es: `Repatriación a RD en ${h.rep} días`, en: `Repatriation to the DR in ${h.rep} days` };
+    if (h.repatriaVista) tj.eta = { es: `Repatriación a RD en ${h.rep} días`, en: `Repatriation to the DR in ${h.rep} days` };
     else if (h.h24) tj.eta = { es: "Atiende las 24 horas", en: "Open 24 hours" };
     tj.fee = { es: "Precio completo por escrito antes de firmar", en: "Full written price before signing" };
     extra.rep = h.rep;

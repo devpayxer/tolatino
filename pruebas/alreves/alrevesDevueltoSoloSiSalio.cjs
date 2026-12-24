@@ -106,7 +106,7 @@ const casos = [
   // «No hay mesa» vuelve a tirar lo que dijo la pasarela.
   ['no hay mesa tira el resultado', 'apps/web/lib/noche-reservas.ts', 'const s = await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); soltada = vistaSoltada(s);', 'await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); const s = { e: "liberada" as const, monto: 0 };'],
   // Un pedido vencido vuelve a liberarOperacion directo (sin alerta si no se suelta).
-  ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', '(await soltarRetencion(id, { es: "El pedido venció sin que lo aceptaran", en: "The order expired without being accepted" })).e === "retenida"', '(await liberarOperacion(id)) === "fallo"'],
+  ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', 'const L = await saldar(llaveSalida(num));', 'await liberarOperacion(id); const L = await saldar(llaveSalida(num));'],
   // El barrido de pagos vuelve a soltar tirando el resultado.
   ['barrido tira el resultado', 'apps/web/lib/cobros.ts', '    else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;', '    else await liberarOperacion(x.op);'],
   // El mercado suelta con .then y tira lo que pasó.
@@ -122,7 +122,9 @@ const casos = [
   // El panel de la noche vuelve a «se liberó su depósito» sin mirar.
   ['panel noche sin soltada', 'apps/web/app/panel/NocheReservas.tsx', '(r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2(', '(r) => (false ? E2("", "") : E2('],
   // La acción del mercado deja de pasar soltada (antes retenida).
-  ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) :', '(r.ok ? { ok: true } :'],
+  ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? { ...(r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }), ', '(r.ok ? { ok: true, '],
+  // «El mercado no puede» vuelve a avisar «no se cobró nada» sin mirar lo que se saldó.
+  ['merc_no con lo decidido', 'apps/web/lib/mercado.ts', 'conMotivo(motivoCxNegTexto(mo.m, mo.t), conEspacio(dineroCliente(L)))', 'conMotivo(motivoCxNegTexto(mo.m, mo.t), { es: " No se cobró nada.", en: " Nothing was charged." })'],
   // «No me sirve» de la fiesta vuelve a «se liberó tu depósito» sin mirar.
   ['fiesta no me sirve sin soltada', 'apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx', 'setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok)', 'setFlash(ok)'],
   // La alerta vuelve a llamarse solo «retención renovada».

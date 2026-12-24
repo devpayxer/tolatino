@@ -1,6 +1,6 @@
 /* Hogar H-2, pieza 4 (docs/diseno/plan/hogar-2.md) · Las opciones de un servicio (items.svc_opts): el cliente elige una de cada grupo y cada una cambia el precio y el
    tiempo. Lo común de Belleza (acciones-servicios.ts, Servicios.tsx) y de Auto y Hogar (acciones-oficios.ts, Oficios.tsx). Sin server-only: lo usan los dos lados.
-   · Belleza (opcionesDeBelleza): como siempre, recorta lo que se pasa y salta lo vacío.
+   · Belleza (opcionesDeBelleza): salta lo vacío; un precio mal escrito o fuera de su tope se rechaza en servicioGuardar.
    · Oficios (opcionesDeOficio): lo que no vale se RECHAZA con su frase, nada se recorta; el precio llega como texto (leerDinero) y una opción sin precio no se guarda:
      «+$0» vale si el negocio lo dice. Los límites son más anchos que en Belleza: cambiar un calentador por uno sin tanque suma más de $1,000.
    Comparado (regla 4): Housecall Pro y Jobber (el precio de una opción es por unidad cuando el servicio va por unidad) y Thumbtack (el cliente ve el total con lo que elige). */
@@ -112,6 +112,6 @@ export function conLoQueFalta(opts: readonly GrupoOpc[] | null | undefined, eleg
 /* El precio en la lista de la ficha y del panel (Auto y Hogar): el de desdeDe si las opciones lo cambian; si no, precioL. Por hora y por medida, el de la unidad con lo más barato: el cobro mínimo no es el precio de un pie² (va en el detalle). */
 export function precioLista(s: Parameters<typeof precioL>[0] & { opts?: readonly GrupoOpc[] | null }, es: boolean): string {
   if (s.gratis || !llevaOpciones(s.k) || s.k === "cotiza" || desdeOpciones(s.cents, s.opts) === null) return precioL(s, es);
-  const lo = s.k === "hora" || s.k === "area" ? desdeOpciones(s.cents, s.opts) : desdeDe(s);
+  const lo = s.k === "lav" ? desdeDe(s) : desdeOpciones(s.cents, s.opts);
   return lo === null ? precioL(s, es) : `${dosIdiomas(es, "Desde ", "From ")}${precioL({ ...s, k: s.k === "desde" || s.k === "lav" ? "fijo" : s.k, cents: lo }, es)}`;
 }

@@ -39,7 +39,7 @@ export function Editor({ es, yo, cur, primera, zona, volver, centro }: { es: boo
   };
   const borrar = () => ui.setHoja({ title: E2("¿Borrar esta dirección?", "Delete this address?"), yes: E2("Borrar", "Delete"), onYes: () => start(async () => { const r = await conRed(() => borrarDir(cur!.id)); if (r.ok) { router.push("/cuenta/direcciones"); refrescar(router); } else ui.toast(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }) });
   const blocks: (Bloque | false)[] = [
-    !!err && !err.campo && { type: "note", tone: "danger", ic: "warning", s: err.msg },
+    !!err && !err.campo && { type: "note", tone: "danger", ic: "warning", s: err.msg, fallo: true },
     { type: "form", fields: [
       { k: E2("¿QUÉ ES?", "WHAT IS IT?"), v: f.lab, onV: () => undefined, chips: ([["casa", "Casa", "Home"], ["trabajo", "Trabajo", "Work"], ["otra", "Otra", "Other"]] as const).map(([k, a, b]) => ({ l: es ? a : b, on: f.lab === k, onClick: () => set({ lab: k }) })) },
     ] },

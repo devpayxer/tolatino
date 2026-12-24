@@ -1,5 +1,7 @@
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { cuentaActiva } from "./cuenta-activa";
 import { notaLinea } from "./nota-linea";
+import { FOTO_NEG } from "./foto-se-ve";
 import { VE_LA_CASA_MESA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
 import { qAcceso } from "./acceso-db";
 import "server-only";
@@ -299,7 +301,7 @@ export async function rsvHold(userId: string, holdId: string): Promise<RsvHold |
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return null;
   const h = (await db().query<{ business_id: string; name: string; url: string | null; ymd: string; hoy: string; hm: string; at: string; party: number; area: string; seg: number; min: number; editar: string | null; edId: string | null; edconf: boolean | null;
     first_name: string | null; last_name: string | null; phone: string }>(
-    `select h.business_id, b.name, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url,
+    `select h.business_id, b.name, ${FOTO_NEG("b")} as url,
             (h.starts_at at time zone ci.timezone)::date::text as ymd, (now() at time zone ci.timezone)::date::text as hoy, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.starts_at::text as at,
             h.party_size as party, h.area, greatest(0, floor(extract(epoch from h.expires_at - now())))::int as seg, greatest(1, round(extract(epoch from h.expires_at - h.created_at) / 60))::int as min,
             (select o.number from operations o where o.id = h.edit_of and o.status in ('pending', 'confirmed')) as editar, h.edit_of::text as "edId",
@@ -336,7 +338,7 @@ export async function rsvDelIntento(userId: string, holdId: string): Promise<str
 }
 /* Los minutos que tiene el restaurante para contestar, contados con el local abierto (plazo_negocio, 0596) y nunca después de la hora de la mesa: una mesa pedida de noche ya no vence
    antes de que abra. */
-const MESA_MIN = 30;
+export const MESA_MIN = 30;
 type EnviadaR = { ok: true; numero: string; cambio?: "pend" | "ok"; ya?: true } | { ok: false; msg: Bi; garantia?: true }; // garantia: falta la tarjeta, o el monto ya no es el que leyó
 export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<EnviadaR> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
@@ -507,7 +509,7 @@ export async function avisarRespuestaMesa(numero: string, tpl: "biz_rsv_prop_ok"
 /* ── El estado de una reservación (APP-NEG-RESERVA-ESTADO): solo quien la hizo ── */
 export type RsvVista = {
   numero: string; negocio: { id: string; nombre: string; telefono: string | null; direccion: string | null; alConfirmar: boolean; lat: number | null; lng: number | null };
-  st: "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx"; cxPorAlt: boolean; cxNeg: Bi | null; cxCierre: boolean; siFuimos: "puede" | "dicho" | null; corrige: boolean; ymd: string; dia: number; h: number; p: number; area: string; dur: number;
+  st: "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx"; cxPorAlt: boolean; cxNeg: Bi | null; cxCierre: boolean; siFuimos: "puede" | "dicho" | null; corrige: boolean; ymd: string; dia: number; h: number; fin: string | null /* cuándo terminó de verdad */; p: number; area: string; dur: number;
   hold: number; cxH: number; reply: number; enviado: string; respondido: string | null; occ: string | null; needs: string[]; nota: string | null; otro: string | null; sms: boolean;
   alt: { h: number; area: string; hasta: string } | null; prop: { h: number; at: string; area: string; hasta: string } | null; tarde: number | null;
   gar: import("./mesa-garantia").VistaGarantia | null; cargoSiCancela: number | null; // C-11a · la tarjeta en garantía y lo que cuesta cancelar ahora
@@ -527,11 +529,11 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
   await vencerMesas({ numero });
   const r = await db().query<{
     id: string; number: string; business_id: string; name: string; phone: string | null; address: string | null; alConfirmar: boolean; lat: number | null; lng: number | null; status: string; detail: string | null;
-    ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
+    fin: string | null; ymd: string; hm: string; party: number; dur: number; details: Record<string, unknown>; customer_note: string | null; sent: string; answered: string | null; tz: string; hoy: string;
     late: number | null; faltan: number; first_name: string | null; last_name: string | null; s: Record<string, number> | null; resp: Limite | null; abre: Limite | null; poco: boolean; cxq: string | null; cxm: string | null; atiempo: boolean;
   }>(
     `select o.id::text, o.number, o.business_id, b.name, b.phone, case when b.works_from_home and not ${VE_LA_CASA_MESA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", st_y((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA_MESA("o")} then b.geo else b.geo_publico end)::geometry) as lng, o.status, o.status_detail as detail,
-            (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
+            to_char(o.done_at at time zone c.timezone, 'HH24:MI') as fin, (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, o.party_size as party, coalesce(o.duration_min, 90) as dur,
             o.details, o.customer_note, to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, to_char(o.answered_at at time zone c.timezone, 'HH24:MI') as answered, c.timezone as tz,
             (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late, floor(extract(epoch from o.scheduled_at - now()) / 60)::int as faltan,
             u.first_name, u.last_name, to_jsonb(rs) as s, case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as resp, case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end as abre, coalesce(o.answer_from > now() and o.respond_by < o.answer_from + interval '10 minutes', false) as poco,
@@ -559,7 +561,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
     gar, cargoSiCancela: cargo,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, telefono: o.phone, direccion: o.address, alConfirmar: o.alConfirmar, lat: o.lat, lng: o.lng },
     st: estadoMesa(o.status, o.detail), cxPorAlt: d.cxWhy === "alt", cxNeg: o.status === "cancelled" && o.cxq === "business" ? MOTIVOS_CX_MESA[motivoCx(o.cxm)] : null, cxCierre: o.status === "cancelled" && o.cxq === "business" && o.cxm === "cierre",
-    siFuimos: !nos ? null : d.siFuimos ? "dicho" : o.atiempo ? "puede" : null, corrige: nos && o.atiempo, ymd: o.ymd, dia: Math.round((Date.parse(o.ymd) - Date.parse(o.hoy)) / 864e5), h: hm2m(o.hm), p: o.party, area: d.area ?? "salon", dur: o.dur,
+    siFuimos: !nos ? null : d.siFuimos ? "dicho" : o.atiempo ? "puede" : null, corrige: nos && o.atiempo, ymd: o.ymd, dia: Math.round((Date.parse(o.ymd) - Date.parse(o.hoy)) / 864e5), h: hm2m(o.hm), fin: o.fin ? hora(hm2m(o.fin)) : null, p: o.party, area: d.area ?? "salon", dur: o.dur,
     hold: o.s?.hold_min ?? 15, cxH: o.s?.cancel_free_h ?? 2, reply: o.s?.reply_min ?? 10, enviado: hora(hm2m(o.sent)), respondido: o.answered ? hora(hm2m(o.answered)) : null,
     occ: d.occ ?? null, needs: d.needs ?? [], nota: o.customer_note, otro: d.otherName ?? null, sms: d.sms !== false,
     alt: p && o.status === "change_proposed" ? { h: hm2m(p.proposed.at), area: p.proposed.area, hasta: hora(hm2m(p.hasta)) } : null,
@@ -967,7 +969,7 @@ export async function otrosConMesa(negocio: string, ymd: string, h: number, p: n
                 from businesses where id = $1)
      select ${COLS_CTX}, st.rating_avg::text as r,
             case when b.geo_publico is null or o.g is null then null else round((st_distance(b.geo_publico, o.g) / 1609.34)::numeric, 1)::float end as mi,
-            (select sc.name->>$4 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub,
+            (select sc.name->>$4 from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")}) order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id) limit 1) as sub,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url
        from o join businesses b on b.city_id = o.city_id join cities ci on ci.id = b.city_id join business_stats_cache st on st.business_id = b.id
        left join reservation_settings rs on rs.business_id = b.id

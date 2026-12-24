@@ -232,8 +232,8 @@ function editor(c: Ctx, v: string): Sec {
   const todo = [x.t0, x.d0, x.t1, x.d1, ...x.req.flat(), ...x.ben.flat()].join(" "), hit = todo.match(PROHIBIDO)?.[0];
   const miss = [x.t0.trim().length < 3 ? E2("puesto", "position") : null, lo < 7.25 ? E2(`pago por hora desde ${usd(725)} (el mínimo de Pensilvania)`, `hourly pay from ${usd(725)} (the Pennsylvania minimum)`) : null,
     x.hi && !(hi >= lo) ? E2("«hasta» mayor que «desde»", "“up to” above “from”") : null, !x.dd.length ? E2("al menos un día", "at least one day") : null].filter(Boolean);
-  if (hit) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Quita «${hit}»: To’Latino no deja pedir CV, papeles, estatus, SSN ni pago para aplicar.`, `Remove “${hit}”: To’Latino does not allow asking for a resume, papers, status, SSN or a fee to apply.`) });
-  else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
+  if (hit) out.push({ type: "note", falta: true, tone: "danger", icon: "ban", t: E2(`Quita «${hit}»: To’Latino no deja pedir CV, papeles, estatus, SSN ni pago para aplicar.`, `Remove “${hit}”: To’Latino does not allow asking for a resume, papers, status, SSN or a fee to apply.`) });
+  else if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
     apply: (y: FV, ok) => noSiMal([y.lo, leerDinero], [y.hi, leerDinero]) ?? vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: centavosDe(y.lo, 0) / 100, hi: y.hi.trim() ? centavosDe(y.hi) / 100 : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
