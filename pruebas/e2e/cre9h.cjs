@@ -336,7 +336,7 @@ async function anotarse(p, zip, tel, negocio = null) {
       ok(sql(`select status || '|' || code || '|' || city_id from business_referrals where business_id = '${N.id}'`) === `traido|${PC}|hzl`
         && sql(`select promo_code || '|' || (trial_ends_at > now() + interval '59 days') from subscriptions where business_id = '${N.id}'`) === `${PC}|true`, `un negocio publicado con ${PC}: 60 días de prueba y «traído» por el promotor`);
       await pa.goto(B + '/admin/crecimiento?t=promo'); await pa.getByText(new RegExp(`· ${PC}`)).first().waitFor();
-      ok(/1 negocios traídos/.test(await texto(pa)), 'Promotores lo cuenta (1 negocio traído)');
+      ok(/1 negocio traído(?!s)/.test(await texto(pa)), 'Promotores lo cuenta (1 negocio traído)');
       // 21 nov · El código ESCRITO vale aunque no se toque «Aplicar» (lo valida el servidor al publicar), y uno que no existe no publica callado.
       const N2 = await publicarBarberia(b, { promo: PC, aplicar: false, promoAntes: 'NOEXISTE9', nombre: 'Nora', apellido: 'Sinaplicar' });
       ok(sql(`select status || '|' || code from business_referrals where business_id = '${N2.id}'`) === `traido|${PC}`

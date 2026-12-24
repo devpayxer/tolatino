@@ -79,6 +79,7 @@ const casos = [
   [C, 'await auditar(c, {', 'void auditar(c, {', 'la misma transacción'],
   [AP, 'mas: string | null } | null> {\n  const a = await entrar(id, "ord");', 'mas: string | null } | null> {\n  const a = await entrar(id, "ord", "dlv");', '«Entrega» sola no alcanza'],
   [AA, 'if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));\n  if (!s.puede("tx"', 'if (!s) return no("");\n  if (!s.puede("tx"', 'ver y decidir piden'],
+  [L + 'datos/fusion-dinero.ts', "exists (select 1 from delivery_late_steps s where s.driver_user = u.id and s.status = 'open')", "(select sum(s.cash_cents) from delivery_late_steps s where s.driver_user = u.id) > 0", 'se lee en el corte'],
   [L + 'repartidor-admin.ts', 'export async function levantarSancion(', 'export const suelta = (c: PoolClient) => c.query(`update delivery_late_steps set warned_at = now()`);\nexport async function levantarSancion(', 'solo en lib/cobro-tardio.ts'],
   [C, 'await cerrarEntrega(c, { id: f.op }, monto, ef,', 'await cerrarOtro(c, { id: f.op }, monto, ef,', 'con la misma función'],
   [L + 'barrido.ts', 'barrerCobrosTarde()', 'nada()', 'corre en el barrido'],
