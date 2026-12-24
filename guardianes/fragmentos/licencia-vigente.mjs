@@ -43,7 +43,7 @@ function mira(q, sueltos) {
   return Math.max(0, ve - vale);
 }
 
-export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivos, falla, sinComent, ultimaFn }) {
+export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivos, falla, sinComent }) {
   for (const f of [M7, M21, `${L}licencias.ts`]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la cuenta única de licencias");
   const ts = createRequire(import.meta.url)("typescript");
   // (1)
@@ -73,7 +73,13 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
     for (const s of t.split(";")) if (/\bpersona_basta\b/.test(s) && /insert into license_rules|update license_rules|alter column persona_basta/i.test(s)) basta.push([f, s]);
   }
   // licencia_vale es la de la 1234 (Confianza); la 0807 la crea con el mismo cuerpo si no existe. Lo que un PERMISO pide de más va en permiso_de_persona.
-  const lv = una(ultimaFn("licencia_vale")), pp = una(ultimaFn("permiso_de_persona"));
+  // La última definición, se escriba como se escriba (mayúsculas, public., sin «or replace», $función$); un drop suelto cuenta como quedarse sin ella.
+  const donde = {}, ultima = (n) => { let d = "";
+    for (const y of readdirSync(DM).filter((z) => /^\d{4}_.*\.sql$/.test(z)).sort()) {
+      const s = una(readFileSync(`${DM}/${y}`, "utf8").replace(/--[^\n]*/g, ""));
+      for (const m of s.matchAll(new RegExp(`(drop function (?:if exists )?(?:public\\.)?"?${n}"?\\b)|create (?:or replace )?function (?:public\\.)?"?${n}"?\\s*\\(.*?(\\$\\w*\\$)(?! ?;)(.*?)\\2`, "gi"))) { d = m[1] ? "" : m[3]; donde[n] = `${DM}/${y}`; }
+    } return d; };
+  const lv = una(ultima("licencia_vale")), pp = una(ultima("permiso_de_persona"));
   for (const [t, x, m] of [[lv, "where l.id = p_licencia and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "licencia_vale: solo la verificada, y el día del vencimiento vale, en la ciudad de la licencia"],
     [lv, "and (al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at)))", "licencia_vale: la de licor con ficha, por su ficha verificada y sin vencer"],
     [pp, "and (k.alcohol or l.expires_on is not null or not k.local_issuer)", "permiso_de_persona: sin fecha vale, salvo la que da una autoridad local"], [pp, "and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))", "permiso_de_persona: el licor pide su ficha vigente"],
@@ -84,17 +90,17 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
   const defs = readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().flatMap((y) => [...una(readFileSync(`${DM}/${y}`, "utf8").replace(/--[^\n]*/g, "")).matchAll(/create (?:or replace )?function (?:public\.)?licencia_vale\s*\((.*?)\$\$(.*?)\$\$/gi)].map((m) => [y, m[1].replace(/\s+/g, " ").trim()]));
   if (defs[0]?.[0] !== M7.slice(DM.length + 1)) falla(G, M7, 0, "crea licencia_vale si no existe: permiso_de_persona la necesita en una base limpia");
   for (const [y, d] of defs.slice(1)) if (d !== defs[0][1]) falla(G, `${DM}/${y}`, 0, "licencia_vale con otra firma que la de la 0807: quedarían dos funciones, y cada consulta llamaría a una");
-  if (!CUENTAS.includes(lv.trim())) falla(G, `${DM}/${defs.at(-1)?.[0]}`, 0, "licencia_vale cambió: su cuerpo no es ninguno de los revisados (CUENTAS); añádelo con la revisión del cambio");
+  if (!CUENTAS.includes(lv.trim())) falla(G, donde.licencia_vale ?? M7, 0, "licencia_vale cambió: su cuerpo no es ninguno de los revisados (CUENTAS); añádelo con la revisión del cambio");
   for (const n of ["licencia_vale", "estado_negocio"]) if (!una(readFileSync(M7, "utf8")).includes(`if to_regprocedure('${n}(${n === "licencia_vale" ? "bigint, timestamptz" : "text"})') is null then`)) falla(G, M7, 0, `${n} se crea solo si no existe: la suya es de otra migración`);
   // (3)
   const CLASES = "values ('inmigracion', 'US', 'abogado'), ('inmigracion', 'US', 'acreditado'), ('abogado', 'PA', 'abogado')) v(clase, ambito, tipo)";
   if (basta.length !== 1 || basta[0][0] !== M21 || !basta[0][1].includes(CLASES)) falla(G, basta.find(([f]) => f !== M21)?.[0] ?? M21, 0, "la licencia de una persona del equipo basta para publicar solo en las clases inmigracion y abogado");
   if (!una(readFileSync(M21, "utf8")).includes("add column if not exists persona_basta boolean not null default false;")) falla(G, M21, 0, "persona_basta nace falsa: las demás clases piden la licencia del negocio");
-  const pv = una(ultimaFn("permiso_vigente")).trim();
+  const pv = una(ultima("permiso_vigente")).trim();
   if (pv !== "select permiso_de_persona(p_business, p_class, null::uuid, p_at, p_state) or (exists (select 1 from license_rules r where r.license_class = p_class and r.status = 'on' and r.persona_basta) and exists (select 1 from business_members m where m.business_id = p_business and m.status = 'active' and exists (select 1 from licenses l where l.business_id = p_business and l.member_id = m.id and l.status = 'valid' and licencia_vale(l.id, p_at)) and permiso_de_persona(p_business, p_class, m.id, p_at, p_state)))")
-    falla(G, `${DM}/${readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y) && /create (?:or replace )?function permiso_vigente\s*\(/i.test(readFileSync(`${DM}/${y}`, "utf8"))).sort().at(-1)}`, 0, "permiso_vigente: la del negocio o, solo donde persona_basta, la de una persona activa de su equipo");
+    falla(G, donde.permiso_vigente ?? M21, 0, "permiso_vigente: la del negocio o, solo donde persona_basta, la de una persona activa de su equipo");
   // (4)
-  const lr = una(ultimaFn("licencias_refrescar"));
+  const lr = una(ultima("licencias_refrescar"));
   if (!lr.includes("where l.business_id = bid and l.status = 'valid' and licencia_vale(l.id)), '{}')") || !lr.includes("and l.status = 'valid' and licencia_vale(l.id) and (b.category_id = 'NEG-PRO' or l.kind = 'pa_dhs_childcare'))")) falla(G, M7, 0, "el sello y el filtro «con licencia» cuentan solo las vigentes");
   const li = una(sinComent(`${L}licencias.ts`));
   if (!li.includes("select licencias_refrescar(x.negocio) from (") || !li.includes("l.kind = any(s.lic_valid) and not licencia_vale(l.id)")) falla(G, `${L}licencias.ts`, 0, "el barrido pone al día el sello de un negocio cuando su licencia vence");

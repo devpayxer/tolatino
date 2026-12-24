@@ -17,7 +17,7 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 - Cada respuesta dice **EL COMPA · IA** y de dónde salió: **SEGÚN EL CENTRO DE AYUDA** (con el artículo, que puedes abrir) o **SEGÚN TU PANEL**.
 - Debajo, **Respuestas automáticas** (Pro, para el dueño o quien lleva Mensajes): El Compa contesta a tus clientes cuando tu negocio está cerrado,
   con lo que dice tu página. Todo en la ayuda «Panel: respuestas automáticas de El Compa».
-  En Doctores, Iglesias y las oficinas con asuntos confidenciales no contesta a tus clientes: aquí te explica tu panel y nada más.
+  En Doctores, Iglesias, las oficinas con asuntos confidenciales y los negocios con un servicio delicado (por ejemplo, empeño o financiar con ITIN) no contesta a tus clientes: aquí te explica tu panel y nada más.
 
 ## Cómo se usa
 1. Abre **El Compa**: en el escritorio, en el menú de la izquierda (**Tu negocio**); en el teléfono, en **Más**.
@@ -68,6 +68,8 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 ### How to use it
 1. Open **El Compa**: on desktop, in the left menu (**Your business**); on the phone, in **More**.
 2. Tap one of the suggested questions or type yours in **Your question** (up to 400 characters) and tap **Ask**.
+  It does not reply to your customers in Doctors, Churches, offices with confidential matters and businesses with a sensitive service (for example, a pawn
+  shop or ITIN financing): there it explains your dashboard and nothing else.
 3. Read the answer. If **Go to {section}** appears, tap it to go straight there.
 4. If you need someone, tap **Talk to a person**. You will see **Your case went to Support · TK-…** and **See my case**.
 5. **Start over** closes the conversation and starts another (the previous one is not deleted: To'Latino keeps it like any conversation with El Compa).
