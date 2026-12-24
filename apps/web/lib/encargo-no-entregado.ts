@@ -275,8 +275,10 @@ export async function devolverTarde(op: string): Promise<void> {
     const o = (await c.query<{ st: string }>(`select o.status as st from operations o where o.id = $1::bigint for update of o`, [op])).rows[0];
     if (o?.st !== "cancelled" || !p.pid || p.duda || p.cobrado - p.devuelto <= 0 || !["captured", "partially_refunded"].includes(p.st ?? "")) return null;
     if ((await c.query(`select 1 from refunds r where r.payment_id = $1::bigint and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = $2) union all select 1 where cobro_en_disputa($1::bigint) limit 1`, [p.pid, llave])).rowCount) return null;
-    const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: p.cobrado - p.devuelto, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
-    if (!an.ok) mal = { falta: p.cobrado - p.devuelto, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
+    const falta = (await c.query<{ n: number }>(`select cobro_queda($1::bigint) as n`, [p.pid])).rows[0]!.n; // S-98 · sin lo que ya devolvió el banco
+    if (falta <= 0) return null;
+    const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: falta, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
+    if (!an.ok) mal = { falta, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
     return an.ok ? an.id : null;
   }).catch((e: unknown) => { if (!NO_LA_BASE(e)) throw e; mal = { falta: 0, por: String((e as Error).message).slice(0, 160), llave: llaveSegun(op, z.kind) }; return null; });
   const x = mal as { falta: number; por: string; llave: string } | null;

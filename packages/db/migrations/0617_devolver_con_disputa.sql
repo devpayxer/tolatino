@@ -78,5 +78,10 @@ create trigger leg_charge_refunds_disputa before insert on leg_charge_refunds fo
 revoke execute on function cobro_en_disputa(bigint), cobro_al_banco(bigint), cobro_queda(bigint), cobro_tope_equipo(bigint), cita_sobra(bigint, integer), refunds_tope(),
   tramo_en_disputa(bigint), tramo_al_banco(bigint), tramo_queda(bigint), leg_charge_refunds_disputa() from public;
 grant execute on function cobro_en_disputa(bigint), cobro_al_banco(bigint), cobro_queda(bigint), cobro_tope_equipo(bigint), tramo_en_disputa(bigint), tramo_al_banco(bigint), tramo_queda(bigint) to tolatino_app;
+
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, biz_pref, title, body) values
+  ('alc_devuelto_banco', 'tx', null, true, 'sin_push', true, false, null, '{"es":"No se pudo entregar el alcohol","en":"The alcohol could not be delivered"}',
+    '{"es":"No se pudo revisar la identificación al entregar tu pedido {num} de {negocio}, así que {donde}. {dinero}","en":"The ID could not be checked when handing over your order {num} from {negocio}, so {donde}. {dinero}"}')
+on conflict (key) do nothing;
 select tolatino_privilegios();
 commit;

@@ -8,7 +8,7 @@ const casos = [
   [M, "case when coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then 0 else cita_deposito(o.id) end)::integer", 'cita_deposito(o.id))::integer', 'el total no sube hasta el depósito'], // el fallo real
   [E, 'piso = oficio ? 0 : Number(', 'piso = Number(', 'el mismo piso que cita_total_final'],
   [Q, "case when h.agreed_state = 'agreed' then h.agreed_cents", "case when h.agreed_state = 'agreed' then 0", 'no cuenta la parte de la rebaja'],
-  [Q, 'coalesce(sum(cobro_queda(p.id)), 0) - p_total', 'coalesce(sum(p.amount_cents), 0) - p_total', 'ni lo que ya va de vuelta'],
+  ['packages/db/migrations/0617_devolver_con_disputa.sql', 'coalesce(sum(greatest(0, p.amount_cents - cobro_devuelto(p.id))), 0) - p_total', 'coalesce(sum(p.amount_cents), 0) - p_total', 'ni lo que ya va de vuelta'],
   [M, "and old.status is distinct from 'done' and coalesce", 'and coalesce', 'se anota una vez, al cerrar'],
   [L + 'ayuda-acuerdo.ts', 'greatest(0, coalesce((select sum(cobro_queda(p.id))', 'greatest(0, coalesce((select sum(p.amount_cents)', 'la rebaja descuenta lo que ya va en camino'],
   [D, 'o.surplus_cents - ${PERDIDO} as sobra', 'o.surplus_cents as sobra', 'espera a la devolución en camino y a la disputa'],

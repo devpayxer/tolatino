@@ -284,10 +284,12 @@ async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
   const toca = hecho ?? (x.pay === "app" ? await alcoholDevuelto(opId) : 0);
   // S-98 · Con una disputa no se promete el dinero: se dice que lo está viendo el banco, o que ya lo devolvió.
   if (toca > 0 && hecho === null) {
-    const b = (await qAcceso<{ disputa: boolean; banco: number; queda: number }>({ sistema: "alcohol-vuelta" }, `select coalesce(bool_or(cobro_en_disputa(p.id)), false) as disputa, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco, coalesce(sum(cobro_queda(p.id)), 0)::int as queda
+    const b = (await qAcceso<{ disputa: boolean; banco: number }>({ sistema: "alcohol-vuelta" }, `select coalesce(bool_or(cobro_en_disputa(p.id)), false) as disputa, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco
          from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra')`, [opId])).rows[0]!;
-    // Con la disputa abierta, qué pasa con su dinero se lo dice el aviso de la deuda (devolucion-sola › decir).
-    if (b.disputa || (b.banco > 0 && b.queda <= 0)) return void await avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
+    if (b.disputa || b.banco > 0) {
+      const { dineroAlCancelar } = await import("./devolucion-cancelar");
+      return void await avisar(x.uid, "alc_devuelto_banco", { negocio: x.negocio, num: x.num, donde, dinero: dineroAlCancelar(b.disputa ? { e: "disputada", monto: toca } : { e: "banco", monto: b.banco }) }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
+    }
   }
   await (toca > 0
     ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num] })
@@ -345,15 +347,16 @@ async function dineroDeLaVuelta(opId: string, tragar = true): Promise<number> {
       // Carrera (el segundo toque y el barrido a la vez): antes de dar error se releen las llaves; si el otro ya la hizo entera, quien perdió no falla.
       // S-98 · En disputa con el banco: queda como deuda, con estas mismas llaves; vuelve sola cuando la cierre, si todavía falta (lib/devolucion-sola.ts).
       if (!d.ok && "disputa" in d && d.disputa) {
-        const { seDebe } = await import("./devolucion-sola"), idem = `alc-vuelta-${opId}`;
+        const { seDebe, dicho } = await import("./devolucion-sola"), idem = `alc-vuelta-${opId}`;
         await txAcceso({ sistema: "alcohol-vuelta" }, (c) => seDebe(c, { opId, idem, motivo: { es: "Alcohol devuelto a la tienda", en: "Alcohol returned to the store" }, por: "policy", actorId: null, seQueda: t.neto - m, kinds: ["full", "extra"] }));
+        await dicho(idem); // lo dice el aviso de la vuelta (alc_devuelto_banco)
         espera = true;
       } else if (!d.ok && !(await yaDevuelto(opId, m))) throw new Error(`la devolución del alcohol no salió: ${d.msg.es}`);
     }
     await db().query(`insert into operation_events (operation_id, kind, actor, note) select $1::bigint, 'alc_dinero', 'system', $2::jsonb
                        where not exists (select 1 from operation_events e where e.operation_id = $1::bigint and e.kind = 'alc_dinero')`,
       [opId, JSON.stringify(espera ? { es: `Alcohol devuelto: ${money(m)} esperan a que el banco cierre la disputa del cobro`, en: `Alcohol returned: ${money(m)} wait for the bank to close the dispute on the charge` } : { es: `Alcohol devuelto: vuelven ${money(m)} al cliente`, en: `Alcohol returned: ${money(m)} back to the customer` })]);
-    return m;
+    return espera ? 0 : m;
   })());
 }
 
@@ -381,7 +384,7 @@ export async function barrerVueltasAlcohol(): Promise<number> {
   await B.cada(P, (p) => p.id, async (p) => {
     if (!p.viejo) {
       const m = await dineroDeLaVuelta(p.id, false);
-      if (m > 0) await avisarVuelta(p.id, m);
+      if (m > 0) await avisarVuelta(p.id, m); // S-98 · en disputa vuelve 0: ya se lo dijo el aviso del cierre
       return;
     }
     await (await import("./dinero-alertas")).alertar("refund_stuck", `alc-vuelta:${p.id}`, { monto: p.n, negocio: p.biz, ciudad: p.city,
