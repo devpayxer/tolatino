@@ -7,6 +7,10 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Herramienta de subir y dibujos de Noche
+- Herramienta de subir: mira lo servido en la dirección de salud del sandbox; antes esperaba sin reconocerlo nunca. Dirigida 51463727330 en verde, con una inestable: seg9w12j3.
+- Noche: sus seis familias ya tienen dibujo, de los que trae el paquete (la prueba cat-familias-icono lo cazó al juntar).
+
 ## 23 dic · TIE-0, piezas 1 y 2 (carril Tiendas; apagada; sin servir todavía)
 Lo agotado no se aparta ni se encarga; lo que solo se compra en la tienda se ve con su precio; días de cambio y fotos a la vista. El equipo devuelve por monto un apartado; no un plan de pagos ni un cobro con disputa del banco sin ganar. Un encargo devuelto entero deja de decirse pagado. Pendiente: «otra talla» no mira «Agotado», Guardados muestra lo agotado como disponible y la pantalla de apartar no avisa hasta enviar.
 
