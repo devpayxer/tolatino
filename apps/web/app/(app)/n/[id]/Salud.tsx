@@ -79,8 +79,8 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
 export type Sa = NonNullable<ReturnType<typeof useSalud>>;
 
 /* «Tu seguro» (V.ax.veh): en la pestaña y en la hoja del servicio. */
-function TuSeguro({ v }: { v: Sa }) {
-  const { E2 } = v, s = v.seg;
+function TuSeguro({ v, it }: { v: Sa; it?: SvcPub }) {
+  const { E2 } = v, s = v.seg, cp = it && s && sinCostoCon(it, v.sp.clinica, s) ? compat(v.sp.clinica, s, v.sp.cat, v.es, true) : v.cp;
   if (!v.conSeg) return null;
   return (
     <button type="button" data-screen-label="Ficha · Tu seguro" onClick={() => v.setSegHoja(true)} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
@@ -90,7 +90,7 @@ function TuSeguro({ v }: { v: Sa }) {
         <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{s ? nombreSeguro(s, v.sp.cat, v.es) : E2("Agrega tu seguro", "Add your insurance")}</span>
         {s?.last4 ? <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">••• {s.last4}</span>
           : !s ? <span className="mt-[3px] block text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Te decimos si lo aceptan y el precio sin seguro.", "We tell you if they take it and the uninsured price.")}</span> : null}
-        {v.cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: v.cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><Icon name={v.cp.ok ? "check" : "warning"} size={13} color="currentColor" />{v.cp.t}</span>}
+        {cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" />{cp.t}</span>}
       </span>
       <span className="flex-none text-[12.5px] font-bold text-action">{s ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>
     </button>
@@ -181,7 +181,7 @@ export function SaHoja({ v }: { v: Sa }) {
                 <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("IMPORTANTE", "IMPORTANT")}</div>
                 {s.no.map((z) => <div key={z.es} className="mt-1.5 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/80">{nm(z)}</div>)}
               </div>)}
-            {!walk && <TuSeguro v={v} />}
+            {!walk && <TuSeguro v={v} it={s} />}
             {!walk && docs.length > 0 && (
               <div>
                 <div className={K}>{E2("¿CON QUIÉN?", "WITH WHOM?")}</div>

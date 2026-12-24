@@ -30,14 +30,14 @@ export const sinCostoCon = (it: SvcSalud, c: Clinica, x: SeguroRef | null): bool
 
 /* sinSeguro: la persona dijo «no tengo seguro». puede: si se puede pedir la cita (con el seguro, o pagando el precio sin seguro). */
 export type Compat = { ok: boolean; sinSeguro: boolean; puede: boolean; t: string };
-export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: boolean): Compat | null {
+export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: boolean, declarado = false): Compat | null {
   if (!x) return null;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), esc = c.escala ? E2(" · o según tus ingresos", " · or income-based") : "";
   if (x.kind === "none") return c.sin
     ? { ok: true, sinSeguro: true, puede: true, t: (c.cash ? E2(`Sin seguro: consulta ${usd(c.cash)}`, `No insurance: visit ${usd(c.cash)}`) : E2("Sin seguro: pregunta el precio", "No insurance: ask the price")) + esc }
     : { ok: false, sinSeguro: true, puede: false, t: E2("Aquí no atienden sin seguro", "They do not see uninsured patients here") };
   const n = nombreSeguro(x, cat, es, c.st);
-  if (aceptan(c, x)) return { ok: true, sinSeguro: false, puede: true, t: `${E2("Aceptan tu ", "They take your ")}${n}${E2(" · pregunta tu copago", " · ask about your copay")}` };
+  if (aceptan(c, x)) return { ok: true, sinSeguro: false, puede: true, t: `${E2("Aceptan tu ", "They take your ")}${n}${declarado ? "" : E2(" · pregunta tu copago", " · ask about your copay")}` }; // declarado: el consultorio dice que ese servicio no cuesta con ese seguro (el precio ya lo dice)
   return { ok: false, sinSeguro: false, puede: c.sin, t: `${E2("No aceptan ", "They do not take ")}${n}${c.sin ? `${c.cash ? E2(` · sin seguro ${usd(c.cash)}`, ` · uninsured ${usd(c.cash)}`) : ""}${esc}` : E2(" y no atienden sin seguro", " and do not see uninsured patients")}` };
 }
 

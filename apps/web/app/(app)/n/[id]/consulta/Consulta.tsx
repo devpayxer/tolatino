@@ -9,7 +9,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { compat, nombreSeguro, precioSalud, queLlevar, esDesde, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
+import { compat, nombreSeguro, precioSalud, sinCostoCon, queLlevar, esDesde, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
 import { alSitio, mayus, preguntaMotivo, preguntaSeguro, sitioSalud } from "@/lib/salud-tipo";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
@@ -50,7 +50,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
 
   const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st } : null; })();
-  const cp = compat(conSeg ? sa.clinica : { ...sa.clinica, sin: true }, segRef, sa.cat, es), P = precioSalud(s, sa.clinica, segRef, es);
+  const cp = compat(conSeg ? sa.clinica : { ...sa.clinica, sin: true }, segRef, sa.cat, es, sinCostoCon(s, sa.clinica, segRef)), P = precioSalud(s, sa.clinica, segRef, es);
   // DO-1 · Si no aceptan ese seguro, hay que decirlo aquí: pagar el precio sin seguro (pagoSin), otro seguro u otro consultorio. El servidor pide lo mismo.
   const pideSin = !!cp && !cp.ok && !cp.sinSeguro && cp.puede && !s.gratis, sinP = sinSeguroDe(s), segOk = !!cp && cp.puede && (!pideSin || pagoSin);
   // DO-1 (S10) · Lo que se elige o se agrega en «Tu seguro» queda elegido aquí en el momento; nada más mueve la elección (antes volvía sola al principal).

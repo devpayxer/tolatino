@@ -52,7 +52,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
     pon(`insurers = '{medicaid,highmark}', uninsured = true, new_patients = true`);
     sql(`update items set svc_kind = 'free', svc_attrs = coalesce(svc_attrs, '{}') || '{"seg":["medicaid"]}' where id = ${TRAB}`);
     const hoja = async (n, nombre = 'Examen físico para el trabajo') => { await c.goto(`${B}/n/${S}?tab=svc`); const f = c.getByText(nombre).first(); await f.waitFor({ timeout: 20000 }); await f.click(); const D = c.getByRole('dialog', { name: nombre }).first(); await D.waitFor({ timeout: 20000 }); if (n) { await c.waitForTimeout(500); await c.screenshot({ path: OUT + n }); } return (await D.innerText()).replace(/\s+/g, ' '); };
-    let t = await hoja('do2-gratis-con-tu-seguro-m.png'); ok(/no cuesta con: [^.]*Medicaid/.test(t) && /Sin costo/.test(t), 'con Medicaid: sin costo, y dice con cuáles');
+    let t = await hoja('do2-gratis-con-tu-seguro-m.png'); ok(/no cuesta con: [^.]*Medicaid/.test(t) && /Sin costo/.test(t) && /Aceptan tu Medicaid/.test(t) && !/pregunta tu copago/i.test(t), 'con Medicaid: sin costo, dice con cuáles y no manda a preguntar un copago');
     sql(`update user_insurances set is_default = (id = '${HIG}') where user_id = '${CLI}'`);
     t = await hoja(); ok(/Pregunta tu copago/.test(t) && !/normalmente no tiene costo/.test(t), 'con Highmark, que no marcó: «Pregunta tu copago»');
 
