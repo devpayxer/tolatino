@@ -104,6 +104,7 @@ const casos = [
   [G, PC, ' and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok', ' as ok'],
   [G, PC, 'const llave = (op: string) => `cierre-op-${op}`;', 'const llave = (op: string) => `cierre-op-${op}-${Date.now()}`;'],
   [G, PC, 'await seDebe(c, { opId: id, idem: llave(id),', 'await seDebe(db(), { opId: id, idem: llave(id),'],
+  [G, PC, 'await avisarSuDinero(k, L)))', 'true))'],
   [G, PC, 'x.ido || await A.avisarNegocio', 'await A.avisarNegocio'],
   [G, PC, '  if (uno !== false && otro !== false) await dicho(llave(id));', '  await dicho(llave(id));'],
   [G, 'apps/web/app/admin/acciones-negocios.ts', 'cerrarLoNoAceptado({ negocio: id })', 'barrerCierres()'],

@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
 import { db, tx } from "./db";
-import { dicho, dineroCliente, saldar, seDebe } from "./devolucion-sola";
+import { avisarSuDinero, dicho, dineroCliente, saldar, seDebe } from "./devolucion-sola";
 import { NOMBRE, RUTA } from "./negocio-se-fue";
 
 /* 23 dic (decisión DE, «lo vivo», subida 2) · Lo que nadie llegó a aceptar cuando una de las partes ya no sigue: el negocio (negocio_se_fue) o la persona (persona_recibe, su
@@ -127,5 +127,12 @@ export async function barrerCierres(): Promise<void> {
   await B.uno("cerrar", () => cerrarLoNoAceptado());
   await B.cada((await db().query<{ id: string }>(`select o.id::text from operations o where o.kind = any($2::text[]) and o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = $1 and o.cancelled_at > now() - interval '1 day' and o.cancelled_at < now() - interval '1 minute'
       and not exists (select 1 from notifications a where a.tpl in ('cierre_cliente', 'sal_cierre', 'biz_cierre', 'biz_sal_cierre') and a.ref_kind = o.kind and a.ref_id = o.number and a.created_at >= o.cancelled_at) and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) order by o.cancelled_at, o.id limit 200`, [RAZON, KINDS])).rows, (x) => x.id, (x) => avisarCierre(x.id));
+  // Quien pagó siempre lo sabe: si la otra parte volvió, o pasó el día, y su aviso no llegó a salir, recibe el de su dinero (en Salud, el neutro).
+  await B.cada((await db().query<{ id: string; uid: string; num: string; kind: string; neutro: boolean }>(`select o.id::text, o.user_id::text as uid, o.number as num, o.kind, ${NEUTRO} as neutro from refund_dues d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id
+      where d.told_at is null and d.idem_key = 'cierre-op-' || o.id::text and d.created_at between now() - interval '3 days' and now() - interval '5 minutes' and (o.cancelled_at < now() - interval '1 day' or not (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)))
+        and not exists (select 1 from notifications a where a.user_id = o.user_id and a.tpl in ('cierre_cliente', 'sal_cierre') and a.ref_kind = o.kind and a.ref_id = o.number) order by d.id limit 200`)).rows, (x) => x.num, async (x) => {
+    const k = llave(x.id), L = await saldar(k);
+    if (!L.length || (x.neutro ? (await (await import("./avisos")).avisar(x.uid, "sal_cierre", {}, { href: `${RUTA[x.kind] ?? "/cuenta"}/${x.num}`, ref: [x.kind, x.num], unaVez: `cierre:${x.id}` })) !== false : await avisarSuDinero(k, L))) await dicho(k);
+  });
   B.fin();
 }

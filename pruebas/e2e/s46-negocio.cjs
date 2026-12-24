@@ -197,6 +197,10 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
         await frena(b5); await FN.barrerFrenados(); const y1 = await de(h), y2 = await de(v), f5 = (await caso(b5)).negocioFrenado, d5 = await q(`select status, told_at is not null as dicho from refund_dues where operation_id = any($1::bigint[])`, [[h.id, v.id]]);
         ok(y1.dev === 5000 && y1.n === 1 && y1.rst === 'done' && f5.faltan === 0 && (await avisos(cli, h.numero, 'seg_cx')).length === 1, 'retenida en la base y ya cobrada en Stripe: vuelve sola, con un aviso', { y1, f5 });
         ok(w.ok && y2.dev === 5000 && y2.n === 1 && d5.length === 2 && d5.every((d) => d.status === 'done' && d.dicho), 'lo devuelto con la llave de antes no se devuelve otra vez', { w, y2, d5 }); }
+      // La que no salió y el equipo resolvió por fuera: no se vuelve a pedir y la cancelada termina.
+      { const b6 = await negocio(DU), o6 = await op(b6, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }); await S.query(`update sim_intents set captured_cents = 0, status = 'canceled' where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [o6.pid]); await frena(b6);
+        await S.query(`update refunds set outside_at = now(), created_at = created_at - interval '2 hours' where payment_id = $1::bigint`, [o6.pid]); await FN.barrerFrenados(); await FN.barrerFrenados(); const y = await de(o6);
+        ok(y.n === 1 && y.dev === 0 && (await v1(`select details ? 'segAt' as x from operations where id = $1::bigint`, [o6.id])).x && (await caso(b6)).negocioFrenado.faltan === 0, 'lo resuelto por fuera no se pide otra vez y el caso termina', y); }
       // La visita de un plan: su devolución falla y el equipo la devuelve a mano. El plan termina, sin devolver dos veces.
       { const b4 = await negocio(DU), p4 = await plan(b4, cli, { visita: '5 days' }), sim = (st, n) => S.query(`update sim_intents set captured_cents = $2, status = $3 where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [p4.pid, n, st]);
         await sim('canceled', 0); await frena(b4); const a1 = await de(p4); await sim('succeeded', 14900);
