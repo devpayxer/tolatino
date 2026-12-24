@@ -106,7 +106,7 @@ const casos = [
   [G, L + 'mercado.ts', '      if (!q.quedan) {', '      if (false) {'],
   [G, L + 'mercado.ts', 'const D = await cierra(), n = dineroNegocio(D);', 'const D: DevCancelar[] = [], n = dineroNegocio(D);'],
   [G, L + 'mercado.ts', 'const extra = await marcarSoltadas(c, opId);', 'const extra: Marcada[] = [];'],
-  [G, L + 'mercado.ts', 'return async () => { const s = await soltarMercado(opId, { es: "El mercado no tenía', 'return async () => { const s = await soltarNada(opId, { es: "El mercado no tenía'],
+  [G, L + 'mercado.ts', 'D = await saldar(idem);\n    for (const m of sin)', 'D: DevCancelar[] = [];\n    for (const m of sin)'],
   [G, L + 'mercado.ts', '(paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail', '(paso === "mandar" || paso === "mas") && (o.detail'],
   [G, L + 'mercado.ts', 't.servicio + t.pequeno - ya.svc)', 't.servicio + t.pequeno)'],
   [G, M, 'cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k', '(select o.service_fee_cents as servicio, o.small_order_fee_cents as pequeno where $2::int > 0) k'],

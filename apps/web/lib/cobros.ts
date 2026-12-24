@@ -554,6 +554,12 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
     }
   } catch (e) { console.error(`[suelta] ${pi}: no se pudo anotar en el libro: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
   if (cobrado === undefined && !ultimo) return { e: "retenida", alertada: false };
+  // S-82 · Con su deuda abierta (lib/devolucion-sola.ts), lo cobrado vuelve solo: «devuélvelo desde Stripe» lo devolvería dos veces. La que se había abierto por retenida se cierra.
+  if (cobrado !== undefined && x.pago && (await qAcceso({ sistema: "cobros" }, `select 1 from payments p join refund_dues d on d.operation_id = p.operation_id and d.status = 'open' and (cardinality(d.kinds) = 0 or p.kind = any(d.kinds))
+      where p.id = $1::bigint and p.status = 'captured' limit 1`, [x.pago]).catch(() => null))?.rowCount) {
+    await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", sujeto, { es: "Stripe ya la había cobrado: vuelve sola a quien pagó.", en: "Stripe had already charged it: it goes back to the payer by itself." }).catch(() => false);
+    return { e: "cobrada", cobrado };
+  }
   let alertada = false;
   // S-82 (24 dic) · El depósito de una renta que no se debía: se le devuelve solo al cliente. La alerta queda como rastro y lo dice.
   const sola = cobrado !== undefined && cobrado > 0 && (await depositoDeMas(pi, x.pago ?? null).catch((e) => { console.error(`[suelta] ${pi}: no se pudo mirar si se devuelve sola: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return false; }));

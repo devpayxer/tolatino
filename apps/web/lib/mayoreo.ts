@@ -12,7 +12,7 @@ import { db, tx, type AlGuardar } from "./db";
 import { dineroAlCancelar, type DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
 import { sinTasa, usd } from "./dinero-comun";
-import { cajasVuelven, cancelarEncargo, cancelarEncargoNegocio, puedeCancelar } from "./encargos";
+import { cajasVuelven, cancelarEncargo, cancelarEncargoNegocio, encargoDicho, puedeCancelar } from "./encargos";
 import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoVencido, avisarPasoEncargo, cancelarEncargoCliente, terminarAceptar, type CobroEncargo } from "./encargos-ciclo";
 import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, horasDeEntrega, horasDeRecogida, horaTexto, masDias, momentoTexto } from "./encargos-comun";
 import { diaReal } from "./fecha-real";
@@ -454,6 +454,7 @@ export async function decidirMenos(userId: string, numero: string, si: boolean, 
     const r = await conTexto(() => cancelarEncargo(userId, numero, "menos")); // si la pregunta sigue abierta lo decide el motor, con la fila tomada
     if (!r.ok) return "msg" in r ? r : CAMBIO;
     await avisar(r.opId, "biz_may_menos_no", {}); await avisar(r.opId, "may_cx", { dinero: dineroAlCancelar(r.devolucion) });
+    await encargoDicho(r.opId);
     return { ok: true, devolucion: r.devolucion };
   }
   const r = await conTexto(() => tx(async (c): Promise<{ ok: true; id: string } | No> => {

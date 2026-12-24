@@ -33,7 +33,7 @@ const casos = [
   [L + 'mandao-cliente.ts', 'if (cargo !== cargoVistoCents) return cambio(cargo);', '', 'cancelarMandao: dejó de comparar'],
   [L + 'apartados.ts', 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', '', 'sin pasar por montoVisto y el tope es'],
   [L + 'apartados.ts', 'vp?.regla?.[k] !== regla[k]', 'false', 'apartar: dejó de comparar la regla'],
-  [L + 'layaway.ts', 'await soltarVerificada(c, x, userId, cual); return YA_PAGADA;', 'console.log(YA_PAGADA);', 'pagarCuota: dejó de mirar'],
+  [L + 'layaway.ts', 'if (cual && pagada) { await soltarVerificada(c, x, userId, cual); return', 'if (cual && pagada) { return', 'pagarCuota: dejó de mirar'],
   [L + 'layaway.ts', 'cual === s.seq ? visto!.monto : undefined', 'visto?.monto', 'pagarCuota: dejó de mirar'],
   [L + 'layaway.ts', 'const vio = cargoVisto(f.visto, cargo);', 'const vio = { vale: true };', 'cancelarPlan: cancela sin comparar'],
   [L + 'rentas.ts', 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', '', 'sin pasar por montoVisto y el tope es'],

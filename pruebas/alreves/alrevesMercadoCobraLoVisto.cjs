@@ -38,7 +38,7 @@ const casos = [
   [ME, "  await c.query(`select pg_advisory_xact_lock(hashtext('merc-mas:' || $1))`, [o.id]); // MER-0a", '  // MER-0a', 'mira el pedido bloqueado'],
   [ME, 'if (!o.det.approved_at) suelta = await marcarSoltadas(c, o.id);', '', 'no pasa a otro peso'],
   [ME, 'if (t.viva > 0 && !o.det.approved_at) return falta(t.viva);', '', 'no pasa a otro peso'],
-  [ME, '    if (r.e !== "liberada") continue;\n    const u = await qAcceso<{ op', '    const u = await qAcceso<{ op', 'sigue pendiente hasta'],
+  [ME, '    if (r.e !== "liberada") { if (r.e === "retenida") sin.push(p.held); continue; }\n    const u = await qAcceso<{ op', '    const u = await qAcceso<{ op', 'sigue pendiente hasta'],
   [ME, 'marcarSoltadas(c, x.op, true)', '[]', 'cuyo OK ya no está en pie'],
   [ME, 'cobra: p.kind === "full" || !!o?.ap', 'cobra: true', 'sin el OK escrito'],
   [ME, 'if (o && !o.ap) o.tope = ', 'if (!o) P.length = ', 'sin el OK escrito'],

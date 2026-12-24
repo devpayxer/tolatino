@@ -39,9 +39,9 @@ const casos = [
   [G, A, 'if (a?.que === "recogio" && x.pagado) return entregarPagado(', 'if (a?.que === "recogio" && x.pagado && x.caja) return entregarPagado('],
   [G, A, "mode = 'pickup' and not (coalesce(details->>'como', '') = 'pagado' and pay_mode = 'app')`", "mode = 'pickup'`"],
   // A la caja: con cualquier «no» o sin mirar si resultó cobrada; sin releer el cobro; sin condición.
-  [G, A, 'if (q.r === "rechazado") {', 'if (q.r !== "cobrado") {'],
-  [G, A, 'if (s.e !== "cobrada") await pasarACaja(', 'await pasarACaja('],
-  [G, A, "and kind = 'full' order by id desc limit 1 for update`, [op]", "and kind = 'full' order by id desc limit 1`, [op]"],
+  [G, A, 'if (q.r === "rechazado") await pasarACaja(', 'if (q.r !== "cobrado") await pasarACaja('],
+  [G, A, '    await deberCaja(c, op, u.num);\n', ''],
+  [G, A, '    await tomarCobros(c, op);\n    const p = (await', '    const p = (await'],
   [G, A, "and (status = 'done' and stage = 'picked_up' or status = 'confirmed' and $2 = 'released') and pay_mode = 'app' and details->>'como' = 'pagado'\n        returning", 'returning'],
   // El candado del cobro, antes que el de la operación (el interbloqueo del 22 dic), al entregar un apartado y un encargo.
   [G, A, "await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'full' order by id for update`, [x.op]);", ""],

@@ -3,7 +3,7 @@ import { db, tx } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { anotarDevolucionPago } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarVarios, sinDevoluciones, type DevCancelar } from "./devolucion-cancelar";
-import { cajasVuelven, devolverEncargo, porDevolver, tomarCobro } from "./encargos";
+import { cajasVuelven, devolverEncargo, encargoDicho, porDevolver, tomarCobro } from "./encargos";
 import { DISPUTA_VIVA } from "./mercado";
 import type { ResCxNeg } from "./pedido-cancelar";
 import { AYUDA_VIVA_SQL, CLIENTE_CANCELA_SQL, MOTIVO_TARDE_L, MOTIVO_TARDE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_RECOGER_SQL, type MotivoTarde } from "./pedido-tarde-comun";
@@ -67,6 +67,7 @@ async function cerrar(q: Quien, numero: string, que: "tarde" | "no_recogido"): P
   if (!r.ok) return r;
   const d = await devolverEncargo(o.id, actor), dinero = { cliente: dineroAlCancelar(d), negocio: dineroAlCancelarVarios([d], "negocio") };
   await avisar(o.id, d);
+  await encargoDicho(o.id);
   return { ok: true, ...(r.ya ? { ya: true as const } : {}), devolucion: [d].reduce(contar, sinDevoluciones()), dinero };
 }
 
