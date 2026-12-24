@@ -40,11 +40,11 @@ const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.bu
      -- Transporte (TR-2): lo que pide el viaje por lo que vende y a dónde va (viaje_clases, 0870), ya marcado su estado.
      select k, viaje_permiso(i.id) <> 'no' from viaje_clases(i.id) k where i.svc_attrs->>'st' is not null and k not in ('por_telefono', 'sin_regla')
      union
-     select null from subcategorias_controladas p join businesses b on b.id = i.business_id
+     select null, null from subcategorias_controladas p join businesses b on b.id = i.business_id
       where p.control = 'abogado' and (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))
         and not (coalesce(i.created_at < p.control_at, false) and (p.control_grace_until is null or now() < p.control_grace_until))
      union
-     select 'licencia_alimentos_casa' where i.business_id = any (cocinas_de_casa())) z on true
+     select 'licencia_alimentos_casa', null where i.business_id = any (cocinas_de_casa())) z on true
   where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0
          or (i.module = 'svc' and i.svc_kind is not null and exists (select 1 from businesses b where b.id = i.business_id and b.category_id = 'NEG-TRANS')))
   order by i.sort, i.id limit 500`;

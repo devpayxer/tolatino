@@ -257,7 +257,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   }
   const ayudaPro = prof?.una ? E2("Ayuda con la cita", "Appointment help") : prof && !prof.legal ? E2("Ayuda con el trabajo", "Job help") : E2("Ayuda con el trámite", "Case help");
   // D6 · El dinero suma lo mismo que el total aceptado: lo de la oficina y, aparte, lo del gobierno. Antes de contratar, el precio de lo que pidió.
-  if (falto) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", E2("La cita no se dio", "The booking did not happen")]); }
+  if (falto && !sal) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", E2("La cita no se dio", "The booking did not happen")]); }
   else if (!dead && prof) {
     const tv = prof.total?.status === "accepted" ? prof.total : null, donde = prof.modo === "oficina" ? E2("En la oficina", "At the office") : prof.modo === "video" ? E2("La consulta por video", "The video consultation") : E2("La consulta por teléfono", "The phone consultation");
     if (tv) { plata.push(["store", E2("Para la oficina", "For the office"), dinero(totalConExtras(tv) - tv.gov), "var(--tl-ink)", E2("Honorario − crédito + extras que aceptaste. Nada se cobra en la app.", "Fee − credit + extras you accepted. Nothing is charged in the app.")]);

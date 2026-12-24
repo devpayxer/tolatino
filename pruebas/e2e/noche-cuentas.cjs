@@ -241,7 +241,8 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
 
     console.log('Los datos que se descargan');
     const e5 = await vieja(); await abre(e5); await N.aclararNoche({ negocio: B }, e5.num, false, u);
-    const { cargar } = require('../lib/ts-servidor.cjs'), AC = cargar('apps/web/lib/acceso-db.ts', { './db': { db: () => db, tx: (f) => f(db) } }), Dx = { db: () => db, tx: (f) => f(db) };
+    const enTx = async (f) => { const k = await db.connect(); try { await k.query('begin'); const r = await f(k); await k.query('commit'); return r; } catch (e) { await k.query('rollback'); throw e; } finally { k.release(); } };
+    const { cargar } = require('../lib/ts-servidor.cjs'), AC = cargar('apps/web/lib/acceso-db.ts', { './db': { db: () => db, tx: enTx } }), Dx = { db: () => db, tx: (f) => f(db) };
     const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Dx, '../acceso-db': AC, './mapa': cargar('apps/web/lib/datos/mapa.ts', { '../db': Dx, '../../../../packages/db/mapa-de-datos.json': require('../../packages/db/mapa-de-datos.json') }), '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
     const baja = async (L) => JSON.stringify(await X9.vistaPrevia(L.filter((z) => z.nombre.startsWith('operaciones') || z.tabla === 'operations'), db, 500));
     const mio = async () => baja(await X9.datosDeCuenta(u));

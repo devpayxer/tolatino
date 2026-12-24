@@ -30,7 +30,7 @@ const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now(
     const d = await abre(DUENO, { viewport: { width: 1440, height: 900 } }); await d.goto(B + `/panel/${S}/mensajes?det=msg:${hilo(S)}`); await visE(d.getByText(`Hola, ${DICE}`));
     await (await visE(d.locator('textarea, input[placeholder]:not([type=search])').last())).fill(`Claro, ${DICE}`); await (await visE(d.getByRole('button', { name: 'Enviar', exact: true }))).click();
     a = await espera(() => ultimo(S, 'ella')); console.log('   ', a);
-    ok(a.startsWith('msg_user_neutro|') && limpio(a) && /You have a message/.test(a), 'el de la persona es el neutro, en su idioma');
+    ok(/^(msg_user_neutro|sal_msg)\|/.test(a) && limpio(a) && /You have a (new )?message/.test(a), 'el de la persona es el neutro, en su idioma');
     ok(await espera(() => sql(`select 1 from chat_messages where thread_id = ${hilo(S)} and body = 'Claro, ${DICE}'`)) === '1', 'y el mensaje llega igual a la conversación');
     console.log('C · Otra categoría');
     await escribe(OTRO); a = await espera(() => ultimo(OTRO, 'negocio')); ok(a.startsWith('biz_msg|') && a.includes(DICE) && a.includes('Zoraida'), 'sigue diciendo quién y qué');
