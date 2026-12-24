@@ -109,6 +109,9 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     noOk(await A.autosHerramienta(B, { precio: { item: '999999999', cents: 1800000 } }), 'un vehículo que no existe');
     igual((await car(c1.id)).price_cents, 1800000, 'el precio quedó en el último bueno');
 
+    const insp = async (o) => { const r = await A.autosGuardar(B, 'new', carro(vin(2013), { year: 2013, model: 'Fit', ...o })); const x = (await q1(`select pa_inspection as i from vehicle_listings where item_id = $1::bigint`, [r.id])).i; await A.autosEstado(B, r.id, 'sold'); return x; };
+    igual([await insp({ inspeccion: true }), await insp({ inspeccion: false }), await insp({ inspeccion: true, title: 'salvage', street: false })], [true, false, false], 'la inspección del estado es la que dice el dealer, y con título salvage nunca');
+
     console.log('4b · Garantía por carro, último carro y tasa (Va-1)');
     ok((await A.autosGuardar(B, c1.id, carro(v1, { price: 1800000, warranty: 'dealer', wMonths: 6, wMiles: 6000 }))).ok, 'el primero con 6 meses de garantía (la de su papel de la ventana)');
     const gar = async () => (await db.query(`select item_id, warranty, warranty_months, warranty_miles from vehicle_listings where business_id = $1 order by item_id`, [B])).rows, g0 = await gar();

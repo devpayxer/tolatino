@@ -41,7 +41,7 @@ semanas) y la tasa que resulta.
 - **Título salvage**: siempre dice «Título salvage: no se maneja en la calle hasta pasar la inspección del estado.» y queda como «no va por la calle».
 - **La garantía** que marques tiene que ser la misma de la **Buyers Guide** de la ventana del carro. La de la herramienta solo es con la que
   nace el próximo carro; la de uno que ya está se cambia en ese carro. Tu página dice «Sí, en cada carro» solo si todos los que se ven la tienen.
-- **La inspección del estado** empieza sin marcar: márcala solo si está al día.
+- **La inspección del estado** empieza sin marcar: márcala solo si está al día. Con título salvage no se puede marcar.
 - **«Desde» en tu página** es el total en la puerta más bajo de los carros que se ven, no el precio solo.
 - **Un servicio sin precio** dice «Pregunta el precio». Dice «Gratis» solo si lo marcaste gratis.
 - **El pago de ejemplo** solo sale con tasa (APR), meses y enganche juntos, sobre el total en la puerta menos el enganche, y dice «estimado,
@@ -113,7 +113,7 @@ and the resulting rate.
   legal."
 - **The warranty** you mark has to be the same as the **Buyers Guide** on the car's window. The one in the tool is only what the
   next car starts with; to change one already there, open that car. Your page says "Yes, on every car" only if every car shown has one.
-- **The state inspection** starts unmarked: mark it only if it is current.
+- **The state inspection** starts unmarked: mark it only if it is current. A salvage title cannot be marked.
 - **"From" on your page** is the lowest out-the-door total among the cars shown, not the price alone.
 - **A service with no price** says "Ask for the price." It says "Free" only if you marked it free.
 - **The example payment** only shows with rate (APR), months and down payment together, on the out-the-door total minus the down payment, and it

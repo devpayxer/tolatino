@@ -85,7 +85,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
   if (!b) return null;
   const C = await c.query<FilaC>(
     `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
-            v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", v.pa_inspection as inspeccion, v.warranty,
+            v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", (v.pa_inspection and v.title <> 'salvage') as inspeccion, v.warranty,
             v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC",
             v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
             v.bhph_down_cents as bd, v.bhph_week_cents as bw, v.bhph_weeks as bk, v.bhph_total_cents as bt, v.bhph_apr_bp as ba, v.status,
@@ -259,7 +259,7 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
         tags_cents = excluded.tags_cents, doc_fee_cents = excluded.doc_fee_cents, otd_cents = excluded.otd_cents, est_down_cents = excluded.est_down_cents, est_apr_bp = excluded.est_apr_bp,
         est_months = excluded.est_months, est_payment_cents = excluded.est_payment_cents, est_total_cents = excluded.est_total_cents, bhph_down_cents = excluded.bhph_down_cents,
         bhph_week_cents = excluded.bhph_week_cents, bhph_weeks = excluded.bhph_weeks, bhph_total_cents = excluded.bhph_total_cents, bhph_apr_bp = excluded.bhph_apr_bp, updated_at = now()`,
-    [id, negocio, b.city, vin || null, year, make, model, trim, body, miles, hours, trans, fuel, drive, title, history, historySrc, p.inspeccion === true, warranty, wMonths, wMiles, street, cdl,
+    [id, negocio, b.city, vin || null, year, make, model, trim, body, miles, hours, trans, fuel, drive, title, history, historySrc, p.inspeccion === true && title !== "salvage", warranty, wMonths, wMiles, street, cdl,
       price, puerta.taxBp, puerta.tax, puerta.tags, puerta.fee, puerta.otd, est?.down ?? null, est?.aprBp ?? null, est?.months ?? null, est?.pago ?? null, est?.total ?? null,
       bh?.down ?? null, bh?.week ?? null, bh?.weeks ?? null, bh?.total ?? null, bh?.aprBp ?? null]);
   await recalcularTotales(c, negocio);
