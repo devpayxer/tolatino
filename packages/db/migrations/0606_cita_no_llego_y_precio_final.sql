@@ -11,4 +11,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('cita_precio_final', 'tx', null, true, 'sin_push', true, false, 'cliente', '{"es":"El precio final de tu cita","en":"The final price of your booking"}',
     '{"es":"{negocio} cerró tu cita del {dia}: el precio final es {monto}. Al reservar viste desde {desde}. Si no es lo que acordaste, pide ayuda desde tu cita.","en":"{negocio} closed your {dia} booking: the final price is {monto}. When you booked you saw from {desde}. If that is not what you agreed, ask for help from your booking."}')
 on conflict (key) do nothing;
+-- «No había nadie» también dice qué pasó con el depósito ({dinero}, vacío si no se cobró nada). Solo si el texto sigue siendo el de fábrica.
+update notif_templates set body = jsonb_set(jsonb_set(body, '{es}', to_jsonb((body->>'es') || '{dinero}')), '{en}', to_jsonb((body->>'en') || '{dinero}'))
+ where key in ('cita_nadie', 'cita_nadie_auto') and body->>'es' not like '%{dinero}%' and body->>'es' in ('{negocio} llegó a tu casa y no pudo entrar.', '{negocio} llegó a donde está tu carro y no pudo encontrarte.');
 commit;

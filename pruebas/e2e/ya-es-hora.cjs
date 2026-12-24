@@ -48,6 +48,8 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
     const C = (x) => tx((k) => H.contestarAdelanto(k, { id: p1.id, op: d.id, userId: U, si: true, viva: true, ...x }));
     ok(!(await C({ userId: M[1] })).ok && !(await C({ viva: false })).ok, 'no contesta otra persona, ni si la operación ya no está viva');
     const dos = await Promise.all([C({}), C({ si: false })]); ok(dos.filter((x) => x.ok).length === 1, 'dos respuestas a la vez: vale una');
+    { const v = nueva(en(400)), q = await tx((k) => H.proponerAdelanto(k, { op: v.id, paso: 'llego', que: 'hecho', detalle: det, actorId: M[1] })); sql(`update operations set scheduled_at = scheduled_at + interval '1 day' where id = ${v.id}`);
+      ok((await H.adelantoAbierto(v.id, U)) === null && !(await C({ id: q.id, op: v.id })).ok, 'si la cita cambió de hora, el pedido viejo ya no se ve ni se contesta'); }
     sql(`update early_requests set status = 'accepted' where id = ${p1.id}`); r = await mira(d.id); ok(r.vale && r.conSi, 'con su sí ya se puede');
     ok(!(await mira(d.id, { que: 'falto' })).vale && !(await mira(d.id, { paso: 'entrego' })).vale, 'su sí no vale para «no llegó» ni para otro paso');
     sql(`update operations set scheduled_at = scheduled_at + interval '1 minute' where id = ${d.id}`); ok(!(await mira(d.id)).vale, 'si la hora cambia, hay que pedirlo otra vez');

@@ -12,7 +12,9 @@ const casos = [
   [M, " and e.status = 'open' and o.id", ' and o.id', 'contesta solo la persona'],
   [F, 'const h = await yaEsHora(c, { op: o.id, paso: "llego", que: "hecho" });', 'const h = { vale: true, msg: { es: "", en: "" } };', 'se marca sin mirar antes'],
   [F, 'if (!h.vale) return { ok: false, msg: { es: `${h.msg.es}', 'if (!h.vale) void { ok: false, msg: { es: `${h.msg.es}', 'se marca sin mirar antes'],
-  [F, 'const h = await yaEsHora(c, { op: o.id, paso: "nollego", que: "falto" });', 'const h = { vale: true, msg: { es: "", en: "" } };', 'citaPaso:nollego: se marca sin mirar'],
+  [F, 'const h = await yaEsHora(c, { op: o.id, paso: "nollego", que: "falto" });', 'const h = { vale: true, msg: { es: "", en: "" } };', 'citaPaso:nollego:falto: se marca sin mirar'],
+  [F, 'paso: "nollego", que: "falto"', 'paso: "nollego", que: "hecho"', 'citaPaso:nollego:falto: se marca sin mirar'],
+  [F, 'if (paso === "llego") { if (o.detail) return ya;', 'if (paso === "llego") { if (o.detail) return ya; await cerrarCambio(c, o.id);', 'citaPaso:llego:hecho: se marca sin mirar'],
   [F, 'const cerrarCambio = ', 'void db().query("update early_requests set status = \'accepted\'");\nconst cerrarCambio = ', 'los escribe solo'],
 ];
 for (const [f, a, b, dice] of casos) {

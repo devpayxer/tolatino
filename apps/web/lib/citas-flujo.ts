@@ -298,10 +298,13 @@ export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | 
   | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 /* 21 dic (Auto D-3, cambio 5) · `millas`: el millaje de entrada que el taller anota al recibir el carro (opcional). Sale por registrarMillaje (lib/vehiculos.ts, la
    única puerta): resuelve el vehículo por la cita de ESTE negocio y no dice nada de él; una cita sin vehículo lo guarda solo en la cita (details.mi_in). */
+/* Lo que el negocio se queda del depósito: lo que de verdad se cobró, menos lo devuelto. */
+const seQueda = (o: Pick<Op, "pay" | "amount" | "dep" | "refunded">) => o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
+const QUEDA_BI = (n: number): Bi => ({ es: ` El depósito de ${money(n)} se lo queda el negocio. Si no fue así, pide ayuda desde tu cita.`, en: ` The business keeps the ${money(n)} deposit. If that is not right, ask for help from your booking.` });
 export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
-  if (paso === "entregado" || paso === "terminada") await cobrarAntesDeCerrar({ negocio, numero });
+  if (paso === "nollego" || paso === "nadie" || paso === "entregado" || paso === "terminada") await cobrarAntesDeCerrar({ negocio, numero });
   let despues: (() => Promise<void>) | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResC> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
@@ -407,10 +410,12 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (o.mins_to > 0) return no("Todavía no empieza la franja.", "The window has not started yet.");
       // Desde esa hora el cliente puede decir «No llegó»: quien no marcó nada a tiempo no se queda el depósito diciendo que no había nadie.
       if (o.fin >= o.nl_min) return no(`Eso se marca antes de las ${o.nl_h}. Si fuiste y no había nadie, escríbele a Soporte.`, `That is marked before ${o.nl_h}. If you went and nobody was home, contact Support.`);
+      const falta = await depositoPendiente(c, o.id); if (falta) return { ok: false, msg: falta };
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
-      await ev(c, o.id, "noshow", "member", actorId, o.dep ? { es: `No había nadie · el depósito de ${money(o.dep)} se queda`, en: `Nobody home · ${money(o.dep)} deposit kept` } : { es: "No había nadie", en: "Nobody home" });
-      despues = async () => { await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie"); };
+      const queda = seQueda(o);
+      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No había nadie · el depósito de ${money(queda)} se queda`, en: `Nobody home · ${money(queda)} deposit kept` } : { es: "No había nadie", en: "Nobody home" });
+      despues = async () => { await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", { dinero: queda ? QUEDA_BI(queda) : { es: "", en: "" } }); };
       return { ok: true };
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
@@ -428,12 +433,13 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // La tolerancia que se le dijo al cliente (citaVista › tol) y, si avisó que va tarde, los minutos que avisó.
       const espera = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), desde = horaL((hm2m(o.hm) + espera) % 1440);
       if (o.pasan < espera) return no(`Espera hasta las ${desde}: es el tiempo que se le dijo al cliente.`, `Wait until ${desde}: that is the time the customer was told.`);
+      const falta = await depositoPendiente(c, o.id); if (falta) return { ok: false, msg: falta }; // lo retenido se cobra antes (cobrarAntesDeCerrar): al cliente nunca se le dice «nada» y se le cobra después
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
-      // POR-8 (23 dic) · Lo que se queda es lo que de verdad se cobró (menos lo devuelto), y al cliente se le dice: que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
-      const queda = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
+      // POR-8 (23 dic) · Al cliente se le dice que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
+      const queda = seQueda(o);
       await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} se queda`, en: `No-show · ${money(queda)} deposit kept` } : undefined);
-      despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? { es: ` El depósito de ${money(queda)} se lo queda el negocio. Si no fue así, pide ayuda desde tu cita.`, en: ` The business keeps the ${money(queda)} deposit. If that is not right, ask for help from your booking.` }
+      despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
         : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `cita_noshow:${o.id}` }); };
       return { ok: true };
     }
@@ -446,7 +452,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     const visto = o.det?.desde === true && cierre?.final != null ? (await c.query<{ t: number }>(`select total_cents as t from operations where id = $1::bigint`, [o.id])).rows[0]!.t : null;
     if (!(await cerrarCita(c, o.id, cierre?.final ?? null))) return ya;
     await ev(c, o.id, "done", "member", actorId);
-    if (visto != null && cierre!.final! > visto) { const final = cierre!.final!; despues = async () => { await avisarCliente(numero, "cita_precio_final", { monto: money(final), desde: money(visto) }, { unaVez: `cita_precio_final:${o.id}` }); }; }
+    if (visto != null && !o.det?.rubro && cierre!.final! > visto) { const final = cierre!.final!; despues = async () => { await avisarCliente(numero, "cita_precio_final", { monto: money(final), desde: money(visto) }, { unaVez: `cita_precio_final:${o.id}` }); }; }
     if (esComoPago(cierre?.pago)) await marcarPagoLocal(c, o.id, cierre.pago, actorId);
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
