@@ -129,7 +129,7 @@ begin
        where s.st in ('active', 'paused') and s.visita >= v_hoy
          and not exists (select 1 from v0 where v0.m = date_trunc('month', s.visita::timestamp)::date and v0.clase <> 'fuera')
          and not exists (select 1 from operations o where o.kind = 'appointment' and o.details->>'plan' = s.num and (o.scheduled_at at time zone s.tz)::date = s.visita
-                            and (o.status <> 'cancelled' or o.cancel_reason in ('no_llego', 'negocio')) and not (o.details ? 'repone'))
+                            and (o.status <> 'cancelled' or o.cancel_reason in ('no_llego', 'negocio', 'lic_vencida')) and not (o.details ? 'repone'))
     ), p0 as (
       select p.id, p.status, p.stripe_payment_intent as pi, date_trunc('month', coalesce((q.detail->>'next')::date, (coalesce(p.captured_at, p.created_at) at time zone s.tz)::date)::timestamp)::date as m,
              exists (select 1 from money_alerts a where a.kind = 'offsession_unapplied' and a.subject_id = q.idem_key) as suelto

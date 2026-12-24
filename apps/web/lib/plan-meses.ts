@@ -3,7 +3,8 @@ import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { siguienteVisita } from "./planes";
 
-/* 24 dic (KG + JP, pieza 1; dinero) · Un registro por mes de cada plan mensual del Hogar (plan_months, 1270). Todavía NO lo usa nadie: el cobro sigue como hoy (lib/planes.ts).
+/* 24 dic (KG + JP, pieza 1; dinero) · Un registro por mes de cada plan mensual del Hogar (plan_months, 1270). El cobro sigue como hoy (lib/planes.ts) y nadie escribe filas todavía; pieza 2:
+   «¿está pagada?» ya pregunta primero aquí (planes › pagadaSegun).
    · Todas trabajan en la transacción ABIERTA de quien llama. Candados, en este orden: las citas del negocio → el plan → cobro-fuera → el pago → las filas.
    · Un plan de meses fijos no tiene filas: aquí la respuesta es «no sé» (null), nunca «no está pagada».
    · 'review' no se cobra ni pasa a 'open' desde aquí: lo decide el equipo.
@@ -22,12 +23,11 @@ export async function mesDeVisita(c: PoolClient, cita: string): Promise<{ plan: 
        from operations v join operations o on o.number = v.details->>'plan' and o.kind = 'plan' join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id
       where v.number = $1 and v.kind = 'appointment'`, [cita])).rows[0] ?? null;
 }
-/* ¿El mes de esta visita está pagado? null: ese mes no tiene fila (meses fijos, o un plan sin pasar al registro por mes). */
+/* ¿El mes de esta visita está pagado? La respuesta la da la base (plan_mes_pagado, 1271), la misma que usan sus disparadores. null: ese mes no tiene fila (meses fijos, o un plan sin pasar al registro por mes). */
 export async function estaPagada(c: PoolClient, cita: string): Promise<boolean | null> {
   const v = await mesDeVisita(c, cita);
   if (!v) return null;
-  const f = (await c.query<{ estado: EstadoMes }>(`select state as estado from plan_months where plan_id = $1::bigint and month = $2::date`, [v.plan, v.mes])).rows[0];
-  return f ? f.estado === "paid" : null;
+  return (await c.query<{ pagado: boolean | null }>(`select plan_mes_pagado($1::bigint, $2::date) as pagado`, [v.plan, v.mes])).rows[0]!.pagado;
 }
 /* El día del próximo cobro: el primero entre TODAS las filas 'open'. El de cada una es el de su visita (o el día en que contó), y nunca antes de charge_from. Una fila sin
    visita viva, dada o contada no tiene día: no se cobra. */

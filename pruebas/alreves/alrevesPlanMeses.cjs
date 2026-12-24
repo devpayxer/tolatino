@@ -2,7 +2,7 @@
 // restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/plan-meses-base.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs';
+const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan_meses.sql', S2 = 'packages/db/migrations/1271_plan_meses_partes.sql', P = 'apps/web/lib/planes.ts', PV = 'apps/web/lib/partes-vivas.ts', T = 'apps/web/lib/plan-meses.ts', I = 'scripts/datos/plan-meses-en-seco.mjs';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [S, 'constraint plan_months_un_mes unique (plan_id, month)', 'constraint plan_months_un_mes unique (id, month)', 'perdió una llave'],
@@ -27,6 +27,18 @@ const casos = [
   [S, "  perform acceso_exigir_ve_todo('plan_meses_calcular');", '', 'parecería sin pagar'],
   [S, 'x.contada, x.estado, x.pago, x.desde, x.motivo from plan_subscriptions s', "x.contada, 'open', x.pago, x.desde, x.motivo from plan_subscriptions s", 'no inserta exactamente'],
   [I, 'begin transaction isolation level repeatable read read only', 'begin', 'el informe en seco escribe'],
+  // Pieza 2 (1271): «¿está pagada?» por la fila de su mes.
+  [S2, "select m.state = 'paid' from plan_months m", "select m.state in ('paid', 'open') from plan_months m", 'plan_mes_pagado: pagado es'],
+  [S2, 'coalesce(plan_mes_pagado(s.id, x.mes), s.charges_ok', '(s.charges_ok', 'la dice la fila del mes de la original'],
+  [S2, 'plan_mes_de_visita(det, new.scheduled_at, c.timezone)', "date_trunc('month', new.scheduled_at)::date", 'la dice la fila del mes de la original'],
+  [S2, 'not negocio_se_fue(new.business_id) and persona_recibe(new.user_id)\n', 'persona_recibe(new.user_id)\n', 'solo en un mes abierto de un plan activo'],
+  [S2, "m.month = x.mes and m.state = 'open'", "m.month = x.mes and m.state in ('open', 'review')", 'solo en un mes abierto de un plan activo'],
+  [S2, "coalesce(plan_mes_pagado(s.id, date_trunc('month', s.next_visit_on::timestamp)::date), s.charges_ok > 0", '(s.charges_ok > 0', 'no mantiene vivo su plan'],
+  [P, 'return (await estaPagada(c, cita)) ?? (await deHoy());', 'return (await deHoy()) || !!(await estaPagada(c, cita));', 'en más de un sitio'],
+  [P, 'return pagadaSegun(c, cita, () => pagadaDeHoy(c, cita));', 'return pagadaDeHoy(c, cita);', 'no pasa por la fila de su mes'],
+  [P, 'await pagadaSegun(c, v.num, async () => v.de !== null && (pagado ??= await mesPagado(c, plan))(v.de))', 'v.de !== null && (pagado ??= await mesPagado(c, plan))(v.de)', 'no pasa por la fila de su mes'],
+  [P, "(s.pause_reason = 'servicio' or not ${PAGADA})", "(s.pause_reason = 'servicio' or s.charges_ok = 0)", 'quita una visita pagada'],
+  [PV, "coalesce(plan_mes_pagado(s.id, date_trunc('month', s.next_visit_on::timestamp)::date), s.charges_ok > 0 and s.next_visit_on < s.next_charge_on)", 's.charges_ok > 0 and s.next_visit_on < s.next_charge_on', 'frenarPlan no mira la fila'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
