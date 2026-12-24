@@ -47,6 +47,7 @@ es consumo, no un cargo aparte. To'Latino **nunca cobra el cover, los tragos ni 
 - **¿Piden fecha de nacimiento?** No. La edad la revisa la puerta con tu identificación; la app no guarda fotos de documentos.
 
 ## En la puerta con To'Latino Puerta
+- **Llegaste antes de tiempo:** el local marca tu llegada desde 2 horas antes de tu hora (en la lista, de que abra). Antes de eso te pregunta: te llega el aviso «Te piden empezar antes» y en tu reserva tocas **Sí, ya llegué** o **No, a su hora**. Ahí lees qué cambia para ti. Di que sí solo si ya estás ahí: consta que fuiste y tu depósito es para tu cuenta. Si no contestas, todo sigue a su hora.
 - Los porteros del local también marcan tu llegada desde **To'Latino Puerta** (pestaña **Lista de la noche**): dices tu nombre o tu código de 4
   cifras y marcan cuántos de tu grupo entraron («Entraron 3 de 4»). El portero ve tu nombre y la inicial, nunca tu teléfono ni el código en su
   pantalla. Lo que se paga en el local (cover, tragos) lo cobra el local, no la app.
@@ -90,6 +91,8 @@ charge. To'Latino **never charges the cover, drinks or the minimum**: those are 
 - **If it is cancelled and the refund does not go out right away:** the notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released.
 
 ### At the door
+**You arrived early:** the venue can mark your arrival from 2 hours before your time (for the list, before it opens). Earlier than that it asks you: you get the notice «They ask to start early» and in your booking you tap **Yes, I am here** or **No, at its time**. You read there what changes for you. Say yes only if you are already there: it is recorded that you went and your deposit goes toward your bill. If you do not answer, everything stays at its time.
+
 The venue's door staff can also check you in from **To'Latino Door** (Tonight's list): you say your name or 4-digit code and they mark how
 many of your group got in («3 of 4 in»). They see your first name and initial, never your phone or the code. What is paid at the venue is
 charged by the venue, not the app.

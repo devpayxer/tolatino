@@ -14,10 +14,12 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
    (el cliente tiene 30 minutos para aceptar) o **No hay mesa** (se libera todo, no se cobra nada). Arriba ves cuántas mesas de
    ese tipo quedan si confirmas.
 2. **La puerta, lista:** busca el nombre o el código de 4 cifras que el cliente dice en la puerta y marca **cuántos entraron**
-   (0 a los que se anotaron).
-3. **La puerta, mesa:** **Llegaron**; **No llegaron** (se puede marcar desde los 30 minutos después de su hora, lo que se guarda
+   (0 a los que se anotaron). Se marca desde 2 horas antes de que abras esa noche (o de la hora que dijeron, si es antes): quien llega temprano a una lista que ya vale, entra.
+3. **La puerta, mesa:** **Llegaron** (desde 2 horas antes de su hora; antes, el botón está apagado y dice desde cuándo); **No llegaron** (se puede marcar desde los 30 minutos después de su hora, lo que se guarda
    la mesa); **No entró: sin identificación** (se puede marcar desde su hora de llegada). Si ya marcaste que llegaron, no se puede
    cerrar como «No llegaron» ni «Sin identificación».
+   - **Llegaron antes de tiempo:** toca **Preguntarle si ya llegó**. Al cliente le llega el aviso y contesta en su reserva. Con su sí ya puedes marcarlo; si dice que no o no contesta, todo sigue a su hora. Se pregunta una vez.
+   - **Marcaste por error:** toca **Deshacer «Llegaron»** (o **Deshacer la entrada**, en la lista) mientras la noche siga abierta. La reserva vuelve a como estaba y queda en su línea de tiempo.
 4. **Cancelar una mesa confirmada:** escribe el motivo (el cliente lo ve). **Siempre se devuelve todo el depósito.**
 
 5. **Mesas que quedaron sin marcar:** si no marcaste una mesa con depósito, al otro día sale arriba en Hoy. Ábrela y toca **Sí llegaron** o **No llegaron**.
@@ -44,6 +46,8 @@ o código. Desde el detalle de cada reserva respondes, marcas la puerta o cancel
 - **¿Por qué no veo el código de la lista en mi panel?** Sí lo ves en «La lista para la puerta» y en el detalle mientras la reserva
   está confirmada; nunca sale en la página pública ni en los SMS.
 - **¿Puedo marcar «No llegaron» antes?** No: la mesa se guarda 30 minutos después de su hora; el botón dice hasta qué hora.
+- **¿Por qué no me deja marcar «Llegaron»?** Falta más de lo que se permite (2 horas; lo pone To'Latino). La pantalla dice desde qué hora; si ya están ahí, pregúntale al cliente.
+- **¿Marcar o deshacer mueve el depósito?** No. El depósito sigue igual. Si deshiciste la llegada de una mesa, ya no se puede cerrar como «No llegaron» ni «Sin identificación»: si no vienen, déjala así y a las 6 AM, si hay depósito, les preguntamos a ti y al cliente.
 - **¿Y «Sin identificación»?** Desde la hora a la que dijeron que llegan; antes, el botón está apagado.
 - **¿Qué hago si alguien sin ID insiste?** No entra; marca «No entró: sin identificación». No le pidas datos a la app.
 - **¿Quién me paga el depósito?** Se cobra con tarjeta en la app y llega a tu cuenta con los pagos de To'Latino, menos la comisión
@@ -68,10 +72,12 @@ you answer, mark the door or cancel with a reason.
    (the customer has 30 minutes to accept) or **No table available** (everything is released, nothing is charged). At the top you see how many
    tables of that type are left if you confirm.
 2. **The door, list:** search the name or the 4-digit code the customer says at the door and mark **how many got in** (0 up to those who
-   signed up).
-3. **The door, table:** **They arrived**; **They did not show up** (it can be marked from 30 minutes after their time, how long the table is
+   signed up). It can be marked from 2 hours before you open that night (or before the time they said, if earlier): whoever comes early to a list that is already valid gets in.
+3. **The door, table:** **They arrived** (from 2 hours before their time; earlier, the button is off and says from when); **They did not show up** (it can be marked from 30 minutes after their time, how long the table is
    held); **Turned away: no ID** (can be marked from their arrival time). Once you mark that they arrived, the table can no longer be closed as
    «No-show» or «no ID».
+   - **They came early:** tap **Ask if they are here**. The customer gets the notice and answers in their booking. With their yes you can mark it; if they say no or do not answer, everything stays at its time. You can ask once.
+   - **Marked by mistake:** tap **Undo “They arrived”** (or **Undo the entry**, for the list) while the night is still open. The booking goes back to how it was and it stays in its timeline.
 4. **Cancel a confirmed table:** type the reason (the customer sees it). **The whole deposit is always refunded.**
 
 5. **Tables left unmarked:** if you did not mark a table with a deposit, it shows at the top of Today the next day. Open it and tap **They arrived** or **No-show**.
@@ -98,6 +104,8 @@ you answer, mark the door or cancel with a reason.
 - **Why don't I see the list code in my dashboard?** You do see it in «The door list» and in the detail while the reservation is confirmed; it
   never appears on the public page or in SMS messages.
 - **Can I mark «They did not show up» earlier?** No: the table is held for 30 minutes after its time; the button says until what time.
+- **Why can't I mark «They arrived»?** It is earlier than allowed (2 hours; To'Latino sets it). The screen says from what time; if they are already there, ask the customer.
+- **Does marking or undoing move the deposit?** No. The deposit stays the same. If you undid a table's arrival, it can no longer be closed as «No-show» or «no ID»: if they do not come, leave it as it is and at 6 AM, if there is a deposit, we ask you and the customer.
 - **And «no ID»?** From the time they said they would arrive; before that, the button is off.
 - **What do I do if someone without ID insists?** They do not get in; mark «Turned away: no ID». Do not ask the app for their data.
 - **Who pays me the deposit?** It is charged by card in the app and reaches your account with the To'Latino payouts, minus the Nightlife

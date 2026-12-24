@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { cuentaNoche, diaNoche, hNoche, LINEA_NOCHE, usdN, pierdeAlCancelar } from "@/lib/noche-comun";
 import type { NocheVista, VistaAlt } from "@/lib/noche-reservas";
-import { nocheAccion, nocheFui } from "./acciones";
+import { nocheAccion, nocheAdelanto, nocheFui } from "./acciones";
 import { Cuenta } from "../Cuenta";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -44,6 +44,14 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
     const r = await nocheFui(x.numero, fue).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) { setFlash(E2("Gracias: quedó tu respuesta", "Thanks: your answer is saved")); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+  };
+  // S-70 · El local pide marcar su llegada antes de su momento. Sin respuesta, todo sigue a su hora.
+  const adelantar = async (id: string, si: boolean) => {
+    if (ocupado) return; setOcupado(true); setError(null);
+    const r = await nocheAdelanto(x.numero, id, si).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (r.ok) { setFlash(si ? E2("Listo: ya pueden marcar tu llegada", "Done: they can mark your arrival now") : E2("Listo: sigue a su hora", "Done: it stays at its time")); setTimeout(() => setFlash(null), 3200); } else setError(es ? r.msg.es : r.msg.en);
+    refrescar(router);
   };
   // 9n-3 · El plazo sale de la reserva (el que eligió el local o el de Configuración): ya no dice «1 hora» para todos.
   const espL = (m: number | null, es: boolean) => (m == null ? (es ? "un rato" : "a while") : m >= 60 ? (es ? `${Math.ceil(m / 60)} h` : `${Math.ceil(m / 60)} h`) : `${m} min`);
@@ -142,6 +150,13 @@ export function NocheEstado({ x, es, franja = null }: { franja?: ReactNode; x: N
             <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{`${E2("En el local", "At the venue")}: ${nm(alt.puerta)}.${dep ? E2(` El depósito es el mismo: ${usdN(dep)}.`, ` The deposit is the same: ${usdN(dep)}.`) : ""}`}</div>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: mesa confirmada", "Done: table confirmed"), alt)}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: se liberó tu depósito", "Done: your deposit was released") : E2("Listo: cancelada", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
+          </div>)}
+        {x.adelanto && (
+          <div data-screen-label="Noche · adelantar" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
+            <div className="text-[13.5px] font-bold">{E2(`¿Ya estás en ${B}? Quieren marcar tu llegada antes de la hora.`, `Are you already at ${B}? They want to mark your arrival before the time.`)}</div>
+            <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{`${nm(x.adelanto.detalle)} ${E2("Si no contestas, todo sigue a su hora.", "If you do not answer, everything stays at its time.")}`}</div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void adelantar(x.adelanto!.id, true)}>{E2("Sí, ya llegué", "Yes, I am here")}</Button></div>
+              <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void adelantar(x.adelanto!.id, false)}>{E2("No, a su hora", "No, at its time")}</Button></div></div>
           </div>)}
         {x.duda && x.duda.dije == null && (
           <div data-screen-label="Noche · ¿fuiste?" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">

@@ -10,7 +10,7 @@ import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { cuentaNoche, hNoche, nocheCorta, usdN } from "@/lib/noche-comun";
 import type { CobroMesa, FilaNoche, NochePanelV, nocheHoy } from "@/lib/noche-reservas";
-import { nocheAclarar, nocheCancelarNeg, nocheMarcar, nocheResponder } from "./acciones-noche";
+import { nocheAclarar, nocheAdelantar, nocheCancelarNeg, nocheDeshacer, nocheMarcar, nocheResponder } from "./acciones-noche";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -29,8 +29,11 @@ function tagDe(c: Ctx, x: FilaNoche): [string, string] {
   return [E2("CONFIRMADA", "CONFIRMED"), "signal"];
 }
 
+/* S-70 · Antes de su momento no se marca que entraron: se dice desde cuándo. */
+const desdeL = (c: Ctx, x: FilaNoche) => c.E2(`Se marca desde las ${hNoche(x.desdeN ?? x.llega)}.`, `It can be marked from ${hNoche(x.desdeN ?? x.llega)}.`);
 /* 21 nov · «Entraron N de M»: cada toque guarda el total en el servidor; el paso suma sobre el último valor pedido (pasoSrv). */
-const entraron = (c: Ctx, t: string, s: string, x: FilaNoche): Bloque => { const { E2 } = c; return pasoSrv({ t, s, n: x.inN ?? 0, fmt: (n) => `${n}/${x.pax}`, sig: (n, d) => d < 0 ? Math.max(0, n - 1) : Math.min(x.pax, n + 1),
+const entraron = (c: Ctx, t: string, s: string, x: FilaNoche): Bloque => { const { E2 } = c; return pasoSrv({ t, s, n: x.inN ?? 0, fmt: (n) => `${n}/${x.pax}`, sig: (n, d) => d < 0 ? Math.max(0, n - 1) : x.desdeN != null ? undefined : Math.min(x.pax, n + 1),
+  tope: () => c.toast(desdeL(c, x)),
   save: (n, desde) => c.run(() => nocheMarcar(c.d.id, x.numero, "entraron", n), n > desde ? E2("Entró.", "Got in.") : E2("Listo.", "Done.")) }); };
 
 export function hoyNoche(c: Ctx): Bloque[] {
@@ -52,7 +55,7 @@ export function hoyNoche(c: Ctx): Bloque[] {
     const L = vivas.filter((x) => !q || x.who.toLowerCase().includes(q) || (x.code ?? "").includes(q) || x.numero.toLowerCase().includes(q));
     out.push({ type: "group", k: `${E2("LA LISTA DE ESTA NOCHE", "TONIGHT'S LIST")} · ${E2(`ENTRARON ${dentro} DE ${total}`, `${dentro} OF ${total} IN`)}` });
     out.push({ type: "field", k: E2("BUSCAR POR NOMBRE O CÓDIGO", "SEARCH BY NAME OR CODE"), val: String(ui.nqLista ?? ""), max: 30, ph: E2("Ej.: Ana o 4821", "e.g. Ana or 4821"), onChange: (v) => c.setUi({ nqLista: v.slice(0, 30) }) });
-    for (const x of L.slice(0, 40)) out.push(entraron(c, `${x.who} · ${x.code ?? "—"}`, E2(`${x.pax} en la lista · llega ${hNoche(x.llega)}`, `${x.pax} on the list · arrives ${hNoche(x.llega)}`), x));
+    for (const x of L.slice(0, 40)) out.push(entraron(c, `${x.who} · ${x.code ?? "—"}`, `${E2(`${x.pax} en la lista · llega ${hNoche(x.llega)}`, `${x.pax} on the list · arrives ${hNoche(x.llega)}`)}${x.desdeN != null ? ` · ${desdeL(c, x)}` : ""}`, x));
     if (!L.length) out.push({ type: "note", tone: "info", icon: "search", t: E2("Nadie en la lista con ese nombre o código.", "Nobody on the list with that name or code.") });
   }
   return out;
@@ -92,15 +95,23 @@ export function nocheDetalle(c: Ctx): Sec {
       items: x.slots.map((m) => ({ l: hNoche(m), v: "filter", onClick: () => c.run(() => nocheResponder(c.d.id, x.numero, "otra", m), E2(`Propusiste las ${hNoche(m)}.`, `You proposed ${hNoche(m)}.`), () => c.setUi({ nOtra: null })) })) });
   }
   if (x.st === "confirmed" && x.esHoy) {
-    if (lista) out.push(entraron(c, E2("Entraron", "Got in"), E2(`De ${x.pax} en la lista. Pagan en la puerta lo que dice «En la puerta».`, `Of ${x.pax} on the list. They pay at the door what “At the door” says.`), x));
-    else if (!x.llego) {
+    // S-70 · Fuera de su momento «Llegaron» está apagado, dice desde cuándo se puede y deja preguntarle al cliente.
+    const e = x.entrada, temprano = !!e && !e.vale, dentro = x.llego || (x.inN ?? 0) > 0;
+    if (lista && (!temprano || dentro)) out.push(entraron(c, E2("Entraron", "Got in"), E2(`De ${x.pax} en la lista. Pagan en la puerta lo que dice «En la puerta».`, `Of ${x.pax} on the list. They pay at the door what “At the door” says.`), x));
+    else if (!lista && !dentro) {
       const yaPuede = x.nowN >= x.llega + x.hold, yaHora = x.nowN >= x.llega;
       out.push({ type: "acts", items: [
-        { l: E2("Llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "llegaron"), E2("Listo: llegaron.", "Done: they arrived.")) },
-        { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending || !yaPuede, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "nollegaron"), x.dep && x.pay === "captured" ? E2("Marcada: no llegaron. El depósito se queda contigo.", "Marked: no-show. You keep the deposit.") : E2("Marcada: no llegaron.", "Marked: no-show.")) },
-        { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending || !yaHora, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
-      if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).${yaHora ? "" : ` «Sin identificación», desde las ${hNoche(x.llega)}.`}`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).${yaHora ? "" : ` “No ID”, from ${hNoche(x.llega)}.`}`) });
+        { l: E2("Llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending || temprano, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "llegaron"), E2("Listo: llegaron.", "Done: they arrived.")) },
+        { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending || !yaPuede || x.deshecha, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "nollegaron"), x.dep && x.pay === "captured" ? E2("Marcada: no llegaron. El depósito se queda contigo.", "Marked: no-show. You keep the deposit.") : E2("Marcada: no llegaron.", "Marked: no-show.")) },
+        { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending || !yaHora || x.deshecha, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
+      if (x.deshecha) out.push({ type: "note", tone: "info", icon: "clock", t: E2("Deshiciste la llegada. Si no vienen, déjala así: a las 6 AM se cierra sola y, si hay depósito, les preguntamos a ti y al cliente.", "You undid the arrival. If they do not come, leave it as it is: at 6 AM it closes on its own and, if there is a deposit, we ask you and the customer.") });
+      else if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).${yaHora ? "" : ` «Sin identificación», desde las ${hNoche(x.llega)}.`}`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).${yaHora ? "" : ` “No ID”, from ${hNoche(x.llega)}.`}`) });
     }
+    if (temprano && !dentro) {
+      out.push({ type: "note", tone: "info", icon: "clock", t: `${lista ? E2("«Entraron»", "“Got in”") : E2("«Llegaron»", "“They arrived”")}: ${nm(e!.msg!)}${e!.pedido === "declined" ? E2(" El cliente prefiere esperar a su hora.", " The customer prefers to wait for the time.") : e!.puedeProponer ? E2(" Si ya están ahí, pregúntale al cliente.", " If they are already there, ask the customer.") : ""}` });
+      if (e!.puedeProponer) out.push({ type: "acts", items: [{ l: E2("Preguntarle si ya llegó", "Ask if they are here"), v: "secondary", icon: "bubble", off: c.pending, onClick: () => c.run(() => nocheAdelantar(c.d.id, x.numero), E2("Le preguntamos. Con su sí ya puedes marcarlo.", "We asked. With their yes you can mark it.")) }] });
+    }
+    if (dentro) out.push({ type: "acts", items: [{ l: lista ? E2("Deshacer la entrada", "Undo the entry") : E2("Deshacer «Llegaron»", "Undo “They arrived”"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => nocheDeshacer(c.d.id, x.numero), E2("Listo: la reserva volvió a como estaba.", "Done: the booking is back to how it was.")) }] });
   }
   // D2 · La noche se cerró sin marcar: el local dice si llegaron. Lo del cliente no se enseña hasta que se cierre.
   if (x.detalle === "por_aclarar") {
@@ -134,7 +145,7 @@ function verbo(k: string, es: boolean) {
   const V: Record<string, [string, string]> = { night_said: ["El cliente contestó", "The customer answered"], night_biz_said: ["Contestaste", "You answered"], night_list: ["Se anotó en la lista", "Joined the list"], night_sent: ["Pidió la mesa", "Requested the table"], night_ok: ["Confirmaste", "You confirmed"], night_no: ["No había mesa", "No table"],
     night_alt: ["Propusiste otra hora", "You proposed another time"], alt_accepted: ["Aceptó la otra hora", "Accepted the other time"], alt_declined: ["No le sirvió la otra hora", "The other time did not work"],
     night_exp: ["Venció sin respuesta", "Expired without reply"], night_cx: ["Canceló", "Cancelled"], night_cx_kept: ["Canceló después del corte", "Cancelled after the cutoff"], night_biz_cx: ["Cancelaste", "You cancelled"],
-    night_in: ["Entraron", "Got in"], night_noshow: ["No llegaron", "No-show"], night_noid: ["No entró: sin identificación", "Turned away: no ID"], cancelled: ["Cancelada", "Cancelled"],
+    night_in: ["Entraron", "Got in"], night_in_undo: ["Deshiciste la llegada", "You undid the arrival"], night_early_ask: ["Le preguntaste si ya llegó", "You asked if they were here"], night_early_yes: ["Dijo que ya llegó", "They said they are here"], night_early_no: ["Prefiere esperar a su hora", "They prefer to wait for the time"], night_noshow: ["No llegaron", "No-show"], night_noid: ["No entró: sin identificación", "Turned away: no ID"], cancelled: ["Cancelada", "Cancelled"],
     payment_captured: ["Se cobró el depósito", "Deposit charged"], payment_released: ["Se liberó el depósito", "Deposit released"], refund: ["Se devolvió el depósito", "Deposit refunded"] };
   const v = V[k]; return v ? v[es ? 0 : 1] : k;
 }
