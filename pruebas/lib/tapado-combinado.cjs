@@ -6,6 +6,6 @@ const PRE = ['', 'Hola ', 'mi código', 'su codigo de WhatsApp', 'Your WhatsApp 
   'te pago', 'son', 'factura', 'A', 'mi número A es', 'uscis', 'PIN de la tarjeta', 'verification code', 'token', 'nos vemos a las', 'apto'];
 const SEP = [' ', ': ', ' : ', '', ' es: ', ' - ', ', ', ' #', '\n'];
 const NUM = ['482913', '482-913', '482 913', '482.913', '4829', '48291', '4829137', '48291311', '4829 1311', '123456789', '123-45-6789', '123 45 67 89', '123 456 789', '5705550142', '570-555-0142', '(570) 555-0142', '4242 4242 4242 4242', '18201', '2026', '789',
-  'Gato2025', 'Perro', 'hunter2', '4 8 2 9 1 3', '12/24/2026', '4829137265', '$482.50', 'cuatro ocho dos nueve', 'A48B2', '482,913'];
+  'Gato2025', 'Perro', 'hunter2', '4 8 2 9 1 3', '12/24/2026', '5555550142', '$482.50', 'cuatro ocho dos nueve', 'A48B2', '482,913'];
 const FIN = ['', ' 👍', '?', ',', ' pesos', '. No lo comparta', ' es mi código', ' de mi social', ' y mi pedido 5521', ' %'];
 exports.COMBINADOS = PRE.flatMap((p) => SEP.flatMap((s) => NUM.flatMap((n) => FIN.map((f) => p + s + n + f))));
