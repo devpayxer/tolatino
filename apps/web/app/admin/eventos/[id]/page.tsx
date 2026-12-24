@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     e.d.entrada === "tickets" ? ventasEventoAdmin(e.id, s.id) : Promise.resolve(null),
   ]);
   // 6e · Cambios (cancelación, venta congelada, cambio de fecha) y el dinero por fecha (liquidaciones) de este evento.
-  const [cambios, liq] = await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(e.org.id, e.id), e.d.entrada === "tickets" ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(e.org.id, e.id, true) : Promise.resolve(null)]);
+  const [cambios, liq] = await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(e.org.id, e.id, true), e.d.entrada === "tickets" ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(e.org.id, e.id, true) : Promise.resolve(null)]);
   // 6f · Las fechas de una serie o los días de un evento de varios días (una consulta) y su regla.
   const fechas = e.kind !== "single" ? await (await import("@/lib/evt")).fechasDe(db(), e.id) : [];
   const { repL, spanL } = await import("@/lib/evt-comun");

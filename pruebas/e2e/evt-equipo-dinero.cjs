@@ -8,6 +8,11 @@
 //      perdida tras una cortesía; «compra repetida» con la buena en disputa; la misma cuenta en la hoja y al anotar; un solo aviso y solo si el dinero salió.
 //   8. Una devolución nuestra que Stripe ya hizo y todavía no cerramos (su aviso antes del cierre, después, repetido, con dos cortesías y con otra desde el panel de Stripe): al cancelar
 //      vuelve exactamente lo que falta, o la orden espera; con el rol de la app sale el aviso del equipo; «el boleto sigue valiendo» solo si es verdad.
+//   9. Lo que falta por devolver: disputa ganada de una fecha cancelada (antes, después, repetida, proceso caído, en duda, con su devolución fallida, por cambio de fecha), segundo cobro de la
+//      orden, quien cancela tras una cortesía, «cambió de fecha» con otra devolución sin confirmar, «Resolver a mano» en duda, y el monto del panel igual a lo que vuelve (con una fecha en curso).
+//  10. En varios días, la orden, el boleto, Mis boletos y el calendario dicen el día de ESE boleto.
+//  11. S-69 · Quien lleva «Eventos» sin «Cobros» no recibe montos: ni en lo vendido, ni en compradores, devoluciones, cancelación, ni en la hoja de devolver.
+//  12. El conteo sin señal: con la puerta que cerró el panel, contado antes de la hora de cerrar y subido después, con su porqué si no cuenta, repetido, y el aforo que se pasa y se dice.
 //   6. S-61 y EVT-29 · En varios días, cada boleto se cancela, se transfiere y cambia de nombre contando desde SU primer día; una sola devolución; la cabecera del pago dice su día.
 // Uso: node pruebas/e2e/evt-equipo-dinero.cjs [--solo 1,3] [--de <commit>: carga la app de ese commit, para ver las reglas caer]. Al revés: alrevesBoletosDineroJusto y alrevesPuertaPorSuClave.
 const ENT = require('../lib/entorno.cjs');
@@ -142,8 +147,8 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     ok(r.ok && l1.fee < l0.fee, `la comisión bajó con lo devuelto (${l0.fee} → ${l1.fee})`);
     await DE2.devolverDesdePanel(NEG, dueno, c2.numero, [(await q1(`select code from tickets where operation_id = $1::bigint`, [c2.op])).code], crypto.randomUUID());
     const l2 = await cuadra('otra orden devuelta entera');
-    const pn = await BO.ventasPanel(NEG, v.id);
-    ok(pn && pn.kpi.bruto === l2.gross - l2.refunded && pn.kpi.comision === l2.fee, `el KPI del panel sale del mismo libro (${pn?.kpi.bruto}, ${pn?.kpi.comision})`);
+    const pn = await BO.ventasPanel(NEG, v.id, null, true);
+    ok(pn && pn.dinero.bruto === l2.gross - l2.refunded && pn.dinero.comision === l2.fee, `el KPI del panel sale del mismo libro (${pn?.dinero.bruto}, ${pn?.dinero.comision})`);
   });
 
   await seccion('5', async () => {
@@ -164,7 +169,7 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
       ok(l0.base - l1.base === 3000 - c.fee && l0.fee - l1.fee === c.fee, `sale del organizador su parte y To'Latino no cobra la comisión (base ${l0.base} → ${l1.base}, comisión ${l0.fee} → ${l1.fee})`);
       const av = AVISOS.slice(AV0), au = await q1(`select after->>'que' as que from audit_entries where action = 'transacciones.devolver' and target_id = $1 order by audit_entries.id desc limit 1`, [c.op]);
       const per = av.find((x) => x[0] === 'avisar' && x[2] === 'bol_dev_equipo'), org = av.filter((x) => x[0] === 'avisarNegocio' && x[2] === 'evt_dev_equipo');
-      const vista = (await BO.ordenBoletos(u, c.numero, true)).devoluciones[0], pan = (await app('apps/web/lib/boletos-despues.ts').despuesPanel(NEG, e.id)).devoluciones.find((x) => x.num === c.numero);
+      const vista = (await BO.ordenBoletos(u, c.numero, true)).devoluciones[0], pan = (await app('apps/web/lib/boletos-despues.ts').despuesPanel(NEG, e.id, true)).devoluciones.find((x) => x.num === c.numero);
       ok(!!au?.que && per?.[3].que.es === au.que && org.length === 1 && org[0][3].que.es === au.que && vista.que === au.que && pan.que.es === au.que, `la persona, el organizador y la auditoría leen lo mismo («${au?.que}»)`);
       const otra = await decidir(k, n);
       ok(!otra.ok && (await devs(c.pago)).length === 1, `repetir después: nada (${otra.mensaje})`);
@@ -334,6 +339,153 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
       ok(/sigue valiendo/.test(viva?.dice.es ?? '') && /stays valid/.test(viva.dice.en), `orden viva con dos cobros: el boleto sigue valiendo («${viva?.dice.es}»)`);
       ok(usada && !/valiendo/.test(usada.dice.es) && !/valid/.test(usada.dice.en) && /organizador conserva/.test(usada.dice.es), `con el boleto ya usado no se dice que vale («${usada?.dice.es}»)`);
       ok(nula && !/valiendo|conserva/.test(nula.dice.es) && !/stays valid|keeps/.test(nula.dice.en), `orden anulada y cobrada dos veces: ni que vale ni que el organizador conserva («${nula?.dice.es}»)`); }
+  });
+  await seccion('9', async () => {
+    console.log('9 · Lo que falta por devolver: disputa ganada, segundo cobro, tras una cortesía, cambio de fecha y el monto del panel');
+    const DE9 = app('apps/web/lib/boletos-despues.ts'), CX = app('apps/web/lib/evt-cambios.ts'), CO = app('apps/web/lib/cobros.ts'), ST = app('apps/web/lib/stripe-eventos.ts'), DI = app('apps/web/lib/disputas.ts');
+    const u = await persona('Lina'), pm = await tarjeta(u, true);
+    const enStripe = async (c) => (await q1(`select refunded_cents as d from sim_intents where id = $1`, [c.pi])).d;
+    const webhook = (c, dev) => ST.aplicar({ id: `evt_${crypto.randomUUID()}`, type: 'charge.refunded', data: { object: { payment_intent: c.pi, amount_refunded: dev } } });
+    const sinReglas = async (sql, p) => { const k = await D.db().connect(); try { await k.query('begin'); await k.query('set local session_replication_role = replica'); await k.query(sql, p); await k.query('commit'); } catch (x) { await k.query('rollback'); throw x; } finally { k.release(); } };
+    const cancelar = async (v, alcance = 'event', f = null) => { const r = await CX.cancelarEvento({ tipo: 'admin', userId: staff, cities: ['hzl'] }, v.id, alcance, f, 'admin', 'Se canceló en la prueba'); if (!r.ok) throw new Error(JSON.stringify(r.msg)); return r.cx; };
+    // El barrido entero: lo que falta por anotar y, después, la pasarela.
+    const barrer = async () => { for (const f of [() => CX.barrerCancelaciones(), () => app('apps/web/lib/boletos-deuda.ts').barrerDeudas?.()]) try { await f(); } catch (e) { console.log(`    (barrido: ${e.message})`); } for (const r of (await q(`select r.id::text, exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) as b from refunds r join payments p on p.id = r.payment_id where p.business_id = $1 and r.status = 'pending' and r.manual_at is null order by r.id`, [NEG])).rows) await (r.b ? DE9.ejecutarDevolucion(r.id) : CO.ejecutarDevolucionPago(r.id, { barrido: true })); };
+    const disputar = async (c) => { const r = await DI.simularDisputa(c.pago, 'product_not_received'); if (!r.ok) throw new Error(r.msg); return (await q1(`select id::text, stripe_dispute_id as sid from disputes where payment_id = $1::bigint order by disputes.id desc limit 1`, [c.pago])); };
+    const sola = async (c, m, total = 1500) => { const e = await enStripe(c), d = (await devs(c.pago)).filter((x) => x.st === 'done').reduce((a, x) => a + x.amt, 0); ok(e === total && d === total, `${m}: a la persona le vuelve ${total} una sola vez (Stripe ${e}, nuestras ${d})`); };
+    const nada = async (v, m) => { const l = await libro(v.f); ok(l.base === 0, `${m}: el organizador recibe $0 (${JSON.stringify(l)})`); };
+    const avisosA = (n0, quien) => AVISOS.slice(n0).filter((y) => ['avisar', 'avisarNegocio'].includes(y[0]) && y[1] === quien);
+    { // Se cancela con la disputa abierta y después se gana; el banco repite el aviso; el barrido corre dos veces.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c); await cancelar(v); const n0 = AVISOS.length;
+      const a0 = (await previo(c.op)).aviso; await DI.cerrarDisputa(d.sid, 'won'); const a1 = (await previo(c.op)).aviso; await Promise.all([DI.cerrarDisputa(d.sid, 'won'), DI.cerrarDisputa(d.sid, 'won')]); await barrer(); await barrer(); await DI.cerrarDisputa(d.sid, 'won'); await barrer();
+      await sola(c, 'disputa, cancelar, ganarla (repetido)'); await nada(v, 'disputa ganada de un evento cancelado');
+      const biz = avisosA(n0, NEG).filter((y) => y[2] === 'biz_dispute_end').map((y) => y[3].resultado), per = avisosA(n0, u).map((y) => [y[2], y[3].porque?.es ?? '']);
+      ok(biz.length && biz.every((x) => /vuelve a la persona/.test(x.es) && !/se queda/.test(x.es) && /goes back/.test(x.en)), `al organizador no se le dice que el dinero se queda («${biz[0]?.es}»)`);
+      ok(per.length === 1 && per[0][0] === 'bol_vuelve' && /disputa/.test(per[0][1]) && /se canceló/.test(per[0][1]), `la persona lee por qué le vuelve, una vez (${JSON.stringify(per)})`);
+      ok(/Si el banco nos da la razón/.test(a0?.es ?? '') && /\$15/.test(a1?.es ?? '') && /razón en la disputa/.test(a1?.es ?? '') && a1.en, `la hoja del equipo lo dice antes y después («${a0?.es}» → «${a1?.es}»)`);
+      ok((await q1(`select count(*)::int as n from audit_entries where action = 'disputa.devuelta' and target_id = $1`, [d.id])).n === 1, 'y queda una vez en la auditoría'); }
+    { const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c); await DI.cerrarDisputa(d.sid, 'won'); await cancelar(v); await barrer(); await DI.cerrarDisputa(d.sid, 'won'); await barrer(); await sola(c, 'ganarla y después cancelar'); await nada(v, 'ganada antes de cancelar'); }
+    { // El proceso se cayó: la disputa quedó ganada sin nada anotado.
+      const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c); await cancelar(v); await sinReglas(`update disputes set status = 'won', closed_at = now() where id = $1::bigint`, [d.id]); await barrer(); await barrer(); await sola(c, 'el proceso se cayó: la anota el barrido'); }
+    { // Una cortesía de $5 antes: vuelven los $10 que quedan.
+      const v = await evento(9), c = await comprar(u, v, pm); await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); const d = await disputar(c); await cancelar(v); await DI.cerrarDisputa(d.sid, 'won'); await barrer(); await sola(c, 'con una cortesía antes'); await nada(v, 'cortesía + disputa ganada'); }
+    { // En duda: Stripe hizo la cortesía y no la cerramos; se espera y luego vuelve lo exacto.
+      const v = await evento(9), c = await comprar(u, v, pm); P.perdida = true; await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); P.perdida = false; await webhook(c, 500); const d = await disputar(c); await cancelar(v); await DI.cerrarDisputa(d.sid, 'won');
+      const n = (await devs(c.pago)).length; await barrer(); await webhook(c, 500); await barrer(); ok(n === 1, `con una devolución sin confirmar, al ganar no se decide a ciegas (${n})`); await sola(c, 'en duda'); }
+    { // La devolución de la cancelación ya iba y Stripe la rechazó por la disputa: al ganarla se hace otra vez, con las líneas de la primera.
+      const v = await evento(9), c = await comprar(u, v, pm); await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); P.muda = true; await cancelar(v); const rf = (await devs(c.pago)).find((x) => x.st === 'pending').id; const d = await disputar(c); P.muda = false; await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido');
+      await DI.cerrarDisputa(d.sid, 'won'); await barrer(); await barrer(); await sola(c, 'cancelar, Stripe no la hizo por la disputa, ganarla'); await nada(v, 'devuelta otra vez por el sistema'); }
+    const mover = async (v) => { const x = await q1(`select ((now() at time zone 'America/New_York')::date + 12)::text as d`), r = await CX.moverFecha({ tipo: 'admin', userId: staff, cities: ['hzl'] }, v.f, { dia: x.d, h0: 1200, h1: 1380 }); if (!r.ok) throw new Error(JSON.stringify(r.msg)); };
+    { const v = await evento(9), c = await comprar(u, v, pm); await mover(v); P.muda = true; const e = await CX.elegirCambio(u, c.numero, 'refund'); const rf = (await devs(c.pago))[0].id, d = await disputar(c); P.muda = false; await DE9.fallarDevolucionBoletos(rf, 'consulta_fallido');
+      const n0 = AVISOS.length; await DI.cerrarDisputa(d.sid, 'won'); await barrer(); await barrer(); ok(e.ok, 'cambió de fecha y pidió su dinero'); await sola(c, 'lo pidió por el cambio de fecha antes de la disputa');
+      ok(avisosA(n0, NEG).some((y) => y[2] === 'biz_dispute_end' && /cambio de fecha/.test(y[3].resultado.es)), 'y el organizador lee que ese dinero vuelve a la persona'); }
+    { const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c), n0 = AVISOS.length; await DI.cerrarDisputa(d.sid, 'won'); await barrer(); ok(!(await devs(c.pago)).length && avisosA(n0, NEG).some((y) => /se queda/.test(y[3].resultado?.es ?? '')), 'ganada con el evento en pie: no se devuelve nada y el dinero se queda'); }
+    { const v = await evento(9), c = await comprar(u, v, pm), d = await disputar(c); await cancelar(v); await DI.cerrarDisputa(d.sid, 'lost'); await barrer(); ok(!(await devs(c.pago)).length, 'perdida: la devolvió el banco, aquí nada'); }
+    { // Una orden con dos cobros en una fecha cancelada.
+      const v = await evento(9), c = await comprar(u, v, pm);
+      await q(`insert into sim_intents select (jsonb_populate_record(z, jsonb_build_object('id', z.id || '_b', 'refunded_cents', 0))).* from sim_intents z where z.id = $1`, [c.pi]);
+      const p2 = (await q1(`insert into payments (operation_id, business_id, city_id, user_id, kind, amount_cents, fee_cents, status, stripe_payment_intent, captured_at, simulated, seq, transfer_group) select operation_id, business_id, city_id, user_id, kind, amount_cents, fee_cents, status, stripe_payment_intent || '_b', now(), simulated, 2, transfer_group from payments where id = $1::bigint returning id::text`, [c.pago])).id;
+      const g = (await CX.cambiosPanel(NEG, v.id, true)).fechas[0].monto; await cancelar(v); await barrer(); await barrer(); const d2 = await devs(p2);
+      ok(g === 3000 && d2.length === 1 && d2[0].amt === 1500 && d2[0].st === 'done' && await enStripe({ pi: `${c.pi}_b` }) === 1500, `dos cobros: vuelven los dos y el panel lo había dicho (${g}; ${JSON.stringify(d2)})`); await sola(c, 'el primero, también'); await nada(v, 'dos cobros'); }
+    { // Quien cancela tras una cortesía parcial: lo que queda, exacto; de uno en uno también.
+      const v = await evento(9), c = await comprar(u, v, pm, 2), cods = (await q(`select code from tickets where operation_id = $1::bigint order by tickets.id`, [c.op])).rows.map((x) => x.code); await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '9.00');
+      const p = await DE9.previoCancelar(u, c.numero, true), r = await DE9.cancelarBoletos(u, c.numero, cods, crypto.randomUUID()); ok(r.ok && r.monto === Math.min(2100, 3000 - c.fee) && p.total === r.monto && p.resto === 2100, `cancela tras una cortesía de $9: recibe lo que queda y la hoja lo dijo (${r.ok ? r.monto : r.msg.es}; hoja ${p.total})`); await sola(c, 'tras la cortesía', 900 + (r.monto ?? 0));
+      const w = await comprar(u, v, pm, 2), cw = (await q(`select code from tickets where operation_id = $1::bigint order by tickets.id`, [w.op])).rows.map((x) => x.code); await decidir(await caso(w, u), await opcion(w.op, 'cortesia'), '20.00'); const uno = 1500 - w.fee / 2;
+      const r1 = await DE9.cancelarBoletos(u, w.numero, [cw[1]], crypto.randomUUID()), r2 = await DE9.cancelarBoletos(u, w.numero, [cw[0]], crypto.randomUUID()); ok(r1.ok && r1.monto === Math.min(1000, uno) && !r2.ok && await enStripe(w) === 3000, `queda $10: el primero los recibe y al segundo se le dice que no queda nada (${JSON.stringify([r1.monto, r2.msg?.es])})`);
+      const z = await comprar(u, v, pm, 1), cz = (await q1(`select code from tickets where operation_id = $1::bigint`, [z.op])).code; await decidir(await caso(z, u), await opcion(z.op, 'cortesia'), '5.00'); const rz = await DE9.devolverDesdePanel(NEG, dueno, z.numero, [cz], crypto.randomUUID()); ok(rz.ok && rz.monto === 1000 && await enStripe(z) === 1500, `el organizador devuelve tras una cortesía: lo que queda (${rz.ok ? rz.monto : rz.msg.es})`); }
+    { // «Cambió de fecha → devolución» con otra devolución que Stripe no confirma: se dice, queda pedida y se termina sola.
+      const v = await evento(9), c = await comprar(u, v, pm, 2); P.perdida = true; await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '9.00'); P.perdida = false; await webhook(c, 900); await mover(v); const n0 = AVISOS.length;
+      const r = await CX.elegirCambio(u, c.numero, 'refund').catch((e) => ({ lanzo: e.message })), o1 = await CX.cambioOrden(u, c.numero), r2 = await CX.elegirCambio(u, c.numero, 'refund').catch((e) => ({ lanzo: e.message }));
+      ok(r.ok && r.espera && r2.ok && r2.espera && o1.movido.eleccion === 'refund' && o1.movido.espera && !o1.movido.puede, `queda pedida y la orden lo dice (${JSON.stringify([r, r2.lanzo ?? r2.ok, o1.movido?.espera])})`);
+      await barrer(); await webhook(c, 900); await barrer(); await barrer(); await sola(c, 'pedida mientras otra no se confirmaba', 3000); ok(await boletosDe(c.op) === 'refunded,refunded' && avisosA(n0, u).filter((y) => y[2] === 'evt_devolucion_total').length === 1 && !(await CX.cambioOrden(u, c.numero)).movido.espera, 'sin que vuelva a pedirla, con un solo aviso'); }
+    { // «Resolver a mano» una nuestra ya mandada que Stripe pudo hacer: la base no deja sin una consulta que diga que no.
+      const v = await evento(9), c = await comprar(u, v, pm, 2); P.perdida = true; await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '9.00'); P.perdida = false; await webhook(c, 900); const rf = (await devs(c.pago))[0].id;
+      await sinReglas(`update refunds set sent_at = now() - interval '30 minutes', last_sent_at = now() - interval '30 minutes' where id = $1::bigint`, [rf]);
+      const mano = () => q(`update refunds set manual_at = now(), manual_by = $2::uuid, manual_note = 'Lo pagamos por fuera' where id = $1::bigint`, [rf, staff]).then(() => 'entró', (e) => e.message.split(':')[0]);
+      const a = await mano(); ok(a === 'dinero_a_mano_en_duda', `en duda y sin preguntar a Stripe no se marca a mano (${a})`);
+      if (a !== 'entró') { await q(`insert into gateway_checks (subject_kind, subject_id, lookup, origin, result, found_n) values ('refunds', $1::bigint, 'refunds:prueba', 'barrido', 'hecho', 1)`, [rf]); const b = await mano(); await q(`insert into gateway_checks (subject_kind, subject_id, lookup, origin, result, found_n) values ('refunds', $1::bigint, 'refunds:prueba', 'barrido', 'no_hallado', 0)`, [rf]); const z = await mano(); ok(b === 'dinero_a_mano_en_duda' && z === 'entró', `si Stripe dice que la hizo, tampoco; si dice que no, sí (${b} → ${z})`); } }
+    { // Una serie con una fecha en curso: el panel dice lo que vuelve de verdad.
+      const v = await evento(9), c1 = await comprar(u, v, pm), c2 = await comprar(u, v, pm, 2); await decidir(await caso(c2, u), await opcion(c2.op, 'cortesia'), '9.00'); const w = await persona('Beto'), pw = await tarjeta(w, true), c3 = await comprar(w, v, pw); await disputar(c3);
+      await sinReglas(`update event_dates set starts_at = now() - interval '1 hour', doors_at = now() - interval '2 hours', ends_at = now() + interval '2 hours' where id = $1::bigint`, [v.f]); await q(`update tickets set status = 'used' where operation_id = $1::bigint`, [c1.op]);
+      const f = (await CX.cambiosPanel(NEG, v.id, true)).fechas[0], antes = 900; await cancelar(v); await barrer(); const real = await enStripe(c1) + await enStripe(c2) + await enStripe(c3) - antes, k = (await CX.cambiosPanel(NEG, v.id, true)).cancelacion;
+      ok(f.empezo && f.cae && f.monto === real && real === 3600 && f.personas === 2 && k.devuelto === real, `en curso, con una cortesía y una en disputa: el panel dice ${f.monto}, vuelven ${real} y después cuenta ${k.devuelto} (${f.personas} personas)`); }
+    { // EVT-31 · Quien canceló antes uno de sus boletos (su cargo ya no vuelve), una sin nada por devolver y una en disputa: ni se suman ni se cuentan.
+      const v = await evento(9), c1 = await comprar(u, v, pm, 2), t1 = (await q1(`select code from tickets where operation_id = $1::bigint order by tickets.id limit 1`, [c1.op])).code, r = await DE9.cancelarBoletos(u, c1.numero, [t1], crypto.randomUUID());
+      const w = await persona('Lalo'), pw = await tarjeta(w, true), c2 = await comprar(w, v, pw); await decidir(await caso(c2, w), await opcion(c2.op, 'cortesia'), '15.00'); const y = await persona('Rosa'), c3 = await comprar(y, v, await tarjeta(y, true)); await disputar(c3); const c4 = await comprar(y, v, await tarjeta(y, true));
+      const antes = await enStripe(c1) + await enStripe(c2) + await enStripe(c4), f = (await CX.cambiosPanel(NEG, v.id, true)).fechas[0], f0 = (await CX.cambiosPanel(NEG, v.id, false)).fechas[0]; await cancelar(v); await barrer();
+      const real = await enStripe(c1) + await enStripe(c2) + await enStripe(c4) - antes; ok(r.ok && f.monto === real && real === 3000 && f.ordenes === 2 && f0.ordenes === 2 && f0.monto === null, `la hoja de cancelar promete ${f.monto} a ${f.ordenes} compras y vuelven ${real} (Stripe ya había devuelto ${antes})`); }
+    { // EVT-32 · «Sigue valiendo» se decide al leer, no cuando se hizo.
+      const lee = async (c, id) => { const o = (await BO.ordenBoletos(u, c.numero, true)).devoluciones.find((x) => x.que)?.que, p = (await DE9.despuesPanel(NEG, id, true)).devoluciones.find((x) => x.num === c.numero && x.que)?.que; return { o, p: p?.es, en: p?.en }; };
+      const v = await evento(9), c = await comprar(u, v, pm); await decidir(await caso(c, u), await opcion(c.op, 'cortesia'), '5.00'); const a = await lee(c, v.id); await cancelar(v); const b = await lee(c, v.id);
+      ok(/El boleto sigue valiendo/.test(a.o) && a.o === a.p && /stays valid/.test(a.en), `cortesía con el evento en pie («${a.o}»)`);
+      ok(/Cortesía de [$]5/.test(b.o) && !/valiendo/.test(b.o) && b.o === b.p && !/valid/.test(b.en) && /organizador no se le descuenta/.test(b.o), `cancelado después: ni la orden ni el panel dicen que vale («${b.o}»)`);
+      const v2 = await evento(9), d1 = await comprar(u, v2, pm), d2 = await comprar(u, v2, pm); await decidir(await caso(d2, u), await opcion(d2.op, 'repetido')); const g = await lee(d2, v2.id); await q(`update tickets set status = 'used' where operation_id = $1::bigint`, [d1.op]); const h = await lee(d2, v2.id); await cancelar(v2); const k = await lee(d2, v2.id);
+      ok(g.o?.includes(`La compra ${d1.numero} sigue valiendo`) && !/valiendo/.test(h.o) && /organizador conserva/.test(h.o) && !/valiendo|conserva/.test(k.o) && k.o === k.p, `la compra repetida, igual: viva, usada y cancelada («${g.o}» · «${h.o}» · «${k.o}»)`); }
+  });
+  await seccion('10', async () => {
+    console.log('10 · En varios días, cada boleto dice SU día');
+    const u = await persona('Toño'), pm = await tarjeta(u, true), PS = app('apps/web/lib/pases/pases.ts');
+    const tk = JSON.stringify(['jue', 'vie', 'sab', 'pase'].map((id, i) => ({ id, n: { es: `Boleto ${id}`, en: `Ticket ${id}` }, s: { es: '', en: '' }, p: 1500, cap: 100, off: false, ...(i < 3 ? { dy: i } : {}) })));
+    const id = (await q1(`insert into events (slug, city_id, business_id, format, title, kind, span_days, start_date, start_min, end_min, entry, status, submitted_at, approved_at, doors_before_min, min_age, tickets_cfg, tables_cfg, addons_cfg, door_caps)
+      values ('', 'hzl', $1, 'noche', $2::jsonb, 'span', 3, (now() at time zone 'America/New_York')::date + 8, 1200, 1380, 'tickets', 'live', now(), now(), 60, 0, $3::jsonb, '[]', '[]', '{}'::jsonb) returning id::text`, [NEG, JSON.stringify({ es: `Feria ${RUN}`, en: `Fair ${RUN}` }), tk])).id;
+    await q(`select evt_sincronizar_fechas($1::bigint)`, [id]); const fecha = (await q1(`select evt_ancla($1::bigint)::text as f`, [id])).f;
+    const F = (await q(`select local_date::text as d, to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as s, to_char(ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as e from event_dates where event_id = $1::bigint order by day_index`, [id])).rows;
+    const compra = async (ks) => { const T = Object.fromEntries((await q(`select cfg_key as k, id::text from ticket_types where event_id = $1::bigint`, [id])).rows.map((x) => [x.k, x.id])); const a = await BO.apartar(u, { fecha, boletos: ks.map((k) => ({ id: T[k], q: 1 })), mesa: null, extras: [], codigo: null }), r = await BO.pagarBoletos(u, a.apartado, pm, [], 'pruebas'); if (!r.ok) throw new Error(JSON.stringify(r.msg)); return r.numero; };
+    const n0 = AVISOS.length, a = await compra(['jue']), oa = await BO.ordenBoletos(u, a, true), av = AVISOS.slice(n0).find((x) => x[2] === 'bol_comprado')?.[3].cuando.es, C = app('apps/web/lib/evt-comun.ts');
+    ok(oa.evento.dia === F[0].d && !oa.evento.rango && oa.evento.start === F[0].s && oa.evento.end === F[0].e && oa.evento.dias?.length === 1, `la orden del jueves dice el jueves, y el calendario también (${oa.evento.dia} ${oa.evento.rango ?? ''} ${oa.evento.start})`);
+    ok(av === C.cuandoBi(F[0].d, 1200).es, `el aviso de la compra, también (${av})`);
+    const b = await BO.miBoleto(u, oa.boletos[0].code, true), t = (await q1(`select id::text from tickets where code = $1`, [oa.boletos[0].code])).id, ps = await PS.contenidoPase({ tid: t, serial: 'x', version: 1, voided: false, why: null });
+    ok(b.evento.dia === F[0].d && new Date(ps.c.inicio).getTime() === new Date(F[0].s).getTime() && new Date(ps.c.fin).getTime() === new Date(F[0].e).getTime(), `el boleto y su pase de Wallet, también (${b.evento.dia}, ${ps.c.inicio} a ${ps.c.fin})`);
+    const m = (await BO.misBoletos(u, true)).proximos.find((x) => x.numero === a); ok(m?.dia === F[0].d, `Mis boletos, también (${m?.dia})`);
+    const z = await BO.ordenBoletos(u, await compra(['jue', 'sab']), true), p = await BO.ordenBoletos(u, await compra(['pase']), true);
+    ok(z.evento.dias?.map((x) => x.dia).join() === [F[0].d, F[2].d].join() && z.boletos.map((x) => x.suDia?.dia).sort().join() === [F[0].d, F[2].d].join(), `jueves y sábado en una orden: cada uno su día, sin el viernes (${JSON.stringify(z.evento.dias?.map((x) => x.dia))})`);
+    ok(p.evento.dias?.length === 3 && !!p.evento.rango && p.boletos[0].suDia === null, `un pase: los tres días (${p.evento.rango})`);
+    { const c = await D.db().connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(`update event_dates set doors_at = doors_at - interval '9 days', starts_at = starts_at - interval '9 days', ends_at = ends_at - interval '9 days' where event_id = $1::bigint and day_index = 0`, [id]); await c.query('commit'); } finally { c.release(); } }
+    const y = await BO.misBoletos(u, true); ok(y.pasados.some((x) => x.numero === a) && !y.proximos.some((x) => x.numero === a), 'pasado su día, el del jueves va a Pasados aunque el evento siga');
+  });
+  await seccion('11', async () => {
+    console.log('11 · S-69 · El dinero de un evento es de quien tiene «Cobros»');
+    const DE9 = app('apps/web/lib/boletos-despues.ts'), CX = app('apps/web/lib/evt-cambios.ts'), v = await evento(9), u = await persona('Nora'), pm = await tarjeta(u, true), c = await comprar(u, v, pm, 2), t0 = (await q1(`select code from tickets where operation_id = $1::bigint order by tickets.id limit 1`, [c.op])).code;
+    const c2 = await comprar(u, v, pm); await decidir(await caso(c2, u), await opcion(c2.op, 'cortesia'), '4.37'); await DE9.devolverDesdePanel(NEG, dueno, c.numero, [t0], crypto.randomUUID());
+    const mira = async (cobra) => ({ v: await BO.ventasPanel(NEG, v.id, null, cobra), d: await DE9.despuesPanel(NEG, v.id, cobra), x: await CX.cambiosPanel(NEG, v.id, cobra) });
+    const con = await mira(true), sin = await mira(false), l = await libro(v.f);
+    // Los montos de este evento, en centavos o escritos: ninguno puede salir en lo que recibe la pantalla sin «Cobros» (el precio del boleto es público).
+    const M = [l.gross, l.fee, l.gross - l.refunded, l.gross - l.refunded - l.fee, 437, con.x.fechas[0].monto], txt = JSON.stringify(sin), sale = M.filter((m) => new RegExp(`[:,\\[]${m}[,}\\]]`).test(txt));
+    ok(!sale.length && !/4[.]37/.test(txt) && sin.v.dinero === null && sin.v.compradores.every((x) => x.devuelto === null) && sin.d.devoluciones.length === 2 && sin.d.devoluciones.every((x) => x.monto === null) && sin.x.fechas.every((x) => x.monto === null), `sin «Cobros» no sale ningún monto (salen: ${sale.join(', ') || 'ninguno'})`);
+    ok(con.v.dinero?.bruto === l.gross - l.refunded && con.x.fechas[0].monto > 0 && con.d.devoluciones.some((x) => x.monto === 437), 'con «Cobros», como siempre');
+    ok(sin.v.kpi.vendidos === con.v.kpi.vendidos && sin.v.kpi.ordenes === 2 && sin.v.compradores.length === 2 && sin.x.fechas[0].personas === 1, 'los conteos y los compradores se ven igual');
+    await CX.cancelarEvento({ tipo: 'admin', userId: staff, cities: ['hzl'] }, v.id, 'event', null, 'admin', 'Prueba'); const k = await mira(false); ok(k.x.cancelacion.devuelto === null && k.x.cancelacion.ordenes > 0, 'cancelado: cuántas órdenes, sin el monto');
+  });
+  await seccion('12', async () => {
+    console.log('12 · El conteo sin señal cuenta por la hora a la que pasó');
+    const PU = app('apps/web/lib/puerta.ts'), SY = app('apps/web/lib/puerta-sync.ts'), PF = app('apps/web/lib/puerta-flujo.ts'), MIN = 60000;
+    const sinReglas = async (sql, p) => { const k = await D.db().connect(); try { await k.query('begin'); await k.query('set local session_replication_role = replica'); await k.query(sql, p); await k.query('commit'); } catch (x) { await k.query('rollback'); throw x; } finally { k.release(); } };
+    const libre = async (entry = 'free', caps = '{}', antes = null) => { const id = (await q1(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, doors_before_min, min_age, tickets_cfg, tables_cfg, addons_cfg, door_caps)
+        values ('', 'hzl', $1, 'noche', $2::jsonb, (now() at time zone 'America/New_York')::date + 1, 1200, 1380, $3, 'live', now(), now(), 60, 0, '[]', '[]', '[]', $4::jsonb) returning id::text`, [NEG, JSON.stringify({ es: `Libre ${RUN}`, en: `Free ${RUN}` }), entry, caps])).id;
+      await q(`select evt_sincronizar_fechas($1::bigint)`, [id]); const f = (await q1(`select id::text from event_dates where event_id = $1::bigint`, [id])).id;
+      await antes?.(id, f); await sinReglas(`update event_dates set starts_at = now() - interval '2 hours', doors_at = now() - interval '3 hours', ends_at = now() + interval '3 hours' where id = $1::bigint`, [f]); return { id, f }; };
+    const abrir = async (e, n = 'Principal') => { const s = await PU.abrirPuerta(dueno, e.f, n, null, null); if (!s.ok) throw new Error(JSON.stringify(s.msg)); await sinReglas(`update door_sessions set started_at = now() - interval '150 minutes' where id = $1::bigint`, [s.sesion]); return s.sesion; };
+    const cont = (at, dir = 'in') => ({ id: crypto.randomUUID(), at, tipo: 'contar', dir, n: 1, entro: true, res: 'count' });
+    const sube = (s, L, ahora = Date.now()) => SY.aplicarCola(dueno, s, null, ahora, L), dentro = async (f) => (await q1(`select inside_n as n, entered_n as e from event_dates where id = $1::bigint`, [f]));
+    const por = (r) => (r.hechos ?? []).map((h) => `${h.estado}:${h.res ?? ''}:${h.resolucion ?? ''}`).join(' ');
+    { const e = await libre(), s = await abrir(e), t = Date.now(), L = [cont(t - 9 * MIN), cont(t - 8 * MIN), cont(t - 7 * MIN), cont(t - 6 * MIN, 'out')];
+      await PU.cerrarPuerta(await PU.accesoPuerta(dueno, s)); const r = await sube(s, L), a = await dentro(e.f), r2 = await sube(s, L), b = await dentro(e.f);
+      ok(r.ok && r.hechos.every((h) => h.estado === 'ok' && h.resolucion === 'accepted') && a.e === 3 && a.n === 2, `la puerta se cerró desde el panel con 3 contados y 1 salida sin subir: entran (${por(r)}; adentro ${a.n})`);
+      ok(r2.ok && r2.hechos.every((h) => h.estado === 'repetido') && b.e === 3 && b.n === 2, 'subirlos otra vez no cuenta dos veces'); }
+    { const e = await libre(), s = await abrir(e); await sinReglas(`update events set door_close_after_min = 60 where id = $1::bigint`, [e.id]); const t = Date.now(); // cerró hace 60 min
+      const r = await sube(s, [cont(t - 90 * MIN), cont(t - 80 * MIN), cont(t - 30 * MIN)]), a = await dentro(e.f);
+      ok(por(r) === 'ok:count:accepted ok:count:accepted ok:door_closed:rejected' && a.e === 2, `contados antes de la hora de cerrar y subidos después: cuentan; el de después no, y dice por qué (${por(r)})`);
+      const off = 40 * MIN, r2 = await sube(s, [cont(t - 90 * MIN - off)], Date.now() - off); ok(por(r2) === 'ok:count:accepted', `con el reloj del teléfono atrasado, vale la hora corregida (${por(r2)})`);
+      const r3 = await sube(s, [cont(t - 65 * MIN)], Date.now() - off); ok(por(r3) === 'ok:door_closed:rejected', `y un reloj atrasado no cuela lo de después (${por(r3)})`); }
+    { const e = await libre('free', '{"Principal": 2}'), s = await abrir(e), t = Date.now(); await PF.cambiarReglasAforo(NEG, dueno, e.id, { aforo: 2 }, 'Prueba');
+      const r = await sube(s, [5, 4, 3, 2, 1].map((m) => cont(t - m * MIN))), m = await PF.monitorPuerta({ negocio: NEG, tipo: 'negocio' }, e.f).catch(() => null), a = await dentro(e.f), ctx = await PU.accesoPuerta(dueno, s);
+      ok(r.ok && r.hechos.every((h) => h.resolucion === 'accepted') && a.n === 5, `aforo 2 y 5 contados sin señal: los 5 se quedan adentro (${por(r)})`);
+      const li = (await q1(`select result as r from puerta_contar($1::uuid, $2::bigint, $3, 1, 'in')`, [crypto.randomUUID(), ctx.sesion, dueno])).r; ok(li === 'over_capacity', `con señal, no entra nadie más (${li})`); ok(m?.adentro === 5 && m.aforo === 2 && m.puertas[0].cap === 2, `y el panel recibe que se pasó (${m?.adentro} de ${m?.aforo})`); }
+    { const w = await persona('Rita'), e = await libre('rsvp', '{}', async (id, f) => { await sinReglas(`update events set party_max = 3 where id = $1::bigint`, [id]); await q(`insert into rsvps (event_id, event_date_id, city_id, user_id, party, status) values ($1::bigint, $2::bigint, 'hzl', $3, 3, 'going')`, [id, f, w]); }), s = await abrir(e), t = Date.now(), rv = (await q1(`select id::text from rsvps where event_id = $1::bigint`, [e.id])).id;
+      await PU.cerrarPuerta(await PU.accesoPuerta(dueno, s)); const x = (n, at) => ({ id: crypto.randomUUID(), at, tipo: 'rsvp', rsvp: rv, dir: 'in', n, entro: true, res: 'valid' });
+      const r = await sube(s, [x(2, t - 5 * MIN), x(2, t - 4 * MIN), x(1, t - 3 * MIN), { ...cont(t - 2 * MIN) }]), n = (await q1(`select arrived_n as n from rsvps where id = $1::bigint`, [rv])).n;
+      ok(por(r) === 'ok:valid:accepted ok:valid:accepted ok:already_used:rejected cerrada::' && n === 3, `los RSVP, igual: nunca más de los que son, y lo que no cuenta lo dice (${por(r)}; llegaron ${n})`); }
+    { const e = await libre(), s = await abrir(e); await q(`update door_sessions set ended_at = now(), ended_by = 'revoked' where id = $1::bigint`, [s]); const r = await sube(s, [cont(Date.now() - 5 * MIN)]); ok(!r.ok && r.revocada && (await dentro(e.f)).n === 0, 'un teléfono revocado sigue sin subir nada');
+      const otro = await persona('Ajeno'), e2 = await libre(), s2 = await abrir(e2), r2 = await SY.aplicarCola(otro, s2, null, Date.now(), [cont(Date.now())]); ok(!r2.ok && r2.ajena, 'ni otra persona, la puerta que no es suya'); }
   });
   await seccion('6', async () => {
     console.log('6 · S-61 y EVT-29 · En varios días, cada boleto se cancela y se transfiere contando desde SU día');

@@ -153,7 +153,14 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
 export async function avisarCierreDisputa(d: { id: string; biz: string | null; op: string | null; st: string }): Promise<boolean | undefined> {
   const st = d.st;
   if (!["won", "lost"].includes(st) || !d.biz || !d.op) return undefined;
-  const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
+  const o = (await db().query<{ n: string; k: string }>(`select number as n, kind as k from operations where id = $1::bigint`, [d.op])).rows[0], num = o?.n ?? "", boletos = st === "won" && o?.k === "tickets";
+  // 24 dic · Ganada, pero la fecha se canceló (o la persona ya había pedido su dinero): lo que quede de ese cobro es suyo. Con el cierre ya guardado y en su propia transacción; si no se puede
+  // anotar ahora (o el proceso se cae), la anota el barrido (evtDeudas), con la misma llave.
+  if (boletos) await (await import("./boletos-deuda")).anotarVueltaDisputa(d.id).catch((e: unknown) => console.error(`[disputas] devolución de la disputa ganada ${d.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  // 24 dic · Ganada no siempre es «el dinero se queda»: el de un evento cancelado (o ya pedido por el cambio de fecha) es de la persona.
+  const deQuien = boletos ? await (await import("./boletos-deuda")).dineroDeDisputaGanada(d.id) : null;
+  if (deQuien) return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: deQuien === "cancelado" ? { es: "el banco nos dio la razón, pero el evento se canceló: ese dinero vuelve a la persona y no se te paga ni se te descuenta nada", en: "the bank sided with us, but the event was cancelled: that money goes back to the person and nothing is paid to you or taken from you" }
+    : { es: "el banco nos dio la razón, pero la persona ya había pedido su devolución por el cambio de fecha: ese dinero vuelve a ella", en: "the bank sided with us, but the person had already asked for a refund because of the date change: that money goes back to them" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
   return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
 }
 

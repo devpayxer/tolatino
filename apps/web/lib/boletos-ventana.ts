@@ -10,3 +10,21 @@ export const DEVUELTO_EN_DUDA = `(cobro_en_duda(p.id) is not null)`;
 /* Una persona del equipo sí puede con la resuelta a mano (ya miró Stripe): su tope es el de la base, y solo la que va en camino la hace esperar. */
 export const QUEDA_EQUIPO = `cobro_tope_equipo(p.id)`;
 export const EN_CAMINO = `(cobro_en_duda(p.id) is not distinct from 'camino')`;
+/* 24 dic · Lo que queda de un cobro para la persona cuando no lo decide el equipo (la cuenta de la base, con lo del banco dentro). */
+export const QUEDA_COBRO = `cobro_queda(p.id)`;
+/* Lo que se resolvió por fuera de Stripe (a mano o por el equipo) ya le llegó. Lo del banco no va aquí: lo cuenta la base. */
+export const POR_FUERA = `coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)`;
+/* 24 dic · La frase de una devolución del equipo (operation_events 'team_refund') guarda SOLO lo que se hizo. Si la compra sigue valiendo se mira al leer: el evento pudo cancelarse o el boleto usarse
+   después. `hoy`: "vale" (un boleto válido de un día que no pasó ni se canceló) · "queda" (la orden sigue en pie) · null. Espera p = payments y r = refunds. */
+export const NOTA_EQUIPO = `(select v.note || jsonb_build_object('hoy', (select case when not exists (select 1 from event_dates d join events e on e.id = d.event_id
+                 where d.id = (b.details->>'event_date_id')::bigint and d.status <> 'cancelled' and e.status <> 'cancelled') then null
+                 when exists (select 1 from tickets t where t.operation_id = b.id and t.status = 'valid' and exists (select 1 from unnest(bol_fechas_validas(t.id)) f(id) join event_dates z on z.id = f.id where z.ends_at > now())) then 'vale'
+                 else 'queda' end from operations b where b.number = v.note->>'buena' and b.kind = 'tickets' and b.status = 'confirmed' and b.user_id = p.user_id))
+                 from operation_events v where v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = coalesce(r.retry_of, r.id)::text order by v.id limit 1)`;
+export type NotaEquipo = { es: string; en: string; modo: "repetido" | "normal" | "cortesia"; buena: string | null; hoy: "vale" | "queda" | null };
+export function decirEquipo(x: NotaEquipo): { es: string; en: string } {
+  const con = (es: string, en: string) => ({ es: `${x.es} ${es}`, en: `${x.en} ${en}` });
+  if (x.modo === "cortesia") return x.hoy === "vale" ? con("El boleto sigue valiendo y al organizador no se le descuenta nada.", "The ticket stays valid and nothing is taken from the organizer.") : con("Al organizador no se le descuenta nada.", "Nothing is taken from the organizer.");
+  if (x.modo !== "repetido" || !x.hoy) return { es: x.es, en: x.en };
+  return x.hoy === "vale" ? con(`La compra ${x.buena} sigue valiendo y el organizador conserva lo de ella.`, `Purchase ${x.buena} stays valid and the organizer keeps its money.`) : con(`El organizador conserva lo de la compra ${x.buena}.`, `The organizer keeps the money from purchase ${x.buena}.`);
+}

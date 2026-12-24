@@ -532,6 +532,8 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
   }).catch((e: unknown) => {
     // 0209 · Ya se devolvió otra vez (o ya no está pendiente): la base no deja marcarla a mano; se dice, sin cambiar nada.
     if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(String((e as Error)?.message ?? ""))) return E2("Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró. No se cambió nada.", "It’s no longer pending: it was refunded again from its alert or Stripe closed it. Nothing was changed.");
+    // 24 dic (0822) · Stripe dice que volvió más de lo cerrado y puede ser esta: marcarla a mano la contaría dos veces.
+    if (/dinero_a_mano_en_duda/.test(String((e as Error)?.message ?? ""))) return E2("Stripe dice que a esta compra ya le volvió más dinero del que tenemos cerrado, y puede ser esta devolución. Pregúntale a Stripe desde la alerta: si la hizo, se cierra sola. No se cambió nada.", "Stripe says more money has already gone back on this purchase than we have closed, and it may be this refund. Ask Stripe from the alert: if it made it, it closes by itself. Nothing was changed.");
     if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? ""))) return E2(`Se mandó a Stripe hace menos de ${MINUTOS_ENVIO_MANO} minutos y puede no verse todavía: espera y vuelve a intentarlo. No se cambió nada.`, `It was sent to Stripe less than ${MINUTOS_ENVIO_MANO} minutes ago and may not show yet: wait and try again. Nothing was changed.`);
     // 9w-12p2 (0307) · Entre la pregunta de arriba y la nota, la reversión volvió a quedar pendiente o fallida: la base no deja la nota.
     if (/dinero_alerta_retiene/.test(String((e as Error)?.message ?? ""))) return RETIENE(E2);

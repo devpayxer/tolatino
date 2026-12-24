@@ -18,7 +18,9 @@ eventos._
 |---|---|
 | Te transfirieron el boleto | El dinero vuelve a quien lo pagó; a ti te avisamos que el boleto ya no vale. |
 | Ya usaste el boleto y luego se canceló | También se devuelve. |
-| Abriste una disputa con tu banco por ese cobro | El banco ya lleva tu devolución; no se devuelve dos veces. |
+| Abriste una disputa con tu banco por ese cobro | Mientras el banco decide, el dinero va por ahí; no se devuelve dos veces. Si el banco la cierra **sin** devolverte y el evento se canceló (o ya habías pedido tu devolución por el cambio de fecha), **te lo devolvemos nosotros**, sin que hagas nada, y te decimos por qué. |
+| Tu orden tenía dos cobros y el evento se canceló | Vuelven los dos, completos. |
+| Eliges «Devolución total» y otra devolución de tu orden sigue en camino | Tu elección queda anotada. En cuanto se confirme la otra, te devolvemos lo que falte y te avisamos. No tienes que volver a pedirla. |
 | Compraste después del cambio de fecha | Compraste para la fecha nueva: no hay elección; aplica la política normal. |
 | La fecha nueva ya empezó | Ya no se pide la devolución total desde la orden. |
 | El organizador cancela el evento | Tu orden deja de decir «¡Listo, vas!»: dice **Evento cancelado**, sus boletos salen **DEVUELTO**, ya no aparecen el paso «Muestra tu QR», Calendario ni Cómo llegar, y el aviso dice cuánto vuelve a tu tarjeta. |
@@ -44,7 +46,9 @@ eventos._
 |---|---|
 | The ticket was transferred to you | The money goes back to whoever paid for it; we notify you that the ticket is no longer valid. |
 | You already used the ticket and it was canceled afterward | It is also refunded. |
-| You opened a dispute with your bank over that charge | The bank already carries your refund; it isn't refunded twice. |
+| You opened a dispute with your bank over that charge | While the bank decides, the money goes through them; it isn't refunded twice. If the bank closes it **without** refunding you and the event was canceled (or you had already asked for a refund because of the date change), **we refund it ourselves**, you do nothing, and we tell you why. |
+| Your order had two charges and the event was canceled | Both go back, in full. |
+| You choose «Full refund» while another refund on your order is still on its way | Your choice is saved. As soon as the other one is confirmed, we refund what is left and let you know. You don't have to ask again. |
 | You bought after the date change | You bought for the new date: there is no choice; the normal policy applies. |
 | The new date has already started | The full refund can no longer be requested from the order. |
 | The organizer cancels the event | Your order no longer says "You are going!": it says **Event cancelled**, its tickets show **REFUNDED**, the "Show your QR" step, Calendar and Directions disappear, and the notice says how much goes back to your card. |
