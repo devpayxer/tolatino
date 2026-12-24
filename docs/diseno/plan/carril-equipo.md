@@ -125,9 +125,10 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
   Ninguna dice que recuerde el último negocio usado, ni se encontró cómo enseña la última entrada: esas dos partes son nuestras.
 
 ## Relevo (24 dic)
-Hecho: E-1 a E-6 (1240-1250), el último negocio y las cuentas con acceso en el 360° (1251), la cuenta de cobro y los boletos por dueño (1247), los porteros al cambiar de dueño (1248), Profesional al cambiar de categoría (1249) y el permiso `pac`, apagado y sin ofrecer.
+Hecho: E-1 a E-6 (1240-1250, 1252), el último negocio y las cuentas con acceso en el 360° (1251), la cuenta de cobro y los boletos por dueño (1247), los porteros al cambiar de dueño (1248), Profesional al cambiar de categoría (1249) y el permiso `pac`, apagado y sin ofrecer.
 Falta, y va a LAUNCH:
-- **Con CTA-2 (Arreglos) en `main`:** quien vende ve, antes de aceptar, los eventos con boletos vendidos y «si el nuevo los cancela, se devuelve de ese dinero»; los dos ven y aceptan «Lo que A ya cobró y B va a cumplir», que se recalcula al cambiar; en ese mismo commit se quita el freno (`cobraPorLaApp`, guardián T15b). También S-71, segunda capa.
+- **El freno de cambio de dueño con cuenta de cobro se queda** (`cobraPorLaApp`). Para quitarlo falta, todo en el mismo commit: la lista «Lo que A ya cobró y B va a cumplir», que los dos aceptan y se recalcula al cambiar; el aviso a quien vende con los eventos que ya tienen boletos y «si el nuevo los cancela, se devuelve de ese dinero»; decidir de quién es lo retenido antes del cambio y cobrado después (hoy va a la cuenta de A); y que la pausa «traspaso» deje de tratar la cuenta como del negocio. La base ya reparte por dueño (1144, 1247).
+- S-71, segunda capa: hecha. Los tres caminos que cambian el dueño toman los candados en el mismo orden, y uno nuevo no pasa el guardián `equipoNadieSeSubeSolo`.
 - **Con Doctores:** `PACIENTE_LISTO` pasa a `true` en el mismo commit que la lectura en `citas-panel.ts`, su registro en la auditoría y la línea de ayuda (el guardián pide las dos cosas juntas).
-- **Porteros en un negocio que pasa a Free:** Eventos sale con candado y el dueño nuevo no puede quitar desde ahí a los que siguen hasta que termine el evento.
+- **Porteros en Free:** hecho. Eventos sigue con candado, y ahí mismo se ven y se quitan.
 - Los cambios de dueño de antes de la 1248 no cerraron porteros: revisar a mano los que haya.

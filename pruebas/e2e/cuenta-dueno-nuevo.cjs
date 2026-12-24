@@ -35,7 +35,9 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     const telB = N.telLibre(), pb = await pagina(br, true); await N.entrarComo(pb, telB, { nombre: 'Beto', apellido: 'Segundo' });
     const uB = (await q1(`select id::text as u from users where phone = $1`, [`+1${telB}`])).u;
     const CB = cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': D });
-    const transferir = async (a) => { const c = await db.connect(); try { await c.query('begin'); const r = await CB.aplicarTransferencia(c, { id, a }); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+    // Un negocio que cobra por la app no cambia de dueño (el freno, cobraPorLaApp): se comprueba, y el cambio se hace con el paso de adentro para probar lo que la base hace con su cuenta.
+    let frenados = 0;
+    const transferir = async (a) => { const c = await db.connect(); try { await c.query('begin'); let r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok && /ya cobra por la app/.test(r.msg)) { frenados++; await CB.tomarTraspasos(c, [id]); await CB.ponerDueno(c, id, a, 'transfer', null); r = { ok: true }; } await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
 
     console.log('1 · La base');
     let num = Number(String(Date.now()).slice(-7));
@@ -62,7 +64,7 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     const vieja = await fecha(-10, 4000), futura = await fecha(9, 3000), mixta = await fecha(-9, 5000), grande = await fecha(-1, 150000), enDisputa = await fecha(-8, 1000);
     const deA = await vende(futura, 100), dispA = await vende(enDisputa, 2500);
     const r = await transferir(uB);
-    ok(r.ok, 'el equipo cambia el dueño');
+    ok(r.ok && frenados === 1, 'con su cuenta de cobro puesta, el freno no deja cambiar el dueño; el paso de adentro sí');
     const past = await q1(`select stripe_account_id as a, owner_user_id::text as u, payouts_enabled as pe from stripe_accounts_past where business_id = $1 and restored_at is null`, [id]);
     ok((await viva(id)) === null && past?.a === a1 && past.u === uA && past.pe, 'la cuenta del dueño anterior queda guardada con su nombre y el negocio se queda sin cuenta');
     ok((await q(`select 1 from negocio_cuenta_cobro($1)`, [id])).length === 0 && (await q1(`select status from businesses where id = $1`, [id])).status === 'active', 'sigue a la vista y nadie puede cobrar con tarjeta');
@@ -134,7 +136,7 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     await dev(deA.op, 60, `evtcx-${cx}-${deA.op}`); await dev(deA.op, 40, `prueba-${hex()}`); await EC.avisarAntesCx(cx);
     ok(mando.length === 1 && mando[0][0] === uA && mando[0][1] === 'evt_cancelado_antes' && N$(mando[0][2]) === 60, 'si el nuevo cancela, el anterior se entera de cuánto sale de su pago');
     const cxp = await EC.cambiosPanel(id, futura.e), cxe = await EC.cambiosPanel(id, futura.e, true), fp = (P) => P.fechas.find((x) => x.id === futura.f).monto;
-    ok(fp(cxp) === 2000 && fp(cxe) === 5100, 'al cancelar, el nuevo ve cuánto se devuelve de lo suyo; el equipo, todo');
+    ok(fp(cxp) === 2000 && fp(cxe) === 5000, `al cancelar, el nuevo ve cuánto se devuelve de lo suyo; el equipo, todo, menos los $1 que ya volvieron (${fp(cxp)}, ${fp(cxe)})`);
     await crudo(async (k) => { await k.query(`delete from refunds where payment_id = $1::bigint`, [deA.p]); await k.query(`delete from event_cancellations where id = $1::bigint`, [cx]); });
     const DI = cargarApp('apps/web/lib/disputas.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': AV }); mando.length = 0;
     await DI.avisarDisputa({ id: '1', biz: id, op: deA.op }, 100); await DI.avisarCierreDisputa({ id: '1', biz: id, op: deA.op, st: 'lost' });
