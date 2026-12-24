@@ -2571,6 +2571,13 @@ Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 - [ ] **→ 9b** · CAT-19 · Bautizo para un niño de 1 año: «Mateo · 1 yrs» y en el panel «1 years» · menor.
 - [ ] **→ 9b** · CAT-27 · Una visita CANCELADA sigue diciendo «La dirección exacta te llega cuando confirman la visita» · menor.
 
+### Comida
+
+Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
+
+- [ ] **→ 9b** · COM-25 · Al pagar se ofrece «Efectivo» aunque el negocio lo tenga apagado, y al enviar se rechaza · se nota.
+- [ ] **→ 9b** · COM-26 · La hora que el negocio propone en un pedido tarde puede llegarle al cliente cinco minutos más tarde · se nota.
+
 ### Comunidad y Mi cuenta
 
 Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).

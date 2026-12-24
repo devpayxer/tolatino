@@ -1103,7 +1103,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
 |---|---|---|---|---|---|
 | COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí, en copia local de 129e7e7ca; falta servirse |
-| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | No |
+| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí, en copia local de 0a377b55d; falta servirse |
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
 | BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | — | — | No |
@@ -1237,3 +1237,32 @@ Código: `packages/ui/src/ds/menu/MenuItemRow.js:137` tiene el inglés, pero no 
 - Si algo pesó más, dice hasta qué hora contestar; si no contesta, no se cobra más y el mercado lo corrige.
 - El plan Gratis con el mes lleno no deja ordenar ni agregar, y lo dice. En la misma página siguen «pide llamando» y «envío hoy $4.99».
 - Super Admin › Transacciones enseña «Pedidos sin cerrar», y el 360° dice cómo cobra y pesa.
+
+## Comida, repetida (24 dic, copia local limpia de `0a377b55d`)
+
+**Arreglados: COM-11 a COM-18, COM-20, COM-21, COM-23 y COM-24.** Pedidos 1096 a 1102 y mesa R-9320, en teléfono ES y computadora EN.
+
+- **COM-20 (frenaba):** si el negocio no contesta, a la persona le llega «no contestó a tiempo tu pedido» y qué pasó con su dinero. Visto con tarjeta (se soltaron $18.39) y en efectivo.
+- **COM-11:** al aceptar otra hora, la llegada se mueve con ella (9:05, llega 9:20–9:35), en el pedido y en el panel.
+- **COM-12:** el pedido listo dice hasta cuándo se guarda y qué pasa después. Visto en el pedido del día; encargo y mayoreo no se repitieron.
+- **COM-13:** «Quitar» y «Cerrar por hoy» preguntan. A quien dijo «Voy» se le guarda media hora; los demás salen y reciben aviso.
+- **COM-14, 15:** «Terminada» lleva la hora real; el aviso dice «Nueva reservación» y su plazo de 30 minutos. El texto de «otras mesas» no se repitió.
+- **COM-18:** «Vendido hoy» sigue en $0 al aceptar y sube al entregar.
+- **COM-21, 23:** la cuenta al cancelar suma $18.39 justos, con envío, propina y cargos, y la pantalla abre arriba.
+- **COM-24:** una tarjeta rechazada lo dice y ya no queda elegida; sigue guardada en la lista.
+- **COM-16, 17 y «Rechazar»:** COM-16 en pantalla; COM-17 y «Rechazar» con la prueba `pedido-salida-ui` (14 de 14) y sus capturas.
+- Panel en inglés: 12 pantallas sin textos de la app en español.
+
+**Faltan:** COM-19 (visto en otra copia) y COM-22 (de Arreglos cortos), que no están en esta.
+
+### COM-25 · Al pagar se ofrece «Efectivo» aunque el negocio lo tenga apagado, y al enviar se rechaza · se nota
+
+Dónde: /n/{negocio}/pagar, teléfono ES y computadora EN. Pasos: con tarjeta encendida y el efectivo apagado (al entregar o al recoger), elegir «Efectivo al recibir» o «Pagas en el local» y enviar. Se ve: «Este negocio no cobra en efectivo al entregar. Paga con tarjeta.» Debería verse: esa opción no sale. Código: `apps/web/app/(app)/n/[id]/pagar/Pagar.tsx:580` pone las dos siempre que haya tarjeta; el servidor sí mira la opción (`lib/pedir.ts`, `formaDePago`). También está en `main`.
+
+**Comprobación:** visto dos veces, una por cada forma, y el código lo explica.
+
+### COM-26 · La hora que el negocio propone puede llegarle al cliente cinco minutos más tarde · se nota
+
+Dónde: Panel › Hoy › un pedido que va tarde › «Proponer otra hora». Se ve: el botón dice «Proponer las 9:00 AM» y al tocarlo queda «Propusiste las 9:05 AM», que es también lo que recibe el cliente. Pasa si entre abrir la lista y tocar cambia el tramo de cinco minutos. Código: `apps/web/lib/pedido-tarde.ts`, `horasQuePuede` vuelve a calcular la hora desde ahora; el panel manda los minutos y no la hora que se vio.
+
+**Comprobación:** visto dos veces (pedidos 1101 y 1102), y el código lo explica.
