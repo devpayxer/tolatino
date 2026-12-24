@@ -24,10 +24,10 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 }
 
 // 9t · foto: el id que devolvió /api/mensajes/foto (la subió esta persona del equipo); el servidor la ata al mensaje o no sale nada.
-export async function mensajeResponder(id: string, hilo: string, texto: string, foto?: string | null): Promise<Res> {
+export async function mensajeResponder(id: string, hilo: string, texto: string, foto?: string | null, op?: string | null): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
-  const r = await enviarNegocio(a.negocio.id, a.negocio.name, a.yo.id, String(hilo ?? ""), texto, foto ?? null);
+  const r = await enviarNegocio(a.negocio.id, a.negocio.name, a.yo.id, String(hilo ?? ""), texto, foto ?? null, typeof op === "string" ? op.slice(0, 20) : null);
   return r.ok ? { ok: true, revision: !!r.revision } as Res : res(r);
 }
 /* C-11a · «Escribirle» desde una mesa o un pedido: abre su conversación (el servidor decide por el número, nunca por la persona). */

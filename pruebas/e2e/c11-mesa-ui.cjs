@@ -18,7 +18,9 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
       from businesses b, users u where b.id = '${BIZ}' and u.phone = '+1${CLI}'`); return num; };
 (async () => {
   sql(`update operations set status = 'cancelled' where kind = 'table' and business_id = '${BIZ}' and status in ('pending', 'confirmed', 'change_proposed')`);
-  const X = mesa(0, `((date_trunc('day', now() at time zone 'America/New_York') + interval '1 day 19 hours') at time zone 'America/New_York')`), Y = mesa(1, `now() - interval '40 minutes'`);
+  const X = mesa(0, `((date_trunc('day', now() at time zone 'America/New_York') + interval '1 day 19 hours') at time zone 'America/New_York')`), Y = mesa(1, `now() - interval '40 minutes'`),
+    Z = mesa(2, `((date_trunc('day', now() at time zone 'America/New_York') + interval '2 days 19 hours') at time zone 'America/New_York')`);
+  const cierres = Number(sql(`select coalesce(max(id), 0) from reservation_blocks`));
   const b = await chromium.launch(), err = [];
   const mira = (p, t) => { p.on('pageerror', (e) => err.push(`${t} ${e.message}`)); };
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); mira(m, 'cliente'); await entrar(m, CLI);
@@ -35,8 +37,10 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
     await si.click(); await t.getByText('ya sabe que se canceló.').waitFor();
     ok(de(X, `status || '|' || cancelled_by || '|' || cancel_reason`) === 'cancelled|business|cierre' && aviso(X, 'rsv_biz_cx') === 1, 'cancelada por el restaurante, con su motivo y un aviso al cliente');
     ok(/Ese día no van a abrir/.test(sql(`select body from notifications where ref_id = '${X}' and tpl = 'rsv_biz_cx'`)), 'el aviso dice por qué');
+    ok(sql(`select count(*) from reservation_blocks where id > ${cierres} and business_id = '${BIZ}' and removed_at is null`) === '1', '«Ese día cerramos»: el día queda cerrado para reservar');
     await m.goto(B + '/reserva/' + X); await m.getByText('canceló tu mesa').first().waitFor();
     ok(await m.getByText('Ese día no van a abrir. No hay ningún cargo.', { exact: false }).first().isVisible() && (await m.getByText('Cancelaste tu reservación').count()) === 0, 'el cliente lee quién la canceló y por qué, no que la canceló él');
+    ok((await m.getByText('HORAS CON MESA ESE DÍA').count()) === 0, 'y no le ofrecen otra hora del día que no abren');
     ok(await m.getByText('Escribir al negocio').first().isVisible() && await m.getByText('Reservar otra vez').first().isVisible(), 'y tiene por dónde seguir');
     await shot(m, 'c11-cancelada-cliente-tel.png');
 
@@ -53,10 +57,20 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
     ok(de(Y, `status || '|' || coalesce(status_detail, '-')`) === 'done|-' && aviso(Y, 'rsv_noshow_fix') === 1, '«Sí vinieron» lo corrige y se le avisa');
     await m.goto(B + '/reserva/' + Y); await m.getByText('Gracias por venir').first().waitFor(); ok(true, 'el cliente ya no lee que no llegó');
 
-    // 3 · «Escribirle»
+    // 3 · Otra hora para una confirmada: la mesa sigue en pie hasta que contesta
+    await t.goto(B + P + `/hoy?det=rsv:${Z}`); await detalle(t).getByText('Proponer otra hora', { exact: true }).click(); await t.getByText('HORAS CON MESA ESE DÍA').waitFor();
+    const ch = detalle(t).getByRole('button', { name: /^\d+:\d\d (AM|PM)$/ }).last(), nueva = (await ch.innerText()).trim(); await ch.click();
+    const prop = detalle(t).getByRole('button', { name: `Proponer ${nueva}` }); await prop.scrollIntoViewIfNeeded(); await shot(t, 'c11-otra-hora-panel-tel.png'); await prop.click(); await t.getByText('ya ve la hora que le propones.').waitFor();
+    ok(de(Z, 'status') === 'confirmed' && aviso(Z, 'rsv_prop') === 1, 'propuesta: la mesa sigue confirmada y el cliente recibe su aviso');
+    await m.goto(B + '/reserva/' + Z); await m.getByText('TE PROPONEN OTRA HORA').first().waitFor(); await shot(m, 'c11-otra-hora-cliente-tel.png');
+    ok(await m.getByText('Tu mesa está confirmada').first().isVisible(), 'el cliente ve la propuesta con su mesa todavía confirmada');
+    await m.getByRole('button', { name: /^Aceptar a la/ }).first().click(); await m.getByText(/^Listo: tu mesa es/).first().waitFor();
+    ok(sql(`select to_char(o.scheduled_at at time zone 'America/New_York', 'FMHH12:MI AM') from operations o where number = '${Z}'`) === nueva && aviso(Z, 'biz_rsv_prop_ok') >= 1, `la acepta: la mesa pasa a las ${nueva} y el restaurante se entera`);
+
+    // 4 · «Escribirle»
     await detalle(d).getByText('Escribirle', { exact: true }).click(); await d.waitForURL(/mensajes\?det=msg:/);
     await d.getByText(`Reservación #${Y}`).first().waitFor(); ok(true, '«Escribirle» abre la conversación con esa reservación');
     ok(err.length === 0, 'sin errores en la página: ' + err.join(' | '));
     console.log(`✓ c11-mesa-ui: ${n}/${n}`);
-  } finally { sql(`update operations set status = 'cancelled' where number in ('${X}', '${Y}') and status = 'confirmed'`); await b.close(); }
+  } finally { sql(`update reservation_blocks set removed_at = now() where id > ${cierres} and business_id = '${BIZ}' and removed_at is null`); sql(`update operations set status = 'cancelled' where number in ('${X}', '${Y}', '${Z}') and status = 'confirmed'`); await b.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

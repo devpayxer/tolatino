@@ -13,7 +13,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { OtroConMesa, RsvVista } from "@/lib/reservas";
 import type { EsperaVista } from "@/lib/mesa-espera";
 import { diaL } from "../../n/[id]/Reservar";
-import { esperaAccion, reservaAccion } from "./acciones";
+import { esperaAccion, reservaAccion, reservaContestar } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -153,6 +153,26 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
             <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
           </button>
         ))}
+      </div>
+    </div>
+  );
+  // C-11a · El restaurante propone otra hora para tu mesa ya confirmada: sigue en pie hasta que contestes (mismas piezas que la hora propuesta).
+  const contestar = async (si: boolean, msg: string) => {
+    if (ocupado || !r.prop) return;
+    setOcupado(true); setError("");
+    const x = await reservaContestar(r.numero, si, r.prop.at).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!x.ok) setError(es ? x.msg.es : x.msg.en); else setFlash(msg);
+    refrescar(router);
+  };
+  const otraHora = ok && r.prop && (
+    <div data-screen-label="Reserva · otra hora para tu mesa" className="rounded-[18px] border-[1.5px] border-ink bg-white p-4">
+      <div className={K}>{E2("TE PROPONEN OTRA HORA", "THEY SUGGEST ANOTHER TIME")}</div>
+      <div className="mt-[9px] font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{hora(r.prop.h)} · {areaL(r.prop.area)}</div>
+      <div className="mt-[5px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`Tu mesa ${aT} sigue en pie. Si no contestas antes de ${r.prop.hasta.startsWith("1:") ? "la" : "las"} ${r.prop.hasta}, se queda como está.`, `Your ${T} table stands. If you don't reply by ${r.prop.hasta}, it stays as it is.`)}</div>
+      <div className="mt-3 flex flex-col gap-2">
+        <div className="flex"><Button variant="primary" icon="check" block disabled={ocupado} onClick={() => contestar(true, es ? `Listo: tu mesa es ${aLas(r.prop!.h)}.` : `Done: your table is at ${hora(r.prop!.h)}.`)}>{es ? `Aceptar ${aLas(r.prop.h)}` : `Accept ${hora(r.prop.h)}`}</Button></div>
+        <div className="flex"><Button variant="secondary" block disabled={ocupado} onClick={() => contestar(false, E2(`Tu mesa sigue ${aT}.`, `Your table stays at ${T}.`))}>{es ? `Me quedo ${aT}` : `Keep ${T}`}</Button></div>
       </div>
     </div>
   );
@@ -305,13 +325,13 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => tab()} className="grid size-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
           <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{n}</div><div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{num}</div></div>
         </div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{franja}{oferta}{aviso}{principal(false)}{propuesta}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}{detalles}{recuerda}{botones}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{franja}{oferta}{aviso}{principal(false)}{propuesta}{otraHora}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}{detalles}{recuerda}{botones}</div>
       </div>
       <div data-screen-label="APP-NEG-RESERVA-ESTADO · desktop" className="mx-auto hidden max-w-[1380px] lg:block">
         <button type="button" onClick={() => tab()} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{`${E2("Volver a ", "Back to ")}${n}`}</button>
         <div className="mt-3 font-mono text-[11px] font-semibold tracking-[0.06em] text-ink/60">{num}</div>
         <div className="mt-4 grid items-start gap-x-12 gap-y-8 min-[1100px]:grid-cols-[minmax(0,1fr)_372px]">
-          <div className="flex min-w-0 flex-col gap-3.5">{franja}{oferta}{aviso}{principal(true)}{propuesta}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}</div>
+          <div className="flex min-w-0 flex-col gap-3.5">{franja}{oferta}{aviso}{principal(true)}{propuesta}{otraHora}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}</div>
           <div className="flex flex-col gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">{detalles}{recuerda}{botones}</div>
         </div>
       </div>

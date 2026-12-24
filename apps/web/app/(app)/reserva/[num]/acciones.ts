@@ -2,7 +2,7 @@
 import { avisarSiFuimos } from "@/lib/avisos";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { anotarEspera, soltarEspera } from "@/lib/mesa-espera";
-import { rsvCliente } from "@/lib/reservas";
+import { avisarRespuestaMesa, rsvCliente, rsvContestar } from "@/lib/reservas";
 
 /* El cliente sobre su reservación (APP-NEG-RESERVA-ESTADO): cancelar, aceptar la hora propuesta o no, avisar que llega
    tarde, «Sí fuimos» cuando marcaron que no llegó, «Entendido» a un cambio que no se pudo. Solo quien la hizo. */
@@ -14,6 +14,16 @@ export async function reservaAccion(numero: string, que: "cancelar" | "aceptar" 
   if (!["cancelar", "aceptar", "nogracias", "tarde", "chgvisto", "sifuimos"].includes(que)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
   const r = await rsvCliente(u.id, String(numero ?? ""), que, extra);
   if (r.ok && que === "sifuimos") await avisarSiFuimos(String(numero)).catch((e) => console.error(`[mesas] ${numero}: el aviso de «Sí fuimos» no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return r;
+}
+
+/* C-11a · El restaurante propuso otra hora para una mesa ya confirmada: aceptar la que se vio, o quedarse con la suya. */
+export async function reservaContestar(numero: string, acepta: boolean, visto: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo.", en: "Could not do it." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
+  const r = await rsvContestar(u.id, String(numero ?? ""), acepta === true, String(visto ?? ""));
+  if (r.ok) await avisarRespuestaMesa(String(numero), acepta === true ? "biz_rsv_prop_ok" : "biz_rsv_prop_no").catch((e) => console.error(`[mesas] ${numero}: el aviso de la respuesta no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   return r;
 }
 

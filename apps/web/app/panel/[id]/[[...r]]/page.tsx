@@ -44,7 +44,7 @@ import type { EnvPanel } from "../../Envios";
 import type { JobsData } from "../../JobsPanel";
 import { Panel, type Ruta } from "../../Panel";
 import type { MsjPanel } from "../../MensajesPanel";
-import { conversacionNegocio, hilosNegocio } from "@/lib/mensajes";
+import { conversacionNegocio, hilosNegocio, puedeEscribirle } from "@/lib/mensajes";
 import { serviciosPanel } from "@/lib/servicios";
 import { herramientaRetail, rubroRetail } from "@/lib/retail";
 import { faltaAceptar } from "@/lib/legal";
@@ -70,7 +70,7 @@ const DET_PARTE: Record<string, string> = {
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; op?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
   const [{ id, r = [] }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/panel/${id}${r.length ? `/${r.join("/")}` : ""}`)}`);
   let ruta: Ruta;
@@ -266,7 +266,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.det?.startsWith("msg:") && !vMsg) ruta.det = null;
   const msj: MsjPanel = {
     lista: ruta.sec === "msg" && vMsg ? await hilosNegocio(d.id, "todas", typeof sp.antes === "string" ? sp.antes : null) : undefined,
-    det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id) : undefined,
+    det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id, typeof sp.op === "string" ? sp.op.slice(0, 20) : null) : undefined,
+    op: typeof sp.op === "string" ? sp.op.slice(0, 20) : null, escribe: vMsg && /^(rsv|ped):/.test(ruta.det ?? "") ? await puedeEscribirle(d.id, ruta.det!.slice(4)) : false, // C-11a · «Escribirle» desde una mesa o un pedido
     hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin")).hilos.slice(0, 5) : undefined,
     n: vMsg ? (await qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [d.id])).rows[0]?.n ?? 0 : 0,
     compa: ruta.sec === "msg" && RA ? await RA.estadoAutoMensajes(d.id).catch(() => null) : null,

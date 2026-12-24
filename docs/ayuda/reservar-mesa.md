@@ -55,6 +55,7 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
 | Cancelas con menos aviso del que pide el restaurante | Se puede igual; el restaurante lo ve como cancelación tardía. **Nunca hay cargo.** |
 | Llegas y te sientan | **EN TU MESA**. Al irte: **TERMINADA**. Si no llegas: **NO LLEGASTE** (queda en tu historial, sin cargo). |
 | Marcaron que no llegaste, pero sí fuiste | Te avisamos al momento. En tu reservación tocas **Sí fuimos** (hasta 7 días después): el restaurante recibe el aviso y lo puede corregir; si no lo hace, **Escribir al negocio**. Cuando lo corrige te llega otro aviso y la reservación queda como **TERMINADA**. |
+| El restaurante te propone otra hora para una mesa ya confirmada | Te avisamos. Tu mesa **sigue en pie** a su hora: en tu reservación eliges **Aceptar** la nueva o **Me quedo** con la tuya. Si no contestas (tienes hasta 2 horas), se queda como está. |
 | El restaurante cancela tu mesa confirmada | Te avisamos al momento con el motivo. Tu reservación dice que la canceló el restaurante, sin cargo, y te enseña las horas con mesa de ese día y otros restaurantes con mesa. |
 | Grupo más grande que lo que el restaurante reserva | Se ofrece como evento privado: **Pedir evento privado** si el restaurante lo recibe en la app (nada se cobra hasta que aceptes su propuesta; ver «Evento privado»), o Llamar al restaurante. |
 | Tres solicitudes esperando respuesta | No deja enviar otra hasta que contesten. |
@@ -135,6 +136,7 @@ cuando envías la solicitud.
 | You cancel with less notice than the restaurant asks for | You still can; the restaurant sees it as a late cancellation. **There is never a charge.** |
 | You arrive and are seated | **AT YOUR TABLE**. When you leave: **DONE**. If you don't arrive: **NO-SHOW** (it stays in your history, with no charge). |
 | They marked you as a no-show, but you did come | We tell you right away. In your reservation you tap **We did come** (up to 7 days later): the restaurant gets a notice and can correct it; if it does not, **Message the business**. When it is corrected you get another notice and the reservation shows as **DONE**. |
+| The restaurant suggests another time for an already confirmed table | We tell you. Your table **stands** at its time: in your reservation you choose **Accept** the new one or **Keep** yours. If you do not reply (you have up to 2 hours), it stays as it is. |
 | The restaurant cancels your confirmed table | We tell you right away with the reason. Your reservation says the restaurant cancelled it, with no charge, and shows you that day's times with tables and other restaurants with tables. |
 | A group larger than what the restaurant books | It is offered as a private event: **Request private event** if the restaurant takes them in the app (nothing is charged until you accept its proposal; see «Private event»), or Call the restaurant. |
 | Three requests waiting for a reply | It doesn't let you send another until they answer. |

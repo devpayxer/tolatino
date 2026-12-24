@@ -272,13 +272,15 @@ export async function avisarEntregado(opId: string) {
   if (!o || !(await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`ord_entregado:${opId}`]).catch(() => ({ rowCount: 0 }))).rowCount) return;
   await avisar(o.uid, o.merc ? "merc_entregado" : "ord_entregado", { negocio: o.negocio, num: o.num }, { href: o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`, ref: ["order", o.num] });
 }
-export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy" | "rsv_noshow" | "rsv_noshow_fix" | "rsv_biz_cx", alt?: string, motivo?: { es: string; en: string }) {
-  const o = (await db().query<{ uid: string; negocio: string; dia: string; dia_en: string; hora: string; sms: boolean }>(
-    `select o.user_id::text as uid, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
+export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy" | "rsv_noshow" | "rsv_noshow_fix" | "rsv_biz_cx" | "rsv_prop", alt?: string, motivo?: { es: string; en: string }) {
+  const o = (await db().query<{ uid: string; negocio: string; dia: string; dia_en: string; hora: string; sms: boolean; st: string; vieja: boolean }>(
+    `select o.user_id::text as uid, o.status as st, o.scheduled_at < now() - interval '7 days' as vieja, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce((o.details->>'sms')::boolean, true) as sms
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'table'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
+  // C-11a · «Hoy tienes mesa» no sale si se canceló mientras corría el barrido; «No llegaste», tampoco por una mesa de hace más de 7 días que nadie había marcado.
+  if (o && ((tpl === "rsv_hoy" && o.st !== "confirmed") || (tpl === "rsv_noshow" && o.vieja))) return;
   let a = alt ?? "";
-  if (o && tpl === "rsv_alt" && !a) {
+  if (o && (tpl === "rsv_alt" || tpl === "rsv_prop") && !a) {
     const p = (await db().query<{ at: string | null }>(`select p.proposed->>'at' as at from change_proposals p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'open' order by p.created_at desc limit 1`, [numero]).catch(() => ({ rows: [] }))).rows[0];
     if (p?.at) { const [h, m] = p.at.split(":").map(Number); a = `${(h! % 12) || 12}:${String(m ?? 0).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`; }
   }

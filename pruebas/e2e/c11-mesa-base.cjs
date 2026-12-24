@@ -1,6 +1,6 @@
 // C-11a (24 dic) · La mesa confirmada sin callejón, contra la base y con el código REAL (reservas › rsvPaso, rsvCliente, rsvDe; mensajes › abrirHiloDe): el restaurante la cancela con motivo;
 // «No llegaron» se corrige; el cliente dice «Sí fuimos» una vez; el negocio escribe primero solo a quien tiene algo con él. Precondiciones propias (corre dos veces seguidas).
-// Uso: node pruebas/e2e/c11-mesa-base.cjs (la base de pruebas arriba; sin servidor).
+// Uso: node pruebas/e2e/c11-mesa-base.cjs (la base de pruebas arriba; sin servidor). Cada comprobación escribe «✓ …» o «✗ …» (pruebas/lib/alt-fin.cjs › ok).
 const A = require('../lib/alt-fin.cjs');
 const { db, q1, n1, ok } = A;
 const R = A.modulo('apps/web/lib/reservas.ts');
@@ -63,6 +63,38 @@ const M = A.modulo('apps/web/lib/mensajes.ts');
     ok(c.ctx.es === `Reservación #${otra.num}` && c.op === otra.op && c.uid === u, 'la conversación dice de qué reservación es');
     const ped = await mesa({ kind: 'order' });
     ok((await M.abrirHiloDe(B, ped.num)).ok, 'también por un pedido (el que se recoge)');
+    const sinMarcar = await mesa({ cuando: '-20 days' }); await db.query(`update operations set sent_at = now() - interval '21 days' where id = $1::bigint`, [sinMarcar.op]);
+    ok(!(await M.abrirHiloDe(B, sinMarcar.num)).ok, 'una mesa vieja que nadie marcó no deja escribir para siempre');
+    await db.query(`update chat_threads set last_text = 'Hola', context = '{"es":"Pedido #1","en":"Order #1"}'::jsonb where id = $1::bigint`, [a1.id]);
+    await M.abrirHiloDe(B, otra.num);
+    ok((await q1(`select context->>'es' as c from chat_threads where id = $1::bigint`, [a1.id])).c === 'Pedido #1', 'abrirla otra vez no le cambia el tema a la conversación que ya tenían');
+    await db.query(`update chat_threads set blocked_at = now() where id = $1::bigint`, [a1.id]);
+    ok(!(await M.abrirHiloDe(B, otra.num)).ok && !(await M.puedeEscribirle(B, otra.num)) && !(await M.enviarNegocio(B, 'x', jefe, a1.id, 'Hola')).ok, 'a quien bloqueó no le escribe (no podría contestar)');
+    await db.query(`update chat_threads set blocked_at = null where id = $1::bigint`, [a1.id]);
+
+    console.log(' · otra hora para una confirmada');
+    await db.query(`insert into reservation_settings (business_id, areas, periods) values ($1, '{"salon":{"on":true,"t":{"2":0,"4":1,"6":0,"8":0}}}'::jsonb, '{"cena":{"on":true,"f":1020,"t":1260}}'::jsonb) on conflict (business_id) do update set areas = excluded.areas, periods = excluded.periods`, [B]);
+    await db.query(`update businesses set modules_on = array['rsv'] where id = $1`, [B]);
+    for (let w = 0; w < 7; w++) await db.query(`insert into business_hours (business_id, weekday, open, ranges, module) values ($1, $2, true, '[["11:00","23:00"]]'::jsonb, '') on conflict do nothing`, [B, w]);
+    const alas = async (h) => { const m = await mesa(); await db.query(`update operations set scheduled_at = (((now() at time zone 'America/New_York')::date + 5) + make_interval(mins => $2::int)) at time zone 'America/New_York' where id = $1::bigint`, [m.op, h]); return m; };
+    const hm = async (m) => (await q1(`select to_char(scheduled_at at time zone 'America/New_York', 'HH24:MI') as h, status as st from operations where id = $1::bigint`, [m.op]));
+    const P = await alas(1200), lleno = await alas(1050);
+    const det = await R.mesaDetalle(B, P.num);
+    ok(det.horas.length > 0 && !det.horas.includes(1200) && !det.horas.includes(1050), `las horas que se ofrecen tienen mesa (${det.horas.join(',')})`);
+    ok(!(await R.rsvProponer(B, P.num, 1050, jefe)).ok && !(await R.rsvProponer(B, P.num, 1200, jefe)).ok && !(await R.rsvProponer(B2, P.num, det.horas.at(-1), jefe)).ok, 'ni una hora sin mesa, ni la misma, ni otro negocio');
+    const N = det.horas.at(-1), at = `${Math.floor(N / 60)}:${String(N % 60).padStart(2, '0')}`;
+    const dos = await Promise.all([R.rsvProponer(B, P.num, N, jefe), R.rsvProponer(B, P.num, N, jefe)]);
+    ok(dos.filter((z) => z.ok).length === 1 && (await hm(P)).h === '20:00' && (await hm(P)).st === 'confirmed', 'dos toques: una propuesta, y la mesa sigue en pie a su hora');
+    const vp = await R.rsvDe(u, P.num);
+    ok(vp.st === 'ok' && vp.prop && vp.prop.at === at && vp.alt === null, 'el cliente la ve con su mesa todavía confirmada');
+    ok(!(await R.mesaDetalle(B, lleno.num)).horas.includes(N), 'la mesa propuesta queda guardada: no se ofrece a otra');
+    ok(!(await R.rsvContestar(otro, P.num, true, at)).ok && !(await R.rsvContestar(u, P.num, true, '12:00')).ok, 'ni otra persona, ni otra hora de la que vio');
+    const tres = await Promise.all([R.rsvContestar(u, P.num, true, at), R.rsvContestar(u, P.num, true, at)]);
+    ok(tres.filter((z) => z.ok).length === 1 && (await hm(P)).h === at, `la acepta una vez y la mesa pasa a esa hora (${(await hm(P)).h})`);
+    ok((await R.rsvProponer(B, P.num, 1200, jefe)).ok && (await R.rsvContestar(u, P.num, false, '20:00')).ok && (await hm(P)).h === at, '«Me quedo»: la mesa sigue como estaba');
+    await R.rsvProponer(B, P.num, 1200, jefe); await db.query(`update change_proposals set respond_by = now() - interval '1 minute' where operation_id = $1::bigint and status = 'open'`, [P.op]);
+    const n0 = A.avisados.length; await R.vencerMesas({ numero: P.num }); await R.vencerMesas({ numero: P.num });
+    ok(!(await R.rsvContestar(u, P.num, true, '20:00')).ok && (await hm(P)).h === at && (await hm(P)).st === 'confirmed' && A.avisados.slice(n0).filter((z) => z[2] === 'biz_rsv_prop_fin').length === 1, 'sin respuesta: se cierra, la mesa sigue y el restaurante se entera una vez');
     await db.query(`update users set status = 'banned' where id = $1::uuid`, [u]);
     ok(!(await M.abrirHiloDe(B, otra.num)).ok, 'a una cuenta expulsada no se le escribe');
     await db.query(`update users set status = 'active' where id = $1::uuid`, [u]);

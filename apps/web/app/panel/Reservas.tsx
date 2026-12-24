@@ -5,7 +5,7 @@
 import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FiltroMesa, FilaMesa, MotivoCxMesa, mesaDetalle, mesasPanel, rsvAjustes } from "@/lib/reservas";
-import { mesaCambio, mesaPaso, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
+import { mesaCambio, mesaPaso, mesaProponer, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
 import { mensajeAbrir } from "./acciones-mensajes";
 import { evpEnReservaciones } from "./EventoPrivado";
 import type { Ctx, Editor } from "./Panel";
@@ -48,18 +48,30 @@ function paso(c: Ctx, x: { numero: string; who: string }, p: Paso) {
   }[p];
   c.run(() => mesaPaso(c.d.id, x.numero, p), t);
 }
-/* C-11a · «Escribirle»: abre la conversación con ese cliente (mesa o pedido). Pide «Mensajes»; sin ese permiso el botón no sale. */
-export const escribirle = (c: Ctx, numero: string) => (c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("msg")
-  ? { l: c.E2("Escribirle", "Message"), v: "secondary" as const, icon: "chat", off: c.pending, onClick: () => c.run(() => mensajeAbrir(c.d.id, numero), undefined, (r: { hilo: string }) => c.nav(`/panel/${c.d.id}/mensajes?det=msg:${r.hilo}`)) } : null);
+/* C-11a · «Escribirle»: abre la conversación con ese cliente (mesa o pedido). Sale solo si el servidor dijo que se puede (permiso «Mensajes», 7 días, sin bloqueo). */
+export const escribirle = (c: Ctx, numero: string) => (c.msj?.escribe
+  ? { l: c.E2("Escribirle", "Message"), v: "secondary" as const, icon: "chat", off: c.pending, onClick: () => c.run(() => mensajeAbrir(c.d.id, numero), undefined, (r: { hilo: string }) => c.nav(`/panel/${c.d.id}/mensajes?det=msg:${r.hilo}&op=${encodeURIComponent(numero)}`)) } : null);
 const MOTIVOS = (E2: Ctx["E2"]): [MotivoCxMesa, string][] => [["cierre", E2("Ese día cerramos", "We are closed that day")], ["error", E2("La mesa no estaba libre", "The table was not free")], ["evento", E2("Evento privado", "Private event")], ["otro", E2("No podemos a esa hora", "We can't at that time")]];
 /* C-11a · Cancelar una mesa confirmada: primero por qué (lo lee el cliente) y después «Sí, cancelar». */
 function cancelarMesa(c: Ctx, x: { numero: string; who: string }): Bloque[] {
-  const { E2 } = c, k = `rsvCx:${x.numero}`, m = c.ui[k] as MotivoCxMesa | "" | null | undefined, n = x.who.split(" ")[0]!;
+  const { E2 } = c, k = `rsvCx:${x.numero}`, m = c.ui[k] as MotivoCxMesa | "" | null | undefined, n = x.who.split(" ")[0]!, cierra = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("cat");
   if (m == null) return [{ type: "acts", items: [{ l: E2("Cancelar la reservación", "Cancel the reservation"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] }];
   return [
     { type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS(E2).map(([v, l]) => ({ l, v: m === v ? "selected" : "filter", onClick: () => c.setUi({ [k]: v }) })) },
-    { type: "note", tone: "warn", icon: "warning", t: E2(`Le avisamos a ${n} al momento y le enseñamos otras mesas. Esta mesa vuelve a salir en tu página: si no van a abrir, cierra también ese día en Reservaciones › Días sin reservaciones.`, `We tell ${n} right away and show them other tables. This table goes back on your page: if you will not open, also close that day in Reservations › Days without reservations.`) },
+    { type: "note", tone: "warn", icon: "warning", t: E2(`Le avisamos a ${n} al momento y le enseñamos otras mesas. ${m !== "cierre" ? "Esta mesa vuelve a salir en tu página." : cierra ? "Ese día queda cerrado en Reservaciones (lo puedes abrir otra vez); las otras mesas confirmadas de ese día siguen: cancélalas también." : "Pide a quien lleva «Lo que vendes» que cierre ese día en Reservaciones: hasta entonces tu página lo sigue ofreciendo."}`, `We tell ${n} right away and show them other tables. ${m !== "cierre" ? "This table goes back on your page." : cierra ? "That day is closed in Reservations (you can open it again); the other confirmed tables that day stand: cancel them too." : "Ask whoever runs “What you sell” to close that day in Reservations: until then your page keeps offering it."}`) },
     { type: "acts", items: [{ l: E2("Sí, cancelar", "Yes, cancel"), v: "primary", icon: "close", off: c.pending || !m, onClick: () => c.run(() => mesaPaso(c.d.id, x.numero, "cancelar", m), E2(`${n} ya sabe que se canceló.`, `${n} now knows it was cancelled.`), () => c.setUi({ [k]: null })) },
+      { l: E2("Volver", "Back"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ [k]: null }) }] },
+  ];
+}
+/* C-11a · Otra hora para una mesa confirmada: las horas con mesa de ese día; se toca una y se propone. */
+function otraHora(c: Ctx, x: { numero: string; who: string }, horas: number[]): Bloque[] {
+  const { E2 } = c, k = `rsvHr:${x.numero}`, v = c.ui[k] as number | "" | null | undefined, n = x.who.split(" ")[0]!;
+  if (!horas.length) return [];
+  if (v == null) return [{ type: "acts", items: [{ l: E2("Proponer otra hora", "Suggest another time"), v: "secondary", icon: "clock", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] }];
+  return [
+    { type: "chips", k: E2("HORAS CON MESA ESE DÍA", "TIMES WITH A TABLE THAT DAY"), items: horas.map((h) => ({ l: hora(h), v: v === h ? "selected" : "filter", onClick: () => c.setUi({ [k]: h }) })) },
+    { type: "note", tone: "info", icon: "calendar", t: E2(`Su mesa sigue en pie hasta que ${n} conteste (tiene hasta 2 horas). Mientras tanto le guardas las dos horas.`, `Their table stands until ${n} replies (they have up to 2 hours). Meanwhile you hold both times.`) },
+    { type: "acts", items: [{ l: v === "" ? E2("Elige una hora", "Choose a time") : E2(`Proponer ${hora(v)}`, `Suggest ${hora(v)}`), v: "primary", icon: "check", off: c.pending || v === "", onClick: () => c.run(() => mesaProponer(c.d.id, x.numero, Number(v)), E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`), () => c.setUi({ [k]: null })) },
       { l: E2("Volver", "Back"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ [k]: null }) }] },
   ];
 }
@@ -135,6 +147,8 @@ export function rsvDetalle(c: Ctx): Sec {
   }
   const msg = escribirle(c, x.numero);
   if (msg) out.push({ type: "acts", items: [msg] });
+  if (x.prop) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Le propusiste pasarla a las ${hora(x.prop.h)} · ${areaL(c, x.prop.area)}. Tiene hasta las ${x.prop.hasta} para contestar; mientras tanto, su mesa sigue en pie.`, `You suggested moving it to ${hora(x.prop.h)} · ${areaL(c, x.prop.area)}. They have until ${x.prop.hasta} to reply; meanwhile, their table stands.`) });
+  if (x.st === "ok") out.push(...otraHora(c, who, x.horas));
   if (x.st === "ok" && !yaPuede) out.push(...cancelarMesa(c, who));
   return { blocks: out, ed: null };
 }
