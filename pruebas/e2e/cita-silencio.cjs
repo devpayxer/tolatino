@@ -54,7 +54,8 @@ const X = require('../lib/citas-negocio-base.cjs'), { sql, ok, bien, malo, op, e
       pasa(x, 24); await barre(x); pasa(x, 30); await Promise.all([barre(x), barre(x)]); pasa(x, 48); await barre(x); await barre();
       ok(est(x) === 'confirmed||' && pago(x) === 'captured|0' && debe(x) === '0|0' && alerta(x) === '1|' && avisos(x, 'cita_equipo') === 1 && avisos(x, 'biz_cita_equipo') === 1 && eventos(x, 'team_review') === 1, `${k}, con ${que}: no se devuelve ni se cierra sola; una alerta al equipo y un aviso a cada uno`);
     }
-    sql(`insert into money_alert_notes (alert_id, action, note, staff_id) select id, 'resuelta', 'Prueba: hablamos con los dos', '${Dora.id}' from money_alerts where kind = 'visit_stuck' and subject_id = 'cita:' || ${deOp(x)}`); await barre(x); ok(est(x) === 'expired|sinmarcar|' && pago(x) === 'captured|0' && debe(x) === '0|0', 'cuando el equipo la da por resuelta, se cierra sin mover dinero');
+    sql(`insert into money_alert_notes (alert_id, action, note, staff_id) select id, 'resuelta', 'Prueba: hablamos con los dos', '${Dora.id}' from money_alerts where kind = 'visit_stuck' and subject_id = 'cita:' || ${deOp(x)}`); await barre(x); ok(est(x) === 'confirmed||' && pago(x) === 'captured|0' && debe(x) === '0|0', 'el equipo la da por resuelta con la disputa abierta: espera al banco (S-128)');
+    sql(`update disputes set status = 'won' where operation_id = ${deOp(x)}`); await barre(x); ok(est(x) === 'expired|sinmarcar|' && pago(x) === 'captured|0' && debe(x) === '0|0', 'y cuando el banco contesta, se cierra sin mover dinero');
     x = await callada('hogar'); pon['trabajo aprobado'](x); await barre(x); bien(await neg(N.hogar, x, 'sehizo'), 'sí'); await barre(x); ok(est(x) === 'confirmed|ready|' && alerta(x) === '1|resuelta_sola', 'y si el negocio la marca, la alerta se cierra sola');
 
     console.log('4 · Cortes y carreras');
