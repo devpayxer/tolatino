@@ -2,7 +2,7 @@
 // Lo que pasa de verdad en la base y en el servidor: pruebas/e2e/garantia-se-reclama.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'garantiaSeReclama', F = 'apps/web/lib/garantia-reclamo.ts', A = 'apps/web/lib/ayuda-cita.ts';
+const R = ENT.RAIZ, G = 'garantiaSeReclama', F = 'apps/web/lib/garantia-reclamo.ts', A = 'apps/web/lib/ayuda-cita.ts', GP = 'apps/web/lib/garantia-plan.ts', AA = 'apps/web/app/(app)/cita/[num]/ayuda/acciones.ts';
 const casos = [
   [F, 'at time zone ci.timezone)::date + make_interval', 'at time zone \'UTC\')::date + make_interval'], // otra zona
   [F, '`${HASTA(meses)} >= (now()', '`${HASTA(meses)} > (now()'], // pierde el último día
@@ -14,6 +14,16 @@ const casos = [
   [F, "h.status = 'resolved'\n", "h.status <> 'x'\n"], // segunda con una abierta
   [F, "r.idem_key like 'ay%-v'", "r.idem_key like 'zz'"], // repite la llave del dinero
   [F, 'h.user_id = $2 and ${REABRE}', '$2::uuid is not null and ${REABRE}'], // la de otro
+  // HGR-3 · la visita sin cargo de una visita de plan
+  [GP, 'o.user_id = $2 and h.user_id = $2`', '$2::uuid is not null`'], // la de otra persona
+  [AA, 'return ponerGarantiaCliente(u.id, String(numero ?? ""));', 'return ponerGarantiaCliente(String(numero ?? ""), String(numero ?? ""));'], // la cuenta la manda la pantalla
+  [AA, 'export async function ayudaCitaGarantia(numero: string): Promise<R> {\n  if (!(await mismoOrigen())) return NO;', 'export async function ayudaCitaGarantia(numero: string): Promise<R> {'], // desde otro sitio
+  ['apps/web/lib/ayuda-plan.ts', "(h.decision = 'ok' or (", "(h.decision <> 'x' or ("], // sin el «sí»
+  [GP, 'if (h.ya) return { num: h.ya, dia: h.dia, nueva: false };', ''], // dos vivas
+  [GP, 'const det = { warr: h.num,', 'const det = { plan: v.plan, warr: h.num,'], // cuenta como del plan
+  [GP, "0, 0, 'none',", "0, 0, 'app',"], // como si se pagara
+  [GP, 'where l.number = $1 and l.kind = \'plan\' for update of s`', 'where l.number = $1 and l.kind = \'plan\'`'], // sin el candado del plan
+  [A, 'h.wants === "reponer" && h.dada) vuelve', 'h.dada) vuelve'], // nace aunque pidiera otra cosa
 ];
 let bien = 0;
 for (const [f, a, b] of casos) {

@@ -47,7 +47,8 @@ export function direccionDelCliente({ readFileSync, existsSync, falla, sinComent
   pide(ap, AP, 'to: x.st === "confirmed" && !soloLectura() ? x.to : null,', "a dónde se manda un apartado: solo confirmado y nunca en la vista del equipo");
 
   // (3) Lista cerrada: quien escribe la copia, la persona dueña, la urgencia (su propia condición: lugarDelCarro) y la purga.
-  const PUEDEN = new Set([LA, S, CF, `${L}visitas.ts`, `${L}planes.ts`, "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/visita/acciones.ts"]);
+  // garantia-plan (HGR-3): escribe la copia de la visita sin cargo, como planes.ts; no la enseña a nadie.
+  const PUEDEN = new Set([LA, S, CF, `${L}visitas.ts`, `${L}planes.ts`, `${L}garantia-plan.ts`, "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/visita/acciones.ts"]);
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || PUEDEN.has(f)) continue;
     const m = /accesoNota|\{casa,dir\}|\{donde,t\}|\{pickup,t\}|\bdet(?:ails)?\??\.(?:casa\??\.dir|donde\??\.t|pickup\??\.t)\b/.exec(sinComent(f));

@@ -173,7 +173,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
 }
 
 /* La visita de un plan: una cita confirmada de $0 (la paga el plan) ese día, en la franja. Idempotente por día. */
-async function franjaLibre(c: PoolClient, biz: string, mem: string, fecha: string, m: number, tz: string): Promise<number> {
+export async function franjaLibre(c: PoolClient, biz: string, mem: string, fecha: string, m: number, tz: string): Promise<number> {
   const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const R = (await c.query<{ ranges: [string, string][] | null }>(`select ranges from business_hours where business_id = $1 and module = '' and open and weekday = extract(dow from $2::date)::int`, [biz, fecha])).rows[0]?.ranges ?? [];
   const X = (await c.query<{ a: number; z: number }>(`select extract(epoch from o.scheduled_at - ($2::date::timestamp at time zone $3))::int / 60 as a, extract(epoch from o.scheduled_at - ($2::date::timestamp at time zone $3))::int / 60 + coalesce(o.duration_min, 120) + coalesce(o.buffer_min, 0) as z

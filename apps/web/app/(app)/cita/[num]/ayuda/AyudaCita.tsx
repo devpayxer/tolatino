@@ -11,7 +11,7 @@ import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { CitaAyudaVista, MotivoCita, QuiereCita } from "@/lib/ayuda-cita";
 import type { CitaVista } from "@/lib/citas";
 import { fotoDe, subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
-import { ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
+import { ayudaCitaGarantia, ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
 import { CajaGarantia } from "./Garantia";
 import type { VistaConGarantia } from "@/lib/garantia-reclamo";
 import { uuid } from "@/lib/uuid";
@@ -242,11 +242,18 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Vis
     if (canc && a.decision === "ok") { H.ok![4] = E2("La cita se canceló", "The booking was cancelled"); H.ok![5] = v.depPagado > 0 ? E2("Lo que pagaste vuelve a tu tarjeta en 3–5 días hábiles.", "What you paid goes back to your card in 3–5 business days.") : E2("No habías pagado nada en la app.", "You had not paid anything in the app."); }
     // S-111 · El negocio aceptó, pero no consta qué cobro pagó la visita: decide To’Latino.
     if (v.mes && a.status === "escalated" && a.decision === "ok" && !a.porUsuario) H.rev![5] = `${quien}${E2(" aceptó. ", " agreed. ")}${mesT}`;
+    // HGR-3 · La visita sin cargo de una visita de plan: su fecha, o que todavía no tiene.
+    const g = v.garantia;
+    if (g?.plan && (g.dia || !g.usada)) {
+      const t = g.diaL ? E2(`Vuelven sin cargo el ${g.diaL.es}. Puedes cambiar el día desde esa visita, sin costo.`, `They come back at no charge on ${g.diaL.en}. You can change the day from that visit, at no cost.`)
+        : E2("Todavía no tiene fecha. Toca «Reservar la visita sin cargo» y te la decimos.", "It has no date yet. Tap “Book the free visit” and we tell you the date.");
+      H.ok![5] = t; H.done![5] = t;
+    }
     const h = H[st]!;
-    const hacer = async (acc: "entendido" | "aceptar" | "revisar" | "devuelto" | "nodevuelto", ok: string) => {
+    const hacer = async (acc: "entendido" | "aceptar" | "revisar" | "devuelto" | "nodevuelto" | "garantia", ok: string) => {
       if (ocupado) return;
       setOcupado(true); setError("");
-      const x = await ayudaCitaResponder(c.numero, acc, clave.current).catch(() => null);
+      const x = await (acc === "garantia" ? ayudaCitaGarantia(c.numero) : ayudaCitaResponder(c.numero, acc, clave.current)).catch(() => null);
       setOcupado(false);
       if (x?.ok) { setFlash(x.mensaje ? (es ? x.mensaje.es : x.mensaje.en) : ok); refrescar(router); return; }
       setError(x && !x.ok ? (es ? x.msg.es : x.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection."));
@@ -256,8 +263,7 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Vis
       : st === "alt" ? [["dollar", `${media ? E2("Aceptar rebaja de ", "Accept reduction of ") : E2("Aceptar ", "Accept ")}${dinero(a.offer ?? 0)}`, () => void hacer("aceptar", E2("Listo: aceptaste la propuesta", "Done: you accepted the proposal"))], ["shield", E2("Pedir revisión a To’Latino", "Ask To’Latino to review"), () => void hacer("revisar", E2("Listo: To’Latino la revisa en 48 h", "Done: To’Latino reviews it within 48 h"))]]
         : st === "no" ? [["shield", E2("Pedir revisión a To’Latino", "Ask To’Latino to review"), () => void hacer("revisar", E2("Listo: To’Latino la revisa en 48 h", "Done: To’Latino reviews it within 48 h"))]] : [];
     // 9n-4 · «Que vuelva sin cargo» aceptado (Auto y Hogar): la visita de garantía se reserva en el Booking, a $0 y sin tarjeta (una sola).
-    const g = v.garantia;
-    if (g && !g.usada) acts.unshift(["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => router.push(`/n/${g.negocio}/visita?s=${encodeURIComponent(g.svc)}${g.o ? `&o=${encodeURIComponent(g.o)}` : ""}${g.w ? `&w=${encodeURIComponent(g.w)}` : ""}&warr=${encodeURIComponent(g.num)}`)]);
+    if (g && !g.usada) acts.unshift(["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => g.plan ? void hacer("garantia", E2("Listo", "Done")) : router.push(`/n/${g.negocio}/visita?s=${encodeURIComponent(g.svc)}${g.o ? `&o=${encodeURIComponent(g.o)}` : ""}${g.w ? `&w=${encodeURIComponent(g.w)}` : ""}&warr=${encodeURIComponent(g.num)}`)]);
     if (g?.usada) acts.unshift(["calendar", `${E2("Ver tu visita sin cargo · ", "See your free visit · ")}${g.usada}`, () => router.push(`/cita/${g.usada}`)]);
     if (v.ampliar) acts.push(["edit", v.trabajo?.otraVez ? E2("Reclamar la garantía", "Claim the warranty") : E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(solo ? v.motivos[0]! : null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
     const respondio = st !== "sent" && !!a.reply;

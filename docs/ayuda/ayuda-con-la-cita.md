@@ -53,6 +53,13 @@ Si el trabajo que te hicieron tiene garantía, puedes reclamarla desde **Ayuda c
 - Si una solicitud de esa cita ya se cerró, la puedes reclamar otra vez mientras la garantía siga viva. Con una abierta, o con tu visita sin cargo pendiente, no.
 - El negocio ve que el caso es por garantía, con lo que cubre, y tiene el mismo plazo de siempre; si no se arreglan, To'Latino lo revisa.
 - Al vencer dice «La garantía venció el …».
+
+### La visita sin cargo de un plan del hogar
+Si la visita era de tu plan, se hizo y quedó mal, pide **que vuelva sin cargo**. Al aceptar el negocio, la app pone la visita: una semana después a la misma hora o, si ese día no se puede, la semana siguiente. No tienes que elegir nada.
+- En tu solicitud ves la fecha y **«Ver tu visita sin cargo»**. Desde esa visita cambias el día, sin costo.
+- Si no se pudo poner, o el negocio la canceló, sale **«Reservar la visita sin cargo»**: la app la pone y te dice la fecha. Es una sola por solicitud.
+- El plan no cambia: ni el mes, ni la próxima visita, ni el próximo cobro. Funciona igual con el plan en pausa o cancelado.
+- **Para el negocio:** al aceptar ves la fecha en la respuesta y la visita queda en tu agenda, en $0. Si no se pudo poner la fecha, te lo decimos y la persona puede ponerla después.
 - ¿Cómo se cuenta? Desde el día en que se terminó el trabajo, los meses que daba el negocio al reservar (en Auto, los del taller). Un mes desde el 31 de enero termina el 28 de febrero. En Auto, las millas las revisa el taller.
 
 ## Preguntas frecuentes
@@ -113,6 +120,13 @@ If your job came with a warranty, you can claim it from **Appointment help** (or
 - If a request for that booking was already closed, you can claim again while the warranty is alive. Not with an open one, or with your free visit still pending.
 - The business sees the case is under warranty, with what it covers, and has the usual time to reply; if you cannot settle it, To'Latino reviews it.
 - Once over it says “The warranty ended on …”.
+
+### The free visit of a home plan
+If the visit was part of your plan, it was done and it went wrong, ask them **to come back at no charge**. When the business agrees, the app sets the visit: one week later at the same time or, if that day does not work, the week after. You do not have to pick anything.
+- Your request shows the date and **“See your free visit”**. From that visit you change the day, at no cost.
+- If it could not be set, or the business cancelled it, you see **“Book the free visit”**: the app sets it and tells you the date. It is one per request.
+- The plan does not change: not the month, the next visit or the next charge. It works the same with the plan paused or cancelled.
+- **For the business:** when you accept, the reply shows the date and the visit is added to your schedule at $0. If the date could not be set, we tell you and the person can set it later.
 - How is it counted? From the day the job was finished, the months the business offered when you booked (for Auto, the shop's). One month from January 31 ends on February 28. For Auto, the shop checks the mileage.
 
 ### FAQ

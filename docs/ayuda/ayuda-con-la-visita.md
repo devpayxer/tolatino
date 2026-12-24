@@ -53,6 +53,7 @@ sin cargo». No cuenta para el tope de citas del negocio.
 |---|---|
 | El negocio aceptó que vuelva sin cargo | «Reservar la visita sin cargo» en tu solicitud. |
 | Ya la reservaste | No se reserva otra; ves la que tienes. |
+| La visita era de tu plan del hogar | No la reservas tú: la app la pone una semana después y ves la fecha en tu solicitud. Ver `ayuda-con-la-cita.md`. |
 | El negocio propuso otra cosa o dijo que no | No hay visita sin cargo; puedes pedir que To'Latino lo revise. |
 
 **¿Me piden tarjeta?** No: va en $0. **¿Puedo cambiar de servicio?** No: es por el mismo trabajo.
@@ -106,6 +107,7 @@ usual and the business confirms it. It is only one: afterwards it shows «See yo
 |---|---|
 | The business accepted to come back at no charge | «Book the free visit» in your request. |
 | You already booked it | You cannot book another; you see the one you have. |
+| The visit was part of your home plan | You do not book it: the app sets it one week later and you see the date in your request. See `ayuda-con-la-cita.md`. |
 | The business proposed something else or said no | There is no free visit; you can ask To'Latino to review it. |
 
 **Do they ask for a card?** No: it is $0. **Can I change the service?** No: it is for the same job.

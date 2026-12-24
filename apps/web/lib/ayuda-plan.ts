@@ -8,6 +8,8 @@ import type { MesVisita, PorQueNo } from "./ayuda-plan-txt";
    dio: esa se repone). Con registro por mes manda la fila de su mes (la repuesta es del mes de la original) y su pago; sin filas o en meses fijos, el cobro que pagó esa visita
    (planes › cobroCiertoDeVisita). Si no es seguro, «no_se_sabe»: nadie promete un monto y lo decide el equipo. Guardián planUnMesUnPago; prueba pruebas/e2e/plan-ayuda-devuelve.cjs. */
 export const DADA_DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'plan' and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow', false)`;
+/* HGR-3 · La ayuda (alias h) que da derecho a la visita sin cargo (garantia-plan): la aceptó el negocio, o el equipo ya había puesto una. */
+export const DA_GARANTIA_SQL = `(h.wants = 'reponer' and h.status in ('answered', 'resolved') and (h.decision = 'ok' or (h.closed_by = 'admin' and h.warranty_op_id is not null)))`;
 /* pago: el cobro de ese mes. equipo: hasta cuánto puede devolver una persona del equipo. */
 export type PagoVisita = (MesVisita & { que: "cobrado"; pago: string; equipo: number }) | Exclude<MesVisita, { que: "cobrado" }>;
 

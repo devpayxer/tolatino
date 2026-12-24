@@ -15,8 +15,9 @@ import { esEstafa, esReservada, pausarPorAyuda } from "./ayuda-estafa";
 import type { EntregaDe } from "./entrega-tarde";
 import { aceptarTarde, acordarRebaja, cobroEnMarcha, topeRebaja } from "./ayuda-acuerdo";
 import { soloLectura } from "./vista-equipo";
-import { DADA_DE_PLAN_SQL, mesParaVer, mirarPagoDeVisita, pagoQueVuelve, salioAlgo, tomarPagoDeVisita } from "./ayuda-plan";
+import { DA_GARANTIA_SQL, DADA_DE_PLAN_SQL, mesParaVer, mirarPagoDeVisita, pagoQueVuelve, salioAlgo, tomarPagoDeVisita } from "./ayuda-plan";
 import { hayDelMes, porQueNo, type MesVisita } from "./ayuda-plan-txt";
+import type { GarantiaPuesta } from "./garantia-plan";
 import { CITA_A_MEDIAS, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, type Etapa } from "./ayuda-etapa";
 
 /* Ayuda con la cita (diseño neg-cita-help.js · TLCitaHelp bhelp: APP-NEG-CITA-AYUDA y su -ESTADO). La misma solicitud que
@@ -159,7 +160,8 @@ const tarjetaL = (p: { brand: string | null; l4: string | null } | null) => (p?.
 /* ── La persona ── */
 /* 9n-4 · garantia: «que vuelva sin cargo» aceptado (Auto y Hogar): la persona reserva la visita de garantía a $0 en el Booking (?warr=H-…), sin
    depósito ni retención; una sola (help_requests.warranty_op_id). usada = el número de la cita de garantía. */
-export type GarantiaAyuda = { negocio: string; svc: string; num: string; usada: string | null; o: string; w: string | null };
+export type GarantiaAyuda = { negocio: string; svc: string; num: string; usada: string | null; o: string; w: string | null;
+  plan: boolean; dia: string | null; diaL?: Bi }; // HGR-3 · la de una visita de plan la pone el servidor (garantia-plan); dia: la fecha de la que está por venir
 export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
@@ -206,12 +208,13 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   // Salud y Pro no tienen depósito: si no se dio la cita, no hay nada que reclamar aquí.
   const motivo2 = sinEntregar ? null : en?.cerrado ? "tarde" : (PRIVADA(rubro) || SIN_DINERO.has(rubro)) && !hecho && !abierta && !motivo ? "aun" : motivo;
   const momento: Momento = motivo2 ? "aun" : hecho ? "dada" : abierta ? (o.status as "media" | "noatendio") : "sindar";
-  const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && a.decision === "ok" && ["answered", "resolved"].includes(a.status)
+  const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && (a.decision === "ok" || a.closedBy === "admin") && ["answered", "resolved"].includes(a.status)
     ? (await db().query<GarantiaAyuda>(
         `select o.business_id as negocio, coalesce(o.details->>'svcId', '') as svc, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada,
                 coalesce((select string_agg(e.k || '-' || e.v, ',') from jsonb_each_text(case when jsonb_typeof(o.details->'sel') = 'object' then o.details->'sel' else '{}'::jsonb end) as e(k, v)), '') as o,
-                o.details->>'w' as w
-           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [a.id])).rows[0] ?? null : null;
+                o.details->>'w' as w, ${DADA_DE_PLAN_SQL} as plan, (select (w.scheduled_at at time zone ci.timezone)::date::text from operations w join cities ci on ci.id = w.city_id where w.id = h.warranty_op_id and w.status in ('pending', 'confirmed', 'change_proposed')) as dia
+           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and ${DA_GARANTIA_SQL}`, [a.id])).rows[0] ?? null : null;
+  if (garantia?.dia) garantia.diaL = (await import("./planes")).diaLargo(garantia.dia);
   const { ampliable, ...sola } = a ?? { ampliable: false };
   const pideRevision = !!mes && a?.status === "answered" && a.decision === "ok" && a.wants === "devolver" && !(await salioAlgo(a.id, !!a.ampliada));
   return conGarantia({ rubro, mes: mesParaVer(mes), pideRevision, plan: o.plan && !conDep ? { nadie: o.detalle === "noshow", repuesta: o.repuesta } : null, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
@@ -572,7 +575,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const fuera = sinDinero && dec === "ok" && h.wants === "devolver" ? "pending" : null;
   const devuelve = devolver > 0 && !!p;
   const cobros = await import("./cobros");
-  let repuso = null as import("./planes").Reposicion | null;
+  let repuso = null as import("./planes").Reposicion | null, vuelve = null as GarantiaPuesta | null;
   const u = await tx(async (c): Promise<{ ids: string[] } | null> => {
     // El candado de las citas primero: el mismo orden que quien cierra una visita (la cita, la solicitud y el plan).
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
@@ -596,6 +599,8 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     if (noAtendio && dec === "ok" && !(await (await import("./citas-no-atendida")).cancelarNoAtendida(c, negocio, h.op, { por: "business", actorId }))) throw new NoCabe({ es: "Esta cita ya cambió. Actualiza la pantalla.", en: "This booking already changed. Refresh the screen." });
     // 24 dic (S-88) · «Que vuelva sin cargo» en una visita de un plan que no se dio: al aceptarlo nace la que la repone (una sola; planes › reponerVisita).
     if (dec === "ok" && h.wants === "reponer" && h.plan) repuso = await (await import("./planes")).reponerVisita(c, h.op, "negocio");
+    // 24 dic (HGR-3) · Y en una que sí se dio: nace la visita de garantía, sin cargo y fuera del plan. Si no se puede ahora, el «sí» queda y la persona la pone después.
+    if (dec === "ok" && h.wants === "reponer" && h.dada) vuelve = await (await import("./garantia-plan")).ponerGarantiaDePlan(c, h.op, h.id);
     let ids: string[] = [];
     if (devuelve) {
       const a = await cobros.anotarDevolucionOperacion(c, { opId: h.op, centavos: devolver, kinds: KINDS_AYUDA, por: "business", actorId, motivo: `Ayuda con la cita: ${t.slice(0, 200)}`, idem: `ayb-h${h.id}`, ...(h.ampliada ? { idem: `ayb-v${h.id}` } : {}), mas: pagoQueVuelve(mes) }); // ampliada: su propia llave
@@ -640,6 +645,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   // S-85 · Dijo que sí lo atendieron: al cliente, qué dijo y hasta cuándo pedir la revisión antes de que la cita se cierre.
   if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else await avisarAyudaCita(numero, "help_reply");
   if (repuso) await (await import("./planes")).avisarReposicion(numero, repuso, "otro");
+  if (vuelve?.nueva) await (await import("./garantia-plan")).avisarGarantia(vuelve.num!);
   if (noAtendio && dec === "ok") {
     const d = await (await import("./citas-no-atendida")).devolverNoAtendida(h.op), con = !!p && p.status !== "failed";
     return { ok: true, mensaje: { es: `Respondida. La cita quedó cancelada.${con ? d.es : ""}`, en: `Replied. The booking was cancelled.${con ? d.en : ""}` } };
@@ -648,6 +654,8 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     : { es: `Respondida. Si acepta, se le rebajan ${money(acordar)} al cerrar la cita.`, en: `Replied. If they accept, ${money(acordar)} comes off when the booking closes.` } };
   const dl = repuso?.dia ? (await import("./planes")).diaLargo(repuso.dia) : null;
   if (dl) return { ok: true, mensaje: { es: `Respondida. Quedó puesta la visita que la repone: ${dl.es}.`, en: `Replied. The visit that makes it up is set: ${dl.en}.` } };
+  if (vuelve?.dia) { const d = (await import("./planes")).diaLargo(vuelve.dia); return { ok: true, mensaje: { es: `Respondida. Quedó puesta la visita sin cargo ${vuelve.num}: ${d.es}.`, en: `Replied. The free visit ${vuelve.num} is set: ${d.en}.` } }; }
+  if (vuelve) return { ok: true, mensaje: { es: "Respondida. No se pudo poner la fecha sola: la persona puede ponerla después desde su solicitud, o acuérdenla por mensaje.", en: "Replied. The date could not be set automatically: the person can set it later from their request, or agree on it by message." } };
   if (repuso) return { ok: true, mensaje: { es: "Respondida. No se pudo poner otra fecha sola: acuérdala con la persona.", en: "Replied. A new date could not be set automatically: agree on it with the person." } };
   if (sinMes) { const t2 = hayDelMes(mes!, "negocio"); return { ok: true, mensaje: { es: `Respondida. ${t2.es}`, en: `Replied. ${t2.en}` } }; }
   if (fuera) return { ok: true, mensaje: { es: "Respondida. Devuélvele lo cobrado directamente (no pasó por la app); cuando lo tenga, lo confirma.", en: "Replied. Refund the charge directly (it did not go through the app); once they have it, they confirm." } };
