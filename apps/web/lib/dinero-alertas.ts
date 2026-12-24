@@ -64,6 +64,11 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   /* KC (0728) · visit_stuck: una cita que nadie marcó y que no se devuelve sola, porque tiene trabajo aprobado o empezado, una Ayuda o una disputa (sujeto cita:<operación>, una por
      cita). La abre y la cierra cita-silencio › pasarAlEquipo. */
   | "visit_stuck"
+  /* 23 dic (1179) · served_unbilled: una mensualidad que no se cobró aunque su servicio sí se dio (el barrido estuvo parado y lo parado no se cobra): la visita de un
+     plan del Hogar, o Pro encendido. Sujeto plan:<plan>:<día de cobro> o pro:<negocio>:<inicio>, una por período. Decide el equipo; no se cierra sola. */
+  | "served_unbilled"
+  /* 24 dic (S-88, 0838) · plan_visit_lost: una visita de un plan que no se dio y no se pudo reponer sola (sujeto visita:<operación>). Decide el equipo; no se cierra sola. */
+  | "plan_visit_lost"
   /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
      por pedido). La abre y la cierra la alarma «en camino» de A-1. */
   | "entrega_stuck";
@@ -90,6 +95,8 @@ const QUE: Record<TipoAlerta, Bi> = {
   drive_recon: { es: "DoorDash no cuadra con el libro", en: "DoorDash does not match the ledger" },
   encargo_stuck: { es: "un encargo salió y nadie lo cerró", en: "a special order left and nobody closed it" },
   visit_stuck: { es: "nadie dijo cómo terminó una cita", en: "nobody said how a booking ended" },
+  plan_visit_lost: { es: "una visita de un plan que no se pudo reponer", en: "a plan visit that could not be replaced" },
+  served_unbilled: { es: "un mes con servicio que no se cobró", en: "a month with service that was not charged" },
   entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
   listo_stuck: { es: "un pedido pasó su hora y sigue abierto", en: "an order is past its time and still open" },
   mesa_disputa: { es: "una garantía de mesa por decidir", en: "a table guarantee to decide" },

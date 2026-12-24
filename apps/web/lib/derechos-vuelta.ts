@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import type { CosaD } from "./derechos-comun";
+import { MOTIVO_VOLVIO } from "./motivos-plantilla";
 import { candadoCosas, retenidoPor, SOLO_AVISO } from "./derechos-retencion";
 
 /* 24 dic (carril Confianza, pieza 2) · Ocultar una foto señalada y volver a mostrar lo señalado: el único camino que suelta la marca (el equipo y el barrido).
@@ -49,6 +50,11 @@ async function reponer(c: PoolClient, x: Pick<Señalado, "kind" | "target_id" | 
     const v = m ? await (await import("./fotos-revision-copia")).devolverQuitada(c, { id: x.target_id, negocio: null }) : "no_esta";
     r = v === "lista" || v === "repuesta" ? 1 : 0;
     if (r && m!.k === "business") await c.query(CUENTA_FOTOS, [m!.o]);
+  }
+  // ADM-4 · Lo que vuelve por aquí cierra la apelación que tuviera abierta (de antes del aviso): ya se ve, no queda nada que decidir.
+  if (r > 0 && (x.kind === "com_post" || x.kind === "com_comment" || x.kind === "media" || x.kind === "event")) {
+    const { cerrarApelacionesDe } = await import("./apelaciones");
+    await cerrarApelacionesDe(c, x.kind, [x.target_id], null, MOTIVO_VOLVIO.es);
   }
   return r > 0;
 }

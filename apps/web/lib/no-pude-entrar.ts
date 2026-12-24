@@ -3,17 +3,14 @@ import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
 import { aDom } from "./citas-salidas";
 import { txAuditada, type AlGuardar } from "./db";
-import { usd } from "./dinero-comun";
-import { esperaDeRespuesta } from "./espera-respuesta";
 import { avisoAusente, esMotivoEntrar, faltaParaEntrar, MOTIVOS_ENTRAR, type MotivoEntrar } from "./no-pude-entrar-texto";
 import { notaLinea } from "./nota-linea";
-import { antesDe, type Limite } from "./plazo-txt";
 import { VE_TELEFONO } from "./ve-telefono";
 import { soloLectura } from "./vista-equipo";
 
 /* 24 dic · «No había nadie» cuando el cliente avisó que no estaría y dejó cómo entrar. El negocio dice por qué no pudo entrar (lista corta y nota), con una foto del lugar, y tiene que haber
-   llamado desde la app después de marcar «Llegué»; si falta algo, no se marca y se dice qué. Queda en details.ausencia (lib/espera-respuesta.ts) y el cliente tiene `cita_ausencia_h` horas para
-   contestar por la Ayuda de siempre, que en este caso va directa al equipo de To'Latino. Mientras corre, el depósito se dice «en revisión», nunca «se queda».
+   llamado desde la app después de marcar «Llegué»; si falta algo, no se marca y se dice qué. Queda en details.ausencia (motivo, nota, foto y quién lo marcó).
+   El cliente contesta con la misma espera que «No llegó» (lib/cita-no-llego.ts › abrirEspera); en este caso su respuesta va directa al equipo de To'Latino.
    La llamada que cuenta es el toque en «Llamar» de esta cita: la hace el teléfono de quien va, así que se sabe que la pidió, no que le contestaran. */
 type Bi = { es: string; en: string };
 export type Ausencia = { motivo?: string | null; nota?: string | null; foto?: string | null };
@@ -28,7 +25,7 @@ export const llamoAlCliente = async (c: Q, opId: string): Promise<boolean> =>
   (await c.query<{ v: boolean }>(`select ${LLAMO_SQL} as v from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [opId])).rows[0]?.v === true;
 
 /* Con la cita bloqueada por citaPaso, que ya vio que se puede marcar. La foto es privada, la subió quien la manda y todavía no es de nada. */
-export async function anotarAusencia(c: Q, opId: string, actorId: string, x: Ausencia | null | undefined): Promise<{ ok: true; motivo: Bi; nota: string; hasta: Limite } | { ok: false; msg: Bi }> {
+export async function anotarAusencia(c: Q, opId: string, actorId: string, x: Ausencia | null | undefined): Promise<{ ok: true; motivo: Bi; nota: string } | { ok: false; msg: Bi }> {
   const nota = String(x?.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200), foto = typeof x?.foto === "string" && UUID.test(x.foto) ? x.foto : null, motivo = esMotivoEntrar(x?.motivo) ? (x!.motivo as MotivoEntrar) : null;
   const falta = faltaParaEntrar({ motivo: !!motivo, nota: nota.length >= 5, foto: !!foto, llamo: await llamoAlCliente(c, opId) });
   if (falta) return { ok: false, msg: falta };
@@ -39,12 +36,11 @@ export async function anotarAusencia(c: Q, opId: string, actorId: string, x: Aus
       and not exists (select 1 from operations o where o.kind = 'appointment' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text) and not exists (select 1 from request_targets t where t.reply_photo = m.id)
       and not exists (select 1 from rentals r where r.damage_photo = m.id) and not foto_de_un_puesto(m.id)`, [foto, actorId]);
   if (!m.rowCount) return no("Esa foto ya no está o es de otra cosa. Toma una del lugar.", "That photo is gone or belongs to something else. Take one of the place.");
-  const hasta = await esperaDeRespuesta(c, { opId, clave: "ausencia", horas: "cita_ausencia_h", datos: { motivo, nota, foto, por: actorId } });
-  return hasta ? { ok: true, motivo: MOTIVOS_ENTRAR[motivo!], nota, hasta } : no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+  const u = await c.query(`update operations o set details = o.details || jsonb_build_object('ausencia', $2::jsonb) where o.id = $1::bigint and not o.details ? 'ausencia'`, [opId, JSON.stringify({ motivo, nota, foto, por: actorId })]);
+  return u.rowCount ? { ok: true, motivo: MOTIVOS_ENTRAR[motivo!], nota } : no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
 }
-/* Lo que dice el aviso al cliente. */
-export const avisoNoEntro = (x: { motivo: Bi; nota: string; hasta: Limite }, queda: number) => ({ motivo: { es: `${x.motivo.es} («${x.nota}»)`, en: `${x.motivo.en} (“${x.nota}”)` }, limite: { es: antesDe({ ...x.hasta, dias: 9 }, true), en: antesDe({ ...x.hasta, dias: 9 }, false) },
-  dinero: queda ? { es: ` Tu depósito de ${usd(queda)} está en revisión.`, en: ` Your ${usd(queda)} deposit is under review.` } : { es: "", en: "" } });
+/* Lo que dice el aviso al cliente. `dinero`: cita-no-llego › dineroEspera (hasta cuándo contesta y qué pasa con su depósito). */
+export const avisoNoEntro = (x: { motivo: Bi; nota: string }, dinero: Bi) => ({ motivo: { es: `${x.motivo.es} («${x.nota}»)`, en: `${x.motivo.en} (“${x.nota}”)` }, dinero });
 
 /* «Llamar» desde el detalle de la cita: queda anotado en su historial y contesta el número, que abre el teléfono. Solo a domicilio y con la cita en marcha. */
 export async function llamarAlCliente(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar): Promise<{ ok: true; tel: string } | { ok: false; msg: Bi }> {

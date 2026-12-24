@@ -76,7 +76,8 @@ export async function consultar(x: Sujeto, o: Origen, detalle?: Detalle): Promis
   else { h = r.hallado; n = 1; resultado = h.centavos !== x.monto ? "monto_distinto" : h.estado; }
   // 9t6 (0205) · Lo hallado, con su detalle (estado, monto y cuándo se creó), en orden de creación y con tope: SOLO para mostrar en la hoja «Elegir cuál vale»
   // (dinero-alertas › opcionesDeAlertas). La decisión del equipo vuelve a preguntar a la pasarela y decide con ESA respuesta, nunca con esto.
-  const found = !r.ok ? null : enOrden("varios" in r ? r.varios : r.hallado ? [r.hallado] : []).slice(0, MAX_DETALLE).map((v) => ({ id: v.id, estado: v.estado, centavos: v.centavos, creado: v.creado ?? null }));
+  // Solo los que tienen la forma de un id de Stripe (la misma de gateway_checks_found_ok): uno del simulador con una fecha adentro no impide anotar la consulta.
+  const found = !r.ok ? null : enOrden("varios" in r ? r.varios : r.hallado ? [r.hallado] : []).filter((v) => /^[a-z]{2,4}_[A-Za-z0-9_-]{3,200}$/.test(v.id)).slice(0, MAX_DETALLE).map((v) => ({ id: v.id, estado: v.estado, centavos: v.centavos, creado: v.creado ?? null }));
   const check = await tx(async (c) => {
     const g = (await c.query<{ id: string }>(`insert into gateway_checks (subject_kind, subject_id, lookup, origin, staff_id, result, stripe_id, amount_cents, found_n, city_id, found)
                    values ($1, $2::bigint, $3, $4, $5::uuid, $6, $7, $8, $9, (select id from cities where id = $10::text), $11::jsonb) returning id::text`,
@@ -154,6 +155,24 @@ export async function veredicto(t: Tabla, id: string, c?: Pick<PoolClient, "quer
        from gateway_checks g join ${tabla} z on z.id = g.subject_id
       where g.subject_kind = $1 and g.subject_id = $2::bigint order by g.at desc, g.id desc limit 1`, [tabla, id, HORAS_LLAVE + MARGEN_NO_LLEGO_H])).rows[0];
   return v ?? null;
+}
+/* 23 dic (plan cta2) · Un cobro que YA salió hacia la pasarela y cuyo pagador ya no puede pagar ese negocio: nunca se vuelve a mandar con su llave (podría cobrar ahora); solo se
+   pregunta (una vez cada CADA_MIN; pasadas HORAS_LLAVE lo pregunta su barrido) y quien llama cierra con esto: «hecho» → se devuelve, nunca se aplica; «no» → fallida con ese
+   motivo; «calla» → sigue en camino hasta la siguiente vuelta. El intento que quedó esperando a su banco se suelta: nadie lo va a confirmar. */
+export type DelAnterior = { e: "hecho"; pi: string } | { e: "no"; motivo: "devuelto" | "consulta_fallido" | "nunca_llego" } | { e: "calla" };
+export async function preguntarDelAnterior(t: "subscription_charges" | "offsession_charges", a: { id: string; monto: number; pm: string; payer: string; negocio: string; ciudad: string | null; vieja: boolean }): Promise<DelAnterior> {
+  if (!a.vieja && !(await revisada(t, a.id)) && (await tocaConsultar(t, a.id))) await consultar({ tabla: t, id: a.id, monto: a.monto, ciudad: a.ciudad, negocio: a.negocio, via: a.pm }, { origen: "barrido" });
+  const v = await veredicto(t, a.id);
+  if (v?.revisado === "ninguno") return { e: "no", motivo: "devuelto" };
+  if (v?.resultado === "hecho" && v.stripe) return { e: "hecho", pi: v.stripe };
+  if (v?.resultado === "fallido") return { e: "no", motivo: "consulta_fallido" };
+  if (v?.noLlego) return { e: "no", motivo: "nunca_llego" };
+  if (v?.resultado === "en_curso" && v.stripe && (await pasarela.intento(v.stripe))?.estado === "requires_action") {
+    const r = await (await import("./cobros")).soltarSuelta(v.stripe, { que: { es: "Cobro que esperaba al banco de quien ya no maneja los cobros del negocio", en: "Charge waiting on the bank of someone who no longer handles the business’s billing" },
+      monto: a.monto, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad, luego: "deja", ultimo: a.vieja });
+    if (r.e === "liberada") return { e: "no", motivo: "consulta_fallido" };
+  }
+  return { e: "calla" };
 }
 /* 9t6 · ¿Una persona del equipo ya decidió esta intención? (Los barridos y «Preguntar a Stripe ahora» no vuelven a preguntar: cierran con la decisión.) */
 export async function revisada(t: Tabla, id: string): Promise<boolean> {

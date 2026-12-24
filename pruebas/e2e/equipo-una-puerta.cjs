@@ -14,11 +14,12 @@ const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
 const usuario = async (tel, n) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, 'Puerta', 'hzl', 'es', true) returning id::text`, [`+1${tel}`, n])).id;
 async function entrar(tel) {
-  const pide = (u, b) => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', origin: B }, body: JSON.stringify(b) });
+  const pide = (u, b, cookie = '') => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', origin: B, cookie }, body: JSON.stringify(b) });
+  const galletas = (r) => r.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');
   await db.query('delete from otp_codes');
-  const a = await (await pide('/api/cuenta/codigo', { telefono: tel })).json();
-  const r = await pide('/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba });
-  const c = r.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');
+  const ra = await pide('/api/cuenta/codigo', { telefono: tel }), a = await ra.json(), aparato = galletas(ra); // S-94 · el código solo vale en el aparato que lo pidió
+  const r = await pide('/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }, aparato);
+  const c = [aparato, galletas(r)].filter(Boolean).join('; ');
   if (!r.ok || !c) throw new Error('no entró ' + r.status + ' ' + JSON.stringify(a).slice(0, 200));
   return c;
 }

@@ -207,6 +207,7 @@ async function inscFe(p, neg, svc, o = {}) {
   sql(`update operations set scheduled_at = now() - interval '30 minutes' where number = '${VN}'`);
   await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'No vino' }));
   ok(await espera(() => st(VN) === 'done:noshow'), '«No vino» (sin multa)');
+  ok(await espera(() => sql(`select count(*) from notifications where tpl = 'vis_noshow' and ref_id = '${VN}'`) === '1'), '«No vino»: le llega el aviso, y dice que puede contestar');
   ok(sql(`select count(*) from queue_items where queue = 'plantones' and business_id = '${DL}' and status = 'open'`) === '1', '3 «No vino» en 30 días → caso en Colas › Plantones');
 
   // 9 · Iglesias: catecismo «para mi hijo» (datos cifrados, solo en el panel con auditoría, borrados a los 30 días).

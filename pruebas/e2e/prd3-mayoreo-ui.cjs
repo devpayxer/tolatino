@@ -82,6 +82,10 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     ok(await espera(cola.getByText('Con 2 más pagas $17 cada una', { exact: false })), '«con 2 más pagas $17 cada una»');
     await foto(m, 'ficha-m', false); await foto(m, 'ficha-completa-m');
     await d.goto(B + `/n/${N}?tab=svc`); ok(await espera(d.locator(`[data-caja="${COLA}"]`)), 'se ve lo de la captura 2'); await foto(d, 'ficha-d', false);
+    ok(await espera(d.getByText('Falta: elige al menos una caja', { exact: true })), 'sin nada elegido: dice que falta elegir una caja');
+    sql(`update items set stock_left = 0 where business_id = '${N}'`); await d.goto(B + `/n/${N}?tab=svc`);
+    ok(await espera(d.getByText('Ahora no hay cajas para pedir', { exact: true })) && !(await dice(d)).includes('elige al menos una caja'), 'sin nada que se pueda pedir: no pide elegir una caja'); await foto(d, 'sin-cajas-d', false);
+    sql(`update items set stock_left = 200 where business_id = '${N}'`);
 
     console.log('3 · Pedir');
     await clic(m.getByRole('button', { name: /^Ordenar/ })); await m.waitForURL(/mercado\?may=1/);
@@ -119,6 +123,7 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     for (const p of [h, t]) ok(!(await dice(p)).includes('Nada pendiente') && /ESPERAN TU RESPUESTA\s*1(?!\d)/i.test(await dice(p)), 'Hoy cuenta el pedido al por mayor entre lo que espera respuesta');
     await t.goto(B + `/panel/${N}/hoy?det=merc:${P}`); ok(await espera(t.getByRole('button', { name: 'Tengo menos' })), 'se ve lo de la captura 5'); await foto(t, 'panel-detalle-m');
     await h.goto(B + `/panel/${N}/hoy?det=merc:${P}`); await clic(det.getByRole('button', { name: 'Tengo menos' }));
+    ok(await espera(det.getByText('Falta: baja la cantidad de lo que no alcanza.')) && await det.getByRole('button', { name: 'Mandar al cliente' }).isDisabled(), 'sin bajar nada: el botón, apagado, dice qué falta');
     await clic(det.getByRole('button', { name: /menos|Restar|Quitar|−|-/i }).first());
     await foto(h, 'panel-menos-d', false); await clic(det.getByRole('button', { name: 'Mandar al cliente' }));
     ok(await espera(det.getByText(/Le dijiste que tienes menos/)), 'mandado al cliente');
@@ -147,6 +152,12 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     ok(sql(`select status from operations where number = '${P}'`) === 'done', 'recogido');
     await m.goto(B + `/mercado/${P}`); await clic(m.getByRole('button', { name: 'Ayuda con el pedido' })); await m.waitForURL(/ayuda/);
     ok(!/404|No encontramos esta página/.test(await dice(m)), 'la ayuda del pedido abre');
+    // Cerrado porque nadie lo recogió y pagado en la app: 7 días para decir qué pasó (se deja así un momento, sin mover dinero, y se vuelve a como estaba).
+    const deja = (set) => sql(`begin; set local session_replication_role = replica; update operations set ${set}, updated_at = now() where number = '${P}'; commit; select 1;`), etapaP = sql(`select stage from operations where number = '${P}'`);
+    deja(`status = 'cancelled', cancel_reason = 'no_recogido', cancelled_by = 'system', cancelled_at = now(), done_at = null`);
+    for (const [p, x] of [[m, 'm'], [d, 'd']]) { await p.goto(B + `/mercado/${P}`); ok(await espera(p.getByText('Nadie lo recogió')) && await espera(p.getByRole('button', { name: 'Ayuda con el pedido' })), `cerrado sin recoger: su ayuda está a la vista (${x})`); await foto(p, `sin-recoger-${x}`); }
+    await clic(m.getByRole('button', { name: 'Ayuda con el pedido' })); await m.waitForURL(/ayuda/); ok(await espera(m.getByText('Otro problema').or(m.getByText('Otra cosa')).first()), 'y deja decir qué pasó'); await foto(m, 'sin-recoger-ayuda-m');
+    deja(`status = 'done', stage = '${etapaP}', cancel_reason = null, cancelled_by = null, cancelled_at = null, done_at = now()`);
 
     console.log('7 · Super Admin');
     await a.goto(B + `/admin/transacciones?tab=may&q=${N}`);
@@ -220,6 +231,7 @@ const persona = (tel, nombre) => sql(`insert into users (phone, phone_verified_a
     const CX = await otroMas(); await clic(m.getByRole('button', { name: 'Cancelar pedido' })); ok(await espera(m.locator('[data-may-cancelar]')), 'pregunta antes'); await foto(m, 'cancelar-m'); await clic(m.getByRole('button', { name: 'Sí, cancelar el pedido' }));
     ok(await llega(CX, 'cancelled') && await espera(m.locator('[data-may-estado]').getByText('Pedido cancelado')), 'el cliente lo cancela'); await foto(m, 'cancelado-m');
     const CN = await otroMas(); await abre(CN); await clic(det.getByRole('button', { name: 'Aceptar', exact: true })); await llega(CN, 'confirmed'); await clic(det.getByRole('button', { name: 'Cancelar pedido' }));
+    ok(await espera(det.getByText('Falta: por qué lo cancelas.')) && await det.getByRole('button', { name: 'Sí, cancelar' }).isDisabled(), 'sin motivo: el botón, apagado, dice qué falta');
     await clic(det.getByRole('button', { name: /abre ese día/ })); await foto(h, 'cancelar-negocio-d', false); await clic(det.getByRole('button', { name: 'Sí, cancelar' }));
     ok(await llega(CN, 'cancelled') && dev(CN) > 0, 'el negocio lo cancela con motivo y vuelve lo cobrado'); await m.goto(B + `/mercado/${CN}`); ok(await espera(m.getByText(/Te devolvimos \$/)), 'y el cliente lo ve'); await foto(m, 'cancelado-negocio-m');
 

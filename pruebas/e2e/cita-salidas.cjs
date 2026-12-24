@@ -69,7 +69,7 @@ async function publicar(br) {
     CLI = sql(`select id from users where phone = '+1${telC}'`); if (!CLI) CLI = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${telC}', now(), 'Ana', 'Prueba', 'hzl', true) returning id`).split('\n')[0];
     sql(`update users set first_name = 'Ana', last_name = 'Prueba', home_city_id = coalesce(home_city_id, 'hzl') where id = '${CLI}'`);
     const QUE = idDe('citaAccion', 'cita/[num]/acciones'), PASO = idDe('citaResponder', 'acciones-citas');
-    H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id;
+    H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id; require('../lib/negocio-nuevo.cjs').abiertoTodoElDia(h); // la hora del día no decide esta prueba
     const zp = await (await br.newContext(TEL)).newPage(); await entrar(zp, '5705550166'); await zp.goto(B + `/panel/${BAR}/hoy`);
     const yo = (num, que, x) => accion(c, QUE, [num, que, x ?? null, 999999]), neg = (num, p) => accion(H.p, PASO, [h, num, p, null, null]), bar = (num, p) => accion(zp, PASO, [BAR, num, p, null, null]);
     const bien = (r, m) => { if (r?.ok !== true) throw new Error(`${m}: ${JSON.stringify(r)}`); };
@@ -118,6 +118,13 @@ async function publicar(br) {
     console.log('3 · Cancelar con el negocio en camino');
     const k1 = cita(h, 'hogar', 1500, { win: true, dep: 2000, paso: 'road' }); await c.goto(B + `/cita/${k1}`); ok(/razon\\?":\\?"camino\\?",\\?"vuelve\\?":0,\\?"queda\\?":2000/.test(await c.content()), 'la pantalla lo sabe antes de tocar');
     bien(await yo(k1, 'cancelar'), 'cancelar en camino'); ok(est(k1) === 'cancelled|road|tarde' && op(k1, `details->>'perdio'`) === 'true' && pago(k1) === 'captured|0' && devs(k1) === '0|0', 'cuenta como tarde aunque falte un día: el depósito se queda');
+    // H-3 · Venció la licencia del negocio para ese servicio (la marca de lib/cita-licencia.ts): cancelar no cuesta, aunque sea tarde o vayan en camino, y vuelve todo.
+    { const lv = { lic_vencida: '2026-12-24T00:00:00Z' }, l1 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv }), l2 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv, paso: 'road' }), l3 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv, pago: 'held' }), l4 = cita(h, 'hogar', 60, { win: true, dep: 2000, det: lv, paso: 'in' }), l5 = cita(h, 'hogar', 60, { win: true, dep: 2000 });
+      const rs1 = await Promise.all([yo(l1, 'cancelar'), yo(l1, 'cancelar')]); ok(rs1.filter((x) => x?.ok).length === 1 && est(l1) === 'cancelled||lic_vencida' && op(l1, `details->>'perdio'`) === 'false' && pago(l1) === 'refunded|2000' && devs(l1) === '1|2000', 'licencia vencida: cancelar tarde devuelve los $20, y dos toques a la vez los devuelven una vez');
+      bien(await yo(l2, 'cancelar'), 'licencia vencida, en camino'); ok(est(l2) === 'cancelled|road|lic_vencida' && pago(l2) === 'refunded|2000', 'también si ya iban en camino');
+      bien(await yo(l3, 'cancelar'), 'licencia vencida, retenido'); ok(pago(l3) === 'released|0' && devs(l3) === '0|0', 'lo retenido se suelta');
+      const rl = await yo(l4, 'cancelar'); ok(rl?.ok === false && est(l4) === 'confirmed|in|', 'con el trabajo empezado no se cancela por aquí');
+      bien(await yo(l5, 'cancelar'), 'control'); ok(est(l5) === 'cancelled||tarde' && pago(l5) === 'captured|0', 'control: sin la marca, cancelar tarde deja el depósito'); }
     for (const paso of ['in', 'work', 'ready']) { const x = cita(h, 'hogar', -30, { win: true, paso }); r = await yo(x, 'cancelar'); if (r?.ok !== false || est(x) !== `confirmed|${paso}|`) throw new Error('ASSERT ' + paso); }
     ok(true, 'llegó, trabajando o listo: ya no se cancela');
 
@@ -171,9 +178,12 @@ async function publicar(br) {
 
     console.log('9 · El recordatorio de la hora nueva');
     // ESPERA-FIJA: los recordatorios corren a lo sumo una vez por minuto por proceso.
+    const h3 = cita(h, 'hogar', 180); // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad
     const barre = () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((x) => x.status);
-    let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = op(m1, `details ? 'rec24'`) === 't'; if (!sale) await c.waitForTimeout(4500); }
+    let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = [m1, h3].every((n) => op(n, `details ? 'rec24'`) === 't'); if (!sale) await c.waitForTimeout(4500); }
     ok(sale && avisos(m1, 'cita_rec') === 1, 'el recordatorio sale otra vez, para la hora nueva');
+    const dice = (num) => sql(`select n.body like '%es ' || case when (o.scheduled_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date then 'hoy' else 'mañana' end || ' a las%' from notifications n join operations o on o.number = n.ref_id where n.tpl = 'cita_rec' and o.number = '${num}'`);
+    ok(dice(h3) === 't' && dice(m1) === 't', 'dice «hoy» si es hoy y «mañana» si es mañana, en el día de su ciudad');
   } finally {
     if (PLAN) sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where operation_id = (select id from operations where number = '${PLAN}')`);
     if (PLAN) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where details->>'plan' = '${PLAN}' or number = '${PLAN}'`);

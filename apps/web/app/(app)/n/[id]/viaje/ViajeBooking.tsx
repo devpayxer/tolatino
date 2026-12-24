@@ -6,19 +6,20 @@
    Lo decide el servidor (reservarViaje); la pantalla solo muestra.
    4y-2: Tu envío (¿cuántas cajas? 1–4, recogida, DESTINATARIO privado, «Lo que no se puede mandar») y Tu mudanza (fotos 1–6,
    recogida y destino; hoy $0, el precio cerrado llega después). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { LINEA_TRANS } from "@/lib/transporte-comun";
 import type { BookingViaje } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { reservarViajeAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -48,7 +49,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const [boxes, setBoxes] = useState(1), [dest, setDest] = useState({ nombre: "", tel: "", prov: "", dir: "", ref: "" }), [prohibido, setProhibido] = useState(false), [drop, setDrop] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), fileRef = useRef<HTMLInputElement>(null);
-  const clave = useRef(uuid());
+  const llave = useLlave("viaje", b.negocio.id, es, !!yo), clave = llave.clave; // Seguridad · S-65
   const V = useVerificacion(es, pago?.modo, pago?.pk);
 
   const seats = adults + kids, child = s.child ?? s.cents;
@@ -74,9 +75,11 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, sms, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
       ...(esCaja ? { boxes, dest, prohibido } : {}), ...(cot ? { drop, fotos: fotos.map((f) => f.id) } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/viaje/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/viaje/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
@@ -91,7 +94,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("trip", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const campo = (k: keyof typeof dest, l: string, ph: string, max: number, tipo = "text") => (
@@ -225,7 +228,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const payK = cot ? E2("HOY", "TODAY") : enApp ? E2("SE RETIENE", "HELD") : "TOTAL";
   const cta = esCaja ? E2("Enviar", "Send") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
   return (
@@ -269,6 +272,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
         </div>
       </div>
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu viaje de ", "For your trip of ")}${dinero(tot)}. ${E2("Se retiene al reservar y se cobra al confirmar.", "Held when booking and charged on confirmation.")}`}

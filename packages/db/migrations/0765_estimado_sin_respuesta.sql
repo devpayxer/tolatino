@@ -1,6 +1,6 @@
 -- 0765 · 24 dic · El estimado o «Algo más» que el cliente no contesta (lib/estimado-silencio.ts) y la visita en la que el negocio no pudo entrar aunque el cliente avisó que no estaría
 --   (lib/no-pude-entrar.ts).
---   · Configuración › Hogar y Auto: est_aviso1_h, est_aviso2_h, est_silencio_h y cita_ausencia_h, con sus límites.
+--   · Configuración › Hogar y Auto: est_aviso1_h, est_aviso2_h y est_silencio_h, con sus límites. La espera de «No pude entrar» es la de «No llegó» (cita_nollego_resp_h, 0625).
 --   · Avisos nuevos. Los de siempre (est_espera, xtra_pide) no cambian; xtra_espera es el primer recordatorio de «Algo más».
 --
 -- compatible: solo añade llaves y plantillas; la app anterior no las lee. Vuelta atrás: todo puede quedarse. Repetible.
@@ -14,9 +14,7 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
   ('est_aviso2_h', 12, 72, 24, '{"es":"horas","en":"hours"}', 'hogar_auto', '{"es":"Estimado sin respuesta · recordatorio con la hora límite","en":"Unanswered estimate · reminder with the deadline"}',
     '{"es":"Este aviso dice hasta cuándo se puede contestar. Si no sale, el plazo no empieza.","en":"This notice says how long there is to answer. If it does not go out, the deadline does not start."}', true, null, null, 51),
   ('est_silencio_h', 24, 168, 48, '{"es":"horas","en":"hours"}', 'hogar_auto', '{"es":"Estimado sin respuesta · cuándo cuenta como «no»","en":"Unanswered estimate · when it counts as “no”"}',
-    '{"es":"Después del recordatorio con la hora límite quedan siempre, al menos, las horas que hay entre los dos plazos. Un cambio aquí no toca los que ya tienen su hora escrita.","en":"After the reminder with the deadline there are always at least the hours between the two. A change here does not touch the ones that already have their time written."}', true, null, null, 51),
-  ('cita_ausencia_h', 12, 72, 24, '{"es":"horas","en":"hours"}', 'hogar_auto', '{"es":"«No pude entrar» · tiempo del cliente para contestar","en":"“I could not get in” · time for the customer to answer"}',
-    '{"es":"Cuando el cliente avisó que no estaría y el negocio dice que no pudo entrar. Mientras tanto, el depósito está en revisión.","en":"When the customer said they would be out and the business says it could not get in. Meanwhile, the deposit is under review."}', true, null, null, 52)
+    '{"es":"Después del recordatorio con la hora límite quedan siempre, al menos, las horas que hay entre los dos plazos. Un cambio aquí no toca los que ya tienen su hora escrita.","en":"After the reminder with the deadline there are always at least the hours between the two. A change here does not touch the ones that already have their time written."}', true, null, null, 51)
 on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, title, body) values
@@ -41,6 +39,10 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('cita_equipo_pide', 'tx', null, false, 'sin_push', true, false, 'cliente', false, null, '{"es":"To''Latino revisa tu cita","en":"To''Latino is reviewing your booking"}',
     '{"es":"{negocio} pidió parar el trabajo. El equipo de To''Latino habla con los dos y decide. Mientras tanto no se retiene nada nuevo en tu tarjeta.","en":"{negocio} asked to stop the work. The To''Latino team talks to both and decides. Meanwhile, nothing new is held on your card."}'),
   ('cita_noentro', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"{negocio} no pudo entrar","en":"{negocio} could not get in"}',
-    '{"es":"Dice: {motivo}. En tu cita está la foto del lugar.{dinero} Si no fue así, contesta {limite}.","en":"They say: {motivo}. The photo of the place is in your booking.{dinero} If that is not right, answer {limite}."}')
+    '{"es":"Dice: {motivo}. En tu cita está la foto del lugar.{dinero}","en":"They say: {motivo}. The photo of the place is in your booking.{dinero}"}'),
+  ('cita_siestuve_ok', 'tx', null, true, 'sin_push', true, false, 'cliente', false, null, '{"es":"Vale lo que dijiste: sí estuviste","en":"Your word stands: you were there"}',
+    '{"es":"{negocio} no contestó sobre tu cita del {dia}: vale que sí estuviste.{dinero}","en":"{negocio} did not reply about your {dia} booking: it stands that you were there.{dinero}"}'),
+  ('biz_cita_siestuve_ok', 'biz', null, true, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"No contestaste «Sí estuve»","en":"You did not answer “I was there”"}',
+    '{"es":"{cliente} dijo que sí estuvo en su cita {num} del {dia} y no contestaste a tiempo: vale lo que dijo.{dinero}","en":"{cliente} said they were there for their {dia} booking {num} and you did not reply in time: their word stands.{dinero}"}')
 on conflict (key) do nothing;
 commit;

@@ -2,7 +2,9 @@
 //   (1) equipoFiesta exige tx:aprobar, la ciudad, que no sea suya ni de su negocio y que no haya un caso abierto, ANTES de escribir, con el candado de la fiesta;
 //   (2) la auditoría va en la misma transacción que el cambio, y el dinero después, con las llaves de siempre;
 //   (3) cuentan al negocio solo las que él canceló o a las que no llegó, y se miran en la misma transacción en cada sitio que las escribe;
-//   (4) nadie más escribe baja_hasta.
+//   (4) nadie más escribe baja_hasta;
+//   (5) Seguridad · S-46 y S-59: aceptar una fecha (el negocio, o el cliente otra hora) mira que el paquete siga publicado, bloqueado y antes que la fecha; y el servidor
+//       no aparta un paquete en un día en que no se vende.
 // Al revés: pruebas/alreves/alrevesFiestasDia.cjs. Prueba: pruebas/e2e/fi1a-equipo.cjs.
 const G = "fiestasEquipo";
 export const NOMBRE = G;
@@ -19,6 +21,13 @@ export function fiestasEquipo({ readdirSync, existsSync, falla, sinComent }) {
   if (!v.includes("o.confirmed_at is not null and o.cancel_reason in ('negocio', 'no_llego')")) falla(G, V, 0, "al negocio le cuentan fiestas que no canceló él");
   const n = (f) => (u(sinComent(f)).match(/await vigilarCancelan\(c,/g) ?? []).length;
   if (n(R) !== 1 || n(D) !== 2 || n(E) !== 1) falla(G, R, 0, "una fiesta que el negocio cancela o a la que no llega no se cuenta en la misma transacción");
+  const r = u(sinComent(R)), viva = r.slice(r.indexOf("async function paqueteVivo("), r.indexOf("export async function responderFecha("));
+  if (!viva.includes("from items where id = any($1::bigint[]) order by id for share`") || !viva.includes('v.length === l.length && v.every((x) => x.st === "live")')) falla(G, R, 0, "paqueteVivo no bloquea o no mira que el paquete siga publicado");
+  for (const [fn, si] of [["responderFecha", 'if (paso !== "nopuedo" && !(await paqueteVivo(c, negocio, o0.id))) return no('], ["fiestaCliente", 'if (que === "aceptar" && !(await paqueteVivo(c, o0.biz, o0.id))) return no(']])
+    if (!orden(r.slice(r.indexOf(`export async function ${fn}(`)), "await tx(", si, "await leerFiesta(c,", "update operations set status")) falla(G, R, 0, `${fn}: acepta una fecha sin mirar antes que el paquete siga publicado`);
+  if (!orden(r.slice(r.indexOf("export async function pedirFecha(")), 'if (!vis && !seVendeEl(s, f.day)) { await c.query("rollback"); return no(', "pasarela.retener(")) falla(G, R, 0, "pedirFecha: aparta un paquete en un día en que no se vende");
+  if (!orden(r.slice(r.indexOf("export async function pedirFecha(")), "ya = await yaEntro();", 'if (!(await soltarOtroMonto(c, { base: idem, monto: dep, userId,', '{ await c.query("rollback"); return no(', "pasarela.retener(")) falla(G, R, 0, "pedirFecha: reusa la verificación del banco de otro depósito");
+  if (!orden(viva, "from businesses where id = $1 for key share", "from items where id")) falla(G, R, 0, "paqueteVivo: el negocio se bloquea antes que el artículo");
   for (const raiz of ["apps/web/app", "apps/web/lib"]) for (const r of readdirSync(raiz, { recursive: true })) {
     const f = `${raiz}/${r}`;
     if (/\.tsx?$/.test(f) && f !== V && /set\s+baja_hasta|\(business_id, baja_hasta\)/.test(sinComent(f))) falla(G, f, 0, "escribe baja_hasta: es un derivado de lib/fiestas-vigilar.ts");

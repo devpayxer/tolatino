@@ -5,7 +5,6 @@
    (head, tabs, chips, note, group, rows, field) y Button del sistema; el campo de la llave es el field de siempre con «oculto» (no muestra lo escrito).
    Una llave guardada NUNCA vuelve a esta pantalla: solo su huella corta, versión, quién, cuándo y su última prueba. Rotar = poner otra (la anterior queda
    retirada, con su registro). Retirar, con motivo. «Probar» llama al proveedor con la llamada de solo lectura más barata (lib/llaves-probar.ts). */
-import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
@@ -17,6 +16,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { huellaCorta } from "./Integraciones";
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -27,7 +27,7 @@ const PROV = (E2: EF): Record<string, string> => ({ stripe: E2("Stripe · cobros
   whatsapp: E2("WhatsApp (Meta) · El Compa y avisos", "WhatsApp (Meta) · El Compa and notices"), ses: E2("Amazon SES · correo", "Amazon SES · email"), anthropic: E2("Anthropic · El Compa", "Anthropic · El Compa"),
   cloudflare: E2("Cloudflare · soltar del borde las fotos borradas", "Cloudflare · release deleted photos from the edge"),
   doordash: E2("DoorDash Drive · entregas de respaldo", "DoorDash Drive · backup deliveries") });
-const cuandoE = (E2: EF) => (iso: string) => fechaCasa(iso, E2("", "x") !== "x", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
+const cuandoE = (E2: EF) => (iso: string) => horaAdmin(iso, E2("", "x") === "x", { year: "numeric" });
 /* Lo que dice cada resultado de «Probar» (el servidor solo manda el código). */
 export function textoPrueba(E2: EF, r: string): string {
   const m: Record<string, string> = {

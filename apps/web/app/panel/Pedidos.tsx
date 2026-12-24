@@ -1,6 +1,7 @@
 "use client";
 /* Pedidos en el panel (Panel v2 · reqRow, Hoy, detBlocks de un pedido, Clientes y Lo que vendes › Pedidos en línea).
    Todo lo decide el servidor (lib/pedidos.ts); aquí solo se arma con los bloques del sistema. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -21,7 +22,8 @@ import { grandeNota, minutosBloques } from "./Cocina";
 import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
 import { filaHoyBloques } from "./FilaHoy";
 import { hoyCitas } from "./Citas";
-import { uuid } from "@/lib/uuid";
+import { conRed } from "@/lib/con-red";
+import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { fechaEn } from "@/lib/zona";
@@ -40,13 +42,14 @@ export type PedPanel = {
   cx?: AvisoCx | null; // BZ · aviso de la tasa de cancelaciones (Hoy): null o ausente = no toca avisar
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null)[] };
-import { usd as money } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, malEscrito, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { esNoEntrega } from "@/lib/encargo-no-entregado-comun";
 import { tardeBloques } from "./PedidoTarde";
 import { alergiaBloques, type AlergiaVista } from "./AlergiaPanel";
 import { avisoTarde, noEntregaBloques } from "./NoEntrega";
 import { dineroAlNegocio, notaAlSoltar, textoPanelCancelar, type DevCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
+import { verBloque } from "./ver-bloque";
 const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("falló", "failed") }; };
 const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   ok: [E2("ACEPTADO", "ACCEPTED"), "signal"], ready: [E2("LISTO PARA RECOGER", "READY"), "signal"], out: [E2("EN CAMINO", "ON THE WAY"), "action"], done: [E2("LISTO", "DONE"), "neutral"],
@@ -70,11 +73,11 @@ function paso(c: Ctx, x: FilaPed, p: "aceptar" | "rechazar" | "listo" | "encamin
 function rechazarBloques(c: Ctx, x: FilaPed & { pago?: { estado: string } | null }): Bloque[] {
   const { E2, es } = c, k = `noPed:${x.numero}`, km = `noPedM:${x.numero}`, tarjeta = x.pago?.estado === "held", h = (c.ui[km] ?? { m: null, t: "" }) as { m: MotivoCxNeg | null; t: string };
   const cerrar = () => c.setUi({ [k]: null, [km]: null }), tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
-  return [{ type: "chips", k: E2("¿POR QUÉ NO PUEDES? · LO VE EL CLIENTE", "WHY CAN’T YOU? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => x.modo === "Delivery" || (m !== "sin_reparto" && m !== "fuera_zona"))
+  return [{ type: "chips", ancla: k, k: E2("¿POR QUÉ NO PUEDES? · LO VE EL CLIENTE", "WHY CAN’T YOU? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => x.modo === "Delivery" || (m !== "sin_reparto" && m !== "fuera_zona"))
       .map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [km]: { ...h, m } }) })) },
     ...(h.m === "otro" ? [{ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, ph: E2("Ej.: se fue la luz en la cocina", "E.g. the kitchen lost power"), onChange: (v: string) => c.setUi({ [km]: { ...h, t: v.slice(0, OTRO_MAX) } }) } as Bloque] : []),
-    { type: "note", tone: "danger", icon: "warning", t: `${E2("Al rechazar, el cliente lee el motivo y no se puede deshacer.", "When you decline, the client reads the reason and it cannot be undone.")}${tarjeta ? E2(` Se sueltan los ${money(x.amt)} retenidos en su tarjeta.`, ` The ${money(x.amt)} held on their card is released.`) : ""}` },
-    { type: "acts", pt: "4px", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { cerrar(); paso(c, x, "rechazar", false, { m: h.m ?? "", t: h.t }); } },
+    { type: "note", tone: "danger", icon: "warning", t: `${E2("Al rechazar, el cliente lee el motivo y no se puede deshacer.", "When you decline, the client reads the reason and it cannot be undone.")}${tarjeta ? E2(` Se sueltan los ${money(x.amt)} retenidos en su tarjeta: no se le cobra, y su banco puede tardar unos días en mostrarlo.`, ` The ${money(x.amt)} held on their card is released: they are not charged, and their bank may take a few days to show it.`) : ""}` },
+    { type: "acts", pt: "4px", items: [{ l: E2("Rechazar pedido", "Decline order"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { cerrar(); paso(c, x, "rechazar", false, { m: h.m ?? "", t: h.t }); } },
       { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: cerrar }] }];
 }
 
@@ -89,7 +92,7 @@ export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
     // C-6 · Con petición de alergia se contesta en el detalle, con la alergia delante.
     acts: conActs && x.st === "pend" && !x.encargo && !x.trae?.alergia ? [{ l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "aceptar") },
       // 24 dic · «Rechazar» no va a un toque pegado a «Aceptar»: abre el pedido y ahí se confirma.
-      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); c.det(`ped:${x.numero}`); } }] : undefined,
+      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); c.det(`ped:${x.numero}`); verBloque(`noPed:${x.numero}`); } }] : undefined,
     bd: x.st === "pend" ? "1.5px solid var(--tl-ink)" : undefined,
   };
 }
@@ -146,7 +149,7 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
   if (!H) return [];
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   const q = (c.ui.hoyQ as string | undefined) ?? H.q;
-  const ir = (p: Partial<{ h: string | null; q: string; m: string | null; l: string | null; p: boolean; antes: string | null }>) => {
+  const ir = async (p: Partial<{ h: string | null; q: string; m: string | null; l: string | null; p: boolean; antes: string | null }>) => {
     const v = { h: H.h as string | null, q: H.q, m: H.modo, l: H.quien, p: H.prog, antes: null as string | null, ...p };
     const s = new URLSearchParams();
     if (c.ruta.det) s.set("det", c.ruta.det);
@@ -156,7 +159,7 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
     if (v.l) s.set("l", v.l);
     if (v.p) s.set("p", "1");
     if (v.antes) s.set("antes", v.antes);
-    c.nav(`/panel/${c.d.id}/hoy${s.size ? `?${s}` : ""}`);
+    const h = await direccionDe(`/panel/${c.d.id}/hoy`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   const activos = (H.modo ? 1 : 0) + (H.quien ? 1 : 0) + (H.prog ? 1 : 0);
   const abierto = c.desk || !!c.ui.hoyFil;
@@ -218,7 +221,7 @@ function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
       ...(a.wants === "reponer" && !a.encargo ? [{ l: E2("Reponer sin costo", "Replace at no cost"), v: "secondary" as const, icon: "bag", off: txt.trim().length < 5 || c.pending,
         onClick: () => c.run(() => ayudaReponer(d.id, numero, txt), (r: { nuevo?: string }) => E2(`Listo: pedido #${r?.nuevo ?? ""} de $0, ya aceptado. El cliente lo sabe.`, `Done: $0 order #${r?.nuevo ?? ""}, already accepted. The client knows.`), () => c.setUi({ ayT: "" })) }] : [])] });
   else out.push({ type: "note", tone: a.status === "resolved" ? "ok" : a.status === "escalated" ? "warn" : "info", icon: a.status === "answered" ? "chat" : "shield",
-    t: a.status === "answered" ? `${E2("Respondiste: ", "You replied: ")}“${a.reply ?? ""}”` : a.status === "escalated" ? E2("To’Latino está revisando el caso.", "To’Latino is reviewing the case.") : `${E2("To’Latino lo resolvió: ", "To’Latino resolved it: ")}${a.resolution ?? ""}` });
+    t: a.status === "answered" ? (a.reply ? `${E2("Respondiste: ", "You replied: ")}“${a.reply}”` : E2("Respondiste", "You replied")) : a.status === "escalated" ? E2("To’Latino está revisando el caso.", "To’Latino is reviewing the case.") : (a.resolution ? `${E2("To’Latino lo resolvió: ", "To’Latino resolved it: ")}${a.resolution}` : E2("To’Latino lo resolvió", "To’Latino resolved it")) });
   return out;
 }
 
@@ -272,7 +275,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (c.ped?.alergia) {
     const kA = `alPed:${x.numero}`, n = nombreVisible(x.who, es).split(" ")[0];
     if (c.ui[`noPed:${x.numero}`] && x.st === "pend" && !enc) out.push(...alergiaBloques(c, c.ped.alergia, false, { aceptar: () => undefined, ajustar: () => undefined, rechazar: () => undefined, texto: null, escribir: () => undefined }), ...rechazarBloques(c, x));
-    else out.push(...alergiaBloques(c, c.ped.alergia, x.st === "pend", { aceptar: () => paso(c, x, "aceptar", true), rechazar: () => c.setUi({ [`noPed:${x.numero}`]: true }),
+    else out.push(...alergiaBloques(c, c.ped.alergia, x.st === "pend", { aceptar: () => paso(c, x, "aceptar", true), rechazar: () => { c.setUi({ [`noPed:${x.numero}`]: true }); verBloque(`noPed:${x.numero}`); },
       texto: (c.ui[kA] as string | null | undefined) ?? null, escribir: (t) => c.setUi({ [kA]: t }),
       ajustar: () => c.run(() => pedidoAjuste(c.d.id, x.numero, String(c.ui[kA] ?? "")), E2(`${n} ya lo ve en su pedido. Te avisamos cuando decida.`, `${n} now sees it in their order. We will tell you when they decide.`), () => c.setUi({ [kA]: null })) }));
   }
@@ -344,7 +347,7 @@ export function pedidoDetalle(c: Ctx): Sec {
       + (enc.responde ? E2(` Responde antes del ${enc.responde.es}; si no, se libera solo.`, ` Reply before ${enc.responde.en}; otherwise it is released on its own.`) : "") });
     if (c.ui[`noPed:${x.numero}`]) out.push(...rechazarBloques(c, x));
     else if (!x.trae?.alergia) out.push({ type: "acts", pt: "4px", items: [{ l: x.pago ? E2(`Aceptar y cobrar ${money(x.amt)}`, `Accept and charge ${money(x.amt)}`) : E2("Aceptar encargo", "Accept order"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "aceptar") },
-      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ [`noPed:${x.numero}`]: true }) }] });
+      { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); verBloque(`noPed:${x.numero}`); } }] });
   }
   out.push(...minutosBloques(c, x.numero, x.masMin)); // C-4a · aceptado y no listo
   // 9a · Un pedido sin hora de respuesta (respond_by vacío: viejo o de la semilla) decía «antes de las null»: la frase del plazo solo sale con la hora.
@@ -400,20 +403,23 @@ export function pedidoDetalle(c: Ctx): Sec {
   }
   // Tarjeta: devolver dinero (solo el dueño). La comisión baja en proporción; el cliente recibe el aviso.
 
-  const pg = x.pago, puedeDev = !!pg && (pg.estado === "captured" || pg.estado === "partially_refunded") && (c.d.kind === "owner" || c.d.partes.includes("all"));
+  const pg = x.pago, pgMax = pg ? Math.max(0, pg.monto - pg.devuelto - pg.banco) : 0, enCobro = !!pg && (pg.estado === "captured" || pg.estado === "partially_refunded") && (c.d.kind === "owner" || c.d.partes.includes("all")), puedeDev = enCobro && !pg!.disputa && pgMax > 0;
+  // S-98 · Con una disputa del banco abierta no se ofrece devolver; lo que ya devolvió el banco se dice y no se cuenta otra vez.
+  if (enCobro && pg!.disputa) out.push({ type: "note", tone: "warn", icon: "warning", t: E2("El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre.", "The bank has a dispute on this charge: nothing is refunded until it closes.") });
+  else if (enCobro && pg!.banco) out.push({ type: "note", tone: "info", icon: "info", t: E2(`El banco ya le devolvió ${money(pg!.banco)} de este cobro al cliente.`, `The bank already returned ${money(pg!.banco)} of this charge to the client.`) });
   if (pg && pg.devuelto) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Devueltos ${money(pg.devuelto)} de ${money(pg.monto)} a la tarjeta del cliente.`, `${money(pg.devuelto)} of ${money(pg.monto)} refunded to the client's card.`) });
   const encVivo = !!enc && (x.st === "ok" || x.st === "ready" || x.st === "out"); // P-2 · devolver todo un encargo en pie es cancelarlo (acciones-pedidos › pedidoDevolver)
   if (puedeDev && encVivo && !c.ui.dev) out.push({ type: "note", tone: "info", icon: "info", t: x.st === "out" ? E2("«Devolver dinero» es para una parte. Si no se entregó, usa «No se pudo entregar».", "“Refund money” is for a partial amount. If it was not delivered, use “Could not deliver”.") : E2("«Devolver dinero» es para una parte. Para devolver todo, cancela el encargo.", "“Refund money” is for a partial amount. To refund everything, cancel the special order.") });
-  if (puedeDev && !c.ui.dev) out.push({ type: "acts", items: [{ l: E2("Devolver dinero", "Refund money"), v: "secondary", icon: "dollar", onClick: () => c.setUi({ dev: { n: encVivo ? "" : ((pg!.monto - pg!.devuelto) / 100).toFixed(2), m: "", k: uuid() } }) }] });
+  if (puedeDev && !c.ui.dev) out.push({ type: "acts", items: [{ l: E2("Devolver dinero", "Refund money"), v: "secondary", icon: "dollar", onClick: () => c.setUi({ dev: { n: encVivo ? "" : (pgMax / 100).toFixed(2), m: "", k: abrirLlave("devolucion_pedido", x.numero), visto: pg!.devuelto } }) }] });
   if (puedeDev && c.ui.dev) {
-    const dv = c.ui.dev as { n: string; m: string; k: string }, cents = Math.round((parseFloat(dv.n) || 0) * 100), max = pg!.monto - pg!.devuelto;
+    const dv = c.ui.dev as { n: string; m: string; k: Llave; visto: number }, cents = centavosDe(dv.n, 0), max = pgMax;
     out.push({ type: "group", k: E2("DEVOLVER DINERO", "REFUND MONEY") });
-    out.push({ type: "field", k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v.replace(/[^0-9.]/g, "").slice(0, 8) } }) });
+    out.push(cajaDinero(E2, { k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, cero: false, max: max / 100, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v } }) }));
     out.push({ type: "field", k: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CLIENT SEES IT"), val: dv.m, area: true, rows: 2, max: 200, count: `${dv.m.length}/200`, onChange: (v: string) => c.setUi({ dev: { ...dv, m: v.slice(0, 200) } }) });
     out.push({ type: "note", tone: "ink", icon: "info", t: E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te pagamos esta semana, se descuenta del próximo martes.", "It goes back to their card in 3 to 5 business days. If we already paid you this week, it comes off next Tuesday.") });
     out.push({ type: "acts", items: [
       { l: cents > 0 && cents <= max ? `${E2("Devolver", "Refund")} ${money(cents)}` : E2("Revisa el monto", "Check the amount"), v: "primary", icon: "check", off: c.pending || !(cents > 0 && cents <= max) || dv.m.trim().length < 3,
-        onClick: () => c.run(() => pedidoDevolver(c.d.id, x.numero, cents, dv.m, dv.k), E2("Devuelto. El cliente ya lo sabe.", "Refunded. The client already knows."), () => c.setUi({ dev: null })) },
+        onClick: () => c.run(() => dv.k.mandar((k) => conRed(() => pedidoDevolver(c.d.id, x.numero, cents, dv.m, k, dv.visto), { repetible: true }), (t) => ({ ok: false as const, mensaje: t })), E2("Devuelto. El cliente ya lo sabe.", "Refunded. The client already knows."), () => c.setUi({ dev: null })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ dev: null }) }] });
   }
   // Panel v2 · detBlocks: pickup → Listo para recoger → Entregado; delivery → Salió en camino → Entregado.
@@ -508,13 +514,13 @@ export function clientesBloques(c: Ctx): (Bloque | null)[] {
     out.push({ type: "empty", icon: "users", t: E2("Aún no hay clientes", "No clients yet"), s: E2("Comparte tu página para recibir los primeros.", "Share your page to get the first ones."), cta: E2("Ver mi página", "See my page"), onCta: () => window.open(`/n/${c.d.id}`, "_blank", "noopener") });
     return out;
   }
-  const ir = (p: Record<string, string | null>) => {
+  const ir = async (p: Record<string, string | null>) => {
     const s = new URLSearchParams();
     const v = { f, q: q.trim(), ...p };
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
-    c.nav(`/panel/${c.d.id}/clientes${s.size ? `?${s}` : ""}`);
+    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   out.push(clientesTabs(c, "ped") ?? { type: "tabs", items: [{ l: E2("Pedidos", "Orders"), n: L.pend ? String(L.pend) : undefined, on: true, onClick: () => ir({ antes: null }) }] });
   out.push({ type: "search", val: q, ph: E2("Buscar por nombre o número", "Search by name or number"),
@@ -580,7 +586,7 @@ export function pedidosModBloques(c: Ctx): Sec {
     v.auto ? ["check", E2("Su pedido queda aceptado al instante.", "Their order is accepted instantly.")] : ["bubble", E2(`${d.name} lo acepta en unos minutos.`, `${d.name} accepts it within minutes.`)],
   ].map(([icon, t]) => ({ icon: icon!, t: t!, compact: true, chev: false })) });
   const conTarjeta = stOn && !!v.card, faltaP = a.pickup && !v.cashP && !conTarjeta, faltaD = a.delivery && !(v.cashD && !ext) && !conTarjeta;
-  if (faltaP || faltaD) out.push({ type: "note", tone: "warn", t: `${F.dirty ? E2("Para guardar falta: ", "To save, add: ") : E2("Hoy falta: ", "Missing today: ")}${[faltaP ? E2("cómo te pagan al recoger", "how they pay for pickup") : "", faltaD ? E2("cómo te pagan en delivery", "how they pay for delivery") : ""].filter(Boolean).join(" · ")}.` });
+  if (faltaP || faltaD) out.push({ type: "note", falta: true, tone: "warn", t: `${F.dirty ? E2("Para guardar falta: ", "To save, add: ") : E2("Hoy falta: ", "Missing today: ")}${[faltaP ? E2("cómo te pagan al recoger", "how they pay for pickup") : "", faltaD ? E2("cómo te pagan en delivery", "how they pay for delivery") : ""].filter(Boolean).join(" · ")}.` });
   if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Pedidos en línea", "Turn off Online orders"), v: "secondary", icon: null, onClick: () => c.run(() => pedidosModulo(d.id, false), E2("Pedidos en línea apagado.", "Online orders off.")) }] });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !faltaP && !faltaD, apply: (x: typeof v) => pedidosAjustes(d.id, x), toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") };
   return { blocks: out, ed };

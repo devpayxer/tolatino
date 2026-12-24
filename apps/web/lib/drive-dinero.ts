@@ -284,13 +284,23 @@ export async function cerrarDrive(x: CierreIn): Promise<{ ok: true; plan: PlanCi
   // transferencia). Pedido perdido: primero el reverso (el negocio paga la entrega con lo que le queda), después la devolución que paga To'Latino.
   // Revisión del 24 dic · Un pedido perdido devuelve TODO lo que queda: si alguien devolvió una parte por otro lado mientras tanto, se pide el resto (pedir de más no devolvería nada).
   if (r.cierre === "perdido" && r.refund > 0) r.refund = Math.min(r.refund, await quedaPorDevolver(r.op, `drive-dev-${x.entrega}`));
-  const devolver = async () => (r.refund <= 0 ? { ok: true as const }
-    : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: r.refund, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva })
-    : devolverOperacion({ opId: r.op, centavos: r.refund, kinds: r.cierre === "perdido" ? ["full", "extra"] : ["full"], por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
+  const kinds = r.cierre === "perdido" ? ["full", "extra"] : ["full"];
+  // S-98 · Lo que el banco ya le devolvió a quien pagó no vuelve a salir: del cierre sale solo el resto (con lo que ya salió con esta misma llave).
+  const b = (await qAcceso<{ banco: number; cabe: number }>({ sistema: "drive-cierre" }, `select coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco,
+      coalesce(sum(case when cobro_en_disputa(p.id) then p.amount_cents else cobro_queda(p.id) + coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status in ('pending', 'done') and x.idem_key = 'drive-dev-' || $2 || '-p' || p.id), 0) end), 0)::int as cabe
+      from payments p where p.operation_id = $1::bigint and p.kind = any($3::text[]) and p.status in ('captured', 'partially_refunded', 'refunded')`, [r.op, x.entrega, kinds])).rows[0]!;
+  const toca = b.banco > 0 ? Math.min(r.refund, b.cabe) : r.refund;
+  const devolver = async () => (toca <= 0 ? { ok: true as const }
+    : r.cierre === "cancela_negocio" ? devolverOperacion({ opId: r.op, centavos: toca, kinds: ["full"], por: "business", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva })
+    : devolverOperacion({ opId: r.op, centavos: toca, kinds, por: "policy", actorId: x.actorId, motivo: m, idem: `drive-dev-${x.entrega}`, conservar: r.conserva, delCierre: !r.conserva }));
   let d1: Awaited<ReturnType<typeof devolver>> = { ok: true };
   if (!r.conserva) d1 = await devolver();
   const e = await ejecutarRecobrosDrive(r.op);
   if (r.conserva) d1 = await devolver();
+  // S-98 · El banco tiene una disputa: no salió nada. Nadie la repite solo, así que la ve el equipo de dinero, una vez.
+  if (!d1.ok && "disputa" in d1 && d1.disputa) await (await import("./dinero-alertas")).alertar("refund_stuck", `disputa:drive-dev-${x.entrega}`, { monto: toca, negocio: null, ciudad: null, detalle: {
+    es: `DoorDash cerró una entrega y al cliente le tocaban ${(toca / 100).toFixed(2)} USD, pero el banco tiene una disputa de ese cobro: no se le devolvió nada. Cuando el banco la cierre, mira si todavía falta algo.`,
+    en: `DoorDash closed a delivery and the customer was due ${(toca / 100).toFixed(2)} USD, but the bank has a dispute on that charge: nothing was refunded. Once the bank closes it, check whether anything is still owed.` } }).catch(() => undefined);
   if (!d1.ok) return { ok: false, msg: d1.msg };
   return { ok: true, plan: r.plan, pendientes: e.pendientes };
 }
@@ -330,7 +340,7 @@ export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: numb
             (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as ultimo,
             case when r.kind = 'refund_share' then (select p.stripe_payment_intent from refunds k join payments p on p.id = k.payment_id where k.id = r.refund_id)
                  else (select p.stripe_payment_intent from payments p where p.operation_id = r.operation_id and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1) end as pi,
-            (select k.cuenta from negocio_cuenta_cobro(r.business_id) k) as acct, r.business_id as biz, r.city_id as city
+            coalesce(operacion_cuenta_cobro(r.operation_id), (select k.cuenta from negocio_cuenta_cobro(r.business_id) k)) as acct, r.business_id as biz, r.city_id as city
        from drive_recoveries r
       where r.operation_id = $1::bigint and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null))))
         and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') order by r.id`, [opId])).rows;

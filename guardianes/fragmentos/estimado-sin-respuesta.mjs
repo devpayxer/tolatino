@@ -2,7 +2,7 @@
 //   (1) El silencio cuenta solo si el recordatorio con la hora límite quedó en los avisos del cliente, de día y con nada por resolver, y se vuelve a mirar todo con el candado del negocio y la cita bloqueada.
 //   (2) Nunca retiene ni cobra: quien no contestó no aprobó nada.   (3) Del estimado, todo lo no contestado es «no»; de «Algo más», solo esa línea.   (4) Contestar, mandar otra versión y retirarlo borran el plazo.
 //   (8) Si el negocio pidió parar, el equipo la conserva entre «Algo más» y el trabajo, y no se aprueba, se pregunta ni se retira nada; terminarlo la suelta.   (9) Qué frena se vuelve a mirar en su propia consulta, con la cita ya bloqueada.
-//   (5) La respuesta del cliente dice qué versión (o qué línea) vio.   (6) Los plazos salen de Configuración.   (7) Con trabajo aprobado, nadie cancela solo.
+//   (5) La respuesta del cliente dice qué versión (o qué línea) vio y cuánto se retiene (S-100): si cambió, no se retiene nada.   (6) Los plazos salen de Configuración.   (7) Con trabajo aprobado, nadie cancela solo.
 // Al revés: pruebas/alreves/alrevesEstimadoSinRespuesta.cjs. De verdad: pruebas/e2e/estimado-sin-respuesta.cjs.
 export const NOMBRE = "estimadoSinRespuesta";
 const L = "apps/web/lib/", X = `${L}estimado-silencio.ts`, E = `${L}estimados.ts`, B = `${L}barrido.ts`, S = `${L}citas-salidas.ts`, F = `${L}citas-flujo.ts`, C = `${L}cita-silencio.ts`, A = "apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx";
@@ -25,7 +25,7 @@ export function estimadoSinRespuesta({ existsSync, falla, sinComent }) {
   // (4)
   if ((e.match(/details = details - 'ee'/g) ?? []).length < 4 || (x.match(/details = details - 'ee'/g) ?? []).length < 3) mal(E, "contestar, mandar otra versión y retirarlo borran el plazo");
   // (5)
-  if (!e.includes("if (vioV != null && vioV !== e.v) return") || !e.includes("if (vioL != null && vioL !== l.id) return") || !u(A).includes("est.minimo, est.v)") || (u(A).match(/, xt\.id\)/g) ?? []).length < 2) mal(E, "el cliente contesta la versión que vio");
+  if (!e.includes("if (vio.v == null ? !sel.length && e.v > 1 : vio.v !== e.v) return VERSION_NUEVA;") || !e.includes("if (vio.linea != null && vio.linea !== l.id) return OTRO_NUMERO;") || !e.includes('if (vio.retiene != null && vio.retiene !== falta) { await c.query("rollback"); return OTRO_NUMERO; }') || !e.includes("if (si && vio.retiene != null && vio.retiene !== falta) return OTRO_NUMERO;") || (u(A).match(/est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: /g) ?? []).length < 2 || !u(A).includes("true, pm, { linea: xt.id, ...(conTarjeta ? { retiene: mas.retiene } : {}) })") || !u(A).includes("false, null, { linea: xt.id })")) mal(E, "el cliente contesta la versión que vio");
   // (6)
   for (const k of ["est_aviso1_h", "est_aviso2_h", "est_silencio_h"]) if (!x.includes(`cfgSql("${k}")`)) mal(X, `${k} sale de Configuración`);
   if (!u(B).includes('(await import("./estimado-silencio")).barrerEstimadosSinRespuesta(citas.AVISOS)')) mal(B, "el barrido llama al plazo del estimado");
@@ -37,7 +37,7 @@ export function estimadoSinRespuesta({ existsSync, falla, sinComent }) {
   if (!orden(dx, "if (si && pidioParar(o)) return EN_REVISION;", "update estimate_lines", "retenerFalta(")) mal(E, "pidió parar: el «sí» del cliente no retiene");
   if (!orden(px, "if (pidioParar(o)) return EN_REVISION;", "insertarLineas(")) mal(E, "pidió parar: no se pregunta por algo más");
   if (!orden(rx, "if (pidioParar(o)) return EN_REVISION;", "update estimate")) mal(X, "pidió parar: no se retira lo mandado");
-  if (!orden(fl, 'parado = ["work", "xtra"].includes(d) && !!(o.det?.sm as { pide?: string } | undefined)?.pide;', "#- '{sm,pide}'", 'await pasa("ready", "ready")')) mal(F, "terminarlo suelta la petición de parar");
+  if (!orden(fl, 'const parado = paso === "listo" && ["work", "xtra"].includes(d) && !!(o.det?.sm as { pide?: string } | undefined)?.pide; if (parado) d = "work";', "#- '{sm,pide}'", 'await pasa("ready", "ready")')) mal(F, "terminarlo suelta la petición de parar");
   if (!u(C).includes("`cita_equipo_pide:${x.id}:${x.eq}`")) mal(C, "el aviso de parar lleva la llave de esa vez");
   if (!u(A).includes("{c.parar ? <div")) mal(A, "pidió parar: el cliente no tiene botones que tocar");
   // (9)

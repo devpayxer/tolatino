@@ -1,3 +1,4 @@
+import { RETENER_PAPEL } from "@/lib/fotos-decision";
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
 import { rep360 } from "@/lib/repartidor-admin";
@@ -23,5 +24,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9w-12i3 (B9) · Los ajustes que pasaron el tope del día de quien los pidió y esperan a otra persona del equipo (Transacciones › ver).
   const porAprobar = saldo ? await ajustesPorAprobar(s, id) : [];
   // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: sin sancionar ni levantar (sancionar y levantarSancion lo vuelven a exigir).
-  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} ant={ant} tramos={tramos} terminos={terminos?.filas ?? null} masTerminos={terminos?.mas ?? null} terminosDesde={!!(await searchParams).terminos} porAprobar={porAprobar} papeles={s.puede("dlv", "ver") ? await papelesDe(s, id) : null} rechazos={Object.entries(RECHAZOS).map(([k, v]) => ({ k, es: v.es, en: v.en }))} puede={{ retirarAnt: s.puede("conf", "retirar") && !r.suya, revisarPapeles: s.puede("dlv", "aprobar"),  editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") && !r.suya, envios: s.puede("tx", "ver") }} />;
+  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} ant={ant} tramos={tramos} terminos={terminos?.filas ?? null} masTerminos={terminos?.mas ?? null} terminosDesde={!!(await searchParams).terminos} porAprobar={porAprobar} papeles={s.puede("dlv", "ver") ? await papelesDe(s, id) : null} rechazos={[...Object.entries(RECHAZOS).map(([k, v]) => ({ k, es: v.es, en: v.en })), RETENER_PAPEL]} puede={{ retirarAnt: s.puede("conf", "retirar") && !r.suya, revisarPapeles: s.puede("dlv", "aprobar"),  editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") && !r.suya, envios: s.puede("tx", "ver") }} />;
 }

@@ -76,7 +76,7 @@ const CASOS = [
       pm: [[true], [false, 1]], cualquiera: [[], [1]] };
     const prueba = async (k, a) => [await cod(`insert into service_templates (subcategory_id, key, name, svc_kind, attrs) values ($1, 'zz_valor', '{"es": "Valor"}', $2, $3::jsonb)`, [perfil, k, JSON.stringify(a)]), AP.malAttrs(k, a)];
     let n = 0; const mal = [];
-    const mirar = async (k, a, va) => { n++; const [b, c] = await prueba(k, a); if ((b === 'pasó') !== va || (c === null) !== va || (b !== 'pasó' && !b.startsWith('23514'))) mal.push(`${k} ${JSON.stringify(a)}: base ${b}, código ${JSON.stringify(c)}, debía ${va ? 'pasar' : 'caer'}`); await q(`delete from service_templates where key = 'zz_valor'`); };
+    const mirar = async (k, a, va) => { n++; const [b, c] = await prueba(k, a); if ((b === 'pasó') !== va || (c === null) !== va || (b !== 'pasó' && !b.startsWith('23514'))) mal.push(`${k} ${JSON.stringify(a)}: base ${b}, código ${JSON.stringify(c)}, debía ${va ? 'pasar' : 'caer'}`); await q(`delete from catalogo_frases where template_id in (select id from service_templates where key = 'zz_valor')`); await q(`delete from service_templates where key = 'zz_valor'`); };
     for (const [clave, [si, no]] of Object.entries(MU)) for (const [l, va] of [[si, true], [no, false]]) for (const v of l) await mirar('curso', { [clave]: v }, va);
     for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['cotiza', MANTEL, true], ['cotiza', 'pie2', true], ['cotiza', { es: 'm', en: 'm' }, false], ['cotiza', null, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', 'pie', true], ['area', 'cuadro', true], ['area', 'yarda', true], ['area', 'punto', true], ['cotiza', 'yarda', true], ['area', 'yardas', false], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
     ok(n > 80 && !mal.length, `${n} muestras, la misma respuesta en la base y en malAttrs${mal.length ? `\n    ${mal.join('\n    ')}` : ''}`);
@@ -88,7 +88,7 @@ const CASOS = [
       ok(g.status === 0, `${cat}: el generador las acepta (${ts.map((t) => t[3] ?? t[0]).join(', ')})${g.status ? ` · ${g.stderr.slice(0, 300)}` : ''}`);
       if (g.status) continue;
       // Fiestas e Iglesias ya vienen cargadas (0538, 0539): su perfil de verdad manda sobre el de esta prueba. Se quita dentro de la transacción, que se deshace.
-      await q(`delete from service_templates where subcategory_id = $1`, [sub]); await q(`delete from subcategory_profiles where subcategory_id = $1`, [sub]);
+      await q(`delete from catalogo_frases where subcategory_id = $1`, [sub]); await q(`delete from service_templates where subcategory_id = $1`, [sub]); await q(`delete from subcategory_profiles where subcategory_id = $1`, [sub]);
       await q(g.stdout.replace(/^(begin|commit);$/gm, ''));
       // 1100: Noche ya trae sugeridos con edad. Esa puerta se prueba más abajo con Deporte: aquí se abre solo para encenderla y se vuelve a cerrar (la lista queda como la dejó 0603).
       const abre = cat === 'NEG-NOCHE' && (await v1(`with x as (insert into catalog_age_ready (category_id) values ($1) on conflict do nothing returning 1) select count(*)::int as n from x`, [cat])).n;

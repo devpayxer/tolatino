@@ -2,7 +2,8 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { MARCAS } from "./catalogo-auto-comun";
-import { limpiarVin, vinValido } from "./autos-comun";
+import { anioCoincide, limpiarVin, vinValido } from "./autos-comun";
+import { normalizarMedida } from "./oficios-texto";
 
 /* 21 dic · Auto, mandato D (D-1 Base; docs/diseno/plan/auto-d.md y sus 24 cambios) · Los vehículos de la persona, su millaje, sus servicios propios y
    sus recordatorios. Es la ÚNICA puerta de escritura de user_vehicles, vehicle_odometer, vehicle_services y vehicle_reminders (fuera de aquí solo
@@ -35,12 +36,19 @@ export function validarVehiculo(p: VehiculoIn): { ok: true; v: Limpio } | { ok: 
   if (!(TAMANOS as readonly string[]).includes(size)) return { ok: false, msg: { es: "Elige el tipo de vehículo.", en: "Pick the vehicle type." } };
   const mi = p?.mileage == null || p.mileage === ("" as never) ? null : Math.round(Number(p.mileage));
   if (mi != null && !(mi >= 0 && mi <= MILLAS_MAX)) return { ok: false, msg: { es: "Revisa el millaje.", en: "Check the mileage." } };
-  const tire = p?.tire && /^[0-9]{3}\/[0-9]{2}R[0-9]{2}$/.test(String(p.tire)) ? String(p.tire) : null;
+  const tire = normalizarMedida(p?.tire ?? null);
+  if (tire === false) return { ok: false, msg: { es: "Revisa la medida de las gomas: 225/65R17.", en: "Check the tire size: 225/65R17." } };
   // B3 · Placa y VIN opcionales, validados aquí (la base repite los dos límites: 0487). Vacíos = no se guardan.
   const placa = String(p?.placa ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || null, vin = limpiarVin(String(p?.vin ?? "")) || null;
   if (placa && !(placa.length >= 2 && placa.length <= 10)) return { ok: false, msg: { es: "Revisa la placa (de 2 a 10 letras y números).", en: "Check the plate (2 to 10 letters and numbers)." } };
   if (vin && !vinValido(vin)) return { ok: false, msg: { es: "Ese VIN no es válido. Revisa los 17 caracteres.", en: "That VIN is not valid. Check the 17 characters." } };
   return { ok: true, v: { year, make, model, mi, size, vt: size === "v" ? "s" : size, tire, placa, vin } };
+}
+/* El VIN dice el año del modelo (letra 10; antes de 1981 no): la misma cuenta que el carro en venta (anioCoincide). No se compara en casa rodante, tráiler ni camión
+   (el VIN es del chasis, a veces de un año antes) ni al editar otra cosa de uno que ya estaba así. No se dice qué año es: la letra se repite cada 30. */
+export function vinDeOtroAnio(v: { year: number; vin: string | null; size: string }, antes?: { year: number; vin: string | null }): { ok: false; msg: Bi } | null {
+  if (!v.vin || (antes && antes.vin === v.vin && antes.year === v.year) || ["r", "t", "d"].includes(v.size) || anioCoincide(v.vin, v.year)) return null;
+  return { ok: false, msg: { es: `Ese VIN no es de un vehículo ${v.year}. Revisa el año o el VIN.`, en: `That VIN is not from a ${v.year} vehicle. Check the year or the VIN.` } };
 }
 
 /* El candado de la persona (cambio 18). Revisión de D (hallazgo 3): TODO camino que escribe el millaje o los recordatorios lo toma ANTES de tocar una fila
@@ -76,6 +84,8 @@ export async function mio(userId: string, id: string): Promise<Vehiculo | null> 
 export async function agregar(userId: string, p: VehiculoIn): Promise<ResVeh> {
   const V = validarVehiculo(p);
   if (!V.ok) return V;
+  const otro = vinDeOtroAnio(V.v);
+  if (otro) return otro;
   const v = V.v;
   return tx(async (c) => {
     await candado(c, userId);
@@ -99,8 +109,10 @@ export async function editar(userId: string, id: string, p: VehiculoIn): Promise
   const v = V.v;
   return tx(async (c) => {
     await candado(c, userId);
-    const a = (await c.query<{ mi: number | null }>(`select mileage as mi from user_vehicles where id = $1::uuid and user_id = $2 and removed_at is null for update`, [id, userId])).rows[0];
+    const a = (await c.query<{ mi: number | null; year: number; vin: string | null }>(`select mileage as mi, year, vin from user_vehicles where id = $1::uuid and user_id = $2 and removed_at is null for update`, [id, userId])).rows[0];
     if (!a) return NO_EXISTE;
+    const otro = vinDeOtroAnio(v, a);
+    if (otro) return otro;
     await c.query(`update user_vehicles set year = $3, make = $4, model = $5, mileage = $6, veh_type = $7, size = $8, tire_size = $9, plate = $10, vin = $11, updated_at = now()
                     where id = $1::uuid and user_id = $2 and removed_at is null`, [id, userId, v.year, v.make, v.model, v.mi, v.vt, v.size, v.tire, v.placa, v.vin]);
     if (v.mi != null && v.mi !== a.mi) {

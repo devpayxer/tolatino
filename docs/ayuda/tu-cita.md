@@ -27,18 +27,27 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 |---|---|
 | El negocio confirma | Se cobra y se descuenta del total. |
 | No puede, o vence sin respuesta | Se libera: no se cobra. |
+| No puede, y la cita salió de un presupuesto a hasta 3 | No se cobra. En la cita toca **Elegir otro presupuesto** para reservar con otro de los que te respondieron, si su precio todavía vale. Si no, **Ver tu presupuesto** te deja mandarlo otra vez. |
 | Pediste una cita, el negocio te propone otra hora y no la aceptas (o pasa el tiempo para contestar) | No hay cita; se libera. Tienes 24 horas para contestar, y nunca más allá de la hora que te propone. Tu cita y el aviso dicen hasta cuándo. |
 | Mientras lo piensas, el negocio dice que ya no puede | No hay cita: se suelta el depósito, sin cobro, y te avisamos. |
 | Cancelas una solicitud | Gratis; se libera. |
 | Cancelas una cita confirmada con tiempo (≥ las horas que pone el negocio) | Se devuelve completo (3 a 5 días hábiles). |
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
 | Abriste «Cancelar» cuando era gratis y al tocar ya cuesta | No se cancela nada. La hoja te dice cuánto cuesta ahora y tú decides otra vez. |
-| El negocio marca que no llegaste | Te avisamos, y tu cita dice qué pasó con el depósito. Si no fue así, toca **Ayuda con la cita**. Esa cita no abre una reseña. |
+| El negocio marca que no llegaste | Te avisamos y tienes 24 horas para tocar **Sí fui** en tu cita. Hasta entonces tu depósito queda detenido. Si no dices nada, se lo queda el negocio. Esa cita no abre una reseña. |
+| A domicilio, el negocio marca «No había nadie» | Es lo mismo, con el botón **Sí estuve**. Si habías avisado que no estarías y dicen que no pudieron entrar, ves el motivo y la foto, y el botón es **No fue así**: lo revisa y lo decide el equipo de To'Latino. |
+| Dices **Sí fui** | El negocio tiene un plazo para contestar, y tu cita dice cuál. Si te da la razón o no contesta, tu depósito vuelve completo a tu tarjeta. Si dice que no llegaste, decide To'Latino con lo que muestren los dos; si nadie muestra nada, vuelve a ti. |
+| Se equivocaron al marcarlo | El negocio puede corregirlo durante 15 minutos. Te avisamos y tu cita sigue. |
+| El negocio corrige el precio final | Puede hacerlo durante 24 horas si reservaste con «desde». Te avisamos con el precio de antes y el nuevo. La app no cobra ni devuelve nada por eso. Si ya pediste ayuda, no puede subirlo. |
+| Te proponen otra hora y tocas **Buscar otra** | Esa solicitud se cierra, se suelta lo retenido de tu tarjeta y eliges otra hora desde cero. |
 | Reservaste con «desde» y el precio final fue mayor | Te avisamos con el precio final y el que viste al reservar. Si no es lo que acordaron, toca **Ayuda con la cita**. |
 | El precio, el depósito o la cancelación gratis cambian mientras reservas | Si algo sube o se acorta, la cita no se crea: te decimos qué cambió y tú decides si la envías otra vez. Si baja, pagas lo más bajo. |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
 | Tu cita de Auto o de Hogar terminó | **Tu dinero** dice cuánto **pagaste en total** (depósito, lo cobrado a tu tarjeta y lo pagado en persona, menos lo que volvió) y, si falta algo, cuánto queda **por pagar**. |
+| Te devuelven parte del depósito antes de terminar | Esa parte se paga en persona. Ejemplo: total de $186, depósito de $50 y $20 devueltos: en persona pagas $156. Tú y el negocio leen el mismo número: «En la app se cobraron $50 y volvieron $20 a la tarjeta. En persona: $156 de un total de $186.» |
+| Te devuelven algo después de terminar | No cambia lo que se paga en persona. Con el mismo ejemplo, siguen siendo $136, y tu cita dice cuánto volvió. |
+| La visita cuesta $0 | «Gratis» es la que el negocio marcó así: no lleva depósito. Si dice «Sin cargo de visita» y pide depósito, dice cuánto es, y vuelve entero si no apruebas nada. |
 | El depósito fue más que el total | Pagaste el total, no el depósito. Ejemplo: $50 de depósito y $31.80 de total: «Pagaste en total $31.80. De tu depósito de $50, volvieron $18.20 a tu tarjeta». Mientras la devolución no sale, dice «vuelven». |
 | El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
 | El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
@@ -56,6 +65,11 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda y sigue abierta o en revisión, no se cierra. Si el negocio ya te contestó, primero te avisamos cuándo se va a cerrar y qué se cobra; se cierra 48 horas después de ese aviso si no dices nada más. Si pasaron más de 60 días, no se cierra ni se cobra sola. |
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
+| Al cambiarla en Belleza eliges a otra persona o cambias la nota | Se guarda lo que ves en «Revisa y envía»: la hora, la persona y la nota. Si el cambio lo acepta el negocio, ve las tres cosas antes de contestar; mientras tanto, tu cita sigue igual. |
+| Tu cita de Belleza es a domicilio | Dice **A domicilio** con tu dirección. Al cambiar la hora, el lugar es el mismo; para otra dirección, cancela y pide otra. |
+| Tu cita de Belleza es a domicilio y nadie llega | Pasada la hora y lo que dura el servicio sale **No llegó**: se cancela y vuelve lo que pagaste en la app. Si fueron y no había nadie, cuenta como que no llegaste. |
+| Quieres pasar la cita a otra persona del equipo | Solo si cobra lo mismo y pide el mismo depósito. Con sillas rentadas no se puede: cancela y pide otra. La pantalla te dice a quién no y por qué. |
+| La persona que elegiste ya no recibe citas | No la cambiamos por otra: te avisamos y eliges tú. |
 | Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
 | Cambias la hora de una cita de Auto o de Hogar | Igual: eliges solo el día y la hora (o la franja de llegada de 2 horas, si van a donde estás). El precio, el depósito, el vehículo o la casa y lo que ya dijiste no se tocan. |
 | El negocio cancela tu cita confirmada | Vuelve todo lo que pagaste en la app, aunque falte poco o ya vaya en camino. Te llega un aviso y tu cita dice el motivo. Una visita de tu plan se repone una semana después (o la siguiente, si ese día está cerrado). Si el plan está en pausa o el negocio ya no recibe nada nuevo, no se repone sola. |
@@ -116,18 +130,30 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 |---|---|
 | The business confirms | It is charged and deducted from the total. |
 | They can't, or it expires with no answer | It is released: not charged. |
+| They can't, and the appointment came from an estimate sent to up to 3 | Not charged. On the booking, tap **Choose another estimate** to book with another of the ones that replied, if its price is still good. If not, **See your estimate request** lets you send it again. |
 | You asked for an appointment, the business proposes another time and you do not accept (or the time to answer passes) | There is no appointment; it is released. You have 24 hours to answer, and never past the time it proposes. Your appointment and the notice say until when. |
 | While you think about it, the business says it can no longer do it | There is no appointment: the deposit is released, nothing is charged, and we let you know. |
 | You cancel a request | Free; it is released. |
 | You cancel a confirmed appointment in good time (≥ the hours the business sets) | It is refunded in full (3 to 5 business days). |
 | You cancel late or do not show | It stays with the business (or the chair). |
 | You opened «Cancel» when it was free and by the time you tap it has a cost | Nothing is canceled. The sheet tells you what it costs now and you decide again. |
+| Your Beauty booking is at your place | It says **At your place** with your address. When you change the time, the place stays the same; for another address, cancel and book again. |
+| The business marks you as a no-show | We let you know and you have 24 hours to tap **I was there** on your booking. Until then your deposit is on hold. If you say nothing, the business keeps it. That booking does not open a review. |
+| At your place, the business marks «Nobody home» | It works the same, with the **I was there** button. If you had said you would be out and they say they could not get in, you see the reason and the photo, and the button is **That is not right**: the To'Latino team reviews it and decides. |
+| You say **I was there** | The business has a time limit to reply, shown on your booking. If they agree or do not reply, your full deposit goes back to your card. If they say you did not come, To'Latino decides with what you both show; if neither shows anything, it goes back to you. |
+| They marked it by mistake | The business can correct it for 15 minutes. We let you know and your booking stands. |
+| The business corrects the final price | They can for 24 hours if you booked with “from”. We tell you the old and the new price. The app charges and refunds nothing for that. If you already asked for help, they cannot raise it. |
+| They propose another time and you tap **Find another** | That request closes, the hold on your card is released and you pick another time from scratch. |
+| Your Beauty booking is at your place and nobody comes | Once the time and the length of the service have passed, **Nobody came** shows: it is canceled and what you paid in the app comes back. If they came and nobody was there, it counts as a no-show. |
 | The business marks that you did not show | We let you know, and your booking says what happened to the deposit. If that is not right, tap **Appointment help**. That booking does not open a review. |
 | You booked with a «from» price and the final price was higher | We let you know the final price and the one you saw when you booked. If that is not what you agreed, tap **Appointment help**. |
 | The price, the deposit or the free cancellation changes while you are booking | If something goes up or gets shorter, the booking is not created: we tell you what changed and you decide whether to send it again. If it goes down, you pay the lower amount. |
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
 | Your Auto or Home booking is over | **Your money** says how much **you paid in total** (deposit, what was charged to your card and what you paid in person, minus what went back) and, if something is missing, how much is **left to pay**. |
+| Part of the deposit is refunded before the work is finished | That part is paid in person. Example: $186 total, $50 deposit and $20 refunded: you pay $156 in person. You and the business read the same number: “$50 was charged in the app and $20 went back to the card. In person: $156 of a $186 total.” |
+| Something is refunded after the work is finished | It does not change what is paid in person. In the same example it is still $136, and your booking says how much went back. |
+| The visit costs $0 | “Free” is one the business marked that way: it has no deposit. If it says “No visit charge” and asks for a deposit, it says how much, and it is fully refunded if you approve nothing. |
 | The deposit was more than the total | You paid the total, not the deposit. Example: $50 deposit and a $31.80 total: «You paid in total $31.80. Of your $50 deposit, $18.20 went back to your card». Until the refund goes out, it says «is going back». |
 | The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
 | The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |
@@ -145,6 +171,9 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help and it is still open or under review, it does not close. If the business already replied, we first tell you when it will close and what is charged; it closes 48 hours after that notice if you say nothing else. After more than 60 days it does not close or charge on its own. |
 | Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |
 | You change the time | It moves to the new one; if the business does not accept the change, you keep your current appointment. |
+| While changing it in Beauty you pick someone else or edit the note | We save what you see in “Review and send”: the time, the person and the note. If the business has to accept the change, it sees all three before answering; meanwhile, your booking stays the same. |
+| You want to move the booking to someone else on the team | Only if they charge the same and ask for the same deposit. With rented chairs it is not possible: cancel and book again. The screen tells you who is not available and why. |
+| The person you picked no longer takes bookings | We do not swap them for someone else: we tell you and you choose. |
 | You change the time of an Auto or Home booking | The same: you pick only the day and the time (or the 2-hour arrival window, if they come to you). The price, the deposit, the vehicle or home and what you already told them stay as they are. |
 | The business cancels your confirmed appointment | Everything you paid in the app comes back, even at the last minute or if they were on the way. You get a notification and your booking shows the reason. A visit from your plan is replaced one week later. |
 | The business proposes another time for a confirmed appointment | Your appointment keeps its time. If you accept, it changes and the deposit moves to the new one; if you say no, or do not answer in time, nothing changes. You have 24 hours, and never past your appointment time or the proposed one. |

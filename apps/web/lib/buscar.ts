@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, DOC_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { cacheConAviso } from "./cache-aviso";
 import { db } from "./db";
 import { CTE, COLUMNAS, DESDE, FOTOS, conFotos, POR_PAGINA, type ConFotosJ, type Resultado } from "./categoria";
@@ -114,7 +115,7 @@ const FILTRO: Record<string, string> = {
   dlv: `b.filter_values && array['delivery','envio']`,
   pk: `b.filter_values @> array['pickup']`,
   walk: `b.filter_values && array['walkin','walk']`,
-  casa: `(b.filter_values && array['domicilio'] or b.works_from_home)`,
+  casa: `(${CON_FILTRO("b", "&&", "array['domicilio']")} or b.works_from_home)`,
   h24: `b.filter_values && array['h24','24h']`,
   // «Habla español»: solo filtra en categorías donde algún negocio lo marca (en las demás, todos lo hablan).
   esp: `(b.filter_values && array['esp','medesp'] or not exists (select 1 from businesses x where x.category_id = b.category_id and x.filter_values && array['esp','medesp']))`,
@@ -123,8 +124,8 @@ const FILTRO: Record<string, string> = {
   chip: `b.filter_values @> array['chip']`,
   ebt: `b.filter_values @> array['ebt']`,
   sinseg: `b.filter_values && array['sinseguro','escala']`,
-  sinssn: `b.filter_values && array['sinssn','itin']`,
-  free: `b.filter_values && array['gratis','sincover','gratis1','diagfree','presfree']`,
+  sinssn: CON_FILTRO("b", "&&", "array['sinssn','itin']"),
+  free: CON_FILTRO("b", "&&", "array['gratis','sincover','gratis1','diagfree','presfree']"),
 };
 
 export type Opciones = { punto: Punto; cat?: string | null; quitar?: string[]; orden?: "rel" | "near" | "best"; pagina?: number; limite?: number; vivo?: boolean;
@@ -149,10 +150,13 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
     const pre = conTexto ? add(`${E.grupos[0]!.w}%`) : null;
     const ofi = o.oficio ? add(o.oficio) : null;
     // 9t-2 · Un negocio encaja por su documento o por algo que su ficha muestra (pp: NEGOCIOS_POR_PLATO, la regla de Buscar › Platos y servicios).
-    const encaja = [...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : []), ...(ofi ? [`b.subcategory_ids @> array[${ofi}]::text[]`] : [])];
-    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(encaja.length ? [`(${encaja.join(" or ")})`] : [])];
+    // El oficio se mira por lo que se enseña, y basta con él: quien lo tiene no necesita además que el texto encaje.
+    const porOficio = ofi ? [TIENE_SUB_A_LA_VISTA("b", `array[${ofi}]`)] : [];
+    const encaja = [...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : []), ...porOficio];
+    const aLaVista = [...(q ? [`${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', ${q})`, "b.id in (select id from pp)"] : []), ...porOficio];
+    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(encaja.length ? [`(${encaja.join(" or ")})`, `(${aLaVista.join(" or ")})`] : [])];
     const score = q
-      ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', b.search_doc, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
+      ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', ${DOC_A_LA_VISTA("b")}, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
          + (case when b.id in (select id from pp) then 2 else 0 end)`
       : `1 + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)`;
     const r = await db().query<Hallado & ConFotosJ & { total: string; score_q: number }>(
@@ -208,7 +212,7 @@ let subsCache: { at: number; ciudad: string; subs: Sub[] } | null = null;
 export async function subcategorias(ciudad: string): Promise<Sub[]> {
   if (subsCache && subsCache.ciudad === ciudad && Date.now() - subsCache.at < 60_000) return subsCache.subs;
   const r = await db().query<Sub>(
-    `with n as (select unnest(subcategory_ids) as id, count(*)::int as n from businesses where city_id = $1 and status = 'active' group by 1)
+    `with n as (select unnest(${SUBS_A_LA_VISTA("b")}) as id, count(*)::int as n from businesses b where b.city_id = $1 and b.status = 'active' group by 1)
      select s.id, s.category_id as cat, s.name->>'es' as es, s.name->>'en' as en, coalesce(n.n, 0) as n,
             c.name->>'es' as "catEs", c.name->>'en' as "catEn", c.short->>'es' as "catCorto", c.short->>'en' as "catCortoEn", c.icon,
             (select x.photo from jsonb_to_recordset(c.page->'rows'->0->'items') as x(match jsonb, photo text) where x.match->'subs' ? s.id limit 1) as foto

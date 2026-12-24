@@ -1,4 +1,6 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ligarCita, usarPre, visitaDeCot } from "./solicitudes";
 import { conVisitaCot } from "./solicitudes-comun";
 import { textoParteFuera } from "./partes-vivas";
@@ -10,7 +12,7 @@ import { topesDeposito, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
-import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
+import { lugarDe, zonaNegocio, type EntradaLugar, type Lugar } from "./lugar-auto";
 import { depositoDe, faltaZip, precioCambio, REVISA_ZIP, totalSinRecorte } from "./total-servicio";
 import { OPCIONES_CAMBIO, mismosNombres, nombresElegidos } from "./opciones-svc";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
@@ -179,8 +181,11 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     // Un servicio pm entra solo con un pre-estimado o presupuesto (usarPre lo confirma, del mismo servicio) o con la visita de garantía a $0 (garantiaPara).
     const P = await preparar(c, negocio, q, !!f.pre || !!f.warr);
@@ -210,7 +215,10 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
     let veh: { id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
     if (rubro === "auto" && pideVeh !== "no") {
-      veh = (await c.query<{ id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null }>(`select id::text, year::text as y, model as md, size, make, mileage, plate, vin from user_vehicles where user_id = $1 and removed_at is null order by is_default desc, created_at desc limit 1`, [userId])).rows[0] ?? null;
+      // AUT-16 · Con una cotización, la cita es del carro que se cotizó, aunque ahora el principal sea otro: su precio es de ese.
+      const vehPre = f.pre ? (await c.query<{ v: string | null }>(`select vehicle_id::text as v from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.v ?? null : null;
+      veh = (await c.query<{ id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null }>(`select id::text, year::text as y, model as md, size, make, mileage, plate, vin from user_vehicles where user_id = $1 and removed_at is null and ($2::uuid is null or id = $2::uuid) order by is_default desc, created_at desc limit 1`, [userId, vehPre])).rows[0] ?? null;
+      if (!veh && vehPre) { await c.query("rollback"); return no("El carro que te cotizaron ya no está en Mis vehículos. Pide otra cotización para el que vas a llevar.", "The car this quote was for is no longer in My vehicles. Request a new quote for the one you are bringing."); }
       if (veh) veh.t = vehiculoTexto(veh.y, veh.make, veh.md);
       if (!veh && pideVeh === "req") { await c.query("rollback"); return no("Agrega tu vehículo.", "Add your vehicle."); }
     }
@@ -285,6 +293,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       else if (f.lugar) { const l = await lugarDe(c, userId, f.lugar, negocio); if (!l.ok) { await c.query("rollback"); return { ok: false, msg: l.msg }; } lugar = l.lugar; }
       else if (pre?.lugar) lugar = pre.lugar;
       else { await c.query("rollback"); return no("Dinos dónde está tu carro.", "Tell us where your car is."); }
+      // El lugar que trae la cotización o el traslado se revisó al pedirla: si el negocio ya no tiene su punto en el mapa, no va a domicilio (lib/lugar-auto.ts zonaNegocio).
+      if (lugar && !f.lugar) { const z = await zonaNegocio(c, negocio, lugar.lat, lugar.lng); if (!z.ok && z.fuera === false) { await c.query("rollback"); return { ok: false, msg: z.msg }; } }
     }
     // CA-7a (P4) · El servicio va a la dirección del cliente: si pide permiso, también lo pide el estado de esa dirección. Antes de retener la tarjeta.
     const destino = casa ? { casa: casa.id } : lugar ? { texto: lugar.texto } : null;
@@ -347,6 +357,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (veh) await c.query(`update operations o set vehicle_id = v.id from user_vehicles v where o.id = $1::bigint and v.id = $2::uuid and v.user_id = $3 and v.removed_at is null`, [op, veh.id, userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
+    await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     if (auto && dep > 0) await cobrarOperacion(op);

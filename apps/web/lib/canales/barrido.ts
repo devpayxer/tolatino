@@ -1,6 +1,7 @@
 import "server-only";
 import { avisar, avisarNegocio } from "../avisos";
 import { db } from "../db";
+import { SUBS_A_LA_VISTA } from "../visible-publico";
 
 /* 9l · Los avisos que salen solos (el barrido central, cada minuto; cada uno UNA vez por objeto con notif_once, que es de solo inserción):
    («Tu pedido va tarde», L345: desde S-89 lo lleva lib/pedido-tarde.ts, con lo que se puede hacer.)
@@ -43,7 +44,7 @@ export async function busquedas(): Promise<number> {
        cross join lateral (select b.id, b.name from businesses b left join categories k on k.id = b.category_id
                             where b.city_id = a.city_id and b.status = 'active' and b.created_at > a.created_at and length(trim(a.query)) >= 2
                               and (b.name ilike '%' || replace(replace(trim(a.query), '%', ''), '_', '') || '%' or k.name::text ilike '%' || replace(replace(trim(a.query), '%', ''), '_', '') || '%'
-                                or exists (select 1 from subcategorias_vivas s where s.id = any(b.subcategory_ids) and lower(trim(a.query)) in (lower(s.name->>'es'), lower(s.name->>'en'))))
+                                or exists (select 1 from subcategorias_vivas s where s.id = any(${SUBS_A_LA_VISTA("b")}) and lower(trim(a.query)) in (lower(s.name->>'es'), lower(s.name->>'en'))))
                             order by b.created_at limit 1) b
       where a.kind = 'busqueda' and a.removed_at is null and a.notified_at is null and a.created_at > now() - interval '180 days' order by a.id limit 200`)).rows;
   let n = 0;

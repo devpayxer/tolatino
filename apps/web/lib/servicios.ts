@@ -1,4 +1,5 @@
 import "server-only";
+import { fueraDeTope } from "./dinero-comun";
 import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { valor } from "./config";
 import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
@@ -33,7 +34,7 @@ export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds
 export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
-  h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number;
+  h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number; dias?: number[]; // dias: 0 domingo … 6 sábado; sin marcar, todos
   // Transporte (4w · neg-trans-listing.js): horas de salida (0–23), de dónde sale y a dónde va, cuánto dura, asientos o personas,
   // precio de niño y espera incluida (min).
   sal?: number[]; from?: Bi; to?: Bi; dmin?: number; pax?: number; child?: number; wait?: number;
@@ -63,7 +64,9 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
   const t = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "");
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
   const lista = (v: unknown, max: number, m: number) => (Array.isArray(v) ? v : []).slice(0, max).map((z) => bi(z, m)).filter((z): z is Bi => !!z);
-  if (!Number.isFinite(cents) || cents < 0 || cents % 100 || cents > 5000000) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
+  const tope = fueraDeTope({ es: "El precio", en: "The price" }, cents, 5000000);
+  if (tope) return { ok: false, ...tope };
+  if (cents % 100) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
   const inc = lista(x.inc, 8, 60), no = lista(x.no, 6, 120), dur = bi(x.dur, 40);
   if (inc.length) a.inc = inc;
   if (no.length) a.no = no;
@@ -199,6 +202,7 @@ export function limpiarFiesta(k0: unknown, cents: number, a0: unknown): { ok: tr
   if (inc.length) a.inc = inc.map((z) => ({ es: z.es, en: z.en || z.es }));
   const cap = n(x.cap, 1, 2000); if (cap) a.cap = cap;
   if (x.mont === true) a.mont = true;
+  const dias = [...new Set((Array.isArray(x.dias) ? x.dias : []).map(Number).filter((z) => Number.isInteger(z) && z >= 0 && z <= 6))].sort(); if (k !== "visita" && dias.length && dias.length < 7) a.dias = dias;
   if (k === "pack") { const h = n(x.h, 0, 24); a.h = h ?? 0; if (cents <= 0) return { ok: false, es: "Ponle el precio del paquete.", en: "Set the package price." }; }
   if (k === "hora") { const m = n(x.min, 1, 12); a.min = m ?? 1; if (cents <= 0) return { ok: false, es: "Ponle el precio por hora.", en: "Set the hourly price." }; }
   if (k === "unid") {

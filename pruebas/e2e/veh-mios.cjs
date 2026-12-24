@@ -58,12 +58,12 @@ const UUID = () => require('crypto').randomUUID();
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
   const CIT = cargar('apps/web/lib/citas.ts', { './ayuda-etapa': { frenoPorReclamo: async () => null }, './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
-    './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
+    './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   // El pre-estimado de la prueba (P-999) lo «confirma» usarPre: aquí se prueba la puerta de preparar; usarPre tiene sus propias pruebas.
   const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
@@ -71,7 +71,7 @@ const UUID = () => require('crypto').randomUUID();
     './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LUGAR, './oficios-texto': OT,
   });
   const comunSub2 = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub2, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
+  const VH = cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './catalogo-auto-comun': comunSub2, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
   const RT = cargar('apps/web/lib/vehiculos-retiros.ts', { './catalogo-auto-comun': comunSub2, './retiros': cargar('apps/web/lib/retiros.ts', { './db': B }), './vehiculos': {} });
   const NEG = 'llantera-el-cibao';
   try {
@@ -85,6 +85,19 @@ const UUID = () => require('crypto').randomUUID();
     const carro = { year: 2018, make: 'toyota', model: 'Corolla', size: 'c', mileage: 40000, placa: 'abc1234', vin: null };
     const a1 = await VH.agregar(ana, carro), a2 = await VH.agregar(ana, { ...carro, make: 'chevy', model: 'Equinox', size: 's' }), b1 = await VH.agregar(beto, carro);
     ok(a1.ok && a2.ok && b1.ok, 'Ana tiene dos vehículos y Beto uno');
+    // AUT-44 y AUT-47 · La medida de las gomas y el año del VIN: lo que no cuadra se dice; nunca se guarda a medias ni se descarta callado.
+    const AC = cargar('apps/web/lib/autos-comun.ts'), vinDe = (letra) => [...'0123456789X'].map((d) => `2T1BURHE${d}${letra}C123456`).find((v) => AC.vinValido(v));
+    const vJ = vinDe('J'), caro = await usuario('Caro'), va = (x) => VH.agregar(caro, { ...carro, vin: vJ, ...x });
+    const mal = await va({ year: 2016 }), bien = await va({});
+    ok(!mal.ok && /VIN/.test(mal.msg.es) && /2016/.test(mal.msg.en) && bien.ok, 'un VIN de 2018 en un 2016 se dice y no se guarda; en un 2018 se guarda');
+    ok((await va({ year: 1975 })).ok && (await va({ year: 2019, size: 'r' })).ok, 'antes de 1981 el VIN no dice el año, y el de una casa rodante es del chasis: no se comparan');
+    await q(`update user_vehicles set year = 2016 where id = $1::uuid`, [bien.id]);
+    ok((await VH.editar(caro, bien.id, { ...carro, year: 2016, vin: vJ, mileage: 41000 })).ok && !(await VH.editar(caro, bien.id, { ...carro, year: 2015, vin: vJ })).ok, 'editar otra cosa de uno que ya estaba así se puede; cambiar el año, no');
+    ok(!VH.validarVehiculo({ ...carro, tire: 'LT265/70R17' }).ok, 'una medida que no se puede leer se dice, no se descarta');
+    const g = VH.validarVehiculo({ ...carro, tire: '225/65 r17' }), sin = VH.validarVehiculo({ ...carro, tire: '' });
+    ok(g.ok && g.v.tire === '225/65R17' && sin.ok && sin.v.tire === null, 'la medida se guarda normalizada; vacía, sin medida');
+    const a27 = new Date().getFullYear() + 1; ok(VH.validarVehiculo({ ...carro, year: a27 }).ok, 'el modelo del año que viene vale');
+    ok(VH.validarVehiculo({ ...carro, year: 1975, vin: vJ }).ok === true, 'antes de 1981 el VIN no dice el año: no se compara');
     await q(`insert into trade_settings (business_id, warranty_months, warranty_miles) values ($1, 12, 12000) on conflict (business_id) do update set warranty_months = 12, warranty_miles = 12000`, [NEG]);
     let n = 0;
     const cita = async (u, veh, { status = 'done', dias = 10, total = 12000, detalle = null, hecha = 5 } = {}) => (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, done_at, details, subtotal_cents, total_cents, pay_mode, client_key, vehicle_id, is_test)
@@ -182,7 +195,7 @@ const UUID = () => require('crypto').randomUUID();
     let sp2 = 0;
     const baseP = { db: () => cli, tx: async (fn) => { const s = `vp${++sp2}`; await C.query(`savepoint ${s}`); try { const r = await fn(cli); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } } };
     const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': baseP, '../../../../packages/db/mapa-de-datos.json': require('../../packages/db/mapa-de-datos.json') });
-    const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': baseP, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
+    const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': baseP, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
     const zip = leerZip((await X9.armarZip(await X9.datosDeCuenta(ana, C), false, C)).zip);
     const J = (k) => { const f = Object.keys(zip).find((x) => x.endsWith(`${k}.json`) && !x.includes('/')); return f ? JSON.parse(zip[f].toString('utf8')) : null; };
     const zs = J('vehiculos_servicios_propios');

@@ -5,8 +5,8 @@ const R = ENT.RAIZ, G = 'razonesDeCita', L = 'apps/web/lib/', RZ = L + 'cita-raz
 let bien = 0, total = 0;
 const casos = [
   [RZ, 'tarde:       { vuelve: "si_no_perdio"', 'tarde:       { vuelve: true', 'devuelve lo que se perdió'],
-  [RZ, "('no_llego', 'negocio', 'lic_vencida', 'nadie_vino', 'silencio')", "('no_llego', 'negocio')", 'REPONEN_SQL no dice lo mismo'],
-  [RZ, "('no_atendio', 'lic_vencida', 'nadie_vino', 'silencio')", "('no_atendio')", 'SIN_AYUDA_SQL no dice lo mismo'],
+  [RZ, "('no_llego', 'negocio', 'nadie_vino', 'silencio', 'lic_vencida')", "('no_llego', 'negocio')", 'REPONEN_SQL no dice lo mismo'],
+  [RZ, "('no_atendio', 'nadie_vino', 'silencio', 'lic_vencida')", "('no_atendio')", 'SIN_AYUDA_SQL no dice lo mismo'],
   [NA, "cancel_reason = 'no_atendio', details", "cancel_reason = 'otra_cosa', details", 'no está en cita-razones'],
   [F, 'const deuda = await deberDevolucion(c, { opId: o.id, razon, perdio: pierde, actorId: userId });', 'const deuda = null as string | null;', 'que cancela el cliente'],
   [N, 'deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId });', '', 'que cancela el negocio'],

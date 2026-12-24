@@ -49,7 +49,8 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
 
   // (c) · La otra hora.
   const p = de(t, "proponerHora"), k = de(t, "contestar");
-  if (!/for update of o/.test(p) || !/\$\{PROPONE_SQL\} as puede/.test(p) || !/horasQuePuede\(c, id, o\.enc\)\)\.find\(\(x\) => x\.min === min\)/.test(p)) no(T, "la otra hora es una de la lista del servidor, con el pedido tomado");
+  if (!/for update of o/.test(p) || !/\$\{PROPONE_SQL\} as puede/.test(p) || !/horasQuePuede\(c, id, o\.enc, vio\)\)\.find\(\(x\) => x\.min === min\)/.test(p)) no(T, "la otra hora es una de la lista del servidor, con el pedido tomado");
+  if (!/if \(h\.at\.getTime\(\) !== vio\?\.getTime\(\)\) return no\(/.test(p)) no(T, "se propone la hora que decía el botón, no otra"); // COM-26
   if (!/td\.times >= \$\{OTRA_HORA_VECES\} or td\.new_at > now\(\)/.test(val("PROPONE_SQL")) || !/not \$\{DRIVE_VIVO\}/.test(val("PROPONE_SQL"))) no(R, "se propone dos veces como mucho, una a la vez, y no con DoorDash ya pedido");
   if (!/o\.user_id = \$1::uuid and o\.number = \$2/.test(k) || !/o\.user_id = \$2::uuid and \$\{SIN_LISTO_SQL\} and \$\{acepta \?/.test(k)) no(T, "contesta solo quien pidió y con el pedido todavía sin estar listo");
   if (!/d\.new_at is not null and d\.accepted_at is null and \$\{pared\("d\.new_at"\)\} = \$3/.test(k) || !/contestar\(userId, numero, true, String\(visto \?\? ""\)\)/.test(de(t, "aceptarHora"))) no(T, "se acepta la hora que se vio en la pantalla, no otra");
@@ -82,7 +83,7 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   if (!(pos("tomarCobro(c, numero)") > 0 && pos("tomarCobro(c, numero)") < pos("for update of o") && pos("for update of o") < pos("if (!toca) return") && pos("if (!toca) return") < pos("update operations set status"))) no(MT, "el cobro tomado, después el pedido, y el reloj releído antes de escribir");
   if (!/if \(z\.disputa\) return/.test(mc) || !/que === "no_recogido" && z\.ayuda\) return/.test(mc)) no(MT, "el mayoreo no se cierra con una disputa, ni «no lo recogieron» con ayuda abierta");
   if (!/await cajasVuelven\(c, o\.id\);/.test(mc)) no(MT, "las cajas vuelven al inventario en la misma escritura");
-  if (!/centavos: pg\.falta,[^}]*idem: `ccx-\$\{o\.id\}`/.test(mc) || !/await devolverEncargo\(o\.id, actor\)/.test(mc)) no(MT, "vuelve todo lo cobrado, una vez, con la llave de los encargos");
+  if (!/await deber\(c, \{ opId: o\.id, idem: `ccx-\$\{o\.id\}`, motivo: nota, por: "policy", actorId: actor \}\);/.test(mc) || !/await devolverEncargo\(o\.id, actor\)/.test(mc)) no(MT, "vuelve todo lo cobrado, una vez, con la llave de los encargos");
   if (!/if \(x\.may && !k\.startsWith\("mas"\)\) \{[\s\S]*?"biz_sin_recoger"[\s\S]*?=== false\) return;[\s\S]*?"ord_sin_recoger"/.test(de(t, "recordar"))) no(T, "antes de cerrar uno de mayoreo y devolverlo todo, se avisa al mayorista; sin ese aviso no se cierra");
   if (!/'no_recogido' and not o\.mayoreo and/.test(sinComent(CB))) no(CB, "lo de mayoreo que nadie recogió se devolvió: no cuenta como vendido");
 

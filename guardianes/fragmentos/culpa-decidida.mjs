@@ -33,7 +33,7 @@ export function culpaDecidida({ existsSync, falla, sinComent }) {
   // (c)
   const k = fn(d, "cerrarDrive");
   if (!enOrden(k, /if \(decidido && decidido !== x\.cierre\) throw /, /if \(\(x\.cierre === "perdido" \|\| x\.cierre === "culpa_cliente"\) && extra\.retenido > 0\) throw /, /insert into drive_closures/)) falla(G, D, 0, "cerrarDrive: el cierre es el que se decidió, y con algo retenido todavía no se cierra");
-  if (!/kinds: r\.cierre === "perdido" \? \["full", "extra"\] : \["full"\]/.test(k)) falla(G, D, 0, "cerrarDrive: un pedido perdido devuelve también lo de más que el cliente aceptó");
+  if (!enOrden(k, /const kinds = r\.cierre === "perdido" \? \["full", "extra"\] : \["full"\];/, /p\.kind = any\(\$3::text\[\]\)/, /: devolverOperacion\(\{ opId: r\.op, centavos: toca, kinds, por: "policy"/)) falla(G, D, 0, "cerrarDrive: un pedido perdido devuelve también lo de más que el cliente aceptó");
   if (!enOrden(k, /x\.cierre === "perdido" && \(await c\.query\(`select 1 from payments p join disputes x/, /hint: "drive_disputa"/, /if \(ya\) return \{/)) falla(G, D, 0, "cerrarDrive: la disputa se mira en cada intento de un pedido perdido, también en el del barrido");
   if (!enOrden(k, /r\.refund = Math\.min\(r\.refund, await quedaPorDevolver\(/, /await devolver\(\)/)) falla(G, D, 0, "cerrarDrive: de un pedido perdido se pide lo que queda (pedir de más no devolvería nada)");
   // (d)

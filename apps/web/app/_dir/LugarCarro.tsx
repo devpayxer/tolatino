@@ -34,16 +34,19 @@ export function textoLugar(v: EntradaLugar | null, dirs: DirGuardada[]): string 
   return `${v.street.trim()}, ${v.zip}${ref}`;
 }
 
-export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo, ayuda, onEntrar, zona }: {
+export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo: titulo0, ayuda: ayuda0, onEntrar, zona, persona = false }: {
   es: boolean; dirs: DirGuardada[]; valor: EntradaLugar | null; onValor: (v: EntradaLugar | null) => void; centro?: [number, number] | null; error?: string; titulo?: { es: string; en: string };
   /* Reemplaza la línea de ayuda de abajo del título (la emergencia no manda a un mecánico: manda ayuda). */
   ayuda?: { es: string; en: string };
+  /* BEL-4 · La cita es donde está la persona (Belleza a domicilio), no un carro: los mismos pasos con sus palabras. */
+  persona?: boolean;
   /* Sin cuenta se puede mirar; al elegir el lugar se manda a entrar (lo decide quien la usa). */
   onEntrar?: () => void;
   /* La zona de UN negocio: su nombre, la comprobación del servidor (solo lectura) y a quién avisar del estado. */
   zona?: { negocio: string; comprobar: (v: EntradaLugar) => Promise<ResZona>; onZona: (z: ZonaLugar | null) => void };
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const titulo = titulo0 ?? (persona ? { es: "A dónde van", en: "Where they go" } : undefined), ayuda = ayuda0 ?? (persona ? { es: "Van a tu dirección. Elige una tuya o escribe otra. El negocio la ve completa solo cuando confirma.", en: "They come to your address. Pick one of yours or type another. The business sees it in full only once it confirms." } : undefined);
   const [sel, setSel] = useState<string | null>(valor && "dir" in valor ? valor.dir : valor ? OTRA : null);
   const [nueva, setNueva] = useState<ValorDir>(valor && "street" in valor ? { ...VACIA, calle: valor.street, zip: valor.zip, pin: valor.pin ? [valor.pin.lat, valor.pin.lng] : null } : VACIA);
   const [ref, setRef] = useState(valor?.ref ?? "");
@@ -105,7 +108,7 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
     <div data-pieza="lugar-carro" className="flex flex-col gap-3.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is")}</div>
-        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ayuda ? (es ? ayuda.es : ayuda.en) : E2("El mecánico va a donde está. Elige una dirección tuya o escribe otra.", "The mechanic comes to where it is. Pick one of your addresses or type another.")}</div>
+        <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ayuda ? (es ? ayuda.es : ayuda.en) : E2("Van a donde está. Elige una dirección tuya o escribe otra.", "They come to where it is. Pick one of your addresses or type another.")}</div>
       </div>
       <div role="radiogroup" aria-label={titulo ? (es ? titulo.es : titulo.en) : E2("Dónde está tu carro", "Where your car is")} className="flex flex-col gap-2">
         {dirs.map((d) => {
@@ -131,11 +134,11 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
             <button type="button" onClick={() => elegir(OTRA)} className="inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Escribir otra dirección", "Type another address")}</button>
           </div>
         )}
-        {fila(OTRA, E2("Otra dirección", "Another address"), E2("Escribe la dirección donde está el carro", "Type the address where the car is"), "pin")}
+        {fila(OTRA, E2("Otra dirección", "Another address"), persona ? E2("Escribe la dirección a donde van", "Type the address they go to") : E2("Escribe la dirección donde está el carro", "Type the address where the car is"), "pin")}
       </div>
       {sel === OTRA && (
-        <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco="Dónde está tu carro · otra dirección"
-          etiqueta={E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
+        <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco={persona ? "A dónde van · otra dirección" : "Dónde está tu carro · otra dirección"}
+          etiqueta={persona ? E2("CALLE Y NÚMERO", "STREET AND NUMBER") : E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
       )}
       {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e === "no" && estado.red && (
         <button type="button" data-zona-reintentar onClick={() => setOtraVez((x) => x + 1)} className="min-h-11 self-start px-1 text-[13px] font-bold text-action">{E2("Reintentar", "Try again")}</button>
@@ -149,7 +152,7 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
         <div className="flex justify-between gap-2.5"><label htmlFor={idRef} className={K}>{E2("REFERENCIA · OPCIONAL", "REFERENCE · OPTIONAL")}</label><span className="font-mono text-[9.5px] font-semibold text-ink/60">{ref.length}/{REF_MAX}</span></div>
         <input id={idRef} value={ref} maxLength={REF_MAX} onChange={(e) => { if (onEntrar) return onEntrar(); const x = e.target.value.slice(0, REF_MAX); setRef(x); emitir(sel, nueva, x); }}
           onPointerDown={() => { if (onEntrar) onEntrar(); }}
-          placeholder={E2("Ej.: frente al portón azul, nivel 2 del parqueo", "E.g. in front of the blue gate, level 2 of the parking")}
+          placeholder={persona ? E2("Ej.: apartamento 2, timbre de abajo", "E.g. apartment 2, lower doorbell") : E2("Ej.: frente al portón azul, nivel 2 del parqueo", "E.g. in front of the blue gate, level 2 of the parking")}
           className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[13px] font-medium outline-none" />
       </div>
       {error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null}

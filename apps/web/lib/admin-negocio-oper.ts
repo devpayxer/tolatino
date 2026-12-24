@@ -1,4 +1,5 @@
 import "server-only";
+import { conversionFicha } from "./conversion";
 import { valor } from "./config";
 import { db } from "./db";
 import { RESPUESTA_MIN } from "./plazo-negocio";
@@ -14,7 +15,7 @@ import { ZONA_CASA } from "./zona";
 export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; noLlego: boolean; mat: number | null; como: import("./pago-local").ComoPago | null };
 export type Oper360 = {
   k90: { ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number }; // noLlego: citas en que el negocio no llegó (lo marcó el cliente)
-  k30: { vistas: number; contactos: number; ops: number; conv: number | null };
+  k30: { vistas: number; contactos: number; ops: number; conv: number | null /* null = pocas personas la vieron (lib/conversion.ts) */; vieron: number; pidieron: number };
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360; tz: string;
@@ -60,7 +61,7 @@ const POR = 8;
 
 export async function operacion360(id: string, grupo: string, antes: string | null): Promise<Oper360> {
   const kinds = GRUPOS_OPER[grupo] ?? null, cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
-  const [K, D, T, F, C, L, X, P] = await Promise.all([
+  const [K, D, T, F, C, L, X, V, P] = await Promise.all([
     db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number; ops30: number; vistas: number; contactos: number }>(
       `select count(*)::int as ops,
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
@@ -92,6 +93,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
           and ($2::text[] is null or o.kind = any($2::text[])) and ($3::bigint is null or o.id < $3::bigint)
         order by o.id desc limit ${POR + 1}`, [id, kinds, cur]),
     cancelacionesNegocio(id),
+    conversionFicha(id),
     db().query<{ h: number }>(`select expires_h as h from booking_policies where business_id = $1`, [id]),
   ]);
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
@@ -99,7 +101,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
-    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas && k.ops30 <= k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null }, // las vistas se cuentan de menos: con más pedidos que vistas no hay conversión
+    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: V.conv, vieron: V.vieron, pidieron: V.pidieron },
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
     cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };

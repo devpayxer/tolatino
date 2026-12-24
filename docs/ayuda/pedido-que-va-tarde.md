@@ -20,19 +20,19 @@ To'Latino puede cambiar estos tiempos; tu pedido siempre te dice la hora exacta.
 ## Si lo pediste tú
 - En tu pedido sale **Tu pedido se está tardando**. Puedes tocar **Seguir esperando** (si cambias de idea, todavía puedes cancelar) o, desde la hora que dice ahí,
   **Cancelar y que me devuelvan todo**. Te preguntamos una vez antes de hacerlo.
-- Si el negocio propone otra hora, la ves con **Me sirve**. Si la aceptas, esa es la hora nueva y ya no se cancela por tarde mientras no pase. Si no te sirve, cancelas y vuelve todo.
+- Si el negocio propone otra hora, la ves con **Me sirve**. Si la aceptas, esa es la hora nueva y ya no se cancela por tarde mientras no pase. Con entrega es la hora de salir: arriba ves a qué hora llega, ya movida. Si no te sirve, cancelas y vuelve todo.
 - Lo devuelto llega a tu tarjeta en 3 a 5 días hábiles, con el envío, la propina y el cargo de servicio. Si pagabas en el local, no hay nada que devolver.
 - Si dicen que está listo y no es verdad, abre **Ayuda con el pedido › No estaba listo**.
 
 ## Si eres el negocio
 - El pedido dice **VA TARDE** en Hoy. Márcalo **Listo** en cuanto esté (o que salga, si es con entrega).
-- **Proponer otra hora** te da horas ya calculadas: tocas una y el cliente decide. Puedes proponer dos veces como mucho. En un encargo también puedes ofrecer el día siguiente a la misma hora.
+- **Proponer otra hora** te da horas ya calculadas: tocas una y el cliente recibe exactamente la hora que dice el botón, y decide. Si tardas y esa hora ya no se puede, te pedimos elegir otra. Puedes proponer dos veces como mucho. En un encargo también puedes ofrecer el día siguiente a la misma hora.
 - Lo que se cancela por no estar listo **cuenta en tu tasa de cancelaciones** y no lo cobras.
 
 ## Está listo y nadie lo recoge
 - Un **pedido del día** se guarda hasta que cierra el local. Se lo recordamos al cliente a los 15 minutos de estar listo, a la hora y media hora antes de cerrar.
 - Un **encargo** se guarda hasta el cierre del día siguiente que abre el negocio. Se lo recordamos ese día y el siguiente.
-- El aviso y el panel dicen la hora exacta. El negocio puede tocar **Guardarlo hasta…** para dar un día más, hasta tres veces; el cliente recibe la hora nueva.
+- Tu pedido, el aviso y el panel dicen la hora exacta. El negocio puede tocar **Guardarlo hasta…** para dar un día más, hasta tres veces; el cliente recibe la hora nueva.
 - Cumplida la hora queda como **no recogido** y **no se devuelve, porque ya se preparó**. Se dice antes de pagar con tarjeta. Si quiere, el negocio puede devolver todo o parte con **Devolver dinero**.
 - Si llevaba alcohol, el alcohol no se guarda de un día para otro ni se da a otra persona: vuelve al estante y se devuelve su parte.
 - El cliente tiene **7 días** para decir **No estaba listo**; el negocio contesta y, si no, lo revisa To'Latino.
@@ -74,20 +74,20 @@ To'Latino can change these times; your order always shows the exact time. Before
 ### If you placed the order
 - Your order shows **Your order is running late**. You can tap **Keep waiting** (you can still cancel if you change your mind) or, from the time shown there, **Cancel and refund everything**.
   We ask you once before doing it.
-- If the business suggests another time, you see it with **That works**. If you accept, that is the new time and it cannot be cancelled for being late until it passes. If it does not work, you
+- If the business suggests another time, you see it with **That works**. If you accept, that is the new time and it cannot be cancelled for being late until it passes. For delivery it is the time it leaves: at the top you see when it arrives, already moved. If it does not work, you
   cancel and everything comes back.
 - The refund reaches your card in 3 to 5 business days, including delivery, tip and service fee. If you were paying at the store, there is nothing to refund.
 - If they say it is ready and it is not, open **Order help › It was not ready**.
 
 ### If you are the business
 - The order says **RUNNING LATE** in Today. Mark it **Ready** as soon as it is (or send it out, if it is a delivery).
-- **Suggest another time** gives you times already worked out: tap one and the client decides. You can suggest twice at most. For a special order you can also offer the next day at the same time.
+- **Suggest another time** gives you times already worked out: tap one and the client gets exactly the time shown on the button, and decides. If you take a while and that time is no longer possible, we ask you to choose another. You can suggest twice at most. For a special order you can also offer the next day at the same time.
 - An order cancelled for not being ready **counts in your cancellation rate** and you are not paid for it.
 
 ### It is ready and nobody picks it up
 - A **same-day order** is held until the business closes. We remind the client 15 minutes after it is ready, after one hour and half an hour before closing.
 - A **special order** is held until closing time on the next day the business opens. We remind the client that day and the next.
-- The notice and the dashboard show the exact time. The business can tap **Hold it until…** to give one more day, up to three times; the client gets the new time.
+- Your order, the notice and the dashboard show the exact time. The business can tap **Hold it until…** to give one more day, up to three times; the client gets the new time.
 - After that time it is marked as **not picked up** and **is not refunded, because it was prepared**. This is shown before paying by card. If it wants, the business can refund all or part with **Refund money**.
 - If it had alcohol, the alcohol is not held overnight or given to anyone else: it goes back on the shelf and its part is refunded.
 - The client has **7 days** to say **It was not ready**; the business answers and, if it does not, To'Latino reviews it.

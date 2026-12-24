@@ -184,8 +184,11 @@ async function devolverComida(o: Op, q: Quien, motivo: string): Promise<DevCance
 }
 async function avisar(o: Op, numero: string, q: Quien, m: Bi, L: DevCancelar[]) {
   const A = await import("./avisos");
-  if (esTarde(q)) return avisarTarde(A, o, numero, q, m, L[0]!);
-  if (q.k === "equipo" || o.merc) return avisarA1(A, o, numero, q, m, L);
+  if (esTarde(q) || q.k === "equipo" || o.merc) {
+    await (esTarde(q) ? avisarTarde(A, o, numero, q, m, L[0]!) : avisarA1(A, o, numero, q, m, L));
+    if (o.encargo) await (await import("./encargos")).encargoDicho(o.id); // S-82 · ya se dijo aquí
+    return;
+  }
   const d = L[0]!, din = dineroAlCancelar(d);
   const enc = o.encargo && (await (await import("./encargos-ciclo")).avisarEncargoCanceladoNegocio(o.id, m, d)); // P-2 · con la fecha del encargo
   if (!enc) await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },

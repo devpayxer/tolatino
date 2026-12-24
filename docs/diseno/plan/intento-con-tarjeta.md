@@ -14,6 +14,7 @@ Stripe: una llave por intento, la misma llave solo para repetir por un corte. De
 | Doble toque, o se cortó la red | El mismo: misma llave y mismos datos; Stripe contesta lo que ya hizo |
 | El banco pide confirmar (3-D Secure) | El mismo cobro, hasta que confirme, rechace o venza |
 | Se retuvo y se soltó (la reserva no se guardó) | Intento nuevo |
+| El banco confirmó y ahora va otra tarjeta, otro monto u otra pregunta de «Algo más» | Lo confirmado se suelta y es otro intento; lo que se anota retenido es lo que el banco autorizó |
 | No contestó y ahora va otra tarjeta, otro monto, u otro día | Se pregunta a Stripe por el dato del intento: rechazado → sigue; retenido → se suelta y sigue; no se sabe → «espera un par de minutos», sin cobrar |
 
 Cada intento queda en `card_attempts` (1143): llave, pago, número de intento, tarjeta (solo su id), monto y cómo terminó. Nada se borra.

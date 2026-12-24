@@ -31,7 +31,7 @@ function pie(es: boolean) {
   );
 }
 
-export function useInm(ip: InmPublica | null, es: boolean, pro: boolean, acc: Acc) {
+export function useInm(ip: InmPublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   // 9m · Desde «Buscar por propiedad o por carro» (L559): ?item= abre esa hoja al llegar (si se ve en esta página).
@@ -93,7 +93,7 @@ export function useInm(ip: InmPublica | null, es: boolean, pro: boolean, acc: Ac
     : k === "hipo" ? `${ip.itin ? E2("CON ITIN · ", "WITH ITIN · ") : ""}${E2("ENGANCHE DESDE", "DOWN FROM")} ${String(ip.minDown).replace(/\.0$/, "")} %` : "";
   return { ip, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, hoja, cta, llamarC, acc, sub, td: ip.td ?? [], hayProps: ip.props.length > 0,
     abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null),
-    primeros: [...ip.props.map(itemP), ...ip.servicios.map(itemS)].slice(0, pro ? 4 : 5), itemP, itemS, cuartos, pideS, pedirHref };
+    primeros: [...ip.props.map(itemP), ...ip.servicios.map(itemS)].slice(0, tope), total: ip.props.length + ip.servicios.length, itemP, itemS, cuartos, pideS, pedirHref };
 }
 export type InmV = NonNullable<ReturnType<typeof useInm>>;
 

@@ -87,8 +87,11 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   await m.goto(B + `/pre/${E3}`); await m.getByText('NADIE DISPONIBLE').first().waitFor(); ok(!!(await vis(m.getByText('LLAMA DIRECTO'))), 'nadie en 15 min: NADIE DISPONIBLE · llama directo');
   ok(sql(`select count(*) from notifications where tpl = 'em_nadie' and ref_id = '${E3}'`) === '1', 'aviso: nadie disponible, no se cobró nada');
   await m.screenshot({ path: OUT + 'e5-emergencia-nadie-m.png', fullPage: true });
-  await clic(m.getByRole('button', { name: 'Mandarla otra vez' })); await m.getByText('BUSCANDO QUIEN VAYA').first().waitFor();
+  await clic(m.getByRole('button', { name: 'Mandarla otra vez' }));
+  // 0770 · Esta no trae guardado el precio que vio (como una pedida antes): primero se le enseña el de hoy y dice que sí.
+  await m.getByText('CONFIRMA EL PRECIO').first().waitFor(); ok(sql(`select status from service_requests where id = ${rid3}`) === 'nobody', 'sin saber qué precio vio, se le enseña el de hoy antes de mandarla');
+  await clic(m.getByRole('button', { name: 'Mandarla con este precio' })); await m.getByText('BUSCANDO QUIEN VAYA').first().waitFor();
   ok(sql(`select status || '|' || (respond_by > now() + interval '14 minutes') from service_requests where id = ${rid3}`) === 'sent|true', 'mandada otra vez: 15 min nuevos');
-  await clic(m.getByRole('button', { name: 'Ya no la necesito' })); await m.getByText('CANCELADA').first().waitFor(); ok(true, 'ya no la necesito → cancelada');
+  await clic(m.getByRole('button', { name: 'Ya no la necesito' })); await clic(m.getByRole('button', { name: 'Sí, cancelarla' })); await m.getByText('CANCELADA').first().waitFor(); ok(true, 'ya no la necesito → cancelada');
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); limpiar(); await b.close(); console.log('OK');
 })().catch(async e => { console.error(e); try { for (const p of globalThis.__p || []) { await p.screenshot({ path: OUT + 'fail-' + Math.random().toString(36).slice(2, 6) + '.png', fullPage: true }); console.log('url', p.url()); } } catch {} try { limpiar(); } catch {} process.exit(1); });

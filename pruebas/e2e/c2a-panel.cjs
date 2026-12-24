@@ -52,9 +52,9 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
     './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const LAY = { planDe: async () => null, barrerPlanes: async () => {}, cerrarPlanPendiente: async () => {}, reglaPlan: async () => null, repararPlanes: async () => {} };
-  const AP = cargar('apps/web/lib/apartados.ts', { './menu': cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': DB, './menu-ventas': {} }), './como-se-pago': cargar('apps/web/lib/como-se-pago.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') }), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DB }), './vista-equipo': { soloLectura: () => false },
+  const AP = cargar('apps/web/lib/apartados.ts', { './devolucion-sola': {}, './salida-tienda': { tomarCobros: async () => {}, deber: async () => false }, './menu': cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': DB, './menu-ventas': {} }), './como-se-pago': cargar('apps/web/lib/como-se-pago.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') }), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DB }), './vista-equipo': { soloLectura: () => false },
     './config': CFG, './db': DB, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'),
-    './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => tx(f) }, './menu-ventas': { populares: () => [], ventasSqlDe: () => 'select 1' },
+    './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => tx(f) }, './menu-ventas': { populares: () => [], ventasSqlDe: () => 'select 1' },
     './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY,
   });
   const pon = (k, v) => q(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, v]);

@@ -3,7 +3,8 @@ import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_NOTA } from "./lugar-pedido
 import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
-import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, vendidoHoy, type PagoVista } from "./cobros";
+import { avisarSuDinero, dicho, llaveSalida, saldar, seDebe } from "./devolucion-sola";
+import { cobrarOperacion, pagoDe, repararPagos, vendidoHoy, type PagoVista } from "./cobros";
 import { alergiaEspera, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
@@ -12,7 +13,7 @@ import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
 import { AUTO_MAX_FABRICA } from "./aceptar-solo";
-import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
+import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
@@ -58,18 +59,23 @@ export async function vencer(f: { negocio?: string; userId?: string; numero?: st
       `update operations set status = case when alergia_espera(id) = 'cliente' then 'cancelled' else 'expired' end, cancelled_at = case when alergia_espera(id) = 'cliente' then now() end,
               cancelled_by = case when alergia_espera(id) = 'cliente' then 'system' end, cancel_reason = case when alergia_espera(id) = 'cliente' then 'cambio_sin_aprobar' end, updated_at = now()
         where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} returning id::text, number as num, status = 'cancelled' as aj, exists (select 1 from operation_encargos e where e.operation_id = operations.id) as enc`, v)).rows;
-    for (const { id, aj } of ids) {
+    for (const { id, num, enc, aj } of ids) {
       await devolver(c, id);
+      // S-82 · En la misma transacción queda escrito que su dinero vuelve (lib/devolucion-sola.ts). Un encargo lo devuelve su propio motor (encargos › devolverEncargo).
+      if (!enc) await seDebe(c, { opId: id, idem: llaveSalida(num), motivo: aj ? { es: "El cliente no aprobó el cambio a tiempo", en: "The client did not approve the change in time" } : SIN_CONTESTAR, por: "policy", actorId: null });
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, $3, 'system', $2::jsonb)`, [id, JSON.stringify(aj ? { es: "El cliente no aprobó el cambio a tiempo", en: "The client did not approve the change in time" } : SIN_CONTESTAR), aj ? "cancelled" : "expired"]);
     }
     return ids;
   });
-  // Lo retenido en tarjeta de un pedido que nadie aceptó se libera completo. 9v (quinta tanda) · Se mira: la que la pasarela no soltó alerta hold_stuck al
-  // equipo (soltarRetencion); el aviso pay_released solo sale cuando de verdad se soltó (liberarOperacion) y el barrido la vuelve a soltar.
-  for (const { id } of vencidos) if ((await soltarRetencion(id, { es: "El pedido venció sin que lo aceptaran", en: "The order expired without being accepted" })).e === "retenida") continue;
+  // Lo retenido en la tarjeta se suelta completo; si Stripe ya lo había cobrado, se devuelve solo. Lo que no salió a la primera lo termina el barrido (barrerDeudas).
   // Siempre se le dice a la persona que venció y lo que pasó con su dinero, también si pagaba en efectivo. Un encargo lleva su propio aviso, con la fecha. El que venció
   // esperando que ella aprobara un cambio (C-6) no: ahí no faltó la respuesta del negocio.
-  for (const { id, num, enc, aj } of vencidos) if (!aj) await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id) : (await import("./avisos")).avisarPedido(num, "ord_exp"));
+  for (const { id, num, enc, aj } of vencidos) try {
+    if (enc) { await (aj ? (await import("./encargos")).devolverEncargo(id, null) : (await import("./encargos-ciclo")).avisarEncargoVencido(id)); continue; }
+    const L = await saldar(llaveSalida(num));
+    if (!aj) await (await import("./avisos")).avisarPedido(num, "ord_exp"); // cierra la deuda como dicha cuando el aviso quedó
+    else if (await avisarSuDinero(llaveSalida(num), L)) await dicho(llaveSalida(num));
+  } catch (e) { console.error(`[vencer] ${num}: ${String((e as Error)?.message ?? e).slice(0, 160)}`); } // uno que falla no deja a los demás sin su aviso; su dinero lo termina el barrido
 }
 
 /* ── Lo que ve el panel ── */
@@ -123,7 +129,7 @@ function sub(x: FilaDb, st: Est): Bi {
 }
 const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, o.total_cents, o.status, o.stage,
   to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, greatest(0, floor(extract(epoch from now() - o.sent_at) / 60))::int as mins,
-  to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
+  to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
   to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, to_char(o.done_at at time zone c.timezone, 'HH24:MI') as hecho,
   ((now() at time zone c.timezone)::date - (o.done_at at time zone c.timezone)::date)::int as dias_hecho,
   to_char(o.cancelled_at at time zone c.timezone, 'HH24:MI') as cancelado, o.cancelled_by, (o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}) as no_entrega, case when o.status = 'cancelled' then o.cancel_reason end as cxr,
@@ -220,7 +226,6 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
     h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
     nPend: cu.pend_todo, nAgenda: cu.agenda, nEncPend: cu.enc_pend, nEncFuturos: cu.enc_fut, vendido: (await vendidoHoy(negocio)).cents, // lo cerrado hoy, la misma cuenta de Cobros
-   
   };
 }
 
@@ -361,8 +366,8 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
-    lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: l.instructions, cents: l.total, unidad: l.unit })),
-    tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien), at: hora(hm2m(e.at)) })),
+    lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: soloVer ? null : l.instructions, cents: l.total, unidad: l.unit })),
+    tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
     pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     rechazo: o.status === "declined" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null } : null,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
@@ -453,6 +458,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // Por qué no pudo (dueno-7): el mismo lugar y la misma lista que al cancelar uno aceptado; el cliente lo lee en su aviso y en su pedido.
     if (paso === "rechazar" && x.motivo) await c.query(`update operations set details = details || jsonb_build_object('cxNeg', jsonb_build_object('m', $2::text, 't', $3::text)) where id = $1::bigint and kind = 'order'`, [o.id, x.motivo.m, x.motivo.t]);
     if (paso === "rechazar") await devolver(c, o.id);
+    if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El negocio rechazó el pedido", en: "The business declined the order" }, por: "business", actorId: null });
     const kind = { aceptar: "accepted", rechazar: "declined", listo: "ready", encamino: "on_the_way", entregado: o.mode === "delivery" ? "delivered" : "picked_up" }[paso];
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, $4, $3)`, [o.id, kind, actorId, x.cliente ? "user" : "member"]);
     return { ok: true, op: o.id, enc: !!o.enc } as const;
@@ -473,7 +479,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // La tarjeta: se cobra al aceptar; se libera si se rechaza (después de guardar el paso, fuera de la transacción).
     if (r.ok && "op" in r && paso === "aceptar") await cobrarOperacion(r.op as string);
     // 26 nov (LAUNCH (2)) · La que no se soltó o que Stripe ya había cobrado: soltada (devolucion-cancelar › vistaSoltada); el panel lo dice con notaAlSoltar.
-    const sol = r.ok && "op" in r && paso === "rechazar" ? vistaSoltada(await soltarRetencion(r.op as string, { es: "El negocio rechazó el pedido", en: "The business declined the order" })) : undefined;
+    // S-82 · Soltar o devolver, lo que toque, lo hace la función común; el aviso al cliente (acciones-pedidos › avisarPedido) dice lo que de verdad pasó.
+    const sol = r.ok && "op" in r && paso === "rechazar" ? vistaSoltada(r.enc ? await (await import("./encargos")).devolverEncargo(r.op as string, null) : (await saldar(llaveSalida(numero)))[0]) : undefined;
     if (sol) return { ok: true as const, soltada: sol };
     if (r.ok && "op" in r && paso === "entregado") await (await import("./correo/recibos")).reciboPedido(r.op as string); // 2q: recibo por correo
     if (r.ok && "op" in r && paso === "entregado") await (await import("./avisos")).avisarEntregado(r.op as string); // 9l: «Tu pedido llegó»
@@ -517,10 +524,13 @@ export async function cancelarDelCliente(userId: string, numero: string, motivo:
     const m = (MOTIVOS_CANCELAR as readonly string[]).includes(motivo) ? motivo : null;
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1`, [o.id, m]);
     await devolver(c, o.id);
+    await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El cliente canceló el pedido", en: "The client cancelled the order" }, por: "policy", actorId: userId });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'cancelled', 'user', $2)`, [o.id, userId]);
     return { ok: true, op: o.id } as const;
   }).then(async (r) => {
-    const sol = r.ok && "op" in r ? vistaSoltada(await soltarRetencion(r.op as string, { es: "El cliente canceló el pedido", en: "The client cancelled the order" })) : undefined;
+    if (!r.ok) return r;
+    const k = llaveSalida(numero), L = await saldar(k), sol = vistaSoltada(L[0]);
+    if (await avisarSuDinero(k, L)) await dicho(k);
     if (sol) return { ok: true as const, soltada: sol };
     return r.ok ? { ok: true as const } : r;
   });

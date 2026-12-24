@@ -53,7 +53,7 @@ export async function cuentasVistas(s: Staff): Promise<{ dup: number; rec: numbe
 }
 
 export type ReclamoFila = { caso: string; id: string; negocio: string; negocio_id: string; quien: string | null; at: string; tieneDueno: boolean };
-export type SinDueno = { id: string; name: string; cat: string; phone: boolean; inv: string | null; sk: string };
+export type SinDueno = { id: string; name: string; cat: string; cat_en: string; phone: boolean; inv: string | null; sk: string };
 export const SIN_DUENO_POR_PAGINA = 10;
 
 /* Reclamos por decidir (la cola Cambios sensibles, solo los reclamos) y los negocios activos SIN dueño con su última invitación. */
@@ -70,7 +70,7 @@ export async function vistaReclamos(s: Staff, cur: string | null) {
         where q.queue = 'cambio' and q.subject_kind = 'claim' and q.status = 'open' and (cardinality($1::text[]) = 0 or q.city_id = any($1::text[]))
         order by q.opened_at limit 50`, [s.cities]),
     db().query<SinDueno>(
-      `select b.id, b.name, c.name->>'es' as cat, b.phone is not null as phone,
+      `select b.id, b.name, c.name->>'es' as cat, coalesce(c.name->>'en', c.name->>'es') as cat_en, b.phone is not null as phone,
               (select max(e.at) from audit_entries e where e.action = 'negocio.invitar_reclamar' and e.target_id = b.id) as inv, ${llave} as sk
          from businesses b join categories c on c.id = b.category_id
         where b.status = 'active' and b.owner_user_id is null and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))${w}
@@ -81,16 +81,18 @@ export async function vistaReclamos(s: Staff, cur: string | null) {
   return { reclamos: rec.rows, sinDueno: filas, sinDuenoTotal: total.rows[0]?.n ?? 0, siguiente: hay ? filas[filas.length - 1]!.sk : null };
 }
 
-/* Los cambios sensibles pendientes de un negocio (su 360°): para no pedir dos veces lo mismo y decir «en la cola». */
-export async function cambiosPendientes(id: string) {
-  return (await db().query<{ id: string; type: string; caso: string | null }>(
-    `select x.id, x.type, (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = x.id and q.status = 'open' limit 1) as caso
-       from sensitive_changes x where x.target_kind = 'business' and x.status = 'pending' and (x.target_id = $1 or x.payload->>'dup' = $1) order by x.created_at`, [id])).rows;
+/* Los cambios sensibles pendientes de un negocio (su 360°): para no pedir dos veces lo mismo y decir «en la cola». `retira` (ADM-20): lo pidió esta persona y lo puede
+   retirar desde aquí (la misma regla que retirarCambio, también sobre su propio negocio: retirar solo deshace). */
+export async function cambiosPendientes(s: Staff, id: string) {
+  return (await db().query<{ id: string; type: string; caso: string | null; retira: boolean }>(
+    `select x.id, x.type, (select q.id::text from queue_items q where q.subject_kind = 'sensitive_change' and q.subject_id = x.id and q.status = 'open' limit 1) as caso,
+              $2::boolean and cuenta_que_queda(x.requested_by) = cuenta_que_queda($3::uuid) as retira
+       from sensitive_changes x where x.target_kind = 'business' and x.status = 'pending' and (x.target_id = $1 or x.payload->>'dup' = $1) order by x.created_at`, [id, s.puede("neg", "editar"), s.id])).rows;
 }
 
 /* Las 17 categorías (para «Cambiar categoría»). */
 export async function categorias() {
-  return (await db().query<{ id: string; l: string }>(`select id, name->>'es' as l from categories order by sort, id`)).rows;
+  return (await db().query<{ id: string; l: string; l_en: string }>(`select id, name->>'es' as l, coalesce(name->>'en', name->>'es') as l_en from categories order by sort, id`)).rows;
 }
 
 /* BX (12 dic) · Super Admin › Negocios › «Cancelaciones»: los negocios de las ciudades de la persona que cancelaron pedidos YA aceptados en 30 días,

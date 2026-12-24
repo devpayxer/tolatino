@@ -29,15 +29,19 @@ negocio. Tema: panel._
 - **Fila de hoy** (para quien quiere mesa ahora): la enciendes en **Lo que vendes › Reservaciones**, con los minutos por grupo (para calcular la espera
   que ve el cliente) y el grupo más grande. Sale en tu página mientras estás abierto. En **Hoy** llevas una sola lista, con los que se anotan en la app y
   los que anotas tú con **Anotar a quien llegó**: **Mesa lista** (le avisa al cliente y le guardas la mesa 10 minutos), **Se sentaron** y **Quitar**.
-  Con **Pausar la fila** nadie más se anota desde la app; los que ya están siguen.
+  Con **Pausar la fila** nadie más se anota desde la app; los que ya están siguen. **Quitar** te pregunta antes: quien sale pierde su lugar.
+  Si tocas **Cerrar por hoy** con gente en la fila, te decimos cuántos hay: los que esperan salen y se les avisa, y a quien ya llamaste se le deja media hora. Abrir de nuevo no los devuelve.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | No respondes en 30 minutos con el local abierto (o llega la hora) | La solicitud se cierra sola: **SIN RESPUESTA**. Te llega un aviso («Una solicitud de mesa venció», sin SMS, en el grupo «reservas» de Lo que te avisamos) y el cliente recibe el suyo, una vez cada uno. |
 | «Otra hora» sin ninguna hora libre cerca | Te dice que uses «No hay mesa». |
-| El cliente no contesta tu propuesta en 15 minutos | Se cierra sola y la mesa queda libre. Te llega un aviso («Venció la otra hora») y el cliente recibe el suyo, una vez cada uno. No hay cargo para nadie. |
-| Quieres pasar una mesa confirmada a otra hora | En su detalle, **Proponer otra hora** → eliges una de las horas con mesa de ese día → **Proponer**. Su mesa sigue en pie y le guardas las dos horas hasta que conteste (hasta 2 horas). Te avisamos si acepta, si prefiere su hora o si no contesta. Con menos de 45 minutos para su hora no sale: llámale o escríbele. |
+| Quieres elegir tú el día y la hora de una solicitud | En su detalle, **Proponer otro día u hora** → eliges uno de los días y una de las horas con mesa → **Proponer**. Si el cliente acepta, la mesa queda confirmada en ese día y hora. Le guardas la mesa mientras contesta. |
+| El cliente no contesta tu propuesta para una solicitud | Se cierra sola y la mesa queda libre. Con «Otra hora» tiene 15 minutos. Si elegiste tú la hora: hasta 2 horas para el mismo día, o hasta 24 horas para otro día, y siempre antes de la hora que pidió. El detalle dice hasta cuándo. Te llega un aviso («Venció la otra hora») y el cliente recibe el suyo, una vez cada uno. No hay cargo para nadie. |
+| Quieres pasar una mesa confirmada a otra hora o a otro día | En su detalle, **Proponer otra hora** → eliges uno de los días con mesa y una de sus horas → **Proponer**. Su mesa sigue en pie y le guardas las dos hasta que conteste: hasta 2 horas si es el mismo día, hasta 24 horas si es otro, y siempre antes de su hora. Te avisamos si acepta, si prefiere su hora o si no contesta. Si cierras el día que propusiste antes de que acepte, ya no lo puede aceptar. |
+| No sale «Proponer otra hora» | Falta menos de 45 minutos para su hora, ya hay un cambio esperando respuesta o no te queda mesa para ese grupo en los próximos días. Son 3 propuestas por reservación como mucho. Llámale o escríbele. |
+| Cierras un día que ya tenía mesas | Salen en **Hoy › Reservas en días que cierras**. Ahí decides qué hacer con cada una, sea confirmada o solicitud. |
 | Tienes que cancelar una mesa confirmada | En su detalle, **Cancelar la reservación** → eliges por qué (Ese día cerramos, La mesa no estaba libre, Evento privado, No podemos a esa hora) → **Sí, cancelar**. El cliente lo sabe al momento, lee el motivo y ve otras mesas. La mesa vuelve a salir en tu página, salvo con «Ese día cerramos»: ese día queda cerrado en **Días sin reservaciones** (si no llevas «Lo que vendes», pídeselo a quien lo lleva) y las otras mesas de ese día siguen, así que cancélalas también. Se puede hasta que se acaba el tiempo que guardas la mesa. |
 | Marcas «No llegaron» | El cliente lo sabe al momento y puede decir **Sí fuimos**. Si lo dice, te llega un aviso («Dicen que sí fueron a su mesa») y su detalle lo dice. |
 | Marcaste «No llegaron» por error, o sí vinieron | **Sí vinieron**, en el detalle, hasta 7 días después. Deja de contar en su historial y el cliente recibe el aviso. |
@@ -104,15 +108,19 @@ detalle. Si no puedes, todo queda como estaba.
 - **Today's list** (for people who want a table now): turn it on in **What you sell › Reservations**, with the minutes per group (to estimate the wait
   customers see) and the largest group. It shows on your page while you are open. In **Today** you run one list, with those who join in the app and those
   you add with **Add a walk-in**: **Table ready** (it tells the customer and you hold the table for 10 minutes), **Seated** and **Remove**. With
-  **Pause the list** nobody else joins from the app; those already on it stay.
+  **Pause the list** nobody else joins from the app; those already on it stay. **Remove** asks first: whoever leaves loses their place.
+  If you tap **Close for today** with people on the list, we tell you how many: those waiting come off and are told, and anyone you already called gets half an hour. Reopening does not bring them back.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | You do not reply within 30 minutes of being open (or the time arrives) | The request closes by itself: **NO REPLY**. You get a notice («A table request expired», no SMS, in the «reservations» group of What we tell you) and the customer gets theirs, once each. |
 | "Other time" with no free time nearby | It tells you to use "No table." |
-| The customer does not answer your proposal within 15 minutes | It closes by itself and the table is free again. You get a notice («The other time expired») and the customer gets theirs, once each. No charge for anyone. |
-| You want to move a confirmed table to another time | In its detail, **Suggest another time** → you choose one of that day's times with a table → **Suggest**. Their table stands and you hold both times until they reply (up to 2 hours). We tell you if they accept, prefer their time or do not reply. With less than 45 minutes to go it does not show: call or message them. |
+| You want to choose the day and time for a request yourself | In its detail, **Suggest another day or time** → you choose one of the days and one of the times with a table → **Suggest**. If the customer accepts, the table is confirmed for that day and time. You hold the table while they reply. |
+| The customer does not answer your proposal for a request | It closes by itself and the table is free again. With "Other time" they have 15 minutes. If you chose the time: up to 2 hours for the same day, or up to 24 hours for another day, and always before the time they asked for. The detail says until when. You get a notice («The other time expired») and the customer gets theirs, once each. No charge for anyone. |
+| You want to move a confirmed table to another time or another day | In its detail, **Suggest another time** → you choose one of the days with a table and one of its times → **Suggest**. Their table stands and you hold both until they reply: up to 2 hours for the same day, up to 24 hours for another day, and always before their time. We tell you if they accept, prefer their time or do not reply. If you close the day you suggested before they accept, they can no longer accept it. |
+| "Suggest another time" does not show | There are less than 45 minutes to go, a change is already waiting for a reply, or you have no table left for that group in the coming days. There are 3 suggestions per reservation at most. Call or message them. |
+| You close a day that already had tables | They show in **Today › Bookings on days you close**. There you decide what to do with each one, confirmed or request. |
 | You have to cancel a confirmed table | In its detail, **Cancel the reservation** → you choose why (We are closed that day, The table was not free, Private event, We can't at that time) → **Yes, cancel**. The customer knows right away, reads the reason and sees other tables. The table goes back on your page, except with "We are closed that day": that day is closed in **Days without reservations** (if you do not run "What you sell", ask whoever does) and the other tables that day stand, so cancel them too. You can do it until the time you hold the table runs out. |
 | You mark "No-show" | The customer knows right away and can say **We did come**. If they do, you get a notice ("They say they did come") and the detail says so. |
 | You marked "No-show" by mistake, or they did come | **They did come**, in the detail, up to 7 days later. It stops counting in their history and the customer gets a notice. |

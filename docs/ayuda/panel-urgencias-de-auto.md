@@ -20,7 +20,8 @@ Tu negocio debe cumplir todo esto; si falta algo, no te llegan:
 En **Lo que vendes › Servicios**, abre tu servicio de grúa. Verás **Qué urgencias atiendes** con cinco opciones: **Remolque**, **Ponchadura**,
 **Sin gasolina**, **Paso de corriente** y **Abrir el carro**. Toca las que haces; las marcadas se ven resaltadas. Toca otra vez para quitar una. Al
 guardar el servicio, solo te llegan urgencias de esos tipos.
-- **Si no marcas ninguna**, recibes las de tus especialidades (por ejemplo, un negocio de llantas recibe Ponchadura).
+- **Si no marcas ninguna**, ese servicio vale por su especialidad. Si tienes varios servicios de grúa sin especialidad y sin marcar, no te llegan urgencias
+  con ellos: marca para qué es cada uno, y así un cambio de goma nunca se pide como remolque.
 - Este bloque solo sale en el servicio de grúa; en los demás servicios no hay nada que marcar.
 
 ## Cómo se usa
@@ -55,6 +56,7 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 |---|---|
 | Dos negocios aceptan a la vez | Gana uno; el otro ve «Ya la tomó otro negocio» y le llega el aviso. |
 | Pasaron los minutos | «Pasaron los … minutos: la emergencia se cerró.» |
+| La tomó otro, se cerró, la cancelaste o el cliente la canceló | Te queda el número, qué pidieron, cuándo te la mandamos y en qué quedó. Lo del cliente (nombre, nota, vehículo, fotos y zona) ya no se ve en la emergencia. **Ver la visita** sale solo si la visita es tuya: esa cita queda en tu historial. |
 | Cancelas una que tomaste | Sale en el momento a los demás y a ti no te vuelve a salir. Dejas de ver la dirección, cómo entrar, el destino y el teléfono. |
 | Llega la hora que prometiste y no marcaste **Llegué** | Te avisamos. 15 minutos después el cliente puede buscar a otro; si lo hace, te llega «No vayas». |
 | Marcas **Llegué** | El cliente recibe un aviso en el momento. Márcalo solo al estar en el lugar: si no hay nadie, puede buscar a otro. |
@@ -95,7 +97,8 @@ Your business must meet all of this; if something is missing, they do not reach 
 In **What you sell › Services**, open your tow service. You will see **Which roadside jobs you take** with five options: **Tow**, **Flat tire**,
 **Out of gas**, **Jump start** and **Car lockout**. Tap the ones you do; the marked ones are highlighted. Tap again to remove one. When you save the
 service, you only get emergencies of those types.
-- **If you mark none**, you get the ones for your specialties (for example, a tire shop gets Flat tire).
+- **If you mark none**, that service counts for its specialty. If you have several tow services with no specialty and no mark, you get no emergencies with
+  them: mark what each one is for, so a tire change is never requested as a tow.
 - This block only shows on the tow service; other services have nothing to mark.
 
 ### How to use it
@@ -130,6 +133,7 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 |---|---|
 | Two businesses accept at the same time | One wins; the other sees «Another business took it» and gets the notice. |
 | The minutes passed | «The … minutes passed: the emergency closed.» |
+| Another business took it, it closed, you cancelled it or the customer did | You keep the number, what they asked for, when we sent it and how it ended. The customer's details (name, note, vehicle, photos and area) no longer show in the emergency. **See the visit** shows only if the visit is yours: that booking stays in your history. |
 | You cancel one you took | It goes to the others right away and does not come to you again. You stop seeing the address, how to get in, the destination and the phone. |
 | The time you promised comes and you did not mark **I arrived** | We tell you. 15 minutes later the customer can find someone else; if they do, you get «Do not go». |
 | You mark **I arrived** | The customer gets a notice right away. Mark it only when you are there: if nobody is there, they can find someone else. |

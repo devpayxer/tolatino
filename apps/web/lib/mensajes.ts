@@ -2,6 +2,7 @@ import "server-only";
 import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql } from "./config";
+import { FOTO_NEG } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { tapar } from "./compa/tapar";
@@ -73,7 +74,7 @@ export type Hilo = { id: string; negocio: string; nombre: string; foto: string |
 export async function misHilos(userId: string, antes?: string | null): Promise<{ hilos: Hilo[]; mas: string | null }> {
   const L = (await qAcceso<Hilo & { cur: string }>({ usuario: userId }, 
     `select t.id::text, t.business_id as negocio, b.name as nombre, t.context as ctx, t.last_text as last, t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.user_unread as unread,
-            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto,
+            ${FOTO_NEG("b")} as foto,
             ${ISO("t.last_at")} || '|' || t.id as cur
        from chat_threads t join businesses b on b.id = t.business_id
       where t.user_id = $1 and t.last_text is not null and ($2::text is null or (t.last_at, t.id) < (split_part($2, '|', 1)::timestamptz, split_part($2, '|', 2)::bigint))
@@ -117,7 +118,7 @@ export async function conversacionCliente(userId: string, negocio: string, opId?
     `select b.id, b.name as nombre, coalesce(c.name ->> 'es', b.category_id) as cat, s.rating_avg::float as rating, b.status = 'active' as activo,
             coalesce(negocio_abierto(b.id, now() at time zone ci.timezone), false) as abierto,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as "dueño",
-            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto
+            ${FOTO_NEG("b")} as foto
        from businesses b join cities ci on ci.id = b.city_id left join categories c on c.id = b.category_id left join business_stats_cache s on s.business_id = b.id
       where b.id = $1`, [String(negocio ?? "")])).rows[0];
   if (!b) return null;
@@ -236,12 +237,14 @@ async function avisarEquipo(negocio: string, v: Record<string, string | { es: st
   for (const u of L) await avisar(u.id, "biz_msg", v, { deNegocio: negocio, href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId] });
 }
 
-/* ── Negocio ── */
+/* ── Negocio ──
+   23 dic (S-73) · En la vista del equipo (soloLectura) salen cuántos mensajes hay, con quién y la fecha; el texto no se lee de la base. El equipo lee una
+   conversación solo desde su caso abierto (Colas › Mensajes reportados). Guardián panelEquipoSoloLectura. */
 export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean };
 export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
   const [L, k] = await Promise.all([
     qAcceso<HiloNeg & { cur: string }>({ negocio }, 
-      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, t.last_text as last,
+      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, case when $4::boolean then null else t.last_text end as last,
               t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
               t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
@@ -249,13 +252,14 @@ export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "t
          from chat_threads t join users u on u.id = t.user_id
         where t.business_id = $1 and t.last_text is not null and ($2 = 'todas' or t.biz_unread > 0)
           and ($3::text is null or (t.last_at, t.id) < (split_part($3, '|', 1)::timestamptz, split_part($3, '|', 2)::bigint))
-        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null]),
+        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura()]),
     qAcceso<{ n: number; auto: boolean }>({ negocio }, `select (select count(*)::int from chat_threads where business_id = $1 and biz_unread > 0) as n, (select chat_auto_reply from businesses where id = $1) as auto`, [negocio]),
   ]);
   const mas = L.rows.length > 40 ? L.rows[39]!.cur : null;
   return { hilos: L.rows.slice(0, 40).map(({ cur: _c, ...h }) => { void _c; return h; }), mas, sinLeer: k.rows[0]?.n ?? 0, auto: !!k.rows[0]?.auto };
 }
-export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; equipo: { id: string; nombre: string }[] };
+export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; equipo: { id: string; nombre: string }[];
+  tapada?: { n: number; desde: string | null; hasta: string | null } };
 export async function conversacionNegocio(negocio: string, threadId: string, yo?: string | null, opNum?: string | null): Promise<ConvNeg | null> {
   const t = (await qAcceso<{ id: string; quien: string; uid: string; ctx: Bi | null; unread: number; lleva: string | null; llevaId: string | null; bloqueado: boolean; tel: boolean }>({ negocio }, 
     `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.user_id::text as uid, t.context as ctx, t.biz_unread as unread,
@@ -263,6 +267,10 @@ export async function conversacionNegocio(negocio: string, threadId: string, yo?
             t.blocked_at is not null as bloqueado, t.phone_shared_at is not null as tel
        from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return null;
+  if (soloLectura()) {
+    const k = (await qAcceso<{ n: number; desde: string | null; hasta: string | null }>({ negocio }, `select count(*)::int as n, ${ISO("min(m.created_at)")} as desde, ${ISO("max(m.created_at)")} as hasta from chat_messages m where m.thread_id = $1`, [t.id])).rows[0];
+    return { id: t.id, quien: t.quien, ctx: t.ctx, msjs: [], lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, equipo: [], tapada: k ?? { n: 0, desde: null, hasta: null } };
+  }
   const [M, E] = await Promise.all([
     qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", ""), [t.id]),
     db().query<{ id: string; nombre: string }>(

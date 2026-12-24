@@ -3,7 +3,8 @@ import { avisarNegocio } from "@/lib/avisos";
 import { db } from "@/lib/db";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { ENTORNO } from "@/lib/entorno";
-import { rsvEnviar, rsvHoras, rsvRapido, rsvRetener, type DetallesIn } from "@/lib/reservas";
+import { venceDeAviso } from "@/lib/plazo-negocio";
+import { MESA_MIN, rsvEnviar, rsvHoras, rsvRapido, rsvRetener, type DetallesIn } from "@/lib/reservas";
 
 /* Reservar mesa desde la ficha (pestaña Reservaciones). Ver las horas no pide cuenta; retener y enviar sí. El servidor
    vuelve a revisar la mesa en cada paso: nadie reserva una mesa ocupada aunque dos lo intenten a la vez. */
@@ -36,6 +37,7 @@ export async function enviarMesa(hold: string, f: DetallesIn): Promise<{ ok: tru
   const u = await yo();
   if (!u?.first_name) return { ok: false, entrar: true, msg: { es: "Entra para reservar.", en: "Sign in to book." } };
   const r = await rsvEnviar(u.id, String(hold ?? ""), f && typeof f === "object" ? f : {}, ENTORNO);
+  if (r.ok && r.ya) return r; // Seguridad · S-65
   if (r.ok && r.cambio === "pend") await avisarCambio(r.numero, u.first_name);
   else if (r.ok && !r.cambio) await avisarDeMesa(r.numero, u.first_name);
   return r;
@@ -52,5 +54,5 @@ async function avisarCambio(numero: string, cliente: string) {
 }
 async function avisarDeMesa(numero: string, cliente: string) {
   const o = (await db().query<{ biz: string; st: string }>(`select business_id as biz, status as st from operations where number = $1 and kind = 'table'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
-  if (o) await avisarNegocio(o.biz, "biz_req", { tipo: { es: "reservación", en: "reservation" }, cliente, min: 10 }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
+  if (o) await avisarNegocio(o.biz, "biz_req", { tipo: { es: "Nueva reservación", en: "New reservation" }, cliente, min: MESA_MIN, ...(await venceDeAviso(numero)) }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
 }

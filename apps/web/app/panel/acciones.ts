@@ -13,12 +13,15 @@ import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
+import { mirando, type ResHorario } from "./mirando";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Lo que el dueño cambia desde el panel (Tu página · Hoy · Fotos · Horario · Quiénes somos). Cada acción: mismo
    sitio, miembro activo con acceso a esa parte (decide el servidor), datos revisados, y una línea en la auditoría
    (solo inserción). La pantalla solo muestra. */
 type Bi = { es: string; en: string };
-export type Res = { ok: true } | { ok: false; mensaje: Bi };
+/* confirma: un precio ya guardado cambia diez veces o más; la pantalla enseña el antes y el después, y se guarda solo con esa misma lista (lib/dinero-comun pideConfirmar). */
+export type Res = { ok: true; aviso?: Bi } | { ok: false; mensaje: Bi; confirma?: CambioPrecio[] }; // aviso: se guardó, y esto es lo que hay que decir en vez de «ya se ve» (1146)
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -38,14 +41,14 @@ const recontarFotos = (c: PoolClient, id: string) =>
   c.query(`update business_stats_cache set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'), updated_at = now() where business_id = $1`, [id]);
 
 /* ── Hoy · «Cerrar por hoy» / «Abrir de nuevo» ── */
-export async function cerrarPorHoy(id: string, cerrar: boolean): Promise<Res> {
+export async function cerrarPorHoy(id: string, cerrar: boolean): Promise<ResHorario> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
-  await tx(async (c) => {
+  const g = await mirando(a, async (c) => {
     await ponerCierreDeHoy(c, a.negocio.id, !!cerrar); // C-4a · con el candado de pedir: ninguno entra a medio cerrar
     await auditar(c, a, cerrar ? "panel.cerrar_hoy" : "panel.abrir_hoy", null, null);
   });
-  return { ok: true };
+  return g.res;
 }
 
 /* ── C-001 · Video de presentación: «Quitar» (el aprobado y el que está en revisión). Se sube con /api/negocio/video. Nada se borra:
@@ -57,9 +60,10 @@ export async function videoQuitar(id: string): Promise<Res> {
     const L = (await c.query<{ id: string }>(`update business_videos set status = 'quitado', ended_at = now() where business_id = $1 and status in ('aprobado', 'revision') returning id::text`, [a.negocio.id])).rows;
     for (const v of L) await c.query(`update queue_items set status = 'decided', decision = 'quitado', reason = 'El negocio quitó su video.', decided_at = now() where queue = 'medios' and subject_kind = 'business_video' and subject_id = $1 and status = 'open'`, [v.id]);
     if (L.length) await auditar(c, a, "negocio.video.quitar", { videos: L.length }, null);
-    return L.length;
+    return L.map((x) => x.id);
   });
-  if (!n) return no("No tienes un video puesto.", "You don’t have a video up.");
+  if (!n.length) return no("No tienes un video puesto.", "You don’t have a video up.");
+  await (await import("@/lib/video-archivo")).conciliarYa(...n); // S-47 · sale de su dirección pública
   return { ok: true };
 }
 
@@ -149,7 +153,7 @@ export async function logoPoner(id: string, mediaId: string | null): Promise<Res
 /* ── Horario ── Free: un tramo por día. Pro: dos. */
 /* Iglesias (Ig-1, S4): la tarjeta de una despensa dice «Hoy 9 AM a 12 PM»; si cambia el horario o un día especial, se rehace en la misma transacción. */
 const alDiaFe = async (c: PoolClient, a: Acceso) => { if (a.negocio.category_id === "NEG-FE") await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); };
-export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res> {
+export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!Array.isArray(dias) || dias.length !== 7) return no("Falta algún día.", "A day is missing.");
@@ -158,7 +162,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
   if (limpio.some((d) => d.on && d.two) && !(await esPro(a.negocio.id))) return no("Con Free: un horario por día.", "On Free: one window per day.");
   const filas = aBase(limpio);
   const antes = (await db().query(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [a.negocio.id])).rows;
-  await tx(async (c) => {
+  const g = await mirando(a, async (c) => {
     for (const f of filas) {
       await c.query(
         `insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, $3, $4::jsonb)
@@ -169,7 +173,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
     await auditar(c, a, "panel.horario", antes, filas);
     await alDiaFe(c, a);
   });
-  return { ok: true };
+  return g.res;
 }
 
 /* ── 9n · Panel › Más › Lo que te avisamos (L934, hueco #10): el dueño (o quien tiene todo el panel) apaga o enciende un grupo de avisos del
@@ -196,12 +200,12 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/, HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 async function hoyNegocio(id: string): Promise<string> {
   return (await db().query<{ d: string }>(`select (now() at time zone ci.timezone)::date::text as d from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [id])).rows[0]?.d ?? hoyEn();
 }
-export async function feriadoMarcar(id: string, key: string, dia: string, cierra: boolean): Promise<Res> {
+export async function feriadoMarcar(id: string, key: string, dia: string, cierra: boolean): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const f = (await db().query<{ name: { es: string; en: string } }>(`select name from holiday_catalog where key = $1 and day = $2::date`, [String(key ?? ""), FECHA.test(String(dia)) ? dia : "1900-01-01"])).rows[0];
   if (!f) return no("Ese feriado no está en el calendario.", "That holiday is not on the calendar.");
-  await tx(async (c) => {
+  const g = await mirando(a, async (c) => {
     if (cierra) {
       await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, label, holiday_key, created_by) values ($1, 'holiday', $2::date, $2::date, true, $3::jsonb, $4, $5)
                      on conflict (business_id, holiday_key, date_from) where status = 'active' and holiday_key is not null do nothing`, [a.negocio.id, dia, JSON.stringify(f.name), key, a.yo.id]);
@@ -211,9 +215,9 @@ export async function feriadoMarcar(id: string, key: string, dia: string, cierra
     await auditar(c, a, "panel.feriado", null, { feriado: f.name.es, día: dia, cierra: !!cierra });
     await alDiaFe(c, a);
   });
-  return { ok: true };
+  return g.res;
 }
-export async function especialAgregar(id: string, x: { kind: string; desde: string; hasta: string; cerrado: boolean; a?: string; b?: string; nombre?: string }): Promise<Res> {
+export async function especialAgregar(id: string, x: { kind: string; desde: string; hasta: string; cerrado: boolean; a?: string; b?: string; nombre?: string }): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const kind = ["vacation", "own", "season"].includes(String(x?.kind)) ? String(x.kind) : null;
@@ -236,26 +240,26 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
   if (kind === "season" && (await db().query(`select 1 from special_hours where business_id = $1 and status = 'active' and kind = 'season'`, [a.negocio.id])).rowCount)
     return no("Ya tienes una temporada: quítala para poner otra.", "You already have a season: remove it to set another.");
   const label = nombre ? { es: nombre, en: nombre } : null;
-  await tx(async (c) => {
+  const g = await mirando(a, async (c) => {
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
       [a.negocio.id, kind, d1, d2, cerrado, JSON.stringify(ranges), label ? JSON.stringify(label) : null, a.yo.id]);
     await auditar(c, a, "panel.dia_especial", null, { tipo: kind === "vacation" ? "vacaciones" : kind === "season" ? "temporada" : "día propio", desde: d1, hasta: d2, cerrado, horas: ranges.map((r) => r.join("–")).join(", ") || null });
     await alDiaFe(c, a);
   });
-  return { ok: true };
+  return g.res;
 }
-export async function especialQuitar(id: string, eid: string): Promise<Res> {
+export async function especialQuitar(id: string, eid: string): Promise<ResHorario> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(eid))) return no("Ese día ya no está.", "That day is no longer there.");
-  const r = await tx(async (c) => {
+  const g = await mirando(a, async (c) => {
     const r = (await c.query<{ desde: string; hasta: string }>(`update special_hours set status = 'removed', removed_at = now() where id = $1::bigint and business_id = $2 and status = 'active' returning date_from::text as desde, date_to::text as hasta`, [eid, a.negocio.id])).rows[0];
     if (r) await auditar(c, a, "panel.dia_especial_quitar", { desde: r.desde, hasta: r.hasta }, null);
     await alDiaFe(c, a);
     return r;
   });
-  if (!r) return no("Ese día ya no está.", "That day is no longer there.");
-  return { ok: true };
+  if (g.res.ok && !g.r) return no("Ese día ya no está.", "That day is no longer there.");
+  return g.res;
 }
 
 /* ── Quiénes somos ── 300 caracteres por idioma; lo que hay en tu negocio = claves del catálogo de su categoría. */

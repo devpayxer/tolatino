@@ -1,6 +1,7 @@
 /* C-6, pieza 5 (docs/diseno/plan/c6-menu-y-alergias.md, reglas 7 y 10) · Un combo, sin base ni cookies: la pantalla y el servidor arman aquí lo mismo. Un hueco es un grupo más de
    lib/linea-menu.ts (clave «c» + su id) y cada parte, una opción con lo que suma y los grupos de ese plato. Aquí no se suma dinero: eso es de cuentaLinea.
    Comparado (regla 4): Toast (el combo tiene su precio y cada elección puede sumar) y DoorDash (de cuántos a cuántos por grupo, y tope por opción). */
+import { leerDinero } from "./dinero-comun";
 import { cabe, cuentaLinea, platoAgotado, topeOpcion, type Elegida, type GrpLinea, type Grupos, type OpLinea } from "./linea-menu";
 
 export type Bi = { es: string; en: string };
@@ -74,11 +75,10 @@ export type HuecoIn = { id?: string | null; es: string; en: string; req: boolean
 export type HuecoOk = { id: string | null; name: Bi; req: boolean; min: number; max: number; p: { id: string; extra: number; max: number }[] };
 const ID = /^[1-9]\d{0,17}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
-/* «1.50» → 150, sin coma flotante. En blanco, negativo o mal escrito → null: nunca se guarda como gratis. */
+/* «1.50» o «1,50» → 150, con el lector de toda la app (lib/dinero-comun.ts). En blanco, negativo o mal escrito → null: nunca se guarda como gratis. */
 export function centavosDe(v: unknown): number | null {
-  const m = /^(\d{1,5})(?:\.(\d{0,2}))?$/.exec(typeof v === "string" ? v.trim() : "");
-  const c = m ? Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0")) : null;
-  return c !== null && c <= EXTRA_MAX ? c : null;
+  const r = typeof v === "string" ? leerDinero(v, { min: 0, max: EXTRA_MAX / 100, cero: true }) : null;
+  return r?.ok ? r.v : null;
 }
 const entero = (v: unknown, a: number, z: number): number | null => (typeof v === "number" && Number.isInteger(v) && v >= a && v <= z ? v : null);
 /* ¿Se puede llenar con lo que hay, estando todo disponible? La que abre otro grupo se elige una sola vez (la misma regla que al cobrar). */

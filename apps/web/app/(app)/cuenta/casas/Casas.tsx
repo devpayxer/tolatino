@@ -9,6 +9,7 @@ import type { MiCasa } from "@/lib/mi-casa";
 import { refrescar } from "@/lib/nativo/senal";
 import { Marco, useCuentaUi, type Bloque, type Campo, type Yo } from "../Marco";
 import { casaElegir, casaGuardar, casaQuitar } from "./acciones";
+import { faltaDeCasa } from "../../n/[id]/Oficios";
 
 type F = Record<"address" | "kind" | "tenure" | "beds" | "baths" | "sqft" | "year" | "pets" | "heat" | "heatAge" | "wh" | "whAge" | "access", string>;
 const deCasa = (c: MiCasa | null, dir: string): F => ({ address: c?.address ?? dir, kind: c?.kind ?? "", tenure: c?.tenure ?? "", beds: c?.beds != null ? String(c.beds) : "", baths: c?.baths != null ? String(c.baths) : "", sqft: c?.sqft ? String(c.sqft) : "",
@@ -53,6 +54,7 @@ export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiC
       { k: E2("DÓNDE ESTACIONAR Y CÓMO ENTRAR", "PARKING AND ACCESS"), opt: E2("OPCIONAL", "OPTIONAL"), v: f.access, onV: (x) => pon("access", x), max: 120, ph: E2("Ej.: entrada al lado, timbre no sirve", "E.g. side entrance, doorbell is broken") },
     ] },
     { type: "note", tone: "info", ic: "lock", s: E2("La dirección exacta solo la ve el negocio que confirma tu visita.", "Only the business that confirms your visit sees the exact address.") },
+    !!faltaDeCasa(es, f.address, f.kind, f.tenure) && { type: "note", tone: "warn", ic: "info", s: faltaDeCasa(es, f.address, f.kind, f.tenure) },
     { type: "acts", btns: [[E2("Guardar casa", "Save home"), "primary", "check", guardar, ocupado || !f.address || !f.kind || !f.tenure], [E2("Volver", "Back"), "secondary", "chevronLeft", cerrar]], cols: "repeat(2,minmax(0,220px))" },
   ] : [];
   const lista: (Bloque | false)[] = [

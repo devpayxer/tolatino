@@ -1,8 +1,11 @@
 import "server-only";
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import type { PoolClient } from "pg";
+import { CARA_NEG } from "./foto-se-ve";
 import { avisar, avisarMuchos } from "./avisos";
 import { avisarCom } from "./avisos-comunidad";
 import { db, tx } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { cfgSql, valor } from "./config";
 import { revisarComentario } from "./comunidad-filtro";
 import { nombreConMarca, porcentajes, type Anf, type Pub } from "./comunidad-comun";
@@ -49,8 +52,8 @@ const CCOLS = `
   case when c.created_at > now() - make_interval(mins => ${EDITAR}) then ${ISO(`c.created_at + make_interval(mins => ${EDITAR})`)} end as editar_hasta,
   c.parent_id::text as parent, c.reply_to_id::text as reply_to, c.score::text || '|' || c.id as cur_top, c.id::text as cur_new,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
-  coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto`;
-const CJOINS = `left join businesses b on b.id = c.business_id left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]`;
+  ${CARA_NEG("b")} as biz_foto`;
+const CJOINS = `left join businesses b on b.id = c.business_id left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]`;
 type FilaCm = {
   id: string; autor: string; body: string; lang: Cm["lang"]; at: string; up: number; dn: number; score: number; status: Cm["estado"]; parent: string | null; reply_to: string | null;
   cur_top: string; cur_new: string; biz_id: string | null; biz_name: string | null; biz_ver: boolean; biz_rating: number | null; biz_reviews: number | null; biz_sub: Bi | null; biz_foto: string | null;
@@ -232,6 +235,13 @@ export async function comentar(userId: string, postId: string, e: EntradaCm, don
     // 5d · La sanción viva decide (silencio: no comenta; «bloquear publicación»: sí comenta) y el límite del día (los borrados cuentan).
     const ef = await efectoSancion(c, userId);
     if (!ef.comentar) return noPuede(ef, { es: "comentar", en: "comment" });
+    // Seguridad · S-65
+    await unoPorUno(c, "comentar", userId);
+    const igual = (await c.query<{ id: string }>(
+      `select id::text from com_comments where author_user_id = $1::uuid and created_at > now() - interval '10 minutes' and post_id = $2::bigint and parent_id is not distinct from $3::bigint and reply_to_id is not distinct from $4::bigint
+          and body = $5 and business_id is not distinct from $6::text and status = 'visible' order by com_comments.id desc limit 1`,
+      [userId, p.id, e.parent ?? null, e.replyTo && e.replyTo !== e.parent ? e.replyTo : null, e.body.trim(), e.business ? String(e.business) : null])).rows[0];
+    if (igual) return { ok: true as const, id: igual.id, crisis: false };
     const lim = await limiteDia(c, userId, "comentarios");
     if (!lim.ok) return lim;
     let parentAutor: string | null = null, replyAutor: string | null = null, replyTo: string | null = null;
@@ -265,7 +275,7 @@ export async function comentar(userId: string, postId: string, e: EntradaCm, don
     if (String(err?.constraint ?? "").endsWith("_datos")) return no("No publiques teléfonos ni datos de nadie.", "Don't post phone numbers or anyone's details.", "texto");
     throw err;
   });
-  if (!r.ok || !("avisos" in r)) return r;
+  if (!r.ok || !("avisos" in r) || !r.avisos) return r;
   // Después de guardar (los avisos nunca rompen el comentario). 18 dic · Agrupados como Facebook (lib/avisos-comunidad.ts): los comentarios por
   // publicación, las respuestas por comentario; las menciones, una por una. Llevan justo al comentario (#c<id>).
   const yo = (await autores([userId]))(userId), texto = (e.body.trim() || "").slice(0, 80) || "—";
