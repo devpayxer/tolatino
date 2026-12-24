@@ -136,6 +136,30 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
   const tt = uno(`insert into ticket_types (event_id, city_id, cfg_key, name, price_cents, quantity) values (${EV}, 'hzl', 'general', ${J({ es: 'General', en: 'General' })}, 1500, 20) returning id`);
   const cod = sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, admits, kind, price_cents, fee_cents) values (${FE}, ${EV}, 'hzl', ${tt}, ${opB}, '${ig.U}', 1, 'paid', 1500, 175) returning code`).split('\n')[0];
   const BO = app('apps/web/lib/boletos-admin.ts'), EA = app('apps/web/lib/evt-admin.ts');
+  // Filas 3, 4 y 11: el archivo y «Ver como» del equipo, y Negocio 360 › Operación
+  const Y = app('apps/web/lib/datos/exportar.ts'), VCO = app('apps/web/lib/ver-como.ts'), AD = app('apps/web/lib/acceso-db.ts'), OP = app('apps/web/lib/admin-negocio-oper.ts');
+  for (const v of V) {
+    const q = (a, m) => ok(a, `${v.k}: ${m}`);
+    sql(`insert into favorites (user_id, kind, target_id) values ('${v.U}', 'business', '${v.id}'); insert into notifications (user_id, city_id, tpl, title, body, href) select '${v.U}', 'hzl', key, '${v.TXT}', '${v.TXT}', '/n/${v.id}' from notif_templates order by key limit 1; update help_requests set reply = '${v.TXT}' where id = ${v.hid}`);
+    const T = ['operations', 'help_requests', 'payments', 'support_cases', 'support_messages', 'favorites', 'notifications', 'chat_threads', 'chat_messages'], D = await Y.datosDeCuenta(v.U), de = (L) => L.filter((z) => T.includes(z.tabla));
+    const lee = (L) => AD.txAcceso({ usuario: v.U }, (c) => Y.vistaPrevia(de(L), c, 50)), su = await lee(D), eqv = await lee(Y.paraElEquipo(D)), par = (L, k) => L.find((z) => z.k === k)?.filas ?? [];
+    q(T.every((t) => dice(par(su, D.find((z) => z.tabla === t).nombre), v.TXT, v.id, 8517)), 'el archivo de la persona, completo');
+    q(de(D).every((z) => par(su, z.nombre).length === par(eqv, z.nombre).length), 'el del equipo trae las mismas filas');
+    q(v.del ? !dice(eqv, v.TXT, v.id, 8517, v.SVC) : dice(par(eqv, 'pagos'), v.id) && dice(par(eqv, 'casos_de_soporte'), v.TXT) && dice(par(eqv, 'ayudas_con_pedidos'), v.TXT) && !dice(par(eqv, 'avisos'), v.TXT), 'el del equipo, tapado solo en lo reservado');
+    const vc = await AD.txAcceso({ equipo: E }, (c) => VCO.vistaPrevia(Y.paraElEquipo(D), c, eq)); q(dice(vc.find((z) => z.k === 'pagos').filas, 8517) === !v.del && !dice(vc, v.TXT), '«Ver como»: el monto');
+    const o = (await OP.operacion360(v.id, 'all', null)).filas; q(o.length > 0 && (v.del ? o.every((z) => z.reservado && !z.num && z.total === null && z.quien === 'Reservado') : dice(o, v.num, `Persona${v.k}`)), 'Negocio 360 › Operación');
+  }
+  // Un pago en revisión de un negocio frenado: por la referencia de su cobro; se decide con su llave
+  const PR = app('apps/web/lib/pago-en-revision.ts');
+  for (const v of [V[0], V[4]]) {
+    sql(`set session_replication_role = replica; insert into payment_reviews (operation_id, business_id, city_id, due_at) values (${v.op}, '${v.id}', 'hzl', now() + interval '20 hours')`);
+    const x = (await PR.revisionesDe(v.id))[0]; ok(!!x && (v.del ? x.ref === v.pago && !dice(x, v.num) : x.ref === null && x.numero === v.num), `${v.k}: el pago en revisión`);
+    ok((await PR.dejarPago(eq, v.id, x.numero, MOTIVO)).err === null && !(await PR.revisionesDe(v.id)).length, `${v.k}: se decide`);
+  }
+  // Un chat que quedó reservado en un negocio sin nada delicado: el equipo no lo lee; la persona, sí
+  { const v = V[4]; sql(`update chat_threads set compa_reservado_at = now(), last_text = '${v.TXT}' where id = ${v.hilo}`);
+    const D = (await Y.datosDeCuenta(v.U)).filter((z) => ['chat_threads', 'chat_messages'].includes(z.tabla)), lee = (L) => AD.txAcceso({ usuario: v.U }, (c) => Y.vistaPrevia(L, c, 50));
+    const su = await lee(D), e = await lee(Y.paraElEquipo(D)); ok(su.length === 2 && su.every((z) => dice(z, v.TXT)) && e.length === 2 && !dice(e, v.TXT), 'un chat que quedó reservado: la persona lo tiene completo; el equipo, no'); }
   // Quién abrió qué: siempre con su clase y su referencia; el motivo, solo con el permiso más alto
   for (const v of V.filter((x) => x.del)) {
     const A = JSON.parse(uno(`select json_agg(json_build_object('action', action, 'target_kind', target_kind, 'target_id', target_id, 'before', before, 'after', after, 'reason', reason, 'reservado', true)) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and target_id in ('${v.kid}', '${v.op}')`));

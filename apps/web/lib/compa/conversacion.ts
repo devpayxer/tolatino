@@ -12,7 +12,7 @@ import { contextoNegocio, TEMAS, type ContextoNegocio, type Tema } from "./conte
 import { contextoPanel, seccionPedida } from "./contexto-panel";
 import { contextoVecino, type ContextoVecino, type OpRef } from "./contexto-vecino";
 import { opVecino, razonesDe, type RazonK } from "./hoja";
-import { disponible, hiloApagado, DESDE_COMPA_SQL, frenoMensajes, TXT_FRENO } from "./interruptores";
+import { disponible, hiloApagado, DESDE_COMPA_SQL, frenoConCandado, frenoMensajes, TXT_FRENO, type Donde } from "./interruptores";
 import { ErrorModelo, ESQUEMA_COPILOTO, modelo, motorActivo, type Canal, type Lang, type MensajeModelo, type Motor, type Salida, type TrozoModelo, type Uso } from "./modelo";
 import { borradorCopilotoConReglas, ordenConReferencia, responderAutoConReglas, responderConReglas, responderPanelConReglas, soloReferencia, verboPreguntado, type OpCtx } from "./modelo-reglas";
 import { pasarAPersona, type Motivo } from "./persona";
@@ -245,6 +245,8 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
    llama contesta con las reglas fijas. */
 type Consulta = { uso: Uso; canal: Canal; ciudad: string; negocio?: string | null; userId: string | null; convId: number; lang: Lang; sistema: string; datos: Record<string, unknown>; trozos: TrozoModelo[]; vctx?: Contexto;
   historial?: MensajeModelo[];   // 7f · la conversación de Mensajes (ya tapada) en vez de la de El Compa
+  donde?: Donde;
+  sigue?: () => Promise<boolean>;   // 1261 · ¿todavía puede leer esto? Se pregunta justo antes de llamar al modelo
   esquema?: Record<string, unknown> };   // 7g · el esquema de salida del uso (el copiloto); sin él, el de vecino, panel y respuestas
 type Consultado<T> = { ok: true; r: T; motor: Motor } | { ok: false; porque: string };
 type Verificador<T> = (j: unknown) => { ok: true; r: T } | { ok: false; motivo: string };
@@ -264,10 +266,15 @@ async function consultar(x: Consulta & { verificador?: Verificador<unknown> }): 
     .rows.map((r) => ({ de: r.sender === "user" ? "persona" : "compa", texto: tapar(r.text).texto }));
   const entrada = { uso: x.uso, modelo: id, lang: x.lang, sistema: x.sistema, datos: x.datos, trozos: x.trozos, mensajes, maxTokens: cfg.compa_salida_tokens, esperaMs: cfg.compa_espera_ms, esquema: x.esquema };
   const largo = x.sistema.length + JSON.stringify(x.datos).length + JSON.stringify(x.trozos).length + mensajes.reduce((s, z) => s + z.texto.length + 12, 0) + 400;
-  const reserva = await gastar({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null, modelo: id, entradaMax: Math.ceil(largo / 2) + 200, salidaMax: cfg.compa_salida_tokens });
+  const reserva = await gastar({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null, modelo: id, entradaMax: Math.ceil(largo / 2) + 200, salidaMax: cfg.compa_salida_tokens, donde: x.donde });
   if (!reserva.ok) {
     await anotarUso({ reserva: null, conversacion: x.convId, uso: x.uso, ciudad: x.ciudad, negocio: x.negocio ?? null, userId: x.userId, modelo: "reglas", ms: 0, resultado: reserva.por });
     return { ok: false, porque: reserva.por === "cap" ? "tope" : "apagado" };
+  }
+  // Lo último antes de mandar nada: ¿todavía puede leer esto? (una base que falla cuenta como que no). La reserva del gasto se suelta.
+  if (x.sigue && !(await x.sigue().catch(() => false))) {
+    await anotarUso({ reserva: reserva.id, conversacion: x.convId, uso: x.uso, ciudad: x.ciudad, negocio: x.negocio ?? null, userId: x.userId, modelo: id, ms: 0, resultado: "off" });
+    return { ok: false, porque: "ya_no" };
   }
   const t0 = Date.now();
   let sal: Salida;
@@ -661,19 +668,19 @@ export type ModoAuto = (typeof MODOS_AUTO)[number];
 /* 9n-7 · ¿Contesta El Compa este mensaje y cuándo? «ahora» (fuera de tu horario o siempre) o «espera» (si nadie del negocio contesta en
    compa_auto_espera_min). null = no contesta (Mensajes sigue como siempre, con la fija si la tiene). */
 /* Crisis en el hilo de un negocio: solo donde el negocio tiene encendidas sus respuestas de El Compa. Cada vez que lo escribe. */
-export async function crisisEnHilo(negocio: string, texto: string): Promise<boolean> {
+export async function crisisEnHilo(negocio: string, texto: string, donde: Donde): Promise<boolean> {
   // Doctores, abogados, reservados y Profesionales: El Compa no escribe solo en esos mensajes, tampoco esto (interruptores.ts); el chat lleva la línea fija del 911 y el 988.
-  if ((await frenoMensajes(negocio)) || !esCrisisCompa(texto)) return false;
+  if ((await frenoMensajes(negocio, false, donde)) || !esCrisisCompa(texto)) return false;
   return !!(await qAcceso<{ si: boolean }>({ sistema: "compa-auto" },
     `select (s.enabled and b.status = 'active') as si from businesses b join compa_business_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]?.si;
 }
-export async function cuandoContesta(negocio: string, hilo: string | null, userId: string): Promise<"ahora" | "espera" | null> {
+export async function cuandoContesta(negocio: string, hilo: string | null, userId: string, donde: Donde = hilo): Promise<"ahora" | "espera" | null> {
   // Lectura barata primero (la mayoría de los negocios no lo tiene encendido): solo entonces la decisión completa.
   const m = (await db().query<{ on: boolean; cuando: string }>(`select enabled as on, coalesce("when", 'closed') as cuando from compa_business_settings where business_id = $1`, [negocio])).rows[0];
-  if (!m?.on || !(await debeContestarAuto(negocio, hilo, userId))) return null;
+  if (!m?.on || !(await debeContestarAuto(negocio, hilo, userId, donde))) return null;
   return m.cuando === "no_reply_10m" ? "espera" : "ahora";
 }
-export async function debeContestarAuto(negocio: string, hilo: string | null, userId: string): Promise<boolean> {
+export async function debeContestarAuto(negocio: string, hilo: string | null, userId: string, donde: Donde = hilo): Promise<boolean> {
   const r = (await qAcceso<{ on: boolean; pro: boolean; cuando: string; ciudad: string; abierto: boolean; hoy: number }>({ sistema: "compa-auto" }, 
     `select coalesce(s.enabled, false) as on, compa_negocio_pro(b.id) as pro, coalesce(s."when", 'closed') as cuando, b.city_id as ciudad,
             coalesce(negocio_abierto(b.id, now() at time zone c.timezone), false) as abierto,
@@ -682,9 +689,9 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
   // 9n-7 · CUÁNDO: «Fuera de tu horario» (closed) solo con el negocio cerrado; «Si no contestas en N min» (no_reply_10m) y «Siempre, al instante»
   // (always) a cualquier hora. La espera de no_reply_10m la lleva el hilo (compa_wait_until), no esta lectura.
   if (!r || !r.on || !r.pro || !MODOS_AUTO.includes(r.cuando as ModoAuto) || (r.cuando === "closed" && r.abierto)) return false;
-  if (await frenoMensajes(negocio)) return false; // Seguridad · S-36 · contesta su gente (y el hilo que ya esperaba cae en «como antes»)
+  if (await frenoMensajes(negocio, false, donde)) return false; // Seguridad · S-36 · contesta su gente (y el hilo que ya esperaba cae en «como antes»)
   const [d, tope, lim, off, n] = await Promise.all([
-    disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio }), alTope(), valores("compa_auto_dia_negocio", "compa_msgs_hora", "compa_msgs_dia"),
+    disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio, donde }), alTope(), valores("compa_auto_dia_negocio", "compa_msgs_hora", "compa_msgs_dia"),
     hilo ? hiloApagado(hilo) : Promise.resolve(false),
     qAcceso<{ h: number; d: number }>({ sistema: "compa-auto" }, `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [userId]),
   ]);
@@ -693,9 +700,9 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
 
 // Exportada para la batería de El Compa (scripts/compa/bateria/servidor.mjs): es el camino de las respuestas automáticas y de «Sugerir respuesta».
 export async function respuestaAuto(q: { userId: string | null }, x: { borrador: boolean; convId: number; ciudad: string; negocio: { id: string; nombre: string }; lang: Lang; ultimo: string;
-  historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal; crisis?: boolean }): Promise<Auto | { off: true; porque: string }> {
+  historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal; crisis?: boolean; donde?: Donde }): Promise<Auto | { off: true; porque: string }> {
   // Doctores, abogados y reservados: ni la respuesta ni el borrador; el resto de Profesionales: solo el borrador. Última puerta, antes de leer nada.
-  const freno = await frenoMensajes(x.negocio.id, x.borrador);
+  const freno = await frenoMensajes(x.negocio.id, x.borrador, x.donde ?? null);
   if (freno) return { off: true, porque: freno };
   const lang = x.lang, N = x.negocio.nombre;
   const pasar = (l: Bi, porque: string): Auto => (x.borrador ? { texto: LINEAS_AUTO.borradorRevisar[lang], pasar: false, motor: "reglas", fuente: null, porque: `borrador:${porque}` }
@@ -721,10 +728,12 @@ export async function respuestaAuto(q: { userId: string | null }, x: { borrador:
     return { texto: w.r.respuesta, pasar: false, motor: "reglas", fuente: "pagina", porque };
   };
   // ── El modelo (Haiku): por el tope, con tiempo máximo y verificado; y verificarAuto encima ──
-  const base = { canal: x.canal ?? ("app" as Canal), ciudad: x.ciudad, negocio: x.negocio.id, userId: q.userId, convId: x.convId, lang, trozos, vctx, historial: x.historial ?? undefined };
+  const base = { canal: x.canal ?? ("app" as Canal), ciudad: x.ciudad, negocio: x.negocio.id, userId: q.userId, convId: x.convId, lang, trozos, vctx, historial: x.historial ?? undefined, donde: x.donde,
+    // La conversación pudo pasar a tratar de algo que El Compa no lee mientras se armaba todo esto: se vuelve a mirar, con su candado, justo antes de llamar al modelo.
+    sigue: async () => !(x.donde && x.donde !== "ajustes" ? await txAcceso({ sistema: "compa-auto" }, (c) => frenoConCandado(c, x.negocio.id, x.borrador, x.donde!)) : await frenoMensajes(x.negocio.id, x.borrador, x.donde ?? null)) };
   const q2 = x.borrador ? await consultar({ ...base, uso: "owner", sistema: SISTEMA_BORRADOR, datos: { ...x.ctx.datos, borrador: true } })
     : await consultar({ ...base, uso: "auto_reply", sistema: SISTEMA_AUTO, datos: x.ctx.datos });
-  if (!q2.ok) return q2.porque === "tope" || q2.porque === "apagado" ? { off: true, porque: q2.porque } : reglas(q2.porque);
+  if (!q2.ok) return q2.porque === "tope" || q2.porque === "apagado" || q2.porque === "ya_no" ? { off: true, porque: q2.porque } : reglas(q2.porque);
   const w = verificarAuto(q2.r);
   if (!w.ok) return reglas(`verificador:${w.motivo}`);
   const r = w.r;
@@ -782,7 +791,7 @@ async function comoAntes(t: HiloAuto, porque: string): Promise<string> {
 }
 
 async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
-  if (await frenoMensajes(t.negocio)) return comoAntes(t, "ya_no"); // antes de leer el hilo: donde El Compa no entra, lo de siempre
+  if (await frenoMensajes(t.negocio, false, t.id)) return comoAntes(t, "ya_no"); // antes de leer el hilo: donde El Compa no entra, lo de siempre
   // Lo que el cliente escribió y nadie contestó todavía (lo del negocio o una respuesta automática cierra la tanda).
   // 9t · Un mensaje que es solo la foto llega como «[foto]»: El Compa no ve fotos (y un texto vacío no se le manda al modelo).
   const M =(await qAcceso<{ id: string; sender: string; body: string; compa: boolean }>({ sistema: "compa-auto" }, 
@@ -791,7 +800,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   if (!pendientes.length) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "nada"; }
   const hasta = pendientes[pendientes.length - 1]!.id;
   // Crisis: se contesta aunque El Compa esté apagado, al tope o al límite del hilo, cada vez.
-  const crisis = await crisisEnHilo(t.negocio, pendientes.map((m) => m.body).join("\n"));
+  const crisis = await crisisEnHilo(t.negocio, pendientes.map((m) => m.body).join("\n"), t.id);
   // ¿Sigue tocando a El Compa? (se pudo apagar o llegar al tope entre el mensaje y ahora; el negocio pudo abrir).
   if (!crisis && !(await debeContestarAuto(t.negocio, t.id, t.cliente).catch(() => false))) return comoAntes(t, "ya_no");
   const [lim, seguidas, aj] = await Promise.all([
@@ -812,7 +821,8 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
 
   // La conversación de El Compa de este hilo (uso auto_reply, superficie business_chat) y el mensaje del cliente, tapado.
   type Conv = { id: number; number: string };
-  const conv = await txAcceso({ sistema: "compa-auto" }, async (c): Promise<Conv> => {
+  const conv = await txAcceso({ sistema: "compa-auto" }, async (c): Promise<Conv | null> => {
+    if (await frenoConCandado(c, t.negocio, false, t.id)) return null; // antes de guardar lo que escribió
     let v = (await c.query<Conv & { turns: number }>(`select id::int, number, turns_n as turns from compa_conversations where chat_thread_id = $1 and use = 'auto_reply' and closed_at is null order by started_at desc limit 1 for update`, [t.id])).rows[0];
     if (v && v.turns >= lim.compa_turnos_max) {
       await c.query(`update compa_conversations set closed_at = now(), outcome = case when outcome = 'open' then 'self_resolved' else outcome end where id = $1`, [v.id]);
@@ -824,6 +834,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
     await c.query(`insert into compa_messages (conversation_id, city_id, sender, user_id, text) values ($1, $2, 'user', $3, $4)`, [conv.id, ciudad, q.userId, tapar(ultimo).texto]);
     return conv;
   });
+  if (!conv) return comoAntes(t, "ya_no");
 
   // La penúltima del límite: sin modelo, «Le paso tu mensaje…» (y después El Compa espera al negocio).
   let a: Auto | { off: true; porque: string };
@@ -833,12 +844,13 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
     const ctx = await contextoNegocio(t.negocio, lang, aj.temas, aj.nota);
     if (!ctx) return comoAntes(t, "sin_negocio");
     const historial: MensajeModelo[] = M.map((m) => ({ de: m.sender === "user" ? "persona" as const : "compa" as const, texto: tapar(m.body).texto }));
-    a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: t.negocio, nombre: t.nombre }, lang, ultimo, historial, ctx });
+    a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: t.negocio, nombre: t.nombre }, lang, donde: t.id, ultimo, historial, ctx });
   }
   if ("off" in a) return comoAntes(t, a.porque);
   const resp = a, texto = `${S.primera ? `${LINEAS_AUTO.presentacion(t.nombre)[lang]} ` : ""}${resp.texto}`.slice(0, 1000), label = etiquetaAuto(resp, t.nombre, es);
   const slug = resp.fuente && resp.fuente !== "pagina" ? resp.fuente.slug : null;
   const otra = await txAcceso({ sistema: "compa-auto" }, async (c) => {
+    if (await frenoConCandado(c, t.negocio, false, t.id)) return null; // y antes de contestar: si cambió mientras el modelo escribía, la respuesta no sale ni se guarda
     await c.query(`insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
       [conv.id, ciudad, tapar(texto).texto, slug, label, resp.motor === "claude" ? "modelo" : resp.motor]);
     const cm = (await c.query<{ id: string }>(`insert into chat_messages (thread_id, sender, body, compa) values ($1, 'auto', $2, true) returning id::text`, [t.id, tapar(texto).texto])).rows[0]!;
@@ -851,6 +863,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
       [conv.id, t.id, cm.id, tapar(ultimo).texto.slice(0, 500)]);
     return !!u?.otra;
   });
+  if (otra === null) return comoAntes(t, "ya_no");
   // Aviso al negocio (dueño y quien lleva Mensajes), uno por hilo hasta que el negocio conteste.
   if (resp.pasar && !S.pasado) {
     const { avisar } = await import("../avisos");
@@ -941,11 +954,11 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   const b = (await db().query<{ nombre: string; ciudad: string; pro: boolean }>(`select name as nombre, city_id as ciudad, compa_negocio_pro(id) as pro from businesses where id = $1`, [String(x.negocio ?? "")])).rows[0];
   if (!b) return { ok: false, msg: NO_NEG };
   // Antes de mirar lo que se escribió.
-  const freno = await frenoMensajes(String(x.negocio));
+  const freno = await frenoMensajes(String(x.negocio), false, "ajustes");
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
   if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa no están en tu plan.", en: "El Compa auto-replies are not in your plan." } };
   const ciudad = b.ciudad, negocio = String(x.negocio), crisis = esCrisisCompa(crudo);
-  const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
+  const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio, donde: "ajustes" });
   if (!crisis && (!d.ok || (await alTope()))) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const t = tapar(crudo), lang = idiomaDe(t.texto, x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
   type Conv = { id: number; number: string; turns: number };
@@ -973,7 +986,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   const ctx = await contextoNegocio(negocio, lang, aj.temas, aj.nota);
   if (!ctx) return { ok: false, msg: NO_NEG };
   const primera = !(await qAcceso({ usuario: q.userId }, `select 1 from compa_messages where conversation_id = $1 and sender = 'compa'`, [conv.id])).rowCount;
-  const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo: t.texto, historial: null, ctx, crisis });
+  const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, donde: "ajustes", ultimo: t.texto, historial: null, ctx, crisis });
   if ("off" in a) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const texto = `${primera ? `${LINEAS_AUTO.presentacion(b.nombre)[lang]} ` : ""}${a.texto}`.slice(0, 1000), label = etiquetaAuto(a, b.nombre, lang === "es");
   await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
@@ -993,11 +1006,11 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
     `select b.name as nombre, b.city_id as ciudad, compa_negocio_pro(b.id) as pro, t.id::text as hilo, u.lang
        from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
-  const freno = await frenoMensajes(negocio, true);
+  const freno = await frenoMensajes(negocio, true, b.hilo);
   if (freno) return { ok: false, msg: TXT_FRENO[freno] };
   if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa no está en tu plan.", en: "Suggest a reply with El Compa is not in your plan." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
-  const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio, mensajes: true });
+  const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio, mensajes: true, donde: b.hilo });
   const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
     `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and m.sender in ('user', 'business', 'auto') and ${DESDE_COMPA_SQL("m", "$2")} order by m.id desc limit 10) x order by id`, [b.hilo, negocio])).rows;
   // Lo que va al modelo termina en el último mensaje del cliente (es lo que se contesta).
@@ -1025,8 +1038,11 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   const ctx = await contextoNegocio(negocio, lang, TEMAS, aj.nota);
   if (!ctx) return { ok: false, msg: NO_DISP };
   const historial: MensajeModelo[] = M.slice(0, iUser + 1).map((m) => ({ de: m.sender === "user" ? "persona" as const : "compa" as const, texto: tapar(m.body).texto }));
-  const a = await respuestaAuto(q, { borrador: true, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo, historial, ctx, crisis });
-  if ("off" in a) return { ok: false, msg: NO_DISP };
+  const a = await respuestaAuto(q, { borrador: true, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, donde: b.hilo, ultimo, historial, ctx, crisis });
+  if ("off" in a) { const ya = await frenoMensajes(negocio, true, b.hilo); return { ok: false, msg: ya ? TXT_FRENO[ya] : NO_DISP }; }
+  // La conversación pudo cambiar mientras el modelo escribía: con su candado, el borrador ni se guarda ni se entrega.
+  const cambio = await txAcceso({ negocio }, (c) => frenoConCandado(c, negocio, true, b.hilo!));
+  if (cambio) return { ok: false, msg: TXT_FRENO[cambio] };
   await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine, draft) values ($1, $2, 'compa', $3, $4, $5, '{}', $6, true)`,
     [conv.id, ciudad, tapar(a.texto).texto, a.fuente && a.fuente !== "pagina" ? a.fuente.slug : null, etiquetaAuto(a, b.nombre, lang === "es"), a.motor === "claude" ? "modelo" : a.motor]);
   return { ok: true, texto: tapar(a.texto).texto, motor: a.motor };

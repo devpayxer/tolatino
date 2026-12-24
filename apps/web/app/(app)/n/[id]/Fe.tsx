@@ -13,7 +13,7 @@ import type { FePublica, SvcFePub } from "@/lib/fe-publico";
 import { Barra, Button, Caja, Hoja, Icon, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type TopT } from "./Kit4i";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
+type Acc = { llamar: () => void; escribir: (srv?: string) => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
 const lst = (L: string[]) => L.join(" · ");
 export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -70,7 +70,7 @@ export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc,
   const desde = pro ? (k === "fun" ? E2("Precio por escrito", "Written price") : k === "ayuda" ? E2("La ayuda es gratis", "Help is free") : k === "tienda" ? E2("Precios de la caja", "Register prices")
       : k === "oracion" ? (fp.h24 ? E2("Gratis · a cualquier hora", "Free · any time") : E2("Gratis", "Free")) : k === "consejo" || k === "sacr" ? coste.v : E2("El servicio es gratis", "The service is free"))
     : k === "misa" ? E2("Ve a misa", "Go to mass") : k === "culto" ? E2("Ve al servicio", "Go to the service") : k === "ayuda" ? E2("Ve en su horario", "Go during hours") : k === "fun" ? (fp.h24 ? E2("Llama a cualquier hora", "Call any time") : E2("Llama", "Call")) : k === "grupo" ? E2("Ve a la reunión", "Go to the meeting") : E2("Llama", "Call");
-  const llamarC: Cta = fp.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: acc.escribir };
+  const llamarC: Cta = fp.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: () => acc.escribir() };
   // Ig-4 · Lo de cada fecha, los días de la ayuda, cuándo se confirmaron los horarios y la transmisión (se abre fuera; sin reproductor propio).
   const dias = (["despensa", "ropa"] as const).map((q) => [q === "despensa" ? E2("Despensa", "Food pantry") : E2("Ropa", "Clothing"), ayudaDiasTexto(fp, q, es)] as const).filter((x) => x[1]).map((x) => `${x[0]}: ${x[1]}`);
   const alDia = !fp.horarios.length ? "" : fp.confirmado ? `${E2("Horarios actualizados el", "Times updated on")} ${fechaCorta(fp.confirmado, es)}${fp.viejo ? E2(". Llama antes de ir.", ". Call before you go.") : ""}` : E2("Llama antes de ir: no han confirmado sus horarios.", "Call before you go: they have not confirmed their times.");

@@ -70,7 +70,7 @@ export const AUDITORIA_DELICADA = (a: string) => `coalesce(case ${a}.target_kind
   when 'support_case' then (select bool_or(${SOPORTE_DELICADO("ka")}) from support_cases ka where ka.number = ${a}.target_id or ka.id = entero_o_nulo(${a}.target_id))
   when 'dispute' then (select ${CASO_DELICADO("da.operation_id", "da.business_id")} from disputes da where da.id = entero_o_nulo(${a}.target_id))
   when 'chat_thread' then hilo_reservado(entero_o_nulo(${a}.target_id))
-  when 'compa_conversation' then (select bool_or(${CASO_DELICADO("ca.operation_id", "ca.business_id")}) from compa_conversations ca where ca.number = ${a}.target_id or ca.id = entero_o_nulo(${a}.target_id))
+  when 'compa_conversation' then (select bool_or(compa_conversacion_reservada_equipo(ca.id)) from compa_conversations ca where ca.number = ${a}.target_id or ca.id = entero_o_nulo(${a}.target_id))
   when 'case' then (select ${NEGOCIO_DELICADO("qa.business_id")} and qa.queue in ('sop', 'cuidado', 'salir', 'estafa', 'renta', 'disputa', 'chat', 'ticket', 'entrega', 'firmar') from queue_items qa where qa.id = entero_o_nulo(${a}.target_id))
   when 'business' then (coalesce(${a}.after, '{}'::jsonb) ?| array['cita', 'numero', 'pedido', 'operacion', 'inscripcion'] and ${NEGOCIO_DELICADO(`${a}.target_id`)}) end, false)`;
 /* Quién abrió un caso reservado, cuándo, de qué clase y con qué referencia se ve siempre; el motivo que escribió, solo con el permiso más alto de la auditoría (sys:aprobar). */

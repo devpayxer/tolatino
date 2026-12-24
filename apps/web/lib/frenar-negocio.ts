@@ -6,6 +6,7 @@ import type { Staff } from "./admin";
 import { quedaDe } from "./cobro-queda";
 import { db, tx } from "./db";
 import { dicho, dineroCliente, saldar, seDebe } from "./devolucion-sola";
+import { OPERACION_DELICADA } from "./delicado-equipo";
 import { FRASE_PAGINA, MOTIVO } from "./motivo-seguridad";
 import { congelarPagosEvt, previoEvento, SIN_EMPEZAR, tieneSinEmpezar } from "./frenar";
 import { CIERRE } from "./partes-cierre";
@@ -360,23 +361,23 @@ export async function barrerFrenados(): Promise<void> {
 }
 
 /* Para el caso de la cola, si se frenó el negocio entero: cuántas se cancelaron y cómo va su dinero, y lo pagado que ya había empezado o se entregó hace poco, para decidir una por una. */
-export type EmpezadaNeg = { numero: string; kind: string; monto: number };
+export type EmpezadaNeg = { numero: string; ref: string | null; kind: string; monto: number };
 export type CasoNegocio = { personas: number; canceladas: number; faltan: number; fallidas: number; empezadas: EmpezadaNeg[]; revisar: Array<import("./pago-en-revision").PagoRev>; todo: boolean; gente: string[] };
 export async function casoNegocio(negocio: string): Promise<CasoNegocio | null> {
   const h = (await qAcceso<{ desde: string | null; todo: boolean; gente: string[] | null; nombres: string[] | null }>({ sistema: "frenar" },
     `with h as (select min(held_at) as at from payout_holds where business_id = $1 and cause = 'seguridad' and released_at is null), m as (select min(pay_frozen_at) as at, array_agg(id::text) as ids, array_agg(coalesce(display_name, '—')) as nombres from business_members where business_id = $1 and pay_frozen_at is not null)
      select least(h.at, m.at)::text as desde, h.at is not null as todo, m.ids as gente, m.nombres from h, m`, [negocio])).rows[0]!;
   if (!h.desde) return null;
-  const E = (await qAcceso<EmpezadaNeg>({ sistema: "frenar" },
-    `select o.number as numero, o.kind, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as monto from operations o left join payments p on p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')
+  const E = (await qAcceso<Omit<EmpezadaNeg, "ref"> & { op: string; pago: string | null; resv: boolean }>({ sistema: "frenar" },
+    `select o.id::text as op, max(p.id)::text as pago, ${OPERACION_DELICADA("o")} as resv, o.number as numero, o.kind, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as monto from operations o left join payments p on p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')
       where o.business_id = $1 and o.kind not in ('tickets', 'plan') and ($3::boolean or o.member_id = any($4::uuid[])) and (o.status in ('confirmed', 'change_proposed') or o.status = 'done' and o.done_at > $2::timestamptz - interval '14 days')
       group by o.id having sum(p.amount_cents - p.refunded_cents) > 0 or (o.kind = 'appointment' and o.status <> 'done' and coalesce(o.details->>'plan', '') <> '') order by o.id desc limit 200`, [negocio, h.desde, h.todo, h.gente ?? []])).rows;
   const T = (await qAcceso<Omit<CasoNegocio, "empezadas" | "revisar" | "todo" | "gente">>({ sistema: "frenar" },
     `select count(distinct o.user_id)::int as personas, count(*)::int as canceladas, count(*) filter (where not (o.details ? 'segAt'))::int as faltan,
             count(*) filter (where exists (select 1 from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status = 'failed' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents))::int as fallidas
        from operations o where o.business_id = $1 and o.kind <> 'tickets' and o.cancel_reason = 'cierre_equipo' and o.cancelled_at >= $2::timestamptz`, [negocio, h.desde])).rows[0]!;
-  const revisar = await (await import("./pago-en-revision")).revisionesDe(negocio);
-  return { ...T, empezadas: E.filter((e) => !revisar.some((r) => r.numero === e.numero)), revisar, todo: h.todo, gente: h.nombres ?? [] };
+  const R = await import("./pago-en-revision"), revisar = await R.revisionesDe(negocio);
+  return { ...T, empezadas: E.map(R.sinSuNumero).filter((e) => !revisar.some((r) => (r.ref ? r.ref === e.ref : r.numero === e.numero))), revisar, todo: h.todo, gente: h.nombres ?? [] };
 }
 
 /* Con el negocio ya guardado como frenado: el aviso a su equipo y todo lo demás, sin que un fallo tape la decisión (lo que falte lo sigue el barrido). */

@@ -26,20 +26,15 @@ end $$;
 drop trigger if exists break_glass_puede on break_glass;
 create trigger break_glass_puede before insert on break_glass for each row execute function break_glass_puede();
 
--- Si un cobro o una conversación es de un negocio o de un servicio reservado: solo sí o no, para tapar la auditoría. Corre como el dueño porque payments y chat_threads solo dejan ver
+-- Si un cobro es de un negocio o de un servicio reservado (de una conversación lo dice hilo_reservado, 1261): solo sí o no, para tapar la auditoría. Corre como el dueño porque payments solo deja ver
 -- las filas a quien declara quién pide; sin esto, quien lee la auditoría sin declararlo vería «no». Lo que no existe cuenta como reservado.
 create or replace function cobro_reservado(p_cobro bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce((select coalesce((select coalesce(o.details->>'neutro', '') = 'true' or (o.business_id is not null and negocio_delicado(o.business_id)) from operations o where o.id = p.operation_id), p.business_id is not null and negocio_delicado(p.business_id))
     from payments p where p.id = p_cobro), true)
 $$;
-create or replace function hilo_reservado(p_hilo bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select coalesce((select coalesce(o.details->>'neutro', '') = 'true' from operations o where o.id = t.operation_id), false) or (t.business_id is not null and negocio_delicado(t.business_id))
-    from chat_threads t where t.id = p_hilo), true)
-$$;
 revoke execute on function cobro_reservado(bigint) from public;
-revoke execute on function hilo_reservado(bigint) from public;
 do $$ begin
-  if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function cobro_reservado(bigint), hilo_reservado(bigint) to tolatino_app; end if;
+  if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function cobro_reservado(bigint) to tolatino_app; end if;
 end $$;
 select tolatino_privilegios();
 commit;

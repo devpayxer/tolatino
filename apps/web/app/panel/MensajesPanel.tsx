@@ -21,7 +21,7 @@ import type { Ctx, Sec } from "./Panel";
 import { siVendePro } from "./pro-cta";
 
 export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number; op?: string | null; escribe?: boolean;
-  compa?: { pro: boolean; caso: "salud" | "abogados" | "reservado" | "profesionales" | null; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
+  compa?: { pro: boolean; caso: "salud" | "abogados" | "reservado" | "chat" | "profesionales" | null; unos: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
 
 function hace(c: Ctx, iso: string, ahora: number) {
   const min = Math.floor((ahora - new Date(iso).getTime()) / 60000), E2 = c.E2;
@@ -38,7 +38,7 @@ function fila(c: Ctx, x: HiloNeg) {
   return {
     key: x.id, icon: "chat", t: `${x.quien} · ${ctxL(c, x)}`,
     s: c.d.soloVer ? E2("El texto no se muestra en la vista del equipo.", "The text is not shown in the team view.") : `${x.lastFrom === "business" ? E2("Tú: ", "You: ") : x.lastFrom === "auto" ? (x.lastCompa ? "El Compa: " : E2("Automática: ", "Auto: ")) : ""}${x.lastFrom === "system" || x.last === "Foto · Photo" ? sistema(x.last ?? "", c.es) : x.last ?? ""}`,
-    m: `${hace(c, x.at, c.ahora)}${x.lleva ? E2(` · LO LLEVA ${x.lleva.toUpperCase()}`, ` · HANDLED BY ${x.lleva.toUpperCase()}`) : ""}${x.bloqueado ? E2(" · BLOQUEADO", " · BLOCKED") : ""}`,
+    m: `${hace(c, x.at, c.ahora)}${x.lleva ? E2(` · LO LLEVA ${x.lleva.toUpperCase()}`, ` · HANDLED BY ${x.lleva.toUpperCase()}`) : ""}${x.bloqueado ? E2(" · BLOQUEADO", " · BLOCKED") : ""}${c.msj?.compa?.unos && x.sinCompa ? E2(" · SIN EL COMPA", " · WITHOUT EL COMPA") : ""}`,
     tag: x.unread ? String(x.unread) : null, tone: "action", onClick: () => c.det(`msg:${x.id}`),
   };
 }
@@ -60,6 +60,8 @@ export function mensajesBloques(c: Ctx): Sec {
     ] },
   ];
   if (L?.auto && c.msj?.compa?.on) out.push({ type: "note", tone: "info", icon: "help", t: E2("Cuando El Compa está encendido, contesta él y no sale la respuesta fija.", "When El Compa is on, it replies and the fixed reply does not go out.") });
+  // 1261 · Una especialidad delicada que no es la principal: dice en qué chats calla. Cada uno lleva su marca.
+  if (c.msj?.compa?.unos && c.msj.compa.pro) out.push({ type: "note", tone: "info", icon: "shield", t: E2("El Compa contesta solo los chats que vienen de una cita, un pedido o una reservación de tus servicios que no son delicados. Los demás los contestas tú o tu equipo: en cada chat te decimos si él no entra.", "El Compa only replies in chats that come from a booking, order or reservation for your non-sensitive services. You or your team reply to the rest: each chat tells you when it stays out.") });
   if (!L || !L.hilos.length) { out.push({ type: "empty", icon: "chat", t: E2("Sin mensajes", "No messages"), s: E2("Cuando un cliente te escriba, sale aquí. Te avisamos al teléfono.", "When a client writes, it shows here. We let you know on your phone.") }); return { blocks: out, ed: null }; }
   out.push({ type: "rows", k: L.sinLeer ? E2(`${L.sinLeer} SIN LEER`, `${L.sinLeer} UNREAD`) : undefined, items: L.hilos.map((x) => fila(c, x)) });
   if (L.mas) out.push({ type: "acts", items: [{ l: E2("Ver más antiguas", "See older"), v: "secondary", onClick: () => c.nav(`/panel/${d.id}/mensajes?antes=${encodeURIComponent(L.mas!)}`) }] });
@@ -120,6 +122,8 @@ export function mensajeDetalle(c: Ctx): Sec {
       : c.ui.msjSube ? { type: "note", tone: "info", icon: "image", t: E2("Subiendo la foto…", "Uploading the photo…") } : null,
     { type: "acts", items: [{ l: E2("Enviar", "Send"), v: "primary", icon: "right", off: c.pending || !!c.ui.msjSube || (!t.trim() && !F.d.foto), onClick: () => c.run(() => mensajeResponder(d.id, x.id, t, F.d.foto || null, c.msj?.op), (r: { revision?: boolean }) => (r?.revision ? E2("Enviado. Tu foto se ve cuando To’Latino la revise.", "Sent. Your photo shows once To’Latino reviews it.") : E2("Enviado.", "Sent.")), () => F.set({ txt: "", foto: "", fotoUrl: "", rev: "" })) }] },
   );
+  // 1261 · En este chat El Compa no entra, aunque sí en otros del negocio: por qué.
+  if (x.sinCompa && c.msj?.compa?.pro && (c.msj.compa.caso === null || c.msj.compa.caso === "profesionales")) out.push({ type: "note", tone: "info", icon: "shield", t: E2("En este chat El Compa no lee ni contesta: trata de algo confidencial, o no sabemos de qué servicio viene. Contestas tú o tu equipo.", "El Compa does not read or answer in this chat: it is about something confidential, or we can’t tell which service it came from. You or your team reply.") });
   // 7f · «Sugerir respuesta con El Compa» (Pro): el borrador va al campo; lo envía la persona, con su nombre. Nunca se envía solo.
   if (c.msj?.sugerir) {
     const sug = c.pending && c.ui.cpaSug === x.id;

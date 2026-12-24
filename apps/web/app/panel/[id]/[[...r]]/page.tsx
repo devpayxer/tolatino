@@ -314,7 +314,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin")).hilos.slice(0, 5) : undefined,
     n: vMsg ? (await qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [d.id])).rows[0]?.n ?? 0 : 0,
     compa: ruta.sec === "msg" && RA ? await RA.estadoAutoMensajes(d.id).catch(() => null) : null,
-    sugerir: ruta.det?.startsWith("msg:") && RA ? await RA.sugerirDisponible(d.id).catch(() => false) : false,
+    sugerir: ruta.det?.startsWith("msg:") && RA ? await RA.sugerirDisponible(d.id, ruta.det.slice(4)).catch(() => false) : false,
   };
   // Servicios y citas (Fase 3): Lo que vendes de un negocio de citas (servicios, reglas, sillas) y el editor.
   const conCitas = d.mods.some((m) => m === "svc" || m === "citas") || d.cat === "NEG-BELL";
