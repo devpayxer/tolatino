@@ -53,21 +53,25 @@ export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent, ultima
   pide(CO, [["origen: { kind: \"codigo\", id: para === \"cuenta\" ? CODIGO_PROPIO : para }", "solo el código de la propia cuenta lleva la excepción"]]);
   const PC = "smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === \"phone_change\" ? \"nuevo\" : \"cuenta\")";
   const cu = lee(CU), pc = cu.slice(cu.indexOf("async function pedirCodigo("), cu.indexOf("async function langPantalla("));
-  if (!orden(pc, ["const cabe = await (await import(\"./sms/baja\")).cabeCodigo(tel); if (cabe !== \"cabe\") throw new ErrorCuenta(", "insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at) values ($1, $6", PC, "if (sms?.estado === \"baja\") throw new ErrorCuenta(\"de_baja\");"])) falla(G, CU, 0, "pedirCodigo: el tope al día de un teléfono de baja antes de crear el código, y la excepción solo para la propia cuenta (nunca para un número nuevo)");
+  if (!orden(pc, ["const cabe = await (await import(\"./sms/baja\")).cabeCodigo(tel, ip); if (cabe !== \"cabe\") throw new ErrorCuenta(cabe === \"tope\" ? \"demasiados\" : \"sin_proveedor\");", "insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at) values ($1, $6", PC, "if (sms?.estado === \"baja\") throw new ErrorCuenta(\"de_baja\");"])) falla(G, CU, 0, "pedirCodigo: el tope al día de un teléfono de baja antes de crear el código, y la excepción solo para la propia cuenta (nunca para un número nuevo)");
   pide(CU, [["await langPantalla(), \"reclamo\"); if (sms?.estado === \"baja\") throw new ErrorCuenta(\"de_baja\");", "el código de un reclamo a un teléfono de baja lo dice"]]);
   pide(`${L}sms/baja.ts`, [
-    ["(await sumarTope(\"codigo_baja\", tel, { ventanaS: DIA })) <= CODIGOS_BAJA_DIA ? \"cabe\" : \"tope\"", "el tope al día se suma y se lee en una sola sentencia de la base"],
+    ["if ((await sumarTope(\"codigo_baja\", `${tel}:${ip ?? \"sin-ip\"}`, { ventanaS: DIA })) > CODIGOS_BAJA_DIA) return \"tope\";", "el tope al día es por número y por quien lo pide, y se suma y se lee en una sola sentencia de la base"],
+    ["`select cfg_int('codigos_stop_dia') as t`)).rows[0]!.t; return (await sumarTope(\"codigo_baja_total\", tel, { ventanaS: DIA })) <= total ? \"cabe\" : \"tope\";", "y entre todos, el de Configuración por número"],
     ["CODIGOS_BAJA_DIA = 5;", "cinco códigos al día a un teléfono de baja"],
-    ["if ((await sumarTope(\"baja_mirar\", userId, { ventanaS: DIA })) > tope) return \"tope\";", "de cuántos números distintos se dice la baja al día, con tope por persona"],
+    ["if ((await sumarTope(para, userId, { ventanaS: DIA })) > tope) return \"tope\";", "de cuántos números distintos se dice la baja al día, con tope por persona"],
   ]);
   const pf = lee(`${L}perfil.ts`);
-  if (!orden(pf, ["mirarBaja(u.id, tel, NUMEROS_DIA); if (b !== \"no\") return", "pedirCodigo(tel, \"phone_change\")"])) falla(G, `${L}perfil.ts`, 0, "cambiar de teléfono a un número de baja no manda el código: lo dice, con tope");
+  if (!orden(pf, ["mirarBaja(\"baja_tel\", u.id, tel, NUMEROS_DIA); if (b !== \"no\") return", "pedirCodigo(tel, \"phone_change\")"])) falla(G, `${L}perfil.ts`, 0, "cambiar de teléfono a un número de baja no manda el código: lo dice, con tope");
   if (!pf.includes("if (sms === \"baja\") await A.avisar(u.id, \"cuenta_tel_cambio\"")) falla(G, `${L}perfil.ts`, 0, "si el número viejo está de baja, la alerta del cambio queda en la campana");
+  if (!lee(`${L}mandao-avisos.ts`).includes("mirarBaja(\"baja_mandao\", userId, p.telefono, tope)")) falla(G, `${L}mandao-avisos.ts`, 0, "Mandao cuenta aparte los números que mira");
   // STOP y START: una puerta que los anota, por su hora; la confirmación, una y solo si la mandamos nosotros.
   const k = pide(K, [
     ["if ((!n || !tel) && e.channel === \"sms\" && (e.kind === \"stop\" || e.kind === \"start\")) { await anotar(e, \"sms\", n?.business_id ?? null, e.kind);", "STOP y START por SMS se anotan aunque el número no esté en la lista"],
     ["select compa_canal_anotar($1, $2, $3, $4, $5, $6::bigint, $7::timestamptz) as v`, [e.from_hash, canal, negocio, accion, e.provider === \"sim\" ? \"simulador\" : \"mensaje\", e.id, e.provider_at]", "se anotan con la hora que trae el mensaje"],
     ["if (k === \"start\" ? cambio !== \"repetida\" : cambio === \"cambia\" && (canal !== \"sms\" || (await valor(\"canal_stop_propia\")) === 1)) await enviar(", "la confirmación de un STOP: una sola, si ese mensaje cambió algo y el ajuste dice que la mandamos nosotros"],
+    ["if (!e.provider_at && v !== \"repetida\") await alertaSinHora(e, canal, accion);", "un STOP o START sin hora deja su alerta al equipo"],
+    ["?.slice(-4) ?? \"----\" };", "la alerta lleva solo los últimos cuatro del teléfono"],
     ["const conf = o.kind === \"baja\" && !!o.inboundId;", "solo la confirmación de una entrada lleva la excepción"],
     ["fin = e === \"baja\" ? \"baja\" :", "lo que no salió por STOP queda «baja», no «fallo»"],
   ]);
@@ -75,6 +79,9 @@ export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent, ultima
   const an = una(ultimaFn("compa_canal_anotar")), eb = una(ultimaFn("sms_en_baja"));
   const MB = "packages/db/migrations/0826_avisos_bajas_por_hora.sql";
   if (!orden(an, ["pg_advisory_xact_lock(", "inbound_id = p_entrada) then return 'repetida';", "insert into compa_canal_consent", "least(p_hora, clock_timestamp()), p_hora is null"])) falla(G, MB, 0, "compa_canal_anotar: con candado, una vez por entrada y con su hora");
+  if (!eb.includes("from compa_canal_consent s where s.phone_hash = p_hash and s.channel = 'sms' and s.action = 'stop' and not exists (")) falla(G, MB, 0, "sms_en_baja: la baja es por teléfono, a cualquiera de los números");
+  if (!eb.includes("where a.phone_hash = p_hash and a.channel = 'sms' and a.action = 'start' and (a.business_id is null or a.business_id is not distinct from s.business_id) and not a.sin_hora")) falla(G, MB, 0, "sms_en_baja: la quita un START posterior a ese número o al de To'Latino");
+  if (!/coalesce\(a\.hora, a\.at\) > coalesce\(s\.hora, s\.at\)\)\)? ?\)? ?(?:\$\$|$)/.test(eb.trim())) falla(G, MB, 0, "sms_en_baja: nada más después de comparar las horas");
   if (!eb.includes("not a.sin_hora and coalesce(a.hora, a.at) > coalesce(s.hora, s.at)")) falla(G, MB, 0, "sms_en_baja: vale la hora del mensaje; con empate o sin hora, gana STOP");
   // Mandao: se dice antes de pagar y se vuelve a mirar al pagar.
   const mc = lee(`${L}mandao-cliente.ts`), pm = mc.slice(mc.indexOf("export async function pedirMandao("), mc.indexOf("async function conLinks("));

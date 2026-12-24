@@ -18,6 +18,9 @@ const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Conf
 const { esFijo } = require('../lib/telefonos-fijos.cjs'); // 9b-3 · nunca un número que otra prueba usa por su número
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const c = require('crypto'), fs = require('fs'), http = require('http'), path = require('path');
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+process.env.DATABASE_URL = ENT.DBURL; process.env.AUTH_SECRET = process.env.AUTH_SECRET || ENT.AUTH_SECRET;
+const { Client } = require(require.resolve('pg', { paths: [path.join(ENT.RAIZ, 'apps/web')] }));
 const { entrarComo, telLibre } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B, OUT = ENT.OUT, S = ENT.S;
 // El servidor cierra las conexiones quietas a los 5 s (keep-alive) y fetch puede reusar justo esa: «other side closed» antes de mandar. Se repite una vez.
@@ -69,6 +72,10 @@ const VARS = { ultimos: '0123', enlace: 'https://pruebas.tolatino.com/soporte', 
   for (const [canal, prov, dir] of [['sms', 'telnyx', TL_SMS], ['whatsapp', 'whatsapp', TL_WA]])
     sql(`insert into compa_channel_numbers (channel, provider, address, business_id, city_id, reason, added_by) select '${canal}', '${prov}', '${dir}', null, 'hzl', 'avi9l', '${AU}'
          where not exists (select 1 from compa_channel_numbers where address = '${dir}' and status = 'active')`);
+  const cli = new Client({ connectionString: ENT.DBURL }); await cli.connect();
+  const cx = { query: (...a) => cli.query(...a), release() {} }, enTx = async (f) => { await cli.query('begin'); try { const x = await f(cx); await cli.query('commit'); return x; } catch (e) { await cli.query('rollback'); throw e; } };
+  const AVISOS = cargarApp('apps/web/lib/avisos.ts', { 'apps/web/lib/db.ts': { db: () => ({ query: cx.query, connect: async () => cx }), tx: enTx, enTx: (c, f) => (c ? f(c) : enTx(f)), txAuditada: (_g, f) => enTx(f) } });
+  const NORMAL = sql(`select id from businesses where category_id = 'NEG-FOOD' and not negocio_delicado(id) order by id limit 1`);
   const b = await chromium.launch();
   const abiertas = [];
   try {
@@ -88,6 +95,12 @@ const VARS = { ultimos: '0123', enlace: 'https://pruebas.tolatino.com/soporte', 
         if (promo ? st !== 'sin_promo' : conSms !== (st === 'pruebas')) malas.push(`${k}: SMS ${st}`);
       }
       ok(!malas.length, `cada aviso dice su título y su texto en ${l === 'es' ? 'español' : 'inglés'} con sus datos, y lleva SMS solo si la plantilla lo lleva (y no es de promoción con el interruptor apagado)${malas.length ? ' — ' + malas.slice(0, 3).join(' · ') : ''}`);
+      // Las dos de siempre siguen saliendo cuando hay un negocio normal detrás (lib/canales/barrido.ts): su propio título y su propio texto.
+      for (const k of Object.keys(NEUTRO)) {
+        await AVISOS.avisar(p.id, k, VARS, { deNegocio: NORMAL, href: `/n/${NORMAL}` });
+        const [tt, ct] = sql(`select (title->>'${l}') || '¦' || (body->>'${l}') from notif_templates where key = '${k}'`).split('¦'), [t, c] = sql(`select title || '¦' || body from notifications where user_id = '${p.id}' and tpl = '${k}' order by id desc limit 1`).split('¦');
+        ok(!!t && t === llenar(tt, VARS).slice(0, 120) && c === llenar(ct, VARS).slice(0, 480) && c.includes(VARS.negocio), `«${k}» de un negocio normal dice su propio texto (${l}): ${c}`);
+      }
       const conSms = Number(sql(`select count(*) from notif_templates where key = any('{${LLEGAN.join(',')}}') and sms_mode <> 'nunca' and not (sms_promo and cfg_int('sms_promociones') = 0)`));
       ok(await espera(() => sql(`select count(*) from notifications n join sms_outbox s on s.id = n.sms_id where n.user_id = '${p.id}' and s.status = 'entregado' and s.provider = 'sim' and s.origin_kind = 'aviso'`) === String(conSms)),
         `los ${conSms} SMS salieron por el único camino y el simulador los entregó (sms_outbox · entregado)`);
@@ -355,7 +368,7 @@ const VARS = { ultimos: '0123', enlace: 'https://pruebas.tolatino.com/soporte', 
     await pa.getByText('Español', { exact: true }).click();
   } finally {
     for (const x of abiertas) await x.close().catch(() => undefined);
-    await b.close();
+    await b.close(); await cli.end();
   }
   console.log(`\n${n} ✓ · avi9l`);
 })().catch((e) => { console.error(e); process.exit(1); });

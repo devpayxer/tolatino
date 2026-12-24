@@ -47,7 +47,7 @@ export async function avisoDeBaja(userId: string, personas: { nombre: string; te
   const { mirarBaja } = await import("./sms/baja"), tope = (await db().query<{ t: number }>(`select cfg_int('mandao_sms_persona_dia') as t`).catch(() => null))?.rows[0]?.t ?? 0;
   const de: string[] = [];
   for (const p of personas) {
-    const b = await mirarBaja(userId, p.telefono, tope);
+    const b = await mirarBaja("baja_mandao", userId, p.telefono, tope);
     if (b === "tope") return { no: { es: "Hoy ya preparaste Mandaos para muchas personas distintas. Intenta mañana.", en: "You've set up Mandaos for many different people today. Try tomorrow." }, tope: true };
     if (b === null) return { no: { es: "No pudimos revisar el teléfono de la otra persona. Intenta otra vez.", en: "We couldn't check the other person's phone. Try again." }, tope: false };
     if (b === "baja") de.push(p.nombre.trim().split(/\s+/)[0] || p.nombre);

@@ -11,8 +11,7 @@ const no = (es: string, en: string, campo?: string): ResP => ({ ok: false, msg: 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const ERR: Record<string, [string, string]> = {
   telefono_invalido: ["Escribe los 10 números.", "Enter all 10 digits."], espera: ["Espera un momento para pedir otro código.", "Wait a moment to ask for another code."],
-  demasiados: ["Demasiados intentos. Pide un código nuevo en un rato.", "Too many tries. Ask for a new code in a while."], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
-  demasiados_dia: ["Hoy ya se pidieron muchos códigos para este número. Prueba mañana.", "Too many codes were requested for this number today. Try tomorrow."],
+  demasiados: ["Demasiados intentos. Pide un código nuevo más tarde.", "Too many tries. Ask for a new code later."], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
   de_baja: ["Ese número pidió no recibir mensajes de To'Latino. Desde ese teléfono, responde START al último mensaje nuestro y pide el código otra vez.", "That number asked not to get messages from To'Latino. From that phone, reply START to our last text and ask for the code again."],
   baja_tope: ["Hoy ya probaste muchos números. Intenta mañana.", "You tried a lot of numbers today. Try tomorrow."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
@@ -70,7 +69,7 @@ export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
   if (tel === u.phone) return no("Es el mismo número que ya tienes.", "That is the number you already have.", "ph");
   if ((await db().query(`select 1 from users where phone = $1`, [tel])).rowCount) return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");
   // S-78 · A un número que pidió STOP no se le manda: se dice, con sesión y pocos números al día.
-  const b = await (await import("./sms/baja")).mirarBaja(u.id, tel, NUMEROS_DIA);
+  const b = await (await import("./sms/baja")).mirarBaja("baja_tel", u.id, tel, NUMEROS_DIA);
   if (b !== "no") return { ...deError(new ErrorCuenta(b === "baja" ? "de_baja" : b === "tope" ? "baja_tope" : "sin_proveedor")), campo: "ph" } as ResP;
   try { const r = await pedirCodigo(tel, "phone_change"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }

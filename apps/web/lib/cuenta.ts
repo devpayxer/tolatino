@@ -95,9 +95,10 @@ export async function pedirCodigo(entrada: string, proposito: "login" | "phone_c
       return { reenviarEn: REENVIO_SEG };
     }
   }
-  // S-78 · A un teléfono que pidió STOP le llega el código que él pide, con su tope al día. Si no se puede leer, no se manda: que pruebe otra vez.
-  const cabe = await (await import("./sms/baja")).cabeCodigo(tel);
-  if (cabe !== "cabe") throw new ErrorCuenta(cabe === "tope" ? "demasiados_dia" : "sin_proveedor");
+  // S-78 · A un teléfono que pidió STOP le llega el código que él pide, con su tope al día (lib/sms/baja.ts); pasado, la respuesta es la misma del
+  // tope por hora. Si no se puede leer, no se manda: que pruebe otra vez.
+  const cabe = await (await import("./sms/baja")).cabeCodigo(tel, ip);
+  if (cabe !== "cabe") throw new ErrorCuenta(cabe === "tope" ? "demasiados" : "sin_proveedor");
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await db().query(
     `insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at)

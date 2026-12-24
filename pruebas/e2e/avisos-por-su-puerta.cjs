@@ -12,7 +12,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 
 (async () => {
   const cli = new Client({ connectionString: ENT.DBURL }); await cli.connect();
-  let n = 0, rota = false;
+  let n = 0, rota = false, ipx = null;
   const q = (t, v) => (rota && /compa_canal_consent|sms_en_baja|compa_canal_en_baja/.test(typeof t === 'string' ? t : t.text) ? Promise.reject(new Error('la base no contesta')) : cli.query(typeof t === 'string' ? t.replace("cfg_int('com_resumen_hora')", '0') : t, v)); // el resumen, a cualquier hora
   const cx = () => { const pila = []; return { release() {}, query: (t, v) => {
     if (/^begin/.test(t)) { pila.push(`ap${++n}`); return cli.query(`savepoint ${pila.at(-1)}`); }
@@ -29,7 +29,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const FCM = { ...cargarApp(`${P}fcm.ts`, {}, O), tokenAcceso: async () => 'a', enviarFcm: async (_u, _p, _a, x) => { salio.push({ por: 'fcm', x }); return bien; } };
   const WEB = { ...cargarApp(`${P}webpush.ts`, {}, O), enviarWebPush: async (_d, carga, o) => { salio.push({ por: 'web', x: { carga, tema: o.tema } }); return bien; } };
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, [`${P}llaves.ts`]: LL, [`${P}apns.ts`]: APNS, [`${P}fcm.ts`]: FCM, [`${P}webpush.ts`]: WEB,
-    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map() }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
   const q1 = async (t, v) => Object.values((await cli.query(t, v)).rows[0] ?? {})[0];
   // El tope al día aguanta peticiones a la vez: ocho conexiones, ocho números distintos (fuera de la transacción; su fila se quita).
   { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));
@@ -131,7 +131,10 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     { const a = t4(), viejo = await llega(a, 'START', hace(10)); await K.procesar(await llega(a, 'STOP', hace(5))); await K.procesar(viejo); ok(await baja(a), 'un START viejo que se procesa después no quita un STOP posterior');
       await K.procesar(await llega(a, 'START', hace(1))); ok(!(await baja(a)), 'un START posterior, sí'); await K.procesar(await llega(a, 'STOP', hace(3))); ok(!(await baja(a)), 'un STOP viejo que se procesa después no quita ese START');
       const h1 = hace(0); await K.procesar(await llega(a, 'STOP', h1)); await K.procesar(await llega(a, 'START', h1)); ok(await baja(a), 'con la misma hora, gana STOP');
-      const b = t4(); await K.procesar(await llega(b, 'STOP', hace(5))); await K.procesar(await llega(b, 'START', null)); ok(await baja(b), 'un START sin hora no la quita');
+      const b = t4(); await K.procesar(await llega(b, 'STOP', hace(5))); const nA = async () => (await cli.query(`select body from notifications where tpl = 'canal_sin_hora' order by id desc`)).rows, a0 = (await nA()).length; await cli.query(`set local session_replication_role = replica`); await cli.query(`delete from canal_alertas where kind = 'sin_hora'`); await cli.query(`set local session_replication_role = origin`);
+      await K.procesar(await llega(b, 'START', null)); ok(await baja(b), 'un START sin hora no la quita');
+      const al = await nA(), a1 = al.length; ok(a1 > a0 && al[0].body.includes(b.slice(-4)) && !al[0].body.includes(b.slice(2, 8)) && /START/.test(al[0].body), `y el equipo recibe su alerta, sin el número entero (${al[0]?.body})`);
+      const b9 = t4(); await K.procesar(await llega(b9, 'STOP', null)); ok((await baja(b9)) && (await nA()).length === a1 && (await q1(`select count(*)::int from canal_alertas where kind = 'sin_hora'`)) === 1, 'un STOP sin hora vale; una alerta por cada diez minutos');
       const c = t4(); await K.procesar(await llega(c, 'START', new Date(Date.now() + 3600e3))); await K.procesar(await llega(c, 'STOP', new Date(Date.now() + 5))); ok(await baja(c), 'un START con la hora adelantada no tapa el STOP que sigue'); }
 
     // La confirmación de un STOP: el proveedor «encendido» y el SMS por el simulador.
@@ -160,12 +163,23 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const CU = app('apps/web/lib/cuenta.ts'), PF = app('apps/web/lib/perfil.ts'), pasan = (tel) => cli.query(`update otp_codes set created_at = created_at - interval '3 hours' where phone = $1`, [tel]);
     const codigo = async (f, tel) => { try { await f(); return 'ok'; } catch (e) { return e.codigo ?? String(e.message); } finally { await pasan(tel); } };
     const de1 = t4(); await K.procesar(await llega(de1, 'STOP', hace(2))); const vs = []; for (let i = 0; i < 6; i++) vs.push(await codigo(() => CU.pedirCodigo(de1), de1));
-    ok(vs.slice(0, 5).every((x) => x === 'ok') && vs[5] === 'demasiados_dia', `a un teléfono de baja, cinco códigos al día (${vs.join(' ')})`);
+    ok(vs.slice(0, 5).every((x) => x === 'ok') && vs[5] === 'demasiados', `a un teléfono de baja, cinco códigos al día a quien los pide (${vs.join(' ')})`);
+    { const veces = async (tel, ip, k) => { ipx = ip; const r = []; for (let i = 0; i < k; i++) r.push(await codigo(() => CU.pedirCodigo(tel), tel)); ipx = null; return r.join(' '); };
+      const a = t4(); await K.procesar(await llega(a, 'STOP', hace(2)));
+      ok((await veces(a, '203.0.113.7', 7)) === 'ok ok ok ok ok demasiados demasiados', 'un extraño gasta los suyos'); ok((await veces(a, '198.51.100.8', 1)) === 'ok', 'y la persona, desde otro sitio, todavía recibe el suyo');
+      ok((await q1(`select cfg_int('codigos_stop_dia')`)) === 12 && (await veces(a, '198.51.100.8', 4)) === 'ok ok ok ok' && (await veces(a, '198.51.100.9', 3)) === 'ok ok demasiados', 'entre todos, doce al día por número (Configuración)');
+      // La misma respuesta que el tope por hora, letra por letra.
+      const RE = cargarApp('apps/web/app/api/cuenta/_respuesta.ts', { 'apps/web/lib/cuenta.ts': CU, 'next/server': { NextResponse: { json: (j, o) => ({ j, st: o.status }) } } }, O), dice = async (tel) => { try { await CU.pedirCodigo(tel); return null; } catch (e) { return JSON.stringify(RE.respuestaError(e)); } };
+      const h0 = t4(); for (let i = 0; i < 5; i++) { await CU.pedirCodigo(h0); await cli.query(`update otp_codes set created_at = created_at - interval '1 minute' where phone = $1`, [h0]); }
+      const porHora = await dice(h0), porDia = await dice(a); ipx = '198.51.100.9'; const porDia2 = await dice(a); ipx = null;
+      ok(!!porHora && /"st":429/.test(porHora) && /más tarde/.test(porHora) && porHora === porDia2 && (porDia === null || porDia === porHora), `el tope al día contesta igual que el de la hora (${porDia2})`);
+}
     const de0 = t4(), v0 = []; for (let i = 0; i < 6; i++) v0.push(await codigo(() => CU.pedirCodigo(de0), de0)); ok(v0.every((x) => x === 'ok'), 'a los demás no les cambia nada');
     const yo = await persona(), U = { id: yo.id, phone: yo.tel, lang: 'es' }, de2 = t4(); await K.procesar(await llega(de2, 'STOP', hace(2)));
     const cn = await PF.codigoTelNuevo(U, de2.slice(2)); ok(cn.ok === false && /START/.test(cn.msg.es) && /START/.test(cn.msg.en) && !(await q1(`select count(*)::int from otp_codes where phone = $1`, [de2])), 'cambiar a un número de baja: no manda el código y lo dice');
     ok((await SC.smsCodigo(de2, '123456', 5, 'es', 'nuevo'))?.estado === 'baja', 'y aunque se pidiera, no sale');
-    const B = app('apps/web/lib/sms/baja.ts'); let vt; for (let i = 0; i < 12; i++) vt = await B.mirarBaja(yo.id, i < 11 ? t4() : de2, 10); ok(vt === 'baja' && (await B.mirarBaja(yo.id, t4(), 10)) === 'tope', 'de otros números se dice hasta diez al día; el mismo otra vez no cuenta');
+    const B = app('apps/web/lib/sms/baja.ts'); let vt; for (let i = 0; i < 12; i++) vt = await B.mirarBaja('baja_tel', yo.id, i < 11 ? t4() : de2, 10); ok(vt === 'baja' && (await B.mirarBaja('baja_tel', yo.id, t4(), 10)) === 'tope', 'de otros números se dice hasta diez al día; el mismo otra vez no cuenta');
+    ok((await B.mirarBaja('baja_mandao', yo.id, t4(), 10)) === 'no', 'y Mandao lleva su propia cuenta');
     ok((await codigo(() => CU.codigoReclamo(de2), de2)) === 'de_baja', 'el reclamo de un negocio a un teléfono de baja lo dice');
     // La alerta al número viejo.
     { const w1 = await persona(); await K.procesar(await llega(w1.tel, 'STOP', hace(2))); const nu = t4(), c = await PF.codigoTelNuevo({ id: w1.id, phone: w1.tel, lang: 'es' }, nu.slice(2));

@@ -182,9 +182,23 @@ export async function procesar(id: string): Promise<string> {
 type Fila = { id: string; provider: string; channel: Canal; from_hash: string; from_enc: string | null; number_id: string | null; kind: string; body: string | null; received_at: Date; provider_at: Date | null };
 /* S-78 · STOP y START se anotan con la hora que trae el mensaje, una vez por entrada (0826 › compa_canal_anotar). */
 async function anotar(e: Fila, canal: Canal, negocio: string | null, accion: "stop" | "start"): Promise<"cambia" | "igual" | "repetida"> {
-  return (await db().query<{ v: "cambia" | "igual" | "repetida" }>(`select compa_canal_anotar($1, $2, $3, $4, $5, $6::bigint, $7::timestamptz) as v`,
+  const v = (await db().query<{ v: "cambia" | "igual" | "repetida" }>(`select compa_canal_anotar($1, $2, $3, $4, $5, $6::bigint, $7::timestamptz) as v`,
     [e.from_hash, canal, negocio, accion, e.provider === "sim" ? "simulador" : "mensaje", e.id, e.provider_at])).rows[0]!.v;
+  if (!e.provider_at && v !== "repetida") await alertaSinHora(e, canal, accion);
+  return v;
 }
+/* Un STOP o un START sin hora que se pueda leer: el STOP vale, el START no quita la baja. El equipo se entera, una vez por cada 10 minutos (canal_alertas), con los
+   últimos cuatro del teléfono, nunca el número entero. Nunca lanza: lo anotado, anotado queda. */
+async function alertaSinHora(e: Fila, canal: Canal, accion: "stop" | "start"): Promise<void> {
+  try {
+    const nueva = (await db().query(`insert into canal_alertas (kind, bucket, n, tope) values ('sin_hora', to_timestamp(floor(extract(epoch from now()) / 600) * 600), 1, 1) on conflict (kind, bucket) do nothing returning id`)).rowCount;
+    if (!nueva) return;
+    const v = { que: accion.toUpperCase(), canal: canal === "sms" ? "SMS" : "WhatsApp", ultimos: descifrar(e.from_enc ? Buffer.from(e.from_enc, "base64") : null)?.slice(-4) ?? "----" };
+    const equipo = await admins();
+    if (equipo.length) await (await import("../avisos")).avisarMuchos(equipo, "canal_sin_hora", { es: v, en: v }, { href: "/admin/notificaciones?tab=canales" });
+  } catch { /* la alerta no cambia lo anotado */ }
+}
+const admins = async (): Promise<string[]> => (await db().query<{ id: string }>(`select m.user_id::text as id from staff_members m where m.status = 'active' and m.role = 'admin'`).catch(() => ({ rows: [] as { id: string }[] }))).rows.map((u) => u.id);
 async function turnoCanal(e: Fila): Promise<{ result: string; userId?: string | null; conv?: number | null }> {
   const n = e.number_id ? (await db().query<Numero>(`select id::text, channel, provider, address, business_id, city_id from compa_channel_numbers where id = $1::bigint`, [e.number_id])).rows[0] : null;
   const tel = descifrar(e.from_enc ? Buffer.from(e.from_enc, "base64") : null);
@@ -319,8 +333,8 @@ async function sobreElTope(id: string, hash: string): Promise<boolean> {
     `insert into canal_alertas (kind, bucket, n, tope) values ('remitentes', to_timestamp(floor(extract(epoch from now()) / 600) * 600), $1, $2) on conflict (kind, bucket) do nothing returning id::text`,
     [r.n, tope])).rows[0];
   if (nueva) {
-    const equipo = (await db().query<{ id: string }>(`select m.user_id::text as id from staff_members m where m.status = 'active' and m.role = 'admin'`).catch(() => ({ rows: [] as { id: string }[] }))).rows;
-    if (equipo.length) await (await import("../avisos")).avisarMuchos(equipo.map((u) => u.id), "canal_tope", { es: { n: r.n, tope }, en: { n: r.n, tope } }, { href: "/admin/notificaciones?tab=canales" });
+    const equipo = await admins();
+    if (equipo.length) await (await import("../avisos")).avisarMuchos(equipo, "canal_tope", { es: { n: r.n, tope }, en: { n: r.n, tope } }, { href: "/admin/notificaciones?tab=canales" });
   }
   return r.pos > tope;
 }

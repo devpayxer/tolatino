@@ -17,7 +17,7 @@ import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
 export type DatosCanalesNotif = {
   sms: { kpi: { total: number; entregados: number; reintentos: number; fallidos: number; bajas: number; sin_proveedor: number; pendientes: number; reintentados_ok: number; sim: number };
     filas: FilaSms[]; sig: string | null; whatsapp: { enviados: number; entregados: number; fallidos: number; ventana: number } } | null;
-  tope: { tope: number; alertas: { at: string; n: number; tope: number }[]; ahora: number } | null;
+  tope: { tope: number; alertas: { kind: string; at: string; n: number; tope: number }[]; ahora: number } | null;
   wa: { filas: PlantillaWa[]; meta: boolean; sandbox: boolean } | null;
 };
 type Tab = "canales" | "wa";
@@ -65,7 +65,9 @@ export function NotificacionesCanales({ d, tab, puede, l }: { d: DatosCanalesNot
       B.push({ type: "group", k: E2("TOPE GLOBAL DE REMITENTES", "GLOBAL SENDER CAP") });
       B.push({ type: "rows", items: [
         { key: "tope", icon: "shield", t: E2(`${d.tope.tope} números distintos por minuto`, `${d.tope.tope} different numbers per minute`), s: E2(`Ahora: ${d.tope.ahora} en el último minuto. A los que pasan del tope no se les contesta en ese minuto y el equipo recibe una alerta (una cada 10 minutos). STOP siempre se respeta. Se cambia en Sistema › Configuración › Avisos y canales.`, `Now: ${d.tope.ahora} in the last minute. Those over the cap get no reply that minute and the team gets an alert (one every 10 minutes). STOP is always honored. Change it in System › Configuration › Notifications and channels.`) },
-        ...d.tope.alertas.map((a, i) => ({ key: `al${i}`, icon: "warning", t: E2(`${a.n} números en un minuto`, `${a.n} numbers in one minute`), s: E2(`El tope era ${a.tope}.`, `The cap was ${a.tope}.`), m: cuando(a.at), tag: E2("ALERTA", "ALERT"), tone: "danger" })),
+        ...d.tope.alertas.map((a, i) => ({ key: `al${i}`, icon: "warning", ...(a.kind === "sin_hora"
+          ? { t: E2("Un STOP o START sin hora", "A STOP or START with no time"), s: E2("El STOP vale; el START no quita la baja.", "The STOP counts; the START does not lift the opt-out.") }
+          : { t: E2(`${a.n} números en un minuto`, `${a.n} numbers in one minute`), s: E2(`El tope era ${a.tope}.`, `The cap was ${a.tope}.`) }), m: cuando(a.at), tag: E2("ALERTA", "ALERT"), tone: "danger" })),
       ] });
     }
     B.push({ type: "group", k: E2("CADA SMS · SIN TELÉFONOS", "EACH SMS · NO PHONE NUMBERS") });

@@ -6,7 +6,8 @@
 -- (3) compa_outbound: lo que estaba pendiente puede terminar en «baja» (no se intentó), no en «fallo».
 -- (4) canal_stop_propia nace en 0 (la manda Telnyx) y su texto dice qué pasa en cada caso. Solo cambia el valor de fábrica: si el equipo guardó uno, vive en
 --     platform_config y no se toca.
--- (5) topes_purgar guarda un día las cuentas diarias nuevas (baja_mirar, codigo_baja).
+-- (5) topes_purgar guarda un día las cuentas diarias nuevas (baja_tel, baja_mandao, codigo_baja, codigo_baja_total); codigos_stop_dia, su tope por número.
+-- (6) canal_alertas admite «sin_hora» y su aviso al equipo (canal_sin_hora): un STOP o START llegó sin hora que se pueda leer.
 -- compatible: columnas nuevas con valor de fábrica; la app anterior sigue insertando sin ellas (valen por at) y las funciones conservan su firma.
 -- Vuelta atrás: volver a crear las funciones de 0123, 0142 y 0451 y update config_keys set def = 1 where key = 'canal_stop_propia'. Las columnas pueden quedarse.
 begin;
@@ -69,11 +70,24 @@ update config_keys set def = 0, unit = '{"es":"1 = la nuestra · 0 = la de Telny
   help = '{"es":"A un STOP por SMS se contesta una sola vez. En 0 la manda Telnyx (hay que tenerla encendida en su cuenta) y nosotros no mandamos ninguna. En 1 la mandamos nosotros, en el idioma de la persona y diciendo cómo volver, y hay que apagar la de Telnyx. Un STOP repetido no se contesta. Por WhatsApp la mandamos siempre nosotros. La baja se anota siempre.","en":"An SMS STOP gets a single reply. At 0 Telnyx sends it (it must be turned on in its account) and we send none. At 1 we send it, in the person''s language and saying how to come back, and Telnyx''s must be turned off. A repeated STOP gets no reply. On WhatsApp we always send it. The opt-out is always recorded."}'
  where key = 'canal_stop_propia';
 
+insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
+  ('codigos_stop_dia', 5, 50, 12, '{"es":"códigos al día","en":"codes per day"}', 'avisos', '{"es":"STOP · códigos para entrar a un mismo número al día","en":"STOP · sign-in codes to the same number per day"}',
+    '{"es":"Un teléfono que pidió STOP recibe todavía el código que se pide para entrar: hasta 5 al día por cada conexión que lo pide y, entre todas, hasta este número.","en":"A phone that asked for STOP still gets the code requested to sign in: up to 5 a day per connection asking for it and, across all of them, up to this number."}',
+    true, null, null, 968)
+on conflict (key) do nothing;
+
+alter table canal_alertas drop constraint if exists canal_alertas_kind_check;
+alter table canal_alertas add constraint canal_alertas_kind_check check (kind in ('remitentes', 'sin_hora'));
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
+  ('canal_sin_hora', 'mod', null, false, 'nunca', true, true, 'cliente', null, '{"es":"Un mensaje llegó sin hora","en":"A message arrived with no time"}',
+    '{"es":"Llegó un {que} por {canal} de un teléfono que termina en {ultimos} sin una hora que se pueda leer. Un STOP vale igual; un START no quita la baja. Míralo en Notificaciones › SMS y WhatsApp.","en":"A {que} arrived by {canal} from a phone ending in {ultimos} with no readable time. A STOP still counts; a START does not lift the opt-out. See it in Notifications › SMS and WhatsApp."}')
+on conflict (key) do nothing;
+
 create or replace function topes_purgar() returns integer language plpgsql as $$
 declare n integer;
 begin
   with x as (delete from rate_counters where scope not in ('corte', 'corte_fallas')
-                and window_start < clock_timestamp() - case when scope in ('errores_descartados', 'baja_mirar', 'codigo_baja') then interval '25 hours'
+                and window_start < clock_timestamp() - case when scope in ('errores_descartados', 'baja_tel', 'baja_mandao', 'codigo_baja', 'codigo_baja_total') then interval '25 hours'
                                                             when scope = 'ramp_subir' then interval '70 minutes' else interval '10 minutes' end returning 1)
   select count(*) into n from x;
   return n;
