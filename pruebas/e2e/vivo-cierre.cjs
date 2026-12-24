@@ -162,7 +162,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       { const post = (await S.query(`insert into business_posts (business_id, city_id, kind, title, status, audience, coupon_code, coupon_off_cents, coupon_min_cents, coupon_uses, ends_at) values ($1, 'hzl', 'cupon', 'Cupón de prueba', 'live', 'fol', 'VIVO2024', 500, 1000, 5, now() + interval '5 days') returning id::text`, [b])).rows[0].id, ped = await op(b, cli, 'order');
         await S.query(`update operations set coupon_post_id = $2::bigint, discount_cents = 500 where id = $1::bigint`, [ped.id, post]); await S.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, 'hzl', $3::uuid, $4::bigint, 'VIVO2024', 500)`, [post, b, cli, ped.id]);
         await PC.cerrarUna(ped.id); ok((await de(ped)).st === 'cancelled' && (await v1(`select status from follower_coupon_uses where operation_id = $1::bigint`, [ped.id])).status === 'devuelto', 'el cupón que usó vuelve'); }
-      const F = await LA('lib/citas-flujo').citaCliente(cli, conf.numero, 'cancelar'); x = await de(conf); ok(F.ok && x.st === 'cancelled' && x.dev === 5000, 'y lo aceptado se puede cancelar y vuelve entero', { F, x });
+      const F = await LA('lib/citas-flujo').citaCliente(cli, conf.numero, 'cancelar', undefined, 'user', 0); x = await de(conf); ok(F.ok && x.st === 'cancelled' && x.dev === 5000, 'y lo aceptado se puede cancelar y vuelve entero', { F, x });
       // La persona pide borrar su cuenta.
       const vb = await negocio(DU), u = await persona('Pablo'), p1 = await op(vb, u, 'appointment', { pago: 'held' }), p2 = await op(vb, u, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }), otro = await op(vb, cli, 'appointment', { pago: 'held' });
       await borrar(u, true); await PC.cerrarLoNoAceptado({ persona: u }); x = [await de(p1), await de(p2), await de(otro)];
@@ -175,7 +175,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       const vd = await persona('Vero'), suyo = await negocio(vd), pe = await op(suyo, cli, 'appointment', { pago: 'held' }); await borrar(vd, true); await PC.cerrarLoNoAceptado({ persona: vd }); ok((await de(pe)).st === 'cancelled', 'el dueño único que se va: lo de sus clientes sin aceptar también');
       // Evento privado con depósito, de un negocio que se fue: tarde o a tiempo, vuelve entero.
       const ev = await op(b, cli, 'private_event', { st: 'confirmed', acepto: true, pago: 'captured', cuando: '1 hour', det: { k: 'evp' } }); await S.query(`update operations set deposit_cents = 5000 where id = $1::bigint`, [ev.id]);
-      const E = await LA('lib/evento-privado').cancelarEvp(cli, ev.numero); x = await de(ev); ok(E.ok && x.dev === 5000 && !E.perdio, 'evento privado: el depósito vuelve entero aunque falte una hora', { E, x });
+      const E = await LA('lib/evento-privado').cancelarEvp(cli, ev.numero, 0); x = await de(ev); ok(E.ok && x.dev === 5000 && !E.perdio, 'evento privado: el depósito vuelve entero aunque falte una hora', { E, x });
     }
     await q(`update feature_flags set enabled = $1 where key = 'operaciones.partes_vivas'`, [antes]);
 

@@ -31,7 +31,7 @@ const persona = async (nom) => { const tel = await require('../lib/telefono-libr
     const vence = async (num) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(`update operations set respond_by = now() - interval '1 minute' where number = $1`, [num]); await c.query('commit'); } finally { c.release(); } await L('pedidos').vencer({ numero: num }); };
     const SALIDAS = {
       vencer: { va: async (u, num) => vence(num), st: 'expired', tpl: 'ord_exp' },
-      rechazar: { va: async (u, num) => { const r = await L('pedidos').cambiarPaso(B, num, 'rechazar', dueno, { motivo: 'cerrado' }); ok(r.ok, 'el negocio rechaza', r); await L('avisos').avisarPedido(num, 'ord_no'); }, st: 'declined', tpl: 'ord_no' },
+      rechazar: { va: async (u, num) => { const r = await L('pedidos').cambiarPaso(B, num, 'rechazar', dueno, undefined, { motivo: { m: 'cierre', t: null } }); ok(r.ok, 'el negocio rechaza', r); await L('avisos').avisarPedido(num, 'ord_no'); }, st: 'declined', tpl: 'ord_no' },
       cancelar: { va: async (u, num) => { const r = await L('pedidos').cancelarDelCliente(u, num, 'Cambié de idea'); ok(r.ok, 'el cliente cancela', r); }, st: 'cancelled', tpl: null },
     };
     for (const [que, x] of Object.entries(SALIDAS)) for (const cobrada of [false, true]) {

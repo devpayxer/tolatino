@@ -46,7 +46,7 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     // Con envío, propina y cupón, como un delivery: la retención es por ese total.
     await q(`update delivery_settings set delivery = true where business_id = $1`, [B]).catch(() => undefined);
     const T = (await q1(`select total_cents as t from operations where number = $1`, [n])).t + 499 + 300 - 200;
-    await mueve(n, `update operations set delivery_cents = 499, tip_cents = 300, discount_cents = 200, total_cents = $2::int where number = $1`, [T]); await mueve(n, `update payments set amount_cents = $2::int, held_cents = $2::int where operation_id = (select id from operations where number = $1)`, [T]);
+    await mueve(n, `update operations set delivery_cents = 499, tip_cents = 300, discount_cents = 200, total_cents = $2::int, mode = 'delivery' where number = $1`, [T]); await mueve(n, `update payments set amount_cents = $2::int, held_cents = $2::int where operation_id = (select id from operations where number = $1)`, [T]);
     for (const [p, nom] of [[ct, 'tel'], [cc, 'comp']]) {
       await p.goto(`${U}/pedido/${n}`); await p.evaluate(() => window.scrollTo(0, 9999)); await p.goto(`${U}/pedido/${n}/cancelar`); await p.locator('[data-cancelar-total]').waitFor(); await p.waitForTimeout(500);
       const c = await cuenta(p); ok(c.suma === c.total && c.total === T && c.lineas.length >= 5, `cancelar (${nom}): la cuenta suma el total`, { ...c, T });

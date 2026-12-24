@@ -3,7 +3,7 @@
 // decían «Te devolvemos los $X» antes de intentar nada (también de una retención que solo se suelta) y «Te propone otra hora» igual; un cobro que no se hizo
 // (failed) salía como «sigue cobrado»; y el panel de citas decía «la solicitud venció y se devolvió el depósito» sin mirar.
 //   1. Pedido pagado con tarjeta (retenido) · la dueña lo rechaza desde el detalle del panel: la base (declined, released), la pantalla del cliente y ord_no
-//      con lo que pasó («se soltó la retención de $15.00»), y «Liberamos» (pay_released).
+//      con lo que pasó («se soltó la retención de $15.00»), y nada más: un solo aviso (S-82).
 //   2. El mismo rechazo con una retención que la pasarela NO suelta (un cobro que no es del simulador): el panel lo dice (retenida), la base sigue held con UNA
 //      alerta hold_stuck, ord_no y la pantalla dicen que no se soltó todavía; nunca «No se te cobró nada» a secas.
 //   2b. «Rechazar» (pedidoPaso) como otro dueño y como el cliente: ok:false y la base no cambia.
@@ -84,7 +84,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     ok(sql(`select status from sim_intents where id = 'pi_sim_9w_${RUN}_${P1.op}'`) === 'canceled', 'en la pasarela (simulador), la intención quedó cancelada: la retención salió de la tarjeta');
     const a1 = aviso(P1.num, 'ord_no');
     ok(a1.includes(`no pudo aceptar tu pedido #${P1.num}. Motivo: Cierre imprevisto. No se te cobró nada: se soltó la retención de $15 de tu tarjeta.`) && !/todavía no se soltó|\{d/.test(a1), `ord_no dice lo que pasó: «se soltó la retención de $15» (${a1})`);
-    ok(sql(`select count(*) from notifications where tpl = 'pay_released' and ref_id = '${P1.num}'`) === '1', '«Liberamos …» (pay_released), una vez');
+    ok(sql(`select count(*) from notifications where tpl in ('pay_released', 'dev_sola') and ref_id = '${P1.num}'`) === '0', 'y no llega otro aviso aparte con lo mismo (S-82)');
     const m1 = await (await telefono(b)).newPage(); m1.on('pageerror', (e) => err.push(e.message));
     await entrarComo(m1, P1.tel); await m1.goto(B + `/pedido/${P1.num}`);
     await m1.getByText('no pudo aceptarlo: Cierre imprevisto.', { exact: false }).first().waitFor();
