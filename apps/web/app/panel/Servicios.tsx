@@ -183,7 +183,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : String(s0.cents / 100), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
      
-      hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? "" : String(h.cents / 100)) : null]; })),
+      hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? (X.model === "chair" && s0.cents > 0 ? String(s0.cents / 100) : "") : String(h.cents / 100)) : null]; })),
       opts: s0.opts.map((g) => ({ t: g.t.es, tEn: g.t.en, o: g.o.map((o) => ({ n: o.n.es, nEn: o.n.en, p: o.p / 100, m: o.m })) })) }
     : { ...sp0, name: "", en: "", desc: "", descEn: "", sec: sec0, newSec: ex && !secEx ? "Extras" : "", price: ex ? "5" : "", desde: !ex, dur: ex ? 10 : 30, buf: 0, foto: null, visible: true, hacen: Object.fromEntries(X.gente.map((p) => [p.id, ""])), opts: [] };
   const F = c.form<FSvc>(`det:svc:${id}`, base), d = F.d, setF = F.set, out: (Bloque | null)[] = [];
@@ -403,7 +403,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   // Las formas que ya dicen «gratis» (lo gratis y el curso sin donativo de una iglesia, la visita al salón) se guardan marcadas: elegirlas es marcarlo.
   const formaG = !ex && ((rub === "fe" && (d.k === "gratis" || (d.k === "curso" && !(parseFloat(d.price) > 0)))) || (rub === "fiesta" && d.k === "visita")), libre = gratis || formaG;
   const apply = (x: FSvc) => servicioGuardar(c.d.id, isNew ? "new" : id, {
-    gratis: libre,
+    gratis: libre, model: X.model,
     name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, price: libre ? 0 : chair && !ex ? minPositivo(Object.values(x.hacen).map((v) => parseFloat(v ?? "") || 0)) : parseFloat(x.price) || 0,
     desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
     hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? parseFloat(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
@@ -472,6 +472,7 @@ export function citasBloques(c: Ctx): Sec {
 
 /* ── Sillas y agenda (dash2-cat): cada silla decide ── */
 export function sillasBloques(c: Ctx): Sec {
+  if (S(c).model !== "chair") return citasBloques(c); // con empleados o a comisión mandan las reglas del negocio: lo de cada silla no se ve
   const { E2 } = c, X = S(c), G = X.gente;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("CITAS", "BOOKINGS"), t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Cada silla tiene su precio, su depósito y su forma de confirmar. Por ahora las ajustas tú aquí.", "Each chair has its own price, deposit and approval. For now, you set them here."), onBack: () => c.go("mod", "citas") },
     { type: "kpis", cols: c.desk ? "repeat(3,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))", items: [{ k: E2("SILLAS", "CHAIRS"), v: String(G.length) }, { k: E2("AL INSTANTE", "INSTANT"), v: String(G.filter((p) => p.auto).length) }, { k: E2("CON DEPÓSITO", "WITH DEPOSIT"), v: String(G.filter((p) => (p.dep ?? 0) > 0).length) }] }];

@@ -10,6 +10,10 @@ const casos = [
   [S, 'cents: cadaSilla(x.model) ? h.cents : null', 'cents: h.cents', 'sin mirar cómo trabaja'],
   [A, 'if (cambian.length && firmaCambios(cambian) !== String(visto ?? "")) return no(', 'if (false) return no(', 'sin que el dueño los haya visto'],
   [A, 'else staff_services.price_cents end', 'else null end', 'pisa el precio de cada silla'],
+  [A, ' and not (member_id = any($2::uuid[]))`', '`', 'borra el precio guardado'],
+  [A, 'p.model !== modelo) return no(', 'p.model !== modelo) void no(', 'un editor abierto'],
+  [C, 'export async function citasPublica(', 'const otra = `select z.price_cents from staff_services z`;\nexport async function citasPublica(', 'en 2 consultas'],
+  [N, '=== "silla") return nadie(', '=== "otra") return nadie(', 'cuyo depósito quedó en la cuenta de una silla'],
   ['apps/web/lib/oficios.ts', 'export ', 'const otra = `select s.price_cents from staff_services s`;\nexport ', 'entra en la lista'],
 ];
 for (const [f, a, b, dice] of casos) {

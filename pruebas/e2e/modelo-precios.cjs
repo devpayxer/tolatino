@@ -43,6 +43,10 @@ const texto = (p) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' 
       r = await P.servicios.servicioGuardar(BIZ, fade, pone); ok(r.ok && guardado() === '2000,3500,-,1800' && /Fade:K:2200 Fade:L:2200/.test(await precios()), `el negocio sube a $22 y es lo que cobran todos ${r.ok ? '' : JSON.stringify(r)}`);
       r = await P.servicios.servicioGuardar(BIZ, fade, { ...pone, hacen: { [luis]: null, [kel]: 99 } }); ok(r.ok && guardado() === '2000,3500,-,1800', 'un precio de silla mandado a mano con empleados no se guarda');
 
+      r = await P.servicios.servicioGuardar(BIZ, fade, { ...pone, price: 9, model: 'chair' }); ok(!r.ok && /Fade:K:2200/.test(await precios()), 'un editor abierto cuando rentaban silla no pisa el precio del negocio');
+      r = await P.servicios.sillaGuardar(BIZ, kel, { auto: true, resp: 15, dep: 2000, recibe: true }); ok(!r.ok && sql(`select chair_deposit_cents from business_members where id = '${kel}'`) === '700', 'ni se cambian las reglas de una silla');
+      await p.goto(`${B}/panel/${BIZ}/vendes/sillas`); ok(await hasta(async () => (await texto(p)).length > 200) && !/Sillas y agenda|Chairs and schedule/.test(await texto(p)), 'ni se ven por su dirección');
+
       console.log(`${lang} · 4 · El camino contrario`);
       r = await P.servicios.modeloGuardar(BIZ, 'chair', null, null); ok(!r.ok && modelo() === 'emp', 'volver a sillas también cambia precios: sin verlos, no');
       r = await P.servicios.modeloGuardar(BIZ, 'chair', null, null, 'otra-cosa'); ok(!r.ok && modelo() === 'emp', 'ni con una lista que ya no es la de ahora');
@@ -50,6 +54,7 @@ const texto = (p) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' 
       ok(await hasta(async () => { const z = await texto(p); return z.includes(T('PRECIOS QUE CAMBIAN · 3', 'PRICES THAT CHANGE · 3')) && z.includes(T('Vuelven los precios que tenía cada silla', 'Each chair’s earlier prices come back')); }), 'enseña los que vuelven');
       await p.getByRole('button', { name: T('Cambiar y guardar', 'Change and save') }).filter({ visible: true }).last().click(); ok(await hasta(() => modelo() === 'chair') && /Fade:K:3500/.test(await precios()), 'y Kelvin recupera su precio');
       r = await P.servicios.modeloGuardar(BIZ, 'chair', 200, null); ok(r.ok, 'cambiar solo la renta no pide nada más');
+      await p.goto(`${B}/panel/${BIZ}/vendes/servicios?det=svc:${barba}`); ok(await hasta(async () => (await p.locator('input').evaluateAll((L) => L.map((x) => x.value))).filter((v) => v === '15').length === 1), 'quien cobra el precio del local sale con ese precio, no como «No lo hace»');
       ok(!errs.length, 'sin errores en la pantalla ' + errs.join(' · ')); await c.close();
     }
   } finally { await br.close(); }
