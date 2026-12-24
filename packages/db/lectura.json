@@ -11,6 +11,7 @@
   "businesses": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.contactosYVistas, admin-analitica.feInmAutos, admin-analitica.gente, admin-analitica.hogarAuto y 5 más" },
   "categories": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.gente" },
   "change_proposals": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.mercadosTiendas" },
+  "citas_visita_aparte": { "por": "consulta", "lee": "entera", "motivo": "la parte de la visita que lo aprobado en un estimado no cubre (0737): la cita y dos cifras; la lee admin-analitica (solicitudes de Hogar y Autos)" },
   "cities": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.ciudadViva, admin-analitica.compaSoporteAnalitica, admin-analitica.comunidadAnalitica, admin-analitica.eventosAnalitica y 1 más" },
   "class_groups": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.inscripcionesAnalitica" },
   "com_activos_cache": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.comunidadAnalitica" },
