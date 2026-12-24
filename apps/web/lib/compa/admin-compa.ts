@@ -8,6 +8,7 @@ import { estadoInterruptores, type EstadoInterruptores } from "./interruptores";
 import { motorActivo, type Motor, type Uso } from "./modelo";
 import { autoNegocios, type AutoNegocio } from "./respuesta-auto";
 import { gastoDelMes, type GastoMes } from "./tope";
+import { leerDinero, type CambioPrecio } from "@/lib/dinero-comun";
 
 /* 7c · Super Admin › El Compa (ADM-COMPA): Interruptores y tope (hueco #3 de fase7-compa.md: GASTADO ESTE MES · TOPE · POR NIVEL · al tope pasa
    a «Con una persona») y Conversaciones en solo lectura (lista con cursor, sin el texto: la ficha con el hilo y cada lectura anotada llega con
@@ -75,11 +76,12 @@ export async function datosCompaAdmin(s: Staff, f: { uso: string | null; resulta
 }
 
 /* Cambiar el tope (en dólares en la pantalla; en centavos en Configuración): la misma escritura con límites y auditoría de siempre. */
-export async function cambiarTope(s: Staff, dolares: string, motivo: string): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
-  const t = String(dolares ?? "").trim().replace(/[$,\s]/g, "");
-  if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return { ok: false, msg: "Escribe el tope en dólares, por ejemplo 100 o 150.50." };
-  const r = await cambiarConfig(s.id, "compa_tope_mes_cents", Math.round(Number(t) * 100), motivo);
-  return r.ok ? { ok: true, msg: `Tope nuevo: $${(r.v / 100).toFixed(2)} al mes. Vale desde la próxima llamada.` } : { ok: false, msg: r.msg }; /* dinero fijo: super admin */
+export async function cambiarTope(s: Staff, dolares: string, motivo: string, confirmado?: CambioPrecio[] | null): Promise<{ ok: true; msg: string } | { ok: false; msg: string; en?: string; confirma?: CambioPrecio[] }> {
+  if (!String(dolares ?? "").trim()) return { ok: false, msg: "Escribe el tope en dólares, por ejemplo 100 o 150.50." };
+  const n = leerDinero(dolares);
+  if (!n.ok) return { ok: false, msg: n.msg.es, en: n.msg.en };
+  const r = await cambiarConfig(s.id, "compa_tope_mes_cents", n.v, motivo, confirmado === undefined ? {} : { confirmado });
+  return r.ok ? { ok: true, msg: `Tope nuevo: $${(r.v / 100).toFixed(2)} al mes. Vale desde la próxima llamada.` } : r; /* dinero fijo: super admin */
 }
 
 /* 7d · La ficha de una conversación (Super Admin.dc.html compaDetail): QUIÉN · NEGOCIO · CANAL · RESULTADO · MOTIVO · CASO EN SOPORTE, el hilo

@@ -33,6 +33,7 @@ Ya no se pregunta: ¿Cuántas sillas?
 |---|---|---|---|---|---|---|
 | ELIGE UNA O VARIAS | `delivery_settings.pickup` | Hoy: cómo te compran | Entrega y pickup | Filtros Pickup, Delivery y Catering | Negocio 360 › Operación | Venía marcada |
 | Aceptar reservaciones | `businesses.modules_on` | Reservar mesa | Reservaciones | Filtro Reservas | Negocio 360 › Operación | Ya llegaba |
+| Te pagan en efectivo al entregar | `delivery_settings.pay_cash_delivery` | Al ordenar: efectivo al entregar | Entrega y pickup | — | Negocio 360 › Operación | No se preguntaba: el delivery no recibía pedidos |
 | Costo del delivery | `delivery_settings.fee_cents` | Hoy: costo del delivery | Entrega y pickup | — | Negocio 360 › Operación | Se quedaba en el alta: ni página ni panel |
 
 Ya no se pregunta: ¿Cuántas mesas?
@@ -60,6 +61,7 @@ Ya no se pregunta: ¿Cuántas mesas?
 | Pregunta | Se guarda en | Página | Panel | Buscador | Super Admin | Antes |
 |---|---|---|---|---|---|---|
 | ADEMÁS DE LA TIENDA | `delivery_settings.pickup` | Hoy: pickup y entrega | Tu herramienta | Filtros Pickup y Envío | Negocio 360 › Operación | Venía marcada |
+| Te pagan en efectivo al entregar | `delivery_settings.pay_cash_delivery` | Al ordenar: efectivo al entregar | Entrega y pickup | — | Negocio 360 › Operación | No se preguntaba: la entrega no recibía pedidos |
 | Costo de la entrega | `delivery_settings.fee_cents` | Hoy: envío | Tu herramienta | — | Negocio 360 › Operación | Dijo $4 y la página decía $3.99 |
 | Pedido mínimo | `delivery_settings.min_order_cents` | Al ordenar: pedido mínimo | Tu herramienta | — | Negocio 360 › Operación | Se quedaba en el alta: ni página ni panel |
 | Aceptas EBT / SNAP | `retail_settings.ebt` | Hoy: pago | Tu herramienta | Filtro EBT | Negocio 360 › Operación | Venía contestada; solo filtro |

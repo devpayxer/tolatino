@@ -9,6 +9,7 @@ import type { BusquedaVivo, SinRepartidor } from "@/lib/envios-panel";
 import type { Terminos } from "@/lib/repartidor-terminos";
 import type { RepPanel } from "@/lib/repartidor";
 import { envAsignar, envCancelar, envCompartir, envLinkNuevo, envLinkQuitar, envLlamar, envSinRepartidor, envVolverABuscar, envYaListo } from "./acciones-envios";
+import type { CambioPrecio } from "@/lib/dinero-comun";
 import { repProponer, repQuitar } from "./acciones-repartidores";
 import { bloquesCobrosIndep, bloquesEnviosLista, bloquesEnvioDetalle, bloquesRepartidorDetalle, bloquesSinRepartidor, type RepFila, type TerminosForm } from "./envios-bloques";
 import { uuid } from "@/lib/uuid";
@@ -85,12 +86,12 @@ export function repartidorDetalle(c: Ctx, rid: string): Sec | null {
   const t = r.terminos?.find((x) => x.estado === "propuesta" || x.estado === "vigente") ?? r.terminos?.[0] ?? null;
   const fila: RepFila = { id: r.id, nombre: r.nombre, tel: r.tel, vehiculo: r.vehiculo, estado: r.estado, enLinea: r.enLinea, codigo: r.codigo, vence: r.vence, hoy: r.hoy.entregas,
     terminos: t ? { turno: t.turno, pagoCents: t.pagoCents, periodo: t.periodo, estado: t.estado } : null };
-  const f = (c.ui.repT as (TerminosForm & { rid: string; error?: { es: string; en: string } }) | undefined);
+  const f = (c.ui.repT as (TerminosForm & { rid: string; error?: { es: string; en: string }; confirma?: CambioPrecio[] }) | undefined);
   const forma: TerminosForm = f?.rid === rid ? f : { turno: t?.turno ?? "", pago: t ? (t.pagoCents / 100).toFixed(2) : "", periodo: t?.periodo ?? "weekly" };
   const quitar = c.ui.repQ === rid;
   return { blocks: bloquesRepartidorDetalle({ E2, r: fila, f: forma, error: f?.rid === rid ? f.error : null, confirmaQuitar: quitar, volver: () => c.closeDet(),
     set: (p) => c.setUi({ repT: { ...forma, ...p, rid } }),
-    proponer: () => void c.run(async () => { const x = await repProponer(id, rid, forma.turno, forma.pago, forma.periodo); c.setUi({ repT: x.ok ? undefined : { ...forma, rid, error: x.mensaje } }); return x; }, E2("Propuesta enviada. La persona la ve y acepta o no.", "Proposal sent. The person sees it and accepts or not.")),
+    proponer: () => void c.run(async () => { const x = await repProponer(id, rid, forma.turno, forma.pago, forma.periodo, f?.confirma ?? null); c.setUi({ repT: x.ok ? undefined : { ...forma, rid, error: x.mensaje, confirma: "confirma" in x ? x.confirma : undefined } }); return x; }, E2("Propuesta enviada. La persona la ve y acepta o no.", "Proposal sent. The person sees it and accepts or not.")),
     quitar: () => c.setUi({ repQ: rid }), no: () => c.setUi({ repQ: undefined }),
     confirmar: () => void c.run(() => repQuitar(id, rid, ""), E2("Quitado. Lo que tenía asignado queda sin repartidor.", "Removed. Their assigned orders are unassigned."), () => { c.setUi({ repQ: undefined }); c.closeDet(); }) }), ed: null };
 }

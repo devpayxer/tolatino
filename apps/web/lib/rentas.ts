@@ -1,6 +1,8 @@
 import { VE_LA_CASA } from "./lugar-pedido";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
+import { FOTO_ITEM } from "./foto-se-ve";
+import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -48,6 +50,11 @@ const MES_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const diaCorto = (f: string): Bi => { const d = s2d(f); return { es: `${d.getUTCDate()} ${MES[d.getUTCMonth()]}`, en: `${MES_EN[d.getUTCMonth()]} ${d.getUTCDate()}` }; };
 const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
+/* 24 dic (1144) · Los días de más de una renta van a la cuenta que ya la cobró (también tras un cambio de dueño); si esa ya no cobra, nadie: se arregla en el local. */
+async function cuentaDeRenta(op: string, negocio: string): Promise<string | null> {
+  const s = await cuentaDeOperacion(db(), op);
+  return s ? (s.cobra ? s.cuenta : null) : cuentaDe(db(), negocio);
+}
 async function cuentaDe(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<string | null> {
   const a = (await c.query<{ acct: string }>(`select cuenta as acct from negocio_cuenta_cobro($1) where cobra`, [negocio])).rows[0]?.acct ?? null;
   return pasarela.cuentaUsable(a); // 9 dic (modo por cuenta) · la simulada fuera de producción aunque haya clave; la real, con la clave
@@ -69,11 +76,11 @@ export async function tiendaPublica(negocio: string): Promise<ArticuloRenta[]> {
 
 /* ── 9n-16 · Lo que se renta, para el editor del panel: las unidades = las libres (stock_left) + las que la gente tiene apartadas o
    fuera (rentals vivas); el panel nunca deja bajar de esas. Vehículo (Transporte): millas incluidas por día y la milla de más. ── */
-export type ArtPanel = { id: string; n: Bi; d: Bi; p: number; dep: number; libres: number; vivas: number; fotos: string[]; on: boolean; veh: boolean; mpd: number | null; mi: number | null };
+export type ArtPanel = { id: string; n: Bi; d: Bi; p: number; dep: number; libres: number; vivas: number; fotos: string[]; on: boolean; adm: string | null; veh: boolean; mpd: number | null; mi: number | null };
 export async function articulosRentaPanel(negocio: string): Promise<ArtPanel[]> {
   return (await db().query<ArtPanel>(
     `select i.id::text, i.name as n, coalesce(i.descr, '{}'::jsonb) as d, i.price_cents as p, i.deposit_cents as dep, greatest(i.stock_left, 0) as libres,
-            (select count(*)::int from rentals r where r.item_id = i.id and r.status in ('held', 'out')) as vivas, coalesce(i.photos, '{}') as fotos, i.sell as on,
+            (select count(*)::int from rentals r where r.item_id = i.id and r.status in ('held', 'out')) as vivas, coalesce(i.photos, '{}') as fotos, i.sell as on, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm,
             b.category_id = 'NEG-TRANS' as veh, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.module = 'renta' and i.removed_at is null order by i.sort, i.id limit 60`, [negocio])).rows
@@ -161,17 +168,18 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
 /* ── Lectura ── */
 type Fila = { rid: string; op: string; numero: string; biz: string; uid: string; city: string; st: "held" | "out" | "back" | "cancelled" | "expired"; n: Bi; p: number; dep: number; dias: number; week: boolean; rent: number;
   pick: string; due: string; exp: string; pm: string; cardFailed: boolean; lateD: number; lateC: number; dmgC: number | null; dmgNota: string | null; dmgFoto: string | null; dmgSt: string | null; dmgAt: string | null;
-  outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
+  outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; fotoPanel: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
   // 4y-4: vehículo (Transporte): millas incluidas por día, precio de la milla de más, licencia revisada y odómetro.
   vehiculo: boolean; mpd: number | null; mi: number | null; lic: boolean; odoOut: number | null; odoIn: number | null;
   // 27 nov (LAUNCH 9q) · Apartada y esperando que el cliente confirme el depósito con su banco (3-D Secure al recoger): el intento y los minutos que le quedan.
   // 28 nov (LAUNCH 9q) · que: qué confirma, el depósito o el COBRO de la renta (el banco pidió autenticarlo después de retener el depósito).
   // 29 nov (LAUNCH 9q) · O «un día más» (la tiene: la hoja se abre en la app) o los días tarde (ya volvió: el aviso con el enlace).
   banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null };
+// Seguridad · S-84 · `foto`: a quien renta, mientras se ve (lib/foto-se-ve.ts); `fotoPanel`: al negocio, siempre (la ve por su ruta). vista() no saca fotoPanel.
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
     r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
-    i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
+    ${FOTO_ITEM("i")} as foto, i.photos[1] as "fotoPanel", r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
     b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
@@ -182,7 +190,7 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
   left join media m on m.id = r.damage_photo and m.status = 'visible'`;
 
 export type DepositoSt = "recoger" | "retenido" | "liberado" | "descontado" | "parcial" | "no_retenido" | "devuelto" | "revisa";
-export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; /* S-82 · cancelada o vencida con algo cobrado: qué pasó con eso (null: no se cobró nada) */ cobro: Bi | null; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
+export type RentaVista = Omit<Fila, "fotoPanel" | "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; /* S-82 · cancelada o vencida con algo cobrado: qué pasó con eso (null: no se cobró nada) */ cobro: Bi | null; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
 
 /* S-82 (24 dic) · El que se le devuelve solo porque no se debía (cobros › anotarRentaDeMas) no es el de la renta: manda otro, si hay; si no, y la renta ya
    cerró, «vuelve a tu tarjeta» si de verdad vuelve (en camino, hecha o resuelta por el equipo) y «lo revisa To'Latino» si no (Stripe la rechazó, hay una
@@ -219,7 +227,7 @@ async function vista(x: Fila, quien: "cliente" | "negocio"): Promise<RentaVista>
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x), now = await ahoraDe(x.city), cobro = ["cancelled", "expired"].includes(x.st) ? await cobroDe(x.op, quien) : null;
   const tardeHoy = x.st === "out" ? Math.max(0, diasEntre(x.due, now.h)) : 0;
-  const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, exp, dmgAt, ...pub } = x;
+  const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, fotoPanel: _f, exp, dmgAt, ...pub } = x;
   return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, depSt: d.st, depCobrado: d.cobrado, cobro, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
     dmgEsperaH: x.dmgSt === "asked" && dmgAt ? Math.max(0, 72 - Math.floor((Date.now() - new Date(dmgAt).getTime()) / 3600000)) : null };
 }
@@ -234,7 +242,7 @@ export async function rentaPanel(negocio: string, numero: string): Promise<Renta
   await barrerRentas({ numero });
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.business_id = $2`, [numero, negocio])).rows[0];
   // El intento de la verificación es del cliente (solo él la abre): al negocio, solo que la espera y cuánto le queda.
-  return x ? vista({ ...x, banco: x.banco ? { pi: "", min: x.banco.min, que: x.banco.que } : null }, "negocio") : null;
+  return x ? vista({ ...x, foto: x.fotoPanel, banco: x.banco ? { pi: "", min: x.banco.min, que: x.banco.que } : null }, "negocio") : null;
 }
 /* Las rentas del negocio para Hoy: apartadas, las que tienen fuera y las devueltas con algo pendiente o de los últimos 2 días. */
 export type RentaFila = { numero: string; st: Fila["st"]; n: Bi; cliente: string; pick: string; due: string; tarde: number; dmgSt: string | null; cardFailed: boolean; banco: boolean };
@@ -654,9 +662,9 @@ function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }
     ap.v = !!u.rowCount;
     await pagoRenta(c, a, h.pi, h.marca, h.l4);
     if (!ap.v) { const sola = await anotarRentaDeMas(c, h.pi); await ev(c, x.op, "payment_captured", "system", null, deMas({ es: `Renta de ${money(a.monto)} cobrada cuando ya no estaba apartada`, en: `Rent of ${money(a.monto)} charged when it was no longer on hold` }, sola)); return; }
-    if (hold) await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method)
-                   values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', $8, $9, now(), $10, $11) on conflict (stripe_payment_intent) do nothing`,
-      [x.op, x.uid, x.biz, x.city, await seqDe(c, x.op, "security"), hold.pi, d.dep, hold.marca, hold.ultimos4, hold.pi.startsWith("pi_sim_"), a.pm]);
+    if (hold) await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, cuenta_cobro)
+                   values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', $8, $9, now(), $10, $11, $12) on conflict (stripe_payment_intent) do nothing`,
+      [x.op, x.uid, x.biz, x.city, await seqDe(c, x.op, "security"), hold.pi, d.dep, hold.marca, hold.ultimos4, hold.pi.startsWith("pi_sim_"), a.pm, a.destino]); // 24 dic (1144) · la cuenta a la que salió esta intención
     // 28 nov (LAUNCH 9q (B), revisión) · El depósito de esta intención queda en el libro de la renta (lo suelta o lo cobra su cierre, liquidarDeposito): se
     // anota «booked» en ESTA transacción, y ni el flujo ni el barrido lo vuelven a tomar para soltarlo (cobro-fuera › soltarDepositoDe, depositoSinSoltar).
     if (hold) await c.query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [a.id, hold.pi]);
@@ -1073,7 +1081,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const ya = await toque();
     if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);
     if (x.st !== "out") return no("Solo mientras la tienes.", "Only while you have it.");
-    const destino = await cuentaDe(db(), x.biz);
+    const destino = await cuentaDeRenta(x.op, x.biz);
     if (!destino) return no("Llama al negocio para quedártela un día más.", "Call the business to keep it one more day.");
     const fee = Math.min(await comision(db(), "renta", x.p), x.p);
     // 9t4 · La intención antes de la pasarela (lib/cobro-fuera.ts): el día que se agrega (dia-N) se cobra una sola vez, y el mismo toque otra vez (o con
@@ -1180,7 +1188,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     // Sin depósito y tarde: los días tarde se cobran con la tarjeta. 9t4 · La intención entra en la MISMA transacción que la devolución (lib/cobro-fuera.ts):
     // si el proceso muere después, el barrido la termina con su llave; antes la llave era fija y sin tope de 23 h, y un «sin respuesta» quedaba como
     // «sin cobrar, se arregla en el local» aunque Stripe hubiera cobrado.
-    const destinoT = !x.dep && tarde > 0 ? await cuentaDe(db(), negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
+    const destinoT = !x.dep && tarde > 0 ? await cuentaDeRenta(x.op, negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
     let tardeA: import("./cobro-fuera").Intencion | null = null;
     const ok = await tx(async (c) => {
       if (dano && !(await tomarFotoNueva(c, dano.foto, actorId))) return "foto" as const; // S-29 · una foto nueva para cada daño
@@ -1330,13 +1338,13 @@ function renovQue(m: import("./renovar-retencion").Motivo, s: Suelta, held: numb
    renovar (Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionDeposito(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!ID.test(String(pago))) return null;
-  const p = (await qAcceso<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string }>({ sistema: "rentas" }, 
-    `select p.id::text, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz, r.id::text as rid,
+  const p = (await qAcceso<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string; cta: string | null }>({ sistema: "rentas" }, 
+    `select p.id::text, p.cuenta_cobro as cta, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz, r.id::text as rid,
             r.city_id as city, o.number as numero, r.item_name as n, nullif(u.first_name, '') as cliente
        from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id join users u on u.id = r.user_id
       where p.id = $1::bigint and p.kind = 'security'`, [pago])).rows[0];
   if (!p) return null;
-  const destino = await cuentaDe(db(), p.biz);
+  const destino = p.cta ?? (await cuentaDe(db(), p.biz)); // 24 dic (1144) · la cuenta que recibió el depósito: un cambio de dueño no lo mueve ni lo suelta
   const href = { href: `/panel/${p.biz}/hoy?det=renta:${p.numero}`, ref: ["renta", p.numero] as [string, string] };
   return {
     // 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · renta: la renovación se anota con la renta tomada y el

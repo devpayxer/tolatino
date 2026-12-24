@@ -5,6 +5,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PoolClient } from "pg";
+import { TOPE_DENTRO } from "../codigos-textos";
 import { db, tx } from "../db";
 import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
@@ -13,6 +14,7 @@ import { zipPorPartes } from "../pases/zip";
 import { OPERACION_DELICADA } from "../operacion-delicada";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
+import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -77,6 +79,11 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
     o[k] = v instanceof Date ? v.toISOString() : v;
+  }
+  // S-47 · El motivo de una foto suya, el mismo que ve en la pantalla (también en las filas de antes).
+  if (tabla === "media" && typeof o.rev_motivo === "string") {
+    o.rev_motivo = motivoVisible(o.rev_motivo);
+    if (o.status === "removed" && (o.rev_motivo as string) in MOTIVO_TEXTO) o.removed_note = `No se publicó: ${MOTIVO_TEXTO[o.rev_motivo as MotivoRechazo].es}.`;
   }
   return o;
 }
@@ -174,8 +181,10 @@ export function datosDeNegocio(negocio: string): Consulta[] {
                              o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
                              case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
+    // 1147 · Lo cobrado con un dueño anterior es suyo: no va en el archivo del dueño de hoy.
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
-                        o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),
+                        o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1
+                        and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
     L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end)::int as total_cents
                      from operations o join users u on u.id = o.user_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
@@ -315,7 +324,7 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
     return k === "espera" ? no("Espera un momento para pedir otro código.", "Wait a moment to ask for another code.")
-      : k === "demasiados" ? no("Demasiados intentos. Pide un código nuevo en un rato.", "Too many tries. Ask for a new code in a while.")
+      : k === "demasiados" ? no(TOPE_DENTRO.es, TOPE_DENTRO.en)
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
   }
 }
@@ -330,7 +339,7 @@ export async function pedirArchivo(u: { id: string; phone: string }, codigo: str
     const v = typeof codigo === "string" ? await consumirCodigo(c, u.phone, "data_export", codigo) : await L!.usarConfirmacionEn(c, u, codigo, "data_export");
     if (v === "codigo_incorrecto") return no("Ese código no es. Revísalo.", "That code is not right. Check it.");
     if (v === "codigo_vencido") return no("El código venció. Pide uno nuevo.", "The code expired. Ask for a new one.");
-    if (v === "demasiados") return no("Demasiados intentos. Pide un código nuevo en un rato.", "Too many tries. Ask for a new code in a while.");
+    if (v === "demasiados") return no(TOPE_DENTRO.es, TOPE_DENTRO.en);
     if (v !== "ok") { const m = L!.mensajeConfirmar(v); return no(m.es, m.en); }
     if (negocio && !(await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and kind = 'owner' and status = 'active'`, [negocio, u.id])).rowCount)
       return no("Solo el dueño exporta los datos del negocio.", "Only the owner exports the business data.");

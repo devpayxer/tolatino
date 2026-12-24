@@ -7,7 +7,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { citaAccion } from "./acciones";
 import { cabezaSalida, CasoPro, totalConExtras } from "./CasoPro";
 import { BorrarNino } from "../../BorrarNino";
@@ -31,6 +31,7 @@ type N = "Icon" | "Button" | "OrderTracker";
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 
 import { usd as dinero } from "@/lib/dinero-comun";
+import { verAviso } from "@/lib/ver-aviso";
 const horaL = (m: number) => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const DS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("Dom", "Sun"), E2("Lun", "Mon"), E2("Mar", "Tue"), E2("Mié", "Wed"), E2("Jue", "Thu"), E2("Vie", "Fri"), E2("Sáb", "Sat")]; };
@@ -48,9 +49,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
   const [ocupado, setOcupado] = useState(false);
   const [cxCambio, setCxCambio] = useState<string | null>(null); // S-62 · cancelar cambió de costo con la hoja abierta: se dice ahí mismo y se decide otra vez
   // CAT-2 (23 dic) · Lo que no se pudo casi siempre es porque la cita ya cambió (la canceló el negocio a la vez): la pantalla se pone al día sola y el aviso se trae a la vista.
-  const alerta = useRef<HTMLDivElement>(null);
   const fallo = (m: { es: string; en: string }) => { setError(es ? m.es : m.en); refrescar(router); };
-  useEffect(() => { if (error) alerta.current?.scrollIntoView({ block: "center" }); }, [error]);
   const aviso = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); };
   const hacer = async (que: "sehizo" | "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
     if (ocupado) return; setOcupado(true); setError(null);
@@ -338,7 +337,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div ref={alerta} role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         {cambio && c.chg && !flash && <div className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{E2(`Listo: le pediste el cambio a ${who1}`, `Done: you asked ${who1} for the change`)}</span></div>}
         <div data-screen-label="Cita · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${icBg}`}><Icon name={ic} size={26} color={icFg} strokeWidth={2.2} /></div>
@@ -444,7 +443,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
             {hoja === "cx" ? (
               <>
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
-                {cxCambio && <div role="alert" className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
+                {cxCambio && <div role="alert" ref={verAviso} className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
                 <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{cxS}</p>
                 <div className="mt-5 flex flex-col gap-2">
                   <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => hacer("cancelar", E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>

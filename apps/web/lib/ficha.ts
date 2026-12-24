@@ -155,7 +155,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
   const hogar = b.cat === "NEG-HOGAR"; // el trabajo es en la casa de quien lo pide: no hay «local» donde pagar
   if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: hogar ? L("Al negocio, en persona", "To the business, in person") : L("En el local", "In store") });
-  const modos = [dl ? "delivery" : null, pk ? "pickup" : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
+  const modos = [dl ? "delivery" : null, pk ? L("recoger", "pickup") : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
   const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
   const tituloHoy = b.cerrado_temp ? L("Cerrado temporalmente", "Temporarily closed") : b.cerrado_hoy ? L("Cerrado hoy", "Closed today") : b.open
     ? (prox.cierra ? L(`Abierto hasta las ${hora12(prox.cierra)}`, `Open until ${hora12(prox.cierra)}`) : L("Abierto las 24 horas", "Open 24 hours"))
@@ -242,8 +242,8 @@ export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: str
   const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT"));
   const local = L("EN EL LOCAL", "DINE-IN");
   if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
-  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
-  return { ...hoy, sub: `${que}: ${como}. ${L("Pagas en el local.", "You pay in store.")}`, cols };
+  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
+  return { ...hoy, sub: `${que}: ${como}. ${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */

@@ -26,7 +26,7 @@ export function TarjetaPatEvt({ k, es, onOpen, chica = false, sid }: { k: Tarjet
         <div className="mt-1.5 line-clamp-2 font-display text-[18px] font-extrabold leading-[1.15] tracking-[-0.03em]">{k.title}</div>
         <div className="mt-1.5 truncate text-white/70" style={{ font: `600 9.5px ${MONO}`, letterSpacing: ".06em" }}>{metaDe(k, es)}</div>
         <div className="mt-[11px] flex items-center gap-[9px]">
-          <span className="rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-extrabold" style={{ background: "var(--tl-mod-events)" }}>{ctaDe(k, es)}</span>
+          <span className="rounded-[13px] px-3.5 py-2.5 text-[12.5px] font-extrabold text-ink" style={{ background: "var(--tl-mod-events)" }}>{ctaDe(k, es)}</span>
           <span className="whitespace-nowrap text-white/80" style={{ font: `700 10.5px ${MONO}`, letterSpacing: ".06em" }}>{precioDe(k, es)}</span>
         </div>
       </div>

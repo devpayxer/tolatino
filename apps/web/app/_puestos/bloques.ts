@@ -88,6 +88,7 @@ export function productosBloques(p: MiPuesto, a: PuestoApi): Bloque[] {
       { type: "photos", k: E2("FOTO · OPCIONAL", "PHOTO · OPTIONAL"), cols: 3, items: F.url ? [{ bg: fotoBloque(F.url), tag: E2("Quitar", "Remove"), onClick: () => poner({ foto: null, url: null }) }] : [], addL: F.url ? undefined : E2("Subir foto", "Upload photo"),
         onAdd: F.url ? undefined : () => a.pick((fs) => { void subir(a, fs[0]!, (id, url) => poner({ foto: id, url })); }) },
       ...conf.bloques((f) => a.run(f, E2("Guardado.", "Saved."), hecho)),
+      ...((() => { const L = [F.es.trim().length < 2 && E2("el nombre", "the name"), !precio.leido?.ok && E2("el precio", "the price"), tope.leido?.ok === false && E2("revisar el tope", "a valid limit")].filter(Boolean); return L.length ? [{ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${L.join(" · ")}.` } as Bloque] : []; })()),
       { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: a.pending || !valido, onClick: () => a.run(() => conf.con((confirmado) => a.producto(F.id, { nombre: { es: F.es, en: F.en }, detalle: { es: F.des, en: F.den }, por: F.por, precio: F.precio, foto: F.foto, tope: F.tope, esta: F.esta, confirmado })), E2("Guardado.", "Saved."), () => setUi({ prodPst: null })) },
         { l: E2("Mejor no", "Never mind"), v: "secondary", icon: "close", onClick: () => setUi({ prodPst: null }) }] });
     return B;

@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-RESERVA · móvil y desktop (prototipo rsvDetVals). Te guardamos esta mesa 5 minutos (9t: los de Configuración si la guardó la lista de espera); al enviar, el servidor vuelve
    a revisar que la mesa siga libre (si pasaron los 5 minutos y nadie la tomó, se envía igual). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
@@ -81,7 +82,7 @@ export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago
       if (r.ok) { router.replace(`/reserva/${r.numero}`); return; }
       if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${h.negocio.id}?tab=rsv`)}`); return; }
       if ("garantia" in r && r.garantia) refrescar(router); // el monto o la tarjeta ya no son los que se veían: se vuelve a leer
-      setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" });
+      setError(es ? r.msg.es : r.msg.en);
     } catch { setError(E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again.")); }
     setEnviando(false);
   };
@@ -103,7 +104,7 @@ export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago
     </div>
   );
   const fallo = error && (
-    <div role="alert" className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
+    <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
       <span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span>
       <div className="min-w-0"><div className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</div><button type="button" onClick={volver} className="inline-flex min-h-11 items-center mt-2 text-[12.5px] font-bold text-action">{E2("Elegir la hora otra vez", "Pick the time again")}</button></div>
     </div>

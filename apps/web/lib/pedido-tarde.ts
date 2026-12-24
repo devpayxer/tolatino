@@ -4,6 +4,7 @@ import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devDeLaLlave } from "./cobros";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { usd } from "./dinero-comun";
+import { FRANJA_MIN } from "./encargos-comun";
 import { DISPUTA_VIVA } from "./mercado";
 import { DEL_RELOJ_SQL, paginaDe, panelDe, verNumero, AVISO_CLIENTE_SQL, CLIENTE_CANCELA_SQL, EFECTIVA_SQL, esMotivoTarde, ESPERA_DESDE_SQL, ESPERA_DOORDASH_SQL, MISMA_HORA_MANANA, MOTIVO_TARDE_L, NADIE_DESDE_SQL, GUARDA_MAS_SQL, GUARDA_NUEVA_SQL, GUARDA_VECES, HASTA_SQL, RECUERDA_SQL, REP_NO_LLEGA_SQL, AYUDA_VIVA_SQL, NO_RECOGIDO_SQL, OTRA_HORA_MIN, OTRA_HORA_VECES,
   PLAZO_CANCELA_SQL, PLAZO_SOLO_SQL, PLAZO_TARDE_EQUIPO_SQL, PROMETIDA_SQL, VIGENTE_SQL, PROPONE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_LISTO_SQL, SIN_RECOGER_SQL, aLas, cuando, type CierreTarde, type SinRecoger, type TardeCliente, type TardePanel } from "./pedido-tarde-comun";
@@ -116,6 +117,15 @@ export async function seguirEsperando(userId: string, numero: string): Promise<R
   const r = await contestar(userId, numero, false, null);
   return r ? { ok: true } : CAMBIO;
 }
+/* Con entrega, la hora que aceptó es la de salir: la de llegada (details.eta, la que leen el cliente, el panel y quien reparte) se mueve con ella y conserva el viaje. «r» guarda desde qué
+   hora se contó, para que una segunda propuesta no sume el viaje dos veces. Un encargo promete llegar antes de esa hora: su franja termina ahí. La primera promesa no se toca. */
+const MUEVE_LLEGADA = `update operations o set updated_at = now(), details = o.details || jsonb_build_object('eta', (o.details->'eta') || case when x.enc then jsonb_build_object('d1', (x.n - ${FRANJA_MIN} + 1440) % 1440, 'd2', x.n)
+      else jsonb_build_object('r', x.n, 'd1', (x.n + least(x.v1, 180)) % 1440, 'd2', (x.n + least(x.v1, 180) + least(x.v2, 180)) % 1440) end)
+   from (select p.id, y.n, ${ES_ENCARGO.replace("= o.id", "= p.id")} as enc, ((p.details->'eta'->>'d1')::int - coalesce((p.details->'eta'->>'r')::int, y.r, y.n) + 1440) % 1440 as v1, ((p.details->'eta'->>'d2')::int - (p.details->'eta'->>'d1')::int + 1440) % 1440 as v2
+           from operations p join cities c on c.id = p.city_id join operation_delays d on d.operation_id = p.id
+           cross join lateral (select extract(hour from d.new_at at time zone c.timezone)::int * 60 + extract(minute from d.new_at at time zone c.timezone)::int as n,
+                                      extract(hour from p.ready_at at time zone c.timezone)::int * 60 + extract(minute from p.ready_at at time zone c.timezone)::int as r) y
+          where p.id = $1::bigint and p.mode = 'delivery' and jsonb_typeof(p.details->'eta'->'d1') = 'number' and jsonb_typeof(p.details->'eta'->'d2') = 'number') x where o.id = x.id`;
 async function contestar(userId: string, numero: string, acepta: boolean, visto: string | null): Promise<{ op: string; biz: string; nueva: string | null; hoy: string; veces: number } | null> {
   if (!NUMERO.test(numero)) return null;
   return tx(async (c) => {
@@ -127,6 +137,7 @@ async function contestar(userId: string, numero: string, acepta: boolean, visto:
     if (!o) return null;
     await c.query(`insert into operation_delays (operation_id, business_id, city_id) values ($1::bigint, $2, $3) on conflict (operation_id) do nothing`, [id, o.biz, o.ciudad]);
     await c.query(`update operation_delays set ${acepta ? "accepted_at = now()" : "waits_at = coalesce(waits_at, now())"} where operation_id = $1::bigint`, [id]);
+    if (acepta) await c.query(MUEVE_LLEGADA, [id]);
     return o;
   });
 }
@@ -239,13 +250,21 @@ const LLAVE_CLIENTE = `'ord_tarde:' || o.id || case when d.new_at is null then '
 const marca = (k: string) => db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k]);
 /* El recordatorio dice hasta cuándo se lo guardan y qué pasa con el dinero: es lo que vale. */
 type FilaG = { id: string; num: string; uid: string; biz: string; negocio: string; hoy: string; hasta: string; app: boolean; alcohol: boolean; apura: boolean; may: boolean };
-const COLS_G = `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, ${pared(HASTA_SQL)} as hasta,
-  not negocio_abierto(o.business_id, ((${HASTA_SQL} - interval '5 minutes') at time zone c.timezone)::timestamp) and exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open) as apura`;
+const colsG = (hasta: string) => `o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, o.pay_mode = 'app' as app, o.alcohol, o.mayoreo as may, ${pared(hasta)} as hasta,
+  not negocio_abierto(o.business_id, ((${hasta} - interval '5 minutes') at time zone c.timezone)::timestamp) and exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open) as apura`;
 const guarda = (x: FilaG): Bi => { const h = cuando(x.hasta, x.hoy), ya: Bi = x.apura ? { es: " A esa hora el local ya está cerrado: pasa cuanto antes o escríbeles.", en: " The business is already closed by then: go as soon as you can or message them." } : { es: "", en: "" },
     id: Bi = { es: `${ya.es}${x.alcohol ? " Lleva tu identificación." : ""}`, en: `${ya.en}${x.alcohol ? " Bring your ID." : ""}` };
   if (x.may) return { es: `Te lo guardan hasta ${h.es}.${id.es} Después se cancela${x.app ? " y se te devuelve lo que pagaste" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is cancelled${x.app ? " and you get back what you paid" : ""}.` };
   return x.app ? { es: `Te lo guardan hasta ${h.es}.${id.es} Después queda como no recogido y no se devuelve, porque ya se preparó${x.alcohol ? "; solo vuelve lo del alcohol" : ""}.`, en: `They will hold it until ${h.en}.${id.en} After that it is marked as not picked up and is not refunded, because it was already prepared${x.alcohol ? "; only the alcohol is refunded" : ""}.` }
     : { es: `Te lo guardan hasta ${h.es}.${id.es}`, en: `They will hold it until ${h.en}.${id.en}` }; };
+const COLS_G = colsG(HASTA_SQL);
+/* Lo mismo en su pedido, desde que está listo: hasta cuándo se lo guardan y qué pasa después (antes del primer recordatorio, el plazo que le tocaría). */
+export async function guardaDelCliente(userId: string, numero: string): Promise<Bi | null> {
+  if (!NUMERO.test(numero)) return null;
+  const x = (await db().query<FilaG>(`select ${colsG(`coalesce(${HASTA_SQL}, ${GUARDA_NUEVA_SQL})`)} from operations o join cities c on c.id = o.city_id join businesses b on b.id = o.business_id
+    where o.number = $1 and o.user_id = $2::uuid and ${SIN_RECOGER_SQL}`, [numero, userId])).rows[0];
+  return x ? guarda(x) : null;
+}
 /* k: cuál de los recordatorios; cada uno sale una vez. */
 async function recordar(x: FilaG, k: string): Promise<void> {
   const llave = `ord_sin_recoger:${x.id}${k === "primero" ? "" : `:${k}`}`;

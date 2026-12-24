@@ -1,3 +1,4 @@
+import { RETENER_PAPEL } from "@/lib/fotos-decision";
 import { requerir } from "@/lib/admin";
 import { documentosPorRevisar, RECHAZOS } from "@/lib/repartidor-papeles";
 import { nombresCiudades } from "@/lib/admin-reparto-9w";
@@ -9,5 +10,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const s = await requerir("dlv", "ver");
   const sp = await searchParams;
   const [l, ciu] = await Promise.all([documentosPorRevisar(s, sp.despues ?? null), nombresCiudades()]);
-  return <PapelesPorRevisar ciu={ciu} filas={l.filas} mas={l.mas} puedeRevisar={s.puede("dlv", "aprobar")} rechazos={Object.entries(RECHAZOS).map(([k, v]) => ({ k, es: v.es, en: v.en }))} />;
+  return <PapelesPorRevisar ciu={ciu} filas={l.filas} mas={l.mas} puedeRevisar={s.puede("dlv", "aprobar")} rechazos={[...Object.entries(RECHAZOS).map(([k, v]) => ({ k, es: v.es, en: v.en })), RETENER_PAPEL]} />;
 }

@@ -24,7 +24,7 @@ estás de acuerdo, To'Latino lo revisa en 48 horas.
 
 ## Qué pasa en cada caso
 - **«Cobraron más» y «No me dejan cancelar»** piden foto.
-- **«No cuidaron bien a mi niño»** va **directo a To'Latino** con prioridad, sin esperar 24 horas. Si un niño corre peligro, llama al 911;
+- **«No cuidaron bien a mi niño»** va **directo a To'Latino** con prioridad, sin esperar 24 horas, y el lugar no ve tu reporte. Si un niño corre peligro, llama al 911;
   si sospechas maltrato o abuso, llama a ChildLine de Pennsylvania: 1-800-932-0313.
 - **«No tenían licencia»** también pone la licencia del lugar en revisión.
 - **Dinero:** la matrícula cobrada en la app vuelve a tu tarjeta (exacto, lo que acepte el lugar o decida To'Latino); lo pagado en el lugar
@@ -58,7 +58,7 @@ hours and, if it does not reply or you do not agree, To'Latino reviews it within
 
 ### What happens in each case
 - **«Charged more» and «They won't let me cancel»** require a photo.
-- **«They did not take good care of my child»** goes **straight to To'Latino** with priority, without waiting 24 hours. If a child is in
+- **«They did not take good care of my child»** goes **straight to To'Latino** with priority, without waiting 24 hours, and the place does not see your report. If a child is in
   danger, call 911; if you suspect mistreatment or abuse, call Pennsylvania ChildLine: 1-800-932-0313.
 - **«They had no license»** also puts the place's license under review.
 - **Money:** tuition charged in the app goes back to your card (exact, what the place accepts or To'Latino decides); what was paid at the

@@ -119,6 +119,6 @@ export async function venceDeAviso(numero: string, c: Q = db()): Promise<{ vence
     `select case when x.at is not null then ${LIMITE_SQL("x.at", "x.tz")} end as v
        from (select coalesce((select p.respond_by from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1),
                              case when o.status = 'pending' then o.respond_by end) as at, coalesce(ci.timezone, 'America/New_York') as tz
-               from operations o left join cities ci on ci.id = o.city_id where o.number = $1 and o.kind in ('appointment', 'order')) x`, [numero])).rows[0];
+               from operations o left join cities ci on ci.id = o.city_id where o.number = $1 and o.kind in ('appointment', 'order', 'table')) x`, [numero])).rows[0];
   return r?.v ? { vence: venceTxt(r.v) } : {};
 }

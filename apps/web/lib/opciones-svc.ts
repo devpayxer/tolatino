@@ -1,10 +1,10 @@
 /* Hogar H-2, pieza 4 (docs/diseno/plan/hogar-2.md) · Las opciones de un servicio (items.svc_opts): el cliente elige una de cada grupo y cada una cambia el precio y el
    tiempo. Lo común de Belleza (acciones-servicios.ts, Servicios.tsx) y de Auto y Hogar (acciones-oficios.ts, Oficios.tsx). Sin server-only: lo usan los dos lados.
-   · Belleza (opcionesDeBelleza): como siempre, recorta lo que se pasa y salta lo vacío.
+   · Belleza (opcionesDeBelleza): salta lo vacío; un precio mal escrito o fuera de su tope se rechaza en servicioGuardar.
    · Oficios (opcionesDeOficio): lo que no vale se RECHAZA con su frase, nada se recorta; el precio llega como texto (leerDinero) y una opción sin precio no se guarda:
      «+$0» vale si el negocio lo dice. Los límites son más anchos que en Belleza: cambiar un calentador por uno sin tanque suma más de $1,000.
    Comparado (regla 4): Housecall Pro y Jobber (el precio de una opción es por unidad cuando el servicio va por unidad) y Thumbtack (el cliente ve el total con lo que elige). */
-import { cambioGrande, leerDinero, usd, type LimitesNumero } from "./dinero-comun";
+import { cambioGrande, leerDinero, numeroDe, usd, type LimitesNumero } from "./dinero-comun";
 import { cobroMinimo, desdeDe, masBarata, puedeNoSaber, unidadDe, precioL, unidadL, type Medida, type Unidad } from "./oficios-texto";
 import type { Attrs } from "./oficios";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -21,10 +21,12 @@ export const LIM_OPCION: LimitesNumero = { min: OPC_OFICIO.pMin, max: OPC_OFICIO
 const limpio = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim() : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { if (v === null || v === undefined || v === "") return def; const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
+/* El precio de una opción de Belleza en centavos: vacío = 0; mal escrito o fuera de −$200 a +$500 = NaN (servicioGuardar lo rechaza antes con su frase). */
+export const precioBelleza = (v: unknown): number => numeroDe(v, (t) => leerDinero(t, { signo: true, min: OPC.pMin, max: OPC.pMax }), 0);
 /* Belleza y las demás de servicioGuardar: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min). */
 export const opcionesDeBelleza = (v: unknown): GrupoOpc[] => (Array.isArray(v) ? (v as Partial<GrupoForm<number>>[]) : []).slice(0, OPC.grupos).map((g) => ({
   t: { es: limpio(g?.t).slice(0, OPC.letras), en: limpio(g?.tEn).slice(0, OPC.letras) },
-  o: (Array.isArray(g?.o) ? g.o : []).slice(0, OPC.max).map((o) => ({ n: { es: limpio(o?.n).slice(0, OPC.letras), en: limpio(o?.nEn).slice(0, OPC.letras) }, p: ent(Number(o?.p) * 100, OPC.pMin * 100, OPC.pMax * 100, 0), m: ent(o?.m, OPC.mMin, OPC.mMax, 0) })).filter((o) => o.n.es),
+  o: (Array.isArray(g?.o) ? g.o : []).slice(0, OPC.max).map((o) => ({ n: { es: limpio(o?.n).slice(0, OPC.letras), en: limpio(o?.nEn).slice(0, OPC.letras) }, p: precioBelleza(o?.p), m: ent(o?.m, OPC.mMin, OPC.mMax, 0) })).filter((o) => o.n.es),
 })).filter((g) => g.t.es && g.o.length >= OPC.min);
 
 /* ¿Esta forma de cobrar lleva opciones? La emergencia y el plan no se reservan eligiendo; la grúa se llama. */
