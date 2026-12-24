@@ -10,7 +10,7 @@ import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
 import { aDom, abrirPropuesta, alCancelar, barrerSalidas, devolverLoCobrado, LLEGUE_ANTES_MIN, moverHora, SALIDA_SQL } from "./citas-salidas";
 import { esComoPago } from "./pago-local";
-import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q } from "./citas";
+import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, POR_ASIGNAR, type Q } from "./citas";
 
 /* La vida de una cita después de enviarla (Fase 3 · 3c; prototipo citaVals y Panel v2 reqRow/detBlocks k='cita'):
    - El negocio (o la silla) responde: Confirmar (se cobra el depósito retenido), Otra hora (el sistema propone la
@@ -54,7 +54,7 @@ export async function citaDelNegocio(c: import("pg").PoolClient, negocio: string
   return leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], bloquear);
 }
 /* E-4 · La llevaba alguien que ya no está y nadie la tomó todavía. (Una cita que nunca tuvo persona, de un negocio que no elige con quién, no es esto.) */
-export const POR_ASIGNAR = `(o.member_id is null and exists (select 1 from cita_relevos z where z.operation_id = o.id))`;
+export { POR_ASIGNAR };
 export const porAsignar = async (c: Q, o: Pick<Op, "id" | "mid">): Promise<boolean> => !o.mid && !!(await c.query(`select 1 from operations o where o.id = $1::bigint and ${POR_ASIGNAR}`, [o.id])).rowCount;
 const SIN_QUIEN = no("Primero asigna a alguien: quien la llevaba ya no está en tu equipo.", "Assign someone first: whoever had it is no longer on your team.");
 /* Al empezar la cita ya no hay hora que cambiar: el cambio abierto, de cualquiera de los dos lados, se cierra (si no, seguiría abierto en el panel y en su cita). */

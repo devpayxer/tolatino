@@ -32,7 +32,7 @@ export async function proximaHora(negocio: string, cat: "NEG-PRO" = "NEG-PRO"): 
     const r = (await c.query<{ lleno: boolean }>(`select count(*) >= cfg_int('free_ops_cap') as lleno from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2`, [negocio, P.x.mes])).rows[0];
     if (r?.lleno) return null;
   }
-  const dur = Math.max(15, P.s.dur), occ = await ocupadas(c, P.x);
+  const dur = Math.max(15, P.s.dur), occ = await ocupadas(c, P.x, null, true);
   for (let i = 0; i < DIAS_S; i++) {
     const h = huecos(P.x, P.cand, i, dur, 0, occ).filter(filtroHoy(P.x, i, false)).find((z) => z.free);
     if (h) return { i, ymd: fecha(P.x.hoy, i), m: h.m, consulta: s.k === "cons", vence: h.m - 60 };

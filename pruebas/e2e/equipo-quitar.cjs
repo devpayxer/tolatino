@@ -80,6 +80,21 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     await pon('meche', ['ord']); const z1 = await cita(m.meche); await q1(`update operations set scheduled_at = now() + interval '5 hours' where number = $1 returning id`, [z1]);
     await q1(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now() where id = $1::uuid returning id`, [m.meche]);
     ok((await de(z1)).mid === null, 'por un reclamo, también se suelta', await de(z1)); await R.barrerRelevos(z1); await R.barrerRelevos(z1); ok((await leLlego(z1, 'cita_por_asignar')) === 1, 'y al cliente se le dice, una vez');
+    // 11 · Quitar a alguien no vende dos veces: la cita por asignar guarda su lugar en «Cualquiera», y elegir a una persona sigue igual
+    const V = (await P.negocio('NEG-BELL', u.duena, 'Salón Lugar')).id;
+    await db.query(`insert into business_hours (business_id, weekday, open, ranges, module) select $1, d, true, '[["00:00","24:00"]]'::jsonb, '' from generate_series(0, 6) d on conflict do nothing`, [V]);
+    const svc = (await q1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status) values ($1, 'svc', '{"es":"Corte","en":"Cut"}', 3000, 30, true, 'live') returning id::text`, [V])).id, v = {};
+    for (const k of ['meche', 'ana', 'estela']) { v[k] = await P.equipoCon(V, u[k], ['ord'], k); await q1(`update business_members set show_on_page = true, takes_bookings = true, same_as_business_hours = true where id = $1::uuid returning id`, [v[k]]); }
+    await q1(`update business_members set takes_bookings = false where business_id = $1 and kind = 'owner' returning id`, [V]);
+    const hace = (k) => db.query(`insert into staff_services (member_id, item_id) values ($1::uuid, $2::bigint)`, [v[k], svc]); await hace('meche'); await hace('ana');
+    const HC = P.accion('lib/citas').horasCita, libreA = async (con) => (await HC(V, { svc, opts: {}, adds: [], con, i: 3 }))?.grupos.flatMap((g) => g.sl).find((z) => z.m === 600)?.free;
+    const cv = `C-${crypto.randomInt(1e8, 1e9)}`;
+    await q1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, pay_mode, details, scheduled_at, duration_min, client_key) values ($1, 'appointment', 'hzl', $2, $3, $4::uuid, 'confirmed', 'app', jsonb_build_object('svcId', $5::text, 'svc', '{"es":"Corte","en":"Cut"}'::jsonb), ((now() at time zone 'America/New_York')::date + 3 + time '10:00') at time zone 'America/New_York', 30, gen_random_uuid()) returning id`, [cv, V, u.c1, v.meche, svc]);
+    ok((await libreA('any')) === true, 'con Meche ocupada, a las 10 queda Ana');
+    await como('duena'); r = await E.equipoQuitar(V, v.meche, { que: 'soltar' }); ok(r.ok && r.hecho.sueltas === 1, 'Meche sale y su cita de las 10 queda por asignar', r);
+    ok((await libreA('any')) === false, 'a las 10 «Cualquiera» ya no ofrece: Ana es para la cita por asignar'); ok((await libreA(v.ana)) === true, 'quien pide a Ana la sigue viendo');
+    await hace('estela'); ok((await libreA('any')) === true, 'con una persona más, vuelve a haber lugar');
+    await C.citaAsignar(V, cv, v.ana); ok((await de(cv)).mid === v.ana && (await libreA('any')) === true, 'asignada a Ana, queda el lugar de la otra');
   } catch (e) { malas++; console.log('  ✗', String(e?.stack ?? e).slice(0, 900)); }
   finally { await P.cerrarSesiones().catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(malas ? `✗ equipo-quitar: ${malas} fallo(s)` : 'OK equipo-quitar'); process.exit(malas ? 1 : 0);
