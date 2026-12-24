@@ -1,6 +1,6 @@
 -- 24 dic (Seguridad · S-118; permisos) · Quién es del equipo hoy pide también que su CUENTA esté activa (o solo silenciada en la comunidad): con la cuenta suspendida o cerrada no es de
 --   ningún equipo mientras dure, ni para entrar ni para recibir avisos ni repartos. Al levantarse vuelve sola, con las mismas partes. La regla del estado es cuenta_estado, la de la sesión.
---   Quien está saliendo del equipo (leaving, 0619) tampoco cuenta ya. Es la vista vigente entera más esas condiciones; las columnas no cambian y equipo_hoy_puede la sigue. Guardián equipoUnaSolaPuerta; prueba: equipo-cuenta-suspendida.cjs. Idempotente.
+--   Quien está saliendo del equipo (leaving, 0619) tampoco cuenta ya. Es la vista vigente entera más esas condiciones; las columnas no cambian y equipo_hoy_puede la sigue. Guardián equipoUnaSolaPuerta; prueba: vivo-cuenta-suspendida.cjs. Idempotente.
 begin;
 set local lock_timeout = '5s';
 -- Quien renta un espacio (silla) trabaja por su cuenta: de ese negocio abre sus citas («own») y nada más. «Hoy y pedidos» le vale como «Mis citas»;
