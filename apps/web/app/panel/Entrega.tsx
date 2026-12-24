@@ -77,8 +77,8 @@ export function entregaBloques(c: Ctx): Sec {
   out.push(...repartidoresBloques(c, a, false));
   // El pago en delivery vive en Pedidos en línea: si falta, se dice aquí.
   if (v.delivery && a.delivery && !a.cashD && !a.card) out.push({ type: "note", tone: "warn", t: E2("Falta cómo te pagan en delivery: enciende «Efectivo al entregar» en Pedidos en línea.", "Missing how they pay on delivery: turn on “Cash on delivery” in Online orders."), cta: E2("Pedidos en línea", "Online orders"), onCta: () => c.go("mod", "pedidos") });
-  if (none && F.dirty) out.push({ type: "note", tone: "warn", t: E2("Para guardar falta: una forma de entrega.", "To save, add: a delivery method.") });
-  if (needLeyes && F.dirty) out.push({ type: "note", tone: "warn", t: E2("Para guardar falta: aceptar que cumples las leyes de comida de tu estado.", "To save, add: accept that you comply with your state’s food laws.") });
+  if (none && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2("Para guardar falta: una forma de entrega.", "To save, add: a delivery method.") });
+  if (needLeyes && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2("Para guardar falta: aceptar que cumples las leyes de comida de tu estado.", "To save, add: accept that you comply with your state’s food laws.") });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !none && !needLeyes, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."),
     apply: async (x: EntregaForm) => {
       const { drv, leyes, ...e } = x;

@@ -326,7 +326,7 @@ export function reservasModBloques(c: Ctx): Sec {
     ...(a.blk.length ? [["ban", E2(`${a.blk.length} ${a.blk.length === 1 ? "día cerrado" : "días cerrados"} para reservar.`, `${a.blk.length} ${a.blk.length === 1 ? "day" : "days"} closed for booking.`)]] : []),
   ] as [string, string][]).map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
   const miss = [allT ? null : E2("mesas en al menos un área", "tables in at least one area"), svOn.length ? null : E2("al menos un turno", "at least one shift"), v.days.length ? null : E2("al menos un día", "at least one day")].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Reservaciones", "Turn off Reservations"), v: "secondary", icon: null, onClick: () => c.run(() => reservasModulo(d.id, false), E2("Reservaciones apagado.", "Reservations off.")) }] });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (x: FormR) => reservasAjustes(d.id, { ...x, joinMax: Math.max(big || 2, Math.min(20, x.joinMax)), walk: Math.max(0, Math.min(Math.max(0, allT - 1), x.walk)) }),
     toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ rsvA: undefined, rsvBk: null }) };

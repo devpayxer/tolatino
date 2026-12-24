@@ -86,9 +86,9 @@ export function comboDet(c: Ctx, x: ComboPanel | null, grps: Grupos = {}, volver
   });
 
   out.push({ type: "note", tone: "info", icon: "info", t: E2("Cada parte descuenta su propio inventario. Si se agota, no se puede elegir; si no queda ninguna de una parte obligatoria, el combo sale agotado.", "Each part takes from its own stock. If it runs out, it cannot be picked; if a required part has none left, the combo shows as sold out.") });
-  if (malas.length) out.push({ type: "note", tone: "danger", t: E2("Hay platos que ya no pueden ir en este combo. Quítalos para guardar.", "Some items can no longer go in this combo. Remove them to save.") });
+  if (malas.length) out.push({ type: "note", falta: true, tone: "danger", t: E2("Hay platos que ya no pueden ir en este combo. Quítalos para guardar.", "Some items can no longer go in this combo. Remove them to save.") });
   const falta = [H.some((h) => h.es.trim().length < 2) ? E2("el nombre de cada parte", "the name of each part") : null, H.some((h) => !h.p.length) ? E2("al menos un plato en cada parte", "at least one item in each part") : null,
     H.some((h) => h.p.some((p) => centavosDe(p.extra) === null)) ? E2("cuánto suma cada plato", "how much each item adds") : null, H.some((h) => h.p.length && !llena(h)) ? E2("platos bastantes para elegir", "enough items to pick from") : null].filter(Boolean);
-  if (falta.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.join(" · ")}.`, `To save, add: ${falta.join(" · ")}.`) });
+  if (falta.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${falta.join(" · ")}.`, `To save, add: ${falta.join(" · ")}.`) });
   return { blocks: out, tail: quitar, ed: { F, l: x.combo ? E2("Guardar", "Save") : E2("Crear combo", "Create combo"), valid: !falta.length && !malas.length, always: !x.combo, apply: (d: { h: HuecoIn[] }) => comboGuardar(c.d.id, x.item, d.h), onDone: () => { c.setUi({ cbSel: null, cbP: null, cbQ: "", cbNo: false }); volver(); } } };
 }

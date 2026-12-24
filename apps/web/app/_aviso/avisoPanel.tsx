@@ -3,4 +3,4 @@
 import { PanelBloques, type PanelBloqueT } from "@tolatino/ui";
 import { verAviso } from "@/lib/ver-aviso";
 
-export const avisoPanel = (t: string): PanelBloqueT => ({ type: "pieza", el: <div role="alert" ref={verAviso}><PanelBloques bloques={[{ type: "note", tone: "danger", icon: "warning", t }]} /></div> });
+export const avisoPanel = (t: string, tone: "danger" | "warn" = "danger"): PanelBloqueT => ({ type: "pieza", el: <div role="alert" ref={verAviso}><PanelBloques bloques={[{ type: "note", tone, icon: "warning", t }]} /></div> });

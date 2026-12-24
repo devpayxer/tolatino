@@ -513,7 +513,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     d.enviar ? (X.org.verificado ? E2("Sale en Eventos y en tu página al guardar.", "Shows in Events and on your page on save.") : E2(`To’Latino lo revisa en ${X.cfg.revisionH} h. Nada se publica antes.`, `To’Latino reviews it within ${X.cfg.revisionH} h. Nothing goes live before.`)) : E2("Apagado: queda como borrador. Solo tú lo ves.", "Off: saved as a draft. Only you see it."),
     d.enviar, () => set({ enviar: !d.enviar })));
   const enviar = puedeEnviar && d.enviar, falta = faltaEvt(d, F, { enviar: enviar || vivo }), alcohol = d.extras.some(esAlcohol);
-  if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
+  if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
   let nuevoId: string | null = null;
   const ed: Editor = {
     F: Fm as Form<any>, always: !e0, valid: !falta.length && !alcohol && espBien && !(enviar && X.org.bloqueado),

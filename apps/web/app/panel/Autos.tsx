@@ -169,7 +169,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   // El dígito verificador lo revisa el servidor al guardar (y dice qué está mal); aquí solo que estén los 17.
   const miss = [!sinVin(d.body, yr || 2000) && vin.length !== 17 ? "VIN" : null, !(yr >= 1900) ? E2("año", "year") : null, !d.make.trim() ? E2("marca", "make") : null, !d.model.trim() ? E2("modelo", "model") : null,
     pideMillas(d.body) && !d.miles ? E2("millaje", "mileage") : null, !(cents >= 10000) ? E2("precio", "price") : null, d.warranty !== "como_esta" && !Number(d.wMonths) ? E2("meses de garantía", "warranty months") : null].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
     apply: (z: FC) => autosGuardar(c.d.id, isNew ? "new" : id, {
