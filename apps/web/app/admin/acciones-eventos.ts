@@ -53,7 +53,7 @@ export async function evtPagosCongelados(negocio: string, soltar: boolean, motiv
   const s = await requerir("tx", "aprobar");
   const F = await import("@/lib/frenar");
   const r: Awaited<ReturnType<typeof F.soltarPagosEvt>> = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo), que === "equipo" ? "equipo" : "negocio", typeof igual === "string" ? igual : null) : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
-  if (r.err) return r.confirma ? { ok: false, mensaje: r.err, confirma: r.confirma } : no(r.err);
+  if (r.err) return r.confirma ? { ok: false, mensaje: r.err, segunda: r.confirma } : no(r.err);
   revalidatePath("/admin/eventos/liquidaciones"); revalidatePath("/admin/colas");
   return { ok: true, mensaje: soltar ? E2("Sueltos: cada pago sale en su día.", "Released: each payout goes out on its day.") : E2("Siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "Still frozen. Release them from the business 360° › Money.") };
 }

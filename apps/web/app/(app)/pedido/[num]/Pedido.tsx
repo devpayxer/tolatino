@@ -81,7 +81,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
     [E2("Pedido enviado", "Order sent"), (p.plazo ? plazoPedidoFrase(p.plazo, p.negocio.nombre, es) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Pedido aceptado", "Order accepted"), E2("La cocina ya lo tiene.", "The kitchen has it.")],
     [E2("En la cocina", "In the kitchen"), (p.listo ? E2(`Estará listo a las ${p.listo}.`, `It will be ready at ${p.listo}.`) : E2("Te avisamos cuando esté listo.", "We will let you know when it is ready."))],
-    [E2("Listo para recoger", "Ready for pickup"), `${E2("Pasa por ", "Go to ")}${p.negocio.direccion ?? (p.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : p.negocio.nombre)}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],
+    [E2("Listo para recoger", "Ready for pickup"), `${!p.negocio.direccion && p.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : `${E2("Pasa por ", "Go to ")}${p.negocio.direccion ?? p.negocio.nombre}`}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],
     [E2("Recogido", "Picked up"), E2("Buen provecho.", "Enjoy your meal.")],
   ] as const;
   // 9v (sexta tanda) · Lo que de verdad pasó con la tarjeta (el cobro, de la base): la retención que la pasarela no soltó todavía se dice así, nunca

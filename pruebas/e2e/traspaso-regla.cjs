@@ -223,6 +223,12 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
     SESION.staff = { ...equipo(ADM.id), puede: () => false }; const m0 = await AD.pausaTraspasoQuitar(B6, 'Confirmado por teléfono'); SESION.staff = equipo(ADM.id);
     ok(!m0.ok && !(await AD.pausaTraspasoQuitar(B6, '')).ok && (await AD.pausaTraspasoQuitar(B6, 'Confirmado por teléfono')).ok && !(await pausa()).neg && alNegocio.some((x) => x.b === B6 && x.tpl === 'pay_resume'), '2 · el equipo la quita con permiso y motivo');
     await db.query(`insert into payout_holds (business_id, cause, reason) values ($1, 'traspaso', 'prueba')`, [B6]);
+    // S-96 · Con una devolución a un cliente sin terminar no la quita ni el dueño nuevo ni el equipo (un Admin, solo en dos pasos y con sus cifras delante).
+    const pg6 = (await q1(`insert into payments (business_id, user_id, city_id, kind, method, status, amount_cents, stripe_pi) select id, $2::uuid, city_id, 'full', 'card', 'captured', 2000, $3 from businesses where id = $1 returning id::text`, [B6, D6.id, `pi_sim_s96${RUN}`])).id;
+    const rf6 = (await q1(`insert into refunds (payment_id, amount_cents, status, reason) values ($1::bigint, 2000, 'pending', 'prueba') returning id::text`, [pg6])).id;
+    const n6 = await T.confirmarCuentaCobro(N6.id, B6), a6 = await AD.pausaTraspasoQuitar(B6, 'Confirmado por teléfono');
+    ok(!n6.ok && /devoluci/.test(n6.msg.es) && /refund/.test(n6.msg.en) && !a6.ok && a6.segunda?.n === 1 && (await pausa()).neg, 'S-96 · con una devolución sin terminar, la pausa por cambio de dueño se queda', { n6, a6 });
+    await db.query(`update refunds set status = 'done' where id = $1::bigint`, [rf6]);
     ok((await pausa()).neg && !(await T.confirmarCuentaCobro(D6.id, B6)).ok && (await T.confirmarCuentaCobro(N6.id, B6)).ok && !(await pausa()).neg, 'T15 · solo el nuevo dueño la confirma, y los envíos siguen');
     const pm6 = `pm_sim_visa_4242_${RUN}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '4242', '12/30', true, true)`, [S6.id, pm6]);
     await db.query(`update subscriptions set status = 'ended', ended_at = now() - interval '1 day', next_attempt_at = null where business_id = $1`, [B6]);

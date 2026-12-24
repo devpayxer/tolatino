@@ -19,7 +19,7 @@ import { ponerAcceso, qAcceso } from "./acceso-db";
 import type { Lang } from "./idioma";
 import { AGOTADO_SQL, QUEDAN_SQL, type Av } from "./menu";
 import { vencer } from "./pedidos";
-import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, pedidoDeOtroIntento, soltarVerificacionVieja, tarjetaDe, type Retenida } from "./cobros";
+import { cobrarOperacion, registrarRetencion, retenerPedido, soltarSuelta, pedidoDeOtroIntento, soltarVerificacionVieja, tarjetaDe, tarjetaRechazada, type Retenida } from "./cobros";
 import { cuponDe, impuestoConDescuento } from "./cupon-seguidores";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { reglaCargos } from "./margenes";
@@ -433,7 +433,7 @@ export type PedidoIn = {
   alergia?: { alergenos: string[]; nota: string };         // C-6 · la petición de alergia (lib/alergia-pedido.ts): un dato de salud, solo viaja aquí y nunca se copia a la nota del pedido
   encargo?: { fecha: string; hora: string };                // P-2 · el carrito lleva algo por encargo: el día (AAAA-MM-DD) y la hora (HH:MM) del negocio. Con esto «cuando» no se mira
   negocio: string; lineas: LineaIn[]; cuando: string; nota?: string; clave: string;
-  modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; monto?: number }; entrega?: DropPref & { guardar?: boolean };
+  modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref & { guardar?: boolean };
   pago?: { tipo: "tarjeta" | "efectivo"; pm?: string };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
   cupon?: string;                                           // 9n-21 · el código que escribió; el servidor decide si vale y cuánto
   regla: string | null;                                     // BO · qué regla de cargos vio en pantalla (su id; null = la de fábrica). Ningún monto. Con tarjeta es
@@ -639,7 +639,12 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (pedidoParaDrive(R0, sub, dir.mi, conTarjeta && !!T?.cuenta && !!pm)) { RD = R0; envio = cargoDrive(RD, sub); }
       if (D.tip && p.propina && typeof p.propina === "object") {
         const k = String(p.propina.k);
-        propina = k === "otro" ? Math.max(0, Math.min(10000, Math.round(Number(p.propina.monto) || 0))) : ["p15", "p18", "p20"].includes(k) ? Math.round((sub * Number(k.slice(1))) / 100) : 0;
+        // «Otro»: lo que la persona escribió, con el mismo lector y tope de su pantalla. Lo que no se lee o pasa de $100 se dice; nunca se recorta ni se cambia.
+        // Una pantalla abierta antes del cambio manda `monto` y no `texto`: se dice; nunca se queda en $0 callado.
+        if (k === "otro" && typeof p.propina.texto !== "string" && (p.propina as { monto?: unknown }).monto != null) { await c.query("rollback"); return no(PANTALLA_VIEJA.es, PANTALLA_VIEJA.en); }
+        const otra = k === "otro" && String(p.propina.texto ?? "").trim() ? leerDinero(p.propina.texto, LIM_NUM.propina) : null;
+        if (otra && !otra.ok) { await c.query("rollback"); return no(`Propina: ${otra.msg.es}`, `Tip: ${otra.msg.en}`); }
+        propina = k === "otro" ? (otra?.ok ? otra.v : 0) : ["p15", "p18", "p20"].includes(k) ? Math.round((sub * Number(k.slice(1))) / 100) : 0;
       }
     }
     // 9al-5 (BQ, plan alcohol §4.5) · LA decisión del alcohol, ANTES de retener: licencia, negocio, artículo, límite, hora, pago, edad, modo, dirección y
@@ -671,7 +676,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (conTarjeta && T?.cuenta && pm) {
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
-      if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
+      if (!ret.ok) { await c.query("rollback"); if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Pedido #${num} (se retuvo y no se guardó)`, en: `Order #${num} (held and not saved)` }, monto: total, persona: userId, negocio: b.id };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: el pedido no se guarda todavía; la hoja completa la verificación y la pantalla lo vuelve a enviar con la misma clave (la
@@ -809,7 +814,7 @@ export type PedidoVista = {
   rep9n: { codigo: string | null; foto: string | null; mensajes: { t: string; at: string; de: string | null }[] } | null; // 9n · código del cliente, foto de la entrega, mensajes de quien lo llevó en ese momento
 };
 
-import { impuestoDeGrupo, sinTasa } from "./dinero-comun";
+import { impuestoDeGrupo, leerDinero, LIM_NUM, PANTALLA_VIEJA, sinTasa } from "./dinero-comun";
 import { usd as money } from "./dinero-comun";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 export async function pedidoDe(userId: string, numero: string, lang: Lang): Promise<PedidoVista | null> {

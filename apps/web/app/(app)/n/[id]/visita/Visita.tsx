@@ -4,6 +4,7 @@
    (cómo se cobra, «Guárdame las piezas viejas», depósito). Hogar: 1 Tu casa (¿dónde es?, qué pasa, fotos) → 2 Franja de
    llegada de 2 h + ¿vas a estar en casa? → 3 Revisa y envía (permiso del landlord si alquilas). En el teléfono un paso a la
    vez; en escritorio, todo en una página con la columna de pago. Las horas y el precio los decide el servidor. */
+import { verAviso } from "@/lib/ver-aviso";
 import { esGratis, totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" |
 const { Icon, Button, Chip, StepHeader, DateStrip, TimeSlots, QtyStepper } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
-import { usd as dinero } from "@/lib/dinero-comun";
+import { usd as dinero, leerEntero, numeroDe, tecleo } from "@/lib/dinero-comun";
 const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hL = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")]; };
@@ -70,7 +71,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const [cantE, setCant] = useState(() => (uni && !mide ? Math.max(minU, Math.min(tope, inicial.n ?? cantidadInicial(uni))) : 1));
   // La medida se escribe; «No la sé» la deja sin decir y el total es el mínimo del servicio.
   const [midT, setMidT] = useState(mide && inicial.n ? String(inicial.n) : ""), [sinMid, setSinMid] = useState(false), midId = useId();
-  const midN = /^\d{1,5}$/.test(midT) ? Number(midT) : 0, okMide = !mide || sinMid || (midN >= 1 && midN <= tope), cant = mide ? (sinMid || !okMide ? 1 : midN) : cantE;
+  const midN = numeroDe(midT, leerEntero, 0) || 0, okMide = !mide || sinMid || (midN >= 1 && midN <= tope), cant = mide ? (sinMid || !okMide ? 1 : midN) : cantE;
   // C-2b · La medida de las llantas (solo en un servicio por llanta): precargada con la del vehículo; «No la sé» la deja vacía y el precio no cambia. El servidor la normaliza y decide si vale.
   const [medidaT, setMedidaT] = useState<string | null>(null), [noSe, setNoSe] = useState(false), medidaId = useId();
   const pideMedida = uni === "goma", medida = medidaT ?? (vehM === "no" ? null : v.veh?.tire) ?? "";
@@ -200,7 +201,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
         <div>
           <div className="flex items-center justify-between gap-2.5"><label htmlFor={midId} className={K}>{cantidadPregunta(uni!, es)}</label>
             <Chip variant={sinMid ? "selected" : "filter"} onClick={() => setSinMid(!sinMid)}>{E2("No sé la medida", "I don't know")}</Chip></div>
-          <input id={midId} data-mide value={sinMid ? "" : midT} disabled={sinMid} onChange={(e) => setMidT(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder={`${E2("Ej.: ", "E.g. ")}${uni === "pie2" ? 500 : uni === "cuarto" ? 2 : 10}`} inputMode="numeric" autoComplete="off"
+          <input id={midId} data-mide value={sinMid ? "" : midT} disabled={sinMid} onChange={(e) => setMidT(tecleo(e.target.value).slice(0, 8))} placeholder={`${E2("Ej.: ", "E.g. ")}${uni === "pie2" ? 500 : uni === "cuarto" ? 2 : 10}`} inputMode="numeric" autoComplete="off"
             className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-[13px] text-[14px] font-semibold tabular-nums outline-none disabled:bg-ink/[.04]" />
           <div data-cant-total className="mt-1.5 text-pretty text-[12px] font-semibold leading-[1.45] text-ink/60">{muyGrande ? E2("Para un trabajo de ese tamaño, pide un presupuesto.", "For a job that size, request a quote.") : sinMid ? E2(`Desde ${dinero(baseC)}. El negocio mide cuando llega.`, `From ${dinero(baseC)}. The business measures when they arrive.`)
             : midN && okMide ? `${midN.toLocaleString("en-US")} × ${dinero(unitC)}${conMin ? ` = ${dinero(unitC * midN)} · ${E2("mínimo del negocio", "business minimum")}: ${dinero(baseC)}` : ` = ${dinero(baseC)}`}` : midN > tope ? falta : cobroMinimo(s) ? E2(`Mínimo del negocio: ${dinero(cobroMinimo(s))}`, `Business minimum: ${dinero(cobroMinimo(s))}`) : E2("Un aproximado basta.", "An estimate is enough.")}</div>
@@ -330,9 +331,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       {toggle(sms, setSms, E2("Recordatorio", "Reminder"), E2("Te recordamos la cita en Avisos.", "We remind you of the booking in Alerts."))}
     </div>
   );
-  // Auto C1 · A domicilio: un mensaje del servidor (fuera de la zona, etc.) llega a la vista aunque la barra fija lo tape.
-  useEffect(() => { if (error && dom) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-pieza="error-envio"]')].find((e) => e.offsetParent)?.scrollIntoView({ block: "center" })); }, [error, dom]);
-  const errorBox = error ? <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const antes = op.pol.auto ? null : <PlazoAntes negocio={op.negocio.id} i={i} m={hSel} quien={op.negocio.nombre} resp={op.pol.resp} es={es} />;
   const enviarL = op.pol.auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");

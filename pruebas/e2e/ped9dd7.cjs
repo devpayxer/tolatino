@@ -81,7 +81,12 @@ const RUN = crypto.randomBytes(3).toString('hex');
     // Sin marcar el consentimiento no se envía.
     const antes = sql(`select count(*) from operations where user_id = '${U}'`);
     await vec.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click();
-    await vec.getByText(/Marca que aceptas los avisos de DoorDash/).first().waitFor({ timeout: 8000 });
+    // El mensaje sale dentro de su caja (junto a la casilla que falta) y entero a la vista, no en el recuadro de arriba.
+    const falta = vec.locator('[data-avisos-drive] [role="alert"]').filter({ visible: true, hasText: /Marca que aceptas los avisos de DoorDash/ }).first();
+    await falta.waitFor({ timeout: 8000 }); await new Promise((r) => setTimeout(r, 1500));
+    const [fa, ba] = [await falta.boundingBox(), await vec.locator('[data-screen-label="Checkout · barra"]').boundingBox()];
+    ok(fa.y >= 0 && fa.y + fa.height <= ba.y + 1, `el aviso está junto a la casilla y a la vista, sobre la barra (${Math.round(fa.y)} → ${Math.round(fa.y + fa.height)} de ${Math.round(ba.y)})`);
+    await vec.screenshot({ path: `${CAP}/03-pago-sin-consentimiento-a-la-vista.png` });
     ok(sql(`select count(*) from operations where user_id = '${U}'`) === antes, 'sin marcar los avisos: aviso en pantalla y no hay pedido');
     await shot(vec, '03-pago-sin-consentimiento-telefono');
     // La acción del servidor SIN el consentimiento (la pantalla lo marcó, pero la petición llega sin él, o con otro valor que no es true): el servidor

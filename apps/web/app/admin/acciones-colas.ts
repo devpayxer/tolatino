@@ -26,7 +26,7 @@ import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
 
-export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; confirma?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
+export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; segunda?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 const motivoLargo = (m: unknown) => typeof m === "string" && m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().length > 500;

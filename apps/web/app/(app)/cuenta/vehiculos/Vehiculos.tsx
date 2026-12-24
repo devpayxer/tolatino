@@ -2,6 +2,7 @@
 /* USR-VEHICULOS · Mis vehículos (mandato D de Auto, D-2). Comparado (regla 4): el garaje de Carfax Car Care (una tarjeta por carro con su millaje y
    sus retiros, el millaje al día con un toque) y Openbay / YourMechanic (cada carro abre su historial). Compuesto con los bloques de Mi cuenta (Marco)
    y la MISMA hoja y el MISMO formulario de «Tu vehículo» de la ficha del taller (HojaVeh y FormVehiculo de n/[id]/Oficios.tsx). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -10,8 +11,9 @@ import type { ComponentType } from "react";
 import type { Vehiculo } from "@/lib/vehiculos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
-import { FormVehiculo, HojaVeh, SZ, campoDelError, datosDe, formDe, formListo, formVacio, vehName, type FormVeh } from "../../n/[id]/Oficios";
+import { FormVehiculo, HojaVeh, SZ, campoDelError, datosDe, faltaVeh, formDe, formListo, formVacio, vehName, type ErrVeh, type FormVeh } from "../../n/[id]/Oficios";
 import { vehElegir, vehGuardar, vehMillaje, vehQuitar } from "./acciones";
+import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -25,7 +27,7 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
   const [hoja, setHoja] = useState<null | { k: "veh"; id: string | null } | { k: "mi"; v: Vehiculo }>(null);
   const [f, setF] = useState<FormVeh>(formVacio()), [mi, setMi] = useState("");
-  const [err, setErr] = useState(""), [errC, setErrC] = useState<{ placa?: string; vin?: string }>({});
+  const [err, setErr] = useState(""), [errC, setErrC] = useState<ErrVeh>({});
   const abrirVeh = (v: Vehiculo | null) => { setF(v ? formDe(v) : formVacio()); setErr(""); setErrC({}); setHoja({ k: "veh", id: v?.id ?? null }); };
   const abrirMi = (v: Vehiculo) => { setMi(""); setErr(""); setHoja({ k: "mi", v }); };
   const cerrar = () => setHoja(null);
@@ -40,9 +42,9 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
     });
   };
   const guardarMi = () => {
-    if (hoja?.k !== "mi" || !mi || ocupado) return;
+    if (hoja?.k !== "mi" || !leerEntero(mi).ok || ocupado) return;
     start(async () => {
-      const r = await vehMillaje(hoja.v.id, Number(mi)).catch(() => null);
+      const r = await vehMillaje(hoja.v.id, enteroDe(mi)).catch(() => null);
       if (r?.ok) { cerrar(); ui.toast(E2("Millaje al día.", "Mileage updated.")); refrescar(router); } else setErr(E2("Revisa el millaje.", "Check the mileage."));
     });
   };
@@ -66,16 +68,16 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
       act={{ ic: "plus", l: E2("Agregar", "Add"), on: () => abrirVeh(null) }} blocks={blocks} yo={yo} ui={ui} />
     {hoja?.k === "veh" && <HojaVeh etiqueta="Mis vehículos · vehículo" titulo={hoja.id ? E2("Editar vehículo", "Edit vehicle") : E2("Agregar vehículo", "Add vehicle")}
       sub={E2("Los talleres lo usan para el precio, el estimado y la garantía.", "Shops use it for the price, the estimate and the warranty.")} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
-      pie={<div className="flex"><Button block disabled={!formListo(f) || ocupado} onClick={guardar}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</Button></div>}>
-      {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
-      <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} />
+      pie={<>{!formListo(f) && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{faltaVeh(es, f)}</div>}<div className="flex"><Button block disabled={!formListo(f) || ocupado} onClick={guardar}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</Button></div></>}>
+      {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+      <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} setErrC={setErrC} />
     </HojaVeh>}
     {hoja?.k === "mi" && <HojaVeh etiqueta="Mis vehículos · millaje" titulo={E2("Millaje de hoy", "Today's mileage")} sub={vehName(hoja.v, es)} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
-      pie={<div className="flex"><Button block disabled={!mi || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
-      {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+      pie={<div className="flex"><Button block disabled={!leerEntero(mi).ok || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
+      {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
       <div><label htmlFor="veh-mi" className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60">{E2("MILLAS EN EL TABLERO", "MILES ON THE DASH")}</label>
-        <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => { setMi(e.target.value.replace(/\D/g, "").slice(0, 7)); setErr(""); }} placeholder={hoja.v.mileage != null ? String(hoja.v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
-          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
+        <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => { setMi(tecleo(e.target.value)); setErr(""); }} placeholder={hoja.v.mileage != null ? String(hoja.v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
+          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />{malEscrito(E2, mi, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, mi, leerEntero)}</div> : null}</div>
       <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con el millaje al día, tus recordatorios llegan a tiempo (lo que llegue primero: la fecha o las millas).", "With your mileage up to date, reminders arrive on time (whichever comes first: the date or the miles).")}</div>
     </HojaVeh>}
   </>);

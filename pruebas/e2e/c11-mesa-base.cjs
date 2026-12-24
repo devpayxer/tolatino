@@ -50,8 +50,16 @@ let negocioPropio = null;
     const otra = await mesa();
     ok((await R.mesaDetalle(B, otra.num)).historial.nos === 1, 'antes de corregir cuenta en su historial con ese restaurante');
     ok(!(await paso(tarde, 'sivinieron', undefined, B2)).ok && (await paso(tarde, 'sivinieron')).ok && !(await paso(tarde, 'sivinieron')).ok, '«Sí vinieron» lo corrige ese restaurante, una vez');
+    // COM-14 · Corregida antes de que acabe la mesa: «Terminada» lleva la hora real, no hora más duración (que todavía no llega).
+    const pronto = await mesa({ cuando: '-50 minutes' }); ok((await paso(pronto, 'nollegaron')).ok && (await paso(pronto, 'sivinieron')).ok, 'se corrige con la mesa todavía en su hora');
+    const pf = await q1(`select to_char(o.done_at at time zone c.timezone, 'FMHH12:MI AM') as fin, o.done_at <= now() as ya, o.scheduled_at + make_interval(mins => o.duration_min) > now() as falta from operations o join cities c on c.id = o.city_id where o.id = $1::bigint`, [pronto.op]), pv = await R.rsvDe(u, pronto.num);
+    ok(pf.ya && pf.falta && pv.st === 'done' && pv.fin === pf.fin, `y su página dice la hora real (${pv.fin})`, { pf, fin: pv.fin });
+    // COM-15 · Los textos de los avisos de mesa.
+    const T15 = (await db.query(`select key, body::text || coalesce(body_plazo::text, '') as t from notif_templates where key in ('biz_req', 'rsv_biz_cx')`)).rows, t15 = (k) => T15.find((z) => z.key === k).t;
+    ok(!/Nuevo \{tipo\}|New \{tipo\}/.test(t15('biz_req')) && /\{min\}/.test(t15('biz_req')) && !/hay otras mesas|other tables/.test(t15('rsv_biz_cx')), 'los avisos no dicen «Nuevo reservación» ni prometen otras mesas');
+    const fa15 = require('fs').readFileSync(require('path').join(__dirname, '../../apps/web/app/(app)/n/[id]/acciones-reserva.ts'), 'utf8'); ok(/tipo: \{ es: "Nueva reservación", en: "New reservation" \}, cliente, min: MESA_MIN,/.test(fa15), 'y los minutos son los del plazo de la mesa');
     const h = (await R.mesaDetalle(B, otra.num)).historial;
-    ok((await de(tarde)).det === null && h.nos === 0 && h.vino === 1, 'corregida: ya no cuenta como que no llegó, y cuenta como que vino');
+    ok((await de(tarde)).det === null && h.nos === 0 && h.vino === 2, 'corregida: ya no cuenta como que no llegó, y cuenta como que vino');
     const vieja = await mesa({ status: 'done', detail: 'noshow', cuando: '-9 days', hecho: '8 days' });
     ok((await R.rsvDe(u, vieja.num)).siFuimos === null && !(await R.rsvCliente(u, vieja.num, 'sifuimos')).ok && !(await paso(vieja, 'sivinieron')).ok, 'a los 8 días ya no se dice ni se corrige');
 

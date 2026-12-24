@@ -148,6 +148,16 @@ export async function dejarPredeterminada(c: Q, userId: string, pm: string) {
   await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active')`, [userId, pm]);
 }
 
+/* COM-24 · Una tarjeta guardada que el banco rechazó y nunca ha pagado nada no queda elegida para la próxima: sigue en la lista, y pasa a serlo la última que sí pagó (si hay). */
+export async function tarjetaRechazada(userId: string, pm: string): Promise<void> {
+  await qAcceso({ usuario: userId }, `with mala as (select user_id from payment_methods m where m.user_id = $1::uuid and m.stripe_pm_id = $2 and m.status = 'active' and m.is_default
+        and not exists (select 1 from payments p where p.user_id = m.user_id and p.payment_method = m.stripe_pm_id and p.status <> 'failed')),
+      buena as (select m.id from payment_methods m where m.user_id = $1::uuid and m.stripe_pm_id <> $2 and m.status = 'active'
+        and exists (select 1 from payments p where p.user_id = m.user_id and p.payment_method = m.stripe_pm_id and p.status <> 'failed') order by m.id desc limit 1)
+    update payment_methods m set is_default = coalesce(m.id = (select id from buena), false) where m.user_id = $1::uuid and m.status = 'active' and exists (select 1 from mala)`, [userId, pm])
+    .catch((e) => console.error(`[cobro] la tarjeta rechazada sigue como predeterminada: ${String((e as Error)?.message ?? e).slice(0, 160)}`));
+}
+
 async function evento(c: Q, opId: string, kind: string, note: { es: string; en: string }) {
   await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, $2, 'system', $3::jsonb)`, [opId, kind, JSON.stringify(note)]);
 }

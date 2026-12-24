@@ -75,6 +75,12 @@ function cargar(rel, stubs = {}) {
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
+    if (/(^|\/)cobro-queda$/.test(m)) return cargar('apps/web/lib/cobro-queda.ts');
+    // 24 dic (S-82) · Lo que se debe devolver (lib/devolucion-sola.ts): se carga la real, con la base, los cobros y los textos que la prueba ya pasó en stubs. Sin su base
+    // o sus cobros falla en voz alta (no se inventa que el dinero volvió).
+    if (/(^|\/)devolucion-sola$/.test(m)) return cargar('apps/web/lib/devolucion-sola.ts', { ...(stubs['./db'] ? { './db': stubs['./db'] } : {}), ...(stubs['./cobros'] ? { './cobros': stubs['./cobros'] } : {}),
+      ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
@@ -105,7 +111,8 @@ function cargar(rel, stubs = {}) {
     // 24 dic (1144) · La cuenta de cobro por dueño (lib/cuenta-cobro-dueno.ts): la real, con la base que la prueba pasó.
     if (/(^|\/)cuenta-cobro-dueno$/.test(m)) return cargar('apps/web/lib/cuenta-cobro-dueno.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('cuenta-cobro-dueno sin ./db'); } } });
     // 24 dic (IX) · Lo escrito a mano (lib/escrito-a-mano.ts y sus textos): los reales, sin stub; usan la conexión que les pasan. Y los textos de los códigos (S-94), que no importan nada.
-    { const x = /(?:^|\/)(escrito-a-mano|escrito-comun|codigos-textos)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
+    { const x = /(?:^|\/)(escrito-a-mano|escrito-comun|codigos-textos)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, x[1] === 'escrito-a-mano' ? { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('derechos-retencion sin ./db'); } } }) } : {}); }
+    // …y lo que mira si algo está retenido por derechos de autor (lib/derechos-retencion.ts), el real: escrito-a-mano no vuelve a publicar lo retenido.
     // 22 dic (CA-3) · Cómo se elige el tipo de un negocio (lib/tipo-negocio-comun.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)tipo-negocio-comun$/.test(m)) return cargar('apps/web/lib/tipo-negocio-comun.ts');
     // 22 dic (contrato de formas de cobro) · lib/cobro/<categoría>.ts son datos puros (solo un tipo): se cargan los reales, sin stub. Un doble dejaría a la prueba

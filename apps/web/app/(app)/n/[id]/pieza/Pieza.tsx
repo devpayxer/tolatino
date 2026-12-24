@@ -2,6 +2,7 @@
 /* C-2a · Auto: «Preguntar por una pieza». Tu vehículo (según el perfil del servicio), qué pieza, número de parte, lado o posición, VIN opcional,
    fotos (hasta 4), nota y a qué negocios de piezas se lo mandas (hasta sol_pq_n). Cada uno responde si la tiene, la consigue en N días o no, con
    precio, condición y garantía; tú apartas con el que quieras. El servidor decide todo; aquí solo se muestra. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -161,7 +162,7 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
         <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (
