@@ -19,7 +19,7 @@ import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
 import type { Limite } from "./plazo-txt";
 import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud, type PlazoCita } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
-import { alCancelar, horaDom, CIERRE_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, PREGUNTA_SQL, preguntaVista, REVISA_EQUIPO, type FilaPregunta, pedirAyuda, propuestaAbierta, SALIDA_SQL, svcDom, vaAlCliente, YA_HAY_PROPUESTA, type Cierre, type PedirAyuda, type Salida } from "./citas-salidas";
+import { alCancelar, horaDom, CIERRE_SQL, FALTO_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, PREGUNTA_SQL, preguntaVista, REVISA_EQUIPO, type FilaPregunta, pedirAyuda, propuestaAbierta, SALIDA_SQL, SIFUI_HASTA, type Falto, svcDom, vaAlCliente, YA_HAY_PROPUESTA, type Cierre, type PedirAyuda, type Salida } from "./citas-salidas";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import type { Pregunta } from "./silencio-texto";
 import { pasarela } from "./pagos/pasarela";
@@ -665,7 +665,7 @@ export type CitaVista = {
   svcId: string | null; optIdx: string; addIds: string[]; mid: string | null; late: number | null; perdio: boolean; cxRazon: string | null; mins: number;
   alt: { ymd: string; i: number; m: number; hasta: Limite | null } | null; chg: { ymd: string; i: number; m: number; hasta: Limite | null; con: string | null; nota: boolean } | null; resena: boolean; cxh: number; tol: number;
   plazo: PlazoCita | null; // 23 dic · la solicitud sin contestar: hasta cuándo contesta el negocio, si está abierto ahora y cuánto le queda abierto (lib/plazo-negocio.ts); null = no espera al negocio
-  ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean;
+  ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; falto: Falto | null; // S-104 · marcada «No llegó»: hasta cuándo puede decir «Sí fui» y si su depósito está detenido
   pedirAyuda: PedirAyuda; // 23 dic · la Ayuda con la cita abierta (lib/ayuda-etapa.ts): si ya se puede, por qué, y desde qué hora se abre «No me atendieron»
   motivoNeg: string | null; // 23 dic · por qué la canceló el negocio (cxRazon 'negocio'), con sus palabras
   // 21 dic (Auto D-3, cambio 4) · La hora de cada paso (solo `paso` y la hora, de una lista blanca de eventos: nunca la nota ni quién lo hizo) y «Listo aprox.» si el taller lo puso.
@@ -708,7 +708,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     con: string | null; silla: number | null; cfoto: string | null; det: Record<string, unknown>; mid: string | null; razon: string | null; mins: number; resena: boolean;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chg: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_con: string | null; ymd: string; hm: string; hoy: string; dur: number; total: number; dep: number; nota: string | null;
     enviada: string; contestada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; disputa: boolean; del_banco: number; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
-    ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
+    ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; falto: Falto | null; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
     eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean;
@@ -730,7 +730,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             coalesce(case when b.svc_model = 'chair' then m.chair_response_min end, bp.response_min, 30) as resp, coalesce(bp.expires_h, 2) as exp, o.cancelled_by as cx, coalesce(bp.cancel_free_h, 2) as cxh, coalesce(bp.tolerance_min, 15) as tol,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
-            (select jsonb_build_object('n', h.number, 'st', h.status) from help_requests h where h.operation_id = o.id) as ayuda, coalesce(o.status_detail = 'noshow', false) as noshow, o.status_detail as paso, o.id::text as oid,
+            (select jsonb_build_object('n', h.number, 'st', h.status) from help_requests h where h.operation_id = o.id) as ayuda, coalesce(o.status_detail = 'noshow', false) as noshow, ${FALTO_SQL(LIMITE_SQL(SIFUI_HASTA, "c.timezone"))} as falto, o.status_detail as paso, o.id::text as oid,
             to_char(o.ready_at at time zone c.timezone, 'FMHH12:MI AM') as eta_h, (o.ready_at at time zone c.timezone)::date::text as eta_ymd, to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM') as eta_es, to_char(o.ready_at at time zone c.timezone, 'FMMM/FMDD') as eta_en,
             (select jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles) from trade_settings t where t.business_id = o.business_id) as warr,
             to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as seg_hasta, o.customer_answers as answers, o.customer_plate as placa, o.customer_vin as vin,
@@ -758,7 +758,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta, con: r.chg_con?.split(" ")[0] ?? null, nota: r.chg.nota === true } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
-    ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
+    ayuda: r.ayuda, noshow: r.noshow, falto: r.falto, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
     prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
     eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,

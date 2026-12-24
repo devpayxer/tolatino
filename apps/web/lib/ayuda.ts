@@ -50,6 +50,7 @@ export const MOTIVOS_NO_RECOGIDO: readonly string[] = ["nolisto", "pago", "otro"
 export async function escalarVencidas() {
   // 22 dic (S4) · Desde que se pidió o se amplió. «No me atendieron» con la cita sin empezar no escala: al vencer se cancela y se devuelve (lib/citas-no-atendida.ts).
   const vencida = `status = 'open' and ${AYUDA_VENCIDA("")}
+        and reason <> 'sifui' -- S-104 · al vencer, vale lo que dijo la persona (lib/cita-no-llego › barrerSiFui)
         and not (reason = 'noatendio' and exists (select 1 from operations o where o.id = help_requests.operation_id and ${CITA_SIN_EMPEZAR}))`;
   const hay = await db().query(`select 1 from help_requests where ${vencida} limit 1`);
   if (!hay.rowCount) return;
