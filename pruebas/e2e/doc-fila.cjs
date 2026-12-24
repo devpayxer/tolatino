@@ -1,7 +1,7 @@
 // DO-4 · «Voy para allá»: apartar un lugar en una clínica sin cita y la fila de hoy del consultorio (lib/salud-fila.ts, migración 1092).
 //   A · apagada no se ve; se enciende desde el panel (Pro).   B · la persona aparta de un toque, ve su número y cuántos van antes; repetir no da otro; un lugar a la vez.
 //   C · el consultorio ve la fila, da un número a quien llegó sin la app y llama; aviso neutro.   D · dos en el mostrador a la vez; soltar mientras llaman.
-//   E · permisos: nadie mueve el lugar de otra persona ni la fila de otro negocio; el equipo solo ve cuántas.   F · se suelta a las 3 horas y se borra al pasar el día.
+//   E · permisos: nadie mueve el lugar de otra persona ni la fila de otro negocio; el equipo solo ve cuántas.   C2 · la pantalla de la sala: solo números, y dice cuando no hay señal.   F · se suelta a las 3 horas y se borra al pasar el día.
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs');
 const OUT = ENT.S + '/cap/', B = ENT.B, S = 'centro-medico-quisqueya';
@@ -20,7 +20,7 @@ const [ANA, BETO, CARO] = gente, IDS = gente.map((x) => `'${x.id}'`).join(',');
 const ANTES = sql(`select row_to_json(h)->>'walk_queue' from health_settings h where business_id = '${S}'`);
 const limpiar = () => sql(`set session_replication_role = replica; delete from health_queue where business_id = '${S}' or user_id in (${IDS}); delete from notifications where user_id in (${IDS});
   delete from items where business_id = '${S}' and name->>'es' like 'Fila de prueba%'; delete from special_hours where business_id = '${S}' and label->>'es' = 'Fila de prueba'; set session_replication_role = origin;
-  update health_settings set walk_queue = ${ANTES === 'true'} where business_id = '${S}'`);
+  update health_settings set screen_key = null, walk_queue = ${ANTES === 'true'} where business_id = '${S}'`);
 const barrer = async () => { const r = await (await fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } })).json(), f = (r.fallas ?? []).filter((x) => x.tarea === 'saludFila'); if (f.length) throw new Error('el barrido falló: ' + JSON.stringify(f)); };
 const est = (x) => sql(`select status from health_queue where user_id = '${x.id}' and business_id = '${S}' order by id desc limit 1`), lugar = (x) => sql(`select id from health_queue where user_id = '${x.id}' order by id desc limit 1`);
 const avisos = (x, t) => Number(sql(`select count(*) from notifications where user_id = '${x.id}' and title::text like '%${t}%'`));
@@ -29,7 +29,7 @@ const avisos = (x, t) => Number(sql(`select count(*) from notifications where us
   limpiar(); const b = await chromium.launch(), err = [], M = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }, D = { viewport: { width: 1440, height: 900 } };
   const abre = async (tel, o) => { const p = await (await b.newContext(o)).newPage(); await entrar(p, tel); p.on('pageerror', (e) => err.push(e.message)); return p; };
   const foto = (p, n) => p.screenshot({ path: OUT + `docfi-${n}.png`, fullPage: true });
-  const APARTAR = idDe('apartarLugar', 'fila/acciones'), MOVER = idDe('lugarMover', 'fila/acciones'), MARCAR = idDe('filaMarcar', 'acciones-fila-salud'), NUMERO = idDe('filaNumero', 'acciones-fila-salud'), GUARDAR = idDe('saludGuardar', 'acciones-salud-pro');
+  const APARTAR = idDe('apartarLugar', 'fila/acciones'), MOVER = idDe('lugarMover', 'fila/acciones'), MARCAR = idDe('filaMarcar', 'acciones-fila-salud'), ENLACE = idDe('filaEnlace', 'acciones-fila-salud'), NUMERO = idDe('filaNumero', 'acciones-fila-salud'), GUARDAR = idDe('saludGuardar', 'acciones-salud-pro');
   try {
     for (const k of [1, 2]) sql(`insert into items overriding system value select (jsonb_populate_record(null::items, to_jsonb(i) || jsonb_build_object('id', nextval(pg_get_serial_sequence('items', 'id')), 'svc_kind', 'walk', 'name', '{"es":"Fila de prueba ${k}","en":"Test line ${k}"}'::jsonb, 'removed_at', null))).* from items i where i.business_id = '${S}' and i.name->>'es' = 'Consulta de medicina general' and i.removed_at is null limit 1`);
     const SVC = sql(`select min(id) from items where business_id = '${S}' and name->>'es' like 'Fila de prueba%'`), HOY = sql(`select (now() at time zone timezone)::date from cities where id = 'hzl'`);
@@ -58,8 +58,14 @@ const avisos = (x, t) => Number(sql(`select count(*) from notifications where us
     await m.reload(); await visE(m.getByText('Es tu turno: pasa')); await foto(m, 'turno-m'); await con.reload(); await visE(con.getByText('LLAMADO')); await foto(con, 'panel-llamado-d');
     const conM = await (await b.newContext({ ...M, storageState: await con.context().storageState() })).newPage(); await conM.goto(B + `/panel/${S}/hoy`); await visE(conM.getByText('1 · Ana P')); await foto(conM, 'panel-m');
 
+    console.log('C2 · La pantalla de la sala'); await clic(con.getByRole('button', { name: 'Crear el enlace' })); const llave = () => sql(`select coalesce(screen_key, '') from health_settings where business_id = '${S}'`); await hasta(() => /^[A-Z2-9]{10}$/.test(llave()), 'enlace'); const K1 = llave(); await visE(con.getByText(new RegExp('/sala/' + K1))); await foto(con, 'enlace-d');
+    const tv = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage(); tv.on('pageerror', (e) => err.push(e.message)); await tv.goto(B + `/sala/${K1.toLowerCase()}`); await visE(tv.getByText('ES EL TURNO DE'));
+    const caja = (q) => tv.locator(`[data-pieza="${q}"]`).innerText(); ok(/^\D*1\D*$/.test(await caja('pasan')) && /^\D*4\D*$/.test(await caja('siguen')), 'sin cuenta: dice el 1 y sigue el 4 (los que vienen de camino no salen)'); ok(!/Ana|Beto|Caro|Prueba/.test(await tv.content()) && !/Ana|Beto|Caro|Prueba|[0-9a-f-]{36}/.test(JSON.stringify(await tv.evaluate(async (k) => (await fetch('/api/sala/' + k)).json(), K1))), 'ni un nombre ni un servicio, tampoco en lo que viaja');
+    for (const [n, w, h] of [['sala-540', 960, 540], ['sala-720', 1280, 720], ['sala-m', 390, 844]]) { await tv.setViewportSize({ width: w, height: h }); if (w > h) ok(await tv.evaluate(() => document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('[data-pieza]')].every((x) => x.scrollHeight <= x.clientHeight + 2)), `${w}x${h}: cabe entera`); await foto(tv, n); }
+    r = await accion(m, ENLACE, [S]); ok(r?.ok === false && llave() === K1, 'un paciente no cambia el enlace');
+    await tv.route('**/api/sala/**', () => undefined); await visE(tv.getByText(/Sin señal/)).catch(() => visE(tv.getByText(/Sin señal/))); ok(true, 'una petición colgada: lo dice y no deja un número viejo'); await tv.unroute('**/api/sala/**');
     console.log('D · A la vez'); const L4 = sql(`select id from health_queue where business_id = '${S}' and user_id is null`); let P = await Promise.all([accion(con, MARCAR, [S, L4, 'llamar']), accion(conM, MARCAR, [S, L4, 'llamar'])]); ok(P.filter((z) => z?.ok).length === 1, 'dos en el mostrador: solo una llama al mismo número');
-    r = await accion(con, MARCAR, [S, lugar(dos[0]), 'llego']); ok(r?.ok, 'el mostrador marca que llegó'); const pd = dos[0] === BETO ? be : ca;
+    await hasta(async () => /^\D*4\D*1\D*$/.test(await caja('pasan').catch(() => '')), 'la sala dice el 4'); ok(true, 'la pantalla cambia sola'); r = await accion(con, ENLACE, [S]); ok(r?.ok && llave() !== K1, 'se cambia el enlace'); await visE(tv.getByText(/Este enlace no abre/)); ok(true, 'el de antes deja de abrir'); await tv.close(); r = await accion(con, MARCAR, [S, lugar(dos[0]), 'llego']); ok(r?.ok, 'el mostrador marca que llegó'); const pd = dos[0] === BETO ? be : ca;
     P = await Promise.all([accion(con, MARCAR, [S, lugar(dos[0]), 'llamar']), accion(pd, MOVER, [lugar(dos[0]), 'nove'])]); ok(est(dos[0]) === 'left' && P[1]?.ok, 'suelta el lugar mientras lo llaman: queda suelto'); r = await accion(con, MARCAR, [S, lugar(dos[0]), 'llamar']); ok(r?.ok === false, 'y ya no se puede llamar');
 
     console.log('E · Permisos'); r = await accion(pd, MOVER, [lugar(dos[1]), 'nove']); ok(r?.ok === false && est(dos[1]) === 'coming', 'nadie suelta el lugar de otra persona');

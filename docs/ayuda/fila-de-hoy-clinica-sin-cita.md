@@ -1,6 +1,6 @@
 # Clínica sin cita: aparta tu lugar · Walk-in clinic: save your spot
 
-_Pantallas: la página de una clínica › «Aparta tu lugar antes de salir» (`/n/{clínica}/fila`) y, para el consultorio, Panel › Hoy › «Fila de hoy». Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
+_Pantallas: la página de una clínica › «Aparta tu lugar antes de salir» (`/n/{clínica}/fila`) y, para el consultorio, Panel › Hoy › «Fila de hoy» y «Pantalla para la sala». Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 En una clínica que atiende **sin cita** puedes sacar tu número desde el teléfono antes de salir. **No es una cita ni una hora fija**: es tu lugar en la fila de hoy. Si es grave, llama al 911; no esperes en la fila.
@@ -38,6 +38,8 @@ En una clínica que atiende **sin cita** puedes sacar tu número desde el teléf
 - **Dar número**: para quien llegó sin la app. No hace falta su nombre.
 - El botón oscuro es el del siguiente, pero puedes llamar a cualquiera que ya llegó si está más grave.
 - Llama por el número, nunca por el nombre ni el motivo.
+- **Pantalla para la sala**: toca **Crear el enlace** y escríbelo en la tele o la tableta de la sala. Dice a quién le toca y quién sigue, **solo con números**, y cambia sola en unos segundos. No hace falta entrar con ninguna cuenta: en esa tele no queda nada tuyo ni de tus pacientes. Si se queda sin internet, lo dice y no deja un número viejo. Un número que llamaste y no marcaste deja de salir a los 20 minutos. No suena: llama también en voz alta.
+- **Cambiar el enlace**: el de antes deja de abrir. Úsalo si alguien de fuera lo tiene.
 - Si apagas la fila, o dejas Pro, nadie más puede apartar; terminas con los que ya están.
 - Solo se aparta en tu horario. Un día cerrado no da números.
 - Quien maneja la fila necesita el permiso de **Hoy y pedidos**.
@@ -80,6 +82,8 @@ At a clinic that takes **walk-ins** you can get your number from your phone befo
 - **Give a number**: for someone who came in without the app. No name needed.
 - The dark button is for the next person, but you can call anyone who is here if they are more seriously ill.
 - Call the number, never the name or the reason.
+- **Waiting room screen**: tap **Create the link** and type it on the waiting room TV or tablet. It shows whose turn it is and who is next, **numbers only**, and changes by itself within seconds. No account is needed: nothing of yours or your patients stays on that TV. If it loses the internet, it says so instead of leaving an old number. A number you called and did not mark stops showing after 20 minutes. It makes no sound: call the number out loud too.
+- **Change the link**: the old one stops opening. Use it if someone outside has it.
 - If you turn the line off, or leave Pro, no one else can save a spot; you finish with those already in it.
 - Spots are only given during your hours. A closed day gives no numbers.
 - Whoever runs the line needs the **Today and orders** permission.

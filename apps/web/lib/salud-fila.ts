@@ -1,11 +1,13 @@
 import "server-only";
+import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { esProNegocio } from "./combos";
+import { BASE_URL } from "./correo";
 import { db } from "./db";
 import { puedeEmpezarNuevo } from "./partes-vivas";
 import { historiaSalud } from "./salud-faltas";
-import { FILA_PERSONAS, type FilaPublica, type FilaConsultorio, type MiLugar, type MarcaFila } from "./salud-fila-comun";
+import { FILA_PERSONAS, type FilaPublica, type FilaConsultorio, type FilaSala, type MiLugar, type MarcaFila } from "./salud-fila-comun";
 import { CONTROL_OK, SERVICIO_VIVO } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 
@@ -17,6 +19,8 @@ type Bi = { es: string; en: string };
 export type FilaRes = { ok: boolean; entrar?: true; msg?: Bi };
 const SISTEMA = { sistema: "salud-fila" };
 const FILA_MAX = 40, POR_DIA = 3, VENCE_H = 3, CERCA = 2; // lugares a la vez · veces que una persona aparta en el mismo sitio hoy · horas para llegar · a cuántos de distancia se avisa
+const LLAMADO_MIN = 20; // la sala deja de enseñar un llamado que nadie marcó
+const LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", LLAVE = /^[A-HJKMNP-Z2-9]{10}$/; // sin O, 0, I, L ni 1: se escribe con el control de la tele
 const ID = /^\d{1,18}$/;
 const no = (es: string, en: string): FilaRes => ({ ok: false, msg: { es, en } });
 // El día de la fila cambia a las 4 de la mañana del consultorio: quien espera a medianoche en una clínica nocturna no pierde su lugar.
@@ -53,13 +57,13 @@ export async function miLugar(userId: string, negocio: string): Promise<MiLugar 
   return { ...x, antes };
 }
 
-/* Mi cuenta › Avisos: el lugar que tiene hoy. Con «Ocultar lo de Doctores», sin el nombre. */
 /* Lo que cambia mientras espera, para la pantalla abierta (cada 15 s): sin volver a leer la ficha entera. */
 export async function comoVa(userId: string, negocio: string): Promise<{ st: MiLugar["st"]; antes: number } | null> {
   const x = await miLugar(userId, negocio);
   return x && { st: x.st, antes: x.antes };
 }
 
+/* Mi cuenta › Avisos: el lugar que tiene hoy. Con «Ocultar lo de Doctores», sin el nombre. */
 export async function lugarDeHoy(userId: string): Promise<{ negocio: string | null; n: number; st: MiLugar["st"]; href: string } | null> {
   return (await qAcceso<{ negocio: string | null; n: number; st: MiLugar["st"]; href: string }>({ usuario: userId },
     `select case when u.health_hidden then null else b.name end as negocio, q.n, q.status as st, '/n/' || q.business_id || '/fila' as href
@@ -105,16 +109,43 @@ export async function moverLugar(userId: string, id: string, que: "llegue" | "no
   return { ok: true };
 }
 
+const prendida = async (negocio: string) => !!(await db().query<{ q: boolean }>(`select walk_queue as q from health_settings where business_id = $1`, [negocio])).rows[0]?.q && (await esProNegocio(db(), negocio));
+
 /* El panel (permiso «Hoy y pedidos», ya comprobado). La vista del equipo de To'Latino recibe solo cuántas hay. */
 export async function filaConsultorio(negocio: string): Promise<FilaConsultorio | null> {
-  const [on, L] = await Promise.all([
-    db().query<{ q: boolean }>(`select walk_queue as q from health_settings where business_id = $1`, [negocio]).then(async (r) => !!r.rows[0]?.q && (await esProNegocio(db(), negocio))),
+  const [on, llave, L] = await Promise.all([
+    prendida(negocio),
+    db().query<{ k: string | null }>(`select screen_key as k from health_settings where business_id = $1`, [negocio]).then((r) => r.rows[0]?.k ?? null),
     qAcceso<FilaConsultorio["L"][number]>(SISTEMA,
       `select q.id::text, q.n, q.status as st, q.people as personas, i.name as svc, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, q.user_id is null as mostrador
          from health_queue q left join users u on u.id = q.user_id left join items i on i.id = q.item_id and ${CONTROL_OK("i")}
         where q.business_id = $1 and q.day = ${HOY} and q.status in ${VIVO} and ${SIGUE("q")} order by q.status <> 'called', q.n`, [negocio]).then((r) => r.rows)]);
   if (!on && !L.length) return null;
-  return { on, n: L.length, L: soloLectura() ? [] : L };
+  return { on, n: L.length, llave: soloLectura() ? null : llave, host: new URL(BASE_URL()).host, L: soloLectura() ? [] : L };
+}
+
+/* La pantalla de la sala (/sala/{código}, sin cuenta): el número de quien está llamado (el último, primero) y los que ya llegaron. Solo números: ni nombre,
+   ni servicio, ni si viene de la app. Un llamado que nadie marcó deja de salir a los LLAMADO_MIN minutos. null = ese código no abre. */
+export async function salaPorLlave(llave: string): Promise<{ nombre: string; sala: FilaSala | null } | null> {
+  const k = String(llave ?? "").toUpperCase();
+  if (!LLAVE.test(k)) return null;
+  const b = (await db().query<{ id: string; name: string }>(`select b.id, b.name from health_settings h join businesses b on b.id = h.business_id where h.screen_key = $1 and b.status = 'active' and b.category_id = 'NEG-SALUD'`, [k])).rows[0];
+  if (!b) return null;
+  const [on, L] = await Promise.all([prendida(b.id), qAcceso<{ n: number; st: string }>(SISTEMA,
+    `select q.n, q.status as st from health_queue q where q.business_id = $1 and q.day = ${HOY} and (q.status = 'here' or (q.status = 'called' and q.called_at > now() - make_interval(mins => $2::int))) and ${SIGUE("q")} order by q.called_at desc nulls last, q.n`, [b.id, LLAMADO_MIN]).then((r) => r.rows)]);
+  if (!on && !L.length) return { nombre: b.name, sala: null };
+  return { nombre: b.name, sala: { pasan: L.filter((x) => x.st === "called").slice(0, 4).map((x) => x.n), siguen: L.filter((x) => x.st === "here").map((x) => x.n).sort((x, y) => x - y).slice(0, 6) } };
+}
+
+/* El consultorio crea el enlace de su pantalla o lo cambia: el de antes deja de abrir. */
+export async function llaveSala(negocio: string, anotar: (c: PoolClient, n: number | null) => Promise<void>): Promise<FilaRes> {
+  if (!(await prendida(negocio))) return no("Enciende la fila primero.", "Turn the line on first.");
+  const k = Array.from({ length: 10 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
+  return txAcceso(SISTEMA, async (c) => {
+    await c.query(`update health_settings set screen_key = $2 where business_id = $1`, [negocio, k]);
+    await anotar(c, null);
+    return { ok: true };
+  });
 }
 
 /* El Super Admin: solo cuántos lugares se han dado hoy. */
