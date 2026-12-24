@@ -127,14 +127,20 @@ async function mover(d: Fila): Promise<void> {
     await (d.por === "business" ? devolverPago({ ...x, por: "business" }, sinDisputa) : devolverPago({ ...x, por: "policy" }, sinDisputa)).catch((e) => { if (!(e instanceof Disputada)) console.error(`[se debe] ${d.num}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); });
   }
 }
+/* Lo que lee el equipo en la alerta `revisada:<cobro>`. viaje: lo que el negocio se queda de ese cobro porque nadie abrió (mercado › porDevolverCancelado). */
+export function detalleRevisada(num: string, motivo: Bi, monto: number, viaje = 0): Bi {
+  const resto = monto - viaje, decide: Bi = resto > 0 ? { es: ": decide si se devuelve", en: ": decide whether to refund it" } : { es: "", en: "" }, v: Bi = viaje <= 0 ? { es: "", en: "" } : {
+    es: ` El negocio se queda ${usd(viaje)} de este cobro por el viaje (envío y propina): ${resto > 0 ? `si devuelves, descuéntalo; como mucho, ${usd(resto)}` : "no queda nada por devolver"}.`,
+    en: ` The business keeps ${usd(viaje)} of this charge for the trip (delivery and tip): ${resto > 0 ? `if you refund, subtract it; at most ${usd(resto)}` : "nothing is left to refund"}.` };
+  return { es: `Pedido ${num}: el equipo ya había revisado este cobro de ${usd(monto)} y después el pedido se cerró sin entregarse (${motivo.es}). No vuelve solo${decide.es}.${v.es} Si ya se le devolvió por fuera, no lo devuelvas otra vez.`,
+    en: `Order ${num}: the team had already reviewed this ${usd(monto)} charge and the order was closed afterwards without being delivered (${motivo.en}). It does not go back by itself${decide.en}.${v.en} If it was already returned outside the app, do not refund it again.` };
+}
 const VUELTAS = 12;
 async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void> {
   const deben = P.filter((p) => (F.get(p.id) ?? 0) > 0), viva = P.some((p) => p.st === "held" || p.espera || p.duda), disp = deben.some((p) => p.disp);
   const st = !deben.length && !viva ? "done" : deben.some((p) => !rechazada(p)) || viva ? "open" : "stuck";
   // 24 dic · Revisado con el pedido vivo y cerrado después: una alerta nueva por cobro (no se repite ni se reabre), antes de dar la deuda por saldada: si se corta, la próxima vuelta la abre.
-  for (const p of P) if (porDecidir(p) > 0) await (await import("./dinero-alertas")).alertar("refund_stuck", `revisada:${p.id}`, { monto: porDecidir(p), negocio: d.biz, ciudad: d.city, detalle: {
-    es: `Pedido ${d.num}: el equipo ya había revisado este cobro de ${usd(porDecidir(p))} y después el pedido se cerró sin entregarse (${d.reason.es}). No vuelve solo: decide si se devuelve. Si ya se le devolvió por fuera, no lo devuelvas otra vez.`,
-    en: `Order ${d.num}: the team had already reviewed this ${usd(porDecidir(p))} charge and the order was closed afterwards without being delivered (${d.reason.en}). It does not go back by itself: decide whether to refund it. If it was already returned outside the app, do not refund it again.` } });
+  for (const p of P) if (porDecidir(p) > 0) await (await import("./dinero-alertas")).alertar("refund_stuck", `revisada:${p.id}`, { monto: porDecidir(p), negocio: d.biz, ciudad: d.city, detalle: detalleRevisada(d.num, d.reason, porDecidir(p)) });
   await db().query(`update refund_dues set status = $2, done_at = case when $2 = 'done' then now() end, next_at = now() + make_interval(mins => $3::int) where id = $1::bigint`,
     [d.id, st, disp ? 360 : P.some((p) => p.st === "held") ? 10 : st === "stuck" || viva ? 60 : 10]);
   if (st === "done" && d.tries >= VUELTAS - 1) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `deuda:${d.id}`, { es: "El dinero ya volvió a quien pagó", en: "The money is back with the payer" }).catch(() => false);

@@ -13,7 +13,7 @@ import type { PoolClient } from "pg";
 import { anotarDevolucionPago, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
-import { avisarSuDinero, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, SE_DEBE_SQL, seDebe, voyADecirlo, yaToca } from "./devolucion-sola";
+import { avisarSuDinero, detalleRevisada, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, SE_DEBE_SQL, seDebe, voyADecirlo, yaToca } from "./devolucion-sola";
 import { conEspacio, REVISADO_ANTES_SQL, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./salida-tienda";
 import { vistaSoltada, type DevCancelar, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
@@ -454,7 +454,9 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
   const ini = await txAcceso(quien, async (c) => {
     const { o, P: T } = await tomarCobros(c, opId), P = [...T.filter((p) => p.kind === "full"), ...T.filter((p) => p.kind !== "full")].filter((p) => p.st === "held");
     if (!o || !P.length || !SE_COBRA(o)) return null;
-    const T0 = await totales(c, opId), nadie = NADIE_ABRIO(o);
+    // Nadie abrió: lo que ya volvió de un cobro que el equipo había revisado no cuenta para el viaje; lo que falte sale de los demás.
+    const revisa = NADIE_ABRIO(o) ? await revisadosDeNadie(c, opId) : new Map<string, number>(), vuelto = T.reduce((s, p) => s + (revisa.has(p.id) ? p.amt - revisa.get(p.id)! : 0), 0);
+    const T1 = await totales(c, opId), T0 = { ...T1, cobrado: Math.max(0, T1.cobrado - vuelto) }, nadie = NADIE_ABRIO(o);
     return { num: o.num, P, nadie, tope: o.tope, t: nadie ? soloElViaje(T0, o.viaje) : T0 };
   });
   if (!ini) return { cobrado: 0, liberado: 0 };
@@ -530,6 +532,7 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
 /* ── A-1 · Un pedido del mercado que se cancela no cuesta nada, gane quien gane la carrera ── */
 /* Lo que se cobra: aceptado, terminado o cerrado porque nadie abrió. Lo demás es una salida: se suelta o se devuelve entero (saldarSalida). */
 const NADIE = "enc_nadie";
+const NADIE_L: Bi = { es: "nadie lo recibió", en: "nobody received it" };
 const SE_COBRA = (o: { status: string; motivo: string | null }) => ["confirmed", "done"].includes(o.status) || (o.status === "cancelled" && o.motivo === NADIE);
 /* A-1, pieza 4 · Cerrado porque nadie abrió: de lo retenido o cobrado se queda SOLO el viaje (envío y propina), nunca lo que se pidió. */
 const NADIE_ABRIO = (o: { status: string; motivo: string | null }) => o.status === "cancelled" && o.motivo === NADIE;
@@ -752,6 +755,11 @@ async function comisionDeNadie(opId: string): Promise<void> {
     });
   }
 }
+/* Nadie abrió: los cobros que el equipo ya había resuelto con el pedido vivo, y lo que queda cobrado de cada uno (sin lo que volvió, va de vuelta o devolvió el banco). */
+async function revisadosDeNadie(c: Q, opId: string): Promise<Map<string, number>> {
+  return new Map((await c.query<{ id: string; n: number }>(`select p.id::text, greatest(0, cobro_queda(p.id) - cobro_al_banco(p.id)) as n from payments p join operations o on o.id = p.operation_id
+      where o.id = $1::bigint and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded', 'refunded') and ${REVISADO_ANTES_SQL}`, [opId])).rows.map((x) => [x.id, x.n]));
+}
 /* Lo que hay que devolver de un cancelado, con los candados tomados y en la transacción de quien llama (la que cancela: lib/pedido-cancelar.ts, o la de
    arriba), con su llave: quien llama lo anota en esa misma transacción. */
 export async function porDevolverCancelado(c: PoolClient, opId: string): Promise<{ paymentId: string; centavos: number; idem: string }[]> {
@@ -760,10 +768,19 @@ export async function porDevolverCancelado(c: PoolClient, opId: string): Promise
   if (o?.status !== "cancelled") return L;
   if (!NADIE_ABRIO(o)) await deberMercado(c, opId); // S-82 · lo retenido, y lo que la pasarela cobre entre medias, quedan escritos en la transacción que cierra
   let queda = NADIE_ABRIO(o) ? o.viaje : 0; // nadie abrió: el viaje se queda (del primer cobro y, si no alcanza, del segundo); lo demás vuelve
-  for (const p of P.filter((x) => ["captured", "partially_refunded"].includes(x.st))) {
+  // Nadie abrió y el equipo ya había resuelto un cobro con el pedido vivo: no vuelve solo. El viaje sale primero de él, hasta lo que le queda; de los demás, solo lo que falte.
+  const revisa = NADIE_ABRIO(o) ? await revisadosDeNadie(c, opId) : new Map<string, number>();
+  for (const p of [...P.filter((x) => revisa.has(x.id)), ...P.filter((x) => !revisa.has(x.id))].filter((x) => ["captured", "partially_refunded"].includes(x.st))) {
     const r = (await c.query<{ queda: number; duda: boolean; ya: boolean; disputa: boolean; equipo: boolean }>(
       `select cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) is not null as duda, coalesce(bool_or(split_part(r.idem_key, '~fallida-', 1) = $2), false) as ya,
               cobro_en_disputa($1::bigint) as disputa, (select ${DEL_EQUIPO_SQL} from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint) as equipo from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
+    const enRev = revisa.get(p.id);
+    if (enRev !== undefined) {
+      const viaje = Math.min(queda, enRev);
+      queda -= viaje;
+      if (enRev > 0) await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "refund_stuck", `revisada:${p.id}`, { monto: enRev, negocio: p.biz, ciudad: p.city, detalle: detalleRevisada(o.num, NADIE_L, enRev, viaje) }); // el aviso al equipo, tras el commit (dineroDeNadie)
+      continue;
+    }
     if (r.duda && queda > 0) break; // el viaje se queda una sola vez: primero se sabe qué hay en este cobro
     const hay = r.queda, deja = Math.min(queda, hay), falta = hay - deja;
     queda -= deja;
@@ -820,6 +837,9 @@ export async function dineroDeNadie(opId: string): Promise<{ queda: number; L: D
   for (const r of pend) await ejecutarDevolucionPago(r.id, { nadieMira: true });
   await liquidarMercado(opId);
   await devolverCancelado(opId);
+  // La alerta de un cobro en revisión se abrió en la transacción que cerró: aquí, una vez, se avisa al equipo.
+  for (const a of (await qAcceso<{ s: string; ciudad: string; detalle: Bi }>(quien, `select a.subject_id as s, a.city_id as ciudad, a.detail as detalle from money_alerts a join payments p on a.subject_id = 'revisada:' || p.id where a.kind = 'refund_stuck' and p.operation_id = $1::bigint`, [opId])).rows)
+    if ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [a.s])).rowCount) await (await import("./dinero-alertas")).avisarAlEquipo("refund_stuck", { ciudad: a.ciudad, detalle: a.detalle }).catch((e) => console.error(`[mercado] ${a.s}: el aviso al equipo no salió`, e));
   return comoVaNadie(opId);
 }
 /* Cómo está, sin mover nada. */
@@ -828,8 +848,11 @@ export async function comoVaNadie(opId: string): Promise<{ queda: number; L: Dev
     `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents as amt, cobro_queda(p.id) as queda
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [opId])).rows;
   const S = new Map<DevCancelar["e"], number>(), suma = (e: DevCancelar["e"], n: number) => { if (n > 0) S.set(e, (S.get(e) ?? 0) + n); };
-  let queda = 0, devuelto = false;
+  const revisa = await txAcceso({ sistema: "mercado-cancelado" }, (c) => revisadosDeNadie(c, opId));
+  let queda = 0, devuelto = false, enRev = 0;
   for (const p of P) {
+    const n = revisa.get(p.id);
+    if (n !== undefined) { enRev += n; if (n > 0) suma("revision", n); else if (p.st === "refunded") S.set("hecha", S.get("hecha") ?? 0); continue; } // lo decide el equipo; ya devuelto entero, sin cifra
     if (p.st === "held") { suma("retenida", p.held); continue; }
     if (p.st === "released") { suma("liberada", p.held); continue; }
     if (!["captured", "partially_refunded", "refunded"].includes(p.st)) continue;
@@ -840,7 +863,9 @@ export async function comoVaNadie(opId: string): Promise<{ queda: number; L: Dev
   }
   // Ya estaba cobrado al cerrarlo (vuelve por devolución): lo que se soltó antes, al cobrar, no es de este cierre.
   if (devuelto) S.delete("liberada");
-  return { queda, L: (["fallida", "en_camino", "hecha", "retenida", "liberada"] as const).flatMap((e) => (S.has(e) ? [{ e, monto: S.get(e)! }] : [])) };
+  // De lo que está en revisión, el negocio se queda el viaje: es lo que se dice que queda cobrado.
+  if (enRev > 0) queda += Math.min(enRev, (await db().query<{ v: number }>(`select coalesce(delivery_cents, 0) + coalesce(tip_cents, 0) as v from operations where id = $1::bigint`, [opId])).rows[0]!.v);
+  return { queda, L: (["revision", "fallida", "en_camino", "hecha", "retenida", "liberada"] as const).flatMap((e) => (S.has(e) ? [{ e, monto: S.get(e)! }] : [])) };
 }
 
 async function ev(c: Q, opId: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note: Bi) {
@@ -1467,7 +1492,7 @@ const CERRADOS_COBRADOS_SQL = `select o.id::text as op, o.status as st, o.cancel
       where ($1::text is null or o.business_id = $1) and o.kind = 'market_order' and not o.mayoreo and ${CERRADO_SQL} and o.updated_at > now() - interval '60 days'
         and ((${SALIDA_SQL} and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done') and exists (select 1 from payments p where ${COBRADO_SIN_VOLVER} and not ${DEL_EQUIPO_SQL}))
           or (o.status = 'cancelled' and o.cancel_reason = '${NADIE}' and coalesce(o.delivery_cents, 0) + coalesce(o.tip_cents, 0) < (select coalesce(sum(y.amount_cents - y.refunded_cents), 0) from payments y where y.operation_id = o.id and y.kind in ('full', 'extra') and y.status in ('captured', 'partially_refunded'))
-            and exists (select 1 from payments p where ${COBRADO_SIN_VOLVER} and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id))))
+            and exists (select 1 from payments p where ${COBRADO_SIN_VOLVER} and not ${REVISADO_ANTES_SQL} and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id))))
       order by o.updated_at, o.id limit $2::int`;
 const CANCELADOS_COBRADOS_SQL = CERRADOS_COBRADOS_SQL.replace(CERRADO_SQL, "o.status = 'cancelled'");
 export const negociosPorDevolver = async (): Promise<string[]> => [...(await qAcceso<{ b: string }>({ sistema: "barrido" }, CANCELADOS_COBRADOS_SQL, [null, 500])).rows, ...(await qAcceso<{ b: string }>({ sistema: "barrido" }, COMISION_NADIE_SQL, [null, null, 500])).rows].map((x) => x.b);
