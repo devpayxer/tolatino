@@ -2577,6 +2577,12 @@ Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 
 - [ ] **→ 9b** · COM-25 · Al pagar se ofrece «Efectivo» aunque el negocio lo tenga apagado, y al enviar se rechaza · se nota.
 - [ ] **→ 9b** · COM-26 · La hora que el negocio propone en un pedido tarde puede llegarle al cliente cinco minutos más tarde · se nota.
+- [ ] **→ 9b** · Un pedido en efectivo rechazado o vencido pierde su aviso si el servidor se cae justo antes de mandarlo (el pedido sí queda cerrado). (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
+- [ ] **→ 9b** · COM-24 solo está arreglado al pagar comida: en los demás pagos, una tarjeta recién rechazada puede seguir saliendo primero. (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
+- [ ] **→ 9b** · La tasa de cancelación del negocio solo cuenta pedidos de comida. (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
+- [ ] **→ 9b** · Solo se admite una solicitud de ayuda por pedido. (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
+- [ ] **→ 9b** · El filtro «Vegetariano» no trae lo marcado solo como vegano. (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
+- [ ] **→ 9b** · Carta por foto (hoy apagada): lo corregido se pierde al recargar, y dos fotos de la misma página repiten platos. (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
 
 ### Eventos
 
