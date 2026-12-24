@@ -1,7 +1,7 @@
 # Tu pedido va tarde o nadie lo recogió · Your order is late or was not picked up
 
 _Pantallas: tu pedido (`/pedido/{número}`) y, en el panel, `/panel/{negocio}/hoy?det=ped:{número}`. Pedidos de comida del día y encargos con fecha, para recoger o con entrega.
-Teléfono y escritorio. Versión: 24 dic 2026. Audiencia: vecino y negocio. Tema: pedidos._
+Teléfono y escritorio. Versión: 24 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Cuando un pedido **aceptado** llega a su hora y el negocio no lo ha marcado listo (o no ha salido), To'Latino avisa, deja que decidas y, si nadie contesta, lo cancela y devuelve
@@ -40,7 +40,7 @@ To'Latino puede cambiar estos tiempos; tu pedido siempre te dice la hora exacta.
 ## Casos
 | Caso | Qué pasa |
 |---|---|
-| Ya va en camino | No se cancela por tarde. Si pasa mucho tiempo, sale **No me llegó** (ver `pedido-delivery.md`). |
+| Ya va en camino | No se cancela por tarde. Si pasa mucho tiempo, sale **No me llegó**. |
 | Lo lleva DoorDash | El negocio toca **La comida está lista** en cuanto lo esté. Si el Dasher tarda, lo mira el equipo de To'Latino: el cliente puede cancelar, no se cancela solo y no cuenta en la tasa del negocio. |
 | Cancelas en el mismo momento en que lo marcan listo | Vale lo primero que entró. La otra pantalla lo dice. |
 | Tocas dos veces | Se cancela una vez y se devuelve una vez. |
@@ -91,7 +91,7 @@ To'Latino can change these times; your order always shows the exact time. Before
 ### Cases
 | Case | What happens |
 |---|---|
-| It is already on its way | It is not cancelled for being late. If it takes too long, **It never arrived** shows (see `pedido-delivery.md`). |
+| It is already on its way | It is not cancelled for being late. If it takes too long, **It never arrived** shows. |
 | DoorDash is delivering it | The business taps **The food is ready** as soon as it is. If the Dasher is late, the To'Latino team looks at it: the client can cancel, it is not cancelled automatically and it does not count in the business's rate. |
 | You cancel at the same moment they mark it ready | Whichever came first counts. The other screen says so. |
 | You tap twice | It is cancelled once and refunded once. |

@@ -55,12 +55,12 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   /* P-2b (0554) · encargo_stuck: un encargo con entrega sigue «En camino» y cobrado 24 h después de su franja (sujeto encargo:<operación>, uno por encargo). Se
      cierra sola cuando el encargo termina (encargos-ciclo › avisarEnCamino). */
   | "encargo_stuck"
-  /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
-     por pedido). La abre y la cierra la alarma «en camino» de A-1. */
-  | "entrega_stuck"
   /* S-89 (0864) · listo_stuck: un pedido aceptado que sigue sin estar listo, sin salir o sin que DoorDash lo recoja (sujeto listo:<operación>), o listo que nadie
      recogió y no se pudo cerrar solo (reco_:<operación>). Uno por pedido; la abre y la cierra pedido-tarde › barrerPedidosTarde. */
-  | "listo_stuck";
+  | "listo_stuck"
+  /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
+     por pedido). La abre y la cierra la alarma «en camino» de A-1. */
+  | "entrega_stuck";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
