@@ -22,6 +22,7 @@ import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
+import { EN_DISPUTA } from "@/lib/cobro-queda";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -833,7 +834,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       return { rf: null, estado: null, acordado: cents };
     }
     if (etapa === "sin" && q.reason === "noatendio") {
-      const queda = (await c.query<{ n: number }>(`select coalesce(sum(case when status = 'held' then coalesce(nullif(amount_cents, 0), held_cents) else amount_cents - refunded_cents end), 0)::int as n from payments where operation_id = $1::bigint and kind = 'deposit' and status in ('held', 'captured', 'partially_refunded')`, [q.op])).rows[0]!.n; // lo retenido se suelta
+      const { n: queda, disputa } = (await c.query<{ n: number; disputa: boolean }>(`select coalesce(sum(case when status = 'held' then coalesce(nullif(amount_cents, 0), held_cents) else cobro_queda(id) end), 0)::int as n, coalesce(bool_or(cobro_en_disputa(id)), false) as disputa from payments where operation_id = $1::bigint and kind = 'deposit' and status in ('held', 'captured', 'partially_refunded')`, [q.op])).rows[0]!; // lo retenido se suelta
+      if (disputa) return E2(EN_DISPUTA.es, EN_DISPUTA.en); // S-98
       if (cents !== queda) return queda > 0 ? E2(`Aquí vuelve todo lo pagado o retenido (${usd(queda)}) y la cita se cancela: escribe ese monto, o resuelve sin monto.`, `Here everything paid or held (${usd(queda)}) goes back and the booking is cancelled: enter that amount, or resolve without one.`)
         : E2("Ahí no hay nada pagado en la app para devolver.", "There is nothing paid in the app there to refund.");
       if (!(await cancelarNoAtendida(c, q.biz, q.op, { por: "admin", actorId: s.id }))) return E2("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
@@ -849,14 +851,14 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // 20 nov · El dinero que sale queda auditado en la MISMA transacción que lo anota (alGuardar), ahora la de la intención, antes de la pasarela.
     const d = await cobros.anotarDevolucionPago(c, { paymentId: p.pid, centavos: cents, por: "admin", actorId: s.id, motivo: m, idem },
       (c2, x) => auditar(c2, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(x.centavos), cobro: `pago ${x.pago}`, desde: "Colas › Ayuda" }, reason: m }));
-    if (!d.ok) return d.msg.es;
+    if (!d.ok) return E2(d.msg.es, d.msg.en);
     return { rf: d.id, estado: d.estado };
   });
   if (typeof a === "string") return no(a);
   // (2) La pasarela, fuera de la base, con la llave del caso (la misma llave nunca devuelve dos veces).
   if (a.rf && a.estado === "pending") {
     const d = await cobros.ejecutarDevolucionPago(a.rf);
-    if (!d.ok) return no(d.enCamino ? E2(`${d.msg.es} El caso sigue abierto: resuélvelo cuando termine.`, `${d.msg.en} The case stays open: resolve it when it finishes.`) : d.msg.es);
+    if (!d.ok) return no(d.enCamino ? E2(`${d.msg.es} El caso sigue abierto: resuélvelo cuando termine.`, `${d.msg.en} The case stays open: resolve it when it finishes.`) : E2(d.msg.es, d.msg.en));
   }
   // «No me atendieron»: lo pagado vuelve por la cancelación, con la llave de la solicitud (lo suma su cierre). Si el proceso muere aquí, lo termina barrerNoAtendidas.
   if (a.cancelada) await devolverNoAtendida(a.cancelada, s.id);

@@ -659,13 +659,14 @@ const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de S
   en: "A charge for your plan has no answer from Stripe: To'Latino reviews it. Nothing is charged twice; try again once it is resolved." };
 /* Decisión DE · Al cancelar con el negocio ido: el último cobro aplicado del plan si pagó una visita que no se dio (la próxima cae antes del próximo cobro y,
    desde ese cobro, ninguna se hizo ni está en curso). Con el negocio vivo, null: cancelar es como siempre. Vuelve lo que queda de ese cobro. revisar: hay una
-   visita cuya hora ya pasó y nadie cerró (o espera un cambio): no se sabe si se dio y lo decide el equipo. Con una disputa, lo decide el banco. */
-async function visitaSinDar(c: PoolClient, subId: string): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean } | null> {
-  const r = (await c.query<{ pid: string; monto: number; biz: string; city: string; hecha: boolean; duda: boolean }>(
+   visita cuya hora ya pasó y nadie cerró (o espera un cambio): no se sabe si se dio y lo decide el equipo. Con una disputa abierta no sale sola: la ve el equipo
+   (S-98); lo que el banco ya devolvió no se cuenta. */
+async function visitaSinDar(c: PoolClient, subId: string): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean; disputa: boolean } | null> {
+  const r = (await c.query<{ pid: string; monto: number; biz: string; city: string; hecha: boolean; duda: boolean; disputa: boolean }>(
     `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, s.business_id as biz, s.city_id as city, o.number as num, ci.timezone as tz
                   from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
                  where s.id = $1::bigint and s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id))
-     select p.id::text as pid, p.amount_cents - p.refunded_cents as monto, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.duda, false) as duda
+     select p.id::text as pid, cobro_queda(p.id) as monto, cobro_en_disputa(p.id) as disputa, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.duda, false) as duda
        from s join lateral (select p.id, p.amount_cents, p.refunded_cents, coalesce((q.detail->>'next')::date, (p.captured_at at time zone s.tz)::date) as desde
                               from payments p left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.stripe_pi = p.stripe_payment_intent
                              where p.operation_id = s.op and p.kind = 'plan' and p.status in ('captured', 'partially_refunded', 'refunded')
@@ -674,10 +675,10 @@ async function visitaSinDar(c: PoolClient, subId: string): Promise<{ pid: string
        left join lateral (select bool_or(v.status = 'done' or (v.status = 'confirmed' and coalesce(v.status_detail, '') <> '')) as hecha, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda
                             from operations v where v.kind = 'appointment' and v.details->>'plan' = s.num and v.status in ('pending', 'confirmed', 'change_proposed', 'done')
                              and (v.scheduled_at at time zone s.tz)::date >= p.desde and (v.scheduled_at at time zone s.tz)::date < s.cobro) v on true
-      where p.amount_cents > p.refunded_cents and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))`, [subId])).rows[0];
-  return r && !r.hecha ? { pid: r.pid, monto: r.monto, biz: r.biz, city: r.city, revisar: r.duda } : null;
+      where cobro_queda(p.id) > 0`, [subId])).rows[0];
+  return r && !r.hecha ? { pid: r.pid, monto: r.monto, biz: r.biz, city: r.city, revisar: r.duda || r.disputa, disputa: r.disputa } : null;
 }
-type DevVisita = { pid: string; monto: number; biz: string; city: string; revisar: boolean; dev: string | null; idem: string; sub: string };
+type DevVisita = { pid: string; monto: number; biz: string; city: string; revisar: boolean; disputa: boolean; dev: string | null; idem: string; sub: string };
 /* Ya cancelado: la devolución anotada sale a la pasarela (si no contesta, la termina el barrido; si dice que no, alerta) y el texto dice lo que pasó de verdad. */
 async function devolverVisita(x: DevVisita, numero: string): Promise<Bi> {
   if (x.dev) {
@@ -686,8 +687,8 @@ async function devolverVisita(x: DevVisita, numero: string): Promise<Bi> {
     return (await import("./devolucion-cancelar")).dineroAlCancelar((await cob.devDeLaLlave(x.pid, x.idem)) ?? { e: "en_camino", monto: x.monto });
   }
   await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
-    es: `El cliente canceló el plan ${numero} de un negocio que ya no da servicio y su último cobro (${money(x.monto)}) no se devolvió solo: ${x.revisar ? "su visita ya pasó y nadie la marcó como hecha" : "no se pudo anotar la devolución"}. Decide si se devuelve.`,
-    en: `The customer cancelled plan ${numero} of a business that no longer gives service and its last charge (${money(x.monto)}) was not refunded automatically: ${x.revisar ? "its visit already passed and nobody marked it as done" : "the refund could not be recorded"}. Decide whether to refund it.` } });
+    es: `El cliente canceló el plan ${numero} de un negocio que ya no da servicio y su último cobro (${money(x.monto)}) no se devolvió solo: ${x.disputa ? "el banco tiene una disputa de ese cobro: espera a que la cierre" : x.revisar ? "su visita ya pasó y nadie la marcó como hecha" : "no se pudo anotar la devolución"}. Decide si se devuelve.`,
+    en: `The customer cancelled plan ${numero} of a business that no longer gives service and its last charge (${money(x.monto)}) was not refunded automatically: ${x.disputa ? "the bank has a dispute on that charge: wait for it to close" : x.revisar ? "its visit already passed and nobody marked it as done" : "the refund could not be recorded"}. Decide whether to refund it.` } });
   return { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` };
 }
 export async function planCliente(userId: string, numero: string, que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", pm?: string): Promise<Res<{ dinero?: Bi }>> {

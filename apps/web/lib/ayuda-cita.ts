@@ -95,7 +95,7 @@ export type ResC = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; ms
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 import { usd as money, centavosDeTexto } from "./dinero-comun";
-import { msgDuda, type Duda } from "./cobro-queda";
+import { DEL_BANCO, EN_DISPUTA, msgDuda, type Duda } from "./cobro-queda";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* 4if · Una visita o prueba de manejo «pasó» para la ayuda cuando el negocio marcó Pasó (o No vino: la persona puede decir que no llegaron) o
    cuando, confirmada, ya llegó su hora: lo de «me cobraron por ver» pasa en la puerta, antes de que nadie marque nada. */
@@ -135,8 +135,9 @@ const KINDS_AYUDA = ["deposit", "estimate", "extra", "visit", "full", "balance"]
 async function depositoDe(opId: string, quien: Acceso) {
   // 9k (L448) · Lo cobrado en la app de TODOS sus cobros (Belleza: el depósito; Auto y Hogar: también estimado, «algo más» y visita): la tarjeta es la del
   // cobro con más saldo; lo devolvible, la suma (devolverOperacion lo reparte entre los cobros).
-  return (await qAcceso<{ id: string; amount: number; refunded: number; status: string; brand: string | null; l4: string | null; duda: Duda }>(quien, 
-    `with p as (select id, amount_cents, cobro_devuelto(id) as refunded_cents, cobro_en_duda(id) as duda,
+  return (await qAcceso<{ id: string; amount: number; refunded: number; status: string; brand: string | null; l4: string | null; duda: Duda; disputa: boolean; banco: number }>(quien, 
+    // S-98 · Con una disputa abierta ese cobro no ofrece nada; lo que ya devolvió el banco tampoco (cobro_queda lo descuenta).
+    `with p as (select id, amount_cents, case when cobro_en_disputa(id) then amount_cents else amount_cents - cobro_queda(id) end as refunded_cents, cobro_en_duda(id) as duda, cobro_en_disputa(id) as disputa, cobro_al_banco(id) as banco,
                        status, card_brand, card_last4 from payments where operation_id = $1::bigint and kind = any($2::text[]))
      select (select id::text from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as id,
             coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), max(amount_cents))::int as amount,
@@ -144,17 +145,20 @@ async function depositoDe(opId: string, quien: Acceso) {
             case when bool_or(status in ('captured', 'partially_refunded')) then 'captured' when bool_or(status = 'refunded') then 'refunded'
                  else (select status from p order by id desc limit 1) end as status,
             (select card_brand from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as brand,
-            (select card_last4 from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as l4, max(duda) as duda
+            (select card_last4 from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as l4, max(duda) as duda, coalesce(bool_or(disputa), false) as disputa, coalesce(sum(banco), 0)::int as banco
        from p having count(*) > 0`, [opId, KINDS_AYUDA])).rows[0] ?? null;
 }
 const devolvible = (p: Awaited<ReturnType<typeof depositoDe>>) => (p && ["captured", "partially_refunded"].includes(p.status) ? p.amount - p.refunded : 0);
+/* S-98 · Por qué no hay nada que devolver a la tarjeta: el banco tiene una disputa abierta, o ya devolvió ese dinero. */
+export type BancoDice = "disputa" | "devuelto" | null;
+const bancoDice = (p: Awaited<ReturnType<typeof depositoDe>>): BancoDice => (!p || devolvible(p) > 0 ? null : p.disputa ? "disputa" : p.banco > 0 ? "devuelto" : null);
 const tarjetaL = (p: { brand: string | null; l4: string | null } | null) => (p?.l4 ? `${({ visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" } as Record<string, string>)[p.brand ?? ""] ?? "Tarjeta"} ·· ${p.l4}` : null);
 
 /* ── La persona ── */
 /* 9n-4 · garantia: «que vuelva sin cargo» aceptado (Auto y Hogar): la persona reserva la visita de garantía a $0 en el Booking (?warr=H-…), sin
    depósito ni retención; una sola (help_requests.warranty_op_id). usada = el número de la cita de garantía. */
 export type GarantiaAyuda = { negocio: string; svc: string; num: string; usada: string | null; o: string; w: string | null };
-export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
+export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; banco: BancoDice; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
   momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
@@ -202,7 +206,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
                 o.details->>'w' as w
            from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [a.id])).rows[0] ?? null : null;
   const { ampliable, ...sola } = a ?? { ampliable: false };
-  return { rubro, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
+  return { rubro, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
     plazoH: a && !ampliable ? a.plazoH : await horasAyudaAhora(o.biz), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) };
 }
 
@@ -381,6 +385,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
     if (h.caida) return no("Tu cita no se dio, así que esa propuesta ya no vale: vale la regla de la cancelación. Si no estás de acuerdo, pide que To'Latino la revise.", "Your booking did not happen, so that offer no longer stands: the cancellation rule applies. If you disagree, ask To'Latino to review it.");
     let devuelto = 0;
     const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { usuario: userId }), maxi = devolvible(p);
+    if (h.offer && bancoDice(p) === "disputa") return { ok: false, msg: EN_DISPUTA }; // S-98
     if (p?.duda && h.offer) return { ok: false, msg: msgDuda(p.duda) };
     if (h.offer && h.offer > 0 && p && maxi > 0) {
       const n = Math.min(h.offer, maxi);
@@ -391,7 +396,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
     // 9t2 · Lo devuelto lo suma el cierre de la devolución (lib/cobros: cerrarDelCaso, llave «ayc-<solicitud>-p<cobro>»), una vez, también si la
     // termina el barrido: aquí ya no se suma (antes se sumaba lo pedido, aunque la devolución hubiera quedado en camino).
     const r = await db().query(`update help_requests set status = 'resolved', closed_by = 'user', resolved_at = now(), updated_at = now() where id = $1::bigint and status = 'answered'`, [h.id]);
-    return r.rowCount ? { ok: true, mensaje: devuelto ? { es: `Te devolvemos ${money(devuelto)} a tu tarjeta.`, en: `Refunding ${money(devuelto)} to your card.` } : undefined } : cambio();
+    return r.rowCount ? { ok: true, mensaje: devuelto ? { es: `Te devolvemos ${money(devuelto)} a tu tarjeta.`, en: `Refunding ${money(devuelto)} to your card.` } : h.offer && bancoDice(p) === "devuelto" ? DEL_BANCO : undefined } : cambio();
   }
   if (h.decision !== "alt" && h.decision !== "no") return cambio();
   const ok = await tx(async (c) => {
@@ -408,7 +413,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
 /* ── El negocio ── */
 /* 22 dic (S4) · etapa: 'media' = la cita está en marcha (lo que se ofrezca queda acordado y se aplica al cerrar, hasta tope); 'sin' con el motivo «No me atendieron» = aceptar cancela la cita
    y devuelve lo pagado. */
-export type AyudaCitaPanel = AyudaCita & { devolvible: number; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
+export type AyudaCitaPanel = AyudaCita & { devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
 export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
@@ -418,7 +423,7 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
   if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
-  return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
+  return { ...fila(r), devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
    alt (propone un monto; se devuelve cuando la persona acepta) o no (no puede; la persona puede pedir revisión).
@@ -442,6 +447,8 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   // 4if · Sin dinero en la app: nada vuelve a una tarjeta; si acepta devolver, lo devuelve fuera de la app y la persona lo confirma.
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
   const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }), maxi = devolvible(p);
+  // S-98 · Con la disputa abierta, o con el dinero ya devuelto por el banco, no se acepta ni se propone devolver: nada saldría de aquí, o saldría dos veces.
+  if (h.etapa === "fuera" && bancoDice(p) && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: bancoDice(p) === "disputa" ? EN_DISPUTA : DEL_BANCO };
   if (p?.duda && h.etapa === "fuera" && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: msgDuda(p.duda) }; // S-95
   let offer: number | null = null, devolver = 0, acordar = 0;
   // A-1 · En camino y con el pago solo retenido no hay nada cobrado que devolver: la salida es cerrarlo, y la retención se suelta entera. La ayuda sigue abierta.
