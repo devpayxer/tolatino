@@ -21,7 +21,8 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   estimadas, «8–15») · **% solo si ganas** (1 a 50 %; si no gana, $0; de lo que gane, del cheque, de la fianza o por carga) ·
   Sin cita · **Se cotiza** (el total por escrito en la consulta). Cualquiera puede ser **también por video o teléfono**, y
   puedes decir **lo que no incluye**.
-- Como en todos los servicios: nombre (ES/EN), descripción, categoría, duración, quién lo hace, foto, opciones y si se ve.
+- Como en todos los servicios: nombre (ES/EN), descripción, categoría, duración, quién lo hace, foto y si se ve. En Profesionales, también opciones; en Doctores no hay opciones ni extras: si algo
+  cambia el precio o el tiempo (primera vez o seguimiento), haz un servicio para cada uno.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -58,7 +59,8 @@ Each service says **how you charge for it**, and the page shows it as is:
   states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **% only if you win** (1 to 50 %; if
   they do not win, $0; of what they win, of the check, of the bond or per load) · Walk-in · **Quoted** (the total in writing at the consultation).
   Any of them can be **also by video or phone**, and you can state **what it does not include**.
-- As with all services: name (ES/EN), description, category, duration, who does it, photo, options and whether it shows.
+- As with all services: name (ES/EN), description, category, duration, who does it, photo and whether it shows. Professionals also have options; Doctors have no options or extras: if something
+  changes the price or the time (first visit or follow-up), make one service for each.
 
 ### What happens in each case
 | Case | What happens |

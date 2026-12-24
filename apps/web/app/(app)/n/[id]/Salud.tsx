@@ -188,7 +188,7 @@ export function SaHoja({ v }: { v: Sa }) {
                 {s.no.map((z) => <div key={z.es} className="mt-1.5 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/80">{nm(z)}</div>)}
               </div>)}
             <Visitas fases={s.fases} conSeguro={v.conSeg} es={es} />
-            <QueTraer trae={s.trae} tele={s.k === "tele"} es={es} />
+            <QueTraer trae={s.trae} tele={s.k === "tele"} quien={sp.negocio.nombre} es={es} />
             {!walk && <TuSeguro v={v} it={s} />}
             {!walk && docs.length > 0 && (
               <div>
