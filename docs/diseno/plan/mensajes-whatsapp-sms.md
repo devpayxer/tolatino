@@ -1,6 +1,6 @@
 # WhatsApp y SMS dentro de «Mensajes» del panel
 
-Plan del carril Confianza (24 dic). **No se construye hasta el OK.** Va detrás de Seguridad · S-58. Es condición para conectar el número real de un negocio, no para abrir.
+Plan del carril Confianza (24 dic). **En cola: no se construye hasta que le toque y el fundador decida lo del final.** Va detrás de Seguridad · S-58. Es condición para conectar el número real de un negocio, no para abrir.
 
 **El problema.** Lo que una persona escribe al WhatsApp o SMS conectado de un negocio no entra en su panel. Por eso hoy el servidor no conecta números reales de negocios. Esta pieza lo resuelve y quita ese freno.
 
@@ -54,7 +54,14 @@ Tablas propias (`canal_hilos`, `canal_mensajes`), no las del chat: allí toda co
 - **Negocio cerrado, unido o con otro dueño:** el número se retira en la misma operación. El dueño nuevo no ve las conversaciones anteriores.
 
 ## El número de WhatsApp del dueño
-Meta permite usar el mismo número en la app WhatsApp Business y aquí a la vez. Lo que conteste desde su teléfono llega también a nosotros, casi siempre, y se vería en la conversación. Según un proveedor, un número ya conectado sin esa opción no se puede pasar a ella. **Por eso hay que conectar cada número con esa opción desde el primero.** Falta confirmarlo en la documentación de Meta y ver qué trámite pide; se hace antes de construir la pieza 4.
+Según la documentación de Meta ([Onboard WhatsApp Business app users](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/), leída en el buscador el 24 dic):
+- El dueño puede seguir usando la app WhatsApp Business con el mismo número (versión 2.24.17 o más nueva). Lo que manda desde ella nos llega y hay que mostrarlo en la conversación.
+- Lo que manda desde su app sigue gratis; lo que sale por aquí se cobra a precio de la API.
+- To'Latino tiene que ser antes «Tech Provider» o «Solution Partner» de Meta y conectar cada número con su registro integrado («Embedded Signup»). **Es un trámite con Meta y va al paquete de pasos del fundador.**
+- De entrada se conectan hasta 10 negocios cada 7 días; con las verificaciones de Meta, 200.
+- Al conectar hay 24 horas para traer el historial; si no, se repite el registro. No lo traeríamos: por comprobar si se puede omitir.
+
+**Sin confirmar en Meta:** si un número ya conectado solo por la API puede pasar después a compartirse con la app. Un proveedor dice que no. Hasta saberlo, cada número se conecta compartido desde el primer día. Se vuelve a leer la página completa antes de la pieza 4.
 
 ## Piezas
 | # | Qué | Modelo |
@@ -65,7 +72,7 @@ Meta permite usar el mismo número en la app WhatsApp Business y aquí a la vez.
 | 4 | Lo que el dueño contesta desde su app de WhatsApp; quitar el freno | Opus |
 | 5 | Revisión de otro modelo (permisos y datos; dinero y carreras) y pruebas sobre base recién sembrada | otro modelo |
 
-**Costo estimado:** 2 a 2,5 días y ~9 % de los tokens de la semana. Es por comparación con los paquetes 1 y 2 de este carril, no una medida. Dos migraciones: hace falta un número más (queda libre solo la 1231).
+**Costo estimado:** 2 a 2,5 días y ~9 % de los tokens de la semana. Es por comparación con los paquetes 1 y 2 de este carril, no una medida. Dos migraciones, del rango 1300-1319.
 
 **Espera a:** S-58, el permiso del motivo (Doctores y Equipo) y el paquete de Equipo en `main`, que cambia `lib/mensajes.ts`.
 
@@ -73,6 +80,6 @@ Meta permite usar el mismo número en la app WhatsApp Business y aquí a la vez.
 | Pregunta | Recomendación |
 |---|---|
 | ¿Quién puede conectar su número? | Pro, como dice hoy la ayuda: cada mensaje cuesta |
-| ¿Quién paga los mensajes? | Incluidos hasta un tope al mes; al llegar, se avisa y se deja de contestar por ahí hasta el mes siguiente |
+| ¿Quién paga los mensajes? | Incluidos hasta un tope al mes; el dueño ve «Te quedan 20» antes; al llegar no se corta en silencio: ve que se acabaron y puede llamar o seguir por el chat de la app |
 | ¿El dueño nuevo ve lo anterior? | No: puede haber datos personales que no son suyos |
 | ¿Cuánto se guardan? | 30 días en Doctores, como la nota de la cita; 12 meses en lo demás |
