@@ -10,6 +10,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { PIN_MAX_M, puntoFinal } from "@/lib/direcciones";
 import { accesoPanel } from "@/lib/panel";
+import { recalcularFiltros } from "@/lib/oficios";
 import { direccionNegocio, type DirNegocio } from "@/lib/direccion-negocio";
 import { RADIOS_MI } from "@/lib/radio-comun";
 
@@ -47,6 +48,7 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
       [negocio, address, u.lng, u.lat, b.casa]);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.direccion', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
       [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, lat: b.lat, lng: b.lng }), JSON.stringify({ address, lat: u.lat, lng: u.lng, calidad: u.calidad })]);
+    await recalcularFiltros(c, negocio); // con su punto, un taller que va a domicilio sale con esa etiqueta
     return { ok: true } as const;
   });
 }
