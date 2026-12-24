@@ -15,6 +15,8 @@ const casos = [
     [f, '(?:envio|e|eventos/+recibir|', '(?:e|eventos/+recibir|', 'un enlace de un uso con su código'],
     [f, '    "~*^/+teselas/" "/teselas/-";\n', '', 'el cuadro del mapa'],
     [f, '|cuenta/+boletos|', '|', 'un código de boleto'],
+    [f, '|api/+pases/+v1/+passes)/+)[^/?#]" "$tl_enlace-"', ')/+)[^/?#]" "$tl_enlace-"', 'el pase al día'],
+    [f, '|api/+pases/+v1/+passes)/+)[^/?#]" "$tl_venlace-"', ')/+)[^/?#]" "$tl_venlace-"', '… y en el referer'],
     [f, '(?<tl_enlace>/+(?:', '(?<tl_enlace>/(?:', 'una ruta con más de una barra'],
     [f, '    "~*^[^?#]*(?:%(?:2[5def]|[3-7][0-9a-f])|\\x5c|/\\.\\.?(?:[/?#]|$))" "/-";\n', '', 'una ruta escrita de otra forma'],
     [f, '    "~*^[^?#]*(?:%(?:2[5def]|[3-7][0-9a-f])|\\x5c|/\\.\\.?(?:[/?#]|$))" "-";\n', '', '… y en el referer'],
