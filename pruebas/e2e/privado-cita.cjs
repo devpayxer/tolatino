@@ -129,8 +129,8 @@ const LIMPIA = 'false|-|false|-';
   // S-121 · El archivo que baja el negocio: ningún importe de una cita de Doctores; lo demás, igual.
   const D = app('apps/web/lib/datos/exportar.ts'), { db } = require('../lib/alt-fin.cjs');
   const trae = async (b, n) => { const q = D.datosDeNegocio(b).find((z) => z.nombre === n); return (await db.query(q.sql, q.args)).rows; };
-  const DIN = ['subtotal_cents', 'tax_cents', 'discount_cents', 'total_cents'], os = await trae(S, 'operaciones'), oh = await trae(H, 'operaciones');
+  const DIN = ['subtotal_cents', 'tax_cents', 'discount_cents', 'total_cents'], os = await trae(S, 'operaciones'), OT = uno(`select o.business_id from operations o join businesses b on b.id = o.business_id where o.total_cents > 0 and not o.mayoreo and b.category_id not in ('NEG-SALUD', 'NEG-BELL') order by o.id limit 1`), oh = await trae(OT, 'operaciones');
   ok(os.length > 1 && os.every((z) => DIN.every((k) => z[k] === null)) && (await trae(S, 'clientes')).every((z) => z.total_cents === null), `S-121 · el archivo del consultorio, sin importes por cita ni por paciente (${os.length})`);
-  ok(oh.some((z) => z.total_cents > 0) && (await trae(H, 'clientes')).some((z) => z.total_cents > 0), 'y el de un taller los trae');
+  ok(oh.some((z) => z.total_cents > 0) && (await trae(OT, 'clientes')).some((z) => z.total_cents > 0), `y el de un negocio que no es de salud los trae (${OT})`);
   console.log(malos ? `✗ ${malos} comprobaciones mal` : 'OK privado-cita'); process.exit(malos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -65,7 +65,7 @@ let bandera = null, propios = [];
     for (let v = 0; v < 3; v++) {
       const hd = await hold(7, 5 + v), dos = await Promise.all([1, 2].map(() => e(hd, { pm: pm.ok, visto: 7000, cxH: 2 })));
       const cu = await q1(`select count(*)::int as n, count(g.operation_id)::int as gar from operations o left join reservation_guarantees g on g.operation_id = o.id where o.user_id = $1 and o.number = any($2)`, [u, dos.map((z) => z.numero ?? '')]);
-      ok(dos.every((z) => z.ok) && dos[0].numero === dos[1].numero && cu.n === 1 && cu.gar === 1 && dos.filter((z) => z.repetida).length === 1, `S-119 · la mesa enviada dos veces a la vez (${v + 1}) es una (${JSON.stringify(dos)} · ${JSON.stringify(cu)})`);
+      ok(dos.every((z) => z.ok) && dos[0].numero === dos[1].numero && cu.n === 1 && cu.gar === 1 && dos.filter((z) => z.ya).length === 1, `S-119 · la mesa enviada dos veces a la vez (${v + 1}) es una (${JSON.stringify(dos)} · ${JSON.stringify(cu)})`);
     }
     ok(s1.ok && g1.status === 'active' && g1.amount_cents === 7000 && g1.terms.es === v1.garantia.t.es, 'aceptada: queda activa, con el monto y el texto que leyó');
     ok((await pagos(s1.numero)).length === 0 && (await intentos(s1.numero)) === 0 && !real.pasarela.salidas.length, 'hoy no se cobra ni se retiene nada');
