@@ -1,5 +1,7 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
+import { FOTO_NEG } from "./foto-se-ve";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { cfgSql, valores } from "./config";
 import { condicionesVistas, type CondDep } from "./deporte-comun";
@@ -208,8 +210,11 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "inscripcion", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     // El candado del negocio: el cupo (grupo, banda u oferta) se cuenta y se toma dentro de él.
     await c.query(`select pg_advisory_xact_lock(hashtext('insc:' || $1))`, [negocio]);
     const x = await contexto(c, negocio);
@@ -355,6 +360,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: mat, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_sent', 'user', $2)`, [op, userId]);
     if (g1) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_g1', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "inscripcion", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero, ...(mv.bajo ? { bajo: true as const } : {}) };
@@ -1024,7 +1030,7 @@ export async function inscVista(userId: string, numero: string): Promise<InscVis
 }
 async function vista(o: Op, cliente: boolean): Promise<InscVista> {
   const x = (await db().query<{ foto: string | null; phone: string | null; address: string | null; alConfirmar: boolean; vence: string | null; cxr: string | null; espera: boolean; mn: string | null; resena: boolean }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
+    `select ${FOTO_NEG("b")} as foto, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar",
             o.respond_by::text as vence, o.cancel_reason as cxr, coalesce((select e.kind from operation_events e where e.operation_id = o.id and e.kind in ('insc_espera', 'insc_sigue') order by e.id desc limit 1), '') = 'insc_espera' as espera, o.details->>'motivoNeg' as mn,
             exists (select 1 from reviews r where r.operation_id = o.id) as resena
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id])).rows[0]!;

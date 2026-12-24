@@ -48,6 +48,14 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Stripe devuelve una parte y otra no (el depósito y el estimado van en cobros distintos) | La respuesta se queda (no se vuelve a abrir: ya salió dinero). La persona ve lo que de verdad le devolvimos (lo que salió y lo que va en camino); el negocio lee cuánto salió y cuánto no, y lo que falta lo arregla en el local. |
 | Stripe no contesta al devolver | La respuesta se queda y la devolución va **en camino**: se termina sola en unos minutos y la solicitud suma lo devuelto una vez. No la repitas. |
 
+## La garantía del trabajo (Hogar y Auto)
+Si el trabajo que te hicieron tiene garantía, puedes reclamarla desde **Ayuda con la cita** (o tocando la garantía en **Mi casa**) hasta su último día, en la hora de la ciudad de la cita. La pantalla dice «En garantía hasta el …» y qué cubre y qué no.
+- Pasados los 7 días, la garantía es para un trabajo que **quedó mal o volvió a fallar**: pides que vuelvan sin cargo o solo avisas. El dinero de vuelta se pide dentro de los 7 días.
+- Si una solicitud de esa cita ya se cerró, la puedes reclamar otra vez mientras la garantía siga viva. Con una abierta, o con tu visita sin cargo pendiente, no.
+- El negocio ve que el caso es por garantía, con lo que cubre, y tiene el mismo plazo de siempre; si no se arreglan, To'Latino lo revisa.
+- Al vencer dice «La garantía venció el …».
+- ¿Cómo se cuenta? Desde el día en que se terminó el trabajo, los meses que daba el negocio al reservar (en Auto, los del taller). Un mes desde el 31 de enero termina el 28 de febrero. En Auto, las millas las revisa el taller.
+
 ## Preguntas frecuentes
 **¿Me devuelven todo lo que pagué?** A la tarjeta vuelve, como mucho, el depósito que pagaste en la app. Lo que pagaste en
 el local te lo devuelve el negocio en el local.
@@ -100,6 +108,14 @@ con la cita.
 | Stripe cannot refund anything | The reply is not saved; you can try again (what was already refunded for that request does not go out again). |
 | Stripe refunds one part and not another (the deposit and the estimate are separate charges) | The reply stays (it is not reopened: money already went out). The client sees what was really refunded (what went out and what is on its way); the business reads how much went out and how much did not, and settles the rest at the shop. |
 | Stripe does not answer a refund | The reply stays and the refund is **on its way**: it finishes by itself in a few minutes and the request adds what was refunded once. Do not repeat it. |
+
+### The work warranty (Home and Auto)
+If your job came with a warranty, you can claim it from **Appointment help** (or by tapping the warranty in **My home**) until its last day, in the time of the booking's city. The screen says “Under warranty until …” and what it covers and does not cover.
+- After 7 days, the warranty is for work that **was not fixed or failed again**: you ask them to come back at no charge or just let them know. Money back is asked within the 7 days.
+- If a request for that booking was already closed, you can claim again while the warranty is alive. Not with an open one, or with your free visit still pending.
+- The business sees the case is under warranty, with what it covers, and has the usual time to reply; if you cannot settle it, To'Latino reviews it.
+- Once over it says “The warranty ended on …”.
+- How is it counted? From the day the job was finished, the months the business offered when you booked (for Auto, the shop's). One month from January 31 ends on February 28. For Auto, the shop checks the mileage.
 
 ### FAQ
 **Do I get back everything I paid?** At most, the deposit you paid in the app goes back to the card. What you paid at the business, the business refunds at

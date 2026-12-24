@@ -38,6 +38,7 @@ const BASE = (E2: EF): Record<string, string> => ({
   monto: E2("El cobro no es el que vio", "The charge is not what they saw"), sinbol: E2("Pagó y no tiene sus boletos", "Paid and has no tickets")
 });
 const POR_RUBRO = (E2: EF): Record<string, Record<string, string>> => ({
+  hogar: { nollego: E2("Sí estaba en casa", "They were home") },
   salud: { cobro: E2("Le cobraron algo que no dijeron", "Charged something not mentioned"), espera: E2("Esperó mucho más de lo que dijeron", "Waited much longer than stated") },
   pro: { cobro: E2("Cobró más del total por escrito", "Charged more than the written total") },
   merc: { tarde: E2("Llegó tarde", "Arrived late"), caja: E2("No cobraron el precio del estante", "Did not charge the shelf price"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue") },

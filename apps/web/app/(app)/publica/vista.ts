@@ -36,7 +36,7 @@ export function vista(d: Borrador, es: boolean, o: { ciudad: string; tz: string;
     name, nameOr, logoBg: "", logoC: "var(--tl-ink)", logoTxt: ini, logoIni: ini.slice(0, 1),
     cover: d.cover ? fotoFondo(o.foto(d.cover, 500), 540) : "", noCover: !d.cover,
     meta: `${subs.length ? subs.slice(0, 2).join(" · ") : catL} · ${op === "casa" ? E2("A DOMICILIO", "MOBILE") : CIU}`.toUpperCase(), metaFree: `${catL} · ${CIU}`.toUpperCase(), subsLine: subs.length ? subs.join(" · ") : catL,
-    r: E2("Nuevo · en To'Latino", "New · on To'Latino"), s1: E2("Nuevo", "New"), s1Sub: "EN TO'LATINO", status: stt.s, stLabel: stt.l, stNote: stt.n, stColor: stt.c, stDot: stt.dot,
+    r: E2("Nuevo · en To'Latino", "New · on To'Latino"), s1: E2("Nuevo", "New"), s1Sub: E2("EN TO'LATINO", "ON TO'LATINO"), status: stt.s, stLabel: stt.l, stNote: stt.n, stColor: stt.c, stDot: stt.dot,
     dist: op === "casa" ? zone + " MI" : street && op !== "home" ? street.split(" ").slice(0, 2).join(" ") : o.ciudad, city: op === "casa" ? E2("A DOMICILIO", "MOBILE") : CIU,
     cta: c ? E2(c.cta[0], c.cta[1]) : "Booking", ctaIc: c ? c.cta[2] : "calendar", chips, hasChips: chips.length > 0, tabs, items: lista, itemsT: sellS, about: "", hasAbout: false, hasOwner: true,
     oc: { name: o.usuario?.nombre || E2("Tu nombre", "Your name"), role: E2("La persona detrás", "The person behind it"), nick: o.usuario?.primero || "", about: "", teamLabel: E2("SU EQUIPO", "THE TEAM") },

@@ -119,7 +119,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null } & FilaPregunta>({ negocio },
-    `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, o.customer_note as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
+    `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, case when not $3::boolean then o.customer_note end as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -141,7 +141,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   // De lo guardado en la cita, el equipo recibe solo de qué rubro es: ni su seguro, ni para quién, ni lo que le dijeron del precio, ni su nota o sus fotos.
   if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [] });
   const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
-    `select e.kind, e.note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz])).rows
+    `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
     .filter((e) => !(soloLectura() && r.salud && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro
   const K: Record<string, Bi> = {
     sent: { es: "Pidió la cita", en: "Booking requested" }, accepted: { es: "Confirmada", en: "Confirmed" }, declined: { es: "No se pudo", en: "Declined" }, expired: { es: "Venció sin respuesta", en: "Expired without reply" },
@@ -168,12 +168,12 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     pregunta: preguntaVista(r), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
     telYa: !tel && !!telF?.fue && !soloLectura(),
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
-    casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar
+    casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id, mira: actorId }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar
     tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, total: r.total, desde: (r.det as { desde?: unknown }).desde === true && !(est && (est.estimado || est.extras.length)), // con estimado, manda el estimado
     pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
-    tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? K[e.kind] ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
+    tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {

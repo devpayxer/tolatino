@@ -1,6 +1,8 @@
+import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
 import { cfgSql } from "./config";
 import { CONTROL_OK } from "./visible-publico";
@@ -10,7 +12,8 @@ import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
 import { sinTasa, usd } from "./dinero-comun";
 import { cajasVuelven, cancelarEncargo, cancelarEncargoNegocio, puedeCancelar } from "./encargos";
 import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoVencido, avisarPasoEncargo, cancelarEncargoCliente, terminarAceptar, type CobroEncargo } from "./encargos-ciclo";
-import { diaTexto, esFecha, FRANJA_MIN, franjaTexto, horaPared, horasDeEntrega, horasDeRecogida, horaTexto, masDias, momentoTexto } from "./encargos-comun";
+import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, horasDeEntrega, horasDeRecogida, horaTexto, masDias, momentoTexto } from "./encargos-comun";
+import { diaReal } from "./fecha-real";
 import { cobrarAntesDeSalir } from "./encargo-salida";
 import { reglaCargos } from "./margenes";
 import { cargosDe, reglaVistaVale, type ReglaCargos } from "./margenes-calculo";
@@ -123,7 +126,7 @@ async function dias(c: Q, r: ReglasMayoreo, b: Base): Promise<DiaMayoreo[]> {
 /* ── Los productos por caja, con el precio de la base ── */
 type Fila = { id: string; name: Bi; lista: number; oferta: number | null; tax: number | null /* sin tasa: no se vende */; foto: string | null; stk: string; left: number; puede: boolean; g: unknown; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; escalones: Escalon[] };
 const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | null, ids: string[] | null) => (await c.query<Fila>(
-  `select i.id::text, i.name, i.price_cents as lista, oferta_precio(i.id, $3::uuid) as oferta, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto,
+  `select i.id::text, i.name, i.price_cents as lista, oferta_precio(i.id, $3::uuid) as oferta, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, ${FOTO_ITEM("i")} as foto,
           i.stock_mode as stk, ${QUEDAN_SQL("i", "$2")} as left,
           (i.sell and not i.in_store_only and i.status = 'live' and i.stock_mode <> 'day' and i.age_min = 0 and i.alcohol_class is null and i.restricted is null and not ${AGOTADO_SQL("i", "$2")}) as puede,
           ${GRUPOS_MERC_SQL("i")} as g, m.empaque, m.trae::float as trae, m.unidad, m.sueltas, m.min_cajas as min, m.escalones
@@ -209,7 +212,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
   if (!lineas.length) return no("Tu pedido está vacío.", "Your order is empty.");
   if (lineas.length > 30) return no("Tu pedido tiene demasiadas líneas.", "Your order has too many lines.");
   const modo = p.modo === "delivery" ? "delivery" : "pickup", fecha = String(p.fecha ?? ""), hora = String(p.hora ?? "");
-  if (!esFecha(fecha) || !/^\d{2}:\d{2}$/.test(hora)) return { ...no("Elige el día y la hora.", "Pick the day and time."), fecha: true };
+  if (!diaReal(fecha) || !/^\d{2}:\d{2}$/.test(hora)) return { ...no("Elige el día y la hora.", "Pick the day and time."), fecha: true };
   const conTarjeta = p.pago?.tipo === "tarjeta", pm = p.pago?.tipo === "tarjeta" && /^pm_[A-Za-z0-9_]{3,80}$/.test(String(p.pago.pm ?? "")) ? p.pago.pm : null, forma = p.pago?.tipo === "local" ? p.pago.forma : null;
   if (conTarjeta && !pm) return { ...no("Elige con qué tarjeta pagas.", "Choose the card you pay with."), tarjeta: true };
   if (!conTarjeta && forma !== "efectivo" && forma !== "tarjeta") return no("Elige cómo pagas.", "Choose how you pay.");
@@ -227,6 +230,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    { const cb = await llaveCambiada(c, userId, p.clave, "mercado", `may:${p.negocio}`); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);
     if (!vende(r) || !tomaPedidos(b)) return alto("Este negocio no toma pedidos al por mayor en To’Latino ahora.", "This business is not taking wholesale orders on To’Latino now.");
     const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta }); // la persona, después del negocio y antes de los productos; con tarjeta va retenido el total
@@ -317,6 +321,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (ret?.ok) await registrarRetencion(c, { opId: op.id, userId, negocio: b.id, city: b.city, total: est, comision: ret.comision, servicio: ret.servicio, r: ret, pm: pm ?? undefined });
     for (const x of I) if (x.stk === "qty") await c.query(`update items set stock_left = greatest(0, stock_left - $2::int), updated_at = now() where id = $1::bigint`, [x.id, cajas.get(x.id) ?? 0]);
     await ev(c, op.id, "sent", "user", userId, conTarjeta ? { es: `Se retuvieron ${usd(est)}; se cobran cuando el mayorista acepte`, en: `${usd(est)} held; charged when the wholesaler accepts` } : { es: "Paga en el local al recoger", en: "Pays at the store at pickup" });
+    await cerrarLlave(c, userId, p.clave, "mercado", `may:${p.negocio}`, { numero: num }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     await avisarEncargoNuevo(num).catch(() => undefined);

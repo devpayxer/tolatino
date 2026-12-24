@@ -12,7 +12,7 @@ import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
 import { CONTROL_OK, PLAN_MENSUAL, PLAN_OFRECIDO } from "./visible-publico";
 import { TARIFA_FABRICA, dondePermitido, type Ubic } from "./oficios-texto";
-import { usd } from "./dinero-comun";
+import { leerCentavos, usd } from "./dinero-comun";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -147,14 +147,29 @@ export function wPorPerfil(ubic: Ubic, a: Attrs): { ok: true } | { ok: false; es
   if (a.w && !p.includes(a.w)) return { ok: false, es: "Esta especialidad no se hace a domicilio.", en: "This specialty is not done at the customer's location." };
   return { ok: true };
 }
+/* Cada precio de un servicio de Auto u Hogar, con su nombre: para confirmar el que cambia diez veces o más. */
+export const preciosOficio = (cents: number, a: Attrs | null | undefined) => [
+  { campo: "precio", nombre: { es: "Precio", en: "Price" }, ahora: cents },
+  ...(a?.sz ? [{ campo: "sz1", nombre: { es: "SUV o pickup", en: "SUV or pickup" }, ahora: a.sz[1] }, { campo: "sz2", nombre: { es: "Van o 3 filas", en: "Van or 3 rows" }, ahora: a.sz[2] }] : []),
+  ...(a?.rng ? [{ campo: "hasta", nombre: { es: "Hasta", en: "Up to" }, ahora: a.rng[1] }] : []),
+  ...([["alt", "Si no hace el arreglo contigo", "If they do not do the repair with you"], ["min", "Mínimo", "Minimum"], ["sur", "Recargo", "Surcharge"]] as const).flatMap(([k, es, en]) => (a?.[k] ? [{ campo: k, nombre: { es, en }, ahora: a[k] as number }] : [])),
+  ...(a?.x ?? []).map((x) => ({ campo: `extra:${x.n.es}`, nombre: x.n, ahora: x.p }))];
 export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; dur?: unknown; a?: unknown }): { ok: true; v: OficioIn } | { ok: false; es: string; en: string } {
   const k = String(p?.k ?? "");
   if (!KINDS[rubro].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
   const s = (p?.a ?? {}) as Record<string, unknown>, a: Attrs = {};
+  // El dinero llega en centavos ya leídos por la pantalla: lo que no es un número o pasa del tope se dice, nunca se recorta. Sin escribir = 0.
+  let mal: Bi | null = null;
+  const din = (v: unknown, max: number): number => { if (v == null) return 0; const r = leerCentavos(v, { min: 0, max: max / 100 }); if (r.ok) return r.v; mal ??= r.msg; return 0; };
   // Un precio que pasa del tope se dice, con su nombre; no se guarda recortado. Cada forma de cobrar mira solo los montos que guarda: en «Se cotiza» y en lavado el precio sale del rango y de los tamaños.
   const pasados: { es: string; en: string }[] = [], rg = Array.isArray(s.rng) ? s.rng.slice(0, 2) : [];
   const tope = (max: number, es: string, en: string, ...v: unknown[]) => { if (v.some((z) => Number(z) > max)) pasados.push({ es: `${es} llega hasta ${usd(max)}.`, en: `${en} goes up to ${usd(max)}.` }); };
-  let cents = ent(p?.cents, 0, 2_000_000) ?? 0;
+  // En «Se cotiza» y en lavado el precio sale del rango y de los tamaños: ahí lo que venga aquí no cuenta.
+  const suPrecio = rubro === "hogar" || (k !== "cotiza" && k !== "lav");
+  if (suPrecio) tope(2_000_000, "El precio", "The price", p?.cents);
+  if (pasados[0]) return { ok: false, ...pasados[0] };
+  let cents = suPrecio ? din(p?.cents, 2_000_000) : 0;
+  if (mal) return { ok: false, es: (mal as Bi).es, en: (mal as Bi).en };
   const days = Array.isArray(s.days) ? [ent(s.days[0], 1, 30), ent(s.days[1], 1, 30)] : null;
   let dur: number | null = days && days[0] && days[1] ? null : ent(p?.dur, 5, 600);
   if (days && days[0] && days[1] && k !== "grua") a.days = [Math.min(days[0], days[1]), Math.max(days[0], days[1])];
@@ -169,7 +184,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (sym.length) a.sym = sym;
   }
   if (k !== "grua" && k !== "plan" && Array.isArray(s.x)) {
-    const x = s.x.slice(0, 6).map((z) => { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); return n ? { n, p: ent(o.p, 0, 200000) ?? 0, m: ent(o.m, 0, 240) ?? 0 } : null; }).filter((z): z is Extra => !!z);
+    const x = s.x.slice(0, 6).map((z) => { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); return n ? { n, p: din(o.p, 200000), m: ent(o.m, 0, 240) ?? 0 } : null; }).filter((z): z is Extra => !!z);
     if (x.length) a.x = x;
     for (const z of s.x.slice(0, 6)) { const o = (z ?? {}) as Record<string, unknown>, n = bi(o.n, 50); if (n) tope(200_000, `El extra «${n.es}»`, `The extra “${n.en || n.es}”`, o.p); }
   }
@@ -178,17 +193,17 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk && a.w !== "dom") a.walk = true; }
     if (k === "cotiza") {
       tope(5_000_000, "El rango", "The range", ...rg);
-      const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 5_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 5_000_000);
+      const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 5_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 5_000_000);
       if (!lo || !hi || hi < lo) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
       a.rng = [lo, hi]; cents = lo;
     } else if (k === "lav") {
       tope(200_000, "El precio de cada tamaño", "The price for each size", ...(Array.isArray(s.sz) ? s.sz : []));
-      const z = Array.isArray(s.sz) ? s.sz.map((v) => ent(v, 0, 200000) ?? 0) : [];
+      const z = Array.isArray(s.sz) ? s.sz.map((v) => din(v, 200000)) : [];
       if (z.length !== 3 || !z.every((v) => v > 0)) return { ok: false, es: "Pon el precio de cada tamaño.", en: "Set the price for each size." };
       a.sz = [z[0]!, z[1]!, z[2]!]; cents = z[0]!;
     } else if (k === "diag") {
       if (cents > 0) a.cred = true; // regla fija (seDescuenta): lo guardado dice lo mismo que se cobra
-      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = ent(s.alt, 0, 100000) ?? 0; if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
+      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = din(s.alt, 100000); if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
     // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
@@ -203,22 +218,23 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       if (!u) return { ok: false, es: "Elige por qué unidad cobras.", en: "Pick the unit you charge by." };
       a.u = u;
       tope(2_000_000, "El mínimo", "The minimum", s.min);
-      const min = ent(s.min, 0, 2_000_000); if (min) a.min = min;
+      const min = din(s.min, 2_000_000); if (min) a.min = min;
     }
     if (k === "pres") {
       tope(10_000_000, "El rango", "The range", ...rg);
-      const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 10_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 10_000_000);
-      // El rango es opcional, pero a medias o al revés no se descarta en silencio: se dice.
-      if (lo && hi && hi >= lo) a.rng = [lo, hi];
-      else if (lo || hi) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
+      const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 10_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 10_000_000);
+      // GUA-2 · El rango es opcional, pero entero: con un solo lado se borraba el otro sin avisar.
+      if ((lo || hi) && !(lo && hi && hi >= lo)) return { ok: false, es: "Pon el rango: desde y hasta, o deja los dos vacíos.", en: "Set the range: from and to, or leave both empty." };
+      if (lo && hi) a.rng = [lo, hi];
       if (s.cred) a.cred = true;
     }
-    if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = ent(s.sur, 0, 100000); if (sur) a.sur = sur; }
+    if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = din(s.sur, 100000); if (sur) a.sur = sur; }
     if (k === "plan") { if (!cents) return { ok: false, es: "Ponle precio al plan.", en: "Set the plan price." }; a.fr = FR_PLAN.find((x) => x === s.fr) ?? "mes"; dur = dur ?? 60; }
     if (k === "fijo" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
   }
-  if (rubro === "hogar" || (!a.rng && !a.sz)) tope(2_000_000, "El precio", "The price", p?.cents);
-  if (pasados[0]) return { ok: false, ...pasados[0] };
+  const pasado = pasados.at(0);
+  if (pasado) return { ok: false, ...pasado };
+  if (mal) return { ok: false, es: (mal as Bi).es, en: (mal as Bi).en };
   if (k !== "grua" && !a.days && !dur) return { ok: false, es: "Pon cuánto dura.", en: "Set how long it takes." };
   return { ok: true, v: { k, cents, dur, a } };
 }

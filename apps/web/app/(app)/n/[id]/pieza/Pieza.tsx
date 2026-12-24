@@ -2,6 +2,7 @@
 /* C-2a · Auto: «Preguntar por una pieza». Tu vehículo (según el perfil del servicio), qué pieza, número de parte, lado o posición, VIN opcional,
    fotos (hasta 4), nota y a qué negocios de piezas se lo mandas (hasta sol_pq_n). Cada uno responde si la tiene, la consigue en N días o no, con
    precio, condición y garantía; tú apartas con el que quieras. El servidor decide todo; aquí solo se muestra. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -11,7 +12,7 @@ import type { CandPq } from "@/lib/solicitudes";
 import { LL_PREF, LL_PREF_ETIQ, LL_TOPE, PZ_FOTOS_MAX, PZ_LADOS, PZ_LADO_ETIQ, PZ_NOTA_MAX, PZ_PARTE_MAX, PZ_PIEZA, admiteLlanta, type LlPref } from "@/lib/solicitudes-comun";
 import { normalizarMedida } from "@/lib/oficios-texto";
 import { horasTxt } from "@/lib/plazo-txt";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { HojaVehiculo, PreguntasServicio, SZ, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { negociosPorTamano, preguntarPieza } from "../presupuestos/acciones";
 import { uuid } from "@/lib/uuid";
@@ -50,7 +51,7 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= PZ_FOTOS_MAX) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {
@@ -161,7 +162,7 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
         <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

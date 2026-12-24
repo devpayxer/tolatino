@@ -9,12 +9,13 @@ import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
 import type { ResNoEntregadoPanel } from "./acciones-pedidos";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import { leerDecimal, numeroDe, primerMal } from "@/lib/dinero-comun";
 
 const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
 // 9v (quinta tanda) · retenida: la pasarela no soltó todavía la retención que se soltaba (cobros › soltarRetencion): el panel no dice «se liberó».
 // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
-const r2 = (r: { ok: true; soltada?: SoltadaVista } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, mensaje: r.msg });
+const r2 = (r: { ok: true; soltada?: SoltadaVista; mensaje?: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? { ...(r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }), ...(r.mensaje ? { mensaje: r.mensaje } : {}) } : { ok: false, mensaje: r.msg });
 
 export async function mercPaso(id: string, numero: string, paso: PasoMerc, motivo?: { m: string; t: string }): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;
@@ -41,7 +42,9 @@ export async function mercNoEntregado(id: string, numero: string, motivo: string
 }
 export async function mercPesar(id: string, numero: string, linea: string, lb: string, foto: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;
-  return r2(await pesarLinea(a.negocio.id, String(numero ?? ""), String(linea ?? ""), Number(String(lb ?? "").replace(",", ".")), String(foto ?? ""), a.yo.id));
+  const mal = primerMal([lb, (t) => leerDecimal(t, { decimales: 3 })]);
+  if (mal) return { ok: false, mensaje: mal };
+  return r2(await pesarLinea(a.negocio.id, String(numero ?? ""), String(linea ?? ""), numeroDe(lb, (t) => leerDecimal(t, { decimales: 3 }), 0), String(foto ?? ""), a.yo.id));
 }
 export async function mercNoHay(id: string, numero: string, linea: string, sustituto: string | null): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;

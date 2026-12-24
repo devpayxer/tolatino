@@ -48,6 +48,7 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 | El servicio tiene precio «desde» | El cliente ve «Desde $80» al reservar y en su cita, y tú en el detalle. Si pides depósito, por la app se cobra solo el depósito; el resto, con el precio final, se paga en tu local. Dile el precio final antes de empezar; al tocar **Terminada · cobrar** lo pones y marcas cómo te pagó. |
 | Cambias de «rentan silla» a «empleados» o «a comisión» | Antes de guardar ves **Precios que cambian**: cada servicio y persona, con lo de hoy y lo nuevo. Con **Cambiar y guardar**, todos cobran el precio del local, y el depósito y la confirmación son los del negocio. Lo de cada silla se guarda por si vuelves, pero no se usa ni se ve. Las citas ya hechas conservan su precio. |
 | Vuelves a «rentan silla» | Regresan los precios que tenía cada silla. También los ves antes y los confirmas. Quien no tenía precio propio cobra el del local. |
+| Tu plan es Free y tienes más servicios que los que se ven de entrada | Tu página enseña los primeros (el panel te dice cuántos) y «Ver todos» abre el resto ahí mismo. Todos se reservan. |
 | Ocultas un servicio | Deja de salir en tu página; no se borra y lo vuelves a mostrar cuando quieras. |
 | No puedes atender una cita confirmada | En el detalle de la cita: **pásala** a otra persona, **propón otra hora** o **cancélala**. Si la cancelas se devuelve todo lo que pagó el cliente en la app, aunque falte poco, y escribes el motivo: el cliente lo lee. |
 | A quién le puedes pasar una cita | La lista trae solo a quien recibe citas, hace ese servicio, trabaja a esa hora y la tiene libre. En consultorios y profesionales, además, con su licencia verificada y vigente el día de la cita. Se puede desde 14 días antes. |
@@ -81,6 +82,10 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 ## Preguntas frecuentes
 **¿El cliente ve el tiempo entre citas?** No. Solo ve la duración del servicio con las opciones que elija.
 **¿Quién decide el depósito si rento sillas?** Cada silla. Las reglas del negocio valen para quien no tenga las suyas.
+**¿Escribo los centavos con punto o con coma?** Como quieras: «12.50» y «12,50» son $12.50, y debajo sale «Se lee $12.50». Si escribes «1.250», te pregunta si es 1.25 o 1,250.
+
+**¿Por qué me pide confirmar un precio?** Porque cambia diez veces o más (de $12.75 a $127.50, por ejemplo): te enseña el antes y el después. Toca **Sí, guardar** o **Corregir**.
+
 **¿Basta con dejar el precio en $0?** No: enciende **Gratis**. Así sabemos que no fue un olvido.
 **¿Puedo tener servicios y menú a la vez?** Lo que vendes se adapta a la categoría: belleza usa Servicios.
 
@@ -125,6 +130,7 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 | When publishing you said they rent their chairs | For now you are set up as «Employees» and Services tells you so: you can't yet invite each person with their own account. Tap «Got it», or choose another way to work, and the notice goes away. |
 | You switch from «chair rental» to «employees» or «on commission» | Before saving you see **Prices that change**: each service and person, with today's price and the new one. With **Change and save**, everyone charges the business's price, and the deposit and approval are the business's. Each chair's own settings are kept in case you go back, but they are not used or shown. Bookings already made keep their price. |
 | You go back to «chair rental» | Each chair's earlier prices come back. You also see them first and confirm. Anyone without their own price charges the business's price. |
+| You are on Free and have more services than the ones shown at first | Your page shows the first ones (your dashboard says how many) and “See all” opens the rest right there. All of them can be booked. |
 | You hide a service | It stops showing on your page; it is not deleted and you show it again whenever you want. |
 | You cannot make a confirmed appointment | In the booking's detail: **hand it over** to someone else, **propose another time** or **cancel** it. If you cancel, everything the client paid in the app is refunded, even at the last minute, and you write the reason: the client reads it. |
 | Who can take over an appointment | The list only shows people who take bookings, do that service, work at that time and are free. In clinics and professional offices, also with a verified license. Available from 14 days before. |
@@ -156,5 +162,9 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 ### FAQ
 **Does the client see the time between appointments?** No. They only see the service's duration with the options they choose.
 **Who decides the deposit if I rent chairs?** Each chair. The business's rules apply to anyone who does not have their own.
+**Do I type cents with a point or a comma?** Either way: “12.50” and “12,50” are $12.50, and “Reads as $12.50” shows below. If you type “1.250”, it asks whether it is 1.25 or 1,250.
+
+**Why does it ask me to confirm a price?** Because it changes ten times or more (from $12.75 to $127.50, for example): it shows the before and after. Tap **Yes, save** or **Fix it**.
+
 **Is leaving the price at $0 enough?** No: turn on **Free**. That way we know it was not an oversight.
 **Can I have services and a menu at the same time?** What you sell adapts to the category: beauty uses Services.

@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { CARA_NEG, LOGO_NEG } from "./foto-se-ve";
 import { cfgSql, valor, valores } from "./config";
 import { puedeEmpezarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -16,7 +17,7 @@ import { direccionCita, entradaLugar, lugarCita, lugarDe, lugarMio, millasCasa, 
 import { ZONA_GRADOS } from "./punto";
 import { DESTINO_VIVO } from "./fotos-privadas";
 import { candadoEm, ponerRonda, SIN_SOLTAR_DE_MAS, urgenciaConCita } from "./urgencia-ronda";
-import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
+import { CONTROL_OK, CON_PRECIO_CATALOGO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./estado-cliente";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
@@ -200,7 +201,7 @@ export async function vencerSolicitudes(f: { userId?: string; negocio?: string }
 }
 
 /* La cara del negocio en una lista: su logo y, si no lo puso, su primera foto (la misma regla que Hoy y Comunidad). Sin ninguna, el cuadro gris. */
-const FOTO_NEG = `coalesce(b.logo_url, (select mf.url from media mf where mf.owner_kind = 'business' and mf.owner_id = b.id and mf.status = 'visible' order by mf.sort limit 1))`;
+const FOTO_NEG = CARA_NEG("b");
 
 /* ── El negocio responde (pre y presupuesto) ── */
 /* C-2a · pz: la respuesta de una pieza («ten», «con» o «no») con su precio exacto en centavos, condición, garantía en días y, con «con», los días. */
@@ -485,7 +486,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const abierta = ["sent", "answered", "expired", "nobody"].includes(s.st);
   const D = (await db().query<Destino & { bid: string; k: string; svc: Bi }>(
     `with lg as (${lugarGuardado("$2")})
-     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${FOTO_NEG},
+     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue,
@@ -506,12 +507,12 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   // Una pieza: la pantalla ofrece preguntar otra vez (los negocios de piezas salen de candidatosPz), no los servicios de estimado.
   const otros = s.mode !== "pz" && D.every((d) => ["no", "expired"].includes(d.st) || (abierta && d.fue)) ? (await db().query<{ id: string; nombre: string; foto: string | null; meta: string }>(
     `with pide as (select coalesce(nullif(array_agg(distinct item_subcategoria(t.item_id)) filter (where item_subcategoria(t.item_id) is not null), '{}'),
-                                    (select array_agg(distinct x) from request_targets t2 join businesses b2 on b2.id = t2.business_id cross join lateral unnest(b2.subcategory_ids) x where t2.request_id = $5::bigint)) as subs
+                                    (select array_agg(distinct x) from request_targets t2 join businesses b2 on b2.id = t2.business_id cross join lateral unnest(${SUBS_A_LA_VISTA("b2")}) x where t2.request_id = $5::bigint)) as subs
                       from request_targets t where t.request_id = $5::bigint),
           donde as (select r.rubro, r.home_id is null as sin_casa, coalesce(r.address_geom, (select ${PUNTO_CASA("a")} from user_homes h join user_addresses a on a.id = h.address_id where h.id = r.home_id and h.user_id = r.user_id)) as g from service_requests r where r.id = $5::bigint)
      select b.id, b.name as nombre, ${FOTO_NEG} as foto, coalesce(case when b.works_from_home then null else b.address end, '') as meta
        from pide, donde, businesses b left join business_stats_cache st on st.business_id = b.id
-      where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[])) and b.subcategory_ids && pide.subs and ${SIN_CIERRE}
+      where b.category_id = $1 and b.city_id = $2 and b.status = 'active' and not (b.id = any($3::text[])) and ${TIENE_SUB_A_LA_VISTA("b", "pide.subs")} and ${SIN_CIERRE}
         and case when donde.g is null then donde.rubro = 'auto' or donde.sin_casa else ${LLEGA("b", "donde.g")} end
         and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.svc_kind = any($4::text[]) and (i.subcategory_id is null or i.subcategory_id = any(pide.subs)) and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})
       order by (coalesce(st.plan, 'free') = 'pro') desc, b.name limit 3`, [s.cat, s.city, D.map((d) => d.negocio.id), PRE_K[s.rubro], s.id])).rows : [];
@@ -732,7 +733,7 @@ async function recibeHogar(c: Q, negocio: string, item: string): Promise<{ ok: f
    lejos. Quien no puede tomarlo sale marcado con su motivo y no se elige; sin casa guardada, la lista se mira y al enviar se pide la casa. */
 async function candHogar(c: Q, userId: string | null, negocio: string, svc: string): Promise<CandPq[]> {
   const L = (await c.query<CandPq>(
-    `with o as (select b.subcategory_ids as subs, b.city_id, item_subcategoria(i.id) as sub from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}),
+    `with o as (select ${SUBS_A_LA_VISTA("b")} as subs, b.city_id, item_subcategoria(i.id) as sub from businesses b join items i on i.business_id = b.id where b.id = $1 and i.id = $2::bigint and i.svc_kind = 'pres' and b.category_id = 'NEG-HOGAR' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}),
           casa as (select true as hay, ${PUNTO_CASA("a")} as g, h.tenure, ${ESTADO_DIR("a")} as estado from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $3::uuid and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1),
           l as (select b.id, b.name as nombre, ${FOTO_NEG} as foto, p.id::text as item, p.price_cents as visita, case when a.hay then ${MOTIVO_CASA} end as motivo,
                   case when a.g is not null and b.geo_publico is not null then round((ST_Distance(a.g, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
@@ -742,7 +743,7 @@ async function candHogar(c: Q, userId: string | null, negocio: string, svc: stri
                             where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
                               and (o.sub is null or coalesce(i.subcategory_id, tp.subcategory_id) = o.sub) and (a.hay is null or articulo_en_estado(i.id, a.estado) is not false)
                             order by (i.id = $2::bigint) desc, i.sort, i.id limit 1) p on true
-            where b.city_id = o.city_id and ${RECIBE_HOGAR("o.sub")} and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and (o.sub is not null or b.subcategory_ids && o.subs))))
+            where b.city_id = o.city_id and ${RECIBE_HOGAR("o.sub")} and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and (o.sub is not null or ${TIENE_SUB_A_LA_VISTA("b", "o.subs")}))))
      select l.id, l.nombre, l.foto, l.item, l.visita, l.motivo is null as ok, l.millas, l.dias, l.motivo from l order by (l.id = $1) desc, ok desc, l.millas nulls last, l.nombre, l.id limit 12`, [negocio, svc, userId])).rows;
   return L.map(({ motivo, ...x }) => (motivo ? { ...x, motivo } : x)); // el motivo, solo en quien no puede
 }
@@ -1292,7 +1293,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, 
          join lateral (select i.id, i.price_cents, i.svc_attrs from items i
                         where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'grua' and i.removed_at is null and i.sell and i.status = 'live' and i.price_cents > 0 and ${CONTROL_OK("i")}
                           and case when exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(i.svc_attrs->'sym') = 'array' then i.svc_attrs->'sym' else '[]'::jsonb end) s where s like 'u:%')
-                                   then i.svc_attrs->'sym' ? $3 else b.subcategory_ids && $4::text[] end
+                                   then i.svc_attrs->'sym' ? $3 else ${TIENE_SUB_A_LA_VISTA("b", "$4")} end
                         order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
         where b.category_id = 'NEG-AUTO' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.geo is not null and b.city_id = $5 and ${ATIENDE_HOY}
           and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) and ${NO_FALLO("$6")} and ${SIN_SOLTAR_DE_MAS("b.id")}
@@ -1307,7 +1308,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, 
        join lateral (select i.id, i.price_cents, i.svc_attrs from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'emer' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}
                        and not exists (select 1 from casa a where not articulo_en_estado(i.id, a.estado))
                        and (not (i.svc_attrs ? 'sym') or i.svc_attrs->'sym' ? $2) order by i.price_cents limit 1) i on true
-      where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && $3::text[]
+      where b.category_id = 'NEG-HOGAR' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and ${TIENE_SUB_A_LA_VISTA("b", "$3")}
         and ${ATIENDE_HOY} and exists (select 1 from casa a where ${LLEGA("b", "a.geo")}) and ${NO_FALLO("$4")} and ${SIN_SOLTAR_DE_MAS("b.id")}
       order by eta, salida limit ${cfgSql("sol_em_max_neg")}`, [userId, ek, e[2], de?.rid ?? null, de?.casa ?? null])).rows;
 }
@@ -1331,7 +1332,7 @@ async function llamarDesde(ek: string, p: Punto | null | undefined, menos: strin
        from p, businesses b join trade_settings t on t.business_id = b.id join cities ci on ci.id = b.city_id
       where b.category_id = $3 and b.status = 'active' and t.h24 and b.subcategory_ids && $4::text[] and b.phone is not null and not (b.id = any($5::text[]))
         and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)
-        and ${ATIENDE_HOY}
+        and ${SUBS_A_LA_VISTA("b")} && $4::text[] and ${ATIENDE_HOY}
       order by ST_Distance(p.g, b.geo_publico), b.id limit ${LLAMAR_MAX}`, [p.lng, p.lat, MOTOR_EM[r].cat, MOTOR_EM[r].tipos[ek]![2], menos])).rows;
 }
 /* Al pedir: desde la casa de la persona (la misma del despacho) o, en Auto, desde el punto del carro que ya pasó por lugarDe. */

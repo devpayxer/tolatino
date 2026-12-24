@@ -2,7 +2,7 @@ import "server-only";
 import { auditar } from "./admin";
 import { cacheConAviso } from "./cache-aviso";
 import { db, tx } from "./db";
-import { esBajoPisoCobrarAhora, pctBp, usd } from "./dinero-comun";
+import { esBajoPisoCobrarAhora, leerDinero, leerEntero, pctBp, usd, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 
 /* 5i · Configuración global (fase5-comunidad.md §2 0105 y §4 5i; hueco #10). ÚNICO lugar de la app que lee o escribe un valor
    del catálogo `config_keys` (los plazos de la Comunidad y los diferidos de la Fase 4 viven en platform_config):
@@ -89,7 +89,7 @@ export type ClaveConfig =
   // 8i · Cuentas de revisión y fichas de las tiendas (0132)
   | "revision_intentos_hora" | "fichas_subidas_dia"
   // 9d · Tus datos: exportar, la purga a los 30 días y las retenciones (0134; Configuración › Retención)
-  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_alergia_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
+  | "export_cada_dias" | "export_vence_h" | "purga_lote" | "purga_foto_alerta_intentos" | "huerfanas_tope_vuelta" | "huerfanas_margen_min" | "retener_escaneos_meses" | "retener_doc_reclamo_dias" | "retener_fiesta_dias" | "retener_sesiones_dias" | "retener_busquedas_dias" | "retener_codigos_dias" | "retener_alergia_dias" | "retener_lecturas_meses" | "lectura_equipo_min" | "vivo_tope_dias"
   // 9h · Crecimiento: campañas, destacados, Fundadores y promotores (0138; Configuración › Crecimiento)
   | "campana_por_semana" | "campana_sms_por_mes" | "campana_aprobar_desde" | "campana_lote" | "destacados_por_ciudad" | "destacados_dias"
   | "fundadores_vecinos" | "fundadores_negocios" | "promotor_operaciones" | "promotor_recompensa_cents" | "promotor_dias_prueba"
@@ -122,7 +122,7 @@ export type ClaveConfig =
   // 9n · Colas: el «tomado» que vence y el plazo de cada cola (0144; Configuración › Colas)
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
-  | "cola_sla_vivienda" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
+  | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
   | "cola_sla_firmar"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
@@ -238,15 +238,16 @@ export async function catalogoConfig(): Promise<FilaConfig[]> {
 /* Lo que se dice del valor: «30 min», «$477.00». */
 export const conUnidad = (k: string, v: number, u: Bi) => (k.endsWith("_cents") ? `$${(v / 100).toFixed(2)}` : `${v.toLocaleString("en-US")} ${u.es}`); /* dinero fijo: super admin */
 
-export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string };
+export type ResConfig = { ok: true; antes: number; v: number } | { ok: false; msg: string; en?: string; confirma?: CambioPrecio[] };
+/* 23 dic (ADM-10) · Un TEXTO en una clave de dinero (_cents) son dólares («15.00») y aquí pasa a centavos; en las demás, un entero. Un NÚMERO ya viene como se guarda
+   (centavos). Lo ambiguo («1,5») se rechaza, no se adivina: lib/dinero-comun.ts, guardián numeroAmbiguo. */
 /* La única escritura de un valor del catálogo. `desde` = la pantalla que lo cambia (una clave con edit_in solo se cambia allí,
    porque esa pantalla hace algo más en la misma transacción: `tambien`). */
 export async function cambiarConfig(actor: string, k: string, valorTxt: string | number, motivo: string,
-  o: { desde?: string; tambien?: (c: import("pg").PoolClient, antes: number, v: number) => Promise<unknown> } = {}): Promise<ResConfig> {
+  o: { desde?: string; confirmado?: unknown; tambien?: (c: import("pg").PoolClient, antes: number, v: number) => Promise<unknown> } = {}): Promise<ResConfig> {
   const m = (motivo ?? "").trim().slice(0, 500);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo." };
-  const txt = String(valorTxt ?? "").trim().replace(/[,\s]/g, "");
-  const v = Number(txt);
+  let v = NaN;
   const r = await tx(async (c): Promise<ResConfig> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`cfg:${k}`]);
     const x = (await c.query<{ min: number; max: number; label: Bi; unit: Bi; editable: boolean; bloqueo: Bi | null; edit_in: string | null; antes: number }>(
@@ -254,9 +255,17 @@ export async function cambiarConfig(actor: string, k: string, valorTxt: string |
     if (!x) return { ok: false, msg: "Ese valor no existe en la configuración." };
     if (!x.editable) return { ok: false, msg: `Todavía no se cambia aquí: ${x.bloqueo?.es ?? "un texto dice el número"}` };
     if (x.edit_in && o.desde !== x.edit_in) return { ok: false, msg: "Este valor se cambia en su pantalla (hace algo más al guardar)." };
-    if (!txt || !Number.isFinite(v) || !Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero." };
+    const n = typeof valorTxt === "string" && k.endsWith("_cents") ? leerDinero(valorTxt) : leerEntero(valorTxt, { signo: x.min < 0 });
+    if (!n.ok) return { ok: false, msg: n.msg.es, en: n.msg.en };
+    v = n.v;
+    if (!Number.isInteger(v)) return { ok: false, msg: "Escribe un número entero.", en: "Write a whole number." };
     if (v < x.min || v > x.max) return { ok: false, msg: `Entre ${conUnidad(k, x.min, x.unit)} y ${conUnidad(k, x.max, x.unit)}.` };
     if (v === x.antes) return { ok: false, msg: "Ya tiene ese valor." };
+    // Un monto que cambia diez veces o más se confirma (la pantalla que sabe confirmar manda `confirmado`, aunque sea null).
+    if (k.endsWith("_cents") && "confirmado" in o) {
+      const pide = pideConfirmar([{ campo: k, nombre: x.label, antes: x.antes, ahora: v }], o.confirmado);
+      if (pide) return { ok: false, msg: pide.mensaje.es, en: pide.mensaje.en, confirma: pide.confirma };
+    }
     // BJ (0317) · Los costos del pago al momento son el piso de «Cobrar ahora»: subirlos no puede dejar con pérdida una tarifa vigente o programada.
     // La base lo exige igual (platform_config_cobrar_ahora); aquí se dice en palabras qué ciudad subir primero. Guardián cobrarAhoraSinPerdida.
     if (esCostoCobrarAhora(k)) {

@@ -25,7 +25,7 @@ const t0 = Date.now(); let tParte = Date.now();
 const parte = (m) => { const s = ((Date.now() - tParte) / 1000).toFixed(1); if (checks) console.log(`  (${s} s)`); tParte = Date.now(); console.log(`\n${m}`); };
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true } });
+const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true } });
 
 (async () => {
   let X = null, Y = null;
@@ -36,8 +36,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
 
     parte('1. Un «no» después de escribir deshace lo escrito');
     {
-      const RS = cargar('apps/web/lib/reservas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './punto': cargar('apps/web/lib/punto.ts'), './mesa-garantia': {}, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './directorio': { foto: (u) => u }, './vista-equipo': { soloLectura: () => false },
-        './config': { cfgSql: (k) => `cfg_int('${k}')` }, './plazo-negocio': { LIMITE_SQL: () => 'null' }, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts') });
+      const RS = cargar('apps/web/lib/reservas.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './vista-equipo': { soloLectura: () => false }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './punto': cargar('apps/web/lib/punto.ts'), './mesa-garantia': {}, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './directorio': { foto: (u) => u }, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './plazo-negocio': { LIMITE_SQL: () => 'null' }, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts') });
       const u = await X.usuario('Mesa');
       // Una retención buena (la primera hora que cabe para 2, mañana o pasado).
       let bien = null;
@@ -162,7 +161,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
 
       // La descarga: «ofertas_recibidas» (lo de 0271 + el mapa de 9w-9c).
       const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': Y.B, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
-      const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Y.B, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
+      const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Y.B, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
       const vp = await Y.B.tx(async (c) => X9.vistaPrevia((await X9.datosDeCuenta(uIndep, c)).filter((q) => q.nombre === 'ofertas_recibidas'), c, 5));
       const fila = vp[0]?.filas.find((f) => String(f.offer_id) === of.id);
       ok(vp[0]?.n >= 1 && !!fila && fila.outcome === 'accepted', `«Descargar mis datos» trae ofertas_recibidas (${vp[0]?.n ?? 0}), con esta oferta y su resultado`);

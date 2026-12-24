@@ -2,6 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, LIMITE_SQL, plazoVisita } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
+import { FOTO_NEG } from "./foto-se-ve";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
@@ -13,7 +14,7 @@ import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
 import { NUM_P, QUE, TEL, cuandoVis, horaVis, slotDe, taparNumeros, type Bi, type HoraVis, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
-import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
+import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA, SUBS_A_LA_VISTA } from "./visible-publico";
 
 /* Pedir visita, prueba de manejo, cita, precalificación u oferta (Fase 4 · 4ie · fase4-iglesias-inmuebles-autos.md §2 «0094», §3 y §4ie).
    (lib/visitas.ts ya es el Booking de Auto y Hogar: esto es otra cosa.)
@@ -47,7 +48,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroVis
     `select b.id, b.name, b.category_id as cat, b.city_id as city, ci.name as ciudad, ci.timezone as tz, coalesce(st.plan, 'free') as plan, coalesce(b.modules_off, '{}'::jsonb) as off,
             b.address, b.works_from_home as "casaNeg", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             (select s.kind_override from inm_settings s where s.business_id = b.id) as "ovInm", (select s.kind_override from dealer_settings s where s.business_id = b.id) as "ovAutos",
             coalesce((select s.home_test from dealer_settings s where s.business_id = b.id), false) as "homeTest", coalesce((select s.trade from dealer_settings s where s.business_id = b.id), false) as trade,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone ci.timezone, 'YYYY-MM')) as usados,
@@ -184,6 +185,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
   const c = await db().connect();
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     // Candados: la persona y la propiedad (una viva por persona), y la hora (`ver:{grupo}`; sin grupo, el negocio).
@@ -855,7 +857,7 @@ function copiaDe(det: Record<string, any>): VisVista["copia"] {
 }
 async function vista(o: Op, cliente: boolean): Promise<VisVista> {
   const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; altHasta: Limite | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone,
+    `select ${FOTO_NEG("b")} as foto, b.phone,
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota,
             (select ${LIMITE_SQL("p.respond_by", "$2")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and o.status = 'confirmed' order by p.id desc limit 1) as "altHasta",
             exists (select 1 from reviews r where r.operation_id = o.id) as resena,

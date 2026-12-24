@@ -1,5 +1,6 @@
 import "server-only";
 import { pasesPronto } from "./pases/pronto";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import type { PoolClient, QueryResultRow } from "pg";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { anotarDevolucionTotal, dineroDevolucion, ejecutarDevolucion, estadoDevolucion, mandarDevolucion, type EstadoDev } from "./boletos-despues";
@@ -217,7 +218,7 @@ export async function elegirCambio(userId: string, numero: string, eleccion: "ke
   const devolucion = await mandarDevolucion(hecho.rf);
   const { avisar, avisarNegocio } = await import("./avisos");
   await avisar(userId, "evt_devolucion_total", { evento: hecho.title, monto: dinero(hecho.total), dinero: dineroDevolucion(devolucion, hecho.total) }, { href: `/eventos/orden/${numero}`, ref: ["tickets", numero] });
-  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: "", evento: hecho.title, motivo: { es: "Quien lo pagó pidió la devolución por el cambio de fecha", en: "The person who paid asked for a refund because of the date change" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
+  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: hecho.title, motivo: { es: "Quien lo pagó pidió la devolución por el cambio de fecha", en: "The person who paid asked for a refund because of the date change" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
   await avisarNegocio(hecho.biz, "evt_devolucion", { evento: hecho.title, cuantos: { es: "boletos", en: "tickets" }, num: numero }, { href: `/panel/${hecho.biz}/eventos`, ref: ["tickets", numero] });
   await (await import("./espera")).ofrecer(hecho.fid).catch(() => 0);
   return { ok: true, monto: hecho.total, devolucion };
@@ -586,7 +587,7 @@ export async function fichaCancelada(slug: string, es: boolean): Promise<{ title
   const r = (await db().query<{ title: Bi; org: string; ldate: string; h0: number; reason: MotivoCx | "admin"; entry: string; img: string | null; slug: string }>(
     `select e.title, b.name as org, d.local_date::text as ldate, (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             x.reason_key as reason, e.entry, e.slug,
-            (select u.url from media u where u.owner_kind = 'event' and u.owner_id = e.id::text and u.status = 'visible' order by u.sort, u.created_at limit 1) as img
+            ${FOTO_EVENTO("e")} as img
        from event_cancellations x join events e on e.id = x.event_id join businesses b on b.id = e.business_id
        join event_dates d on d.id = coalesce(x.event_date_id, (select min(y.id) from event_dates y where y.event_id = e.id and y.status = 'cancelled')) join cities ci on ci.id = d.city_id
       where e.id = $1::bigint and e.approved_at is not null and e.hidden_at is null and (e.status = 'cancelled' or not exists (select 1 from event_dates z where z.event_id = e.id and z.listable))

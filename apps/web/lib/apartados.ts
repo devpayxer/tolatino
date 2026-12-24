@@ -1,4 +1,6 @@
 import { notaLinea } from "./nota-linea";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
+import { FOTO_ITEM, LOGO_NEG } from "./foto-se-ve";
 import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -7,7 +9,7 @@ import type { PoolClient } from "pg";
 import { cfgSql, valor } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, type AlGuardar } from "./db";
-import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
 import { impuestoDeLinea, sinTasa, usd as money } from "./dinero-comun";
 import { PUNTO_PUBLICO } from "./punto";
@@ -236,6 +238,8 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     await c.query(`select pg_advisory_xact_lock(hashtextextended('apartar:' || $1::text, 0))`, [userId]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "apartado", f.negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed') and not exists (select 1 from operation_encargos e where e.operation_id = operations.id)`, [userId, f.negocio])).rows[0]!.n) >= 3)
       return no("Ya tienes 3 apartados abiertos en esta tienda.", "You already have 3 open holds at this store.");
     // Los artículos bloqueados en orden: dos personas a la vez por las últimas unidades → una se las lleva.
@@ -334,6 +338,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     }
     await ev(c, op, "sent", "user", userId, conPlan ? { es: "Mandó el apartado en plan · aceptó el acuerdo · se retuvo el abono", en: "Sent the layaway hold · accepted the agreement · down payment held" } : ship ? { es: `Mandó el pedido con envío · se retuvieron ${money(tot + imp + fee)}`, en: `Sent the order to ship · ${money(tot + imp + fee)} held` } : conPago ? { es: `Mandó el apartado pagado en línea · se retuvieron ${money(tot + imp)}`, en: `Sent the hold paid online · ${money(tot + imp)} held` } : { es: "Mandó el apartado", en: "Sent the hold" });
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, n: L.reduce((s, l) => s + l.qty, 0) };
+    await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   });
   // Lo retenido de un pedido que no se guardó (la base dijo que no) se libera en el acto.
@@ -404,6 +409,8 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "pieza", f.numero); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     // El candado sobre la solicitud y el destino: dos toques, o dos respuestas a la vez, apartan una sola vez.
     const v = await piezaVigente(c, userId, f.numero, f.negocio, true);
     if (!v) {
@@ -430,6 +437,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     // Los demás negocios se cierran (y se les avisa después).
     const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
+    await cerrarLlave(c, userId, f.clave, "pieza", f.numero, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && aviso) {
@@ -470,7 +478,7 @@ async function leerApartado(quien: { usuario: string } | { negocio: string }, wh
   const VE = "usuario" in quien ? "true" : soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts · la calle, a quien apartó y a la tienda cuando toca
   const x = (await txAcceso(quien, (t) => t.query<FilaApt>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — leerApartado() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, b.logo_url as foto,
+    `select o.id::text as op, o.user_id::text as uid, o.number as numero, o.status as st, o.status_detail as detalle, o.business_id as biz, b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ${LOGO_NEG("b")} as foto,
             nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,
             o.details->>'dia' as dia, (o.details->>'hora')::int as hora, coalesce((o.details->>'sms')::boolean, true) as sms, o.ready_at as hasta, o.respond_by as responde, greatest(0, round(extract(epoch from o.respond_by - now()) / 60))::int as faltan, ${soloVer ? "null::text" : "o.customer_note"} as nota, o.sent_at as enviado, o.confirmed_at as guardado, o.done_at as recogido, o.cancelled_by as "cxBy", coalesce((o.details->>'hold_hours')::int, 48) as horas,
             o.mode = 'delivery' as ship, coalesce(o.delivery_cents, 0) as envio, nullif(case when ${VE} then concat_ws(' · ', ${"usuario" in quien ? "o.details->'to'->>'label'" : "null"}, concat_ws(', ', o.details->'to'->>'street', nullif(o.details->'to'->>'apt', '')), o.details->'to'->>'zip') else o.details->'to'->>'zip' end, '') as "to", coalesce(o.details->>'ship_days', '3-5') as dias,
@@ -483,11 +491,12 @@ async function leerApartado(quien: { usuario: string } | { negocio: string }, wh
             ${COBRO_SQL} as cobro
        from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.kind = 'hold' and ${where}`, args))).rows[0];
   if (!x) return null;
-  x.lineas = (await db().query<LineaApartado>(`select l.id::text, l.item_id::text as item, ${NOMBRE_LINEA} as n, l.qty, l.unit_price_cents as precio, l.line_total_cents as total, l.status as st, i.photos[1] as foto, l.variant_label as talla,
+  x.lineas = (await db().query<LineaApartado & { fotoPanel: string | null }>(`select l.id::text, l.item_id::text as item, ${NOMBRE_LINEA} as n, l.qty, l.unit_price_cents as precio, l.line_total_cents as total, l.status as st, ${FOTO_ITEM("i")} as foto, i.photos[1] as "fotoPanel", l.variant_label as talla,
       (select jsonb_build_object('prop', cp.id::text, 'label', cp.proposed->>'label') from change_proposals cp where cp.line_id = l.id and cp.kind = 'items' and cp.status = 'open' order by cp.id desc limit 1) as otra,
       case when l.variant_id is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'quedan', v.stock_left) order by v.sort, v.id) from item_variants v
         where v.item_id = l.item_id and v.id <> l.variant_id and v.removed_at is null and v.stock_left >= l.qty), '[]'::jsonb) end as alt
-    from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows;
+    from operation_lines l join operations o on o.id = l.operation_id left join items i on i.id = l.item_id where l.operation_id = $1::bigint order by l.id`, [x.op])).rows
+    .map(({ fotoPanel, ...l }) => ({ ...l, foto: "usuario" in quien ? l.foto : fotoPanel })); // Seguridad · S-84 · la tienda ve la suya por su ruta
   x.plan = await (await import("./layaway")).planDe(x.op, quien);
   x.encargo = await (await import("./apartados-encargo")).encargoDe(x.op, quien);
   return x;
@@ -551,7 +560,7 @@ export async function apartadosActivos(userId: string, lang: "es" | "en"): Promi
   await barrerApartados({ userId });
   return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(
     `select o.number as numero, o.status as st, o.business_id as biz, b.name as bname,
-            coalesce((select i.photos[1] from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and l.status = 'ok' and i.photos[1] is not null order by l.id limit 1), b.logo_url) as foto,
+            coalesce((select ${FOTO_ITEM("i")} from operation_lines l join items i on i.id = l.item_id where l.operation_id = o.id and l.status = 'ok' and ${FOTO_ITEM("i")} is not null order by l.id limit 1), ${LOGO_NEG("b")}) as foto,
             coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(nullif((${NOMBRE_LINEA})->>$2, ''), (${NOMBRE_LINEA})->>'es') order by l.id) from operation_lines l where l.operation_id = o.id and l.status = 'ok'), '{}') as items,
             o.total_cents as tot, case when o.status = 'confirmed' and e.operation_id is null then o.ready_at end as hasta, c.timezone as tz, o.mode = 'delivery' as ship,
             (select lp.status from layaway_plans lp where lp.operation_id = o.id and lp.status not in ('cancelled', 'declined')) as plan,
@@ -655,12 +664,12 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
   return no("Eso no se puede.", "That cannot be done.");
 }
 
-export type QueNegocioApt = { que: "tengo" | "no" | "entregado" | "pagoTienda" | "cancelarPlan" } | { que: "recogio"; codigo?: string | null; identificacion?: boolean } | { que: "falta"; linea: string } | { que: "talla"; linea: string; variante: string } | { que: "enviado"; track?: string | null }
+export type QueNegocioApt = { que: "tengo" | "no" | "entregado" | "cancelarPlan" } | { que: "pagoTienda"; cuota: number } | { que: "recogio"; codigo?: string | null; identificacion?: boolean } | { que: "falta"; linea: string } | { que: "talla"; linea: string; variante: string } | { que: "enviado"; track?: string | null }
   // P-2 · Solo de un encargo: «Listo» desde que empieza su preparación, y cancelarlo con todo de vuelta (motivo: MOTIVOS_CX_NEG de pedido-cancelar-comun).
   | { que: "listo" } | { que: "cancelarEncargo"; motivo: string; texto?: string };
 /* P-1 · Lo que contesta «Lo recogió» de un pagado en línea. cobro: «cobrado» o «pendiente» (la pasarela no contestó; el barrido lo termina). Si la tarjeta dijo que
    no, la respuesta es un «no» con caja: lo que se cobra en la caja antes de entregarlo. */
-export type ResNegocioApt = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; devolucion?: import("./devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi; caja?: { monto: number }; agotado?: true };
+export type ResNegocioApt = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; devolucion?: import("./devolucion-cancelar").DevCancelar; ya?: true } | { ok: false; msg: Bi; caja?: { monto: number }; agotado?: true };
 /* 9n · alGuardar: la auditoría de la acción del panel, escrita en la misma transacción que el cambio de cada paso. */
 export async function apartadoNegocio(negocio: string, numero: string, a: QueNegocioApt, actorId: string, alGuardar?: AlGuardar): Promise<ResNegocioApt> {
   const x = NUM.test(String(numero)) ? await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
@@ -703,7 +712,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
     return { ok: true };
   }
   if ((a?.que === "falta" || a?.que === "talla") && x.plan) return no("Un plan no se cambia: si no lo tienes, usa «No lo tengo» (se libera el abono).", "A layaway cannot change: if you do not have it, use “Not in stock” (the down payment is released).");
-  if (a?.que === "pagoTienda") { const r = await (await import("./layaway")).pagoEnTienda(negocio, numero, actorId, alGuardar); return r.ok ? { ok: true } : r; }
+  if (a?.que === "pagoTienda") { const r = await (await import("./layaway")).pagoEnTienda(negocio, numero, a.cuota, actorId, alGuardar); return r; }
   if (a?.que === "cancelarPlan") { const r = await (await import("./layaway")).cancelarPlan({ numero, negocio }, "business", actorId, alGuardar); return r.ok ? { ok: true } : r; }
   if (a?.que === "falta") {
     const ln = x.lineas.find((l) => l.id === String(a.linea) && l.st === "ok");
@@ -743,7 +752,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       return { ok: true };
     });
     if (!ok.ok) return ok;
-    await av.avisar(x.uid, "apt_talla", { negocio: x.bname, articulo: ln.n, talla: ln.talla ?? "", otra }, href);
+    await av.avisar(x.uid, "apt_talla", { negocio: x.bname, articulo: ln.n, talla: ln.talla ?? { es: "pedida", en: "as ordered" }, otra }, href);
     return { ok: true };
   }
   if (a?.que === "enviado") {

@@ -1,6 +1,7 @@
 // C-11a (24 dic, 1281) · La tarjeta en garantía en la pantalla real: apagada no sale en ningún lado; el restaurante la activa, el cliente la lee antes de enviar y elige su tarjeta, cancela tarde leyendo
 // el cargo, dice que no está de acuerdo, el equipo lo suelta, y el restaurante quita otro cargo. Teléfono y computadora. Precondiciones propias; al final todo vuelve a como estaba.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ, CLI = '5705550122', DUE = '5705550133', EQ = '5705550199';
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
@@ -35,7 +36,7 @@ const limpia = () => sql(`begin; set local session_replication_role = replica;
     ok(sql(`select guarantee_on || '|' || guarantee_cents || '|' || guarantee_from from reservation_settings where business_id = '${BIZ}'`) === 'true|1500|6', 'activada: $15 por persona desde 6');
     await d.goto(B + P + '/vendes/reservaciones'); const gd = V(d.getByText('Pedir una tarjeta a los grupos grandes')); await gd.scrollIntoViewIfNeeded(); await shot(d, 'gar-ajustes-pc.png');
     // 3 · El cliente la lee antes de enviar
-    const pedir = async (p, dia) => { await p.goto(B + `/n/${BIZ}?tab=rsv&p=6&d=${dia}`); if (p === mpc) await V(p.getByRole('tab', { name: 'Reservar' }).or(p.getByRole('button', { name: 'Reservar', exact: true }))).click(); await V(p.getByText('Desde 6 personas se pide una tarjeta en garantía', { exact: false })).waitFor(); await V(p.getByText(/^(1|6|7):[03]0 PM$/)).click(); await V(p.getByRole('button', { name: 'Continuar' })).click(); await p.waitForURL(/\/reservar\?hold=/); };
+    const pedir = async (p, dia) => { await p.goto(B + `/n/${BIZ}?tab=rsv&p=6&d=${dia}`); if (p === mpc) await (await hidratado(V(p.getByRole('tab', { name: 'Reservar' }).or(p.getByRole('button', { name: 'Reservar', exact: true }))))).click(); await V(p.getByText('Desde 6 personas se pide una tarjeta en garantía', { exact: false })).waitFor(); await V(p.getByText(/^(1|6|7):[03]0 PM$/)).click(); await V(p.getByRole('button', { name: 'Continuar' })).click(); await p.waitForURL(/\/reservar\?hold=/); };
     // En la computadora primero: con una mesa ya reservada, la página enseña esa reservación en vez de las horas.
     await pedir(mpc, 4); await mpc.locator('[data-screen-label="Reserva · garantía"]:visible').first().waitFor(); await shot(mpc, 'gar-antes-pc.png');
     await pedir(m, 3); const c = m.locator('[data-screen-label="Reserva · garantía"]:visible').first(); await c.scrollIntoViewIfNeeded(); const dice = (await c.innerText()).replace(/\s+/g, ' ');

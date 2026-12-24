@@ -114,7 +114,7 @@ async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void>
   const deben = P.filter((p) => (F.get(p.id) ?? 0) > 0), viva = P.some((p) => p.st === "held" || p.espera || p.duda), disp = deben.some((p) => p.disp);
   const st = !deben.length && !viva ? "done" : deben.some((p) => !rechazada(p)) || viva ? "open" : "stuck";
   await db().query(`update refund_dues set status = $2, done_at = case when $2 = 'done' then now() end, next_at = now() + make_interval(mins => $3::int) where id = $1::bigint`,
-    [d.id, st, disp ? 360 : st === "stuck" || viva ? 60 : 10]);
+    [d.id, st, disp ? 360 : P.some((p) => p.st === "held") ? 10 : st === "stuck" || viva ? 60 : 10]);
   if (st === "done" && d.tries >= VUELTAS - 1) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `deuda:${d.id}`, { es: "El dinero ya volvió a quien pagó", en: "The money is back with the payer" }).catch(() => false);
   if (st === "done") for (const r of (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select r.id::text from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed'`, [d.op])).rows)
     await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", r.id, { es: "La disputa se cerró y no falta nada por devolver", en: "The dispute closed and nothing is left to refund" }).catch(() => false);
@@ -140,14 +140,16 @@ export async function avisarSuDinero(idem: string, L: DevCancelar[]): Promise<bo
 /* Las dos partes ya saben qué pasó: el barrido no lo repite. */
 export async function dicho(idem: string): Promise<boolean> { return !!(await db().query(`update refund_dues set told_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount; }
 
+/* Las de un negocio frenado y las de quien ya no sigue: su aviso lo manda y lo repite su propio motor (barrerFrenados, barrerCierres), que sabe a quién y con qué palabras. Aquí solo se salda. */
+const DE_SU_MOTOR = /^(seg|cierre)-op-/; // la misma en la consulta de abajo
 /* Cada minuto (lib/barrido.ts): lo que falta por volver y lo que nadie llegó a decir. Dos minutos de espera: la petición que la abrió termina antes. */
 export async function barrerDeudas(numero: string | null = null): Promise<void> {
   const L = (await db().query<{ idem: string }>(
     `select d.idem_key as idem from refund_dues d join operations o on o.id = d.operation_id
-      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
+      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.idem_key !~ '^(seg|cierre)-op-' and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
       order by d.told_at is null desc, d.next_at limit 50`, [numero])).rows;
   const B = new (await import("./barrido-uno")).Fallos("deudas");
-  await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); await decir(x.idem, R); });
+  await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); if (!DE_SU_MOTOR.test(x.idem)) await decir(x.idem, R); });
   B.fin();
 }
 /* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */

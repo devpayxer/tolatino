@@ -1,4 +1,5 @@
 "use client";
+import { direccionDe } from "@/app/_buscar/ir";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -31,7 +32,7 @@ export function DerechosAdmin({ filas, mas, puede, n }: { filas: AvisoAceptado[]
   const EST: Record<string, string> = { received: E2("RESPUESTA POR REVISAR", "ANSWER TO REVIEW"), sent: E2("CORRE EL PLAZO", "DEADLINE RUNNING"), lawsuit: E2("DEMANDA", "LAWSUIT") };
   const B: Bloque[] = [
     { type: "head", eye: E2("COLAS · DERECHOS DE AUTOR", "QUEUES · COPYRIGHT"), t: E2("Avisos aceptados", "Accepted notices"), s: E2("Lo que ocultamos por derechos de autor. Para volver a mostrarlo, levanta el aviso.", "What we hid over copyright. To show it again, lift the notice."), act: puede ? { l: E2("Alta a mano", "Manual entry"), v: "action", icon: "plus", onClick: () => setAlta("carta") } : undefined },
-    { type: "search", val: busca, ph: "DA-1001", onChange: setBusca, link: E2("Buscar", "Search"), onLink: () => router.push(busca.trim() ? `/admin/colas/derechos?n=${encodeURIComponent(busca.trim())}` : "/admin/colas/derechos"), linkOn: !!busca.trim() },
+    { type: "search", val: busca, ph: "DA-1001", onChange: setBusca, link: E2("Buscar", "Search"), onLink: () => void direccionDe("/admin/colas/derechos", new URLSearchParams(busca.trim() ? { n: busca } : {}), "n", (m) => setToast(E2(m.es, m.en))).then((h) => { if (h) router.push(h); }), linkOn: !!busca.trim() },
     filas.length ? { type: "rows", items: filas.map((a) => ({ key: a.numero, icon: "shield", t: a.numero, s: E2(`${a.ocultas} ocultas · ${a.cosas} señaladas`, `${a.ocultas} hidden · ${a.cosas} reported`), tag: a.contra ? EST[a.contra] : a.cerrado ? E2("CERRADO", "CLOSED") : E2("ABIERTO", "OPEN"), tone: a.contra === "lawsuit" ? "danger" : a.cerrado ? "neutral" : "action", chev: false,
       acts: puede ? [...(a.ocultas ? [{ l: E2("Levantar", "Lift"), v: "secondary", icon: "check", onClick: () => pedir(a, "mostrar") }] : []), ...(!a.cerrado && (!a.contra || a.contra === "lawsuit") ? [{ l: E2("Cerrar", "Close"), v: "secondary", icon: "close", onClick: () => pedir(a, "cerrar") }] : [])] : undefined })) }
       : { type: "empty", icon: "check", t: E2("Ninguno", "None"), s: E2("Los avisos aceptados salen aquí.", "Accepted notices show here.") },

@@ -6,6 +6,7 @@ import { requerir } from "@/lib/admin";
 import { cambiarFlag, type Alcance } from "@/lib/sistema/flags";
 import { cancelarMantenimiento, programarMantenimiento } from "@/lib/sistema/salud";
 import { abrirVidrio } from "@/lib/sistema/vidrio";
+import { leerNotaNegocio } from "@/lib/nota-negocio";
 import { cerrarIncidente } from "@/lib/sistema/despliegues";
 
 type Res = { ok: true; msg: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } };
@@ -36,6 +37,12 @@ export async function verFotosSalud(ayuda: string, motivo: string): Promise<{ ok
   const s = await requerir("colas", "ver");
   const r = await abrirVidrio(s, { ayuda: String(ayuda ?? "") }, motivo);
   return r.ok ? { ok: true, mensaje: r.msg.es } : { ok: false, mensaje: r.msg.es };
+}
+
+/* S-93 · «Panel del dueño» (vista del equipo): leer la nota que el cliente dejó al negocio, con motivo y rastro (lib/nota-negocio.ts). */
+export async function verNotaNegocio(negocio: string, det: string, motivo: string): Promise<{ ok: true; nota: string } | { ok: false; msg: { es: string; en: string } }> {
+  const s = await requerir("neg", "ver");
+  return leerNotaNegocio(s, String(negocio ?? "").slice(0, 80), String(det ?? "").slice(0, 40), motivo);
 }
 
 /* 9o · Sistema › Despliegues: cerrar un incidente con lo que se hizo (una vez; incident_log solo anota el cierre; auditoría). */

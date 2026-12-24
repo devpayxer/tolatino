@@ -16,7 +16,7 @@ export type MenuFicha = MenuPublico & { mas?: Record<string, DeMas>; dOp?: Recor
 export async function conUnidades(m: MenuPublico | null): Promise<MenuFicha | null> {
   if (!m) return null;
   const [R, O] = await Promise.all([db().query<{ id: string; u: string; sug: boolean; d: Dietary; f: string[] }>(
-    `select i.id::text, i.unit as u, i.dietary as d, i.photos as f, i.template_id is not null or k.catalog_on as sug from items i join businesses b on b.id = i.business_id join categories k on k.id = b.category_id
+    `select i.id::text, i.unit as u, i.dietary as d, case when archivo_se_ve('item', i.id::text) then i.photos else '{}' end as f, i.template_id is not null or k.catalog_on as sug from items i join businesses b on b.id = i.business_id join categories k on k.id = b.category_id
       where i.business_id = $1 and i.module = 'menu' and i.removed_at is null and ${CONTROL_OK("i")} and (i.unit <> 'u' or i.template_id is not null or k.catalog_on or i.dietary <> '{}' or cardinality(i.photos) > 1)`, [m.negocio.id]).then((r) => r.rows),
     db().query<{ id: string; o: unknown[] }>(`select id::text, jsonb_path_query_array(options, '$[*]') as o from option_groups where business_id = $1 and removed_at is null and jsonb_path_exists(options, '$[*].dietary')`, [m.negocio.id]).then((r) => r.rows)]);
   const dOp = Object.fromEntries(O.map((g) => [g.id, g.o.map((x) => leerDietary((x as { dietary?: unknown } | null)?.dietary))]));

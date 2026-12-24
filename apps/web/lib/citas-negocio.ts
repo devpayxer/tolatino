@@ -295,7 +295,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   const limpio = notaLinea(mot, 200);
   if (!limpio.ok) return limpio;
   await vencerCitas({ negocio, numero });
-  let cita = null as Op | null, deuda = null as string | null, repuesta = null as string | null;
+  let cita = null as Op | null, deuda = null as string | null, rep = null as import("./planes").Reposicion | null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResN> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
@@ -307,7 +307,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId }); // lo que se debe, en la misma transacción
     // La visita de su plan se repone una semana después.
-    if (typeof o.det?.plan === "string") repuesta = await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
+    rep = typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, "negocio") : null;
     await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
     await (await import("./urgencia-otra")).cayoEm(c, o.id, "cancelled"); // una urgencia sale en el momento a los demás
     await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : o.det?.rubro === "pro" ? bi("Canceló la oficina", "Cancelled by the office") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
@@ -319,12 +319,12 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   const o = cita!, D = await saldar(deuda!), t = dineroCliente(D);
   // Nada aprobado, nada que cobrar: si el estimado dejó algo retenido se suelta ya; si no, en el barrido (estimados › repararEstimados).
   if (o.detail === "in" || o.detail === "est") await repararEstimados(negocio).catch((e) => console.error(`[estimado] ${numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
-  const plan = repuesta ? { es: ` La visita de tu plan queda para el ${diaCorto(repuesta).es}.`, en: ` Your plan visit is now on ${diaCorto(repuesta).en}.` } : { es: "", en: "" };
-  const dinero = D.length || repuesta ? { es: `${D.length ? ` ${t.es}` : ""}${plan.es}`, en: `${D.length ? ` ${t.en}` : ""}${plan.en}` } : "";
-  if (!(await (await import("./urgencia-otra")).avisarCaida(numero, dinero))) await AVISOS.cliente(numero, "cita_biz_cx", { dinero });
+  const dinero = D.length ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" as const;
+  if (rep) await (await import("./planes")).avisarReposicion(numero, rep, "negocio", dinero);
+  else if (!(await (await import("./urgencia-otra")).avisarCaida(numero, dinero))) await AVISOS.cliente(numero, "cita_biz_cx", { dinero });
   await dicho(deuda!);
   if (o.mins_to > 0) await horaLibre(numero);
-  return { ok: true, devolucion: D.reduce(contar, sinDevoluciones()), repuesta };
+  return { ok: true, devolucion: D.reduce(contar, sinDevoluciones()), repuesta: rep?.dia ?? null };
 }
 const APROBADA = no("El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", "The client already approved work on this visit: finish it or settle it with them in Help.");
 const SIN_COBROS = no("Esta cita tiene un depósito que hay que devolver. Pídele a quien tiene el permiso de Cobros que la cancele.", "This booking has a deposit to refund. Ask someone with the Payments permission to cancel it.");

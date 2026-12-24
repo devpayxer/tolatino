@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA } from "../visible-publico";
 import { db } from "../db";
 import { ENTORNO } from "../entorno";
 import { valores } from "../config";
@@ -74,7 +75,7 @@ async function fuente(k: TipoAnf, c: Ciudad): Promise<{ ref: string; dato: DatoA
   }
   if (k === "negocio_nuevo") {
     const x = (await db().query<{ id: string; negocio: string; cat: string | null }>(
-      `select b.id, b.name as negocio, sc.name->>'es' as cat from businesses b left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]
+      `select b.id, b.name as negocio, sc.name->>'es' as cat from businesses b left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]
         where b.city_id = $1 and b.status = 'active' and b.created_at > now() - interval '7 days'
           and not exists (select 1 from com_host_log l where l.city_id = $1 and l.kind = 'negocio_nuevo' and l.source_ref = 'biz:' || b.id)
         order by b.created_at desc, b.id limit 1`, [c.id])).rows[0];
@@ -180,7 +181,7 @@ export async function responderUno(c: Ciudad, x: Cand, V: Map<string, Voz>, porS
   // Negocios de la app que la voz puede nombrar (del tema, en la ciudad; refs, nunca ids crudos).
   const busca = tema === "comida" ? "comida | restaurante" : tema === "musica" ? "musica | fiesta" : null;
   const negs = busca ? (await db().query<{ id: string; nombre: string }>(
-    `select b.id, b.name as nombre from businesses b where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2) order by b.id limit 5`, [c.id, busca])).rows : [];
+    `select b.id, b.name as nombre from businesses b where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2) and ${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', $2) order by b.id limit 5`, [c.id, busca])).rows : [];
   const refs = new Map(negs.map((b, i) => [`n${i + 1}`, b.id]));
   const t0 = Date.now(), lang = x.lang === "en" ? "en" : "es";
   let sal: Salida, costo = 0;

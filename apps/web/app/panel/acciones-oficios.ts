@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
-import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn, preciosOficio } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
 import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
@@ -23,10 +23,11 @@ const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } })
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
-import { pideConfirmar, usd, type CambioPrecio } from "@/lib/dinero-comun";
+import { usd, leerCentavos, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
+import { revisarEscritos } from "@/lib/escrito-a-mano";
 
 type ConDentro = Res & { id?: string; dentro?: ListaFuera };
 /* `mira`: el cambio puede dejar citas sin resolver (ocultar un servicio): pasa por la puerta (mirando.ts). */
@@ -60,8 +61,8 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   gratis?: boolean;
   /* H-2 (pieza 4) · Las opciones, con el precio como se escribió («+1.50», «-20», «0»). Sin el campo, al editar se conservan las que tenía. confirma: un cambio de diez veces, ya visto. */
   opts?: { t: string; tEn: string; o: { n: string; nEn: string; p: string; m: number }[] }[]; confirma?: CambioPrecio[] | null };
-export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<ConDentro> {
-  let nuevoId: string | undefined;
+export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm, confirmado?: CambioPrecio[] | null): Promise<ConDentro> {
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -77,9 +78,12 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ cents: number; at: Attrs | null; k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select price_cents as cents, svc_attrs as at, is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    // Un precio ya guardado que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
+    // Se pregunta una sola vez, junto con las opciones (abajo).
+    const era = antes ? preciosOficio(antes.cents, antes.at) : [], suben = antes ? preciosOficio(v.v.cents, v.v.a).map((x) => ({ ...x, antes: era.find((y) => y.campo === x.campo)?.ahora })) : [];
     // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
     if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -126,10 +130,11 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       const o = opcionesDeOficio(p.opts);
       if (!o.ok) return no(o.es, o.en);
       if (o.v.length && !llevaOpciones(v.v.k)) return no(SIN_OPCIONES.es, SIN_OPCIONES.en);
-      const cf = pideConfirmar(cambiosDeOpciones(opts, o.v), p.confirma);
-      if (cf) return cf;
+      suben.push(...cambiosDeOpciones(opts, o.v));
       opts = o.v;
     }
+    const pide = pideConfirmar(suben, confirmado ?? p?.confirma);
+    if (pide) return pide;
     if (rub === "hogar" && !llevaOpciones(v.v.k)) opts = [];
     // Un presupuesto no cobra por sus opciones: ni las nuevas ni las que ya tenía al cambiar de forma de cobrar.
     if (presCobra(v.v.k, opts)) return no(PRES_NO_CAMBIA.es, PRES_NO_CAMBIA.en);
@@ -173,10 +178,11 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
                                where id = $14 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
+    aviso = (await revisarEscritos(c, a.negocio.id, [itemId === "new" ? nuevoId : itemId])).aviso; // 1146 · lo escrito a mano, contra el catálogo
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", p?.opts !== undefined && antes?.opts.length ? { opciones: opcL(antes.opts) } : null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(p?.opts !== undefined && (opts.length || antes?.opts.length) ? { opciones: opcL(opts) || "—" } : {}), ...(sub ? { especialidad: sub } : {}) });
     return null;
   }, true);
-  return { ...r, id: nuevoId };
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */
@@ -232,12 +238,16 @@ export async function especialidadDeclarar(negocio: string, clave: string, si: b
 
 /* ── Citas de un taller o servicio del hogar: el depósito por forma de cobrar, por trabajo grande y con mínimo. ── */
 export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; kinds: string[]; bigOver: number | null; big: number | null; min: number | null; exp?: number };
-export async function citasOficioGuardar(negocio: string, p: CitasOficioIn): Promise<Res> {
+export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, confirmado?: CambioPrecio[] | null): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 12, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
     const D = depositoCita(p); // lo que no puso es null y lo que no cabe se rechaza (lib/monto.ts)
     if ("mal" in D) return no(D.mal.es, D.mal.en);
     const { dep, big, bigOver, min } = D.v;
+    const era = (await c.query<{ dep: number | null; big: number | null; over: number | null; min: number | null }>(`select deposit_cents as dep, deposit_big_cents as big, deposit_big_over_cents as over, deposit_min_price_cents as min from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
+    const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 },
+      { campo: "over", nombre: { es: "Desde qué precio es grande", en: "Price that makes it big" }, antes: big && bigOver ? era?.over : null, ahora: bigOver ?? 0 }, { campo: "min", nombre: { es: "Precio mínimo para pedir depósito", en: "Minimum price to ask for a deposit" }, antes: min ? era?.min : null, ahora: min ?? 0 }], confirmado);
+    if (pide) return pide;
     const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
     const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
     await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at, expires_h)

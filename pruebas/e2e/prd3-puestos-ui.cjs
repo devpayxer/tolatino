@@ -45,10 +45,12 @@ const persona = async (nombre) => { const t = await telNuevo(async (q) => ({ v: 
     await clic(dm.getByText('Puestos del mercado'));
     await dm.waitForURL(/\/puestos/);
     await clic(dm.getByRole('button', { name: 'Agregar puesto', exact: true }));
+    ok(await ve(dm, 'Falta: el nombre del puesto.'), 'puesto sin nombre: el botón apagado dice qué falta');
     await escribe(dm.getByPlaceholder('Finca La Esperanza'), 'Finca La Esperanza'); await escribe(dm.getByPlaceholder('Puesto 4'), 'Puesto 4');
     await clic(dm.getByRole('button', { name: 'Agregar puesto', exact: true }));
     await dm.waitForURL(/puesto=\d+/);
     const P = sql(`select id from mercado_puestos where business_id = '${N}'`);
+    ok(await ve(dm, 'Falta: su nombre · su teléfono con 10 números.'), 'invitar sin datos: dice cuáles faltan');
     await escribe(dm.getByPlaceholder('Tomás'), 'Tomasa'); await escribe(dm.getByPlaceholder('570 555 0134'), VEN.tel);
     await foto(dm, 'invitar-m');
     await clic(dm.getByRole('button', { name: 'Invitar', exact: true }));
@@ -63,6 +65,7 @@ const persona = async (nombre) => { const t = await telNuevo(async (q) => ({ v: 
     await vm.waitForURL(new RegExp(`/puesto/${P}$`));
     await clic(vm.getByRole('tab', { name: /Productos/ }).or(vm.getByText('Productos', { exact: true })));
     await clic(vm.getByRole('button', { name: 'Agregar producto' }));
+    ok(await ve(vm, 'Para guardar falta: el nombre · el precio.'), 'producto vacío: dice qué falta para guardar');
     await escribe(vm.getByPlaceholder('Tomate de la casa'), 'Tomate de la casa'); await escribe(vm.getByPlaceholder('Unas 3 lb'), 'Unas 3 lb'); for (const [v, dice1] of [['6,75', 'Se lee $6.75'], ['1,250', 'Se lee $1,250'], ['1.250,50', 'Se lee $1,250.50'], ['1.250', '¿1.250 es 1.25 o 1,250? Escribe 1.25 o 1250.']]) { await escribe(vm.getByPlaceholder('3.50'), v); ok(await ve(vm, dice1), `el precio en el teléfono: «${v}» → ${dice1}`); }
     await foto(vm, 'precio-pregunta-m'); ok(await vm.getByRole('button', { name: 'Guardar', exact: true }).isDisabled(), 'con un precio que se pregunta, no se guarda');
     await escribe(vm.getByPlaceholder('3.50'), '4,50'); await escribe(vm.getByPlaceholder('Sin tope'), '10');
@@ -87,6 +90,7 @@ const persona = async (nombre) => { const t = await telNuevo(async (q) => ({ v: 
     await cd.goto(B + `/n/${N}`); ok(await ve(cd, 'Finca La Esperanza'), 'escritorio: también'); await foto(cd, 'ficha-d');
     await clic(cm.locator(`[data-puesto="${P}"]`).getByRole('button', { name: 'Apartar' }));
     const hoja = cm.getByRole('dialog', { name: /Apartar en/ });
+    ok(await ve(cm, 'Falta: elige qué apartar') && await hoja.getByRole('button', { name: 'Apartar', exact: true }).isDisabled(), 'apartar sin elegir: dice qué falta');
     await clic(hoja.getByRole('button', { name: 'Agregar', exact: true })); await clic(hoja.getByRole('button', { name: 'Uno más' }));
     ok(await ve(cm, 'Pagas en el puesto.') && await ve(cm, 'cancelar hasta el') && await ve(cm, 'APROXIMADO $9'), 'la hoja dice el corte, que se paga en el puesto y el total');
     await foto(cm, 'apartar-m', false);

@@ -166,6 +166,9 @@ const ADM = '5705550199';
       values ('${UA}', 'hzl', 'acct_sim_n9u2-${RUN}', true, true, '${x}', '${UA}', now())`);
     pon('driver_ledger.note', (x) => `insert into driver_ledger (user_id, city_id, kind, amount_cents, idempotency_key, created_by, note) values ('${UA}', 'hzl', 'adjustment', 100, 'n9u2-ajuste-${RUN}', '${UA}', '${x}');
       insert into driver_balances (user_id, city_id, balance_cents, entries, last_entry_id) select '${UA}', 'hzl', 100, 1, max(id) from driver_ledger where user_id = '${UA}'`);
+    // 24 dic (CTA-2, Productos) · Por qué terminó el traspaso de un negocio y por qué se pausaron sus envíos al banco: los dos de su negocio, ya cerrados.
+    pon('negocio_traspasos.end_reason', (x) => `insert into negocio_traspasos (business_id, city_id, from_user, status, ended_at, end_reason) values ('${NEG.id}', 'hzl', '${UA}', 'canceled', now(), '${x}')`);
+    pon('payout_holds.reason', (x) => `insert into payout_holds (business_id, cause, reason, released_at) values ('${NEG.id}', 'equipo', '${x}', now())`);
     const LEG = sql(`select (extract(epoch from now()) * 1000)::bigint`);
     pon('leg_charge_refunds.reason', (x) => `with c as (insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, driver_user, pi, transfer_group, status, refunded_cents, idem_key, simulated, captured_at)
         values (${LEG}, 'tip', 'hzl', '${UA}', 300, 300, 0, '${UA}', 'pi_sim_n9u2-${RUN}', 'leg-${LEG}', 'refunded', 300, 'tramo:n9u2-${RUN}', true, now()) returning id)
@@ -174,6 +177,11 @@ const ADM = '5705550199';
     // y la comprobación de «internas» tiene dónde buscar (un pago revertido lleva los tres ids de Stripe y sus fechas).
     R(`insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, transfer_id, payout_id, reversal_id, status, idempotency_key, simulated, transferred_at, failed_at, reversed_at)
       values ('${UA}', 'hzl', 'instant', 500, 'acct_sim_n9u2-${RUN}', 'tr_sim_n9u2-${RUN}', 'po_sim_n9u2-${RUN}', 'trr_sim_n9u2-${RUN}', 'reversed', 'n9u2-pago-${RUN}', true, now(), now(), now())`);
+    // 24 dic (1145) · Un pago de la persona con la cuenta de cobro del negocio que lo recibió: pagos trae su fila y «internas» tiene dónde buscar.
+    const OPN = R(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details)
+      values ('C-N${RUN}', 'appointment', (select city_id from businesses where id = '${OTRO}'), '${OTRO}', '${UA}', 'app', gen_random_uuid(), 'confirmed', 500, 500, '{}'::jsonb) returning id`);
+    R(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, status, held_at, simulated, cuenta_cobro)
+      values (${OPN}, '${UA}', '${OTRO}', (select city_id from businesses where id = '${OTRO}'), 'estimate', 'card', 'pi_sim_n9u2_${RUN}', 500, 500, 'held', now(), true, 'acct_sim_n9u2_${RUN}') returning id`);
     // Un papel de la persona (9w-5) con su llave interna (object_key): documentos_de_repartidor.json trae su fila y «internas» tiene dónde buscar.
     // «replaced» y no «pending»: solo puede haber un pendiente por persona y tipo, y la prueba corre más de una vez sobre la misma cuenta.
     R(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, replaced_at)
@@ -190,6 +198,9 @@ const ADM = '5705550199';
     // 5 dic (9w-11s) · El pago de un Mandao de la persona con sus dos ids internos de Stripe (pm, customer): mandaos_pagados.json trae su fila y «internas»
     // tiene dónde buscar (con los triggers apagados, la llave al envío no se mira: la operación es la marca de tiempo, como el tramo de arriba).
     R(`insert into mandao_orders (operation_id, city_id, user_id, pm, customer, tip_cents, seen_cents) values (${LEG}, 'hzl', '${UA}', 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}', 0, 100)`);
+    // 23 dic (1176, 1177) · Su «cada semana» (terminado) con los dos ids de Stripe, y una tarjeta quitada con sus marcas internas de reintento.
+    R(`insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, status, ended_at, pm, customer) values ('hzl', '${UA}', ${LEG}, 3, '10:00', '11:00', 'ended', now(), 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}')`);
+    R(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, status, detach_due_at, detach_tries) values ('${UA}', 'pm_sim_n9u2q_${RUN}', 'visa', '4242', '12/30', false, true, 'removed', now() + interval '1 day', 1)`);
     // 22 dic (P-3) · Un apartado suyo en un puesto del mercado de agricultores (cancelado), con sus dos columnas internas (clave, aviso_pendiente): apartados_en_el_mercado.json.
     R(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents, estado, por, motivo, aviso_pendiente, cerrado_at)
       select p.id, p.business_id, p.city_id, '${UA}', gen_random_uuid(), 'Nota', p.nombre, current_date + 2, now() + interval '2 days', now() + interval '53 hours', now() + interval '36 hours', now() + interval '1 day', 500, 'cancelado', 'mercado', 'clima', 'pst_cx', now() from mercado_puestos p order by p.id limit 1`);
@@ -216,7 +227,7 @@ const ADM = '5705550199';
     const INTERNAS_TEXTO = ['business_members.panel_off_reason', 'chat_threads.compa_off_reason', 'city_beta_invites.reason', 'delivery_drivers.removed_reason', 'door_staff.removed_reason',
       'promo_codes.retired_reason', 'support_messages.hidden_reason', 'user_badges.reason', 'appeals.hidden_reason', 'passkeys.revoked_reason', 'media.rev_nota', 'media.check_note',
       'photo_reports.decision_reason', 'recommendations.decision_reason', 'claims.reason (aprobado)', 'driver_profiles.indep_status_reason', 'driver_stripe_accounts.paused_reason',
-      'driver_ledger.note', 'leg_charge_refunds.reason'];
+      'driver_ledger.note', 'leg_charge_refunds.reason', 'negocio_traspasos.end_reason', 'payout_holds.reason'];
     const SALEN = ['media.removed_note (admin)', 'photo_reports.note', 'recommendations.note', 'claims.reason (rechazado)', 'claims.note'];
     // Cada interna de texto libre del mapa tiene su caso aquí (una nueva sin caso pone esto en rojo).
     const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason', 'plan_subscriptions.pause_reason'].includes(k));
@@ -266,8 +277,9 @@ const ADM = '5705550199';
     ok(rec.length === 2 && rec.some((x) => x.status === 'approved' && 'reason' in x && x.reason === null) && rec.some((x) => x.status === 'rejected' && String(x.reason).includes(T['claims.reason (rechazado)'])),
       'reclamos: el motivo va en el rechazado y vacío en el aprobado (la columna sigue, el CSV no cambia de forma)');
     const fot = J(archivo('media'));
-    ok(fot.some((x) => x.removed_note === null) && fot.some((x) => String(x.removed_note).includes(T['media.removed_note (admin)'])) && fot.every((x) => !Object.keys(x).some((k) => k.startsWith('__sale__'))),
-      'fotos: la nota de la quitada por el equipo sale; la de la revisión, vacía; ninguna bandera interna en el archivo');
+    const VISIBLE = "No se publicó: no cumple las reglas de To'Latino.", deAdmin = (x) => String(x.removed_note).includes(T['media.removed_note (admin)']);
+    ok(fot.some((x) => x.removed_note === VISIBLE) && fot.every((x) => x.removed_note === null || x.removed_note === VISIBLE || deAdmin(x)) && fot.some((x) => String(x.removed_note).includes(T['media.removed_note (admin)'])) && fot.every((x) => !Object.keys(x).some((k) => k.startsWith('__sale__'))),
+      'fotos: la nota de la quitada por el equipo sale; la de la revisión nunca (va el motivo que ve en la pantalla); ninguna bandera interna en el archivo');
 
     // ── 2 · El archivo del negocio: el motivo de un plato oculto sale mientras está oculto ──
     console.log('2 · El archivo del negocio (catálogo)');
@@ -371,7 +383,7 @@ const ADM = '5705550199';
     r = await html(pa, '/cuenta/moderacion');
     ok(r.s === 200 && r.t.includes(tag('DEC')), `Moderación responde con la apelación decidida (${r.s})`);
     const M1 = sql(`select id from media where uploaded_by = '${UA}' and removed_reason = 'revision'`);
-    ok(r.t.includes(`/api/medios/revision/${M1}`), 'Moderación responde con la foto que quitó la revisión (su miniatura privada)');
+    ok(r.t.includes(M1) && r.t.includes('Subida desde tu cuenta') && !r.t.includes(`/api/medios/revision/${M1}`), 'Moderación responde con la foto que quitó la revisión: cuándo y dónde la subió, sin su miniatura');
     ok(!r.t.includes(T['media.rev_nota']), 'Moderación: la nota interna de la revisión de la foto no viaja (ni en la foto ni en la apelación)');
     ok(!r.t.includes(T['appeals.hidden_reason']), 'Moderación: la copia del motivo en la apelación no viaja');
 

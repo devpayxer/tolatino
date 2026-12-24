@@ -2,12 +2,13 @@
 /* ADM-USR · lista (Super Admin.dc.html secUsr / usrList): buscar por nombre, teléfono, correo o id; QUIÉN, ESTADO,
    «Más filtros» y ORDENAR. Tabla densa en escritorio, filas en el teléfono, paginador. Los filtros viven en la URL; el
    servidor filtra. Rango, compras, reportes recibidos y Wallet llegan con sus módulos. */
+import { direccionDe } from "@/app/_buscar/ir";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import type { FiltrosUsr } from "@/lib/admin-usuarios";
-import { useAncho } from "./Colas";
+import { Toast, useAncho, useToast } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 
 import { tec } from "@/lib/tec";
@@ -35,9 +36,9 @@ export function Usuarios({ filas, total, cab, f, porPagina }: { filas: Fila[]; t
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
   const { E2 } = useE2(), en = E2("", "x") === "x", EST = EST_USR(E2);
   const w = useAncho(), desk = w >= 1024;
-  const [q, setQ] = useState(f.q), [mas, setMas] = useState(f.mas.length > 0);
+  const [q, setQ] = useState(f.q), [mas, setMas] = useState(f.mas.length > 0), [toast, setToast] = useToast();
   useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const toggle = (k: "quien" | "est" | "mas", v: string) => { const l = f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]; ir({ [k]: l.join(",") || null }); };
   const chips = (k: "quien" | "est" | "mas", label: string, items: [string, string][]): Bloque => ({ type: "chips", k: label, items: items.map(([v, l]) => ({ l, v: f[k].includes(v) ? "selected" : "filter", onClick: () => toggle(k, v) })) });
   const hayFiltro = !!(f.q || f.quien.length || f.est.length || f.mas.length || f.rk || f.orden !== "last");
@@ -61,6 +62,7 @@ export function Usuarios({ filas, total, cab, f, porPagina }: { filas: Fila[]; t
   const abrir = (id: string) => router.push(`/admin/usuarios/${id}`);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <Toast t={toast} desk={desk} />
       <PanelBloques bloques={bloques} h1={desk ? 26 : 22} />
       <form onSubmit={(e) => { e.preventDefault(); ir({ q: q.trim() || null }); }} style={{ position: "relative" }}>
         <span style={{ position: "absolute", left: 15, top: 14.5, display: "grid" }}><A.Icon name="search" size={17} color="rgba(11,14,18,.6)" /></span>

@@ -159,7 +159,7 @@ const casos = [
   [G, F, 'case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end', 'h.business_id'],
   [G, F, "h.reply_at end, now()) > now() - interval '30 days'", "h.reply_at end, now()) > now() - interval '300 days'"],
   [G, AY, 'h.number as hnum, b.name as negocio', 'h.number as hnum, ${FOTO()} as adjunta, b.name as negocio'],
-  [G, RP, 'const encargo = x.enc && x.franja', 'const _p = "leerPersonalizado"; const encargo = x.enc && x.franja'],
+  [G, RP, 'const encargo = franjaRep(x.enc_franja)', 'const _p = "leerPersonalizado"; const encargo = franjaRep(x.enc_franja)'],
   [G, CO, 'h.encargo ? E2("Hablamos', 'false ? E2("Hablamos'],
   [G, MD, "'com_post', 'help', 'support'", "'com_post', 'support'"],
   [G, RS, 'then o.scheduled_at + interval', 'then o.sent_at + interval'],

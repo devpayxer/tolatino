@@ -13,7 +13,7 @@ export const generateMetadata = titulo("Vacante · To'Latino", "Opening · To'La
 export default async function Page({ params }: { params: Promise<{ id: string; job: string }> }) {
   const [{ id, job }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) notFound();
-  const [v, tz] = await Promise.all([vacanteDetalle(id, job, u?.id ?? null), zonaDeNegocio(id)]);
+  const [v, tz] = await Promise.all([vacanteDetalle(id, job, u?.id ?? null, lang), zonaDeNegocio(id)]);
   if (!v) notFound();
   return <Vacante v={v} tz={tz} negocio={id} sesion={!!u} es={lang === "es"} />;
 }

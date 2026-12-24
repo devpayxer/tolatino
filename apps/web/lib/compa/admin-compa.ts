@@ -8,6 +8,7 @@ import { estadoInterruptores, type EstadoInterruptores } from "./interruptores";
 import { motorActivo, type Motor, type Uso } from "./modelo";
 import { autoNegocios, type AutoNegocio } from "./respuesta-auto";
 import { gastoDelMes, type GastoMes } from "./tope";
+import { leerDinero, type CambioPrecio } from "@/lib/dinero-comun";
 
 /* 7c · Super Admin › El Compa (ADM-COMPA): Interruptores y tope (hueco #3 de fase7-compa.md: GASTADO ESTE MES · TOPE · POR NIVEL · al tope pasa
    a «Con una persona») y Conversaciones en solo lectura (lista con cursor, sin el texto: la ficha con el hilo y cada lectura anotada llega con
@@ -75,11 +76,12 @@ export async function datosCompaAdmin(s: Staff, f: { uso: string | null; resulta
 }
 
 /* Cambiar el tope (en dólares en la pantalla; en centavos en Configuración): la misma escritura con límites y auditoría de siempre. */
-export async function cambiarTope(s: Staff, dolares: string, motivo: string): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
-  const t = String(dolares ?? "").trim().replace(/[$,\s]/g, "");
-  if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return { ok: false, msg: "Escribe el tope en dólares, por ejemplo 100 o 150.50." };
-  const r = await cambiarConfig(s.id, "compa_tope_mes_cents", Math.round(Number(t) * 100), motivo);
-  return r.ok ? { ok: true, msg: `Tope nuevo: $${(r.v / 100).toFixed(2)} al mes. Vale desde la próxima llamada.` } : { ok: false, msg: r.msg }; /* dinero fijo: super admin */
+export async function cambiarTope(s: Staff, dolares: string, motivo: string, confirmado?: CambioPrecio[] | null): Promise<{ ok: true; msg: string } | { ok: false; msg: string; en?: string; confirma?: CambioPrecio[] }> {
+  if (!String(dolares ?? "").trim()) return { ok: false, msg: "Escribe el tope en dólares, por ejemplo 100 o 150.50." };
+  const n = leerDinero(dolares);
+  if (!n.ok) return { ok: false, msg: n.msg.es, en: n.msg.en };
+  const r = await cambiarConfig(s.id, "compa_tope_mes_cents", n.v, motivo, confirmado === undefined ? {} : { confirmado });
+  return r.ok ? { ok: true, msg: `Tope nuevo: $${(r.v / 100).toFixed(2)} al mes. Vale desde la próxima llamada.` } : r; /* dinero fijo: super admin */
 }
 
 /* 7d · La ficha de una conversación (Super Admin.dc.html compaDetail): QUIÉN · NEGOCIO · CANAL · RESULTADO · MOTIVO · CASO EN SOPORTE, el hilo
@@ -93,7 +95,14 @@ export type FichaConv = {
   msjs: { de: "user" | "compa" | "system"; t: string | null; fuente: string | null; motor: string | null; at: string }[];
   acciones: { tipo: string; estado: string; via: string | null; motivo: string | null; at: string }[];
   lecturas: { quien: string | null; at: string }[];
+  conCaso: boolean; nMsjs: number;                                                                 // S-73 · sin un caso abierto de esta conversación, el hilo no sale
 };
+/* 23 dic (S-73) · El hilo se lee solo con un caso abierto de ESA conversación: su caso de Soporte, la ayuda de la operación en que nació (escalada al equipo) o, si
+   fue una respuesta automática, el reporte de esa conversación con el negocio. Sin él, la ficha sale con sus cifras y sin el texto. */
+const CASO_COMPA = (c: string) => `(exists (select 1 from support_cases k where (k.id = ${c}.support_case_id or k.compa_conversation_id = ${c}.id) and k.status in ('new', 'in_progress', 'waiting', 'reopened'))
+  or exists (select 1 from help_requests h where h.id = ${c}.help_request_id and h.status = 'escalated')
+  or exists (select 1 from content_reports r join queue_items q on q.queue = 'chat' and q.subject_kind = 'chat_thread' and q.subject_id = r.target_id and q.status = 'open'
+              where r.target_kind = 'chat' and r.target_id = ${c}.chat_thread_id::text and r.status = 'open'))`;
 export async function fichaConversacion(s: Staff, numero: string): Promise<FichaConv | null> {
   if (!s.puede("compa", "editar")) return null;
   const n = String(numero ?? "").trim().toUpperCase();
@@ -106,15 +115,16 @@ export async function fichaConversacion(s: Staff, numero: string): Promise<Ficha
   });
   if (!c) return null;
   const [K, M, A, R, MK, H] = await Promise.all([
-    db().query<Omit<FichaConv, "msjs" | "acciones" | "lecturas" | "quien" | "negocio" | "marca" | "historial"> & { uid: string | null; unom: string | null; bid: string | null; bnom: string | null }>(
+    qAcceso<Omit<FichaConv, "msjs" | "acciones" | "lecturas" | "quien" | "negocio" | "marca" | "historial"> & { uid: string | null; unom: string | null; bid: string | null; bnom: string | null }>({ equipo: s.id },
       `select c.number as num, c.use as uso, c.channel as canal, c.surface as superficie, c.outcome as resultado, c.handoff_reason as motivo, c.ai, ci.name as ciudad,
               ${ISO("c.started_at")} as at, ${ISO("c.closed_at")} as cerrada, ${ISO("c.purged_at")} as purgada, c.user_id::text as uid,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as unom, b.id as bid, b.name as bnom,
-              o.number as operacion, k.number as caso
+              o.number as operacion, k.number as caso, ${CASO_COMPA("c")} as "conCaso", (select count(*)::int from compa_messages m where m.conversation_id = c.id) as "nMsjs"
          from compa_conversations c join cities ci on ci.id = c.city_id left join users u on u.id = c.user_id left join businesses b on b.id = c.business_id
          left join operations o on o.id = c.operation_id left join support_cases k on k.id = c.support_case_id
         where c.id = $1::bigint`, [c.id]),
-    qAcceso<FichaConv["msjs"][number]>({ equipo: s.id }, `select sender as de, text as t, source_label as fuente, engine as motor, ${ISO("at")} as at from compa_messages where conversation_id = $1::bigint order by at, id limit 200`, [c.id]),
+    qAcceso<FichaConv["msjs"][number]>({ equipo: s.id }, `select m.sender as de, m.text as t, m.source_label as fuente, m.engine as motor, ${ISO("m.at")} as at from compa_messages m join compa_conversations c on c.id = m.conversation_id
+        where m.conversation_id = $1::bigint and ${CASO_COMPA("c")} order by m.at, m.id limit 200`, [c.id]),
     db().query<FichaConv["acciones"][number]>(`select type as tipo, status as estado, confirmed_via as via, fail_reason as motivo, ${ISO("proposed_at")} as at from compa_actions where conversation_id = $1::bigint order by proposed_at`, [c.id]),
     db().query<FichaConv["lecturas"][number]>(
       `select nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, ${ISO("r.at")} as at

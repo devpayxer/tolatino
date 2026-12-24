@@ -102,6 +102,8 @@ export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie")
   }
   if (o.aprobado) return APROBADA;
   if (o.detail === "est") return { es: "Ya le mandaste el precio completo. Si no se va a hacer, cancela la visita.", en: "You already sent the full price. If it is not going ahead, cancel the visit." };
+  // Pasado el tiempo de «Llegué» ya no se puede mandar a marcarlo: lo que queda es «No se hizo» (KC).
+  if (o.detail !== "in" && o.prometio == null && o.fin >= o.lleg_tope) return { es: "Ya pasó el tiempo para marcarlo. Si fuiste y no había nadie, toca «No se hizo» y lo revisa el equipo de To'Latino.", en: "The time to mark it has passed. If you went and nobody was home, tap “It did not happen” and the To'Latino team reviews it." };
   if (o.detail !== "in") return { es: "Primero marca «Llegué». «No había nadie» es para cuando ya estás ahí.", en: "Mark “I arrived” first. “Nobody home” is for when you are already there." };
   if (o.ayuda_viva) return { es: "Esta visita tiene una Ayuda sin resolver: lo que pasó se decide ahí.", en: "This visit has an open help request: what happened is settled there." };
   // Desde esa hora el cliente puede decir «No llegó»: quien no lo marcó a tiempo cancela, y vuelve lo pagado. En una urgencia no hay depósito que perder y, después de «Llegué», la persona
@@ -194,7 +196,8 @@ export const yaDijeron = (det: Record<string, unknown> | null | undefined): "si"
 export type Salida = {
   puede: boolean;
   // solicitud: nadie la confirmó · a_tiempo · tarde: dentro del plazo del negocio · confirmo_tarde: también dentro, pero el negocio la confirmó cuando ya corría · pasada: también dentro, pero el negocio la pasó a otra persona del equipo · camino: el negocio ya va para allá · no_llego: pasó la franja y nadie llegó.
-  razon: "solicitud" | "a_tiempo" | "confirmo_tarde" | "pasada" | "tarde" | "camino" | "no_llego";
+  // lic_vencida (H-3): venció la licencia de ese servicio (la marca lib/cita-licencia.ts) y la visita no ha empezado: cancelar no cuesta y vuelve todo, aunque sea tarde o vayan en camino; así se lo dice el aviso.
+  razon: "solicitud" | "a_tiempo" | "confirmo_tarde" | "pasada" | "tarde" | "camino" | "no_llego" | "lic_vencida";
   vuelve: number;   // de lo cobrado, lo que se devuelve
   queda: number;    // de lo cobrado, lo que se queda el negocio
   retenido: number; // lo retenido sin cobrar, que se suelta
@@ -202,7 +205,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; ido: boolean; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "pasada" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : o.ido ? "a_tiempo" /* Decisión DE · si el negocio ya no da servicio, todo vuelve */ : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : conf && (!d || road) && o.det.lic_vencida ? "lic_vencida" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : o.det?.pasada === true && o.mins_to > 0 ? "pasada" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.
@@ -341,12 +344,13 @@ async function cerrarSinMarcar(a: Avisos, numero: string | null) {
 const sinRepetir = (s: string) => { const r = s.replace(/^(No se cobró nada|Nothing was charged): /, ""); return r.charAt(0).toUpperCase() + r.slice(1); };
 async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string; cobra: boolean }) {
   if (x.cobra) await cobrarAntesDeCerrar(x.id); // la que va a quedar hecha: su depósito se cuenta antes de cerrar
+  let rep: import("./planes").Reposicion | null = null; // la visita que repone a esta, si es de un plan
   let rebaja = false, hablada = false; // había una rebaja acordada en la Ayuda: la revisa el equipo · se cierra después de hablarse en la Ayuda o con el equipo
   const que = await tx(async (c): Promise<"cerrada" | "hecha" | "equipo" | "vencida" | null> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
     await ponerAcceso(c, { sistema: "barrido-citas" });
-    const o = (await c.query<{ live: boolean; si: boolean; v: number; visto: boolean; dijo: boolean; decide: boolean; hay: boolean; held: boolean }>(
-      `select o.status_detail is not distinct from 'live' as live, o.details #>> '{sm,si}' is not null as si, coalesce((o.details #>> '{sm,v}')::int, 0) as v, o.details #>> '{sm,eq}' is not null as visto, ${RECLAMO_CONTESTADO} as dijo, ${DECIDE_EQUIPO} as decide,
+    const o = (await c.query<{ live: boolean; si: boolean; v: number; visto: boolean; dijo: boolean; decide: boolean; hay: boolean; held: boolean; plan: string | null }>(
+      `select o.status_detail is not distinct from 'live' as live, o.details->>'plan' as plan, o.details #>> '{sm,si}' is not null as si, coalesce((o.details #>> '{sm,v}')::int, 0) as v, o.details #>> '{sm,eq}' is not null as visto, ${RECLAMO_CONTESTADO} as dijo, ${DECIDE_EQUIPO} as decide,
               exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('held', 'captured', 'partially_refunded')) as hay, exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held') as held
          from operations o join cities c on c.id = o.city_id where o.id = $1::bigint and ${SIN_MARCAR} for update of o`, [x.id])).rows[0];
     if (!o) return null;
@@ -379,7 +383,8 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
     else await ev("expired", "Nadie dijo cómo terminó: se cerró sin cobrar nada nuevo", "Nobody said how it ended: closed with nothing new charged");
     // Lo que se les dijo al preguntar: el depósito vuelve. El que sigue retenido se suelta siempre: esa cita ya no se va a cobrar (lo retenido de un estimado lo suelta estimados › repararEstimados).
     if ((callan && o.v === 1 && o.hay) || o.held) await seDebe(c, { opId: x.id, idem: llaveSalida(x.number), motivo: { es: "Nadie dijo si la cita se hizo", en: "Nobody said if the booking happened" }, por: "policy", actorId: null, kinds: ["deposit"] });
-    // La visita de un plan mensual no lleva depósito: no hay nada que devolver. Aquí, en esta transacción, se conecta su reposición cuando se junte Hogar 2 (planes › reponerVisita).
+    // La visita de un plan mensual no lleva depósito: se cierra sin haberse dado, así que se repone (una sola; si en la Ayuda ya se repuso, no hace nada: planes › reponerVisita).
+    if (o.plan) rep = await (await import("./planes")).reponerVisita(c, x.id, "silencio");
     return "vencida";
   });
   // Sin retenciones que liquidar (SIN_MARCAR y DECIDE_EQUIPO): no cobra nada nuevo; devuelve lo que toque de la rebaja.
@@ -392,6 +397,7 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   const L = await saldar(llaveSalida(x.number)), t = L.length ? dineroCliente(L) : null;
   await a.cliente(x.number, hablada ? "cita_hablada" : "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : t ? { es: ` ${sinRepetir(t.es)}`, en: ` ${sinRepetir(t.en)}` } : "" });
   await a.negocio(x.number, hablada ? "biz_cita_hablada" : "biz_cita_sinmarcar", { dinero: L.length ? dineroNegocio(L) : "" });
+  if (rep) await (await import("./planes")).avisarReposicion(x.number, rep, "otro");
   await dicho(llaveSalida(x.number));
 }
 

@@ -30,7 +30,8 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D }), cp = PAS.pasarela.cuentaPagos.bind(PAS.pasarela);
     PAS.pasarela.cuentaPagos = async (a, p) => { pausas.push([a, p]); return cp(a, p); };
     const auditar = (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, J(a.before ?? null), J(a.after ?? null), a.reason ?? null]);
-    const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar } };
+    const TARRO = new Map(); // las cookies de este aparato (el código queda atado a él, S-94)
+    const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: (k) => (TARRO.has(k) ? { value: TARRO.get(k) } : undefined), set: (k, v) => TARRO.set(k, v) }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar } };
     return (f) => cargarApp(`apps/web/${f}.ts`, ST);
   };
   const LA = proceso(A), LB = proceso(B), q = async (t, p) => (await O.query(t, p)).rows, v1 = async (t, p) => (await q(t, p))[0];
@@ -146,6 +147,19 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       let a = [...await avisos(cli, pend.numero), ...await avisos(cli, cambio.numero), ...await avisos(cli, pagado.numero)]; ok(a.length === 3 && a.every((y) => y.tpl === 'cierre_cliente') && limpio(a) && /50/.test(a[2].body), 'un aviso por cada una, con su dinero y sin el porqué', a);
       a = await avisos(cli, neutra.numero); ok(a.length === 1 && a[0].tpl === 'sal_cierre' && limpio(a) && !`${a[0].title}${a[0].body}`.includes('Casa'), 'salud: neutro, sin el nombre del lugar', a);
       ok((await PC.cerrarLoNoAceptado({ negocio: b })) === 0 && (await avisos(cli, pend.numero)).length === 1 && (await de(pagado)).n === 1, 'otra vez: nada cambia');
+      // La base lo cree retenido y Stripe ya lo cobró: vuelve entero, el aviso lo dice y la deuda queda cerrada y contada. Con una devolución de antes ya en camino, no sale otra.
+      { const c1 = await op(b, cli, 'appointment', { pago: 'held' }), c2 = await op(b, cli, 'appointment', { pago: 'captured' }); await S.query(`update sim_intents set status = 'succeeded', captured_cents = 5000 where id = (select stripe_payment_intent from payments where id = $1::bigint)`, [c1.pid]);
+        await S.query('begin'); const v = await COB.anotarDevolucionPago(S, { paymentId: c2.pid, centavos: 5000, por: 'policy', actorId: null, motivo: 'Antes', idem: `cierre-${c2.pid}`, nadieMira: true }); await S.query('commit');
+        await PC.cerrarLoNoAceptado({ negocio: b }); const z1 = await de(c1), l1 = await avisos(cli, c1.numero), d1 = await v1(`select status, told_at is not null as dicho from refund_dues where operation_id = $1::bigint`, [c1.id]);
+        ok(z1.st === 'cancelled' && z1.dev === 5000 && z1.n === 1 && z1.rst === 'done' && l1.length === 1 && /50/.test(l1[0].body) && d1.status === 'done' && d1.dicho && !(await v1(`select 1 as x from money_alerts where kind = 'refund_stuck' and subject_id like '%' || $1`, [c1.id])), 'retenida en la base y ya cobrada en Stripe: vuelve sola, con un aviso', { z1, l1, d1 });
+        if (v.ok) await COB.ejecutarDevolucionPago(v.id, { nadieMira: true }); await S.query(`update refund_dues set next_at = now(), created_at = created_at - interval '5 minutes' where operation_id = $1::bigint`, [c2.id]); await LA('lib/devolucion-sola').barrerDeudas(c2.numero);
+        const z2 = await de(c2); ok(v.ok && z2.st === 'cancelled' && z2.dev === 5000 && z2.n === 1, 'con una devolución de antes ya en camino, no sale otra', { v, z2 }); }
+      // Lo que se debe y no se ha pedido cuenta antes de reanudar los pagos.
+      { const c3 = await op(b, cli, 'appointment', { pago: 'captured' }), debe = async () => { const c = await A.connect(); try { await c.query('begin'); return await LA('lib/frenar-negocio').porDevolver(c, b); } finally { await c.query('rollback'); c.release(); } }, d0 = await debe();
+        await S.query(`insert into refund_dues (operation_id, idem_key, reason, initiated_by) values ($1::bigint, 'cierre-op-' || $1::text, '{"es":"Prueba","en":"Test"}', 'policy')`, [c3.id]); const d1 = await debe();
+        ok(d1.n === d0.n + 1 && d1.centavos === d0.centavos + 5000 && d1.clave !== d0.clave, 'lo que se debe y no se ha pedido cuenta', { d0, d1 });
+        await S.query(`update refund_dues set created_at = created_at - interval '5 minutes' where operation_id = $1::bigint`, [c3.id]); await LA('lib/devolucion-sola').barrerDeudas(c3.numero); const d2 = await debe();
+        ok((await de(c3)).dev === 5000 && d2.n === d0.n && !(await avisos(cli, c3.numero)).length && !(await avisos(DU, c3.numero)).length, 'el barrido la salda y deja el aviso a su motor', { d2, a: await avisos(cli, c3.numero) }); await S.query(`update operations set status = 'cancelled' where id = $1::bigint`, [c3.id]); }
       // El proceso se cortó antes del aviso: el barrido lo manda, una vez.
       await S.query(`delete from notif_once where key like $1`, [`cierre:${pend.id}:%`]); await q(`update notifications set ref_id = 'x' where user_id = $1::uuid and ref_id = $2`, [cli, pend.numero]); await q(`update operations set cancelled_at = now() - interval '5 minutes' where id = $1::bigint`, [pend.id]);
       await PC.barrerCierres(); await PC.barrerCierres(); ok((await avisos(cli, pend.numero)).length === 1, 'el aviso que no salió sale en el barrido, una vez');
@@ -162,7 +176,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       { const post = (await S.query(`insert into business_posts (business_id, city_id, kind, title, status, audience, coupon_code, coupon_off_cents, coupon_min_cents, coupon_uses, ends_at) values ($1, 'hzl', 'cupon', 'Cupón de prueba', 'live', 'fol', 'VIVO2024', 500, 1000, 5, now() + interval '5 days') returning id::text`, [b])).rows[0].id, ped = await op(b, cli, 'order');
         await S.query(`update operations set coupon_post_id = $2::bigint, discount_cents = 500 where id = $1::bigint`, [ped.id, post]); await S.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, 'hzl', $3::uuid, $4::bigint, 'VIVO2024', 500)`, [post, b, cli, ped.id]);
         await PC.cerrarUna(ped.id); ok((await de(ped)).st === 'cancelled' && (await v1(`select status from follower_coupon_uses where operation_id = $1::bigint`, [ped.id])).status === 'devuelto', 'el cupón que usó vuelve'); }
-      const F = await LA('lib/citas-flujo').citaCliente(cli, conf.numero, 'cancelar'); x = await de(conf); ok(F.ok && x.st === 'cancelled' && x.dev === 5000, 'y lo aceptado se puede cancelar y vuelve entero', { F, x });
+      const F = await LA('lib/citas-flujo').citaCliente(cli, conf.numero, 'cancelar', undefined, 'user', 0); x = await de(conf); ok(F.ok && x.st === 'cancelled' && x.dev === 5000, 'y lo aceptado se puede cancelar y vuelve entero', { F, x });
       // La persona pide borrar su cuenta.
       const vb = await negocio(DU), u = await persona('Pablo'), p1 = await op(vb, u, 'appointment', { pago: 'held' }), p2 = await op(vb, u, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }), otro = await op(vb, cli, 'appointment', { pago: 'held' });
       await borrar(u, true); await PC.cerrarLoNoAceptado({ persona: u }); x = [await de(p1), await de(p2), await de(otro)];
@@ -175,7 +189,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       const vd = await persona('Vero'), suyo = await negocio(vd), pe = await op(suyo, cli, 'appointment', { pago: 'held' }); await borrar(vd, true); await PC.cerrarLoNoAceptado({ persona: vd }); ok((await de(pe)).st === 'cancelled', 'el dueño único que se va: lo de sus clientes sin aceptar también');
       // Evento privado con depósito, de un negocio que se fue: tarde o a tiempo, vuelve entero.
       const ev = await op(b, cli, 'private_event', { st: 'confirmed', acepto: true, pago: 'captured', cuando: '1 hour', det: { k: 'evp' } }); await S.query(`update operations set deposit_cents = 5000 where id = $1::bigint`, [ev.id]);
-      const E = await LA('lib/evento-privado').cancelarEvp(cli, ev.numero); x = await de(ev); ok(E.ok && x.dev === 5000 && !E.perdio, 'evento privado: el depósito vuelve entero aunque falte una hora', { E, x });
+      const E = await LA('lib/evento-privado').cancelarEvp(cli, ev.numero, 0); x = await de(ev); ok(E.ok && x.dev === 5000 && !E.perdio, 'evento privado: el depósito vuelve entero aunque falte una hora', { E, x });
     }
     await q(`update feature_flags set enabled = $1 where key = 'operaciones.partes_vivas'`, [antes]);
 
@@ -228,6 +242,14 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       { const vistas = [], q0 = A.query; A.query = function (t, ...z) { if (typeof t === 'string' && t.includes('with ido as materialized') && t.includes("'sinMarcar")) return q0.call(this, t, ...z).then((y) => { vistas.push(...y.rows.map((w) => w.numero)); return y; }); return q0.call(this, t, ...z); };
         try { await PL.barrerVisitasSinDar(); } finally { delete A.query; } ok(![empezo, dis, p].some((y) => vistas.includes(y.v.numero)), 'la vuelta siguiente ya no las mira', vistas.slice(0, 10)); }
       const r = await PL.planCliente(p.u, p.numero, 'cancelar'); ok(r.ok && (await de(p)).n === 1, 'cancelar después no devuelve otra vez', r);
+      // Una visita con «No había nadie» que ya se repuso no cuenta como dada: manda la que la repone.
+      const rep = async (det) => { const w = await nuevo({ st: 'done', dt: 'noshow', visita: '-6 days' });
+        const w2 = await op(b, w.u, 'appointment', { st: 'confirmed', acepto: true, cuando: '-2 days', monto: 0, det: { rubro: 'hogar', dom: true, plan: w.numero, repone: w.v.numero, svc: { es: 'Plan casa', en: 'Home plan' } } });
+        await S.query(`update payments set captured_at = now() - interval '8 days' where id = $1::bigint`, [w.pid]); await S.query(`update operations set details = details || $2::jsonb where id = $1::bigint`, [w.v.id, J(det(w2.numero))]);
+        await PL.visitaSinMarcar(w2.id); await vence(w2); const que = await PL.visitaSinMarcar(w2.id); return { que, x: await de(w), v: await de(w2) }; };
+      const r1 = await rep((n) => ({ repuesta: n, repuestaPor: 'nadie' })), r2 = await rep(() => ({ cuenta: true }));
+      ok(r1.que === 'devuelta' && r1.x.dev === 14900 && r1.x.n === 1 && r1.v.st === 'cancelled', '«No había nadie» ya repuesta y la nueva sin dar: vuelve entero lo de ese mes, una vez', r1);
+      ok(r2.que === 'nada' && r2.x.n === 0, '«No había nadie» que cuenta como dada: no vuelve nada', r2);
       // El negocio vuelve: el mes devuelto no deja una visita gratis.
       const g = await nuevo(); await q(`update plan_subscriptions set next_charge_on = current_date + 400 where id = $1::bigint`, [g.sub]); await PL.barrerVisitasSinDar(); await vence(g.v); await PL.barrerVisitasSinDar(); await PL.barrerPlanes({ numero: g.numero }); await estado(b, 'active'); await PL.barrerPlanes({ numero: g.numero });
       const f = await g.fila(); ok((await de(g)).dev === 14900 && f.st === 'active' && f.cobro === f.visita, 'el negocio vuelve: la próxima visita se cobra su día', f);
@@ -272,13 +294,22 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       for (let i = 0; i < 6; i++) { const u = await persona('Rita'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PL.visitaSinMarcar(p.v.id), PLB.visitaSinMarcar(p.v.id)]); const x = await de(p); if (r.filter((y) => y === 'devuelta').length !== 1 || x.n !== 1 || x.dev !== 14900 || (await avisos(u, p.v.numero, 'plan_visita_dev')).length !== 1) mal.push({ r, x }); }
       ok(!mal.length, 'la visita sin marcar, dos barridos a la vez, 6 veces: una devolución y un aviso', mal);
       mal = []; gana = { empieza: 0, vuelve: 0 };
-      for (let i = 0; i < 10; i++) { const u = await persona('Rosa'), p = await plan(b, u); await vence(p.v); const par = [() => PLB.visitaSinMarcar(p.v.id), () => CF.citaPaso(b, p.v.numero, 'camino', DU)]; 
+      for (let i = 0; i < 10; i++) { const u = await persona('Rosa'), p = await plan(b, u); await vence(p.v); const par = [() => PLB.visitaSinMarcar(p.v.id), () => CF.citaPaso(b, p.v.numero, 'sehizo', DU)]; /* pasado el tope de llegada ya no vale «Voy en camino»: el negocio dice «Sí, se hizo» */ 
         const r = i === 0 ? [await par[0](), await par[1]()] : i === 9 ? [await par[1](), await par[0]()] : await Promise.all([new Promise((s) => setTimeout(s, i * 5)).then(par[0]), par[1]()]), x = await de(p), v = await de(p.v);
-        if (v.st === 'confirmed' && v.dt === 'road' && x.n === 0) gana.empieza++; else if (v.st === 'cancelled' && x.n === 1 && x.dev === 14900) gana.vuelve++; else mal.push({ r, x, v }); }
-      ok(!mal.length && gana.empieza && gana.vuelve, `el barrido y quien la empieza a la vez, 10 veces: o se hace o vuelve, nunca las dos (${gana.empieza} empezadas, ${gana.vuelve} devueltas)`, mal);
+        if (v.st === 'confirmed' && v.dt === 'ready' && x.n === 0) gana.empieza++; else if (v.st === 'cancelled' && x.n === 1 && x.dev === 14900) gana.vuelve++; else mal.push({ r, x, v }); }
+      ok(!mal.length && gana.empieza && gana.vuelve, `el barrido y el negocio que dice «Sí, se hizo» a la vez, 10 veces: o se hizo o vuelve, nunca las dos (${gana.empieza} hechas, ${gana.vuelve} devueltas)`, mal);
       mal = [];
       for (let i = 0; i < 6; i++) { const u = await persona('Raúl'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PLB.visitaSinMarcar(p.v.id), PL.planCliente(u, p.numero, 'cancelar').catch((e) => ({ ok: false, e: e.message }))]); const x = await de(p); if (x.n > 1 || x.dev > 14900 || r[1].e || !r[1].ok) mal.push({ r, x }); }
       ok(!mal.length, 'el barrido y quien cancela su plan a la vez, 6 veces: nunca dos devoluciones ni un candado cruzado', mal);
+      mal = [];
+      for (let i = 0; i < 6; i++) { const u = await persona('Raisa'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PLB.visitaSinMarcar(p.v.id).catch((e) => e.message), CF.citaCliente(u, p.v.numero, 'cancelar').catch((e) => ({ ok: false, e: e.message }))]), x = await de(p); if (x.n > 1 || x.dev > 14900 || r[1].e || !['devuelta', 'nada'].includes(r[0]) || (r[0] === 'devuelta') !== (x.dev === 14900)) mal.push({ r, x }); }
+      ok(!mal.length, 'el barrido y quien cancela esa visita a la vez, 6 veces: una sola devolución como mucho y ningún candado cruzado', mal);
+      // El orden de todos: la visita, el plan y después el cobro. Con el plan tomado por otro, el barrido espera sin haber tomado el cobro.
+      { const u = await persona('Rufo'), p = await plan(b, u); await vence(p.v); const T = await O.connect(); let libre = false, r = null;
+        try { await T.query('begin'); await T.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [p.sub]); const va = PLB.visitaSinMarcar(p.v.id).catch((e) => e.message);
+          for (let i = 0; i < 100 && !(await v1(`select 1 as x from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.usename = 'tolatino_app' and a.query like '%plan_subscriptions s%for update of s%'`)); i++) await new Promise((s) => setTimeout(s, 50));
+          libre = await T.query(`select 1 from payments where id = $1::bigint for update nowait`, [p.pid]).then(() => true, () => false); await T.query(libre ? 'commit' : 'rollback'); r = await va;
+        } finally { T.release(); } ok(libre && r === 'devuelta' && (await de(p)).n === 1, 'el barrido toma el plan antes que el cobro, como el cobro del mes y la tarjeta: no se cruzan', { libre, r }); }
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {

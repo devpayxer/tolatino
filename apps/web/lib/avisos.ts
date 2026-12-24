@@ -16,7 +16,11 @@ import { enviarSms, hayEnvioSms } from "./sms";
    ningún teléfono con avisos para esa plantilla, o el push no llegó: queda «respaldo» y lo suelta smsRespaldo) o «nunca». Guardián smsSoloRespaldo. */
 /* AO · Un valor puede venir en los dos idiomas ({ es, en }): sale el de quien lo recibe (la marca «Anfitriona» · «Host» junto al nombre de una voz). */
 type Vars = Record<string, string | number | { es: string; en: string }>;
-const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}/g, (_, k: string) => { const x = v[k]; return x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x); });
+/* 23 dic (ADM-2) · «{motivo}. Puedes apelar.» con un motivo que ya termina en punto (o ? ! …) salía «..»: el punto de la plantilla solo va si el valor no cierra ya la frase. */
+const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}(\.?)/g, (_, k: string, punto: string) => {
+  const x = v[k], s = x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x);
+  return punto && /[.!?…]\s*$/.test(s) ? s.trimEnd() : s + punto;
+});
 const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "object" && x ? (es ? x.es || x.en : x.en || x.es) : x]));
 
 /* 9l · El SMS de un aviso sale por EL ÚNICO CAMINO (lib/sms: sms_outbox con reintentos y estado de entrega; guardián smsConReintento). Aquí solo se
@@ -45,7 +49,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
 
 /* 7h · ¿Este teléfono pidió STOP al número de SMS de To'Latino? (compa_canal_consent; la última palabra manda). Ante la duda (la base falla), no se
    manda: mejor un SMS de menos que uno a quien pidió que no. */
-async function enBajaSms(tel: string): Promise<boolean> {
+export async function enBajaSms(tel: string): Promise<boolean> {
   try {
     const { huella } = await import("./cifrado");
     return !!(await db().query<{ v: boolean }>(`select compa_canal_en_baja($1, 'sms', null) as v`, [huella(tel)])).rows[0]?.v;
@@ -269,13 +273,20 @@ export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "o
     const q = await qAcceso<{ st: string; amt: number }>({ sistema: "avisos" }, `select p.status as st, coalesce(nullif(p.held_cents, 0), p.amount_cents) as amt from payments p join operations o on o.id = p.operation_id where o.number = $1 and o.kind = 'order' and p.kind in ('full', 'deposit') order by (p.status = 'held') desc, p.id desc limit 1`, [numero]).then((r) => r.rows, () => null);
     const h = q?.[0], dc = await import("./devolucion-cancelar"), neutro = { es: " Mira en tu pedido lo que pasó con tu pago.", en: " Check your order to see what happened with your payment." };
     dinero = !q ? neutro : !h || h.st === "failed" ? { es: " No se te cobró nada.", en: " You were not charged." } : h.st === "held" ? dc.sinSoltarCliente(h.amt)
-      : h.st === "released" ? { es: ` No se te cobró nada: se soltó la retención de ${dc.usdTxt(h.amt)} de tu tarjeta.`, en: ` You were not charged: the ${dc.usdTxt(h.amt)} hold came off your card.` } : neutro;
+      : h.st === "released" ? { es: ` No se te cobró nada: se soltó la retención de ${dc.usdTxt(h.amt)} de tu tarjeta.`, en: ` You were not charged: the ${dc.usdTxt(h.amt)} hold came off your card.` } : await loDevuelto(numero) ?? neutro;
     if (o.cx) { const m = (await import("./pedido-cancelar-comun")).motivoCxNegTexto(o.cx.m, o.cx.t), d = dinero as { es: string; en: string }; dinero = { es: ` Motivo: ${m.es}.${d.es}`, en: ` Reason: ${m.en}.${d.en}` }; } // dueno-7 · primero por qué, después el dinero
   }
   // C-6 · El plazo de un cambio: la hora de hoy o, en un encargo, el día y la hora.
   if (tpl === "ord_cambio") return void (await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.plazo ? (await import("./encargos-comun")).momentoTexto(o.plazo) : { es: `las ${o.hora}`, en: o.hora } }, { href: `/pedido/${numero}`, ref: ["order", numero] }));
   const num = tpl === "ord_exp" ? (await import("./pedido-tarde-comun")).verNumero(numero) : numero; // las plantillas nuevas traen el número sin «#»
-  await avisar(o.uid, tpl, { negocio: o.negocio, num, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
+  const salio = await avisar(o.uid, tpl, { negocio: o.negocio, num, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
+  if ((tpl === "ord_no" || tpl === "ord_exp") && salio !== false) { const D = await import("./devolucion-sola"); await D.dicho(D.llaveSalida(numero)); } // S-82 · ya sabe qué pasó con su dinero
+}
+/* S-82 · Lo que Stripe ya había cobrado de un pedido que no se aceptó: vuelve solo, y se dice cómo va. null = no hay nada escrito que decir. */
+async function loDevuelto(numero: string): Promise<{ es: string; en: string } | null> {
+  const D = await import("./devolucion-sola"), L = await D.saldar(D.llaveSalida(numero)).catch(() => []);
+  if (!L.length) return null;
+  const t = D.dineroCliente(L); return { es: ` ${t.es}`, en: ` ${t.en}` };
 }
 /* 9l · «Tu pedido llegó» (L272): solo un pedido con entrega (stage delivered), una vez. Lo llaman el negocio (Hoy) y el repartidor al entregar.
    9n · También el envío del mercado que entrega el repartidor (merc_entregado, con su número M-… y su pantalla). */

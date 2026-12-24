@@ -60,6 +60,14 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
     await m.getByRole('button', { name: 'Salir de la fila' }).click(); await m.getByRole('button', { name: 'Sí, salir' }).click(); await m.getByText('Saliste de la fila.').waitFor();
     ok(viva('status') === 'left' && await m.getByText('La fila está en pausa').isVisible() && (await m.getByRole('button', { name: /^Anotarme/ }).count()) === 0, 'salió, y con la pausa no se puede anotar');
     ok(sql(`select count(*) from audit_entries where target_id = '${BIZ}' and action like 'fila.%' and coalesce(after::text, '') ilike '%zulmira%'`) === '0', 'la auditoría no guarda nombres');
+    // 6 · «Cerrar por hoy» y «Quitar» preguntan: hay gente esperando (COM-13)
+    const cerrado = () => sql(`select coalesce(closed_on::text, '-') from businesses where id = '${BIZ}'`), zul = () => sql(`select status from walkin_queue where business_id = '${BIZ}' and guest_name = 'Zulmira' order by id desc limit 1`);
+    for (const [p, k] of [[t, 'tel'], [d, 'pc']]) {
+      await p.goto(B + P + '/hoy'); const boton = p.getByRole('button', { name: 'Cerrar por hoy', exact: true }).locator('visible=true').first(); await boton.click();
+      const nota = p.getByText(/^Hay 1 en la fila de hoy\. Si cierras/).locator('visible=true').first(); await nota.waitFor(); await p.waitForTimeout(900); const caja = await p.getByRole('button', { name: 'Seguir abierto' }).boundingBox(); ok(caja && caja.y >= 0 && caja.y + caja.height <= (k === 'tel' ? p.viewportSize().height - 70 : p.viewportSize().height), `${k}: la respuesta queda a la vista, no debajo de la barra (${Math.round(caja.y)})`); await shot(p, `fila-cerrar-${k}.png`); ok(cerrado() === '-', `${k}: con gente en la fila, un toque no cierra: dice cuántos hay`);
+      await p.getByRole('button', { name: 'Seguir abierto' }).click(); await boton.waitFor(); await p.getByRole('button', { name: 'Quitar', exact: true }).first().click(); const seg = p.getByText('¿Lo quitas de la fila? Pierde su lugar.', { exact: false }).first(); await seg.waitFor(); await seg.scrollIntoViewIfNeeded(); await shot(p, `fila-quitar-${k}.png`);
+      ok(zul() === 'waiting' && await cabe(p), `${k}: «Quitar» pregunta antes`); await p.getByRole('button', { name: 'Dejarlo', exact: true }).click(); }
+    await d.getByRole('button', { name: 'Quitar', exact: true }).first().click(); await d.getByRole('button', { name: 'Sí, quitar' }).click(); await d.getByText('Salió de la fila.').first().waitFor(); ok(zul() === 'removed', 'y con el sí, sale');
     ok(!err.length, `sin errores en la página (${err.join(' · ').slice(0, 200)})`);
     console.log(`✓ fila-hoy-ui: ${n}/${n}`);
   } finally {

@@ -240,12 +240,15 @@ export const millasCasa = (n: 1 | 2) => `(select ${MILLAS_ZONA("a.geo", "y.bgeo"
 /* BEL-4 · Una cita de Belleza a domicilio (details.dom y sin rubro) guarda su dirección como la de Auto (address_text, address_ref y address_geom), y sale por aquí. */
 const DOM_PERSONA = `(o.kind = 'appointment' and o.details->>'dom' = 'true' and not (o.details ? 'rubro'))`;
 
-export async function direccionCita(c: Q, q: { negocio: string; opId: string | number } | { negocio: string; solicitudId: string | number }): Promise<DirVista | null> {
+/* La exacta de Belleza, solo a quien va (la persona de la cita) o al dueño, y con el negocio activo; los demás que atienden «Hoy y pedidos» ven las millas. `mira`: el usuario que la abre. */
+const VA_O_DUENO = `(not ${DOM_PERSONA} or (b.status = 'active' and exists (select 1 from business_members v where v.business_id = o.business_id and v.user_id = uuid_o_nulo($4) and v.status = 'active' and (v.kind = 'owner' or v.id = o.member_id))))`;
+
+export async function direccionCita(c: Q, q: { negocio: string; opId: string | number; mira?: string } | { negocio: string; solicitudId: string | number }): Promise<DirVista | null> {
   const puede = !soloLectura(), id = String("opId" in q ? q.opId : q.solicitudId);
   if (!ID.test(id)) return null;
   const f = ("opId" in q
     ? await c.query<FilaDir>(
-      `with o as (select o.user_id, o.details as d, ($3::boolean and o.status = 'confirmed') as ok, b.geo as bgeo,
+      `with o as (select o.user_id, o.details as d, ($3::boolean and o.status = 'confirmed' and ${VA_O_DUENO}) as ok, b.geo as bgeo,
                          coalesce(o.details#>>'{casa,dir}', case when o.details#>>'{donde,k}' = 'casa' then o.details#>>'{donde,t}' end, o.details#>>'{pickup,t}', case when ${DOM_PERSONA} then o.address_text end) as dir,
                          case when ${DOM_PERSONA} then o.address_ref end as nota, case when ${DOM_PERSONA} then o.address_geom end as punto
                     from operations o join businesses b on b.id = o.business_id
@@ -253,7 +256,7 @@ export async function direccionCita(c: Q, q: { negocio: string; opId: string | n
             x as (select o.*, coalesce(o.punto, (select a.geo from user_addresses a where a.user_id = o.user_id and ${TEXTO_DIR} = o.dir
                                   and (a.id in (uuid_o_nulo(o.d#>>'{donde,id}'), uuid_o_nulo(o.d#>>'{pickup,id}')) or a.id = (select h.address_id from user_homes h where h.id = uuid_o_nulo(o.d#>>'{casa,id}') and h.user_id = o.user_id)) limit 1)) as g from o)
        select x.ok, case when x.ok then x.dir end as dir, case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada, case when x.ok then x.nota end as ref,
-              ${MILLAS_ZONA("x.g", "x.bgeo")} as millas from x where x.dir is not null`, [id, q.negocio, puede])
+              ${MILLAS_ZONA("x.g", "x.bgeo")} as millas from x where x.dir is not null`, [id, q.negocio, puede, q.mira ?? ""])
     : await c.query<FilaDir>(
       `with x as (select r.form#>>'{casa,dir}' as dir, ($3::boolean and o.id is not null and o.status = 'confirmed') as ok, ${millasCasa(2)} as millas
                     from service_requests r left join operations o on o.id = r.operation_id and o.business_id = $2

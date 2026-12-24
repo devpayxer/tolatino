@@ -15,7 +15,7 @@ They are all our own (only To'Latino reads them) and none is used for ads.
 | Cookie | What for | How long |
 |---|---|---|
 | `tl_s` | Your session: so you stay signed in to your account. | 180 days, or until you sign out. |
-| `tl_dev` | A random number for this browser, for our own analytics and to stop abuse. It does not say who you are. | 5 years. |
+| `tl_dev` | A random number for this browser, for our own analytics and to stop abuse. On its own it does not say who you are, but To'Latino links it to the accounts that sign in from that browser. | 5 years. |
 | `tl_lang` | Your language (Spanish or English). | 1 year. |
 | `tl_loc` | The city you are viewing and where nearby is measured from. If you tapped «Use my location», that point is stored in this cookie, not in your account. | 1 year. |
 | `tl_bk` | The key to open your tickets with no signal. It only exists in My tickets. | 180 days, or until you sign out. |

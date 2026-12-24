@@ -2537,7 +2537,16 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Super Admin, Auditoría** (23 dic): enseña solo las 50 últimas filas, sin filtro por acción ni persona.
 - [ ] **→ 9b** · **Avisos después de contestar** (23 dic): no se repiten si el servidor cae de golpe en ese instante; garantizarlo pide una tabla de pendientes.
 - [ ] **→ 9b** · **Seguridad · S-65** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
-- [ ] **→ 9b** · **Seguridad · S-47** · segunda pieza, pendiente; bloquea abrir la Comunidad.
+- [ ] **→ 9k** · Toda la app (24 dic): con señal lenta, la persona escribe en un formulario recién abierto y lo escrito no cuenta: el campo vuelve a quedar vacío o el botón sigue apagado, sin decirle
+      por qué. Pasa si escribe antes de que la página termine de cargar. Visto en «Pedir a hasta 3» de Autos con la carga demorada 2,5 s (la nota escrita quedó en «0 / 500»). Hay que mirarlo en todos.
+- [ ] **→ 9b** · S-47 · Quedan puntos menores de papeles; el detalle lo tiene la coordinación.
+- [ ] **→ 9k** · Mensajes por WhatsApp y SMS del negocio: solo hay plan, nada construido. No se empieza hasta que el fundador lo pida.
+- [ ] **→ 9k** · Fiestas no se enciende sin P5 y sin dos arreglos menores de su reserva (la devolución al cancelar una fecha y el reenvío del mismo intento para otro día); el detalle lo tiene la coordinación.
+- [ ] **→ 9k** · Devoluciones que salen solas: dos arreglos menores del carril de Planes (el texto del aviso en Salud y el reintento de una operación de cierre rechazada); el detalle lo tiene la coordinación.
+- [ ] **→ 9k** · Comida C-6, piezas 9 y 10, no construidas: enganchar combos, libras y opciones con cantidad al carrito, el pago, el tablero y «Volver a pedir», con su Super Admin, ayuda, capturas y revisión. menu_completo y carta_foto siguen apagados.
+- [ ] **→ 9k** · Comida: los 7 huecos de docs/diseno/plan/relevo-comida2.md (ninguno frena abrir).
+- [ ] **→ 9q** · Velocidad: al reanudar los pagos de un negocio, la consulta que suma las devoluciones pendientes (lib/frenar-negocio.ts > porDevolver) no tiene índice propio. Medirla con volumen real y añadirlo si pasa del presupuesto.
+- [ ] **→ 9b** · **Seguridad · S-47** · lo que queda, pendiente; bloquea abrir (documento privado).
 - [ ] **→ 9b** · CI, pieza que va sola: `contexto-imagen.test.sh` cae si Docker Hub limita las bajadas (429). Reintentar con espera o una copia de la imagen, sin dejar de fallar si no pudo mirar (24 dic).
 - [ ] **→ 9b** · Restaurante cerrado: en «Populares» los platos se ven normales pero al tocarlos no pasa nada; en la lista de abajo sí salen apagados. Que abran la ficha solo para mirar, o que se vean apagados (24 dic).
 - [ ] **→ 9b** · Bienes Raíces no se enciende sin Br-5 y Br-6 (24 dic).
@@ -2562,8 +2571,30 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · H-3 · Quitar `con-seguro` y `con-licencia` de los negocios de ejemplo que no tienen nada que lo respalde (24 dic).
 - [ ] **→ 9b** · Tope del depósito · Falta enganchar 0835–0837 al aprobar un presupuesto (Auto) y cobrar el resto al terminar (24 dic).
 - [ ] **→ 9b** · Transacciones › Cancelar pedido con uno al por mayor: probado por el motor, falta su prueba en navegador (24 dic).
+- [ ] **→ 9b** · **Error a la vista** (24 dic, `lib/ver-aviso.ts`): Tu cita (`cita/[num]/Estado.tsx`), los presupuestos (`pre/[num]/`) y las pantallas nuevas del Paquete 5b (puestos, mayoreo, caso profesional) ya usan la pieza, comprobadas con tipos; falta provocar el fallo en el navegador en ellas. — _24 dic: lo que falta («Falta: …») ya se ve en el navegador en puestos, mayoreo (cliente y panel), el link del Mandao y «Llamar al repartidor» sin señal; quedan caso profesional, garantía de Confianza, trámite del panel, Tu cita, presupuestos y la carta por foto._
+- [ ] **→ 9b** · **Error a la vista** (24 dic): solo por lectura del código, sin provocar el fallo en el navegador, quedaron las pantallas de Repartidor, Puerta, Super Admin, Mandao y Soporte que ya usan la pieza.
+- [ ] **→ 9b** · **Reservar cita en una pantalla baja** (24 dic): a 1440 × 900 la columna del pago es más alta que la ventana y su botón queda por debajo (y 1009 al cargar) hasta bajar casi toda la página. El aviso sí se ve. Falta decidir el arreglo de la columna (botón siempre a la vista), en teléfono no pasa.
+- [ ] **→ 9b** · **«Guardar» apagado sin decir por qué** (24 dic): hay editores del panel que no traen ninguna nota de lo que falta (cupones, encargo de un producto, novedades en varios casos, categoría del menú sin nombre o sin días, textos cortos de Iglesias). La barra de «Guardar» ya enseña las notas marcadas `falta`; falta escribir la de esos.
+- [ ] **→ 9b** · **Acciones que fallan sin decir nada** (24 dic): sin recorrer como clase. Vistas de paso: elegir el vehículo principal (`cuenta/vehiculos/Vehiculos.tsx` y `Oficios.tsx`), usar o quitar un seguro (`cuenta/seguros/Seguros.tsx`) y borrar una dirección (`cuenta/direcciones/[id]/Editor.tsx`).
 - [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
 - [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
 - [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).
 - [ ] **→ 9b** · Una cita que nadie marcó (KC): cuando se junte Hogar 2, la visita de un plan que se cierra sin contestar se repone; el sitio está señalado en `citas-salidas.ts` › sinMarcar (24 dic).
 - [ ] **→ 9b** · Una cita que nadie marcó (KC): el taller contesta «Sí, se hizo» o «No se hizo» (la revisa el equipo); su «No llegó» todavía no existe (va en otra rama). Al juntarla, ese botón toma el lugar de «No se hizo» en la misma fila del panel (24 dic).
+- [ ] **→ 9b** · Traspaso: probar con Stripe real la devolución de un cobro en camino y la de un patrocinio de evento (24 dic).
+- [ ] **→ 9b** · Traspaso: la cuenta de Stripe sigue a nombre del dueño anterior hasta que se conecte otra (Alta y S-72) (24 dic).
+- [ ] **→ 9b** · CTA-2: quitar el freno de cambio de dueño (cobraPorLaApp) en el commit que suelte la cuenta de cobro (Alta y Equipo) (24 dic).
+- [ ] **→ 9b** · S-72 (VIII): no se sirve sin la parte de eventos de Equipo (1247, corre después de la 1147) (24 dic).
+- [ ] **→ 9b** · intento-nuevo.cjs falló una vez en 47 corridas: si vuelve, guardar su salida y sim_intents (24 dic).
+- [ ] **→ 9b** · IX: al vencer o retirarse una licencia, lo escrito a mano ya publicado sigue hasta el siguiente guardado (24 dic).
+- [ ] **→ 9b** · IX: si el dueño quita un artículo con la revisión abierta, su caso queda abierto (24 dic).
+- [ ] **→ 9b** · IX: un negocio sin punto en el mapa no puede recibir delivery y el mensaje culpa a la dirección del cliente (Productos) (24 dic).
+- [ ] **→ 9b** · Colas > Rechazar: la nota salió vacía una vez en computadora, sin causa conocida (24 dic).
+- [ ] **→ 9b** · Videos: probar en un iPhone real que el video privado del panel se puede adelantar (24 dic).
+- [ ] **→ 9b** · Videos: medir videos_por_conciliar con 50 000 videos (24 dic).
+- [ ] **→ 9b** · Validar en otra migración `media_owner_kind_check` y `media_video_quitado` (1129) (24 dic).
+- [ ] **→ 9b** · Decidir cuánto se guardan los archivos de una subida de video que no terminó (24 dic).
+- [ ] **→ 9b** · Probar a la vez retener un video y borrar la cuenta (24 dic).
+- [ ] **→ 9b** · Revisar cada cierto tiempo las copias aparte que no tengan su fila (24 dic).
+- [ ] **→ 9b** · Cuando S-97 esté en main: una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts) (24 dic).
+- [ ] **→ 9o** · Seguridad · S-84: probar el vaciado real de Cloudflare al quitar una foto y con un video pedido por partes (24 dic).

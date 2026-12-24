@@ -63,7 +63,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const deItem = (id) => v1(`select svc_opts as o, price_cents as c, sell, svc_kind as k, section_id::text as sec from items where id = $1::bigint`, [id]);
     const dueno = (neg) => cargarApp('apps/web/app/panel/acciones-oficios.ts', { ...base, 'next/cache': { revalidatePath() {}, revalidateTag() {} }, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: neg, city_id: 'hzl' }, yo: { id: DU }, partes: ['all'] }) }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: DU }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } });
     const AO = dueno(b), forma = (x) => ({ name: 'Con opciones', en: '', desc: '', descEn: '', sec: '', newSec: 'Trabajos', k: 'fijo', cents: 10000, dur: 60, a: {}, foto: null, visible: true, ...x });
-    const guarda = (x, id = 'new') => AO.oficioGuardar(b, id, forma(x)), dijo = (r) => r?.mensaje?.es ?? r?.msg?.es ?? J(r);
+    const guarda = (x, id = 'new', ok = null) => AO.oficioGuardar(b, id, forma(x), ok), dijo = (r) => r?.mensaje?.es ?? r?.msg?.es ?? J(r);
 
     console.log('1 · Lo que se guarda y lo que no');
     const bien = await guarda({ opts: [fg('Tamaño', ['Chico', '0'], ['Mediano', '6,75', 15], ['Grande', '+1250', 60]), fg('Retiro', ['Sin retiro', '-20'], ['Con retiro', '35'])] }), g1 = bien.ok ? await deItem(bien.id) : null;
@@ -91,7 +91,9 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const gs = await guarda({ k: 'visita', cents: 0, gratis: true, opts: [fg('T', ['A', '0'], ['B', '0'])] }); ok(gs.ok && (await deItem(gs.id)).o.length === 1, '«Gratis» con opciones a $0: sí', gs);
     const id2b = (await guarda({ cents: 20000, opts: [fg('T', ['A', '0'], ['B', '50'])] })).id, diez = { cents: 20000, opts: [fg('T', ['A', '0'], ['B', '500'])] };
     const cf = await guarda(diez, id2b); ok(!cf.ok && cf.confirma?.length === 1 && cf.confirma[0].antes === 5000 && cf.confirma[0].ahora === 50000 && (await deItem(id2b)).o[0].o[1].p === 5000, 'una opción que pasa de $50 a $500 pide confirmar con el antes y el después', cf);
-    ok((await guarda({ ...diez, confirma: cf.confirma }, id2b)).ok && (await deItem(id2b)).o[0].o[1].p === 50000, 'confirmada, se guarda');
+    ok((await guarda(diez, id2b, cf.confirma)).ok && (await deItem(id2b)).o[0].o[1].p === 50000, 'confirmada, se guarda');
+    const mil = { cents: 200000, opts: [fg('T', ['A', '0'], ['B', '50'])] }, cf2 = await guarda(mil, id2b); ok(!cf2.ok && cf2.confirma?.length === 2 && (await deItem(id2b)).c === 20000, 'el precio y una opción a la vez: una sola pregunta con los dos', cf2);
+    ok((await guarda(mil, id2b, cf2.confirma)).ok && J([(await deItem(id2b)).c, (await deItem(id2b)).o[0].o[1].p]) === '[200000,5000]', 'y con un solo «sí» se guardan los dos');
 
     console.log('3 · La cuenta: medida + opción + mínimo');
     const PISO = [gr('Material', ['Laminado', 0], ['Roble', 150], ['Sin subsuelo', -50])], piso = await servicio('Piso', 'area', 300, { u: 'pie2', min: 15000, x: [{ n: { es: 'Mover muebles', en: 'Move furniture' }, p: 4000, m: 30 }] }, PISO);
@@ -149,8 +151,9 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const OA = [gr('Tipo de aceite', ['Convencional', 0], ['Sintético', 2500])], aceite = await servicio('Cambio de aceite', 'fijo', 4500, { w: 'espera' }, OA, { neg: ta }), TA = dueno(ta), ed = (x) => TA.oficioGuardar(ta, aceite, forma({ name: 'Cambio de aceite', cents: 5000, a: { w: 'espera' }, ...x }));
     const a7 = J((await deItem(aceite)).o), r7 = await ed({}); ok(r7.ok && a7.includes('Convencional') && J((await deItem(aceite)).o) === a7 && (await deItem(aceite)).c === 5000, 'editar el precio de un servicio de Auto no borra sus opciones', r7);
     const e7 = await ed({ opts: [fg('Tipo de aceite', ['Convencional', '0'], ['Sintético', '30'])] }); ok(e7.ok && (await deItem(aceite)).o[0].o[1].p === 3000, 'y ahora las cambia él mismo', e7);
-    const B7 = OS.opcionesDeBelleza([fg('Largo del pelo que pasa de treinta letras', ['Corto', 0], ['Largo', 900, 500], ['', 5]), fg('Uno', ['A', 0]), fg('', ['A', 0], ['B', 0]), fg('G4', ['A', 0], ['B', -999])]);
-    ok(B7.length === 1 && B7[0].t.es.length === 30 && J(B7[0].o.map((o) => [o.p, o.m])) === '[[0,0],[50000,240]]', 'en Belleza se recorta y se salta lo vacío, igual que antes', B7);
+    const B7 = OS.opcionesDeBelleza([fg('Largo del pelo que pasa de treinta letras', ['Corto', 0], ['Largo', 500, 500], ['', 5]), fg('Uno', ['A', 0]), fg('', ['A', 0], ['B', 0]), fg('G4', ['A', 0], ['B', -999])]);
+    ok(B7.length === 1 && B7[0].t.es.length === 30 && J(B7[0].o.map((o) => [o.p, o.m])) === '[[0,0],[50000,240]]', 'en Belleza se salta lo vacío, igual que antes', B7);
+    ok(Number.isNaN(OS.precioBelleza('900')) && Number.isNaN(OS.precioBelleza('mil')) && OS.precioBelleza('1,5') !== 150 && OS.precioBelleza('') === 0 && OS.precioBelleza('-20.50') === -2050, 'y un precio fuera de su tope o mal escrito no se recorta: servicioGuardar lo rechaza', [OS.precioBelleza('900'), OS.precioBelleza('1,5')]);
 
     console.log('8 · Lo que se lee');
     const A = { k: 'area', a: { u: 'pie2', min: 15000 } }, HO = { k: 'hora', a: { mh: 2 } }, FI = { k: 'fijo', a: {} };
@@ -160,7 +163,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     ok(ej({ ...A, cents: 300 }, 150, true) === 'Por ejemplo, 200 pie² con «Roble»: 200 × ($3 + $1.50) = $900.' && ej({ ...A, cents: 300 }, 150, false) === 'For example, 200 sq ft with “Roble”: 200 × ($3 + $1.50) = $900.', 'el total de ejemplo', [ej({ ...A, cents: 300 }, 150, true), ej({ ...A, cents: 300 }, 150, false)]);
     ok(/Se cobra tu mínimo: \$150\./.test(ej({ ...A, cents: 50 }, 5, true)) && ej({ ...FI, cents: 300 }, 150, true) === null && ej({ ...A, cents: 0 }, 150, true) === null, 'dice el mínimo cuando manda; sin medida o sin precio, no hay ejemplo', ej({ ...A, cents: 50 }, 5, true));
     const LI = (o, x = {}) => OS.precioLista({ ...FI, cents: 10000, opts: [gr('T', ...o)], ...x }, true);
-    ok(LI([['A', 2000], ['B', 4000]]) === 'Desde $120' && LI([['A', 0], ['B', -2500]]) === 'Desde $75' && LI([['A', 0], ['B', 0]]) === '$100' && LI([['A', 150], ['B', 0]], { ...A, cents: 300 }) === 'Desde $3/pie²' && LI([['A', 500], ['B', 900]], { k: 'desde' }) === 'Desde $105' && LI([['A', 500], ['B', 900]], { k: 'lav', a: { sz: [2000, 3000, 4000] } }) === 'Desde $25', 'la lista dice «Desde» con la combinación más barata, una sola vez', LI([['A', 2000], ['B', 4000]]));
+    ok(LI([['A', 2000], ['B', 4000]]) === 'Desde $120' && LI([['A', 0], ['B', -2500]]) === 'Desde $75' && LI([['A', 0], ['B', 0]]) === '$100' && LI([['A', 150], ['B', 0]], { ...A, cents: 300 }) === 'Desde $3/pie²' && LI([['A', 500], ['B', 900]], { k: 'desde' }) === 'Desde $105' && LI([['A', 500], ['B', 900]], { k: 'lav', a: { sz: [2000, 3000, 4000] } }) === 'Desde $25', 'la lista dice «Desde» con la combinación más barata, una sola vez', [LI([['A', 2000], ['B', 4000]]), LI([['A', 0], ['B', -2500]]), LI([['A', 0], ['B', 0]]), LI([['A', 150], ['B', 0]], { ...A, cents: 300 }), LI([['A', 500], ['B', 900]], { k: 'desde' }), LI([['A', 500], ['B', 900]], { k: 'lav', a: { sz: [2000, 3000, 4000] } })]);
   } catch (e) { fallas++; console.log(`  ✗ ${e.stack || e.message}`); } finally { await cola; await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); }
   console.log(`\nhogar-opciones: ${checks} comprobaciones. ${fallas ? `${fallas} FALLAN` : 'Todo bien.'}`); process.exit(fallas ? 1 : 0);
 })();

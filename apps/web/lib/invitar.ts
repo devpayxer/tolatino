@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { FOTO_CUENTA } from "./foto-se-ve";
 import { corto, ini } from "./comunidad";
 import { db, tx } from "./db";
 import { recalcularRango } from "./puntos";
@@ -35,7 +36,7 @@ export async function miCodigo(userId: string): Promise<string | null> {
 export type Invitado = { id: string; nombre: string; ini: string; foto: string | null; activo: boolean; at: string };
 export async function misInvitados(userId: string): Promise<Invitado[]> {
   return (await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; activo: boolean; at: string }>(
-    `select u.id::text, u.first_name, u.last_name, u.photo_url, r.status = 'active' as activo, to_char(r.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+    `select u.id::text, u.first_name, u.last_name, ${FOTO_CUENTA("u")} as photo_url, r.status = 'active' as activo, to_char(r.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
        from referrals r join users u on u.id = r.referred_user_id where r.promoter_user_id = $1 order by r.at desc limit 50`, [userId])).rows
     .map((x) => { const n = corto(x.first_name, x.last_name); return { id: x.id, nombre: n, ini: ini(n), foto: x.photo_url, activo: x.activo, at: x.at }; });
 }

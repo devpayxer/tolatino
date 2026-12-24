@@ -25,7 +25,7 @@ async function laCita(yo: string, numero: string): Promise<Op | null> {
             (select s.number from safety_reports r join support_cases s on s.id = r.support_case_id where r.operation_id = o.id and r.user_id = $2::uuid) as caso
        from operations o
       where o.number = $1 and o.kind = 'appointment' and o.details->>'rubro' = 'hogar'
-        and (o.user_id = $2::uuid or exists (select 1 from business_members m where m.business_id = o.business_id and m.user_id = $2::uuid and m.status = 'active' and (m.id = o.member_id or m.kind = 'owner')))`,
+        and (o.user_id = $2::uuid or exists (select 1 from equipo_hoy m where m.business_id = o.business_id and m.user_id = $2::uuid and (m.member_id = o.member_id or m.kind = 'owner')))`,
     [numero, yo])).rows[0] ?? null;
 }
 /* ¿Sale el botón? Y si ya lo tocó, el número de su caso para seguirlo. */

@@ -67,6 +67,7 @@ const nums = (L) => L.map((x) => x.numero).sort().join(), de = (L, num) => L.fin
     ok(X.abiertas(p1) === '0' && X.est(p2).startsWith('pending'), 'y mirar no propone nada');
     r = await decide(m, V.map((x) => ({ clave: x.clave, que: 'mover', hora: x.hora }))); ok(r.every((x) => x.ok) && X.abiertas(p1) === '1' && X.est(p2).startsWith('change_proposed'), 'al confirmar se mandan las dos');
     L = await hoy(m); ok(!de(L, p1) || de(L, p1).espera, 'mientras espera la respuesta no pide otra decisión');
+    sql(`update business_members set same_as_business_hours = false, weekly_schedule = null where id = '${paz}'`); // Paz ya no tiene ni horario: al aceptar cuenta el de Sol, que es con quien se propuso
     r = await CF.citaCliente(cli.id, p1, 'aceptar'); ok(r.ok && quien(p1) === sol && !de(await hoy(m), p1), 'la persona acepta: cambian la hora y quien atiende');
     r = await CF.citaCliente(cli.id, p2, 'aceptar'); ok(r.ok && quien(p2) === sol && X.est(p2).startsWith('confirmed'), 'la solicitud también');
     sql(`update business_members set takes_bookings = true where id = '${paz}'`); const p3 = X.cita(m, cli, '', { d: 5, h: 10 }, { con: paz, svc: i2 }); g = await cambia(m, `update business_members set takes_bookings = false where business_id = $1 and id = $2`, [paz]);

@@ -9,7 +9,6 @@
      build N / Silenciar con motivo / Reabrir. Sin personas.
    - Reportes: los casos «Reportar un problema» de la cola ticket de Soporte (se abren en Soporte).
    Cambiar: apps:editar (lo revisa cada acción en el servidor). */
-import { fechaCasa } from "@/lib/zona";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
@@ -25,6 +24,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 export type VistaApps = "resumen" | "versiones" | "testers" | "salud" | "reportes" | "fichas" | "toca" | "declaraciones";
 // 8i · Fichas y revisión · Lo que te toca · Declaraciones (SistemaAppsTiendas).
@@ -45,7 +45,7 @@ const textos = (E2: EF) => ({
   EST_CASO: { new: E2("Nuevo", "New"), in_progress: E2("En curso", "In progress"), waiting: E2("Esperando a la persona", "Waiting on the person"), resolved: E2("Resuelto", "Resolved"), reopened: E2("Reabierto", "Reopened"), merged: E2("Unido", "Merged") } as Record<string, string>,
 });
 const fechas = (E2: EF) => {
-  const cuando = (iso: string | null) => (iso ? fechaCasa(iso, E2("", "x") !== "x", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "") : "—");
+  const cuando = (iso: string | null) => (iso ? horaAdmin(iso, E2("", "x") === "x") : "—");
   const hace = (iso: string, ahora: number) => { const m = Math.max(0, Math.floor((ahora - new Date(iso).getTime()) / 60000)); return m < 1 ? E2("ahora", "now") : m < 60 ? E2(`hace ${m} min`, `${m} min ago`) : m < 1440 ? E2(`hace ${Math.floor(m / 60)} h`, `${Math.floor(m / 60)} h ago`) : cuando(iso); };
   return { cuando, hace };
 };
@@ -163,7 +163,7 @@ export function SistemaAppsBeta({ d, editar }: { d: DatosBeta; editar: boolean }
   } else if (d.v === "reportes") {
     B.push({ type: "note", tone: "info", icon: "info", t: d.sop ? E2("Cada reporte es un caso de Soporte (tema técnico) en la cola de casos, con la captura como foto privada y el registro de la app. Ábrelo para contestar.", "Each report is a Support case (technical topic) in the case queue, with the screenshot as a private photo and the app log. Open it to reply.") : E2("Cada reporte es un caso de Soporte; tu rol no abre Soporte, así que aquí solo ves las cifras.", "Each report is a Support case; your role can’t open Support, so here you only see the numbers.") });
     B.push(d.reportes.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: d.reportes.map((r): Fila => ({ key: r.num, icon: "warning",
-      t: `${r.num}${r.texto ? ` · ${r.texto}` : ""}`, s: [EST_CASO[r.estado] ?? r.estado, r.device ? `${r.device} · ${r.version ?? "web"}` : null, r.captura ? (r.captura === "agitar" ? E2("captura de la pantalla", "screen capture") : E2("captura de un archivo", "screenshot from a file")) : E2("sin captura", "no screenshot"), E2(`${r.lineas} líneas de registro`, `${r.lineas} log lines`), r.negocio ? E2("desde el panel", "from the dashboard") : null, cuando(r.at)].filter(Boolean).join(" · "),
+      t: r.num, s: [EST_CASO[r.estado] ?? r.estado, r.device ? `${r.device} · ${r.version ?? "web"}` : null, r.captura ? (r.captura === "agitar" ? E2("captura de la pantalla", "screen capture") : E2("captura de un archivo", "screenshot from a file")) : E2("sin captura", "no screenshot"), E2(`${r.lineas} líneas de registro`, `${r.lineas} log lines`), r.negocio ? E2("desde el panel", "from the dashboard") : null, cuando(r.at)].filter(Boolean).join(" · "),
       tag: r.estado === "resolved" ? E2("RESUELTO", "RESOLVED") : r.estado === "merged" ? E2("UNIDO", "MERGED") : E2("ABIERTO", "OPEN"), tone: r.estado === "resolved" || r.estado === "merged" ? "signal" : "action",
       ...(d.sop ? { onClick: () => router.push(`/admin/soporte?caso=${r.num}`) } : { chev: false }) })) } : { type: "empty", icon: "warning", t: E2("Sin reportes todavía", "No reports yet"), s: E2("Llegan cuando alguien toca «Reportar un problema» (o agita el teléfono en una app de prueba).", "They arrive when someone taps “Report a problem” (or shakes the phone in a test app).") });
   }

@@ -27,7 +27,7 @@ const casos = [
   [BR, '        ["almacenHuerfanas", async () => (await import("./almacen-huerfanas")).barrerHuerfanas()],\n',
     '        ["almacenHuerfanas", async () => (await import("./almacen-huerfanas")).barrerHuerfanas()],\n        ["podar", async () => { const { borrarObjeto } = await import("./medios"); await borrarObjeto("n/x.jpg"); }],\n', ANTES],
   // (2) La purga misma.
-  [BO, 'const PUBLICA = new RegExp(`^n/${UUID}', 'const PUBLICA = new RegExp(`^(?:n|privado/[a-z]+)/${UUID}', 'solo se anota lo público de n/'],
+  [BO, 'const PUBLICA = new RegExp(`^(?:n/${UUID}', 'const PUBLICA = new RegExp(`^(?:(?:n|privado/[a-z]+)/${UUID}', 'solo se anota lo público de n/'],
   [BO, ' on conflict (path) where state = \'pendiente\' do update set next_at = greatest(edge_purges.next_at, excluded.next_at)', '', 'encolarBorde es idempotente'],
   [BO, 'export const LOTE_CF = 100;', 'export const LOTE_CF = 500;', 'los lotes de la purga son de LOTE_CF = 100'],
   [BO, '  if (!k || !S.length) { out.sinLlave = true; return out; }', '  if (!S.length) { out.sinLlave = true; return out; }', 'sin las llaves de Cloudflare no se toma nada'],

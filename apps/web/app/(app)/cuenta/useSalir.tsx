@@ -21,7 +21,7 @@ async function loQueQueda(): Promise<{ escaneos: number; pasos: number }> {
   return { escaneos: S.length ? (await escaneos()).filter((x) => !ajenas.has(x.s)).length : 0, pasos: (await REPARTIDOR().todos<{ dejada?: boolean }>("cola").catch(() => [])).filter((x) => !x.dejada).length };
 }
 
-export function useSalir(es: boolean, ui: ReturnType<typeof useCuentaUi>) {
+export function useSalir(es: boolean, ui: Pick<ReturnType<typeof useCuentaUi>, "toast" | "setHoja">, volver: string | null = null) {
   const router = useRouter(), E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const noSalio = () => ui.toast(E2("No se pudo cerrar tu sesión. Revisa tu conexión y prueba otra vez.", "We couldn't sign you out. Check your connection and try again."));
   const salir = async (seguro = false): Promise<void> => {
@@ -40,7 +40,7 @@ export function useSalir(es: boolean, ui: ReturnType<typeof useCuentaUi>) {
     }
     try { await fetch("/api/cuenta/salir", { method: "POST" }).then((r) => { if (!r.ok) throw new Error("salir"); }); } catch { return noSalio(); }
     await olvidarSinConexion();
-    router.replace("/entrar");
+    router.replace(volver ? `/entrar?volver=${encodeURIComponent(volver)}` : "/entrar");
   };
   return () => salir();
 }

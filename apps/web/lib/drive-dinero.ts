@@ -339,7 +339,7 @@ export async function ejecutarRecobrosDrive(opId: string, o: { horasLlave?: numb
             (select x.code from drive_recovery_results x where x.recovery_id = r.id order by x.id desc limit 1) as ultimo,
             case when r.kind = 'refund_share' then (select p.stripe_payment_intent from refunds k join payments p on p.id = k.payment_id where k.id = r.refund_id)
                  else (select p.stripe_payment_intent from payments p where p.operation_id = r.operation_id and p.kind = 'full' and p.method = 'card' order by p.id desc limit 1) end as pi,
-            (select k.cuenta from negocio_cuenta_cobro(r.business_id) k) as acct, r.business_id as biz, r.city_id as city
+            coalesce(operacion_cuenta_cobro(r.operation_id), (select k.cuenta from negocio_cuenta_cobro(r.business_id) k)) as acct, r.business_id as biz, r.city_id as city
        from drive_recoveries r
       where r.operation_id = $1::bigint and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and exists (select 1 from refunds k where k.id = r.refund_id and (k.status = 'done' or k.manual_at is not null))))
         and not exists (select 1 from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'done') order by r.id`, [opId])).rows;

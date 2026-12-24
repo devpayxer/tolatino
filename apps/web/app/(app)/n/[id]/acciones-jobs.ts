@@ -21,7 +21,7 @@ export async function vacAplicar(negocio: string, p: AplicarIn): Promise<R> {
   if (q.e) return q.e;
   if (typeof negocio !== "string" || !ID.test(negocio)) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
   const r = await aplicar(q.u.id, negocio, p && typeof p === "object" ? p : ({} as AplicarIn));
-  if (r.ok) await avisarNegocio(negocio, "biz_job", { cliente: q.u.first_name ?? "", puesto: await tituloVacante(String(p?.job ?? "")) }, { href: `/panel/${negocio}/vendes/jobs`, ref: ["job", String(p?.job ?? "")] });
+  if (r.ok) await avisarNegocio(negocio, "biz_job", { cliente: q.u.first_name ?? { es: "Un cliente", en: "A customer" }, puesto: await tituloVacante(String(p?.job ?? "")) }, { href: `/panel/${negocio}/vendes/jobs`, ref: ["job", String(p?.job ?? "")] });
   return r;
 }
 export async function vacConfirmar(numero: string): Promise<R> { const q = await quien(); return q.e ?? confirmarEntrevista(q.u.id, String(numero ?? "")); }

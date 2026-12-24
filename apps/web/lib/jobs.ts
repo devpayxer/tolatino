@@ -1,3 +1,4 @@
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -6,7 +7,7 @@ import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
 import { VACANTE_EN, VACANTE_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
-import { usd } from "./dinero-comun";
+import { usd, leerDinero, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
 import { noSeCopia } from "./derechos-retencion";
 export { PROHIBIDO };
@@ -51,15 +52,15 @@ async function parecidas(c: Q, jobId: string, negocio: string) {
 }
 
 /* APP-NEG-JOB: la vacante, el negocio, la solicitud de la persona y parecidas. */
-export async function vacanteDetalle(negocio: string, jobId: string, userId: string | null) {
+export async function vacanteDetalle(negocio: string, jobId: string, userId: string | null, lang: "es" | "en" = "es") {
   if (!/^\d{1,18}$/.test(jobId)) return null;
   const j = (await db().query<Vacante & { saved: boolean; bname: string; logo: string | null; subs: string | null; ciudad: string }>(
     `select ${VAC_SQL}, b.name as bname, ci.name as ciudad,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as logo,
-            (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 2) sc) as subs,
+            (select string_agg(coalesce(nullif(sc.name->>$4, ''), sc.name->>'es'), ' · ') from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 2) sc) as subs,
             coalesce($3::uuid is not null and exists (select 1 from job_saves s where s.job_id = j.id and s.user_id = $3::uuid), false) as saved
        from job_postings j join businesses b on b.id = j.business_id join cities ci on ci.id = j.city_id
-      where j.business_id = $1 and j.id = $2::bigint and vacante_en_vivo(j)`, [negocio, jobId, userId])).rows[0];
+      where j.business_id = $1 and j.id = $2::bigint and vacante_en_vivo(j)`, [negocio, jobId, userId, lang])).rows[0];
   if (!j) return null;
   const app = userId ? (await db().query<{ number: string; status: EstApp; ivOk: boolean; at: string }>(
     `select a.number, a.status, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
@@ -68,7 +69,7 @@ export async function vacanteDetalle(negocio: string, jobId: string, userId: str
 }
 export type VacanteDet = NonNullable<Awaited<ReturnType<typeof vacanteDetalle>>>;
 
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; confirma?: CambioPrecio[] };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 
 export type AplicarIn = { job: string; name: string; phone: string; exp: number; note?: string; days: number[]; langs: string[]; reqs: boolean };
@@ -193,11 +194,14 @@ export type VacIn = {
   id?: string | null; t0: string; t1?: string; kind: string; lo: number; hi?: number | null; tips: boolean; days: number[]; start: number; end: number; openings: number;
   les: string; len: string; d0?: string; d1?: string; req: [string, string][]; ben: [string, string][]; pub: boolean;
 };
-export async function guardarVacante(negocio: string, p: VacIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>): Promise<Res<{ id: string }>> {
+export async function guardarVacante(negocio: string, p: VacIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>, confirmado?: unknown): Promise<Res<{ id: string }>> {
   const t0 = String(p.t0 ?? "").trim().slice(0, 50), t1 = String(p.t1 ?? "").trim().slice(0, 50) || t0;
   if (t0.length < 3) return no("Escribe el puesto.", "Write the position.");
   const kind = ["ft", "pt", "fds"].includes(p.kind) ? p.kind : "ft";
-  const lo = Math.round(Number(p.lo) * 100), hi = p.hi != null && Number(p.hi) > 0 ? Math.round(Number(p.hi) * 100) : null;
+  const ll = leerDinero(p.lo, { max: 1000 }), lh = p.hi == null ? null : leerDinero(p.hi, { max: 1000 });
+  if (!ll.ok) return no(ll.msg.es, ll.msg.en);
+  if (lh && !lh.ok) return no(lh.msg.es, lh.msg.en);
+  const lo = ll.v, hi = lh?.v || null;
   if (!(lo >= PAGO_MIN)) return no(`El pago por hora va desde ${usd(PAGO_MIN)} (el mínimo de Pensilvania).`, `Hourly pay starts at ${usd(PAGO_MIN)} (the Pennsylvania minimum).`);
   if (hi != null && hi < lo) return no("«Hasta» tiene que ser mayor que «desde».", "“Up to” must be above “from”.");
   const days = Array.isArray(p.days) ? [...new Set(p.days.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort() : [];
@@ -222,6 +226,9 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
     let id: string;
     if (p.id) {
       if (!/^\d{1,18}$/.test(String(p.id))) return no("Esa vacante no existe.", "That job does not exist.");
+      const era = (await c.query<{ lo: number; hi: number | null }>(`select pay_from_cents as lo, pay_to_cents as hi from job_postings where id = $1::bigint and business_id = $2 for update`, [p.id, negocio])).rows[0];
+      const pide = pideConfirmar([{ campo: "lo", nombre: { es: "Por hora, desde", en: "Per hour, from" }, antes: era?.lo, ahora: lo }, ...(hi == null ? [] : [{ campo: "hi", nombre: { es: "Hasta", en: "Up to" }, antes: era?.hi, ahora: hi }])], confirmado);
+      if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
       const u = await c.query<{ id: string }>(
         `update job_postings set title = $3::jsonb, kind = $4, pay_from_cents = $5, pay_to_cents = $6, tips = $7, days = $8, start_min = $9, end_min = $10, openings = $11,
                 lang_es = $12, lang_en = $13, descr = $14::jsonb, requirements = $15::jsonb, benefits = $16::jsonb,

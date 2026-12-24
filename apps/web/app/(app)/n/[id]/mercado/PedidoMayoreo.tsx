@@ -13,14 +13,15 @@ import { diaTexto, franjaTexto, horaPared, momentoTexto } from "@/lib/encargos-c
 import { opcionesTexto } from "@/lib/merc-texto";
 import { sinTasa, usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { uuid } from "@/lib/uuid";
 import { refrescar } from "@/lib/nativo/senal";
 import { mayoreoEnviar, mayoreoMiNegocio, mayoreoQuitarMiNegocio } from "../../../mercado/acciones-mayoreo";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { useVerificacion } from "../../../pago/Verificacion";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { cuentaMay, guardarCarritoMay, leerCarritoMay, siguienteTexto } from "../Mayoreo";
 import { Modos } from "../MenuCliente";
 import type { MercLineaIn } from "@/lib/merc-opciones";
+import { verAviso } from "@/lib/ver-aviso";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, DateStrip, TimeSlots } = UI as unknown as Record<"Icon" | "Button" | "DateStrip" | "TimeSlots", ComponentType<any>>;
@@ -44,9 +45,8 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
   const [comp, setComp] = useState<Comprador | null>(comprador), [hojaN, setHojaN] = useState(false);
   const [error, setError] = useState<string | null>(null), [cambios, setCambios] = useState<string[]>([]), [ocupado, setOcupado] = useState(false);
   const V = useVerificacion(es, pago?.modo, pago?.pk);
-  // La clave del intento va con el monto que se mandó: el reintento del banco manda la misma; otro total, otra clave.
-  const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
-  if (!intento.current.clave) intento.current.clave = uuid();
+  // Seguridad · S-65 · La llave la da el servidor: el reintento del banco manda la misma; si cambió el pedido o su total, otra.
+  const mandado = useRef<string | null>(null), llave = useLlave("mercado", `may:${biz}`, es, yo, (ver) => { mandado.current = null; if (ver) guardarCarritoMay(biz, []); });
 
   const C = cuentaMay(cat, lines ?? []);
   // Porción C (regla 12) · Lo que quedó sin tasa no cuenta como 0: no deja enviar hasta quitarlo.
@@ -86,11 +86,15 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
     if (miss.length) { setError(miss[0]!); return; }
     if (conTarjeta && !tarjeta) { setHojaT(true); return; }
     setOcupado(true); setError(null); setCambios([]);
-    if (intento.current.total !== null && intento.current.total !== total) intento.current = { clave: uuid(), total };
-    else intento.current.total = total;
+    const lineas = C.L.map((x) => ({ item: x.l.item, q: x.l.q, visto: x.unit, ch: x.l.ch, k: x.l.k, c: x.l.c, nota: x.l.nota })), firma = JSON.stringify([lineas, modo, fecha, horaOk, total, orden.trim(), nota.trim()]);
+    let sinLlave = await llave.lista();
+    if (!sinLlave && mandado.current !== null && mandado.current !== firma) sinLlave = await llave.otra();
+    if (sinLlave) { setError(nm(sinLlave)); setOcupado(false); return; }
+    mandado.current = firma;
     try {
-      const r = await mayoreoEnviar({ negocio: biz, clave: intento.current.clave, lineas: C.L.map((x) => ({ item: x.l.item, q: x.l.q, visto: x.unit, ch: x.l.ch, k: x.l.k, c: x.l.c, nota: x.l.nota })), modo, fecha, hora: horaOk,
+      const r = await mayoreoEnviar({ negocio: biz, clave: llave.clave.current, lineas, modo, fecha, hora: horaOk,
         pago: local ? { tipo: "local", forma: local } : { tipo: "tarjeta", pm: tarjeta!.pm }, direccion: dl ? cat.entrega.dir?.id : null, regla: cat.cargos.regla, total, ordenCompra: orden.trim(), nota: nota.trim() });
+      if (!(await llave.contesto(r, r.ok ? `/mercado/${r.numero}` : null))) { setOcupado(false); return; }
       if (r.ok) { guardarCarritoMay(biz, []); router.push(`/mercado/${r.numero}`); return; }
       if (r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${biz}/mercado?may=1`)}`); return; }
       if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
@@ -183,7 +187,7 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
       {!conTarjeta || <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Al enviar se retiene el total en tu tarjeta. Si el mayorista no acepta, se suelta y no se cobra nada.", "The total is held on your card when you send. If the wholesaler does not accept, it is released and nothing is charged.")}</div>}
       {cambios.length > 0 && <div data-may-cambios role="status" className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("ESTO CAMBIÓ", "THIS CHANGED")}</div>{cambios.map((c) => <div key={c} className="mt-1 text-[12.5px] font-semibold">{c}</div>)}</div>}
       {cat.sinRecoger && <div className="rounded-[14px] bg-pro/[.12] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-pro-ink">{E2(`En los últimos ${cat.sinRecoger.dias} días dejaste sin recoger ${cat.sinRecoger.veces} pedidos al por mayor. El mayorista lo verá antes de decidir si acepta este.`, `In the last ${cat.sinRecoger.dias} days you left ${cat.sinRecoger.veces} wholesale orders uncollected. The wholesaler will see that before deciding whether to accept this one.`)}</div>}
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       {miss.length > 0 && <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("TE FALTA", "STILL NEEDED")}</div>{miss.map((m) => <div key={m} className="mt-1 text-[12.5px] font-semibold text-pro-ink">{m}</div>)}</div>}
       <div className="hidden lg:flex"><Button block icon="bag" disabled={ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button></div>
     </div>
@@ -206,6 +210,7 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
         <Button icon="bag" disabled={ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
       </div>}
       {V.hoja}
+      {llave.hoja}
       {hojaN && <HojaNegocio es={es} v={comp} onClose={() => setHojaN(false)} onGuardado={(c) => { setComp(c); setHojaN(false); setError(null); refrescar(router); }} onQuitado={() => { setComp(null); setHojaN(false); refrescar(router); }} />}
       {hojaT && pago && <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${E2("Se retiene al enviar.", "Held when you order.")}`}
         onClose={() => setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHojaT(false); setDeclinada(null); }} />}
@@ -245,7 +250,7 @@ function HojaNegocio({ es, v, onClose, onGuardado, onQuitado }: { es: boolean; v
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
           <div className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Los ve el mayorista de tu pedido y salen en tu factura. El teléfono no sale en la factura: lo ve mientras el pedido está en curso y un día más.", "The wholesaler of your order sees them and they show on your invoice. The phone is not on the invoice: they see it while the order is open and one more day.")}</div>
           {campos.map(([k, l, max]) => <label key={k} className="block"><span className="text-[12.5px] font-bold">{l}</span><input value={f[k]} maxLength={max} onChange={(e) => setF({ ...f, [k]: e.target.value })} aria-invalid={mal?.campo === k} className={`${input} mt-1 ${mal?.campo === k ? "!border-danger" : ""}`} /></label>)}
-          {mal && <div role="alert" className="text-[12.5px] font-semibold text-danger">{mal.msg}</div>}
+          {mal && <div role="alert" ref={verAviso} className="text-[12.5px] font-semibold text-danger">{mal.msg}</div>}
         </div>
         {quita && <div className="flex-none px-5 pb-2 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Se borran de tu cuenta. Los pedidos que ya hiciste conservan los suyos para su factura.", "They are deleted from your account. Orders you already placed keep theirs for the invoice.")}</div>}
         <div className="flex flex-none gap-2 border-t border-ink/[.08] px-4 pb-[22px] pt-3">{v && <Button variant="secondary" disabled={ocupado} onClick={() => void quitar()}>{quita ? E2("Sí, quitar", "Yes, remove") : E2("Quitar mis datos", "Remove my details")}</Button>}<Button block disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</Button></div>
