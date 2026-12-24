@@ -114,3 +114,10 @@ La ven igual teléfono y computadora. El Super Admin ve la parte en Equipo como 
 - **No se ofrece todavía** (`PACIENTE_LISTO` en `lib/equipo-partes.ts`): se enciende en el mismo cambio en que la ficha de la cita la lea con `leePaciente` y apunte cada lectura. Un guardián exige las dos cosas juntas.
   La lectura, la pantalla y el registro son de Doctores, y con ellas entra su línea en la ayuda.
 - **Comparación.** Fresha y Square separan ver las citas de ver los datos del cliente; aquí se separa además lo que el paciente escribió.
+
+### 14 y 17 · Quién entra al panel y a cuál negocio (24 dic)
+- **El panel abre el último negocio usado** (`business_members.panel_visto_at`, 1251), también desde otro aparato. Solo elige entre los que `equipo_hoy` abre; la primera vez, el propio antes que donde es del equipo.
+- **Se apunta al abrir una pantalla**, como mucho una vez por minuto en el mismo negocio y sin esperar una fila ocupada. La vista de solo lectura del Super Admin no lo mueve.
+- **«Cuentas con acceso al panel»** (Super Admin › Negocio › Equipo) lista al dueño y a cada persona con partes: cuáles y cuándo entró. Quitar y devolver el acceso siguen abajo, en Staff.
+- **Los avisos de aforo y de ajuste de un evento** van a Eventos de ese negocio, y «Quitar acceso», a Equipo. Antes llevaban a otro negocio o a una pantalla que no existe.
+- **Comparación.** Square y Fresha vuelven al último local usado y dejan cambiar desde arriba; de Square se toma ver la última entrada de cada persona.
