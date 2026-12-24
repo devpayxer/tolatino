@@ -1,4 +1,4 @@
--- 0739 · 24 dic · Dos cosas de las citas de Auto y Hogar (dinero).
+-- 0737 · 24 dic · Dos cosas de las citas de Auto y Hogar (dinero).
 --   · El aviso al cliente cuando el negocio vuelve a subir, hasta lo aprobado, el precio final que antes había bajado (lib/estimados.ts, ajustarFinal). Uno por cambio, con el
 --     total de antes y el de ahora, por el mismo canal que el de la rebaja (0732).
 --   · cita_visita_aparte(cita, final): la parte de la visita (o del diagnóstico) que lo aprobado no cubre y que se paga igual, porque la visita es lo mínimo (0733). Con lo aprobado, o con lo

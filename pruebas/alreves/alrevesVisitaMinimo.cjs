@@ -30,7 +30,7 @@ const casos = [
   [V, '...(seDescuenta(s.k) ? { siNo } : {}), ', '', 'la opción que la persona vio'],
   [X, ' · mínimo, la visita', '', 'la ficha dice que lo mínimo'],
   [AN, 'x.fin + cita_visita_aparte(x.id, true)', 'x.fin', 'aprobado y cobrado cuentan lo mínimo'],
-  ['packages/db/migrations/0739_subida_y_visita_aparte.sql', 'l.n, true, e.visit_min)', 'l.n, true, true)', 'cita_visita_aparte: la visita menos cita_descuento'],
+  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', 'l.n, true, e.visit_min)', 'l.n, true, true)', 'cita_visita_aparte: la visita menos cita_descuento'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
