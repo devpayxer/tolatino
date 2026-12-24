@@ -584,7 +584,14 @@ export async function cancelarEvp(userId: string, numero: string, visto: unknown
       const id = o2?.id ?? o?.id;
       if (id) await db().query(`update operations set details = details || '{"perdio":true}'::jsonb where id = $1::bigint`, [id]);
     }
-  } else if (!P.perdio) d = await moverDinero(numero, { usuario: userId }).catch((): DevCancelar => ({ e: "fallida", monto: P.dev }));
+  } else if (!P.perdio) {
+    d = await moverDinero(numero, { usuario: userId }).catch((): DevCancelar => ({ e: "fallida", monto: P.dev }));
+    // S-62 (revisión) · A tiempo y el cobro de «Aceptar» entró justo mientras se soltaba: ya no hay retención que soltar, sino un cobro que devolver. Se pide ahora, con la misma llave.
+    if (d.e === "cobrada") {
+      const otra = await moverDinero(numero, { usuario: userId }).catch((): DevCancelar => ({ e: "fallida", monto: P.dev }));
+      if (otra.e !== "nada") d = otra;
+    }
+  }
   // Tarde con el cobro ya devuelto entero o la retención ya soltada: nada se queda y nada se mueve ahora; el aviso dice lo que ya había pasado (te
   // devolvimos / se soltó la retención), nunca «No se cobró nada» de un depósito que sí se cobró y se devolvió.
   if (!quedo && (!d || d.e === "nada")) d = P.pst === "refunded" && P.refunded > 0 ? { e: "hecha", monto: P.refunded } : P.pst === "released" && P.dep > 0 ? { e: "liberada", monto: P.dep } : d;
