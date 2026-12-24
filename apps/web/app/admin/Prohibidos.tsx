@@ -3,6 +3,8 @@
    puede mandar en un Envío o un Mandao (cada cosa en español y en inglés) y el tope del valor declarado. Un cambio es una versión NUEVA con su motivo (la lista es
    solo de inserción) y quien pida desde ese momento la acepta otra vez. La pantalla no decide nada: el servidor vuelve a exigir el permiso, los largos, el techo
    de $100 y la versión que se vio (lib/reparto-prohibidos.ts). Compuesta con PanelBloques y ConfirmarMotivo, como Tarifas; ninguna pieza nueva. */
+import { conRedAdm } from "@/lib/con-red";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -39,7 +41,7 @@ export function Prohibidos({ vista }: { vista: VistaProhibidos }) {
   const guardar = (): Confirmar => ({ titulo: E2("Guardar la lista nueva", "Save the new list"), cta: E2("Guardar", "Save"),
     sub: E2("Es una versión nueva: la anterior se queda en el historial. Quien pida desde ahora lee la lista y la acepta otra vez; lo que ya se pidió se queda como se aceptó. Los Mandaos de «cada semana» terminan en su próxima vuelta: la persona lo pide otra vez con la lista nueva.", "It is a new version: the previous one stays in the history. Whoever requests from now on reads the list and accepts it again; what was already requested stays as it was accepted. “Every week” errands end at their next run: the person requests it again with the new list."),
     plantillas: [E2("El abogado pidió agregar una cosa", "The lawyer asked to add an item"), E2("Se bajó el tope del valor declarado", "The declared value limit was lowered"), E2("Aclarar el texto de una cosa", "Clarify the wording of an item")], nota: "interna",
-    hacer: (m) => prohGuardar(items, maxCents ?? -1, m, vista.id) });
+    hacer: ((dos) => (m) => dos((ok) => conRedAdm(() => prohGuardar(items, maxCents ?? -1, m, vista.id, ok), E2("", "x") === "x")))(confirmaAlRepetir()) });
 
   if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
   if (revisar) return (
