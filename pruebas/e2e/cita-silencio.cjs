@@ -54,6 +54,16 @@ const X = require('../lib/citas-negocio-base.cjs'), { sql, ok, bien, malo, op, e
       pasa(x, 24); await barre(x); pasa(x, 30); await Promise.all([barre(x), barre(x)]); pasa(x, 48); await barre(x); await barre();
       ok(est(x) === 'confirmed||' && pago(x) === 'captured|0' && debe(x) === '0|0' && alerta(x) === '1|' && avisos(x, 'cita_equipo') === 1 && avisos(x, 'biz_cita_equipo') === 1 && eventos(x, 'team_review') === 1, `${k}, con ${que}: no se devuelve ni se cierra sola; una alerta al equipo y un aviso a cada uno`);
     }
+    // S-107 · El cliente dice que sí y el negocio calla, pero nadie aprobó un precio: no se cierra con uno que nadie acordó.
+    for (const [k, det, que] of [['hogar', { desde: true, hasta: 12000 }, 'un rango sin aprobar'], ['auto', { desde: true }, 'un «desde» sin aprobar'], ['hogar', { nose: true, cant: 1 }, 'la medida sin saber']]) {
+      x = cita(k, -180, { det }); await barre(x); if (/lo revisa el equipo/.test(aviso(x, 'biz_cita_sehizo'))) throw new Error('ASSERT si nadie dice nada vuelve el depósito: no la decide el equipo'); bien(await yo(x, 'sehizo'), 'sí, se hizo');
+      ok(/Si no contestas .*lo revisa el equipo de To'Latino/.test(aviso(x, 'biz_cita_cliente_si')), `${k}, con ${que}: al negocio se le dice que lo revisa el equipo`);
+      pasa(x, 24); await barre(x); pasa(x, 30); await Promise.all([barre(x), barre(x)]); await barre(x);
+      ok(est(x) === 'confirmed||' && pago(x) === 'captured|0' && debe(x) === '0|0' && alerta(x) === '1|' && op(x, `coalesce(details->>'desde', details->>'nose')`) === 'true' && !avisos(x, 'cita_dijo_si'), `${k}, con ${que}: no queda hecha con un precio que nadie aprobó; la ve el equipo`);
+    }
+    x = await callada('hogar', { det: { desde: true, hasta: 12000 } }); await barre(x); ok(est(x) === 'expired|sinmarcar|' && salio(x) === '1|2000', 'y si callan los dos con el precio abierto, el depósito vuelve como siempre');
+    x = cita('auto', -180);  await barre(x); bien(await yo(x, 'sehizo'), 'sí'); pasa(x, 24); await barre(x); pasa(x, 30); await barre(x); ok(op(x, 'status') === 'done', 'con su precio cerrado, el sí del cliente la deja hecha');
+    x = cita('auto', -180); pon['una disputa abierta'](x); await barre(x); pasa(x, 24); await barre(x); pasa(x, 30); await barre(x); await barre(x);
     sql(`insert into money_alert_notes (alert_id, action, note, staff_id) select id, 'resuelta', 'Prueba: hablamos con los dos', '${Dora.id}' from money_alerts where kind = 'visit_stuck' and subject_id = 'cita:' || ${deOp(x)}`); await barre(x); ok(est(x) === 'expired|sinmarcar|' && pago(x) === 'captured|0' && debe(x) === '0|0', 'cuando el equipo la da por resuelta, se cierra sin mover dinero');
     x = await callada('hogar'); pon['trabajo aprobado'](x); await barre(x); bien(await neg(N.hogar, x, 'sehizo'), 'sí'); await barre(x); ok(est(x) === 'confirmed|ready|' && alerta(x) === '1|resuelta_sola', 'y si el negocio la marca, la alerta se cierra sola');
 

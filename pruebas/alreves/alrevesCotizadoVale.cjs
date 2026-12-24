@@ -14,6 +14,8 @@ const casos = [
   [OT, 'abierto: cot.hi > cot.lo || cot.ver === true || falta,', 'abierto: false,', 'quedan abiertos'],
   [OT, '(v.cot || v.abierto) && v.total > 0', 'v.abierto && v.total > 0', 'paraDeposito'],
   [OT, 'sinMedida(det) || (precioDe(det).desde &&', 'sinMedida(det) || (false &&', 'sinPrecio'],
+  ['apps/web/lib/citas-salidas.ts', '${SIN_PRECIO("o")}', 'false', 'daría por final un precio que nadie acordó'], // el otro cierre que se vio al unir (24 dic)
+  ['apps/web/lib/cita-precio.ts', "in ('auto', 'hogar') and (${CITA_DESDE(o)} or", "in ('auto') and (${CITA_DESDE(o)} or", 'daría por final un precio que nadie acordó'],
   ['apps/web/lib/citas-flujo.ts', 'const falta = sinPrecio(o.det) &&', 'const falta = sinMedida(o.det) &&', '«Sí, se hizo» a domicilio'], // el hueco que se vio al unir (24 dic)
   ['apps/web/lib/cita-cuenta-db.ts', ' and not x.abierto', '', 'no «Sin cargo de visita»'],
   [V, 'if (vale?.cot) Object.assign(calc, {', 'if (vale?.abierto) Object.assign(calc, {', 'guardan lo que dice valeCita'],
