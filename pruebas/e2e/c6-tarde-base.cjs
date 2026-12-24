@@ -1,0 +1,151 @@
+// S-89 (plan docs/diseno/plan/s89-pedido-que-no-queda-listo.md) · Un pedido o un encargo aceptado que llega a su hora sin estar listo, y el listo que nadie recoge: con los
+// archivos REALES contra la base y el simulador de pagos, sin servidor. Comprueba el reloj (negocio, cliente, equipo y cierre solo), la otra hora (dos veces, la acepta quien
+// pidió, la puede rechazar), el dinero (vuelve todo, una vez; lo que nadie recogió se queda), los permisos por dueño del pedido y las carreras. Uso: node pruebas/e2e/c6-tarde-base.cjs
+const ENT = require('../lib/entorno.cjs');
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+const crypto = require('crypto');
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+let fallas = 0, checks = 0;
+const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`, d === undefined ? '' : JSON.stringify(d)?.slice(0, 700)); } };
+const RUN = crypto.randomBytes(4).toString('hex'), B = `tarde-${RUN}`, B2 = `tarde2-${RUN}`, TZ = 'America/New_York';
+const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
+const q = async (s, v = []) => (await db.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
+const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D });
+const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null } };
+const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
+const T = L('pedido-tarde'), CX = L('pedido-cancelar'), PEDIR = L('pedir'), PED = L('pedidos'), AYU = L('ayuda'), MARG = L('margenes'), MC = L('margenes-calculo'), CIE = L('cierre-cliente'), ENCS = L('encargos'), ADM = L('admin-pedidos-cierre'), VIVO = L('panel-vivo');
+const persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Tarde') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id; await q(`update users set home_city_id = 'hzl' where id = $1::uuid`, [id]); return id; };
+const est = (n) => q1(`select o.id::text, o.status, o.stage, o.cancelled_by as por, o.cancel_reason as motivo, o.details as det, (select p.status from payments p where p.operation_id = o.id order by p.id desc limit 1) as pago,
+  (select p.amount_cents from payments p where p.operation_id = o.id order by p.id desc limit 1) as cobro, (select p.refunded_cents from payments p where p.operation_id = o.id order by p.id desc limit 1) as ref,
+  (select count(*)::int from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id) as devs from operations o where o.number = $1`, [n]);
+const avisos = (n, tpl) => q(`select title, body, user_id::text as uid from notifications where ref_id = $1 and tpl = $2 order by id`, [n, tpl]);
+const alerta = async (n, pre = 'listo') => (await q1(`select (select x.action from money_alert_notes x where x.alert_id = a.id order by x.at desc, x.id desc limit 1) as ult, a.detail from money_alerts a where a.kind = 'listo_stuck' and a.subject_id = $2 || ':' || (select id from operations where number = $1)`, [n, pre]));
+const mueve = async (n, f) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await f(c, (await c.query('select id from operations where number = $1', [n])).rows[0].id); await c.query('commit'); } finally { c.release(); } };
+// El pedido era para hace `min` minutos (los avisos ya mandados se corren igual).
+const era = (n, min) => mueve(n, async (c, id) => {
+  await c.query(`update operations set ready_at = now() - make_interval(mins => $2::int), scheduled_at = case when exists (select 1 from operation_encargos e where e.operation_id = operations.id) then now() - make_interval(mins => $2::int) else scheduled_at end where id = $1`, [id, min]);
+  await c.query(`update operation_encargos set fecha = (now() at time zone '${TZ}')::date, prep_from = now() - interval '2 days', cancel_until = now() - interval '2 days' where operation_id = $1`, [id]); });
+const avisado = (n, min) => mueve(n, (c, id) => c.query(`update operation_delays set warned_at = now() - make_interval(mins => $2::int) where operation_id = $1`, [id, min]));
+const otraFue = (n, min) => mueve(n, (c, id) => c.query(`update operation_delays set new_at = now() - make_interval(mins => $2::int), proposed_at = now() - make_interval(mins => $2::int + 60) where operation_id = $1`, [id, min]));
+const listoHace = (n, min) => mueve(n, async (c, id) => { await c.query(`update operation_events set at = now() - make_interval(mins => $2::int) where operation_id = $1 and kind = 'ready'`, [id, min]); await c.query(`update operations set ready_at = least(ready_at, now() - make_interval(mins => $2::int)), scheduled_at = least(scheduled_at, now() - make_interval(mins => $2::int)) where id = $1`, [id, min]); });
+const barre = async () => { try { await T.barrerPedidosTarde(); return true; } catch (e) { return String(e.message); } };
+
+(async () => {
+  try {
+    const RC = await MARG.reglaCargos(db, 'hzl');
+    for (const b of [B, B2]) {
+      await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, geo, address) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos}', st_geogfromtext('POINT(-75.9746 40.9584)'), '1 W Broad St, Hazleton, PA 18201')`, [b, `Cocina ${b}`]);
+      await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
+      for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00","00:00"]]')`, [b, d]);
+      await q(`insert into delivery_settings (business_id, pickup, delivery, pay_card, pay_cash_delivery, fee_cents, free_over_cents, min_order_cents, zone_mi, travel_min, last_delivery_min) values ($1, true, true, true, true, 400, 20000, 1500, 3, 15, 30)
+        on conflict (business_id) do update set delivery = true, pay_card = true, pay_cash_delivery = true, fee_cents = 400, min_order_cents = 1500, zone_mi = 3, travel_min = 15`, [b]);
+      await q(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [b, `acct_sim_${b}`]);
+      await q(`insert into encargo_settings (business_id, city_id, dias_max, efectivo) values ($1, 'hzl', 30, true)`, [b]);
+    }
+    const U = await persona('Pide'), U2 = await persona('Otra'), DU = await persona('Duena');
+    for (const b of [B, B2]) await q(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, DU]);
+    const sec = (await q1(`insert into item_sections (business_id, module, name) values ($1, 'menu', '{"es":"Todo","en":"All"}') returning id::text`, [B])).id;
+    const item = async (es) => (await q1(`insert into items (business_id, module, section_id, name, price_cents, tax_pct, channels) values ($1, 'menu', $2::bigint, $3::jsonb, 2000, 6, '{pick,dlv}') returning id::text`, [B, sec, JSON.stringify({ es, en: es })])).id;
+    const POLLO = await item('Pollo'), PASTEL = await item('Pastel');
+    await q(`insert into item_encargo (item_id, business_id, city_id, enabled, lead_days, campos) values ($1::bigint, $2, 'hzl', true, 2, '[]'::jsonb)`, [PASTEL, B]);
+    const CASA = (await q1(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) values ($1::uuid, 'casa', '118 E Broad St', '3B', '18201', 'hzl', true, st_geogfromtext('POINT(-75.9746 40.9584)'), 'numero') returning id::text`, [U])).id;
+    const TAX = (await q1(`select tasa_articulo($1::bigint, 'hzl')::float as t`, [POLLO])).t;
+    const pide = async (o = {}) => { // o: envio, efectivo, enc, sinAceptar
+      const ef = !!o.efectivo, k = MC.cargosDe(RC, 2000, !ef), envio = o.envio ? 400 : 0, tax = Math.round(2000 * TAX / 100);
+      const r = await PEDIR.crearPedido(U, { negocio: B, lineas: [{ item: o.enc ? PASTEL : POLLO, ch: {}, q: 1 }], cuando: 'asap', clave: crypto.randomUUID(), modo: o.envio ? 'delivery' : 'pickup', ...(o.envio ? { direccion: CASA } : {}),
+        pago: ef ? { tipo: 'efectivo' } : { tipo: 'tarjeta', pm: 'pm_sim_visa_4242' }, regla: RC.regla, visto: { envio, propina: 0, total: 2000 + tax + envio + k.servicio + k.pequeno }, ...(o.enc ? { encargo: o.enc } : {}) }, 'pruebas');
+      if (!r.ok) throw new Error(`no entró: ${r.msg.es}`);
+      if (!o.sinAceptar) { const a = await PED.cambiarPaso(B, r.numero, 'aceptar', DU); if (!a.ok) throw new Error(`no se aceptó: ${a.msg.es}`); await L('cobros').cobrarOperacion((await est(r.numero)).id); }
+      return r.numero; };
+
+    console.log('1 · El pedido del día: negocio, cliente, cancelar');
+    let n = await pide(), x = await est(n);
+    ok(x.status === 'confirmed' && x.pago === 'captured', 'aceptado y cobrado', x);
+    ok((await T.tardeDelCliente(U, n)) === null && (await T.tardeDelPanel(B, n)) === null && !(await CX.cancelarTardeCliente(U, n)).ok, 'antes de su hora: nada que decidir y no se cancela por aquí');
+    ok(!(await T.proponerHora(B, n, DU, 15)).ok, 'antes de su hora no se propone otra');
+    await era(n, 1); ok((await barre()) === true, 'el barrido corre'); let a = await avisos(n, 'biz_tarde');
+    ok(a.length === 1 && a[0].uid === DU && a[0].body.includes(`#${n}`) && (await avisos(n, 'ord_tardando')).length === 0, `a su hora se entera el negocio: «${a[0]?.body}»`, a);
+    ok((await PED.pedidoNegocio(B, n)).vaTarde === true && /^Va tarde · era para las? /.test((await PED.pedidoNegocio(B, n)).s.es), 'la lista del panel dice que va tarde', (await PED.pedidoNegocio(B, n)).s);
+    const cv = await VIVO.esperanRespuesta(B, ['pedidos'], 60).catch((e) => String(e)); ok(cv?.solos?.pedidos === 1, 'y suena en el panel abierto', cv);
+    await era(n, 16); await barre(); a = await avisos(n, 'ord_tardando'); let t = await T.tardeDelCliente(U, n);
+    ok(a.length === 1 && a[0].uid === U && t && !t.puede && t.desde && t.sola, `a los 15 min, el cliente: «${a[0]?.body}»`, [a, t]);
+    ok(!(await CX.cancelarTardeCliente(U, n)).ok && (await est(n)).status === 'confirmed', 'a los 16 min todavía no se cancela');
+    ok((await T.seguirEsperando(U, n)).ok && (await T.tardeDelCliente(U, n)).espera && (await T.tardeDelPanel(B, n)).espera, '«Seguir esperando»: lo ven los dos');
+    await barre(); ok((await avisos(n, 'biz_tarde')).length === 1 && (await avisos(n, 'ord_tardando')).length === 1, 'los avisos salen una vez');
+    await era(n, 31); ok((await T.tardeDelCliente(U, n)).puede, 'a los 30 min puede cancelar, aunque dijo que esperaba');
+    ok(!(await CX.cancelarTardeCliente(U2, n)).ok && (await T.tardeDelCliente(U2, n)) === null && !(await T.seguirEsperando(U2, n)).ok && (await T.tardeDelPanel(B2, n)) === null && !(await T.proponerHora(B2, n, DU, 15)).ok && !(await T.cerrarNoRecogido({ negocio: B2, userId: DU }, n)).ok, 'otra persona u otro negocio: nada');
+    const dos = await Promise.all([CX.cancelarTardeCliente(U, n), CX.cancelarTardeCliente(U, n), CX.cancelarTardeSolo(n)]); x = await est(n);
+    ok(dos.some((r) => r.ok) && x.status === 'cancelled' && x.por === 'user' && x.motivo === 'sin_listo' && x.pago === 'refunded' && x.ref === x.cobro && x.devs === 1, 'dos toques y el reloj a la vez: se cancela una vez y vuelve todo, una vez', [dos, x]);
+    ok((await avisos(n, 'ord_cx_tarde')).length === 1 && (await avisos(n, 'biz_cx_tarde')).length === 1, `los dos se enteran: «${(await avisos(n, 'ord_cx_tarde'))[0]?.body}» · «${(await avisos(n, 'biz_cx_tarde'))[0]?.body}»`);
+    const c1 = await CIE.cierreDelCliente(U, n); ok(c1?.tarde?.m === 'sin_listo' && c1.tarde.por === 'user' && /\$/.test(c1.dinero.es) && (await PED.pedidoNegocio(B, n)).cierreTarde?.por === 'user', 'su página y el panel dicen qué pasó y qué volvió', c1);
+    ok((await q1(`select count(*)::int as n from audit_entries where action = 'pedido.cancelar_tarde' and target_id = $1`, [x.id])).n === 1, 'queda en la auditoría');
+    ok(!(await PED.cambiarPaso(B, n, 'listo', DU)).ok, 'cancelado ya no se marca listo');
+
+    console.log('2 · La otra hora');
+    n = await pide(); await era(n, 5); await barre(); let p = await T.tardeDelPanel(B, n);
+    ok(p.propone.length === 6 && p.propone.every((o) => /^(las?|el) /.test(o.hora.es)), 'el panel ofrece horas ya calculadas', p.propone);
+    ok(!(await T.proponerHora(B, n, DU, 7)).ok && !(await T.proponerHora(B, n, DU, 'x')).ok && !(await T.proponerHora(B, n, DU, 1440)).ok, 'una hora que no está en la lista, no');
+    const r1 = await T.proponerHora(B, n, DU, 30); t = await T.tardeDelCliente(U, n);
+    ok(r1.ok && t.nueva && !t.acepto && t.puede && (await avisos(n, 'ord_otra_hora')).length === 1, `el cliente la ve y puede decir que no: «${(await avisos(n, 'ord_otra_hora'))[0]?.body}»`, [r1, t]);
+    ok(!(await T.proponerHora(B, n, DU, 30)).ok, 'otra encima, no: primero pasa la que propuso');
+    ok(!(await T.aceptarHora(U, n, '2020-01-01 10:00')).ok && !(await T.aceptarHora(U2, n, t.visto)).ok, 'acepta solo quien pidió y solo la hora que vio');
+    ok((await T.aceptarHora(U, n, t.visto)).ok && !(await T.aceptarHora(U, n, t.visto)).ok, 'la acepta, una vez'); t = await T.tardeDelCliente(U, n);
+    ok(t.acepto && !t.puede && !(await CX.cancelarTardeCliente(U, n)).ok && (await avisos(n, 'biz_otra_hora_ok')).length === 1, 'aceptada: ya no se cancela y el negocio lo sabe', t);
+    await era(n, 200); await avisado(n, 190); await barre(); ok((await est(n)).status === 'confirmed', 'con la otra hora por llegar, el reloj viejo no lo cancela');
+    await otraFue(n, 16); ok((await T.tardeDelCliente(U, n)).puede, 'pasó también la otra: puede cancelar otra vez');
+    await barre(); ok((await avisos(n, 'biz_tarde')).length === 2 && (await avisos(n, 'ord_tardando')).length === 1, 'y se vuelve a avisar, por la hora nueva', [await avisos(n, 'biz_tarde'), await avisos(n, 'ord_tardando')]);
+    ok((await T.proponerHora(B, n, DU, 10)).ok, 'puede proponer una segunda'); await otraFue(n, 1); ok(!(await T.proponerHora(B, n, DU, 10)).ok, 'una tercera, no');
+    ok((await PED.cambiarPaso(B, n, 'listo', DU)).ok && (await T.tardeDelCliente(U, n)) === null && !(await CX.cancelarTardeCliente(U, n)).ok, 'marcado listo: ya no se cancela por tarde');
+
+    console.log('3 · Nadie contesta: el equipo y el cierre solo');
+    n = await pide(); await era(n, 61); await barre();
+    let al = await alerta(n); ok(al && al.ult == null && al.detail.es.includes(`#${n}`), `a los 60 min, el equipo: «${al?.detail.es}»`, al);
+    const staff = { cities: [], id: DU, puede: () => true }; ok((await ADM.pedidosSinCerrar(staff)).some((z) => z.num === n), 'sale en Transacciones');
+    await era(n, 200); await barre(); ok((await est(n)).status === 'confirmed', 'si el aviso al negocio acaba de salir, todavía no se cancela');
+    await avisado(n, 31); await barre(); x = await est(n);
+    ok(x.status === 'cancelled' && x.por === 'system' && x.motivo === 'sin_listo' && x.pago === 'refunded' && x.ref === x.cobro && x.devs === 1, 'a las 3 h se cancela solo y vuelve todo', x);
+    await barre(); al = await alerta(n); ok(al.ult === 'resuelta_sola' && (await est(n)).devs === 1, 'la alerta se cierra sola y nada se repite', al);
+    ok((await q1(`select count(*)::int as n from operations where business_id = $1 and cancelled_by in ('user', 'system') and cancel_reason = 'sin_listo'`, [B])).n === 2 && Number((await q1(`select cancelados from tasa_cancelacion_negocio($1, 30)`, [B]).catch(() => ({}))).cancelados ?? -1) >= 2, 'cuentan en la tasa del negocio', await q(`select * from tasa_cancelacion_negocio($1, 30)`, [B]).catch((e) => e.message));
+
+    console.log('4 · Con entrega y en efectivo');
+    n = await pide({ envio: true }); await era(n, 31); await barre(); ok((await T.tardeDelCliente(U, n))?.puede && (await CX.cancelarTardeCliente(U, n)).ok, 'sin salir a los 30 min: se cancela'); x = await est(n);
+    ok(x.motivo === 'sin_listo' && x.ref === x.cobro, 'vuelve también el envío', x);
+    n = await pide({ envio: true }); await PED.cambiarPaso(B, n, 'encamino', DU); await era(n, 300); await barre(); ok((await T.tardeDelCliente(U, n)) === null && !(await CX.cancelarTardeCliente(U, n)).ok && (await est(n)).status === 'confirmed' && !(await avisos(n, 'biz_tarde')).length, 'en camino: ya no es de este reloj');
+    n = await pide({ efectivo: true }); await era(n, 31); ok((await CX.cancelarTardeCliente(U, n)).ok, 'en el local también se cancela'); x = await est(n); ok(x.status === 'cancelled' && x.devs === 0 && /No se te cobró/.test((await CIE.cierreDelCliente(U, n)).dinero.es), 'y dice que no se cobró nada', await CIE.cierreDelCliente(U, n));
+
+    console.log('5 · El encargo con fecha');
+    const f = await PEDIR.fechasEncargo(B, [{ item: PASTEL, q: 1 }], { userId: U }), dia = { fecha: f.dias[2].fecha, hora: '12:00' };
+    n = await pide({ enc: dia }); await era(n, 31); await barre(); t = await T.tardeDelCliente(U, n);
+    ok((await avisos(n, 'biz_tarde')).length === 1 && (await avisos(n, 'ord_tardando')).length === 1 && t.puede, 'a los 30 min el cliente lo sabe y puede cancelar', t);
+    p = await T.tardeDelPanel(B, n); ok(p.propone.some((o) => o.min === 1440 && /^el /.test(o.hora.es)), 'puede proponer mañana a la misma hora', p.propone);
+    await era(n, 61); await barre(); ok(!(await alerta(n)), 'al equipo no a la hora'); await era(n, 181); await barre(); ok(!!(await alerta(n)) && (await est(n)).status === 'confirmed', 'sí a las 3 horas, y sigue vivo');
+    await era(n, 24 * 60 + 1); await avisado(n, 24 * 60); await barre(); x = await est(n); ok(x.status === 'cancelled' && x.por === 'system' && x.ref === x.cobro && x.devs === 1, 'a las 24 h se cancela solo y vuelve todo', x);
+    await mueve(n, (c, id) => c.query(`update operations set updated_at = now() - interval '1 hour' where id = $1`, [id])); await ENCS.barrerEncargosSinDevolver(); ok((await est(n)).devs === 1, 'el barrido de los encargos no devuelve otra vez');
+
+    console.log('6 · Listo y nadie lo recoge');
+    n = await pide(); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); let s = await T.sinRecogerDelPanel(B, n);
+    ok(s && !s.puede && !(await T.cerrarNoRecogido({ negocio: B, userId: DU }, n)).ok, 'recién listo no se puede cerrar', s);
+    await listoHace(n, 31); await barre(); s = await T.sinRecogerDelPanel(B, n); ok(s.puede && (await avisos(n, 'ord_sin_recoger')).length === 1, `a los 30 min se le recuerda: «${(await avisos(n, 'ord_sin_recoger'))[0]?.body}»`, s);
+    let ay = await AYU.ayudaDePedido(U, n); ok(ay.puede && ay.soloNoListo, 'y puede decir «No estaba listo»', ay);
+    const cr = await Promise.all([T.cerrarNoRecogido({ negocio: B, userId: DU }, n), T.cerrarNoRecogido({ negocio: B, userId: DU }, n)]); x = await est(n);
+    ok(cr.every((r) => r.ok) && x.status === 'cancelled' && x.por === 'business' && x.motivo === 'no_recogido' && x.pago === 'captured' && x.ref === 0 && x.devs === 0 && !x.det.cxTarde && !x.det.cxNeg, 'el negocio lo cierra: lo cobrado se queda', [cr, x]);
+    ok((await q1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'not_collected'`, [x.id])).n === 1 && (await avisos(n, 'ord_no_recogido')).length === 1, `una vez, y se le dice: «${(await avisos(n, 'ord_no_recogido'))[0]?.body}»`);
+    ok(!(await CX.cancelarTardeCliente(U, n)).ok && !(await CX.cancelarTardeSolo(n)).ok && (await est(n)).ref === 0, 'después nadie lo «cancela» para que vuelva el dinero');
+    ay = await AYU.ayudaDePedido(U, n); ok(ay.puede && ay.noRecogido && !(await AYU.pedirAyuda(U, n, { reason: 'frio', items: [] })).ok && (await AYU.pedirAyuda(U, n, { reason: 'nolisto', wants: 'devolver' })).ok, 'puede pedir ayuda porque no estaba listo; otros motivos, no', ay);
+    n = await pide(); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 25 * 60); await barre(); ok((await est(n)).status === 'confirmed' && (await avisos(n, 'ord_sin_recoger')).length === 1, 'a las 24 h sin haberle recordado: primero se le recuerda');
+    await mueve(n, (c, id) => c.query(`update notif_once set at = now() - interval '3 hours' where key = 'ord_sin_recoger:' || $1::text`, [id])); await barre(); x = await est(n); ok(x.status === 'cancelled' && x.por === 'system' && x.motivo === 'no_recogido' && x.ref === 0, 'después se cierra solo, sin devolver', x);
+    n = await pide(); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 40); ok((await AYU.pedirAyuda(U, n, { reason: 'nolisto' })).ok && !(await T.cerrarNoRecogido({ negocio: B, userId: DU }, n)).ok, 'con la ayuda abierta no se cierra');
+    await listoHace(n, 27 * 60); await barre(); await mueve(n, (c, id) => c.query(`update notif_once set at = now() - interval '3 hours' where key = 'ord_sin_recoger:' || $1::text`, [id])); await barre(); ok((await est(n)).status === 'confirmed' && !!(await alerta(n, 'reco_')), 'ni sola: lo mira el equipo', await alerta(n, 'reco_'));
+    n = await pide(); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 40); await mueve(n, (c, id) => c.query('update operations set alcohol = true where id = $1', [id])); ok(!(await T.cerrarNoRecogido({ negocio: B, userId: DU }, n)).ok && (await est(n)).status === 'confirmed', 'con alcohol, no');
+    n = await pide({ efectivo: true }); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 40); const e1 = await T.cerrarNoRecogido({ negocio: B, userId: DU }, n); ok(e1.ok && /No se cobró nada/.test(e1.dinero.es), 'el que se pagaba en el local: nada que cobrar', e1);
+    n = await pide(); await era(n, 0); await PED.cambiarPaso(B, n, 'listo', DU); await listoHace(n, 40); const car = await Promise.all([PED.cambiarPaso(B, n, 'entregado', DU), T.cerrarNoRecogido({ negocio: B, userId: DU }, n)]); x = await est(n);
+    ok(car.filter((r) => r.ok).length === 1 && ['done', 'cancelled'].includes(x.status), 'entregado y «nadie lo recogió» a la vez: gana uno', [car, x.status]);
+
+    console.log('7 · Nadie contestó un pedido que se paga en el local');
+    n = await pide({ efectivo: true, sinAceptar: true }); await mueve(n, (c, id) => c.query(`update operations set respond_by = now() - interval '1 minute' where id = $1`, [id])); await PED.vencer({ numero: n }); await PED.vencer({ numero: n });
+    a = await avisos(n, 'ord_sin_respuesta'); ok((await est(n)).status === 'expired' && a.length === 1, `se le dice, una vez: «${a[0]?.body}»`, a);
+  } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
+  finally { await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[B, B2]]).catch(() => undefined); await db.end().catch(() => undefined); }
+  console.log(`\n${fallas ? '✗' : '✓'} c6-tarde-base: ${checks - fallas}/${checks}`);
+  process.exit(fallas ? 1 : 0);
+})();
