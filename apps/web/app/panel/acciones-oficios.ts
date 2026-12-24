@@ -13,7 +13,7 @@ import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
-import { SIN_OPCIONES, cambiosDeOpciones, llevaOpciones, opcionesDeOficio } from "@/lib/opciones-svc";
+import { PRES_NO_CAMBIA, SIN_OPCIONES, cambiosDeOpciones, llevaOpciones, opcionesDeOficio, presCobra } from "@/lib/opciones-svc";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
@@ -123,6 +123,8 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       opts = o.v;
     }
     if (rub === "hogar" && !llevaOpciones(v.v.k)) opts = [];
+    // Un presupuesto no cobra por sus opciones: ni las nuevas ni las que ya tenía al cambiar de forma de cobrar.
+    if (presCobra(v.v.k, opts)) return no(PRES_NO_CAMBIA.es, PRES_NO_CAMBIA.en);
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
     if (itemId === "new" && tpl !== null && !pideG && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
     // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría del catálogo no se guarda como visible sin precio (el alta lo crea sin

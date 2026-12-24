@@ -29,13 +29,15 @@ Para volver a una solicitud: **Mi cuenta › Mis cotizaciones**, el aviso o el e
 | Caso | Qué pasa |
 |---|---|
 | Nadie respondió a tiempo | **SIN RESPUESTA**, y te llega un aviso. Puedes **Mandarlo otra vez** o pedir a otros negocios. |
+| Uno dice «no lo hacemos» y los demás no contestan | **SIN PRECIO**, con el mismo aviso. Si la mandas otra vez, va a los que no contestaron. |
+| Todos dicen «no lo hacemos» | **YA RESPONDIERON TODOS**, «Nadie lo hace». Deja de contar como abierta: puedes pedirlo a otros negocios en el momento. |
 | La mandas otra vez | Va a los mismos que hoy siguen haciendo ese trabajo y llegan a tu casa. Cuenta en el día. |
 | Ya tienes una abierta para ese tipo de trabajo | Se abre la que ya tenías, o la pantalla te dice cuál esperar o cancelar. |
 | Llegaste al tope de abiertas o del día | La pantalla dice el número. Se cuentan juntos los presupuestos y los pre-estimados de Hogar; los de Auto van aparte. |
 | Rentas y un negocio solo trabaja con dueños | Sale marcado «Solo trabaja con dueños de casa» y no se puede elegir. |
 | Un negocio ya no recibe | «Uno de esos negocios ya no recibe presupuestos. Elige otro.» |
 | Respondieron todos | **YA RESPONDIERON TODOS**: compara y reserva la visita de uno. |
-| Pasan siete días desde la primera respuesta | **VENCIÓ**: esos precios ya no valen. Toca **Pedirlo otra vez**. |
+| Pasan siete días desde el primer precio | **VENCIÓ**: esos precios ya no valen. Toca **Pedirlo otra vez**. |
 | To'Latino apagó la función | «Por ahora no se puede pedir presupuesto a varios negocios.» Lo que ya pediste sigue su curso. |
 
 **Quién ve qué.** Los negocios que elegiste ven tu nombre con la inicial del apellido, lo que contaste, tus respuestas y tus fotos mientras su aviso está vivo.
@@ -75,13 +77,15 @@ To get back to a request: **My account › My quotes**, the alert or the link `/
 | Case | What happens |
 |---|---|
 | Nobody replied in time | **NO REPLY**, and you get an alert. You can **Send it again** or ask other businesses. |
+| One says “we don’t do that” and the rest do not reply | **NO PRICE**, with the same alert. If you send it again, it goes to the ones that did not reply. |
+| They all say “we don’t do that” | **EVERYONE REPLIED**, “Nobody does it”. It stops counting as open: you can ask other businesses right away. |
 | You send it again | It goes to the same ones that still do that job and reach your home today. It counts in the day. |
 | You already have one open for that kind of job | The one you had opens, or the screen says which one to wait for or cancel. |
 | You reached the open or daily limit | The screen says the number. Home estimates and pre-estimates count together; Auto ones are separate. |
 | You rent and a business only works with owners | It shows marked «Only works with homeowners» and cannot be picked. |
 | A business no longer takes requests | The screen asks you to pick another. |
 | Everyone replied | Compare and book one visit. |
-| Seven days pass from the first reply | **EXPIRED**: those prices are no longer good. Tap **Ask again**. |
+| Seven days pass from the first price | **EXPIRED**: those prices are no longer good. Tap **Ask again**. |
 | To'Latino turned the feature off | «Asking several businesses for an estimate is not available right now.» What you already asked carries on. |
 
 **Who sees what.** The businesses you picked see your name with the initial of your last name, what you told them, your answers and your photos while their alert is alive.

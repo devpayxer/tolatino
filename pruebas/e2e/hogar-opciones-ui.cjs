@@ -1,6 +1,8 @@
 // Hogar H-2, pieza 4 (docs/diseno/plan/hogar-2.md) · Las opciones con precio en pantalla, sobre la app construida, en teléfono (390) y computadora (1440), en español e inglés:
 //   A. El editor del panel: «por pie²» en el precio de la opción, el total de ejemplo, y no se guarda sin decir el precio de cada una; ya no dice «escríbenos».
 //   B. Un sugerido sin precio dice «Pon tu precio» y que todavía no sale, nunca «Gratis», y ofrece sus opciones sin precio.  C. La hoja del cliente y su total.
+//   D. «Lo que elegiste en este servicio cambió»: el negocio cambia la opción con la reserva a medias; no se crea la cita y la pantalla enseña lo de ahora.
+//   E. En un presupuesto las opciones no llevan precio.  F. «Tus licencias» de una mudanza dice la verdad de la licencia declarada.
 // Crea sus servicios en plomeria-rodriguez y los quita al final. Capturas en $PRUEBAS_CAPTURAS (por defecto, las de la corrida).
 // Uso: node pruebas/e2e/hogar-opciones-ui.cjs   (base y app arriba).
 const ENT = require('../lib/entorno.cjs');
@@ -14,11 +16,11 @@ const texto = async (p) => (await p.locator('body').innerText()).replace(/\s+/g,
 const dice = async (p, re, m) => { for (let i = 0; i < 40; i++) { if (re.test(await texto(p))) return ok(true, m); await p.waitForTimeout(250); } throw new Error(`ASSERT ${m} · ${(await texto(p)).slice(0, 1500)}`); };
 const vis = (l) => l.filter({ visible: true }).first();
 
-const creados = [], NOM = `Piso O${Date.now() % 100000}`; let hecho = false;
+const creados = [], NOM = `Piso O${Date.now() % 100000}`; let hecho = false, quitar = '';
 const PISO = [{ t: { es: 'Material', en: 'Material' }, o: [{ n: { es: 'Laminado', en: 'Laminate' }, p: 0, m: 0 }, { n: { es: 'Roble', en: 'Oak' }, p: 150, m: 60 }, { n: { es: 'Sin subsuelo', en: 'No subfloor' }, p: -50, m: 0 }] }];
 const svc = (n, k, c, a, o, tpl) => { const id = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, svc_opts, sell, status, section_id, subcategory_id, template_id) values ('${H}', 'svc', '{"es":"${n}","en":"${n}"}', ${c}, '${k}', 60, '${JSON.stringify(a)}', '${JSON.stringify(o)}', ${c > 0}, 'live', (select id from item_sections where business_id = '${H}' and module = 'svc' and removed_at is null order by sort, id limit 1), ${tpl ? `(select subcategory_id from service_templates where id = ${tpl})` : 'null'}, ${tpl ?? 'null'}) returning id`); creados.push(id); return id; };
 const ESTABA = sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't'; // los sugeridos salen con la categoría encendida: se enciende y se deja como estaba
-const volver = () => { if (hecho) return; hecho = true; sql(`update categories set catalog_on = ${ESTABA} where id = 'NEG-HOGAR'; update operations set status = 'cancelled' where business_id = '${H}' and details->>'svcId' in (${creados.map((x) => `'${x}'`).join(',') || "''"}); update items set removed_at = now(), sell = false, template_id = null, subcategory_id = null where business_id = '${H}' and removed_at is null and (id in (${creados.join(',') || 0}) or name->>'es' like '${NOM}%')`); };
+const volver = () => { if (hecho) return; hecho = true; if (quitar) sql(quitar); sql(`update categories set catalog_on = ${ESTABA} where id = 'NEG-HOGAR'; update operations set status = 'cancelled' where business_id = '${H}' and details->>'svcId' in (${creados.map((x) => `'${x}'`).join(',') || "''"}); update items set removed_at = now(), sell = false, template_id = null, subcategory_id = null where business_id = '${H}' and removed_at is null and (id in (${creados.join(',') || 0}) or name->>'es' like '${NOM}%')`); };
 process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 
 (async () => {
@@ -61,6 +63,38 @@ process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) pro
       await v.goto(`${B}/n/${H}/visita?s=${piso}`); await v.waitForURL(new RegExp(`tab=svc&of=${piso}`), { timeout: 15000 }); await dice(v, E(/¿?Material/, /Material/), `${t}: sin elegir, vuelve a la hoja del servicio`);
       await v.context().close();
     }
+    // Mismo precio y otro nombre: no lo para el total, lo para el nombre (visto.o).
+    // En una base recién sembrada la clienta no tiene casa: se le pone una cerca del negocio y se quita al final.
+    if (sql(`select count(*) from user_homes h join users u on u.id = h.user_id where u.phone = '+15705550122' and h.removed_at is null`) === '0') {
+      const dir = sql(`insert into user_addresses (user_id, street, zip, city_id, geo, geo_quality) select u.id, '100 W Broad St', '18201', 'hzl', b.geo, 'numero' from users u, businesses b where u.phone = '+15705550122' and b.id = '${H}' returning id`), casa = sql(`insert into user_homes (user_id, address_id, tenure, is_default) select id, ${/^\d+$/.test(dir) ? dir : `'${dir}'`}, 'dueno', true from users where phone = '+15705550122' returning id`);
+      quitar += `update user_homes set removed_at = now(), is_default = false where id = '${casa}'; update user_addresses set removed_at = now() where id = '${dir}';`;
+    }
+    const CAM = svc(`${NOM} cambio`, 'desde', 12000, {}, [{ t: { es: 'Material', en: 'Material' }, o: [{ n: { es: 'Bronce', en: 'Brass' }, p: 0, m: 0 }, { n: { es: 'Acero', en: 'Steel' }, p: 2000, m: 0 }] }]);
+    for (const [n, o] of LADOS) for (const en of [false, true]) {
+      const E = (a, z) => (en ? z : a), t = `${n}-${E('es', 'en')}`, m = await abrir(o, '5705550122', en), citas = () => sql(`select count(*) from operations where business_id = '${H}' and details->>'svcId' = '${CAM}'`), pon = (es, i) => sql(`update items set svc_opts = jsonb_set(jsonb_set(svc_opts, '{0,o,1,n,es}', '"${es}"'), '{0,o,1,n,en}', '"${i}"') where id = ${CAM}`);
+      console.log(`D · Lo que elegiste cambió (${t})`); pon('Acero', 'Steel');
+      await m.goto(`${B}/n/${H}/visita?s=${CAM}&o=0-1`); await dice(m, E(/Acero/, /Steel/), `${t}: la reserva dice lo que eligió`);
+      const listo = () => m.getByRole('button', { name: E(/^(Enviar solicitud|Confirmar cita)$/, /^(Send request|Confirm booking)$/) }).filter({ visible: true }), sigue = () => m.getByRole('button', { name: E('Continuar', 'Continue'), exact: true }).filter({ visible: true });
+      const franja = async () => { const f = m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /\d+ (AM|PM)–\d+ (AM|PM)/, visible: true }).first(); await f.waitFor(); await f.click(); };
+      if (n === 'tel') { await sigue().first().click(); await franja(); await sigue().first().click(); } else await franja();
+      await listo().first().waitFor(); const perm = m.getByText(E(/Tengo el permiso de mi landlord/, /landlord.s permission/)).filter({ visible: true }).first(); if (await perm.count()) await perm.click();
+      for (let i = 0; i < 60 && await listo().first().isDisabled(); i++) await m.waitForTimeout(250);
+      const antes = citas(); pon('Cobre', 'Copper'); await listo().first().click();
+      await dice(m, E(/Lo que elegiste en este servicio cambió/, /What you chose for this service changed/), `${t}: al enviar, avisa que lo que eligió cambió`); await dice(m, E(/Material: cobre/i, /Material: copper/i), `${t}: y ya enseña lo de ahora`);
+      ok(citas() === antes && /\/visita/.test(m.url()), `${t}: no se creó ninguna cita y sigue en la reserva`);
+      await vis(m.getByText(E(/Lo que elegiste en este servicio cambió/, /What you chose for this service changed/))).evaluate((e) => e.scrollIntoView({ block: 'center' })); await m.waitForTimeout(400); await m.screenshot({ path: `${OUT}opc-cambio-${t}.png` }); await cabe(m, `${t} aviso`); await m.context().close();
+    }
+    console.log('E · Un presupuesto: opciones sin precio');
+    const PRE = svc(`${NOM} presupuesto`, 'pres', 5000, { rng: [30000, 90000] }, [{ t: { es: 'Pisos', en: 'Floors' }, o: [{ n: { es: 'Un piso', en: 'One floor' }, p: 0, m: 0 }, { n: { es: 'Dos pisos', en: 'Two floors' }, p: 0, m: 0 }] }]);
+    for (const en of [false, true]) { const p = await abrir(TEL, '5705550222', en), E = (a, z) => (en ? z : a);
+      await p.goto(`${B}/panel/${H}/vendes/servicios?det=of:${PRE}`); await dice(p, E(/En un presupuesto las opciones no cambian el precio/, /In an estimate, options do not change the price/), `${E('es', 'en')}: el editor lo dice`);
+      const x = await texto(p); ok(!E(/CAMBIA EL PRECIO/, /PRICE CHANGE/).test(x) && !E(/Para guardar falta/, /To save, add/).test(x), `${E('es', 'en')}: y no pide su precio`); await p.context().close(); }
+    console.log('F · Tus licencias de una mudanza');
+    const MU = sql(`select b.id from businesses b where b.status = 'active' and 'NEG-HOGAR-47' = any(b.subcategory_ids) and exists (select 1 from license_rules r where r.license_class = 'licencia_mudanza' and r.status = 'on') order by b.id limit 1`), DU = sql(`select id from users where phone = '+15705550222'`);
+    const YA = sql(`select count(*) from business_members where business_id = '${MU}' and user_id = '${DU}'`) !== '0'; if (!YA) { quitar += `delete from business_members where business_id = '${MU}' and user_id = '${DU}';`; sql(`insert into business_members (business_id, user_id, kind, status, display_name) values ('${MU}', '${DU}', 'owner', 'active', 'Prueba')`); }
+    for (const en of [false, true]) { const p = await abrir(TEL, '5705550222', en), E = (a, z) => (en ? z : a);
+      await p.goto(`${B}/panel/${MU}/pagina/lic`); await dice(p, E(/basta con declarar tu licencia con su número/, /declaring your license with its number is enough/), `${E('es', 'en')}: dice que cuenta desde que se declara`);
+      ok(!E(/solo cuenta la licencia que To.Latino encuentra/, /only a license To.Latino finds/i).test(await texto(p)), `${E('es', 'en')}: y ya no dice que solo cuenta la del registro`); await p.context().close(); }
     ok(!err.length, `sin errores de página ${err.join(' | ').slice(0, 200)}`);
   } finally { await b.close(); }
   console.log(`hogar-opciones-ui: ${bien} comprobaciones ✓`); process.exit(0);

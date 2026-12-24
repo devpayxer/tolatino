@@ -7,6 +7,11 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
+Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).
+**Qué mirar:** (1) pides y el negocio contesta «no lo hacemos»: la pantalla dice «Nadie lo hace» y puedes pedirlo a otro en el momento; (2) un servicio con opciones: la tarjeta de la categoría (Auto y Belleza), la página del negocio y la lista dicen el mismo «Desde»; (3) panel › Servicios › uno de «Presupuesto»: sus opciones ya no llevan precio, describen el trabajo; (4) panel de una mudanza › Tus licencias: la nota dice que cuenta desde que la declara.
+**Elegido mientras tanto (se puede cambiar):** los siete días de un presupuesto empiezan con el primer precio, no con un «no»; una licencia que vuelve a revisión con «Ya la renové» cuenta como declarada hasta que el equipo la mire; en Auto, los servicios con opciones pasan a decir «Desde» con lo más barato que se puede reservar.
+
 ## 23 dic · Hogar H-2: presupuesto a hasta 3 por el mismo trabajo (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`, piezas 1 y 2. **Comparado:** Thumbtack (eliges a quién le escribes, no se reparte tu solicitud), Angi (preguntas del trabajo antes de pedir y solo quien lo hace en tu zona) y HomeAdvisor (tope de negocios por solicitud).
 **Qué mirar:** (1) la ficha de un negocio de Hogar, un servicio de «presupuesto» › Pedir a hasta 3: solo salen los que hacen ese trabajo, del más cerca al más lejos, y el que no llega, marcado; (2) lo que pregunta el servicio y las fotos; (3) si solo hay uno, la pantalla lo dice; (4) el panel del que recibe; (5) una empresa de mudanza sin licencia declarada: su panel dice que no le llegan solicitudes.

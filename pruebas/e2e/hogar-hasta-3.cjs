@@ -4,7 +4,8 @@
 //   C · Una abierta por tipo de trabajo, los topes de la persona y del negocio, dueños, casa sin ubicar, interruptor. Auto cuenta aparte.
 //   D · Lo que ve cada negocio antes de que lo elijan (sin dirección, teléfono ni nota de acceso) y quien no fue elegido.
 //   E · Vencer: un aviso, una vez, solo Hogar. «Mandar otra vez»: pasa por todo lo de pedir, anota la vuelta y cuenta en el día; una vieja sin servicio de origen también.
-//   F · Mudanza: sin licencia declarada no recibe; con ella sí. Otra categoría sigue sin recibir solicitudes. G · El despacho de urgencias no llama a quien hoy no atiende.
+//   E2 · Un «no lo hacemos» no cuenta como abierta; uno que dice que no y otros que no contestan: vence, avisa y se puede mandar otra vez.
+//   F · Mudanza: sin licencia declarada no recibe (tampoco con un servicio sin clasificar); con ella o renovándola sí. Otra categoría sigue sin recibir solicitudes. G · El despacho de urgencias no llama a quien hoy no atiende.
 //   Todo eso en UNA transacción que se deshace. H · Dos toques a la vez, con conexiones de verdad: queda una sola solicitud (lo confirmado se cierra al final).
 // Uso: node pruebas/e2e/hogar-hasta-3.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -136,6 +137,7 @@ const NOTA = 'Cambiar la bañera por una ducha con piso nuevo.';
     ok(!(await lista(nueva)).some((x) => x.id === b.cerca), 'el negocio que llegó a su tope del día no sale en la lista');
     await niega('ni recibe si se fuerza', /ya no recibe presupuestos/, nueva, ['cerca']);
     const p3 = await pre(nueva, b.cerca, visita.cerca); ok(!p3.ok && /no recibe más solicitudes por hoy/.test(p3.msg.es), 'ni un pre-estimado', p3); await cfg('sol_hg_max_neg', 20);
+    const vCer = await servicio(b.cerrado, 'Visita', 'visita', BANO, { cents: 4900 }), pc = await pre(nueva, b.cerrado, vCer); ok(!pc.ok && /no está recibiendo solicitudes/.test(pc.msg.es) && !/hoy|mañana/.test(pc.msg.es), 'el que cerró un tiempo no promete «mañana»', pc);
     await cfg('sol_hg_n', 2); await niega('a cuántos va lo dice Configuración', /^Hasta 2 negocios/, nueva, ['ficha', 'cerca', 'medio']); await cfg('sol_hg_n', 3);
     await cfg('sol_pq_hogar', 0); ok((await S.candidatosPq(nueva, b.ficha, s.ficha)).length === 0, 'con el interruptor apagado no hay lista'); await niega('y el servidor lo niega', /Por ahora no se puede pedir presupuesto/, nueva, ['ficha']);
     ok((await pre(nueva, b.otro, visita.otro)).ok, 'el pre-estimado sigue'); await cfg('sol_pq_hogar', 1);
@@ -170,16 +172,45 @@ const NOTA = 'Cambiar la bañera por una ducha con piso nuevo.';
     const vv = await S.solicitudVista(vi, vieja), zv = await S.solicitudCliente(vi, vieja, 'reenviar'); ok(vv?.st === 'expired' && zv.ok && (await v1(`select count(*)::int as n from request_targets where request_id = $1::bigint and status = 'sent'`, [vid])).n === 2, 'una de antes, sin servicio de origen, se abre y se manda otra vez a los suyos', zv);
     ok((await v1(`select count(*)::int as n from service_requests where rubro = 'hogar' and mode = 'em' and subcategory_id is not null`)).n === 0, 'una urgencia de Hogar no lleva subcategoría');
 
+    console.log('E2 · Un «no lo hacemos» no ocupa lugar');
+    const contesta = (k, num, que) => S.responderSolicitud(b[k], num, DU, que === 'no' ? { que, nota: '' } : { que, lo: 50000, hi: 90000, inc: [], chg: [], nota: '' });
+    const ni = await persona('Nina'); await casa(ni); const tresNo = [];
+    for (const k of ['cerca', 'medio', 'otro']) { const r = await pre(ni, b[k], visita[k]); if (r.ok) { tresNo.push(r.numero); await contesta(k, r.numero, 'no'); } }
+    const p4 = await pre(ni, b.cerca, visita.cerca); ok(tresNo.length === 3 && p4.ok && !tresNo.includes(p4.numero), 'tres pre-estimados con «no lo hacemos»: el siguiente entra, también el mismo trabajo', p4);
+    await S.solicitudCliente(ni, p4.numero, 'cancelar'); await q(`update service_requests set valid_until = now() + interval '7 days' where number = any($1::text[])`, [tresNo]);
+    const p5 = await pre(ni, b.otro, visita.otro); ok(p5.ok, 'y las que un «no» de antes dejó con siete días de plazo tampoco cuentan', p5);
+    const no1 = await persona('Noel'); await casa(no1); const u1 = await pide(no1, ['ficha']); await contesta('ficha', u1.numero, 'no');
+    ok((await sol(u1.numero)).valid_until === null, 'un «no» no pone fecha de vigencia: no hay precio que valga'); const u2 = await pide(no1, ['otro'], {}, 'otro'); ok(u2.ok && u2.numero !== u1.numero, 'el único negocio dijo que no: el mismo trabajo se pide desde otra ficha', u2);
+    const mz = await persona('Marta'); await casa(mz); const w1 = await pide(mz, ['ficha', 'otro', 'hoy']); await contesta('ficha', w1.numero, 'no');
+    const w2 = await pide(mz, ['otro'], {}, 'otro'); ok(!w2.ok && /Ya tienes una abierta/.test(w2.msg.es), 'con un «no» y dos que todavía pueden contestar, sigue abierta', w2);
+    await vence(w1.numero); const e1 = exp(); await S.vencerSolicitudes(); await S.vencerSolicitudes({ userId: mz });
+    ok((await sol(w1.numero)).status === 'expired' && exp() === e1 + 1, 'uno dijo que no y los otros dos no contestaron: vence y avisa, una vez', (await sol(w1.numero)).status);
+    const w3 = await S.solicitudCliente(mz, w1.numero, 'reenviar'), D3 = Object.fromEntries((await q(`select t.business_id as b, t.status from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [w1.numero])).rows.map((x) => [x.b, x.status]));
+    ok(w3.ok && D3[b.ficha] === 'no' && D3[b.otro] === 'sent' && D3[b.hoy] === 'sent', '«Mandar otra vez» vuelve a quien no contestó, no a quien dijo que no', { w3, D3 });
+    await contesta('otro', w1.numero, 'no'); await q(`update service_requests set updated_at = now() where number = $1`, [w1.numero]); await contesta('hoy', w1.numero, 'rng'); const w4 = await sol(w1.numero), w5 = await pide(mz, ['otro'], {}, 'otro');
+    ok(w4.status === 'answered' && w4.valid_until > new Date(Date.now() + 6 * 864e5) && !w5.ok && /Ya tienes una abierta/.test(w5.msg.es), 'con un precio que vale, sí está abierta, y los siete días son desde ese precio', [w4.valid_until, w5]);
+
     console.log('F · Mudanza con licencia declarada, y otra categoría');
     b.mud = await negocio('Mudanzas', { subs: [MUD], dueno: DU }); s.mud = await servicio(b.mud, 'Mudanza de casa', 'pres', MUD); const mh = await servicio(b.mud, 'Mudanza por hora', 'hora', MUD, { cents: 12000 });
     const mu = await persona('Mila'); await casa(mu); const PN = cargarApp('apps/web/lib/permisos-negocio.ts', { 'apps/web/lib/db.ts': D }), perm = async () => (await PN.permisosDe(b.mud)).permisos.find((p) => p.clase === 'licencia_mudanza');
     ok(!(await S.candidatosPq(mu, b.mud, s.mud)).some((x) => x.id === b.mud), 'sin licencia declarada no sale'); await niega('ni recibe', /ya no recibe presupuestos/, mu, ['mud'], {}, 'mud');
     const m1 = await pre(mu, b.mud, mh); ok(!m1.ok && /Puedes reservar directo/.test(m1.msg.es), 'ni un pre-estimado; le dice que puede reservar directo', m1);
     const p0 = await perm(); ok(p0?.estado === 'falta' && p0.solicitudes && p0.ocultos === 0 && p0.opciones.some((o) => o.kind === 'pa_puc'), 'su panel lo pide en Tus licencias, sin esconder ningún servicio', p0);
+    // Sus servicios de antes del catálogo, sin subcategoría ni plantilla: el negocio es de mudanza y vale lo mismo.
+    s.mudv = await servicio(b.mud, 'Mudanza con precio cerrado', 'pres', null); const mhv = await servicio(b.mud, 'Mudanza por hora de antes', 'hora', null, { cents: 12000 });
+    const m2 = await pre(mu, b.mud, mhv); ok(!m2.ok && /Puedes reservar directo/.test(m2.msg.es), 'un servicio de mudanza sin clasificar tampoco recibe un pre-estimado', m2);
+    ok(!(await S.candidatosPq(mu, b.mud, s.mudv)).some((x) => x.id === b.mud), 'ni sale en «hasta 3»'); const m3 = await S.pedirPq(mu, { negocio: b.mud, svc: s.mudv, negocios: [b.mud], nota: NOTA, fotos: [await foto(mu)], clave: id() }); ok(!m3.ok, 'ni se manda si se fuerza', m3);
+    b.mud2 = await negocio('Mudanzas Dos', { subs: [MUD], dueno: DU }); const s2v = await servicio(b.mud2, 'Mudanza', 'pres', null); await q(`insert into licenses (business_id, city_id, kind, title, status, number) select $1, 'hzl', key, title, 'valid', 'A-222' from license_kinds where key = 'pa_puc'`, [b.mud2]);
+    const L2 = (await S.candidatosPq(mu, b.mud2, s2v)).map((x) => x.id); ok(L2.includes(b.mud2) && !L2.includes(b.mud), 'desde la ficha de otra mudanza, la que no declaró su licencia no sale', L2);
+    const hm = await v1(`select id::text from user_homes where user_id = $1`, [mu]), nv = `P-${(await v1(`select nextval('service_request_seq')::text as n`)).n}`, vm = (await v1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, status, respond_by) values ($1, 'pre', $2, 'hzl', 'NEG-HOGAR', 'hogar', $3::uuid, $4::jsonb, 'expired', now() - interval '1 day') returning id::text`, [nv, mu, hm.id, J({ clave: id(), svc: { es: 'Mudanza', en: 'Move' }, k: 'hora', nota: NOTA })])).id;
+    await q(`insert into request_targets (request_id, business_id, item_id, status) values ($1::bigint, $2, $3::bigint, 'expired')`, [vm, b.mud, mhv]); const m4 = await S.solicitudCliente(mu, nv, 'reenviar'); ok(!m4.ok && /Ya no está disponible/.test(m4.msg.es), 'ni con «Mandar otra vez»', m4);
     const lic = async (st, num) => { await q(`delete from licenses where business_id = $1`, [b.mud]); await q(`insert into licenses (business_id, city_id, kind, title, status, number) select $1, 'hzl', key, title, $2, $3 from license_kinds where key = 'pa_puc'`, [b.mud, st, num]); };
     const sale = async () => (await S.candidatosPq(mu, b.mud, s.mud)).some((x) => x.id === b.mud);
     await lic('review', null); ok(!(await sale()), 'agregada sin su número, tampoco'); await lic('not_found', 'A-1'); ok(!(await sale()), 'la que el equipo no encontró, tampoco');
     await lic('review', 'A-123456'); ok(await sale(), 'declarada con su número, sí (mientras se revisa)'); ok((await perm()).estado === 'revision', 'y su panel dice «en revisión»');
+    const fecha = (d) => q(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = (now() at time zone 'America/New_York')::date + $2::int where business_id = $1`, [b.mud, d]);
+    await fecha(-3); ok(!(await sale()) && (await perm()).estado === 'vencida', 'vencida: deja de salir, y el panel dice que venció');
+    await q(`update licenses set status = 'review' where business_id = $1`, [b.mud]); ok((await sale()) && (await perm()).estado === 'revision', '«Ya la renové» (en revisión, con la fecha vieja hasta que el equipo ponga la nueva): vuelve a salir, como dice su panel');
     ok((await pide(mu, ['mud'], {}, 'mud')).ok, 'y recibe la solicitud');
     const ot = await negocio('Uñas', { cat: 'NEG-BELL', subs: [], dueno: DU }), so = await servicio(ot, 'Presupuesto', 'pres', null).catch(() => servicio(ot, 'Presupuesto', null, null, { cents: 1000 }));
     const ro = await S.pedirPq(mu, { negocio: ot, svc: so, negocios: [ot], nota: NOTA, fotos: [await foto(mu)], clave: id() }); ok((await S.candidatosPq(mu, ot, so)).length === 0 && !ro.ok, 'una categoría fuera del registro no recibe solicitudes', ro);

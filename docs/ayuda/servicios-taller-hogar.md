@@ -47,6 +47,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Una opción sin decir si su precio queda igual, suma o resta | No deja guardar: «Para guardar falta: el precio de cada opción de…». |
 | Le cambias el precio a una opción diez veces o más | Te enseña el precio de antes y el nuevo, y pide confirmarlo. |
 | Cambias, reordenas o quitas opciones mientras alguien está reservando | No se reserva: le sale «Lo que elegiste en este servicio cambió. Revísalo y vuelve a enviar.» |
+| Un servicio de **Presupuesto** con una opción que suma o resta | No deja guardar: en un presupuesto las opciones describen el trabajo (cuántos pisos, qué amperes) y el precio va en tu respuesta. En la app se cobra la visita. |
 | Cambias las opciones de un servicio que ya tiene citas | Esas citas conservan lo que se eligió y su precio. |
 | Un servicio de tu especialidad todavía sin precio | No sale en tu página. El panel dice «Pon tu precio». |
 | Apagas un servicio | No sale ni se reserva; queda guardado. |
@@ -106,6 +107,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | An option without saying if its price stays the same, goes up or goes down | It doesn’t let you save: “To save, add: the price of each option in…”. |
 | You change an option’s price ten times or more | It shows you the old and the new price and asks you to confirm. |
 | You change, reorder or remove options while someone is booking | It is not booked: they get “What you chose for this service changed. Check it and send again.” |
+| An **Estimate** service with an option that adds or takes off | It doesn’t let you save: in an estimate the options describe the job (how many floors, how many amps) and the price goes in your reply. The app charges the visit. |
 | You change the options of a service that already has appointments | Those appointments keep what was chosen and its price. |
 | A service from your specialty still without a price | It does not show on your page. The dashboard says “Set your price”. |
 | You turn a service off | It doesn't show or get booked; it stays saved. |

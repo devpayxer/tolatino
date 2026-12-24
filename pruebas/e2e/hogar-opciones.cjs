@@ -79,6 +79,9 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     for (const [que, opts, re] of MAL) { const r = await guarda({ opts }); ok(!r.ok && re.test(dijo(r)), `${que}: no se guarda (${dijo(r).slice(0, 70)})`, r); }
     ok((await v1(`select count(*)::int as n from items where business_id = $1`, [b])).n === antes1, 'y nada de eso quedó escrito');
     for (const [k, a] of [['emer', { sur: 0 }], ['plan', { fr: 'mes' }]]) { const r = await guarda({ k, a, opts: [fg('T', ...dos)] }); ok(!r.ok && /no lleva opciones/.test(dijo(r)), `«${k}» no lleva opciones`, r); }
+    const pr = { k: 'pres', cents: 5000, a: { rng: [30000, 90000] } }, pr1 = await guarda({ ...pr, opts: [fg('Pisos', ['1 piso', '0'], ['2 pisos', '500'])] }); ok(!pr1.ok && /presupuesto.*no cambian el precio/i.test(dijo(pr1)), 'en un presupuesto una opción no suma: el precio va en la respuesta', pr1);
+    const pr2 = await guarda({ ...pr, opts: [fg('Pisos', ['1 piso', '0'], ['2 pisos', '0'])] }); ok(pr2.ok && (await cuesta(pr2.id, undefined, { 0: 1 })) === 5000, 'con opciones que solo describen el trabajo, sí: la visita cuesta lo mismo', pr2);
+    const pr3 = await guarda({ opts: [fg('Pisos', ['1 piso', '0'], ['2 pisos', '500'])] }), pr4 = await guarda(pr, pr3.id); ok(pr3.ok && !pr4.ok && /no cambian el precio/.test(dijo(pr4)) && (await deItem(pr3.id)).k === 'fijo', 'ni al pasar a presupuesto un servicio que ya las tenía con precio', pr4);
 
     console.log('2 · Nunca $0 o menos, y «Gratis» no cobra');
     const r2 = await guarda({ cents: 5000, opts: [fg('Uno', ['A', '-30'], ['B', '0']), fg('Dos', ['C', '-20'], ['D', '0'])] }); ok(!r2.ok && /«A» y «C».*\$0 o menos/.test(dijo(r2)), 'dos que restan justo el precio: no se guarda y las nombra', r2);
@@ -156,8 +159,8 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const ej = (s, p, es) => OS.ejemploOpcion(s, [{ o: [{ n: 'Roble', p }] }], es);
     ok(ej({ ...A, cents: 300 }, 150, true) === 'Por ejemplo, 200 pie² con «Roble»: 200 × ($3 + $1.50) = $900.' && ej({ ...A, cents: 300 }, 150, false) === 'For example, 200 sq ft with “Roble”: 200 × ($3 + $1.50) = $900.', 'el total de ejemplo', [ej({ ...A, cents: 300 }, 150, true), ej({ ...A, cents: 300 }, 150, false)]);
     ok(/Se cobra tu mínimo: \$150\./.test(ej({ ...A, cents: 50 }, 5, true)) && ej({ ...FI, cents: 300 }, 150, true) === null && ej({ ...A, cents: 0 }, 150, true) === null, 'dice el mínimo cuando manda; sin medida o sin precio, no hay ejemplo', ej({ ...A, cents: 50 }, 5, true));
-    const LI = (o, x = {}) => OS.precioLista('hogar', { ...FI, cents: 10000, opts: [gr('T', ...o)], ...x }, true);
-    ok(LI([['A', 2000], ['B', 4000]]) === 'Desde $120' && LI([['A', 0], ['B', -2500]]) === 'Desde $75' && LI([['A', 0], ['B', 0]]) === '$100' && LI([['A', 150], ['B', 0]], { ...A, cents: 300 }) === 'Desde $3/pie²' && OS.precioLista('auto', { ...FI, cents: 10000, opts: [gr('T', ['A', 2000], ['B', 4000])] }, true) === '$100', 'la lista dice «Desde» con la combinación más barata; en Auto, como siempre', LI([['A', 2000], ['B', 4000]]));
+    const LI = (o, x = {}) => OS.precioLista({ ...FI, cents: 10000, opts: [gr('T', ...o)], ...x }, true);
+    ok(LI([['A', 2000], ['B', 4000]]) === 'Desde $120' && LI([['A', 0], ['B', -2500]]) === 'Desde $75' && LI([['A', 0], ['B', 0]]) === '$100' && LI([['A', 150], ['B', 0]], { ...A, cents: 300 }) === 'Desde $3/pie²' && LI([['A', 500], ['B', 900]], { k: 'desde' }) === 'Desde $105' && LI([['A', 500], ['B', 900]], { k: 'lav', a: { sz: [2000, 3000, 4000] } }) === 'Desde $25', 'la lista dice «Desde» con la combinación más barata, una sola vez', LI([['A', 2000], ['B', 4000]]));
   } catch (e) { fallas++; console.log(`  ✗ ${e.stack || e.message}`); } finally { await cola; await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); }
   console.log(`\nhogar-opciones: ${checks} comprobaciones. ${fallas ? `${fallas} FALLAN` : 'Todo bien.'}`); process.exit(fallas ? 1 : 0);
 })();

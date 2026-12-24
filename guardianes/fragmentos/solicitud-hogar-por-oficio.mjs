@@ -2,13 +2,14 @@
 //   (1) el registro (SOL, lib/solicitudes-comun.ts) es la única tabla de rubros: lib/solicitudes.ts no vuelve a decidir por el nombre de la categoría;
 //   (2) quién recibe (RECIBE_HOGAR) se dice una vez: activo, abierto, sin pausa, con lo que su subcategoría pide declarar y bajo su tope; la usan la lista, el pre-estimado y «Mandar otra vez»;
 //   (3) la lista busca por la subcategoría del servicio pedido, con la regla única de la zona, y solo Pro (más el de la ficha); el servidor niega a quien está fuera de la lista o marcado;
-//   (4) solicitud_admitida (0757): una empresa de mudanza, solo con su licencia declarada (con número, sin vencer y no rechazada);
+//   (4) solicitud_admitida (0757, 0758): una empresa de mudanza, solo con su licencia declarada (con número, no rechazada y sin vencer, o en revisión), también con un servicio sin clasificar;
+//       y una solicitud con puros «no lo hacemos» no cuenta como abierta: ABIERTA_PQ exige un precio que valga o alguien que todavía pueda contestar;
 //   (5) lo que contesta la persona va en su columna (customer_answers), nunca dentro de form; y el contenido de Hogar no corre fuera del sandbox ni pone precio a una plantilla.
 //   (6) las respuestas de una urgencia se validan en el servidor contra sus preguntas, van en customer_answers y el negocio las ve solo mientras puede tomarla o la tiene, nunca el equipo.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesHogarPorOficio.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs.
 const G = "solicitudHogarPorOficio";
 export const NOMBRE = G;
-const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0757_mudanza_con_licencia.sql", CO = "infra/pruebas/contenido.sql";
+const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql", CO = "infra/pruebas/contenido.sql";
 
 export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos, readFileSync }) {
   for (const f of [S, SC, M, CO]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
@@ -30,7 +31,8 @@ export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos
   // (4)
   const migr = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && /create or replace function solicitud_admitida\(/.test(readFileSync(x, "utf8"))).sort().at(-1) ?? M;
   const q = una(readFileSync(migr, "utf8").replace(/--[^\n]*/g, ""));
-  si(q.includes("case when p_sub is distinct from 'NEG-HOGAR-47' then true else exists (") && q.includes("l.member_id is null and l.status in ('review', 'valid') and btrim(coalesce(l.number, '')) <> ''") && q.includes("coalesce(l.expires_on >= fecha_en_ciudad(l.city_id, now()), true)") && q.includes("r.license_class = 'licencia_mudanza' and r.status = 'on'"), migr, "solicitud_admitida: una empresa de mudanza, solo con su licencia declarada (de la regla de su estado, con número, sin vencer y no rechazada)");
+  si(q.includes("case when p_sub is distinct from 'NEG-HOGAR-47' and not (p_sub is null and exists (select 1 from businesses n where n.id = p_negocio and 'NEG-HOGAR-47' = any (n.subcategory_ids))) then true else exists (") && q.includes("l.member_id is null and l.status in ('review', 'valid') and btrim(coalesce(l.number, '')) <> ''") && q.includes("and (l.status = 'review' or coalesce(l.expires_on >= fecha_en_ciudad(l.city_id, now()), true))") && q.includes("r.license_class = 'licencia_mudanza' and r.status = 'on'"), migr, "solicitud_admitida: una empresa de mudanza, solo con su licencia declarada (de la regla de su estado, con número, no rechazada, y sin vencer o en revisión), también si el servicio no tiene subcategoría");
+  si(/const ABIERTA_PQ = "\(r\.status = 'sent' or \(r\.status = 'answered' and exists \(select 1 from request_targets x where x\.request_id = r\.id and \(\(x\.status in \('rng', 'see', 'ten', 'con'\) and r\.valid_until > now\(\)\) or \(x\.status = 'sent' and r\.respond_by > now\(\)\)\)\)\)\)";/.test(sinComent(S)), S, "ABIERTA_PQ: respondida cuenta como abierta solo con un precio que vale o con alguien que todavía puede contestar; un «no lo hacemos» no ocupa lugar");
   // (5)
   si(p.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas|acceso|telefono)\b\s*:/.test(p), S, "las respuestas de la persona van en customer_answers, nunca dentro de form");
   // (6)

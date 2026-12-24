@@ -5,7 +5,7 @@
      «+$0» vale si el negocio lo dice. Los límites son más anchos que en Belleza: cambiar un calentador por uno sin tanque suma más de $1,000.
    Comparado (regla 4): Housecall Pro y Jobber (el precio de una opción es por unidad cuando el servicio va por unidad) y Thumbtack (el cliente ve el total con lo que elige). */
 import { cambioGrande, leerDinero, usd, type LimitesNumero } from "./dinero-comun";
-import { cobroMinimo, puedeNoSaber, unidadDe, precioL, unidadL, type Medida, type Unidad } from "./oficios-texto";
+import { cobroMinimo, desdeDe, masBarata, puedeNoSaber, unidadDe, precioL, unidadL, type Medida, type Unidad } from "./oficios-texto";
 import type { Attrs } from "./oficios";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -30,6 +30,11 @@ export const opcionesDeBelleza = (v: unknown): GrupoOpc[] => (Array.isArray(v) ?
 /* ¿Esta forma de cobrar lleva opciones? La emergencia y el plan no se reservan eligiendo; la grúa se llama. */
 export const llevaOpciones = (k: string): boolean => !["emer", "plan", "grua"].includes(k);
 export const SIN_OPCIONES: Bi = { es: "Esa forma de cobrar no lleva opciones. Quítalas.", en: "That way to charge can’t have options. Remove them." };
+/* Un presupuesto: su precio en la app es el de la visita y el del trabajo va en la respuesta del negocio, así que sus opciones describen el trabajo (cuántos pisos, qué amperes)
+   y no suman ni restan. Si sumaran, la lista y la comparación dirían la visita y la cita cobraría otra cosa. */
+export const opcionSinPrecio = (k: string): boolean => k === "pres";
+export const PRES_NO_CAMBIA: Bi = { es: "En un presupuesto las opciones no cambian el precio: describen el trabajo, y el precio va en tu respuesta. Déjalas en «Igual».", en: "In an estimate, options do not change the price: they describe the job, and the price goes in your reply. Leave them as “Same”." };
+export const presCobra = (k: string, G: readonly GrupoOpc[]): boolean => opcionSinPrecio(k) && G.some((g) => g.o.some((o) => o.p !== 0));
 
 /* Auto y Hogar. */
 export function opcionesDeOficio(v: unknown): { ok: true; v: GrupoOpc[] } | ({ ok: false } & Bi) {
@@ -87,13 +92,15 @@ export function ejemploOpcion(s: Svc & { cents: number }, opts: readonly { o: re
   return E2(`Por ejemplo, ${cant} con «${o.n}»: ${n} × (${usd(s.cents)} ${o.p > 0 ? "+" : "−"} ${usd(Math.abs(o.p))}) = ${usd(suma)}`, `For example, ${cant} with “${o.n}”: ${n} × (${usd(s.cents)} ${o.p > 0 ? "+" : "−"} ${usd(Math.abs(o.p))}) = ${usd(suma)}`)
     + (min > suma ? E2(`. Se cobra tu mínimo: ${usd(min)}.`, `. Your minimum applies: ${usd(min)}.`) : ".");
 }
-/* Un precio que cambia con lo que se elige se dice «Desde», con la combinación más barata: $100 con opciones de +$20 y +$40 no se puede reservar por $100. null = el precio no cambia. */
+/* Un precio que cambia con lo que se elige se dice «Desde», con la combinación más barata (masBarata, la misma del «Desde» de la ficha y de la tarjeta de la categoría): $100 con
+   opciones de +$20 y +$40 no se puede reservar por $100. null = el precio no cambia. */
 export function desdeOpciones(cents: number, opts: readonly GrupoOpc[] | null | undefined): number | null {
-  const G = opts ?? [], suma = (f: (...n: number[]) => number) => G.reduce((t, g) => t + (g.o.length ? f(...g.o.map((o) => o.p)) : 0), cents), lo = suma(Math.min), hi = suma(Math.max);
-  return lo > 0 && (lo !== hi || lo !== cents) ? lo : null;
+  const lo = cents + masBarata(opts), cambia = (opts ?? []).some((g) => g.o.some((o) => o.p !== 0));
+  return lo > 0 && cambia ? lo : null;
 }
-/* El precio en la lista de la ficha. En Hogar cuenta las opciones; en Auto, como siempre. */
-export function precioLista(rubro: "auto" | "hogar", s: Parameters<typeof precioL>[0] & { opts?: readonly GrupoOpc[] | null }, es: boolean): string {
-  const lo = rubro === "hogar" && !s.gratis && llevaOpciones(s.k) ? desdeOpciones(s.cents, s.opts) : null;
-  return lo === null ? precioL(s, es) : `${dosIdiomas(es, "Desde ", "From ")}${precioL({ ...s, cents: lo }, es)}`;
+/* El precio en la lista de la ficha y del panel (Auto y Hogar): el de desdeDe si las opciones lo cambian; si no, precioL. Por hora, el de la hora con lo más barato. */
+export function precioLista(s: Parameters<typeof precioL>[0] & { opts?: readonly GrupoOpc[] | null }, es: boolean): string {
+  if (s.gratis || !llevaOpciones(s.k) || s.k === "cotiza" || desdeOpciones(s.cents, s.opts) === null) return precioL(s, es);
+  const lo = s.k === "hora" ? desdeOpciones(s.cents, s.opts) : desdeDe(s);
+  return lo === null ? precioL(s, es) : `${dosIdiomas(es, "Desde ", "From ")}${precioL({ ...s, k: s.k === "desde" || s.k === "lav" ? "fijo" : s.k, cents: lo }, es)}`;
 }

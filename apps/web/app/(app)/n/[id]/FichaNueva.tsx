@@ -68,6 +68,8 @@ import { MeBarra, MeHoja, MeRiel, useMerc, MeResumen, MeMenu, MeOrderBar } from 
 import { TiendaTab } from "./Tienda";
 import { HojaEntrar } from "../../HojaEntrar";
 import { VideoPortada } from "../../VideoNegocio";
+import { masBarata } from "@/lib/oficios-texto";
+import { desdeOpciones } from "@/lib/opciones-svc";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
@@ -742,7 +744,7 @@ function Elegir({ v, b, up, cfg, es, staffBook, corto }: { v: Svc; b: Bk; up: (o
       {secs.length > 1 && !corto ? <div className="hs -mx-5 flex gap-2 overflow-x-auto px-5 lg:mx-0 lg:px-0">{[{ id: "all", name: E2("Todos", "All") }, ...secs].map((c) => <Chip key={c.id} variant={catF === c.id ? "selected" : "filter"} onClick={() => setCatF(c.id)}>{c.name}</Chip>)}</div> : null}
       {ver.map((x) => {
         const P = precio(x, cp.extras, { opts: {}, adds: [] }, own);
-        return <div key={x.id} className="grid"><ServiceRow name={nm(x.name)} meta={durL(x.dur).toUpperCase()} price={`${x.opts.some((g) => g.o.some((o) => o.p > 0)) || x.desde ? E2("Desde ", "From ") : ""}${dinero(P.cents)}`} selected={b.svc === x.id} onClick={() => up({ svc: x.id, opts: {}, h: null })} /></div>;
+        return <div key={x.id} className="grid"><ServiceRow name={nm(x.name)} meta={durL(x.dur).toUpperCase()} price={`${desdeOpciones(x.cents, x.opts) !== null || x.desde ? E2("Desde ", "From ") : ""}${dinero(P.cents + masBarata(x.opts))}`} selected={b.svc === x.id} onClick={() => up({ svc: x.id, opts: {}, h: null })} /></div>;
       })}
       {s ? s.opts.map((g, gi) => (
         <div key={gi} className="mt-2 grid"><OptionGroup title={nm(g.t)} meta={E2("ELIGE 1", "CHOOSE 1")} required done={b.opts[String(gi)] != null} reqLabel={E2("OBLIGATORIO", "REQUIRED")} doneLabel={E2("LISTO", "DONE")}

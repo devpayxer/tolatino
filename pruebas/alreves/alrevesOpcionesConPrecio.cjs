@@ -14,6 +14,8 @@ const casos = [
   [AO, '      if (cf) return cf;\n      opts = o.v;', '      opts = o.v;', 'pasaron por sus reglas'],
   [AO, 'let opts: OpcionSvc[] = antes?.opts ?? [];', 'let opts: OpcionSvc[] = [];', 'las conserva si no se mandan'],
   [AO, 'peorCombinacion(v.v.a.sz ?? [v.v.cents], opts)', 'peorCombinacion(v.v.a.sz ?? [v.v.cents], antes?.opts)', 'cuya peor combinación queda en $0', 'servicioSinPrecioOculto'],
+  [AO, 'if (presCobra(v.v.k, opts)) return no(', 'if (false) return no(', 'un presupuesto no cobra por sus opciones'],
+  [OS, 'g.o.some((o) => o.p !== 0));\n\n', 'g.o.some((o) => o.p > 0));\n\n', 'un presupuesto no cobra por sus opciones'],
   [AS, 'extra ? [] : opcionesDeBelleza(p?.opts)', 'extra ? [] : (p?.opts as never)', 'por opcionesDeBelleza'],
   [V, '!mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al))', 'false', 'compara los nombres'],
   [V, 'rubro === "hogar" && calc.ol.length > 0)', 'false)', 'compara los nombres'],

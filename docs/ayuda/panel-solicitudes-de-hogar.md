@@ -19,6 +19,8 @@ con su número; el equipo de To'Latino la verifica después. Tus **reservas dire
 | No la declaraste | No te llegan solicitudes. El panel lo dice en **Lo que vendes › Servicios** y en **Tus licencias**. |
 | La agregaste sin número | Sigue faltando: agrégale el número. |
 | En revisión, con número | Ya te llegan solicitudes. |
+| Venció y tocaste **Ya la renové** | Vuelve a revisión y te llegan otra vez, mientras el equipo pone la fecha nueva. |
+| Tus servicios no tienen especialidad puesta | Vale lo mismo: si tu negocio es de mudanzas, hace falta la licencia. |
 | No la encontramos o venció | Dejan de llegarte hasta que la corrijas o la renueves. |
 
 ## Preguntas frecuentes
@@ -44,6 +46,8 @@ the To'Latino team verifies it afterwards. Your **direct bookings stay the same*
 | You did not declare it | You get no requests. The panel says so in **What you sell › Services** and in **Your licenses**. |
 | You added it without a number | It is still missing: add the number. |
 | In review, with a number | Requests are reaching you. |
+| It expired and you tapped **I renewed it** | It goes back to review and requests reach you again while the team sets the new date. |
+| Your services have no specialty set | The same applies: if your business does moves, the license is needed. |
 | We could not find it or it expired | They stop until you correct or renew it. |
 
 ### FAQ

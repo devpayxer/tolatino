@@ -1,6 +1,7 @@
 // 23 dic (Hogar H-2, pieza 4) · Guardián opcionesConPrecio (dinero): las opciones de un servicio cobran lo que el negocio dijo y lo que el cliente vio.
 //   (1) opcionesDeOficio (lib/opciones-svc.ts) rechaza y nunca recorta: hasta 3 grupos, de 2 a 5 opciones, y cada precio como texto por leerDinero; una sin precio no pasa;
 //   (2) oficioGuardar (Auto y Hogar) escribe solo lo que pasó por ahí, con «Gratis», la peor combinación y el cambio de diez veces mirados con esas opciones; sin el campo, las conserva;
+//       y en un presupuesto las opciones no llevan precio (la lista y la comparación dicen el de la visita, y la cita cobra ese);
 //   (3) la reserva compara los nombres de lo elegido, antes de retener la tarjeta, y la pantalla los manda; «Reservar otra vez» no trae una posición que hoy es otra cosa;
 //   (4) una opción sugerida sin precio no se publica: ni el alta ni otro archivo escriben svc_opts;
 //   (5) el editor y la hoja del cliente dicen «por pie²» o «por hora» cuando el precio de la opción se multiplica.
@@ -24,6 +25,8 @@ export function opcionesConPrecio({ existsSync, falla, sinComent, archivos }) {
   si(pasos.every((x) => en(x) > 0 && en(x) < escribe) && g.includes("let opts: OpcionSvc[] = antes?.opts ?? []; if (p?.opts !== undefined) {") && g.includes("gratis, JSON.stringify(opts)];") && !/JSON\.stringify\(p\??\.opts/.test(g),
     AO, "oficioGuardar escribe las opciones que pasaron por sus reglas («Gratis», la peor combinación y el cambio de diez veces), y las conserva si no se mandan");
   si(una(AS).includes("const opts = extra ? [] : opcionesDeBelleza(p?.opts);"), AS, "servicioGuardar escribe las opciones por opcionesDeBelleza");
+  si(g.includes("if (presCobra(v.v.k, opts)) return no(") && en("if (presCobra(v.v.k, opts)) return no(") < escribe && en("if (presCobra(v.v.k, opts)) return no(") > en("opts = o.v;") && una(OS).includes('opcionSinPrecio = (k: string): boolean => k === "pres"') && una(OS).includes("opcionSinPrecio(k) && G.some((g) => g.o.some((o) => o.p !== 0))"),
+    AO, "un presupuesto no cobra por sus opciones: su precio en la app es el de la visita, y oficioGuardar rechaza las que suman o restan");
   // (3)
   const v = una(V), cmp = v.indexOf('if (!warr && (visto?.o !== undefined ? !mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al)) : rubro === "hogar" && calc.ol.length > 0)) { await c.query("rollback"); return no(');
   si(cmp > 0 && cmp < v.indexOf("pasarela.retener({"), V, "enviarVisita compara los nombres de lo elegido con los de ahora, antes de retener la tarjeta");

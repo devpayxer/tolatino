@@ -2,7 +2,7 @@
 // Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs. Los topes y los candados: alrevesC2b3.cjs (pqTopesYUnaAbierta).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0757_mudanza_con_licencia.sql', CO = 'infra/pruebas/contenido.sql';
+const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0758_mudanza_sin_clasificar_y_renovada.sql', CO = 'infra/pruebas/contenido.sql';
 // [archivo, texto (una vez), cambio, mensaje que tiene que salir (null = control)]
 const casos = [
   [SC, 'una: "especialidad", modos: "(\'pq\', \'pre\')"', 'una: "especialidad", modos: "(\'pq\')"', 'la fila de Hogar en el registro'],
@@ -17,6 +17,9 @@ const casos = [
   [S, ' and ${MOTIVO_CASA} is null', '', 'vuelve a mirar la zona'],
   [M, " and btrim(coalesce(l.number, '')) <> ''", '', 'solicitud_admitida'],
   [M, "l.status in ('review', 'valid')", "l.status <> 'withdrawn'", 'solicitud_admitida'],
+  [M, " and not (p_sub is null and exists (select 1 from businesses n where n.id = p_negocio and 'NEG-HOGAR-47' = any (n.subcategory_ids)))", '', 'también si el servicio no tiene subcategoría'],
+  [M, "coalesce(l.expires_on >= fecha_en_ciudad(l.city_id, now()), true)", 'true', 'solicitud_admitida'],
+  [S, "(x.status in ('rng', 'see', 'ten', 'con') and r.valid_until > now())", '(r.valid_until > now())', 'no ocupa lugar'],
   [S, 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, areas,', 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, resp: f.resp, areas,', 'nunca dentro de form'],
   [CO, "el contenido de Hogar no corre aqui';\n  end if;\n", "el contenido de Hogar no corre aqui';\n  end if;\n  update service_templates set attrs = '{\"p\": 1}' where subcategory_id = 'NEG-HOGAR-47';\n", 'ninguna plantilla tocada'],
   [S, 'respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)', 'respuestasDe(f.resp, [])', 'pasan por sus preguntas'],

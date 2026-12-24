@@ -22,12 +22,13 @@
 | Candados | `candadosHogar`: negocios en orden (`sol:<negocio>`), después la persona (`pq:<persona>`), después las filas |
 | Topes de la persona | `topesHogar` y `cuentaPq`; cada reenvío (`form.re`) cuenta en el día |
 | Mandar otra vez | `solicitudCliente`, acción `reenviar`: interruptor, zona, servicio vivo, una abierta y topes |
-| Vencer | `vencerSolicitudes`; `pq_exp` avisa a la persona una vez, solo en «hasta 3» de Hogar |
+| Abierta (topes y repetida) | `ABIERTA_PQ`: sin respuesta, con un precio que vale (`valid_until`, desde el primer precio) o con alguien que todavía puede contestar; con puros «no» no cuenta |
+| Vencer | `vencerSolicitudes`: sin ningún precio al pasar el plazo, aunque alguno dijera «no»; `pq_exp` avisa a la persona una vez, solo en «hasta 3» de Hogar |
 | Urgencias | `candEm` y `llamarDesde`: los dos leen `ATIENDE_HOY` (abierto, no cerró hoy, no se fue) |
 
 ## La base
 - `service_requests.subcategory_id` y `form.origen`: de qué servicio salió. La 0755 valida la subcategoría de Hogar; una urgencia no lleva.
 - `customer_answers`: lo que contesta la persona. Nunca va dentro de `form`.
-- `solicitud_admitida(negocio, subcategoría)` (0757): la mudanza, con su licencia declarada según `license_rules` (clase `licencia_mudanza`).
+- `solicitud_admitida(negocio, subcategoría)` (0757, 0758): la mudanza, con su licencia declarada según `license_rules` (clase `licencia_mudanza`); sin subcategoría en el servicio, manda la del negocio.
 
 Pruebas: `hogar-hasta-3.cjs` (Hogar), `c2a-cotizar.cjs` (Auto), `pq4e.cjs` y `pre4e.cjs` (pantallas). Guardianes: `pqTopesYUnaAbierta`, `solicitudHogarPorOficio`, `zonaUnaSolaRegla`.

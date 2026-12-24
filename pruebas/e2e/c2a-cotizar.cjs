@@ -283,7 +283,9 @@ const UUID = () => require('crypto').randomUUID();
       where b.category_id = 'NEG-HOGAR' and b.status = 'active' and b.city_id = o.city_id and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and (b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and b.subcategory_ids && o.subs))
       order by (b.id = $1) desc, ok desc, b.name limit 12`;
     const hAntes = (await q(ANTES, [hog.b, hog.i, cris.id])).rows, hAhora = await S.candidatosPq(cris.id, hog.b, hog.i);
-    ok(hAhora.length > 0 && JSON.stringify(hAhora) === JSON.stringify(hAntes), `candidatos de Hogar como antes (${hAhora.length})`);
+    // Los mismos negocios con los mismos datos. El orden (del más cerca al más lejos) es la regla de H-2 y la prueba hogar-hasta-3.
+    const porId = (l) => JSON.stringify([...l].sort((a, b) => (a.id < b.id ? -1 : 1)));
+    ok(hAhora.length > 0 && porId(hAhora) === porId(hAntes), `candidatos de Hogar como antes (${hAhora.length})`);
     const rh = await S.pedirPq(cris.id, { negocio: hog.b, svc: hog.i, negocios: [hog.b], areas: ['cocina'], nota: 'Remodelar el gabinete de la cocina.', fotos: [await foto(cris.id)], clave: UUID() });
     const fh = rh.ok ? await v1(`select rubro, category_id as cat, home_id is not null as casa, form->'casa'->>'dir' as dir, form->>'k' as k from service_requests where number = $1`, [rh.numero]) : null;
     ok(rh.ok && fh.rubro === 'hogar' && fh.cat === 'NEG-HOGAR' && fh.casa && /Calle Hogar/.test(fh.dir) && fh.k === 'pres', `presupuesto de Hogar como antes (${rh.ok ? rh.numero : rh.msg.es})`);

@@ -165,12 +165,17 @@ export function cantidadPregunta(u: Unidad, es: unknown): string {
 export const cantidadInicial = (u: Unidad | null): number => (u === "goma" || u === "sensor" ? 4 : 1);
 
 /* El «desde $N» de un taller (la ficha y la tarjeta de la categoría, lib/categoria.ts EXTRAS): fuera lo que se cotiza, lo que va por hora, los
-   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta. */
+   planes, la grúa y la emergencia; el lavado cuenta con su precio del tamaño chico (a.sz[0]). null = ese servicio no cuenta.
+   24 dic (H-2) · Con opciones, la combinación más barata: el cliente elige una de cada grupo, así que ningún otro precio menor se puede reservar. La lista (precioLista,
+   lib/opciones-svc.ts) y la ficha de Belleza dicen el mismo. En SQL, para la tarjeta: MAS_BARATA_SQL, que hace la misma cuenta (prueba: hogar-desde.cjs). */
 export const SIN_DESDE = ["cotiza", "hora", "plan", "grua", "emer"];
-export function desdeDe(s: Pick<S, "k" | "cents" | "a">): number | null {
+type ConOpc = { opts?: readonly { o: readonly { p: number }[] }[] | null };
+export const masBarata = (opts: ConOpc["opts"]): number => (opts ?? []).reduce((t, g) => t + (g.o.length ? Math.min(...g.o.map((o) => o.p)) : 0), 0);
+export const MAS_BARATA_SQL = (i: string): string => `coalesce((select sum((select min((o->>'p')::int) from jsonb_array_elements(g->'o') o))::int from jsonb_array_elements(case when jsonb_typeof(${i}.svc_opts) = 'array' then ${i}.svc_opts else '[]'::jsonb end) g), 0)`;
+export function desdeDe(s: Pick<S, "k" | "cents" | "a"> & ConOpc): number | null {
   if (SIN_DESDE.includes(s.k)) return null;
-  const c = s.k === "lav" && Array.isArray(s.a?.sz) ? Number(s.a.sz[0] ?? 0) : s.cents;
-  return c > 0 ? c : null;
+  const c = s.k === "lav" && Array.isArray(s.a?.sz) ? Number(s.a.sz[0] ?? 0) : s.cents, lo = c + masBarata(s.opts);
+  return c > 0 && lo > 0 ? lo : null;
 }
 /* 23 dic · Lo cotizado, como se dice en la reserva y en la cita: «$300–$400», o «$300» si es uno solo. */
 export const rangoCot = (lo: number, hi: number): string => (hi > lo ? `${usd(lo)}–${usd(hi)}` : usd(lo));

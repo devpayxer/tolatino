@@ -737,3 +737,27 @@ begin
   end loop;
 end $bell$;
 commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '60s';
+-- 24 dic (Hogar H-2) · Servicios de muestra que se cobran por medida y traían opciones pensadas para un precio único: «¿Qué tan grande?» +$70 se sumaba a CADA pie² (200 pie² = $14,700).
+-- En lo que va por unidad, lo que se elige cambia el precio de la unidad; el tamaño ya lo dice la medida. Solo cambia la opción vieja de los negocios de muestra. Repetible.
+do $medida$
+declare x record;
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); las opciones por medida no corren aqui';
+  end if;
+  for x in select * from (values
+    ('Hueco en la pared', '¿Qué tan grande?', '[{"t":{"es":"Tipo de pared","en":"Wall type"},"o":[{"n":{"es":"Drywall","en":"Drywall"},"p":0,"m":0},{"n":{"es":"Yeso viejo","en":"Old plaster"},"p":200,"m":30}]}]'),
+    ('Limpieza de ductos', '¿Cuántas salidas?', '[{"t":{"es":"Desinfección","en":"Sanitizing"},"o":[{"n":{"es":"Sin desinfectar","en":"Without sanitizing"},"p":0,"m":0},{"n":{"es":"Con desinfección","en":"With sanitizing"},"p":500,"m":30}]}]'),
+    ('Preparar apartamento para el nuevo inquilino', '¿Cuántos cuartos?', '[{"t":{"es":"Pintura","en":"Painting"},"o":[{"n":{"es":"Solo retoques","en":"Touch-ups only"},"p":0,"m":0},{"n":{"es":"Pintar completo","en":"Full repaint"},"p":12000,"m":120}]}]'),
+    ('Pintar un cuarto', '¿Qué tan grande?', '[{"t":{"es":"Manos de pintura","en":"Coats of paint"},"o":[{"n":{"es":"Dos manos","en":"Two coats"},"p":0,"m":0},{"n":{"es":"Tres manos (cambio de color)","en":"Three coats (color change)"},"p":75,"m":60}]}]')
+  ) v(nombre, vieja, nuevas) loop
+    update items i set svc_opts = x.nuevas::jsonb from businesses b
+     where b.id = i.business_id and b.is_demo and b.category_id = 'NEG-HOGAR' and i.module = 'svc' and i.svc_kind = 'area' and i.removed_at is null
+       and i.name->>'es' = x.nombre and i.svc_opts->0->'t'->>'es' = x.vieja;
+  end loop;
+end $medida$;
+commit;

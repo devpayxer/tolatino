@@ -190,10 +190,10 @@ export async function vencerSolicitudes(f: { userId?: string; negocio?: string }
      select r.id::text, r.number, r.user_id::text as uid, r.mode, r.rubro, v.business_id as biz, b.name as negocio from v join service_requests r on r.id = v.request_id join businesses b on b.id = v.business_id`,
     f.userId ? [f.userId] : f.negocio ? [f.negocio] : [])).rows;
   for (const x of L) {
-    // La solicitud vence si nadie respondió; si alguno respondió, sigue (presupuesto).
-    const u = await db().query(`update service_requests set status = 'expired', updated_at = now() where id = $1::bigint and status = 'sent' and not exists (select 1 from request_targets where request_id = $1::bigint and status in ('rng', 'see', 'no', 'ten', 'con'))`, [x.id]);
+    // La solicitud vence si nadie dio un precio (nadie contestó, o quien contestó dijo «no lo hacemos»); si alguno lo dio, sigue.
+    const u = await db().query(`update service_requests set status = 'expired', updated_at = now() where id = $1::bigint and status in ('sent', 'answered') and not exists (select 1 from request_targets where request_id = $1::bigint and status in ('sent', 'rng', 'see', 'ten', 'con'))`, [x.id]);
     if (x.mode === "pre") await (await import("./avisos")).avisar(x.uid, "preest_exp", { negocio: x.negocio, num: x.number }, { href: `/pre/${x.number}`, ref: ["request", x.number] });
-    // H-2 · «Hasta 3» de Hogar que nadie contestó: un solo aviso por solicitud (el de la fila que la cerró). Auto sigue como estaba.
+    // H-2 · «Hasta 3» de Hogar que venció sin ningún precio: un solo aviso por solicitud (el de la fila que la cerró). Auto sigue como estaba.
     else if (x.mode === "pq" && x.rubro === "hogar" && u.rowCount) await (await import("./avisos")).avisar(x.uid, "pq_exp", { num: x.number }, { href: `/pre/${x.number}`, ref: ["request", x.number] });
   }
 }
@@ -229,7 +229,8 @@ export async function responderSolicitud(negocio: string, numero: string, actorI
     if (que !== "no") { const pn = await puedeEmpezarNuevo({ negocio, persona: t.uid }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") }; } // Decisión DE · mandar un precio es empezar algo nuevo
     const reply = que === "no" ? { nota } : { lo, hi, inc: lim(f.inc), chg: lim(f.chg), nota, visita, dias: f.dias ? String(f.dias).slice(0, 20) : null };
     await c.query(`update request_targets set status = $2, reply = $3::jsonb, answered_at = now(), answered_by = $4 where id = $1::bigint`, [t.tid, que, JSON.stringify(reply), actorId]);
-    await c.query(`update service_requests set status = 'answered', valid_until = coalesce(valid_until, now() + interval '7 days'), updated_at = now() where id = $1::bigint and status = 'sent'`, [t.rid]);
+    // Los 7 días empiezan con el primer precio. Un «no lo hacemos» no trae nada que valga: no pone fecha.
+    await c.query(`update service_requests set status = 'answered', valid_until = case when $2::boolean then coalesce(valid_until, now() + interval '7 days') else valid_until end, updated_at = now() where id = $1::bigint and status in ('sent', 'answered')`, [t.rid, que !== "no"]);
     aviso = { uid: t.uid, mode: t.mode, negocio: t.negocio };
     return { ok: true };
   });
@@ -706,9 +707,11 @@ async function topesHogar(c: Q, userId: string): Promise<{ ok: false; msg: Bi } 
 }
 /* Un negocio de la ficha (pre-estimado): ¿recibe hoy? El que no declaró su licencia de mudanza sigue con su reserva directa. */
 async function recibeHogar(c: Q, negocio: string, item: string): Promise<{ ok: false; msg: Bi } | null> {
-  const x = (await c.query<{ ok: boolean; lic: boolean }>(`select ${RECIBE_HOGAR("item_subcategoria($2::bigint)")} as ok, solicitud_admitida(b.id, item_subcategoria($2::bigint)) as lic from businesses b where b.id = $1`, [negocio, item])).rows[0];
+  const x = (await c.query<{ ok: boolean; lic: boolean; abierto: boolean }>(`select ${RECIBE_HOGAR("item_subcategoria($2::bigint)")} as ok, solicitud_admitida(b.id, item_subcategoria($2::bigint)) as lic, ${SIN_CIERRE} as abierto from businesses b where b.id = $1`, [negocio, item])).rows[0];
   if (x?.ok) return null;
-  return x && !x.lic ? no("Este negocio todavía no recibe solicitudes de este trabajo. Puedes reservar directo o elegir otro.", "This business does not take requests for this job yet. You can book directly or pick another.")
+  // Cerrado un tiempo o ya no da servicio: no es por hoy, no se promete «mañana».
+  if (!x?.abierto) return no("Este negocio no está recibiendo solicitudes. Elige otro.", "This business is not taking requests. Pick another.");
+  return !x.lic ? no("Este negocio todavía no recibe solicitudes de este trabajo. Puedes reservar directo o elegir otro.", "This business does not take requests for this job yet. You can book directly or pick another.")
     : no("Este negocio no recibe más solicitudes por hoy. Elige otro o vuelve mañana.", "This business is not taking more requests today. Pick another or come back tomorrow.");
 }
 /* Los negocios de Hogar que hacen ese trabajo: con un servicio de presupuesto de la MISMA subcategoría que el servicio pedido (la suya o la de su plantilla). Un servicio
@@ -846,10 +849,10 @@ async function laQueYaExiste(userId: string, clave: string, pedir: () => Promise
     return { ok: true, numero: ya };
   }
 }
-/* Abierta = esperando respuesta, o ya respondida y su precio vale todavía, o respondida (también solo con «no») mientras otro destino puede contestar
-   dentro de su plazo. Una por servicio y persona (en una pieza, por la misma pieza); topes por persona (sol_pq_abiertas a la vez y sol_pq_dia al día,
+/* Abierta = esperando respuesta, o con un precio que vale todavía, o respondida (también solo con «no») mientras otro destino puede contestar
+   dentro de su plazo. Si todos dijeron «no lo hacemos» no está abierta: no queda nada que esperar ni que reservar. Una por servicio y persona (en una pieza, por la misma pieza); topes por persona (sol_pq_abiertas a la vez y sol_pq_dia al día,
    cotizaciones y piezas de Auto; cada «Mandar otra vez» cuenta en el día como un envío). */
-const ABIERTA_PQ = "(r.status = 'sent' or (r.status = 'answered' and (r.valid_until > now() or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))))";
+const ABIERTA_PQ = "(r.status = 'sent' or (r.status = 'answered' and exists (select 1 from request_targets x where x.request_id = r.id and ((x.status in ('rng', 'see', 'ten', 'con') and r.valid_until > now()) or (x.status = 'sent' and r.respond_by > now())))))";
 const ENVIOS_HOY = "((r.created_at > now() - interval '1 day')::int + (select count(*) from jsonb_array_elements_text(case when jsonb_typeof(r.form->'re') = 'array' then r.form->'re' else '[]'::jsonb end) e(v) where e.v::timestamptz > now() - interval '1 day'))";
 async function cuentaPq(c: Q, userId: string, rubro: RubroSol = "auto"): Promise<{ abiertas: number; hoy: number }> {
   return (await c.query<{ abiertas: number; hoy: number }>(

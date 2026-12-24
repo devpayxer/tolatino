@@ -17,6 +17,8 @@ type N = "Icon" | "Button" | "Tag" | "OptionGroup" | "AddOnRow" | "StaffPicker" 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard } = UI as unknown as Record<N, ComponentType<any>>;
 
+import { masBarata } from "@/lib/oficios-texto";
+import { desdeOpciones } from "@/lib/opciones-svc";
 import { totalSinRecorte } from "@/lib/total-servicio";
 import { usd as __usd_dinero } from "@/lib/dinero-comun";
 export const dinero = __usd_dinero;
@@ -77,17 +79,17 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   const persona = fijo ? g.get(fijo) ?? null : null;
   const lista = cp.servicios.filter((s) => !persona || s.hacen.some((h) => h.id === persona.id));
   const item = (s: ServicioPub) => {
-    const meta = [durL(s.dur).toUpperCase()];
+    const meta = [durL(s.dur).toUpperCase()], mb = masBarata(s.opts); // con opciones, la combinación más barata: el mismo «Desde» de la tarjeta de la categoría
     if (s.gratis) return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: E2("Gratis", "Free") };
     let p: string;
-    if (persona) p = dinero(s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents);
+    if (persona) p = `${desdeOpciones(s.cents, s.opts) !== null ? E2("Desde ", "From ") : ""}${dinero((s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents) + mb)}`;
     else if (silla) {
-      const ps = s.hacen.map((h) => h.cents), lo = Math.min(...ps), hi = Math.max(...ps);
+      const ps = s.hacen.map((h) => h.cents + mb), lo = Math.min(...ps), hi = Math.max(...ps);
       p = lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`;
       const n = s.hacen.filter((h) => h.id).length; // H-2 · sin nadie que reciba (cp.off "nadie") no se cuenta a nadie
       if (n) meta.push(`${n} ${n === 1 ? w.uno : w.varios}`.toUpperCase());
     } else {
-      p = `${s.desde || s.opts.some((gr) => gr.o.some((o) => o.p > 0)) ? E2("Desde ", "From ") : ""}${dinero(s.cents)}`;
+      p = `${s.desde || desdeOpciones(s.cents, s.opts) !== null ? E2("Desde ", "From ") : ""}${dinero(s.cents + mb)}`;
       if (depNeg) meta.push(`${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(depNeg)}`);
     }
     return { id: s.id, name: nm(s.name), foto: s.foto, meta: meta.join(" · "), price: p };
@@ -113,7 +115,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
 
   // ── Por barbero ──
   const pros = cp.gente.map((p) => {
-    const mios = cp.servicios.filter((s) => s.hacen.some((h) => h.id === p.id)), mn = Math.min(...mios.map((s) => s.hacen.find((h) => h.id === p.id)?.cents ?? s.cents)), nx = prx(p.id);
+    const mios = cp.servicios.filter((s) => s.hacen.some((h) => h.id === p.id)), mn = Math.min(...mios.map((s) => (s.hacen.find((h) => h.id === p.id)?.cents ?? s.cents) + masBarata(s.opts))), nx = prx(p.id);
     return { p, seat: p.silla ? `${w.silla} ${p.silla}`.toUpperCase() : "", meta: mios.length ? `${E2("DESDE ", "FROM ")}${dinero(mn)}` : "", next: nx ? `${E2("Próxima hora: ", "Next opening: ")}${nxL(nx).toLowerCase()}` : prox[p.id] === null ? E2("Sin horas en 14 días", "No openings in 14 days") : "", hoy: nx?.i === 0 };
   });
 
@@ -127,7 +129,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
   } : null;
 
   // ── Resumen, columna y barra ──
-  const todos = persona ? lista.map((s) => s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents) : cp.servicios.flatMap((s) => s.hacen.map((h) => h.cents));
+  const todos = persona ? lista.map((s) => (s.hacen.find((h) => h.id === persona.id)?.cents ?? s.cents) + masBarata(s.opts)) : cp.servicios.flatMap((s) => s.hacen.map((h) => h.cents + masBarata(s.opts)));
   const desde = todos.length ? Math.min(...todos) : 0;
   // En la página de una silla, todo de esa persona (su próxima hora, cómo confirma y su depósito).
   const deQuien = sillaFija && persona ? [persona] : cp.gente;
