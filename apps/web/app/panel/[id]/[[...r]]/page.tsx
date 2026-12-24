@@ -23,7 +23,7 @@ import { ayudaPanel, ayudasNegocio } from "@/lib/ayuda";
 import { avisoCancelaciones } from "@/lib/cancelaciones-aviso";
 import type { RsvPanel } from "../../Reservas";
 import { panelEnVivo } from "@/lib/panel-vivo";
-import { accesoPanel, accesoPanelSoloLectura, datosPanel, primeraSeccion, puedeParte } from "@/lib/panel";
+import { accesoPanel, accesoPanelSoloLectura, datosPanel, primeraSeccion, puedeParte, panelVisto } from "@/lib/panel";
 import { marcarSoloLectura } from "@/lib/vista-equipo";
 import { auditar } from "@/lib/admin";
 import { resenaPanel, resenasPanel, resenasSinResponder, type FiltroPanel } from "@/lib/resenas";
@@ -129,6 +129,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
   const d = await datosPanel(acc, lang);
   if (!d) notFound();
+  if (dueno) void panelVisto(dueno.yo.id, dueno.negocio.id); // /panel vuelve aquí la próxima vez; la vista del equipo no lo mueve
   // 9u-2 (2) · Lo que To'Latino escribió sobre la página viaja solo a la pantalla que lo pinta: el motivo de ocultarla, suspenderla o cerrarla
   // y el del cierre temporal, a Hoy y a Tu página (avisosAdmin); las notas de las fotos que quitó, a Fotos y portada. En las demás secciones
   // (Mensajes, Lo que vendes, Cobros, Más…) no llegan al navegador (guardián notaInternaFueraDelArchivo; prueba nota9u2).

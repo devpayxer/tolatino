@@ -133,7 +133,7 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
       await auditar(c, { actor: s.id, action: "evento.cupo.ajustar", targetKind: "event", targetId: f.eid, city: f.city, before: { [x.nombre?.es ?? "Aforo del día"]: x.q }, after: { [x.nombre?.es ?? "Aforo del día"]: n, fecha: f.dia }, reason: m });
       return { ok: true, msg: `Cupo ajustado: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
     });
-    if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: "/panel", ref: ["event_date", fechaId] });
+    if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });
     return r.ok ? { ok: true, msg: r.msg } : r;
   } catch (e) {
     if (/check|_check/.test(String((e as Error).message))) return no("No baja de lo vendido y apartado.");
@@ -169,7 +169,7 @@ export async function extenderVenta(s: Staff, fechaId: string, hasta: "doors" | 
     await auditar(c, { actor: s.id, action: "evento.venta.extender", targetKind: "event", targetId: f.eid, city: f.city, before: { venta_hasta: x.antesH }, after: { venta_hasta: x.nuevaH, fecha: f.dia }, reason: m });
     return { ok: true, msg: `Venta extendida: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
   });
-  if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: "/panel", ref: ["event_date", fechaId] });
+  if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });
   return r.ok ? { ok: true, msg: r.msg } : r;
 }
 

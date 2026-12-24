@@ -82,6 +82,22 @@ export async function accesoPanelSoloLectura(negocioId: string): Promise<(Acceso
   return { yo: s, negocio, kind: "owner", partes: ["all"], soloVer: true };
 }
 
+/* El negocio al que entra /panel: el último que abrió, si todavía lo abre (equipo_hoy); si no ha abierto ninguno, el primero de misNegocios. */
+export async function negocioDeEntrada(userId: string): Promise<string | null> {
+  return (await db().query<{ id: string }>(
+    `select m.business_id as id from equipo_hoy m join business_members v on v.id = m.member_id join businesses b on b.id = m.business_id
+      where m.user_id = $1 order by v.panel_visto_at desc nulls last, (m.kind = 'owner') desc, b.created_at limit 1`, [userId])).rows[0]?.id ?? null;
+}
+/* Apunta que esta persona abrió este panel. Solo escribe si pasó un minuto o si el último que abrió fue otro; si la fila está ocupada, se la salta: nunca hace esperar a la pantalla. */
+export async function panelVisto(userId: string, negocio: string): Promise<void> {
+  await db().query(
+    `update business_members set panel_visto_at = now() where id = (
+       select v.id from business_members v where v.id = (select m.member_id from equipo_hoy m where m.user_id = $1 and m.business_id = $2)
+          and (v.panel_visto_at is null or v.panel_visto_at < now() - interval '1 minute'
+            or exists (select 1 from equipo_hoy o join business_members w on w.id = o.member_id where o.user_id = $1 and w.panel_visto_at > v.panel_visto_at))
+        for update of v skip locked)`, [userId, negocio]).catch(() => undefined);
+}
+
 /* Los negocios de la persona (para entrar al panel y elegir cuál). */
 export async function misNegocios(userId: string) {
   return (await db().query<{ id: string; name: string; kind: string; plan: string; foto: string | null; until: string | null; days: number | null }>(

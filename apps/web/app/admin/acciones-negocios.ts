@@ -799,7 +799,7 @@ export async function accesoPanelEquipo(id: string, miembro: string, quitar: boo
     return null;
   }, quitar ? E2("Ya no entra al panel. El dueño recibe el aviso.", "It no longer enters the panel. The owner gets the notice.") : E2("Vuelve a entrar al panel. El dueño recibe el aviso.", "It enters the panel again. The owner gets the notice."));
   const a = aviso as { dueno: string; persona: string; negocio: string } | null;
-  if (r.ok && a) await avisar(a.dueno, quitar ? "biz_equipo_sin_acceso" : "biz_equipo_con_acceso", { persona: a.persona, negocio: a.negocio }, { href: `/panel/${id}/equipo`, ref: ["business", id] }).catch(() => undefined);
+  if (r.ok && a) await avisar(a.dueno, quitar ? "biz_equipo_sin_acceso" : "biz_equipo_con_acceso", { persona: a.persona, negocio: a.negocio }, { href: `/panel/${id}/pagina/equipo`, ref: ["business", id] }).catch(() => undefined);
   return r;
 }
 
