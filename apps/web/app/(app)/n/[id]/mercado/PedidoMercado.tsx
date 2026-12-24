@@ -101,7 +101,9 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
       const a = r.alcohol as { motivo: string; items: string[]; dato?: unknown };
       setFechaN("");
       if (a.motivo === "edad" && !("edad" in r && r.edad)) { quitarAlcohol(a.items); setError(es ? TEXTO_MENOR.es : TEXTO_MENOR.en); return; }
-      if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa ? { motivo: "edad", dato: a.dato, msg: r.msg, items: a.items } : null); return; }
+      // Con pausa, un solo recuadro, con lo que se puede hacer; si no, junto a la edad.
+      if (a.motivo === "edad" && a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa) { setErrEdad(null); setAlcErr({ motivo: "edad", dato: a.dato, msg: r.msg, items: a.items }); return; }
+      if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(null); return; }
       setAlcErr({ motivo: a.motivo, dato: a.dato ?? null, msg: r.msg, items: a.items }); return;
     }
     if ("edad" in r && r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); return; }
@@ -180,7 +182,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
           `The service fee is To’Latino’s (not the market’s): it pays for secure card payments, the app and support. It is ${o.cargos.bp / 100}% of the order, between ${money(o.cargos.min)} and ${money(o.cargos.max)}, card only.${KC.pequeno ? ` Under ${money(o.cargos.bajo)} carries a ${money(o.cargos.pequeno)} small order fee.` : ""} If nothing is sold or we refund it all, it is refunded too.`)}</div>}
       {alcErr && <RechazoAlcohol es={es} motivo={alcErr.motivo} dato={alcErr.dato} msg={alcErr.msg} items={alcErr.items.length ? alcErr.items : alcIds} nombres={lineas.filter((x) => (alcErr.items.length ? alcErr.items : alcIds).includes(x.l.item)).map((x) => nm(x.p.name))}
         onQuitar={() => quitarAlcohol(alcErr.items)} onPickup={modo === "delivery" && o.pk ? () => { setModo("pickup"); setAlcErr(null); } : null} onTarjeta={pago ? () => { setEnMercado(false); setAlcErr(null); } : null} />}
-      {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); }} entrega={modo} errorEdad={errEdad} />}
+      {conAlcohol && <EdadAlcohol es={es} vigente={vigenteE} fecha={fechaN} setFecha={(v) => { setFechaN(v); setErrEdad(null); }} confirma={confirmaE} setConfirma={(v) => { setConfirmaE(v); setError(null); setErrEdad(null); }} entrega={modo} errorEdad={errEdad} />}
       {conAlcohol && local && <AvisoAlcohol tono="info" icon="card" id="pago-tarjeta" t={es ? TEXTO_MOTIVO.pago.es : TEXTO_MOTIVO.pago.en} />}
       {pago && <div><div className={K}>{E2("CÓMO PAGAS", "HOW YOU PAY")}</div>
         <div role="radiogroup" aria-label={E2("Cómo pagas", "How you pay")} className="mt-2 flex flex-col gap-2">
@@ -210,9 +212,12 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
           <div className="flex flex-col gap-3 lg:sticky lg:top-6">{revisa}</div>
         </div>
       </div>
-      <div data-screen-label="Pedido del mercado · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+      <div data-screen-label="Pedido del mercado · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+        <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1"><div className="font-mono text-[9.5px] font-bold tracking-[0.1em] text-ink/60">{local ? E2("PAGAS EN EL MERCADO", "YOU PAY AT THE MARKET") : E2("HOY SE RETIENE", "HELD TODAY")}</div><div className="mt-1 font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{money(local ? total : retener)}</div></div>
         <Button icon={soloTarjeta ? "card" : "bag"} disabled={(yo && miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
+        </div>
+        {yo && miss[0] && !soloTarjeta && <div data-te-falta="" className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{miss[0].toUpperCase()}</div>}
       </div>
       {V.hoja}
       {edit && editada && <HojaMerc key={`${edit.i}-${JSON.stringify(editada.p.grp)}`} es={es} p={editada.p} linea={editada.l} puede foto={editada.p.foto} avisoCaja={edit.msg} onClose={() => setEdit(null)} onOk={(x) => guardarLinea(edit.i, x)} cta={E2("Guardar cambios", "Save changes")}

@@ -11,6 +11,7 @@ import { useEffect, useState, type ComponentType, type MouseEvent, type ReactNod
 import type { MercPublico, ProdMerc } from "@/lib/merc-publico";
 import { elegirOpciones, type GrupoMerc, type MercLineaIn } from "@/lib/merc-opciones";
 import { notaLinea, NOTA_LINEA_MAX } from "@/lib/nota-linea";
+import { verAviso } from "@/lib/ver-aviso";
 import { masOpcion } from "@/lib/merc-texto";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { PrecioAntes } from "./PrecioAntes";
@@ -287,7 +288,8 @@ export function HojaMerc({ es, p, linea, puede, foto, precio, descr, tags, noPue
                   <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} maxLength={NOTA_LINEA_MAX} aria-label={E2("Nota para el mostrador", "Note for the counter")} placeholder={E2("Ej.: sin hueso, en trozos chicos", "E.g. boneless, in small pieces")}
                     className="mt-2.5 box-border w-full resize-none rounded-[14px] border border-ink/[.12] bg-white px-3.5 py-3 text-[13px] font-medium leading-[1.5] text-ink outline-none" />
                   <div className="mt-1 flex items-start justify-between gap-3">
-                    <span role="status" className="text-[12px] font-semibold text-danger">{n && !n.ok ? nm(n.msg) : ""}</span>
+                    {/* La nota que no vale apaga «Agregar»: su porqué se trae a la vista aunque se esté escribiendo (lib/ver-aviso.ts). */}
+                    {n && !n.ok ? <span key="mal" role="status" data-bajo-campo="" ref={verAviso} className="text-[12px] font-semibold text-danger">{nm(n.msg)}</span> : <span role="status" />}
                     <span className="flex-none font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / {NOTA_LINEA_MAX}</span>
                   </div>
                 </div>)}

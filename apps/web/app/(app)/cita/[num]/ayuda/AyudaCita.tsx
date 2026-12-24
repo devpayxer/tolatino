@@ -378,9 +378,12 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       {marco(sub, <>{childline}{estafa}<div className="lg:hidden">{nota1}</div><div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{tuCita}{fotosB}</div><div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{quePaso}{!noAt && quieres}</div><div className="flex flex-col gap-3 lg:hidden">{como}{falta}</div></>,
         <div className="hidden flex-col gap-3.5 lg:flex">{nota1}{como}{falta}<div className="flex"><Button size="md" icon="image" block disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button></div>
           <div className="text-center font-mono text-[10px] font-bold tracking-[0.08em] text-open-text">{free}</div></div>,
-        <div data-screen-label="Ayuda con la cita · barra" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+        <div data-screen-label="Ayuda con la cita · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/95 px-5 pb-[22px] pt-3 backdrop-blur-[14px] lg:hidden">
+          {miss[0] && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{miss[0]}</div>}
+          <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 font-mono text-[9.5px] font-bold leading-[1.5] tracking-[0.1em] text-open-text">{free}</div>
           <Button icon="image" disabled={miss.length > 0 || ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : cta}</Button>
+          </div>
         </div>)}
     </div>
   );

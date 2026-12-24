@@ -10,6 +10,7 @@ import type { Ayuda } from "@/lib/ayuda";
 import { horasTxt } from "@/lib/plazo-txt";
 import { ayudaRevision } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,7 +42,7 @@ export function AyudaEstado({ numero, negocio, a, puede, es }: { numero: string;
       </div>
       {a.foto && <button type="button" data-foto-ayuda aria-label={E2("Ver tu foto", "View your photo")} onClick={() => window.open(a.foto!, "_blank", "noopener")} className="size-16 flex-none rounded-[14px] bg-photo-bg bg-cover bg-center" style={{ backgroundImage: UI.fotoFondo(a.foto, 96) }} />}
       {a.status === "answered" && <button type="button" disabled={busy} onClick={revisar} className="inline-flex min-h-11 items-center self-start text-[12.5px] font-bold text-action">{E2("¿No se arregló? Pedir que To’Latino lo revise", "Not solved? Ask To’Latino to review it")}</button>}
-      {err && <div role="alert" className="text-[12px] font-semibold text-danger">{err}</div>}
+      {err && <div role="alert" ref={verAviso} className="text-[12px] font-semibold text-danger">{err}</div>}
     </div>
   );
 }

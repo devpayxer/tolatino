@@ -232,7 +232,7 @@ export function FiFecha({ v }: { v: Fi }) {
           {!fp.sesion && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Sin cuenta, tu fecha se queda en este teléfono. Entra para guardarla en tu cuenta.", "Without an account, your date stays on this phone. Sign in to save it to your account.")}</div>}
           <Nota ic="dateFree" t={`${v.linea} ${E2("Guardar tu fecha no aparta nada: solo te muestra quién está libre.", "Saving your date holds nothing: it only shows who is free.")}`} />
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4"><Button block disabled={!can || busy} onClick={ver}>{busy ? E2("Guardando…", "Saving…") : E2("Ver quién está libre", "See who is free")}</Button></div>
+        <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{!can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{E2("Falta: el día", "Still needed: the day")}</div>}<div className="flex"><Button block disabled={!can || busy} onClick={ver}>{busy ? E2("Guardando…", "Saving…") : E2("Ver quién está libre", "See who is free")}</Button></div></div>
       </div>
     </div>
   );

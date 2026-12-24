@@ -261,7 +261,7 @@ export function SaSeguro({ v }: { v: Sa }) {
           </>)}
           <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted.")}</span></div>
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div>
+        <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{!lista && !can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{!f.kind ? E2("Falta: tu seguro", "Still needed: your insurance") : f.kind === "priv" ? E2("Falta: la compañía", "Still needed: the company") : E2("Falta: el plan", "Still needed: the plan")}</div>}<div className="flex">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div></div>
       </div>
     </div>
   );

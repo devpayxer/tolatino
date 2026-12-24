@@ -68,7 +68,7 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       ok(await p.locator('[role="alert"]').filter({ visible: true, hasText: 'Escribe el nombre del negocio' }).count() === 0 && campo.y >= 0 && campo.y + campo.height <= VENT[k].viewport.height, `recomendar ${k}: al corregir, la lista se acorta y no arrastra de vuelta (el campo sigue a la vista)`);
       await p.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').fill(lugar); await p.getByText('Comida y Bebidas', { exact: true }).click(); await p.getByPlaceholder('Calle o dirección').fill('210 N Wyoming St'); await p.getByText('Soy cliente', { exact: true }).click();
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      await sinRed(p, async () => { await toca(p, manda); await seVe(p, /No se pudo enviar\. Prueba otra vez\./, `recomendar ${k}, sin conexión`); await noSeMueve(p, manda, /No se pudo enviar\. Prueba otra vez\./, `recomendar ${k}`); });
+      await sinRed(p, async () => { await toca(p, manda); await seVe(p, /Sin conexión\. No se guardó nada/, `recomendar ${k}, sin conexión`); await noSeMueve(p, manda, /Sin conexión\. No se guardó nada/, `recomendar ${k}`); });
       await toca(p, manda);
       if (k === 'tel') { await p.getByText('Recomendación enviada').first().waitFor({ timeout: 20000 }); ok(true, 'con conexión, la misma se envía'); } else await seVe(p, /Ya recomendaste este negocio/, 'recomendar pc, segundo error');
     }
@@ -164,6 +164,20 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       ok(await nota.count() === 1 && await agregar.isDisabled() && n.y >= 0 && n.y + n.height <= b.y + 1 && (k !== 'tel' || (b.y + b.height <= v.viewport.height && await p.locator('[data-falta]').getByText(/Para guardar falta:/).count() === 1)), `servicio nuevo ${k}: lo que falta se dice una sola vez y encima de «Agregar»`);
       await p.screenshot({ path: ENT.OUT + `error-vista-falta-${k}.png` }); await p.context().close();
     }
+
+    console.log('9 · El porqué junto al botón apagado: la hoja del vehículo y «Quiénes somos» del panel');
+    await P.tel.goto(B + '/cuenta/vehiculos'); await P.tel.waitForLoadState('networkidle'); await P.tel.getByRole('button', { name: /^Agregar/ }).filter({ visible: true }).first().click();
+    const gv = boton(P.tel, /^Guardar vehículo$/); await gv.waitFor();
+    const porque = async (p, loc, bt, que) => { await quieta(p); const [f, b] = [await loc.boundingBox(), await bt.boundingBox()];
+      ok(await bt.isDisabled() && f && f.y >= 0 && f.y + f.height <= b.y + 1 && b.y + b.height <= p.viewportSize().height, `${que}: el porqué va encima del botón apagado, los dos a la vista`); };
+    await porque(P.tel, P.tel.getByText('Falta: la marca · el modelo · el año · el tipo'), gv, 'vehículo sin llenar');
+    await P.tel.getByRole('dialog').getByRole('button', { name: 'Toyota', exact: true }).click(); await P.tel.getByRole('dialog').getByRole('button', { name: 'Corolla', exact: true }).click();
+    await porque(P.tel, P.tel.getByText('Falta: el año', { exact: true }), gv, 'vehículo sin año');
+    const sobre = await (await br.newContext(VENT.tel)).newPage(); sobre.on('pageerror', (e) => errores.push(`panel sobre ${e.message}`)); await X.entrar(sobre, Dora.tel);
+    await sobre.goto(B + `/panel/${casaDep.id}/pagina/about`); await sobre.waitForLoadState('networkidle');
+    const anio = sobre.getByLabel('AÑO EN QUE ABRISTE · OPCIONAL', { exact: true }).filter({ visible: true }).first(); await anio.waitFor({ timeout: 20000 }); await anio.fill('19');
+    await porque(sobre, sobre.locator('[data-falta]').getByText('El año lleva cuatro números.'), sobre.getByRole('button', { name: 'Guardar', exact: true }).filter({ visible: true }).last(), 'año de dos cifras');
+    await sobre.context().close();
 
     ok(!errores.length, 'sin errores en la página: ' + (errores.join(' · ') || 'ninguno'));
   } finally {

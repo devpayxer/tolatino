@@ -394,6 +394,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <div className="flex min-w-0 flex-1"><Button block disabled={(!okPaso && !(paso === 2 && soloTarjeta)) || ocupado} onClick={paso === 2 && soloTarjeta ? () => setHoja(true) : sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
           {paso === 2 && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-ink/60">{payNote}</div>}
+          {!okPaso && falta && !(paso === 2 && soloTarjeta) && <div data-te-falta="" className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
         </div>
       </div>
 

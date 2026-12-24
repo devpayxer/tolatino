@@ -882,6 +882,7 @@ function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
   if (d.precioSug && d.precioSug !== F.d.precio) out.push({ type: "note", tone: "info", icon: "star", t: E2(`Por el precio promedio de lo que vendes, te sugerimos ${"$".repeat(d.precioSug)}.`, `Based on the average price of what you sell, we suggest ${"$".repeat(d.precioSug)}.`), cta: E2("Usar", "Use"), onCta: () => F.set({ precio: d.precioSug }) });
   out.push({ type: "field", k: E2("AÑO EN QUE ABRISTE · OPCIONAL", "YEAR YOU OPENED · OPTIONAL"), val: F.d.fundado, max: 4, ph: "2012", onChange: (v) => F.set({ fundado: v.replace(/\D/g, "").slice(0, 4) }),
     help: E2("Con 10 años o más, sales en el filtro «10 años o más» de tu categoría.", "With 10 years or more, you show in your category’s “10 years or more” filter.") });
+  if (F.d.fundado !== "" && F.d.fundado.length !== 4) out.push({ type: "note", falta: true, tone: "warn", t: E2("El año lleva cuatro números.", "The year has four digits.") });
   // C-019 · Para quién atiendes (solo Belleza): alimenta el filtro «Para quién» de /c/belleza. Sin marcar = «sin indicar»: no sales al filtrar por quién.
   if (d.quien) {
     out.push({ type: "group", k: E2("PARA QUIÉN ATIENDES", "WHO YOU SERVE") });
