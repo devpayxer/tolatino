@@ -1,7 +1,7 @@
 # Tu cita y Panel › Citas · Your booking and Panel › Bookings
 
 _Pantallas: **Tu cita** (`/cita/C-xxxx`), Mi cuenta › **Citas y reservas**; Panel › **Hoy** (esperan tu respuesta y la agenda de hoy), el **detalle de
-la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
@@ -43,7 +43,15 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
 | El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
 | Es una visita de tu plan mensual | Dice «Esta visita va incluida en tu plan». El cobro del mes está en tu plan. Un extra que apruebes se suma aparte. |
-| Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
+| Ya pasó y nadie marcó cómo terminó | Media hora después les preguntamos a ti y al negocio si se hizo. Al día siguiente, otra vez, con la hora límite. De noche no preguntamos |
+| Nadie contesta | A los dos días la cita queda «sin marcar» y tu depósito vuelve solo a tu tarjeta. Si solo estaba retenido, se suelta. No se cobra nada nuevo |
+| Dices «Sí, se hizo» y el negocio no contesta | La cita queda hecha con lo que ya habían acordado. No se cobra nada nuevo |
+| Dices que no | A domicilio: «No llegó». En el local: «No me atendieron» |
+| Aprobaste un trabajo, pediste Ayuda por esa visita (aunque ya te contestaron) o hay una disputa abierta | Nada vuelve solo: lo revisa el equipo de To'Latino y te avisamos |
+| El negocio dice que no se hizo | La revisa el equipo de To'Latino. Mientras tanto no se cancela y el dinero no se mueve. Si sí se hizo, dilo en la cita |
+| Ya dijiste «Sí, se hizo» | No la puedes cancelar. Cuando quede cerrada puedes pedir ayuda si algo salió mal |
+| Tu «No me atendieron» ya se contestó o se resolvió | No te volvemos a preguntar: la cita se cierra con lo que se decidió |
+| Habían acordado una rebaja en la Ayuda y nadie marcó la cita | La rebaja la revisa el equipo de To'Latino |
 | Auto y Hogar: apruebas menos que el depósito, o no apruebas nada | El total es lo que aprobaste. Lo que sobra del depósito vuelve solo a tu tarjeta al cerrar la cita (3 a 5 días hábiles). Ejemplo: $50 de depósito y $30 aprobados, vuelven $20. |
 | Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda y sigue abierta o en revisión, no se cierra. Si el negocio ya te contestó, primero te avisamos cuándo se va a cerrar y qué se cobra; se cierra 48 horas después de ese aviso si no dices nada más. Si pasaron más de 60 días, no se cierra ni se cobra sola. |
 | Tu carro está listo en el taller | No se cierra sola: se cierra cuando lo recoges. |
@@ -124,7 +132,15 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
 | The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |
 | It is a visit from your monthly plan | It says «This visit is included in your plan». The monthly charge is in your plan. An extra you approve is added on its own. |
-| Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
+| It has passed and nobody marked how it ended | Half an hour later we ask you and the business if it happened. The next day we ask again, with the deadline. We do not ask at night |
+| Nobody answers | Two days later the booking is left «unmarked» and your deposit goes back to your card on its own. If it was only on hold, the hold is released. Nothing new is charged |
+| You say «Yes, it happened» and the business does not answer | The booking is done with what you had already agreed. Nothing new is charged |
+| You say it did not | At your home: «Nobody came». At the shop: «I was not seen» |
+| You approved work, asked for Help about that visit (even if they already answered) or there is an open dispute | Nothing goes back on its own: the To'Latino team reviews it and we let you know |
+| The business says it did not happen | The To'Latino team reviews it. Meanwhile it cannot be cancelled and the money does not move. If it did happen, say so on the booking |
+| You already said «Yes, it happened» | You cannot cancel it. Once it closes you can ask for help if something went wrong |
+| Your «I was not seen» was already answered or resolved | We do not ask again: the booking closes with what was decided |
+| You had agreed on a reduction in Help and nobody marked the booking | The To'Latino team reviews the reduction |
 | Auto and Home: you approve less than the deposit, or nothing | The total is what you approved. What is left of the deposit goes back to your card on its own when the booking closes (3 to 5 business days). Example: $50 deposit and $30 approved, $20 goes back. |
 | A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help and it is still open or under review, it does not close. If the business already replied, we first tell you when it will close and what is charged; it closes 48 hours after that notice if you say nothing else. After more than 60 days it does not close or charge on its own. |
 | Your car is ready at the shop | It does not close on its own: it closes when you pick it up. |

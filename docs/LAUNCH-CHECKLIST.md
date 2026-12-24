@@ -2557,3 +2557,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
 - [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
 - [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).
+- [ ] **→ 9b** · Una cita que nadie marcó (KC): cuando se junte Hogar 2, la visita de un plan que se cierra sin contestar se repone; el sitio está señalado en `citas-salidas.ts` › sinMarcar (24 dic).
+- [ ] **→ 9b** · Una cita que nadie marcó (KC): el taller contesta «Sí, se hizo» o «No se hizo» (la revisa el equipo); su «No llegó» todavía no existe (va en otra rama). Al juntarla, ese botón toma el lugar de «No se hizo» en la misma fila del panel (24 dic).
