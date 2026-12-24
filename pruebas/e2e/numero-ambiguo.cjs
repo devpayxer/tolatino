@@ -20,13 +20,13 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
 
 (async () => {
   const antes = Object.fromEntries(CLAVES.map((k) => [k, valor(k)]));
-  const PLATO = sql("select id || '|' || price_cents from items where business_id = 'sabor-dominicano' and name->>'es' = 'La bandera'").split('|');
+  const PLATO = sql("select id || '|' || price_cents || '|' || avail from items where business_id = 'sabor-dominicano' and name->>'es' = 'La bandera'").split('|');
   const TAG = `[numamb ${Date.now().toString(36)}]`, COMIDA = 'sabor-dominicano', NOCHE = 'la-terraza-night', VEC = telLibre();
   const TIENDA = 'boutique-yaritza';
   const ENTREGA = sql(`select row_to_json(d)::text from delivery_settings d where business_id = '${COMIDA}'`), volverHoras = abiertoTodoElDia(COMIDA);
   sql(`update delivery_settings set delivery = true, pickup = true, pay_card = false, pay_cash_delivery = true, ask_tip = true, zone_mi = 3, fee_cents = 300, free_over_cents = 0, min_order_cents = 0, travel_min = 15, last_delivery_min = 0, who = 'team', auto_accept = false where business_id = '${COMIDA}'`);
   sql(`update businesses set modules_off = modules_off - 'delivery' where id = '${COMIDA}'`); sql(`update menu_settings set pause_until = null where business_id = '${COMIDA}'`);
-  sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where id = ${PLATO[0]}`);
+  sql(`update items set avail = 'siempre', sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where id = ${PLATO[0]}`);
   sql(`update businesses set modules_on = array(select distinct x from unnest(modules_on || array['eventos']) x), modules_off = modules_off - 'eventos' where id = '${NOCHE}'`);
   const ADM = sql("select id from users where phone = '+15705550199'");
   const EV = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, rsvp_capacity, party_max)
@@ -117,7 +117,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     console.log('NUMERO-AMBIGUO OK');
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally {
     for (const k of CLAVES) { sql(`delete from platform_config where key = '${k}'`); if (antes[k] !== '-') sql(`insert into platform_config (key, value) values ('${k}', '${antes[k]}'::jsonb)`); }
-    if (PLATO[0]) sql(`update items set price_cents = ${PLATO[1]} where id = ${PLATO[0]}`);
+    if (PLATO[0]) sql(`update items set price_cents = ${PLATO[1]}, avail = '${PLATO[2]}' where id = ${PLATO[0]}`);
     sql(`update items set removed_at = now() where business_id = '${TIENDA}' and name->>'es' like '%${TAG}' and removed_at is null`);
     sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where id = ${EV} and status <> 'cancelled'`);
     sql(`update operations set status = 'cancelled' where user_id = (select id from users where phone = '+1${VEC}') and status = 'pending'`);
