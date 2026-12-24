@@ -41,7 +41,8 @@ case "$n $*" in
     # E5 · roles.sh comprueba que la 0390 dejó los tres roles: la base de mentira dice que sí.
     [[ "$*" == *"from pg_roles"* ]] && { echo 3; exit 0; }
     # 11 dic · migraciones sin transacción (índice concurrente, 0431): nada a medias y el índice nuevo válido, como una base sana.
-    case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; *"from pg_index"*"and not x.indisvalid;"*) echo 0 ;; *"from pg_index"*"x.indisvalid and x.indisready;"*) echo 1 ;; esac; exit 0 ;;
+    if [[ "$ent" =~ drop\ index\ concurrently\ if\ exists\ ([a-z0-9_]+) ]]; then echo "${BASH_REMATCH[1]}" >> "$TL_TRAZA.quitados"; fi # 24 dic · la primera que QUITA un índice es la 0722: la base de mentira se acuerda
+    case "$ent" in *"select count(*) from"*"tl_m_huella';"*) echo 1 ;; *"from pg_index"*"and not x.indisvalid;"*) echo 0 ;; *"from pg_index"*"x.indisvalid and x.indisready;"*) if [ -f "$TL_TRAZA.quitados" ] && [[ "$*" =~ tl_i=([a-z0-9_]+) ]] && grep -qx "${BASH_REMATCH[1]}" "$TL_TRAZA.quitados"; then echo 0; else echo 1; fi ;; esac; exit 0 ;;
   "docker "*"--profile mapa up -d mapa"*) [ "$F" = mapa ] && exit 1; exit 0 ;;
   "docker "*" ps -q db"*) echo id-de-la-base ;;
   "docker inspect"*) echo healthy ;;
