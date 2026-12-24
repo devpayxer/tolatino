@@ -77,7 +77,7 @@ export async function grupoEstado(clase: string, cat: string, encender: boolean,
     if (encender && !(await c.query(`select 1 from license_rules where license_class = $1 and status = 'on' limit 1 for share`, [clase])).rowCount) return E2("Ese permiso no tiene regla en ningún estado: nadie lo podría cumplir.", "That permit has no rule in any state: no one could meet it.");
     const subs = (await c.query<{ id: string }>(`select id from subcategories where category_id = $1 order by id for update`, [cat])).rows.map((x) => x.id);
     const T = (await c.query<{ id: string; sub: string; k: string; mod: Modulo; edad: boolean }>(`select id::text, subcategory_id as sub, coalesce(svc_kind, '') as k, module as mod, age_min > 0 and not exists (select 1 from catalog_age_ready r where r.category_id = $4) as edad
-      from service_templates where subcategory_id = any($1::text[]) and control = 'permiso' and license_need = $2 and status = $3 order by id for update`, [subs, clase, encender ? "off" : "on", cat])).rows;
+      from service_templates where subcategory_id = any($1::text[]) and control = 'permiso' and license_need = $2 and status = $3 order by service_templates.id for update`, [subs, clase, encender ? "off" : "on", cat])).rows;
     if (!T.length) return encender ? E2("Ya están todos encendidos.", "They are all on already.") : E2("Ya están todos apagados.", "They are all off already.");
     if (T.length !== vistos) return E2(`Cambió mientras mirabas: ahora son ${T.length}. Vuelve a abrir la pantalla.`, `It changed while you were looking: there are ${T.length} now. Open the screen again.`);
     const perfiles = encender ? await perfilesDe(subs, c) : null, modulos = modulosDe(cat, k.main, Array.isArray(k.mods) ? k.mods.map(String) : []);
