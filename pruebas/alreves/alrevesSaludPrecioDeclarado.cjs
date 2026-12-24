@@ -25,6 +25,8 @@ const casos = [
   ['apps/web/app/(app)/n/[id]/consulta/Consulta.tsx', '{precioSePregunta(s, P) && <div', '{false && <div', 'dice antes de confirmar'],
   [CO, '!P.declarado && sinSeguroDe(it) == null;', '!P.declarado && it.k === "cotiza";', 'dice antes de confirmar'],
   [CI, "$12, $12, 0, 'local'", "$12, $12, 0, 'app'", 'no lleva depósito ni cobro'],
+  ['apps/web/lib/servicios.ts', 'if (!fasesCuadran(F, cents, k, a.esc === true))', 'if (false)', 'o no se guarda'],
+  [CO, 'return !gratis && fasesCuadran(L, cents, k, esc) ? L', 'return !gratis ? L', 'salen sin precio'],
   ['apps/web/app/panel/acciones-salud-pro.ts', 'if (p?.ins !== undefined) await c.query(`update items i', 'if (false) await c.query(`update items i', 'al dejar de aceptar un seguro'],
 ];
 let bien = 0;

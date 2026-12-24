@@ -10,7 +10,7 @@ import { FIESTA } from "./cobro/fiesta";
 import { NOCHE } from "./cobro/noche";
 import { PRO } from "./cobro/pro";
 import { SALUD } from "./cobro/salud";
-import { admiteEscala, traeValido } from "./salud-compat";
+import { admiteEscala, admiteFases, fasesCuadran, MAX_FASES, traeValido } from "./salud-compat";
 import { TRANS } from "./cobro/trans";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
@@ -29,7 +29,7 @@ export type RubroSP = "salud" | "pro";
 export const rubroSP = (cat: string): RubroSP | null => (cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : null);
 /* Las formas de cobro de cada motor viven en lib/cobro/<categoría>.ts (guardián formaConMotor); una nueva trae su regla de precio al validador de abajo. */
 export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds, pro: PRO.kinds };
-export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; trae?: string[] /* Doctores · qué traer (TRAE, lib/salud-compat.ts) */; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
+export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; fases?: { es: string; en: string; cents: number }[] /* Doctores · en cuántas visitas va (lib/salud-compat.ts · fasesDe) */; trae?: string[] /* Doctores · qué traer (TRAE, lib/salud-compat.ts) */; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
   h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number;
@@ -232,6 +232,14 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
     if (x.esc === true && admiteEscala(k)) a.esc = true;
     if (k === "free" && Array.isArray(x.seg)) { const z = [...new Set(x.seg.map(String))].filter((s) => /^[a-z0-9_]{2,40}$/.test(s)).slice(0, 60); if (z.length) a.seg = z; }
     const trae = traeValido(x.trae); if (trae.length) a.trae = trae;
+    if (admiteFases(k) && Array.isArray(x.fases) && x.fases.length) {
+      if (x.fases.length < 2 || x.fases.length > MAX_FASES) return { ok: false, es: `Las visitas van de 2 a ${MAX_FASES}.`, en: `Visits go from 2 to ${MAX_FASES}.` };
+      const F = x.fases.map((z) => { const f = (z ?? {}) as Record<string, unknown>, es = t(f.es, 60); return { es, en: t(f.en, 60) || es, cents: Number(f.cents ?? 0) }; });
+      if (F.some((f) => f.es.length < 3)) return { ok: false, es: "Di qué se hace en cada visita.", en: "Say what is done at each visit." };
+      if (F.some((f) => !Number.isInteger(f.cents) || f.cents < 0 || f.cents > 5_000_000)) return { ok: false, es: "Revisa el precio de cada visita.", en: "Check the price of each visit." };
+      if (!fasesCuadran(F, cents, k, a.esc === true)) return { ok: false, es: "Lo que cuestan las visitas no cuadra con el precio del servicio.", en: "The visit prices do not add up to the service price." };
+      a.fases = F;
+    }
     if (k === "pack" && x.ses != null) { const n = Number(x.ses); if (!Number.isInteger(n) || n < 2 || n > 60) return { ok: false, es: "Las sesiones van de 2 a 60.", en: "Sessions go from 2 to 60." }; a.ses = n; }
     // «Gratis con tu seguro» lleva, si el consultorio lo dice, lo que cuesta sin seguro; «se cotiza», desde cuánto. Los dos son opcionales.
     if (k === "free" || k === "cotiza") { if (!(cents >= 0)) return { ok: false, es: "Ponle precio, o déjalo en 0.", en: "Set a price, or leave it at 0." }; }
