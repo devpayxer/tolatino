@@ -121,14 +121,19 @@ export type PermisoFoto =
    request → la solicitud (quien la pidió, siempre) y cada negocio cuyo destino sigue vivo (DESTINO_VIVO) · user → todavía de quien la subió, o el
    daño de una renta (rentals.damage_photo) · la del lugar cuando el negocio no pudo entrar (operations.details.ausencia, 0766). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
    pasada, sin N+1. */
+/* AUT-23 · Cada precio vale 7 días desde que ese negocio lo contestó (reply.hasta); la solicitud, mientras valga alguno (valid_until, el más lejano). Lo contestado antes de guardar esa
+   fecha vale lo que la solicitud. PRECIO_VALE, con alias t: este precio, por su fecha. QUEDA_PRECIO, con alias r: la solicitud tiene todavía alguno. */
+export const PRECIO_VALE = `coalesce((t.reply->>'hasta')::timestamptz > now(), true)`;
+export const QUEDA_PRECIO = `(coalesce(r.valid_until > now(), false) and not coalesce((select bool_and(coalesce((q.reply->>'hasta')::timestamptz <= now(), false)) from request_targets q
+  where q.request_id = r.id and q.status in ('rng', 'see', 'ten', 'con')), false))`;
 /* «Destino vivo» de una solicitud (C-2a, 19 dic), en UN solo lugar: lo leen el detalle y la lista «Respondidas» del panel (lib/solicitudes.ts), el
    cierre del equipo (app/admin/acciones-cotizaciones.ts) y las fotos de la solicitud (aquí). Con alias t = request_targets y r = service_requests.
    Vivo es: el aviso sin responder dentro de su plazo (respond_by); la respuesta de una cotización o un pre-estimado («rng», «hay que verlo») mientras
-   su precio vale (valid_until); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
+   su precio vale (valid_until de la solicitud y PRECIO_VALE, el suyo); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
    urgencia que tomó) mientras ese trabajo no se rechazó, canceló ni venció sin respuesta (S-103): lo leen también las urgencias y los avisos guardados
    (lib/solicitud-cerrada.ts). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
 export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answered') and r.respond_by > now())
-  or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now())
+  or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${PRECIO_VALE})
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
   or (t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id
        and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;

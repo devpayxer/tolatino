@@ -80,7 +80,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const solto = s.destinos.filter((x) => x.solto).map((x) => x.negocio.nombre), nadie = solto.length ? (solto.length === 1 ? E2(`${solto[0]} no puede`, `${solto[0]} can’t do it`) : E2(`${solto.join(" y ")} no pueden`, `${solto.join(" and ")} can’t do it`)) : null;
   const hayAQuien = s.destinos.some((x) => x.st === "expired" && !x.fue);
   if (nadie && !pz) {
-    H.all![3] = E2("ELIGE OTRO", "PICK ANOTHER"); H.all![5] = E2(`${nadie}. Estos precios valen hasta el ${s.valida?.es ?? ""}: reserva con otro.`, `${nadie}. These prices are good until ${s.valida?.en ?? ""}: book with another.`);
+    H.all![3] = E2("ELIGE OTRO", "PICK ANOTHER"); H.all![5] = E2(`${nadie}. Reserva con otro mientras su precio vale.`, `${nadie}. Book with another while their price is good.`);
     H.exp = ["info", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN OTRO PRECIO", "NO OTHER PRICE"), nadie, hayAQuien ? E2("Nadie más te dio un precio. Mándala otra vez a los demás.", "Nobody else gave you a price. Send it again to the others.") : E2("Nadie más te dio un precio. Pídela a otro negocio.", "Nobody else gave you a price. Ask another business.")];
     H.ven![5] = E2(`${nadie} y los demás precios valían hasta el ${s.valida?.es ?? ""}. Pídela otra vez y te contestan con el precio de hoy.`, `${nadie} and the other prices were good until ${s.valida?.en ?? ""}. Ask again and they reply with today’s prices.`);
   }
@@ -147,6 +147,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
         {(r.inc ?? []).length > 0 && <div><div className={K}>{E2("QUÉ INCLUYE", "WHAT IS INCLUDED")}</div><div className="mt-2 flex flex-col gap-1.5">{r.inc!.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{t}</div>)}</div></div>}
         {(r.chg ?? []).length > 0 && <div><div className={K}>{E2("QUÉ PUEDE CAMBIARLO", "WHAT CAN CHANGE IT")}</div><div className="mt-2 flex flex-col gap-1.5">{r.chg!.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/65"><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>{t}</div>)}</div></div>}
         {r.nota && <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{r.nota}</p>}
+        {abierta && x.vale && <div className="text-[11.5px] font-semibold text-ink/60">{E2(`El precio vale hasta el ${x.vale.es}.`, `The price is good until ${x.vale.en}.`)}</div>}
         {abierta && <div className="grid"><Button block onClick={() => reservar(x)}>{E2("Reservar con este", "Book with this one")}</Button></div>}
       </div>);
   };

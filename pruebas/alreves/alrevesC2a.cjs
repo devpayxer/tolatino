@@ -11,7 +11,7 @@ const CAND = "await c.query(`select pg_advisory_xact_lock(hashtext('pq:' || $1::
 // [guardián, archivo, texto, defecto, ¿debe caer? (por defecto sí)]
 const casos = [
   // ── detalleSoloDestinoVivo ──
-  [V, FP, " and r.status = 'answered' and r.valid_until > now())", " and r.status = 'answered')"], // la cotización respondida, viva sin plazo
+  [V, FP, " and r.status = 'answered' and r.valid_until > now() and ${PRECIO_VALE})", " and r.status = 'answered' and ${PRECIO_VALE})"], // la cotización respondida, viva sin plazo
   [V, FP, " and (t.reply->>'hasta')::timestamptz > now())", ')'], // la pieza respondida, viva aunque su precio venció
   [V, FP, " and r.status in ('sent', 'answered') and r.respond_by > now())", " and r.status in ('sent', 'answered'))"], // el aviso sin responder, vivo fuera de su plazo
   [V, FP, "  or (t.status in ('used', 'taken') and not exists", "  or (t.status in ('used', 'taken', 'closed') and not exists"], // un destino cerrado cuenta como vivo
