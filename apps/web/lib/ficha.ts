@@ -89,7 +89,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     // Quién está detrás (Tu página · Equipo): solo quien aceptó y sale en la página, el dueño primero.
     db().query<{ kind: string; name: string; nick: string | null; role: Bi | null; photo: string | null; bio: Bi | null }>(
       `select kind, display_name as name, nickname as nick, role, photo_url as photo, bio from business_members
-        where business_id = $1 and status = 'active' and show_on_page and hidden_by_admin is null
+        where business_id = $1 and status = 'active' and show_on_page and hidden_by_admin is null and leaving is null
           and not exists (select 1 from businesses x where x.id = $1 and (x.staff_hidden or coalesce(x.modules_off, '{}'::jsonb) ? 'staff'))
         order by (kind = 'owner') desc, sort, id limit 8`, [id]),
     // En el local (Quiénes somos · EN TU NEGOCIO): claves del catálogo.

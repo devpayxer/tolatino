@@ -34,6 +34,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   if (!/s\.role = 'admin' and s\.status = 'active'/.test(ultimaFn("retencion_exigir_admin")) || !/s\.role = 'admin' and s\.status = 'active'/.test(ultimaFn("acceso_es_admin"))) no(M, "un Admin es uno activo de staff_members");
   if (!/datos_cifrados = null/.test(ultimaFn("retencion_levantar"))) no(M, "levantar vacía los datos guardados");
   if (!/create trigger media_retenida_no_vuelve_u before update on media for each row\s+when \(new\.status = 'visible' and old\.status is distinct from 'visible'\)/.test(sql) || !/create trigger media_retenida_no_vuelve_i before insert on media/.test(sql) || !/raise exception/.test(ultimaFn("media_retenida_no_vuelve"))) no(M, "una foto retenida no pasa a visible (disparador de media)");
+  if (!ultimaFn("appeals_antes").includes("(m.rev_llave is not null or retencion_de_foto(m.id))")) no(donde("appeals_antes"), "appeals_antes: la persona puede pedir otra revisión también de la que no tiene su copia de revisión");
   if (!/if retencion_espera\(old\.id\) then return null/.test(ultimaFn("media_retenida_purga"))) no(M, "una foto retenida no se vacía sin su copia aparte");
   if (!fn(`${L}/datos/purgar.ts`, "fotosDe").includes("not retencion_espera(x.id)") || !sinComent(`${L}/datos/purgar.ts`).includes("datosAntesDePurgar(c, cuenta)")) no(`${L}/datos/purgar.ts`, "la purga salta lo que espera su copia (fotosDe) y guarda antes los datos");
 

@@ -809,7 +809,7 @@ export async function sillaPublica(negocio: string, n: number) {
     `select m.id::text, m.display_name as nombre, m.photo_url as foto, m.chair_seat as silla, m.since_year as since, m.bio, m.kind,
             b.name as negocio, b.logo_url as logo, case when b.works_from_home then null else b.address end as direccion, ${SUBS_A_LA_VISTA("b")} as subs
        from business_members m join businesses b on b.id = m.business_id
-      where m.business_id = $1 and m.chair_seat = $2 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and b.svc_model = 'chair' and b.status = 'active'`, [negocio, n])).rows[0];
+      where m.business_id = $1 and m.chair_seat = $2 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and m.leaving is null and b.svc_model = 'chair' and b.status = 'active'`, [negocio, n])).rows[0];
   if (!r) return null;
   const barberia = (r.subs ?? []).includes("NEG-BELL-01");
   return { ...r, oficio: barberia ? { es: "Barbero", en: "Barber" } : { es: "Estilista", en: "Stylist" }, puesto: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" } };

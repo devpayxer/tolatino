@@ -1,6 +1,6 @@
 -- 1160 · 23 dic · Moderación (ADM-4) · Una apelación de algo que ya volvió (se levantó la sanción, se mostró otra vez el contenido) se cierra a favor de quien apeló y no se «mantiene».
 --   · apelado_ya_volvio(tipo, id): lo apelado ya no está oculto ni sancionado. La leen la app (lib/apelaciones.ts) y appeals_antes.
---   · appeals_antes: lo mismo que la 0258, más dos cosas: «se mantiene» se rechaza si lo apelado ya volvió, y una apelación puede cerrarse «levantada» sin decidor solo si lo apelado ya
+--   · appeals_antes: lo mismo que la 1123 (y la 0258), más dos cosas: «se mantiene» se rechaza si lo apelado ya volvió, y una apelación puede cerrarse «levantada» sin decidor solo si lo apelado ya
 --     volvió (se cerró sola: quién lo devolvió está en la sanción o en la auditoría). Las reglas de quién decide no cambian: ni quien apela ni quien sancionó.
 --   · apelado_oculto_por(tipo, id): Seguridad · S-66.
 --   · «closed»: cerrada sin decidir porque se borró la cuenta de quien apeló (appeals_cerrar_de_cuenta, la llama la purga): sin decidor, sin fecha de decisión y sin motivo, así que no cuenta ni a
@@ -86,7 +86,7 @@ begin
       -- AJ · La foto que la revisión automática retuvo, rechazó u ocultó por reportes (con su archivo en la llave privada).
       select null::uuid as por, m.rev_nota as motivo, coalesce(b.city_id, u.home_city_id) as ciudad into x
         from media m join users u on u.id = m.uploaded_by left join businesses b on m.owner_kind = 'business' and b.id = m.owner_id
-       where m.id = uuid_o_nulo(new.target_id) and m.uploaded_by = new.user_id and m.purged_at is null and m.rev_at is not null and m.rev_llave is not null
+       where m.id = uuid_o_nulo(new.target_id) and m.uploaded_by = new.user_id and m.purged_at is null and m.rev_at is not null and (m.rev_llave is not null or retencion_de_foto(m.id)) -- 1123
          and (m.status = 'review' or (m.status = 'removed' and m.removed_reason = 'revision'));
     end if;
   elsif new.target_kind = 'event' then
