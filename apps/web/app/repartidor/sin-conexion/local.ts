@@ -25,7 +25,7 @@ export const fijarDueno = (id: string) => { dueno = id; };
 const mia = (x: Cola[number]) => !dueno || !x.de || x.de === dueno;
 export type EntregaIsla = {
   numero: string; negocio: string; dirNegocio: string | null; cliente: string; calle: string | null; apto: string | null; zip: string | null;
-  indicaciones: string | null; efectivo: number | null; pagado: boolean; stage: string; status: string;
+  indicaciones: string | null; efectivo: number | null; pagado: boolean; cobroPorAclarar?: boolean; stage: string; status: string;
 };
 export type Turno = { k: "turno"; at: number; es: boolean; entregas: EntregaIsla[] };
 const ALM = REPARTIDOR(), VIEJA = "tl-rep-cola-v1";
@@ -66,7 +66,7 @@ export async function guardarTurno(entregas: EntregaRep[], es: boolean) {
   try {
     const hoy = entregas.map((x): EntregaIsla => ({
       numero: x.numero, negocio: x.negocio.nombre, dirNegocio: x.negocio.direccion, cliente: x.cliente, calle: x.calle, apto: x.apto, zip: x.zip,
-      indicaciones: x.entrega?.note?.slice(0, 300) || null, efectivo: x.efectivo, pagado: x.pagado, stage: x.stage, status: x.status,
+      indicaciones: x.entrega?.note?.slice(0, 300) || null, efectivo: x.efectivo, pagado: x.pagado, cobroPorAclarar: x.cobroPorAclarar, stage: x.stage, status: x.status,
     }));
     await ALM.poner("turno", { k: "turno", at: Date.now(), es, entregas: hoy } satisfies Turno);
   } catch { /* sin almacenamiento */ }

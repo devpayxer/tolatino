@@ -29,8 +29,8 @@ export function filasCobro(E2: EF, es: boolean, L: CobroTardio[], abrir: (x: Cob
   return L.map((x) => ({ key: `ct${x.id}`, icon: "dollar", t: `${numVisible(x.numero)}${conNegocio ? ` · ${x.negocio.nombre}` : ""}`, s: `${resumenCobro(E2, x)} · ${cuandoCobro(x.llego, es)}`,
     tag: E2("POR DECIDIR", "TO DECIDE"), tone: "action", chev: true, onClick: () => abrir(x) }));
 }
-export function bloquesCobroTardio({ E2, es, x, forma, set, off, decidir }: {
-  E2: EF; es: boolean; x: CobroTardio; forma: FormaCobro | null; set: (f: FormaCobro | null) => void; off: boolean; decidir: (f: FormaCobro) => void;
+export function bloquesCobroTardio({ E2, es, x, forma, set, off, decidir, devuelto }: {
+  E2: EF; es: boolean; x: CobroTardio; forma: FormaCobro | null; set: (f: FormaCobro | null) => void; off: boolean; decidir: (f: FormaCobro) => void; devuelto: (cobro: string, monto: number) => void;
 }): Bloque[] {
   const abierto = x.estado === "abierto", quien = x.repartidor.nombre + (x.repartidor.enEquipo ? "" : E2(" (ya no está en el equipo)", " (no longer on the team)"));
   const B: Bloque[] = [{ type: "group", k: abierto ? E2(`COBRO EN EFECTIVO POR DECIDIR · ${numVisible(x.numero)}`, `CASH PAYMENT TO DECIDE · ${numVisible(x.numero)}`) : E2(`COBRO DECIDIDO · ${numVisible(x.numero)}`, `PAYMENT DECIDED · ${numVisible(x.numero)}`) },
@@ -40,8 +40,13 @@ export function bloquesCobroTardio({ E2, es, x, forma, set, off, decidir }: {
       { k: E2("LLEGÓ AL SISTEMA", "REACHED US"), v: cuandoCobro(x.llego, es) }] }];
   if (!abierto) {
     B.push({ type: "note", tone: "ok", icon: "check", t: `${x.decision ? DECIDIDO(E2)[x.decision] : ""}${x.montoDecidido === null ? "" : ` · ${usd(x.montoDecidido)}`}${x.decidioEquipo ? E2(" · lo decidió el equipo de To'Latino", " · decided by the To'Latino team") : ""}${x.motivo ? ` · ${x.motivo}` : ""}` });
+    if (x.porDevolver) {
+      B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Falta devolverle ${usd(x.porDevolver)} al cliente, en persona.`, `${usd(x.porDevolver)} still has to go back to the customer, in person.`) });
+      if (x.puedeMarcar) B.push({ type: "acts", items: [{ l: E2(`Ya le devolví ${usd(x.porDevolver)}`, `I gave back ${usd(x.porDevolver)}`), v: "primary", icon: "check", off, onClick: () => { if (window.confirm(E2(`¿Ya le devolviste ${usd(x.porDevolver!)} al cliente?`, `Did you give ${usd(x.porDevolver!)} back to the customer?`))) devuelto(x.id, x.porDevolver!); } }] });
+    } else if (x.devueltoAt && x.devuelto !== null) B.push({ type: "note", tone: "ok", icon: "check", t: E2(`Devuelto al cliente: ${usd(x.devuelto)} · ${cuandoCobro(x.devueltoAt, es)}`, `Given back to the customer: ${usd(x.devuelto)} · ${cuandoCobro(x.devueltoAt, es)}`) });
     return B;
   }
+  if (x.yaDecidido !== null) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`Ya se le dio por cobrado ${usd(x.yaDecidido)} de este pedido. «Ya cobró» lo cambia por el monto nuevo; no se suma.`, `${usd(x.yaDecidido)} was already recorded for this order. “Collected” replaces it with the new amount; it is not added.`) });
   B.push({ type: "note", tone: x.caso === "doble" ? "danger" : "info", icon: x.caso === "doble" ? "warning" : "info", t: CASO(E2, x)[x.caso] });
   if (x.loLleva) B.push({ type: "note", tone: "warn", icon: "truck", t: E2(`${x.loLleva} lo lleva ahora. «Ya cobró» se lo quita y lo cierra: avísale antes.`, `${x.loLleva} has it now. “Collected” takes it away and closes it: tell them first.`) });
   if (x.desacuerdo) B.push({ type: "note", tone: "warn", icon: "chat", t: E2(`El repartidor no está de acuerdo${x.notaRepartidor ? `: «${x.notaRepartidor}»` : "."}`, `The driver disagrees${x.notaRepartidor ? `: “${x.notaRepartidor}”` : "."}`) });

@@ -8,7 +8,7 @@
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AjustesPed } from "@/lib/pedidos";
 import { entregaAjustes, type EntregaIn } from "./acciones-pedidos";
-import { repInvitar, repAuto, repPruebas, repQuitar } from "./acciones-repartidores";
+import { repInvitar, repAuto, repCobroRecibido, repPruebas, repQuitar } from "./acciones-repartidores";
 import { driveEjemplo, driveGuardar } from "./acciones-drive";
 import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
@@ -16,12 +16,14 @@ import { alcoholEntrega } from "./AlcoholPanel";
 import { cobrosPorDecidir } from "./CobroTardePanel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
+import { numVisible } from "@/lib/reparto-comun";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 /* 9dd-6 · El formulario de Entrega lleva también lo de «DoorDash de respaldo» (drv, solo si el negocio puede encenderlo) y la línea de las leyes de comida. */
 type EntregaForm = EntregaIn & { drv: ValoresDrive | null; leyes: boolean; feeT: string; autoT: string /* C-4a · como se escriben; al servidor van en centavos */ };
 const AUTO_LIM = { min: 1, max: 10_000 }; // en dólares, como los del servidor (acciones-pedidos › AUTO_MAX)
 const mn = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+const diaCorto = (d: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00Z`)).replace(/\./g, "");
 const ZONA = (es: unknown): Record<number, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { 1: E2("Unas cuadras a la redonda", "A few blocks around"), 3: E2("Tu barrio y los de al lado", "Your neighborhood and nearby"), 5: E2("Casi toda la ciudad", "Most of the city"), 10: E2("La ciudad y pueblos cercanos", "The city and nearby towns") }; };
 export const extL = (ext: string | null, es: boolean) => (ext === "doordash" ? "DoorDash" : ext === "uber_eats" ? "Uber Eats" : es ? "una app externa" : "an external app");
 
@@ -152,9 +154,16 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
     ] });
     out.push(...cobrosPorDecidir(c));
     // El corte del servidor (corteDe): incluye a quien ya no está en el equipo y cobró hoy.
-    const cuadre = (c.corte ?? []).filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0 || x.hoy.propinas > 0);
+    const cuadre = (c.corte ?? []).filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0 || x.hoy.propinas > 0 || x.tarde.length > 0);
     if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.estado === "removed" ? E2(`${x.nombre} · ya no está en el equipo`, `${x.nombre} · no longer on the team`) : x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
       r: mn(x.hoy.efectivo), tag: x.hoy.falta ? E2(`FALTARON ${mn(x.hoy.falta)}`, `${mn(x.hoy.falta)} SHORT`) : null, tone: "warn", chev: false, compact: true })) });
+    // REP-1 · Lo que decidió una persona: cuenta el día en que se decide; mientras no lo reciban, sigue aquí.
+    const puedeRecibir = d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay");
+    const tarde = (c.corte ?? []).flatMap((x) => x.tarde.map((m) => ({ m, quien: x.nombre })));
+    if (tarde.length) out.push({ type: "rows", k: E2("COBROS QUE SUBIERON TARDE", "PAYMENTS SENT LATE"), items: tarde.map(({ m, quien }) => ({ key: `t${m.cobro}`, icon: "clock", t: `${quien} · ${numVisible(m.numero)}`,
+      s: [E2(`cobrado el ${diaCorto(m.dia, true)}, decidido el ${diaCorto(m.decidido, true)}`, `collected ${diaCorto(m.dia, false)}, decided ${diaCorto(m.decidido, false)}`), m.enEsteCorte ? E2("sumado arriba", "included above") : E2("no está sumado hoy", "not in today's total"), m.propina ? E2(`propina ${mn(m.propina)}`, `tip ${mn(m.propina)}`) : ""].filter(Boolean).join(" · "),
+      r: mn(m.efectivo), tag: m.porEntregar ? E2("POR ENTREGAR", "TO HAND IN") : E2("RECIBIDO", "RECEIVED"), tone: m.porEntregar ? "warn" : "signal", chev: false, compact: true,
+      acts: m.porEntregar && puedeRecibir ? [{ l: E2("Ya me lo entregó", "I received it"), v: "secondary", off: c.pending, onClick: () => { if (window.confirm(E2(`¿${quien} te entregó ${mn(m.efectivo)}?`, `Did ${quien} hand you ${mn(m.efectivo)}?`))) c.run(() => repCobroRecibido(d.id, m.cobro, m.efectivo), E2("Anotado como recibido.", "Recorded as received.")); } }] : undefined })) });
   }
   return out;
 }

@@ -108,14 +108,30 @@ export async function repCobros(id: string, o: { decididos?: boolean; numero?: s
   if (!a) return null;
   return (await import("@/lib/cobro-tardio")).listarCobros({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, { decididos: o?.decididos === true, numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
 }
-export async function repCobroDecidir(id: string, cobro: string, decision: "cobro" | "no_cobro" | "sin_efecto", motivo: string, monto: number | null): Promise<Res> {
+export async function repCobroDecidir(id: string, cobro: string, decision: "cobro" | "no_cobro" | "sin_efecto", motivo: string, monto: number | null): Promise<Res & { devolver?: number }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!conCobros(a)) return no("Decidir un cobro mueve dinero: lo hace el dueño o quien tiene «Cobros».", "Deciding a cash payment moves money: the owner or someone with “Payouts” does it.");
   const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ negocio: a.negocio.id, userId: a.yo.id, cobros: true }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true };
+  return { ok: true, ...(r.devolver ? { devolver: r.devolver } : {}) } as Res & { devolver?: number };
 }
+/* REP-1 · El cliente pagó dos veces o el pedido no se entregó: lo que falta devolverle. Y el efectivo decidido que el repartidor le entrega al negocio. Mismos permisos
+   que verlos (ord) y que decidir (además «Cobros»). `monto`: el que vio quien lo marca. */
+export async function repCobrosDevolver(id: string, o: { numero?: string; antes?: string } = {}): Promise<{ filas: Array<import("@/lib/cobro-tardio").CobroTardio>; mas: string | null } | null> {
+  const a = await entrar(id, "ord");
+  if (!a) return null;
+  return (await import("@/lib/cobro-tardio")).listarPorDevolver({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, { numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
+}
+async function marcar(id: string, que: "marcarDevuelto" | "marcarRecibido", cobro: string, monto: number): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (!conCobros(a)) return no("Esto mueve dinero: lo hace el dueño o quien tiene «Cobros».", "This moves money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/cobro-tardio"))[que]({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, String(cobro ?? ""), Number(monto));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function repCobroDevuelto(id: string, cobro: string, monto: number): Promise<Res> { return marcar(id, "marcarDevuelto", cobro, monto); }
+export async function repCobroRecibido(id: string, cobro: string, monto: number): Promise<Res> { return marcar(id, "marcarRecibido", cobro, monto); }
 /* repartidor2-6 · «Pasar a otro repartidor»: un pedido que ya salió. Cambia de manos cuando la otra persona confirma en su app que lo tiene. */
 export async function repPasar(id: string, numero: string, rid: string, razon: string, donde: string): Promise<Res> {
   const a = await entrar(id, "ord", "dlv");
