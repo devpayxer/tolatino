@@ -1,6 +1,7 @@
 const ENT = require('../lib/entorno.cjs');
 // 21 dic (mandato D de Auto, D-3 Progreso del taller) · En el navegador, de punta a punta, teléfono (iPhone 15) y escritorio (1280), a 2x:
-//   panel:   «Recibí el carro» pide el millaje de entrada (opcional) y lo anota; «Listo aprox.» (día y hora) solo con el carro en el taller;
+//   panel:   «Recibí el carro» pide el millaje de entrada (opcional) y lo anota; «Listo aprox.» (día y hora) solo con el carro en el taller, y lo que se
+//            estaba poniendo sigue si llega un cambio en vivo a esa cita (interruptor panel.en_vivo, que queda como estaba);
 //   cliente: /cita/[num] con la hora de cada paso, «Listo aprox.», sin nada interno, y se refresca sola mientras el carro está en el taller;
 //            los avisos de progreso salen una vez; «Mis citas» (EN EL TALLER / ESPERA TU OK / LISTO PARA RECOGER, aunque la cita sea de ayer) y la
 //            tarjeta «Tu carro en el taller» del Resumen.
@@ -28,13 +29,21 @@ const crear = (detalle, desfase = 0) => {
   creadas.push(n); return n;
 };
 const ev = (n, kind, nota, minAtras) => sql(`insert into operation_events (operation_id, kind, actor, actor_id, note, at) select o.id, '${kind}', 'member', o.member_id, ${nota ? `'${nota}'::jsonb` : 'null'}, now() - interval '${minAtras} minutes' from operations o where o.number = '${n}'`);
-const limpiar = () => { for (const n of creadas) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where number = '${n}' and status in ('pending','confirmed')`); };
+const limpiar = () => { vivo(VIVO === 't'); for (const n of creadas) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where number = '${n}' and status in ('pending','confirmed')`); };
 const op = (n, cols) => sql(`select ${cols} from operations where number = '${n}'`);
+// El día (contado desde hoy en su ciudad) y la hora que quedaron en «Listo aprox.».
+const cuando = (n) => sql(`select case (o.ready_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date when 1 then 'mañana' else 'otro día' end || ' ' || to_char(o.ready_at at time zone c.timezone, 'HH24:MI') from operations o join cities c on c.id = o.city_id where o.number = '${n}'`);
+const VIVO = sql(`select enabled from feature_flags where key = 'panel.en_vivo'`); // queda como estaba
+const vivo = (on) => sql(`update feature_flags set enabled = ${on} where key = 'panel.en_vivo'`);
 const aviso = (tpl, n) => sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${n}'`);
 const vis = async (l) => { for (let i = 0; i < 40; i++) { const n = await l.count(); for (let j = 0; j < n; j++) if (await l.nth(j).isVisible()) return l.nth(j); await new Promise((r) => setTimeout(r, 250)); } return null; };
 const espera = async (f, v, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (f() === v) return v; await new Promise((r) => setTimeout(r, 250)); } return f(); };
 const cuerpo = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-const abrirPanel = async (p, n) => { await p.goto(B + `/panel/${BIZ}/hoy?det=cita:${n}`); await p.waitForLoadState('networkidle'); await p.getByText(n).first().waitFor().catch(() => {}); };
+// Con el panel en vivo la red nunca se queda quieta (la conexión sigue abierta): ahí se espera a que el panel se conecte. Sin él, a que la red calle.
+const abrirPanel = async (p, n, enVivo = false) => {
+  vivo(enVivo); const conecta = enVivo ? p.waitForResponse((r) => r.url().includes('/api/panel/vivo') && r.status() === 200) : null;
+  await p.goto(B + `/panel/${BIZ}/hoy?det=cita:${n}`); await (conecta ?? p.waitForLoadState('networkidle')); await p.getByText(n).first().waitFor().catch(() => {});
+};
 // Captura por tramos de pantalla (no fullPage): la parte de arriba y lo que sigue al bajar, hasta 3.
 const tramos = async (p, nombre, v, max = 3, ancla = null) => {
   // El que se desplaza es la ventana o, en el panel, su columna: se busca el contenedor desplazable más alto.
@@ -73,14 +82,20 @@ const tramos = async (p, nombre, v, max = 3, ancla = null) => {
       ok(sql(`select miles || '|' || source from vehicle_odometer where operation_id = (select id from operations where number = '${R}')`) === '52300|taller', 'el millaje de entrada quedó en el odómetro del cliente (fuente taller)');
       ok(op(R, `details->>'mi_in'`) === '52300' && sql(`select mileage from user_vehicles where id = '${VEH}'`) >= '52300', 'y en la cita; el del carro sube');
       ok((await espera(() => aviso('cita_recibido', R), '1')) === '1', 'el cliente recibió «Recibimos tu carro»');
-      await abrirPanel(dueno, R);
+      await abrirPanel(dueno, R, true);
       ok(!!(await vis(dueno.getByRole('button', { name: /Poner «Listo aprox\.»/ }))), 'con el carro en el taller sale «Listo aprox.»');
       await (await vis(dueno.getByRole('button', { name: /Poner «Listo aprox\.»/ }))).click();
       await (await vis(dueno.getByRole('button', { name: /^Mañana/ }))).click();
       await (await vis(dueno.getByRole('button', { name: 'Hora +' }))).click();
       await tramos(dueno, 'panel-listo-aprox', v, 1, 'Hora');
+      // Llega un cambio en vivo a ESTA cita con la hoja abierta (alguien del equipo empezó el trabajo): el panel se refresca y lo que se estaba poniendo sigue.
+      ok(!(await cuerpo(dueno)).includes('Encontré algo más'), 'antes del cambio, el carro solo está recibido');
+      sql(`update operations set status_detail = 'work' where number = '${R}'`);
+      ok(!!(await vis(dueno.getByRole('button', { name: /Encontré algo más/ }))), 'el panel se refrescó solo con la hoja abierta');
+      ok(/5:30 PM/.test(await cuerpo(dueno)) && await dueno.getByRole('button', { name: 'Hora +' }).first().isVisible(), 'la hoja de «Listo aprox.» sigue abierta con la hora que se había puesto');
       await (await vis(dueno.getByRole('button', { name: 'Guardar' }))).click();
-      ok(!!(await espera(() => op(R, 'ready_at'), op(R, 'ready_at'))) && op(R, 'ready_at') !== '', 'panel: «Listo aprox.» guardado (operations.ready_at)');
+      ok((await espera(() => op(R, `ready_at is not null`), 't')) === 't', 'panel: «Listo aprox.» guardado (operations.ready_at)');
+      ok(cuando(R) === 'mañana 17:30', 'y con el día y la hora que puso, aunque el panel se refrescó en medio');
       ok((await espera(() => aviso('cita_eta', R), '1')) === '1', 'el cliente recibió el aviso «Listo aprox.» (una vez)');
 
       // ── Cliente: la cita con la hora de cada paso, «Listo aprox.», sin nada interno ──
