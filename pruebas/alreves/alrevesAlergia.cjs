@@ -44,6 +44,17 @@ const casos = [
   [RT, '  await una("alergias", () => retenerAlergias());\n', '', 'la retención de la petición corre'],
   [MAPA, '"exporta": "peticiones_de_alergia", ', '', 'se exporta'],
   [RLS, '"politica": "alergia"', '"politica": "operacion"', 'su política «alergia»'],
+  // (e2) El enganche con el pedido y el cambio propuesto.
+  ['apps/web/lib/pedir.ts', 'const auto = !pa.peticion && ', 'const auto = ', 'no nace aceptado'],
+  ['apps/web/lib/pedir.ts', 'if (!pa.ok) return pa;', '', 'no nace aceptado'],
+  ['apps/web/lib/pedidos.ts', 'espera === "negocio" && !x.peticion', 'espera === "negocio" && false', 'no acepta'],
+  ['apps/web/lib/pedidos.ts', 'espera === "cliente" && !x.cliente', 'espera === "cliente" && false', 'no acepta'],
+  ['apps/web/lib/pedidos.ts', '(paso !== "aceptar" || espera !== "cliente")', 'paso !== "aceptar"', 'nunca su propio pedido'],
+  ['apps/web/app/panel/acciones-pedidos.ts', '{ peticion: conPeticion === true }', '{ peticion: true }', 'con la petición delante'],
+  ['apps/web/lib/alergia-pedido.ts', '{ es: "El negocio propuso un cambio", en: "The business suggested a change" }', '{ es: x_ajuste, en: "The business suggested a change" }', 'nunca cuál'],
+  ['packages/db/migrations/0855_peticion_alergia.sql', 'if alergia_pide_persona(new.id) then raise exception', 'if false then raise exception', 'venga de donde venga'],
+  ['packages/db/migrations/0855_peticion_alergia.sql', 'alergia_espera(p_op bigint) returns text language sql stable security definer', 'alergia_espera(p_op bigint) returns text language sql stable', 'dice a quién espera'],
+  ['packages/db/migrations/0855_peticion_alergia.sql', 'nota = null, ajuste = null, purged_at', 'nota = null, purged_at', 'se borra con la petición'],
 ];
 let bien = 0, total = 0;
 const correr = (dice) => {
