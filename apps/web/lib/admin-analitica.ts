@@ -672,11 +672,12 @@ export async function hogarAuto(s: Alcance, dias: number) {
         where o.kind = 'appointment' and b.category_id in ('NEG-HOGAR', 'NEG-AUTO') and o.scheduled_at > now() - make_interval(days => $2) and o.scheduled_at < now()
           and o.status in ('done', 'confirmed') and ${scope("o.city_id")} group by 1`, [s.cities, dias]),
     dbAnalisis().query<{ con: number; aprobado: number; cobrado: number; extra: number }>(
-      `select count(distinct l.operation_id)::int as con, coalesce(sum(l.line_total_cents) filter (where l.decision = 'ok'), 0)::float8 as aprobado,
-              coalesce(sum(coalesce(l.final_cents, l.line_total_cents)) filter (where l.decision = 'ok'), 0)::float8 as cobrado,
-              count(*) filter (where l.is_extra and l.decision = 'ok')::int as extra
-         from estimate_lines l join operations o on o.id = l.operation_id
-        where o.status = 'done' and o.done_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+      // 24 dic · Quien aprobó algo que cuesta menos que la visita pagó la visita (lo mínimo): la parte que lo aprobado no cubre cuenta en los dos, con la misma cuenta del cobro (0739).
+      `select count(*)::int as con, coalesce(sum(x.ap + cita_visita_aparte(x.id, false)), 0)::float8 as aprobado, coalesce(sum(x.fin + cita_visita_aparte(x.id, true)), 0)::float8 as cobrado, coalesce(sum(x.extra), 0)::int as extra
+         from (select l.operation_id as id, coalesce(sum(l.line_total_cents) filter (where l.decision = 'ok'), 0) as ap, coalesce(sum(coalesce(l.final_cents, l.line_total_cents)) filter (where l.decision = 'ok'), 0) as fin,
+                      count(*) filter (where l.is_extra and l.decision = 'ok')::int as extra
+                 from estimate_lines l join operations o on o.id = l.operation_id
+                where o.status = 'done' and o.done_at > now() - make_interval(days => $2) and ${scope("o.city_id")} group by 1) x`, [s.cities, dias]),
   ]);
   const V = (r: string) => vis.rows.find((x) => x.rubro === r) ?? { rubro: r, visitas: 0, llegaron: 0, en_franja: 0, no_llego: 0 };
   return { sol: sol.rows[0]!, hogar: V("hogar"), auto: V("auto"), est: est.rows[0]! };

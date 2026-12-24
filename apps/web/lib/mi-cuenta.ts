@@ -1,8 +1,9 @@
 import "server-only";
-import { qAcceso } from "./acceso-db";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
+import { COBRO_SQL, type Cobro } from "./como-se-pago";
 import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
@@ -17,7 +18,7 @@ const FOTO = `(select m.url from media m where m.owner_kind = 'business' and m.o
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
 export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
-export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */ };
+export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
   when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
@@ -27,16 +28,18 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
   await vencer({ userId });
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
   const [L, n] = await Promise.all([
-    db().query<MiPedido>(
+    // A-2 · D1 · Cómo se paga sale de los cobros (payments tiene RLS: quién pide, declarado), en la misma consulta de la página.
+    txAcceso({ usuario: userId }, (t) => t.query<MiPedido>(
       `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, o.total_cents as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
-              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para,
+              o.pay_mode as pm, ${COBRO_SQL} as cobro, o.status = 'confirmed' as aceptado
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
         where o.user_id = $1 and o.kind in ('order', 'market_order') and ${F_PED[f]} and ($2::bigint is null or o.id < $2::bigint)
-        order by o.id desc limit $3`, [userId, cur, 31, lang]),
+        order by o.id desc limit $3`, [userId, cur, 31, lang])),
     db().query<{ todo: number; curso: number; hechos: number; cx: number }>(
       `select count(*)::int as todo, count(*) filter (where ${F_PED.curso})::int as curso, count(*) filter (where ${F_PED.hechos})::int as hechos, count(*) filter (where ${F_PED.cx})::int as cx
          from operations o where o.user_id = $1 and o.kind in ('order', 'market_order')`, [userId]),

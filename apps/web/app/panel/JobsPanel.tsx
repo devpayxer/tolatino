@@ -124,14 +124,14 @@ function solicitud(c: Ctx): Sec {
   const out: (Bloque | null)[] = [], fn = a.name.split(" ")[0] ?? a.name, tg = ST_A(c, a.ivOk)[a.st]!, DL = DCORTO(es), EX = EXP_L(es);
   const LG: Record<string, string> = { es: E2("Español", "Spanish"), en: E2("Inglés", "English") };
   out.push({ type: "head", eye: `${E2("SOLICITUD · ", "APPLICATION · ")}${tg[0]}`, t: a.name, s: `${bi(j.title, es)} · ${fechaL(c, a.at, j.tz)}`, onBack: () => c.det(`vac:${j.id}`) });
-  out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: a.phone }, { k: E2("EXPERIENCIA EN ESTO", "EXPERIENCE"), v: EX[a.exp] ?? "—" },
+  out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: a.phone ?? E2("Ya no se ve", "No longer shown") }, { k: E2("EXPERIENCIA EN ESTO", "EXPERIENCE"), v: EX[a.exp] ?? "—" },
     { k: E2("PUEDE TRABAJAR", "CAN WORK"), v: a.days.length ? [...a.days].sort((x, y) => x - y).map((x) => DL[x]).join(" · ") : "—" }, { k: E2("IDIOMAS", "LANGUAGES"), v: a.langs.map((k) => LG[k]).join(" · ") || "—" },
     ...(a.note ? [{ k: E2("SU NOTA", "THEIR NOTE"), v: a.note }] : [])] });
   const fit = a.days.filter((x) => j.days.includes(x)).length;
   if (j.days.length && fit < j.days.length) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Puede ${fit} de los ${j.days.length} días que pides.`, `Can work ${fit} of the ${j.days.length} days you need.`) });
   if (a.st === "interview" && a.iv) out.push({ type: "note", tone: a.ivOk ? "ok" : "info", icon: "calendar", t: `${E2("Entrevista: ", "Interview: ")}${fechaL(c, a.iv, j.tz)}${a.ivOk ? E2(`. ${fn} la confirmó.`, `. ${fn} confirmed it.`) : E2(`. Falta que ${fn} la confirme en su solicitud.`, `. Waiting for ${fn} to confirm in their application.`)}` });
   if (a.st === "withdrawn") out.push({ type: "note", tone: "info", t: E2(`${fn} retiró su solicitud.`, `${fn} withdrew the application.`) });
-  const pick = ui.jbIv === a.id, no = ui.jbNo === a.id, tel = a.phone.replace(/\D/g, "");
+  const pick = ui.jbIv === a.id, no = ui.jbNo === a.id, tel = (a.phone ?? "").replace(/\D/g, "");
   if (pick) {
     const D = j.ivDias, sd = D.find((x) => x.d === ui.jbIvD) ?? D[0], sh = sd && sd.horas.includes(ui.jbIvH) ? (ui.jbIvH as number) : sd?.horas[0];
     if (!D.length) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("No abres en los próximos 10 días según tu horario. Revisa tu horario o llámale.", "You are not open in the next 10 days per your hours. Check your hours or call them."), cta: E2("Ir a Horario", "Go to Hours"), onCta: () => c.go("pag", "hor") });
@@ -144,6 +144,8 @@ function solicitud(c: Ctx): Sec {
   } else if (no) {
     out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${fn} verá con respeto que eligieron a otra persona, y vacantes parecidas.`, `${fn} will kindly see you chose someone else, and similar jobs.`) },
       { type: "acts", items: [{ l: E2("Sí, no seleccionado", "Yes, not selected"), v: "danger", icon: "close", onClick: () => c.run(() => vacResponder(d.id, a.id, "not_selected"), E2(`Listo. ${fn} lo ve en su solicitud.`, `Done. ${fn} sees it in their application.`), () => c.setUi({ jbNo: null })) }, { l: "No", v: "secondary", onClick: () => c.setUi({ jbNo: null }) }] });
+  } else if (a.st !== "withdrawn" && j.st === "filled" && a.st !== "contact" && a.st !== "interview") {
+    out.push({ type: "note", tone: "info", icon: "check", t: E2("La vacante está cubierta. Publícala otra vez para contactar a más personas.", "This job is filled. Publish it again to contact more people.") });
   } else if (a.st !== "withdrawn") {
     out.push({ type: "acts", items: [
       ...(tel ? [{ l: E2("Llamar", "Call"), icon: "phone", v: "secondary", onClick: () => { location.href = `tel:+1${tel.slice(-10)}`; } }] : []),

@@ -10641,7 +10641,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|plazo-negocio|citas-tope|cita-recibo|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|plazo-negocio|citas-tope|tope-persona|cita-recibo|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -13596,7 +13596,7 @@ const guardianes = {
       [/const quitadas = !pag \?/, "las fotos que quitó To’Latino se consultan solo con «Tu página»"],
       [/const avOff = !todo \?/, "los avisos del negocio (Más › Lo que te avisamos) solo para el dueño"],
       [/!todo \? null : db\(\)\.query<\{ n: number \}>\(`select count\(\*\)::int as n from support_cases/, "los casos de Soporte del negocio solo para el dueño"],
-      [/\n    pag \? licenciasDe\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
+      [/\n    pag \? licenciasPanel\(id\) : Promise\.resolve\(\[\]\),/, "las licencias se consultan solo con «Tu página»"],
       [/\n    pag \|\| cat \? permisosDe\(id\) : Promise\.resolve\(SIN_PERMISOS\),/, "qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes"],
       [/const licEq = pag && /, "las licencias del equipo se consultan solo con «Tu página»"],
       [/const tope = !\(ord \|\| cat \|\| pay\) \?/, "el uso del plan Free solo con Hoy, Lo que vendes o Cobros"],
@@ -25057,6 +25057,28 @@ const guardianes = {
     if (!/if \(i > 0 \|\| m > x\.ahoraN \+ cerca\) slots\.push\(m\)/.test(s) || !/const cerca = s\.k === "lista" \? LISTA_CERCA_MIN : MESA_CERCA_MIN;/.test(s))
       falla(G, F, 0, "las horas de esta noche no se filtran con LISTA_CERCA_MIN / MESA_CERCA_MIN (el mismo margen que pide enviar())");
   },
+  /* 23 dic · puertaASuHora: marcarNoche es el único que cierra una mesa desde la puerta, y lo hace con el reloj del servidor, nunca sobre
+     una mesa que ya entró, y con un aviso al cliente en cada cierre. El orden importa: las dos comprobaciones van antes del update. Prueba: noche-puerta.
+     Al revés: alrevesNochePuerta. */
+  puertaASuHora() {
+    const G = "puertaASuHora", F = "apps/web/lib/noche-reservas.ts", E = "pruebas/e2e/noche-puerta.cjs";
+    if (!existsSync(E)) falla(G, E, 0, "falta la prueba de la puerta");
+    const t = readFileSync(F, "utf8"), i = t.indexOf("export async function marcarNoche("), f = i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i));
+    if (!f) return falla(G, F, 0, "no se encuentra marcarNoche()");
+    const cierre = f.indexOf("set status = 'done', status_detail = $2"), hora = f.indexOf("\n    if (!(o.nowN >= desde)) return"), entro = f.lastIndexOf("\n    if (yaEntro(o)) return YA_ENTRO;");
+    if (cierre < 0) return falla(G, F, 0, "no se encuentra el cierre de la mesa en marcarNoche()");
+    if (hora < 0 || hora > cierre || !/const desde = desdeCuandoSeCierra\(que, Number\(o\.det\.arrive\), /.test(f)) falla(G, F, 0, "la mesa se cierra en la puerta sin comprobar antes su hora");
+    if (!/desdeCuandoSeCierra = \(que: "nollegaron" \| "noid", llega: number, guarda: number\) => \(que === "noid" \? llega : llega \+ guarda\);/.test(t)) falla(G, F, 0, "cambió desde cuándo se cierra una mesa: la hora de llegada, y más lo que se guarda la mesa si no llegaron");
+    if (entro < 0 || entro > cierre || !/yaEntro = \(o: Pick<Op, "det">\) => o\.det\.llego === true \|\| Number\(o\.det\.in_n \?\? 0\) > 0;/.test(t)) falla(G, F, 0, "se puede cerrar como «no llegó» una mesa que ya entró");
+    if (!/if \(!lista && k === 0 && yaEntro\(o\)\) return YA_ENTRO;/.test(f)) falla(G, F, 0, "la entrada de una mesa se puede borrar para cerrarla después");
+    if (!/avisarCliente\(numero, que === "noid" \? "noche_noid" : "noche_nollego", \{ dinero: await depositoAlCerrar\(o\) \}\)/.test(f) || !/^  if \(r\.ok && despues\) await /m.test(f)) falla(G, F, 0, "se cierra la mesa sin avisar al cliente con lo que pasó con su depósito");
+    // Nadie más cierra así una reserva de noche.
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
+      const c = readFileSync(x, "utf8").split("export async function marcarNoche(").map((z, n) => (n ? z.slice(z.indexOf("\n}\n")) : z)).join("");
+      if (/status_detail = '(noid|nollegaron)'[^`]*\bwhere (\w+\.)?id\b/.test(c)) falla(G, x, 0, "una reserva de noche se cierra desde la puerta solo con marcarNoche()");
+    }
+  },
   /* 9t · gotoDevuelveRespuesta (20 nov, confirmación 44685003383, neg9n20 en el iPad): cuando WebKit no da «load» pero la página ya está, el
      goto envuelto de pruebas/lib/dispositivo-precarga.cjs devolvía null y la prueba que miraba su status caía (TypeError). Devuelve la respuesta
      del documento de esa navegación. Al revés: alreves9tsubida. */
@@ -32155,6 +32177,35 @@ const guardianes = {
       const [vis, lin] = cuenta.get(k);
       if (vis !== n) falla(G, k.split("|")[0], lin, `${k.split("|")[1]}: tiene ${vis} «return no(» después de escribir y la lista aceptó ${n}: mira el nuevo (¿confirma media operación?) y ajusta el número con su porqué`);
     }
+    // 23 dic (fallos de Hogar y Auto, D-1) · Los BUCLES: en uno que escribe, todo «return no(…)» confirma lo de las vueltas anteriores aunque en el texto vaya antes de escribir
+    // (ajustarFinal guardaba la primera línea y decía «no» por la segunda). Mira también txAuditada y las transacciones con el tipo de lo que devuelven, que el recorrido de arriba
+    // no ve. BUCLE_PENDIENTE solo puede encoger. Al revés: alrevesEstimadoBaja.
+    const BUCLE_PENDIENTE = new Map([["apps/web/lib/apartados.ts|apartadoCliente", [1, "otraTalla, con varias líneas ofrecidas a la vez: el arreglo es de la sesión de Tiendas (leer y bloquear todo, revisar y después escribir)"]]]);
+    const bucles = (b) => [...b.matchAll(/\b(?:for|while)\s*(?:await\s*)?\(|\bdo\s*\{/g)].flatMap((m) => {
+      let i = m.index + m[0].length;
+      if (m[0].endsWith("{")) return [[i, cuerpo(b, i - 1)]];
+      for (let d = 1; i < b.length && d; i++) { const ch = b[i]; if (ch === '"' || ch === "'" || ch === "`") { i = saltaTexto(b, i) - 1; continue; } if (ch === "(") d++; else if (ch === ")") d--; }
+      while (/\s/.test(b[i] ?? "")) i++;
+      return b[i] === "{" ? [[i, cuerpo(b, i)]] : [];
+    });
+    let conBucle = 0;
+    const enBucle = new Map();
+    for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      const s = sinComent(f);
+      for (const m of s.matchAll(/\b(?:tx\(|txAuditada\([\w.]+, |txAcceso\((?:\{[^{}]*\}|\w+\([^()]*\)), )async \((\w+)[^)]*\)\s*(?::[^\n]*?)?=>\s*\{/g)) {
+        const ini = m.index + m[0].length - 1, b = cuerpo(s, ini), escribe = new RegExp(ESCRIBE.source.replace("auditar\\(c\\b", `auditar\\(${m[1]}\\b`).replace("\\.query", `\\b${m[1]}\\.query`), "i");
+        const fn = [...s.slice(0, ini).matchAll(/export async function (\w+)/g)].pop()?.[1] ?? "?", k = `${f}|${fn}`, lin = (i) => s.slice(0, ini + i).split("\n").length;
+        for (const [i, x] of bucles(b)) {
+          if (!escribe.test(x)) continue;
+          conBucle++;
+          const n = [...x.matchAll(/\breturn no\(/g)].length;
+          if (n) enBucle.set(k, [(enBucle.get(k)?.[0] ?? 0) + n, enBucle.get(k)?.[1] ?? lin(i)]);
+        }
+      }
+    }
+    for (const [k, [n, lin]] of enBucle) if (n > (BUCLE_PENDIENTE.get(k)?.[0] ?? 0)) falla(G, k.split("|")[0], lin, `${k.split("|")[1]}: un «return no(…)» dentro de un bucle que escribe: lo de las vueltas anteriores queda guardado. Lee y bloquea todo, revisa todo y después escribe`);
+    for (const [k, [n]] of BUCLE_PENDIENTE) if ((enBucle.get(k)?.[0] ?? 0) < n) falla(G, k.split("|")[0], 0, `${k.split("|")[1]} ya no dice «no» dentro de un bucle que escribe: quítala de BUCLE_PENDIENTE (solo puede encoger)`);
+    if (conBucle < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${conBucle} bucles que escriben: el extractor está roto`);
     if (bloques < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${bloques} bloques tx(async …): el extractor está roto (un extractor que no ve nada no puede dar verde)`);
     // 5 dic (9w-12d; revisión de Opus a 9w-9c) · La misma clase en los AYUDANTES que reciben la conexión de quien llama (`c: PoolClient`): corren dentro de
     // la transacción de otro, así que un «return no(…)» después de escribir también confirma media operación (reponerEn devolvía «no» tras el pedido de $0 y

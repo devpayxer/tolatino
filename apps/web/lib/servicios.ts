@@ -1,5 +1,6 @@
 import "server-only";
 import { valor } from "./config";
+import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { db } from "./db";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
@@ -266,6 +267,8 @@ export type Politica = { auto: boolean; resp: number; dep: number; cxh: number; 
 export type SvcPanel = {
   rubro: RubroSvc | null;
   model: "emp" | "comm" | "chair"; rent: number | null; comm: number | null;
+  preciosSilla?: PrecioSilla[]; // solo para «Cómo trabaja tu negocio»: qué precios cambian al pasar de un modelo a otro (lib/modelo-precios.ts)
+  dijoSilla?: boolean; // B-0 · en el alta dijo «Rentan su silla» y quedó como Empleados: el panel se lo dice hasta que elija
   secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica; plazoMin: number; // 23 dic · en un plazo de 24 h o más, las horas que siempre tiene con el local abierto (Configuración)
   on: boolean; off: { svc: string | null; citas: string | null };
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
@@ -286,8 +289,8 @@ export const POL_DEF: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 1
 
 export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
   const [b, S, I, H, G, P] = await Promise.all([
-    db().query<{ model: SvcPanel["model"]; rent: number | null; comm: number | null; mods: string[]; off: Record<string, { reason?: string }> | null; cat: string }>(
-      `select svc_model as model, svc_rent_cents as rent, svc_comm_pct as comm, modules_on as mods, modules_off as off, category_id as cat from businesses where id = $1`, [negocio]),
+    db().query<{ model: SvcPanel["model"]; rent: number | null; comm: number | null; mods: string[]; off: Record<string, { reason?: string }> | null; cat: string; silla: boolean }>(
+      `select category_id = 'NEG-BELL' and svc_model = 'emp' and coalesce(category_attrs #>> '{onb,own,team}' = 'chair', false) as silla, svc_model as model, svc_rent_cents as rent, svc_comm_pct as comm, modules_on as mods, modules_off as off, category_id as cat from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<Servicio, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
@@ -313,8 +316,9 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     // Bienes Raíces (4ib): las propiedades viven en property_listings (no salen en Servicios) y «Tu herramienta».
     inm: x.cat === "NEG-INMUEBLE" ? await (await import("./inmuebles")).herramientaInm(negocio) : null,
     // Venta de Autos (4ic): los vehículos viven en vehicle_listings (no salen en Servicios) y «Inventario del lote».
-    autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, secciones: S.rows,
-    servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
+    autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, dijoSilla: x.silla, secciones: S.rows,
+    servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: cadaSilla(x.model) ? h.cents : null })) })),
+    preciosSilla: x.cat === "NEG-BELL" ? H.rows.map((h) => ({ ...h, base: I.rows.find((i) => i.id === h.item)?.cents ?? null })).filter((h): h is PrecioSilla => h.base !== null) : [],
     gente: G.rows, pol: P.rows[0] ?? POL_DEF, plazoMin: await valor("plazo_min_abierto_h"), on: (x.mods ?? []).includes("citas"),
     // 6b · Noche especial: los eventos del negocio a los que puede llevar (la página pública sale solo si están en vivo).
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(

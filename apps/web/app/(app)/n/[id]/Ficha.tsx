@@ -13,6 +13,7 @@ import type { MenuPublico } from "@/lib/pedir";
 import type { RsvPublica } from "@/lib/reservas";
 import type { CitasPublica } from "@/lib/citas";
 import { guardarNegocio } from "../../acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { MenuCapas, MenuDesk, MenuMovil, MenuResumen, PedidoTarjeta, useMenu } from "./MenuCliente";
 import { RsvBarra, RsvRapida, RsvRiel, RsvTab, useRsv } from "./Reservar";
@@ -172,8 +173,9 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
     const r = await guardarNegocio(f.id);
     if (r.ok) return setGuardado(!!r.on);
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
   };
+  useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) setGuardado(!!r.on); });
 
   const stColor = porContrato ? "var(--tl-action)" : f.abierto ? "var(--tl-open-text)" : "var(--tl-danger)", stDot = porContrato ? "var(--tl-action)" : f.abierto ? "var(--tl-open)" : "var(--tl-danger)";
   const verificado = (s: number) => (
@@ -706,7 +708,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
                 <div data-screen-label="Resumen desktop · pedir" className="rounded-[22px] border border-ink/10 bg-white p-6 shadow-[var(--shadow-float)]">
                   <div className="font-display text-[32px] font-extrabold leading-none tracking-[-0.04em]">{es ? "Desde" : "From"} {usd(mn.m.desde)}</div>
                   <div className="mt-2.5 text-pretty text-[13px] font-medium leading-[1.6] text-ink/60">
-                    {f.pro || freeOn ? (mn.est.modes.includes("delivery") ? (es ? "Pide aquí: te lo llevan o pasas a recoger. Pagas en efectivo." : "Order here: delivered or picked up. You pay cash.") : es ? "Pide aquí y pasa a recoger. Pagas en el local." : "Order here and pick it up. You pay at the store.") : (es ? "Llama para pedir o pasa por el local. Pago en el local." : "Call to order or stop by. Pay in store.")}
+                    {(f.pro ? mn.m.pide : freeOn) ? (mn.m.tarjeta ? (es ? "Pide aquí. Al pagar viene puesta la tarjeta." : "Order here. At checkout your card comes selected.") : mn.est.modes.includes("delivery") ? (es ? "Pide aquí: te lo llevan o pasas a recoger. Pagas en efectivo." : "Order here: delivered or picked up. You pay cash.") : es ? "Pide aquí y pasa a recoger. Pagas en el local." : "Order here and pick it up. You pay at the store.") : (es ? "Llama para pedir o pasa por el local. Pago en el local." : "Call to order or stop by. Pay in store.")}
                   </div>
                   {(f.pro || freeOn) && mn.canOrd && (
                     // Panel v2 · svc: «Pickup 25 min» y «Delivery $3».
@@ -759,7 +761,7 @@ export function Ficha({ f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, tr
           <div className="min-w-0 flex-1">
             <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{es ? "Desde" : "From"} {usd(mn.m.desde)}</div>
             <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">
-              {f.pro ? mn.etaCaps : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PICKUP · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
+              {f.pro ? mn.etaCaps : freeOn && mn.m.tarjeta ? `${mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP" : "DELIVERY OR PICKUP") : "PICKUP"} · ${mn.m.efectivo === "siempre" ? (es ? "TARJETA O EFECTIVO" : "CARD OR CASH") : mn.m.efectivo === "recoger" ? (es ? "TARJETA, O EFECTIVO AL RECOGER" : "CARD, OR CASH AT PICKUP") : mn.m.efectivo === "entrega" ? (es ? "TARJETA, O EFECTIVO AL RECIBIR" : "CARD, OR CASH ON DELIVERY") : es ? "PAGAS CON TARJETA" : "PAY BY CARD"}` : freeOn ? (mn.est.modes.includes("delivery") ? (es ? "DELIVERY O PICKUP · PAGAS EN EFECTIVO" : "DELIVERY OR PICKUP · PAY CASH") : es ? "PICKUP · PAGAS EN EL LOCAL" : "PICKUP · PAY AT THE STORE") : (es ? "PAGO EN EL LOCAL" : "PAY IN STORE")}
             </div>
           </div>
           {f.pro || freeOn ? (

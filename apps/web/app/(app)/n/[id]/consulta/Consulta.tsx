@@ -173,7 +173,8 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
   );
   const emer = <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es una emergencia, llama al 911. No esperes una cita.", "If it is an emergency, call 911. Do not wait for an appointment.")}</span></div>;
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
-  const antes = <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
+  // Si confirma al instante no hay plazo que decir (como en Booking y Visita).
+  const antes = sa.auto ? null : <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
   const enviarL = sa.can ? E2("Enviar solicitud", "Send request") : E2("Enviar solicitud", "Send request");
 
   return (

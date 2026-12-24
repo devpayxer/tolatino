@@ -1,7 +1,8 @@
 // 23 dic (Hogar H-1b; reglas 6, 7 y 8 de docs/diseno/plan/plazo-del-negocio.md) · Lo que se lee y el aviso al abrir, en el navegador (teléfono y computadora, ES y EN):
 //   1. Fuera de horario: antes de enviar y en la cita dice desde cuándo cuenta y hasta cuándo contesta.   2. Poco margen: se avisa antes de enviar.   3. Con el local abierto: «antes de las …».
 //   4. Vencida: «no contestó a tiempo».   5. Dos solicitudes pedidas mientras no contaba: UN aviso al abrir; los avisos al negocio dicen hasta cuándo, con su día.   6. El panel: la hora con su
-//   día y «Plazo para contestar».
+//   día y «Plazo para contestar».   7. Doctores y Profesionales que confirman al instante no dicen ningún plazo antes de enviar.
+//   Además (revisión del plazo): cambiar una confirmada con poco margen dice que la cita sigue; y en la última media hora del plazo, una cita lejana sigue diciendo hasta cuándo contestan.
 // Uso: node pruebas/e2e/plazo-citas-ui.cjs (base y app arriba). Los negocios y las personas son de esta prueba. Las capturas quedan en PRUEBAS_SALIDA (plazo-*.png).
 const { chromium } = require('playwright'); const { randomUUID } = require('crypto');
 const X = require('../lib/citas-negocio-base.cjs');
@@ -9,6 +10,7 @@ const { sql, ok, accion, idDe, cita, op, barrido, deOp, B, TZ, ENT } = X;
 const abre = (n, dias, ...r) => sql(`begin; delete from business_hours where business_id = '${n.id}'; insert into business_hours (business_id, module, weekday, open, ranges) values ${dias.map((d) => `('${n.id}', '', (extract(dow from (now() at time zone '${TZ}')::date)::int + ${d}) % 7, true, '${JSON.stringify(r)}'::jsonb)`).join(', ')}; commit`);
 const limpio = (t) => t.replace(/\s+/g, ' ');
 const visible = (p, s) => p.locator(s).filter({ visible: true }).first();
+const alas10 = (p) => p.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*10:00 AM\s*$/ }).filter({ visible: true }).first();
 const foto = async (p, n, loc) => { if (loc) await loc.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500); await p.screenshot({ path: ENT.OUT + `plazo-${n}.png` }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${n}: nada se sale a lo ancho`); };
 const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-plazo="${momento}"]`); await l.waitFor({ timeout: 20000 }); const t = limpio(await l.innerText()); ok(re.test(t), `${n}: «${t}»`); return l; };
 
@@ -19,7 +21,7 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
     const { Ana, Eva, Dora } = gente; sql(`update users set lang = 'en' where id = '${Eva.id}'`);
     const enIngles = (ctx) => ctx.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await enIngles(Eva.p.context()); // la interfaz se elige por cookie; los avisos, por la cuenta
     const bell = X.negocio('NEG-BELL', 'uibell', Dora), svc = X.servicio(bell.id, null, 3000); X.hace(svc, bell.dueno);
-    const PEDIR = idDe('pedirCita', 'acciones-cita'), pide = async (g, i, m) => { const r = await accion(g.p, PEDIR, [bell.id, { svc, con: 'any', opts: {}, adds: [], para: 'me', i, m, nota: '', sms: true, clave: randomUUID() }]); ok(r?.ok, `pedida ${r?.numero}`); return r.numero; };
+    const PLAZO = idDe('plazoDeCita', 'acciones-cita'), PEDIR = idDe('pedirCita', 'acciones-cita'), pide = async (g, i, m) => { const r = await accion(g.p, PEDIR, [bell.id, { svc, con: 'any', opts: {}, adds: [], para: 'me', i, m, nota: '', sms: true, clave: randomUUID() }]); ok(r?.ok, `pedida ${r?.numero}`); return r.numero; };
     const pc = async (g) => { const c = await br.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }); if (g === Eva) await enIngles(c); const p = await c.newPage(); p.on('pageerror', (e) => errores.push(e.message)); await X.entrar(p, g.tel); return p; };
     const reserva = (i, h) => B + `/n/${bell.id}/cita?s=${svc}&con=any&i=${i}&h=${h}`;
     const aRevisar = async (p) => { const m = p.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'); await m.getByRole('button', { name: /^(Continuar|Continue)$/ }).click(); };
@@ -45,11 +47,32 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
       const d = await pc(g); await d.goto(reserva(1, 600)); await foto(d, `poco-margen-${l}-pc`, await plazoDice(d, 'poco', re, `poco margen ${l}, computadora`)); await d.context().close();
     }
 
+    // Pedir otra hora: con la cita ya confirmada, lo que vence es el cambio; con la solicitud sin contestar, la solicitud.
+    const conf = [[Ana, X.cita(bell.id, Ana, '', { d: 5, h: 14 }, { svc })], [Eva, X.cita(bell.id, Eva, '', { d: 6, h: 14 }, { svc })]];
+    const otraHora = async (p, num) => { await p.goto(B + `/n/${bell.id}/cita?cambiar=${num}`); await alas10(p).click(); };
+    const SIGUE = { es: /Puede que .* no alcance a confirmar el cambio\. Si no contesta, tu cita sigue a la hora de ahora\./, en: /may not be able to confirm the change\. If there is no reply, your booking stays at its current time\./ };
+    for (const [n, [g, num]] of conf.entries()) {
+      const l = n ? 'en' : 'es'; await otraHora(g.p, num); await aRevisar(g.p); await aRevisar(g.p); const x = await plazoDice(g.p, 'poco', SIGUE[l], `cambiar una confirmada ${l}`);
+      ok(!/vence y no se cobra|expires and nothing/.test(await x.innerText()), 'y no dice que la solicitud vence'); await foto(g.p, `cambio-poco-${l}-tel`, x);
+      const d = await pc(g); await otraHora(d, num); await foto(d, `cambio-poco-${l}-pc`, await plazoDice(d, 'poco', SIGUE[l], `cambiar una confirmada ${l}, computadora`)); await d.context().close();
+    }
+    await otraHora(Ana.p, c1); await aRevisar(Ana.p); await aRevisar(Ana.p); await plazoDice(Ana.p, 'poco', /la solicitud vence y no se cobra nada\./, 'cambiar una sin contestar');
+
     console.log('3 · Con el local abierto');
     abre(bell, [0, 1, 2, 3, 4, 5, 6], ['00:00', '23:59']);
     const abierto = sql(`select coalesce(abre <= now(), false) from plazo_negocio('${bell.id}', now(), 1, null, null, true)`) === 't'; // de 22:00 a 7:00 no cuenta
     await Ana.p.goto(reserva(5, 600)); await aRevisar(Ana.p);
     await plazoDice(Ana.p, abierto ? 'abierto' : 'fuera', abierto ? /te contesta antes de .*\. Suele contestar en 30 min\./ : /te contesta a partir de /, abierto ? 'abierto' : 'de noche: cuenta desde las 7');
+
+    // La última media hora del plazo: quedan 20 minutos abiertos para contestar, pero la cita es dentro de días. Se sigue diciendo hasta cuándo.
+    const AB = `(select abre from plazo_negocio('${bell.id}', now(), 1, null, null, true))`; // ahora, o las 7 si es de noche
+    sql(`update operations set respond_by = ${AB} + interval '20 minutes' where number in ('${c1}', '${c2}')`);
+    for (const [g, num, re, l] of [[Ana, c1, (h) => new RegExp(`te contesta (a partir de .*, )?antes de las? ${h}\\.`), 'es'], [Eva, c2, (h) => new RegExp(`replies (from .*, )?before ${h}\\.`), 'en']]) {
+      await g.p.goto(B + `/cita/${num}`); const t = limpio(await g.p.locator('body').innerText()), h = op(num, `to_char(respond_by at time zone '${TZ}', 'FMHH12:MI AM')`);
+      ok(re(h).test(t) && !/Puede que|may not be able/.test(t), `última media hora ${l}, con la cita dentro de días: dice hasta las ${h}`); await foto(g.p, `ultima-media-hora-${l}-tel`);
+    }
+    sql(`update operations set scheduled_at = date_trunc('minute', ${AB}) + interval '80 minutes' where number = '${c1}'`);
+    await Ana.p.goto(B + `/cita/${c1}`); ok(/Puede que .* no alcance a confirmarte antes de tu cita\./.test(limpio(await Ana.p.locator('body').innerText())), 'con la cita a menos de 90 minutos: «puede que no alcance»');
 
     console.log('4 · Sin contestar');
     sql(`update operations set respond_by = now() - interval '1 second' where number = '${c1}'`); await barrido('citas');
@@ -80,6 +103,16 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
     await Dora.p.getByRole('button', { name: '4 h', exact: true }).filter({ visible: true }).first().click(); await Dora.p.getByRole('button', { name: /^Guardar/ }).filter({ visible: true }).first().click();
     for (let i = 0; i < 40 && sql(`select coalesce((select expires_h from booking_policies where business_id = '${bell.id}'), 2)`) !== '4'; i++) await Dora.p.waitForTimeout(250);
     ok(sql(`select expires_h from booking_policies where business_id = '${bell.id}'`) === '4', 'el plazo que elige el negocio se guarda');
+
+    console.log('7 · Doctores y Profesionales que confirman al instante');
+    for (const [cat, k, ruta] of [['NEG-SALUD', 'uisalud', 'consulta'], ['NEG-PRO', 'uipro', 'tramite']]) {
+      const n = X.negocio(cat, k, Dora), s = X.servicio(n.id, 'cons', 5000); X.hace(s, n.dueno); abre(n, [1, 2, 3, 4, 5, 6], ['08:00', '17:00']);
+      const d = await pc(Ana), hora = async () => { await d.goto(B + `/n/${n.id}/${ruta}?s=${s}`); await alas10(d).click(); };
+      await hora(); await plazoDice(d, 'fuera', /te contesta a partir de mañana/, `${cat}, si contesta a mano`);
+      sql(`insert into booking_policies (business_id, auto_approve) values ('${n.id}', true) on conflict (business_id) do update set auto_approve = true`);
+      let pidio = 0; d.on('request', (q) => { if (q.method() === 'POST' && q.headers()['next-action'] === PLAZO) pidio++; });
+      await hora(); await d.waitForTimeout(2000); ok((await d.locator('[data-plazo]').count()) === 0 && pidio === 0, `${cat}, si confirma al instante: ningún plazo antes de enviar`); await foto(d, `instante-${ruta}-pc`); await d.context().close();
+    }
 
     ok(errores.length === 0, `sin errores en el navegador (${errores.join(' · ')})`);
     console.log('PLAZO CITAS UI ✓');

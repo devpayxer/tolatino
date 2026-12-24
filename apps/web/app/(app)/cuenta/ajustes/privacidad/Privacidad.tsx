@@ -30,7 +30,7 @@ const disp = (ua: string | null, es: boolean) => {
   const so = /iPhone|iPad/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "";
   return { t: so ? `${nav} · ${so}` : nav, tel: /iPhone|Android/.test(u) };
 };
-export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null }) {
+export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null, drive = false }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null; drive?: boolean }) {
   const [vozOn, setVozOn] = useState<boolean>(voz === true);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -49,12 +49,13 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
   const quitar = (id: string, nombre: string) => ui.setHoja({ title: E2(`¿Quitar la llave de ${nombre}?`, `Remove the passkey on ${nombre}?`), peligro: true,
     sub: E2("Ese dispositivo ya no entra con Face ID ni con la huella. Siempre puedes entrar con el código por texto.", "That device will no longer sign in with Face ID or fingerprint. You can always sign in with the text code."),
     yes: E2("Quitar", "Remove"), onYes: async () => { const r = await llaveQuitar(id).catch(() => null); ui.setHoja(null); ui.toast(r?.ok ? E2("Quitamos esa llave.", "That passkey was removed.") : r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); refrescar(router); } });
-  const visto = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const visto = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
   const cerrar = async (id: string) => { const r = await sesionCerrar(id).catch(() => null); if (r?.ok) { ui.toast(E2("Cerramos esa sesión.", "That session was signed out.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
   const B: (Bloque | null)[] = [
     { type: "sec", t: E2("Quién te ve", "Who sees you"), fs: "14px", mt: "0" },
     { type: "rows", rows: [
       { ic: "lock", t: E2("Tu teléfono solo lo ve el negocio de tu pedido o tu reservación", "Only the business of your order or booking sees your phone"), s: E2("Y SOLO MIENTRAS DURA · NO SE APAGA", "AND ONLY WHILE IT LASTS · ALWAYS ON") },
+      ...(drive ? [{ ic: "car", t: E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it"), s: E2("SOLO EN ESA ENTREGA", "ONLY FOR THAT DELIVERY") }] : []),
       { ic: "users", t: E2("En tus reseñas sale tu nombre con la inicial del apellido", "Your reviews show your first name and last initial"), s: E2("NUNCA TU TELÉFONO NI TU DIRECCIÓN", "NEVER YOUR PHONE OR ADDRESS") },
     ] },
     { type: "sec", t: E2("Llaves de acceso", "Passkeys"), s: `${llaves.length}`, fs: "14px" },

@@ -90,7 +90,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 Object.assign(alertas, cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar }, './devolucion-consulta': {}, './consulta-pasarela': {}, './revision-pasarela': {},
   './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': {}, './suscripcion': {}, './renovar-retencion': {}, './cobros': cobros }));
-const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
+const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
 // cobros con un gancho ANTES de devolucionFallidaEnStripe (la real): para hacerla fallar o detenerla a mitad. Solo para las devoluciones de esta prueba.
 let gancho = null;
 const llamadas = new Map();
@@ -422,7 +422,7 @@ async function tel() {
   {
     const CI = cargar('apps/web/lib/correo/index.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
       './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
-    const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
+    const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) }, '@/lib/zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     await db.query(`update users set email = $2, email_verified = true where id = $1`, [u, `w9t-${RUN}@example.com`]);
     const idem = `w9t-pro-${RUN}`;
     await RC.reciboPro(b, u, 3000, new Date(Date.now() + 30 * 86400000).toISOString(), 'VISA ·· 4242', idem);

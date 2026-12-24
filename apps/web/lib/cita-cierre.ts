@@ -19,6 +19,10 @@ const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
 export type Cierre = { pago?: ComoPago | null; final?: number | null };
 export const FINAL_MAX = 2_000_000;
 
+/* D-3 (23 dic) · Una rebaja que se aplica con la cita ya cerrada (ayuda-acuerdo › aceptarTarde): el total y su impuesto vuelven a salir de la misma cuenta que al cerrar. */
+export async function totalTrasRebaja(c: PoolClient, opId: string): Promise<void> {
+  await c.query(`update operations o set (total_cents, tax_cents) = (t.total, t.tax), updated_at = now() from cita_total_final($1::bigint) t where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'done'`, [opId]);
+}
 export async function cerrarCita(c: PoolClient, opId: string, final: number | null = null): Promise<boolean> {
   const r = await c.query(
     `with x as (select o.id, coalesce(o.details->>'rubro', '') in ('auto', 'hogar') as oficio, coalesce(o.details->>'rubro', '') = '' and o.details->>'desde' = 'true' and $2::int is not null as puso,
@@ -39,7 +43,7 @@ export async function cobrarAntesDeCerrar(q: string | { negocio: string; numero:
   const [id, num, biz, uid] = typeof q === "string" ? [q, null, null, null] : [null, q.numero, "negocio" in q ? q.negocio : null, "userId" in q ? q.userId : null];
   const o = (await qAcceso<{ id: string }>({ sistema: "cobros" },
     `select o.id::text from operations o where ($1::bigint is null or o.id = $1::bigint) and ($1::bigint is not null or (o.number = $2 and ($3::text is not null or $4::uuid is not null)))
-        and ($3::text is null or o.business_id = $3) and ($4::uuid is null or o.user_id = $4) and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('ready', 'live')
+        and ($3::text is null or o.business_id = $3) and ($4::uuid is null or o.user_id = $4) and o.kind = 'appointment' and o.status = 'confirmed'
         and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held')`, [id, num, biz, uid])).rows[0];
   if (o) await cobrarOperacion(o.id).catch((e) => console.error(`[cierre] operación ${o.id}: el depósito no se cobró: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }

@@ -142,7 +142,7 @@ persona.
 ## Hogar y Auto
 Pre-estimados y presupuestos **que terminan en cita**, emergencias atendidas y **tiempo de respuesta a una emergencia**, **% que llegó en la franja**
 (Hogar: «Llegué» antes de que termine la franja de 2 horas), clientes que no llegaron, citas de Auto y, de los trabajos terminados con estimado,
-**aprobado contra cobrado** (nunca se cobra más de lo aprobado) y los extras que el cliente aprobó. Nunca la casa, el carro ni quién pidió.
+**aprobado contra cobrado** (nunca se cobra más de lo aprobado; si lo aprobado costó menos que la visita, los dos cuentan la visita, que es lo mínimo) y los extras que el cliente aprobó. Nunca la casa, el carro ni quién pidió.
 
 ## Reportes
 - **Reportes programados:** con permiso de exportar, cada pestaña (Resumen, Dinero, Gente y negocios, Búsquedas sin resultado, Eventos, El Compa y
@@ -296,7 +296,7 @@ count as a single person.
 ### Home and Auto
 Pre-estimates and quotes **that end in a booking**, emergencies handled and **emergency response time**, **% that arrived in the window** (Home:
 "Arrived" before the 2-hour window ends), customers who did not show, Auto bookings and, of finished jobs with an estimate, **approved against
-charged** (more than what was approved is never charged) and the extras the customer approved. Never the house, the car or who asked.
+charged** (more than what was approved is never charged; if what was approved cost less than the visit, both count the visit, which is the minimum) and the extras the customer approved. Never the house, the car or who asked.
 
 ### Reports
 - **Scheduled reports:** with export permission, each tab (Overview, Money, People and businesses, Searches with no results, Events, El Compa and

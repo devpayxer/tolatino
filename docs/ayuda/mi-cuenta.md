@@ -2,7 +2,7 @@
 
 _Pantallas: `/cuenta` (Resumen), `/cuenta/pedidos`, `/cuenta/citas`, `/cuenta/cotizaciones`, `/cuenta/guardados`, `/cuenta/resenas`, `/cuenta/empleos`, `/cuenta/perfil` (y
 `/perfil/telefono`), `/cuenta/direcciones`, `/cuenta/avisos`, `/cuenta/ajustes` (y `/ajustes/ciudad`, `/ajustes/privacidad`, `/ajustes/borrar`) y
-`/cuenta/invitar`; **Ayuda y soporte** abre `/soporte`. Teléfono y escritorio (en escritorio, navegación a la izquierda). Pide haber entrado. Versión: 20 dic 2026. Audiencia: vecino. Tema:
+`/cuenta/invitar`; **Ayuda y soporte** abre `/soporte`. Teléfono y escritorio (en escritorio, navegación a la izquierda). Pide haber entrado. Versión: 23 dic 2026. Audiencia: vecino. Tema:
 cuenta._
 
 ## Qué hace
@@ -15,6 +15,11 @@ cuenta._
 - **Pedidos:** todos, por mes, con filtro (Todos, En curso, Entregados, Cancelados) y «Ver más». Cada uno con el negocio, el
   estado, número, pickup o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
   entregados. Tocarlo abre la página del pedido (recibo y estado en vivo).
+  Bajo el total va **cómo se paga de verdad**, según el cobro y no según el estado del pedido: **TARJETA RETENIDA** (apartado en tu
+  tarjeta, todavía no cobrado), **COBRO PENDIENTE**, **PAGADO**, **DEVUELTO**, **DEVOLUCIÓN EN CAMINO** (pedida y aún sin hacer),
+  **DEVUELTOS $…** (una parte), **NO SE COBRÓ**, **SE COBRÓ $…** (se canceló y hubo cobro), **RETENIDO · SIN SOLTAR TODAVÍA**, **LA TARJETA
+  NO PASÓ**, **PAGAS EN EL LOCAL**, **PAGAS AL RECIBIR** (efectivo a domicilio) o **ESTIMADO · EN EL LOCAL** (mercado por peso). Un pedido ya
+  entregado y pagado en efectivo no lleva nada.
   Arriba, en **Todos**, tus **Apartados** que siguen vivos («LO RECOGES Y PAGAS EN EL LOCAL»): lo que apartaste, el negocio, hasta cuándo te
   lo guardan («VENCE …»), el estado (**ESPERANDO** que confirmen, **FALTA ALGO**, **LISTO**; **EN PLAN** si va en plan de pagos;
   **CONFIRMADO** si te lo envían) y el total (**AL RECOGER**; si te lo envían, se cobra cuando lo envían). **Cómo llegar** abre el mapa
@@ -72,7 +77,10 @@ Safari). Mientras, todo te llega en la campana y, cuando aplica, por texto.
 **¿Puedo entrar sin esperar el código?** Sí, con una llave de acceso (Face ID o tu huella): actívala en Mi cuenta › Ajustes › Privacidad ›
 Llaves de acceso. Ver `entrar-con-face-id.md`.
 
-**¿Quién ve mi teléfono?** Solo el negocio de tu pedido, reservación o solicitud, y solo mientras dura.
+**¿Quién ve mi teléfono?** Solo el negocio de tu pedido con entrega, tu cita o tu solicitud de empleo, y solo mientras dura: desde que se confirma
+hasta 48 horas después de terminar o cancelarse. Si hay un reclamo o una disputa abiertos, hasta que se cierren. En un empleo, mientras tu solicitud siga viva; si
+te llamaron o te invitaron a una entrevista, hasta 30 días después de cubrir la vacante. Después se escriben por la app. Si DoorDash hace
+la entrega, recibe tu nombre, teléfono y dirección para llevarla, solo en esa entrega.
 
 **¿Qué se borra si borro la cuenta?** Tu perfil, direcciones, guardados, reseñas y comentarios; tus solicitudes de empleo
 se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días para arrepentirte.
@@ -118,7 +126,7 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 ## Platos guardados
 - **Guardar un plato:** en el menú de un restaurante, abre el plato. Abajo, a la izquierda del contador, está el **corazón**: tócalo y el plato
   queda guardado (el corazón se pone rojo y sale «Guardado en Mi cuenta › Guardados»). Tócalo otra vez para quitarlo. Si no has entrado, te
-  pedimos entrar y te devolvemos al mismo plato.
+  pedimos entrar y te devolvemos al mismo plato, ya guardado.
 - **Dónde los ves:** **Mi cuenta › Guardados › Platos y productos**: la foto, el plato, el negocio, el precio de su página (con la oferta si
   hay una para ti) y **Pedir**, que abre el negocio en su menú con el plato ya abierto.
 - **Si el plato ya no está:** si el negocio lo quitó del menú, To'Latino lo ocultó, el menú está en pausa o el negocio ya no sale, el plato sigue
@@ -142,6 +150,11 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 - **Orders:** all of them, by month, with a filter (All, In progress, Delivered, Canceled) and «See more». Each one with the business, the
   status, number, pickup or delivery, date, what you ordered and the total; «Order again» and «Write review» on the delivered ones. Tapping it
   opens the order page (receipt and live status).
+  Under the total it says **how it is really paid**, from the charge and not from the order status: **CARD HELD** (set aside on your card, not
+  charged yet), **CHARGE PENDING**, **PAID**, **REFUNDED**, **REFUND ON ITS WAY** (requested, not done yet), **$… REFUNDED** (part),
+  **NOT CHARGED**, **$… CHARGED** (cancelled and there was a charge), **HELD · NOT RELEASED YET**, **THE CARD DID NOT GO THROUGH**,
+  **PAY AT THE STORE**, **PAY WHEN YOU GET IT** (cash on delivery) or **ESTIMATE · IN STORE** (market items by weight). A delivered order paid
+  in cash shows nothing.
   At the top, under **All**, your **On hold** items that are still active («PICK UP AND PAY IN STORE»): what you put on hold, the business, until
   when they keep it («EXPIRES …»), the status (**WAITING** for them to confirm, **SOMETHING IS OUT**, **READY**; **ON LAYAWAY** if it is on
   a payment plan; **CONFIRMED** if they ship it) and the total (**AT PICKUP**; if they ship it, you are charged when they ship it).
@@ -198,7 +211,10 @@ Meanwhile, everything reaches you in the bell and, when it applies, by text.
 **Can I sign in without waiting for the code?** Yes, with a passkey (Face ID or your fingerprint): turn it on in My account › Settings ›
 Privacy › Passkeys. See `entrar-con-face-id.md`.
 
-**Who sees my phone?** Only the business of your order, booking or request, and only while it lasts.
+**Who sees my phone?** Only the business of your delivery order, your booking or your job application, and only while it lasts: from when it is confirmed
+until 48 hours after it ends or is cancelled. If a claim or dispute is open, until it closes. For a job, while your application is active; if they
+called you or invited you to an interview, up to 30 days after the job is filled. After that, you write through the app. If DoorDash makes
+the delivery, it receives your name, phone and address to deliver it, only for that delivery.
 
 **What is deleted if I delete the account?** Your profile, addresses, saved items, reviews and comments; your job applications are closed and
 your orders and bookings leave your account. You have 30 days to change your mind.
@@ -243,7 +259,7 @@ Support cases are emptied (charges stay in Stripe).
 ### Saved dishes
 - **Save a dish:** on a restaurant's menu, open the dish. At the bottom, to the left of the counter, there is the **heart**: tap it and the
   dish is saved (the heart turns red and «Saved in My account › Saved» shows). Tap it again to remove it. If you are not signed in, we ask
-  you to sign in and bring you back to the same dish.
+  you to sign in and bring you back to the same dish, already saved.
 - **Where you see them:** **My account › Saved › Dishes & products**: the photo, the dish, the business, the price on its page (with the
   deal if there is one for you) and **Order**, which opens the business on its menu with the dish already open.
 - **If the dish is gone:** if the business removed it from the menu, To'Latino hid it, the menu is paused or the business no longer shows,
