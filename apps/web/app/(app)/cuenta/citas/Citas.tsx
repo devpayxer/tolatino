@@ -2,6 +2,7 @@
 /* USR-CITAS (diseño «To'Latino Mi cuenta» · citasV / citaRow): Próximas y Pasadas, cada una con su caja de fecha, el
    negocio, el estado, qué es, cuándo y para cuántos; lo que falta (esperando respuesta, te proponen otra hora, no pudo).
    «Volver a reservar» y «Escribir reseña» en las terminadas. Cada una abre su página. */
+import { lineaCobro } from "@/lib/plan-cobro-texto";
 import { useRouter } from "next/navigation";
 import type { EstMesa, MiOtro, MisReservas } from "@/lib/mi-cuenta";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
@@ -48,7 +49,7 @@ export function Citas({ d, f, es, yo, pagina, otros = [] }: { d: MisReservas; f:
     const K = { plan: [E2("Plan", "Plan"), "calendar", "/plan/"], rental: [E2("Renta", "Rental"), "wrench", "/renta/"], hold: [E2("Apartado", "Hold"), "bag", "/apartado/"], enrollment: [E2("Inscripción", "Enrollment"), "calendar", "/insc/"], visit: [E2("Visita", "Visit"), "key", "/vis/"] } as const;
     B.push({ type: "sec", t: E2("Inscripciones, planes, rentas y apartados", "Enrollments, plans, rentals and holds"), mt: "8px" }); // 4ie: también las visitas (VISITA P-…)
     B.push({ type: "rows", rows: otros.map((o): Fila => { const t = ST[o.st] ?? [o.st.toUpperCase(), o.st.toUpperCase(), "neutral"]; return {
-      key: o.num, ic: K[o.kind][1], t: o.bname, tag: [es ? t[0] : t[1], t[2]], s: `${K[o.kind][0]} ${o.num}${o.svc ? ` · ${es ? o.svc.es : o.svc.en || o.svc.es}` : ""}`.toUpperCase(), chev: true, on: () => router.push(`${K[o.kind][2]}${o.num}`) }; }) });
+      key: o.num, ic: K[o.kind][1], t: o.bname, tag: [es ? t[0] : t[1], t[2]], s: `${`${K[o.kind][0]} ${o.num}${o.svc ? ` · ${es ? o.svc.es : o.svc.en || o.svc.es}` : ""}`.toUpperCase()}${o.cobro && !o.cobro.fijos ? ` · ${es ? lineaCobro(o.cobro).es : lineaCobro(o.cobro).en}` : ""}`, chev: true, on: () => router.push(`${K[o.kind][2]}${o.num}`) }; }) });
   }
   if (d.sig) B.push({ type: "more", l: E2("Ver más", "See more"), on: () => ir(`?f=past&antes=${d.sig}`) });
   if (pagina) B.push({ type: "more", l: E2("Volver a las más recientes", "Back to the latest"), on: () => ir("?f=past") });

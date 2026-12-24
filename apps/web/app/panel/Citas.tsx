@@ -20,6 +20,7 @@ import type { NoPuedo, PasoPro, TotalVista } from "@/lib/total-escrito";
 import type { Ctx, Editor } from "./Panel";
 import type { EmFila, SolFila, SolPanel, SolRespondida } from "@/lib/solicitudes";
 import type { PlanPanelFila } from "@/lib/planes";
+import { lineaCobro } from "@/lib/plan-cobro-texto";
 import type { SeguridadCita } from "@/lib/seguridad-cita";
 import { NoMeSientoSeguro } from "../(app)/cita/[num]/NoMeSientoSeguro";
 import type { RentaFila, RentaVista } from "@/lib/rentas";
@@ -543,10 +544,12 @@ export function hoyPlanes(c: Ctx): Bloque[] {
   const { E2, es } = c, L = c.citas?.planes ?? [];
   if (!L.length) return [];
   const fL = (f: string | null) => { if (!f) return "—"; const d = new Date(`${f}T12:00:00Z`); return `${MDAY(es)[d.getUTCDay()]!} ${es ? `${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]!}` : `${MES(es)[d.getUTCMonth()]!} ${d.getUTCDate()}`}`; };
+  // KG + JP, pieza 6 · Con visita cada mes, la fila dice también cuándo se cobra y el próximo cobro (el dato), o por qué hoy no hay.
+  const cobro = (x: PlanPanelFila) => { if (x.cobro.fijos) return ""; const t = lineaCobro(x.cobro, true); return ` · ${es ? t.es : t.en}`; };
   return [{ type: "rows", k: (() => { const n = L.filter((x) => x.st === "active").length; return `${E2("TUS PLANES", "YOUR PLANS")} · ${n} ${n === 1 ? E2("ACTIVO", "ACTIVE") : E2("ACTIVOS", "ACTIVE")}`; })(), items: L.map((x): Fila => ({ key: x.numero, icon: "calendar", t: `${x.quien} · ${es ? x.svc.es : x.svc.en || x.svc.es}`,
-    s: x.espera ? `${E2("Conecta tu cuenta de cobro en Cobros y plan: sin ella no hay visitas ni cobros de este plan", "Connect your payout account in Payouts and plan: without it there are no visits or charges for this plan")} · ${money(x.precio)}${E2("/mes", "/mo")}`
-      : x.parado ? `${E2("Sin cobros ni visitas nuevas por ahora", "No new charges or visits for now")} · ${money(x.precio)}${E2("/mes", "/mo")}`
-      : `${E2("Próxima visita: ", "Next visit: ")}${fL(x.next)} · ${money(x.precio)}${E2("/mes", "/mo")} · ${x.cobros} ${x.cobros === 1 ? E2("cobro", "charge") : E2("cobros", "charges")}`,
+    s: x.espera ? `${E2("Conecta tu cuenta de cobro en Cobros y plan: sin ella no hay visitas ni cobros de este plan", "Connect your payout account in Payouts and plan: without it there are no visits or charges for this plan")} · ${money(x.precio)}${E2("/mes", "/mo")}${cobro(x)}`
+      : x.parado ? `${E2("Sin cobros ni visitas nuevas por ahora", "No new charges or visits for now")} · ${money(x.precio)}${E2("/mes", "/mo")}${cobro(x)}`
+      : `${E2("Próxima visita: ", "Next visit: ")}${fL(x.next)} · ${money(x.precio)}${E2("/mes", "/mo")} · ${x.cobros} ${x.cobros === 1 ? E2("cobro", "charge") : E2("cobros", "charges")}${cobro(x)}`,
     tag: x.st === "paused" ? (x.espera ? E2("SIN CUENTA DE COBRO", "NO PAYOUT ACCOUNT") : !x.parado && x.fallos >= 3 ? E2("TARJETA RECHAZADA", "CARD DECLINED") : E2("EN PAUSA", "PAUSED")) : x.banco ? E2("COBRO · ESPERA SU BANCO", "CHARGE · AWAITING THEIR BANK") : x.fallos ? E2("COBRO PENDIENTE", "CHARGE PENDING") : E2("ACTIVO", "ACTIVE"),
     tone: x.st === "paused" ? "danger" : x.banco ? "action" : x.fallos ? "danger" : "signal", chev: false })) }];
 }

@@ -1,0 +1,114 @@
+// KG + JP, pieza 6 · Lo que leen la persona y el negocio sobre el cobro de un plan con visita cada mes, en los cuatro sitios (antes de contratar, Mis planes y la hoja del plan, el panel del
+// negocio y el recibo), ES y EN, con la fecha de la base (next_charge_on). Y HGR-17, 18, 31 y 32. Teléfono y computadora.
+const ENT = require('../lib/entorno.cjs');
+const { chromium, devices } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs');
+const OUT = (process.env.FOTOS || ENT.S + '/cap') + '/', B = ENT.B, D = 'hermanos-diaz-multiservicios';
+fs.mkdirSync(OUT, { recursive: true });
+const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
+const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
+const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
+const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
+const texto = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+const espera = async (p, re) => { let T = ''; for (let i = 0; i < 60; i++) { T = await texto(p); if (re.test(T)) return T; await p.waitForTimeout(250); } throw new Error(`no salió ${re} · la página dice: ${T.slice(0, 900)}`); };
+const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
+const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l); };
+const MARISOL = "(select id from users where phone = '+15705550122')";
+const limpiar = () => { sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where user_id = ${MARISOL} and status <> 'cancelled'`); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = ${MARISOL} and business_id = '${D}' and status in ('pending', 'confirmed')`); };
+const fecha = (ymd, l) => { const s = new Date(`${ymd}T12:00:00Z`).toLocaleDateString(l === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return l === 'es' ? s.split(', ').join(' ') : s; };
+const re = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of each visit' }, PROX = { es: 'Próximo cobro', en: 'Next charge' };
+(async () => {
+  limpiar();
+  sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) select ${MARISOL}, 'casa', '112 W Oak St', '18201', ST_SetSRID(ST_MakePoint(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false where not exists (select 1 from user_addresses where user_id = ${MARISOL} and street = '112 W Oak St' and removed_at is null)`);
+  sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${MARISOL}, id, 'casa', 'dueno', false from user_addresses where user_id = ${MARISOL} and street = '112 W Oak St' and removed_at is null and not exists (select 1 from user_homes h where h.user_id = ${MARISOL} and h.address_id = user_addresses.id and h.removed_at is null) limit 1`);
+  sql(`update user_homes set is_default = false where user_id = ${MARISOL} and removed_at is null`);
+  sql(`update user_homes h set is_default = true, kind = 'casa' from user_addresses a where a.id = h.address_id and h.user_id = ${MARISOL} and h.removed_at is null and a.street = '112 W Oak St' and a.removed_at is null`);
+  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122', '4242');
+  const b = await chromium.launch(), err = [];
+  const pag = async (tel, escritorio) => { const c = await b.newContext(escritorio ? { viewport: { width: 1360, height: 900 } } : { ...devices['iPhone 13'] }), p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrar(p, tel); return p; };
+  const lang = (p, l) => p.context().addCookies([{ name: 'tl_lang', value: l, url: B }]);
+  const m = await pag('5705550122'), md = await pag('5705550122', true), h = await pag('5705550233'), hd = await pag('5705550233', true);
+  const foto = async (p, n) => p.screenshot({ path: OUT + n + '.png', fullPage: true });
+
+  console.log('1 · Antes de contratar');
+  await m.goto(B + `/n/${D}?tab=svc`); await clic(m.getByText('Mantenimiento de la casa', { exact: true }));
+  await clic(m.locator('[data-screen-label="Servicio · opciones"]').getByRole('button', { name: /Empezar el plan · \$149\/mes/ })); await m.waitForURL(/\/plan\?s=/);
+  const form = m.url();
+  await m.getByRole('radio').first().waitFor();
+  const primera = {};
+  for (const l of ['es', 'en']) {
+    await lang(m, l); await lang(md, l);
+    for (const [p, n] of [[m, 'm'], [md, 'd']]) {
+      await p.goto(form); await p.getByRole('radio').first().waitFor();
+      const T = await espera(p, re(`${SE[l]}. ${PROX[l]}: `));
+      primera[l] = (T.match(new RegExp(`${PROX[l]}: ([^.]*?)(, \\$149|\\.)`)) || [])[1];
+      ok(!!primera[l] && !/cada mes ese mismo día|monthly on that same day|el mes siguiente|next month is not/i.test(T), `HGR-18 · ${l} ${n}: «${SE[l]}» y la fecha (${primera[l]}), sin «ese mismo día»`);
+      await foto(p, `1-contratar-${l}-${n}`);
+    }
+  }
+  await lang(m, 'es'); await lang(md, 'es');
+  await m.goto(form); await m.getByRole('radio').first().waitFor();
+  await clic(m.getByRole('button', { name: /^Empezar el plan · \$149\/mes/ })); await m.waitForURL(/\/plan\/PL-\d+/);
+  const P = m.url().split('/plan/')[1].split('?')[0];
+  const SUB = `(select id from plan_subscriptions where operation_id = (select id from operations where number = '${P}'))`;
+  const prox = () => sql(`select next_charge_on from plan_subscriptions where id = ${SUB}`);
+  const f0 = prox();
+  ok(primera.es === fecha(f0, 'es') && primera.en === fecha(f0, 'en'), `la fecha anunciada antes es next_charge_on (${f0})`);
+
+  const cuatro = async (sufijo, esperado, negocio = esperado) => {
+    for (const l of ['es', 'en']) {
+      for (const p of [m, md, h, hd]) await lang(p, l);
+      for (const [p, n] of [[m, 'm'], [md, 'd']]) {
+        await p.goto(B + `/plan/${P}`); ok(await espera(p, re(esperado[l])), 'la pantalla dice lo que toca'); await foto(p, `${sufijo}-hoja-${l}-${n}`);
+        await p.goto(B + '/cuenta/citas'); ok(await espera(p, re(esperado[l])), 'la pantalla dice lo que toca'); await foto(p, `${sufijo}-mis-planes-${l}-${n}`);
+      }
+      for (const [p, n] of [[h, 'm'], [hd, 'd']]) { await p.goto(B + `/panel/${D}/hoy`); ok(await espera(p, re(negocio[l])), 'la pantalla dice lo que toca'); await foto(p, `${sufijo}-panel-${l}-${n}`); }
+      ok(true, `${l}: hoja del plan, Mis planes y panel (teléfono y computadora) dicen «${esperado[l]}»${negocio === esperado ? '' : ` / «${negocio[l]}»`}`);
+    }
+    for (const p of [m, md, h, hd]) await lang(p, 'es');
+  };
+  console.log('2 · Con el plan recién empezado');
+  await cuatro('2', { es: `${SE.es}. ${PROX.es}: ${fecha(f0, 'es')}.`, en: `${SE.en}. ${PROX.en}: ${fecha(f0, 'en')}.` });
+  await m.goto(B + `/plan/${P}`); await m.getByText('PLAN ACTIVO').first().waitFor();
+  ok(!/con lo que se hizo/.test(await texto(m)), 'HGR-17 · no se promete «Cada visita te llega con lo que se hizo»');
+
+  console.log('3 · Un mes en revisión: hoy no hay próximo cobro');
+  sql(`update plan_months set state = 'review' where plan_id = ${SUB} and state = 'open'`);
+  sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
+  ok(prox() === '', 'sin fila abierta, la base no tiene próximo cobro');
+  await cuatro('3', { es: 'Hoy no hay próximo cobro: un mes está en revisión.', en: 'There is no next charge today: one month is in review.' });
+  // Un mes en revisión no vuelve solo (disparador): la prueba lo deja como estaba apagando los disparadores en esta sola sentencia, como pruebas/lib/plan-sin-meses.cjs.
+  sql(`do $f$ begin perform set_config('session_replication_role', 'replica', true); update plan_months set state = 'open' where plan_id = ${SUB} and state = 'review'; perform set_config('session_replication_role', 'origin', true); end $f$`);
+  sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
+
+  console.log('4 · El recibo (la visita es hoy)');
+  sql(`update operations set scheduled_at = ((now() at time zone 'America/New_York')::date + time '23:30') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
+  sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
+  for (let i = 0; i < 20 && sql(`select count(*) from notifications where tpl = 'plan_recibo' and ref_id = '${P}'`) === '0'; i++) { await m.goto(B + `/plan/${P}`); await m.waitForTimeout(500); }
+  const recibo = sql(`select body from notifications where tpl = 'plan_recibo' and ref_id = '${P}'`);
+  ok(recibo.includes(`${SE.es}. `) && (prox() ? recibo.includes(`${PROX.es}: ${fecha(prox(), 'es')}.`) : /ya está pagada: hoy no hay próximo cobro\./.test(recibo)) && !recibo.includes('{'), `recibo: «${recibo}»`);
+  ok(/\{sigue\}/.test(sql(`select body->>'en' from notif_templates where key = 'plan_recibo'`)), 'la plantilla del recibo lleva la frase también en inglés');
+  await m.goto(B + '/avisos'); ok(await espera(m, re(SE.es)), 'la pantalla dice lo que toca'); await foto(m, '4-recibo-es-m'); await md.goto(B + '/avisos'); ok(await espera(md, re(SE.es)), 'la pantalla dice lo que toca'); await foto(md, '4-recibo-es-d');
+  if (!prox()) await cuatro('4', { es: 'Tu próxima visita ya está pagada: hoy no hay próximo cobro.', en: 'Your next visit is already paid for: there is no next charge today.' },
+    { es: 'Su próxima visita ya está pagada: hoy no hay próximo cobro.', en: 'Their next visit is already paid for: there is no next charge today.' });
+
+  console.log('5 · HGR-31 · La visita que ya se terminó no es la próxima');
+  sql(`update operations set status = 'done' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
+  const hoy = sql(`select (now() at time zone 'America/New_York')::date`);
+  sql(`update plan_subscriptions set next_visit_on = '${hoy}' where id = ${SUB}`);
+  await h.goto(B + `/panel/${D}/hoy`); ok(await espera(h, /TUS PLANES/), 'la pantalla dice lo que toca');
+  const fila = ((await texto(h)).match(/Próxima visita: ([^·]*)·/) || [])[1] || '';
+  const corta = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(hoy.slice(5, 7)) - 1];
+  ok(!!fila && !new RegExp(`\\b${corta}\\b`, 'i').test(fila), `HGR-31 · con la visita de este mes terminada, el panel enseña como próxima la de otro mes («${fila.trim()}»)`);
+  await foto(h, '5-panel-terminada-es-m');
+
+  console.log('6 · HGR-32 · En pausa por la tarjeta: ni fechas anunciadas');
+  sql(`update plan_subscriptions set status = 'paused', paused_until = null, fail_count = 3, retry_on = null where id = ${SUB}`);
+  for (const l of ['es', 'en']) {
+    await lang(m, l); await m.goto(B + `/plan/${P}`);
+    const T = await espera(m, l === 'es' ? /En pausa por la tarjeta: no se cobra hasta que la cambies\./ : /Paused because of your card: nothing is charged until you change it\./);
+    ok(!/PRÓXIMAS VISITAS|UPCOMING VISITS/.test(T), `HGR-32 · ${l}: sin visitas puestas no se lista ninguna`);
+    await foto(m, `6-pausa-tarjeta-${l}-m`);
+  }
+  ok(err.length === 0, 'sin errores: ' + err.join(' | ')); limpiar(); await b.close(); console.log('OK');
+})().catch(async (e) => { console.error(e.message || e); try { limpiar(); } catch {} process.exit(1); });

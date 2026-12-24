@@ -95,7 +95,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('2 · El día del cobro');
     { const p = await plan(); await p.barre('2027-01-10 23:55'); const a = await p.pagos(); await p.barre('2027-01-11 00:05'); const b = await p.pagos();
       ok(!a.length && N(b) === 1 && b[0].mes === '2027-01' && b[0].fila === 'paid' && (await p.sub()).cobro === null, 'nada la víspera a las 11:55 p. m.; a las 12:05 a. m. del día, un cobro, con su mes pagado', { a, b });
-      const av = avisa(p, 'plan_cobro'); await p.barre('2027-01-11 09:00'); await PL.barrerPlanes({ numero: p.num }); ok(N(await p.pagos()) === 1 && avisa(p, 'plan_cobro') === av, 'más vueltas el mismo día: ni otro cobro ni otro aviso');
+      const av = avisa(p, 'plan_recibo'); await p.barre('2027-01-11 09:00'); await PL.barrerPlanes({ numero: p.num }); ok(N(await p.pagos()) === 1 && avisa(p, 'plan_recibo') === av, 'más vueltas el mismo día: ni otro cobro ni otro aviso');
       await p.dada('2027-01'); await p.barre('2027-01-12 00:05'); const s = await p.sub(); ok((await p.filas()) === '2027-01 paid · 2027-02 open' && s.visita === '2027-02-08' && s.cobro === '2027-02-08' && (await p.visitas()).length === 2, 'pasado su día nace el mes siguiente, con su visita y su cobro', s);
       await p.mueve('2027-02', '2027-02-28'); ok((await p.sub()).cobro === '2027-02-28', 'la visita se movió: el cobro va con ella, en el acto');
       await p.barre('2027-02-08 08:00'); await p.barre('2027-02-09 08:00'); await p.barre('2027-02-27 23:58'); const x = N(await p.pagos()); await p.barre('2027-02-28 00:01'); const F = await p.filas();
