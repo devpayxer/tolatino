@@ -24,7 +24,7 @@ const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, max);
 import { usd as __usd_money, centavosDeTexto, MONTO_MAL } from "./dinero-comun";
-import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
+import { esSuNegocio, esSuPersona, susNegocios, vendioEsosBoletos } from "./su-persona";
 import { idioma } from "./idioma";
 export const money = __usd_money;
 const CIUDAD = (p: string) => `(cardinality(${p}::text[]) = 0 or c.city_id = any(${p}::text[]))`;
@@ -399,6 +399,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
       // ligada): lo que no se atiende tampoco se resuelve devolviendo. Después de las dos del dinero, que conservan sus textos. Guardián equipoNoActuaSobreSuNegocio.
       if (await esSuPersona(c, s.id, ...k.cuentas)) return SUYO_P(E2);
       if (await esSuNegocio(c, s.id, ...k.negocios)) return SUYO_N(E2);
+      if (await vendioEsosBoletos(c, s.id, k.operation_id)) return E2("Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", "You sold these tickets while the business was yours: another team member decides it."); // S-72
       if (cerrado(k)) return cerrado(k)!;
       let r = previa ? { id: previa.id, pid: previa.pid, amount: previa.amount } : null;
       if (!r) {

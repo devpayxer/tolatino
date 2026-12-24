@@ -123,6 +123,12 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     ok(!!(await q1(`select 1 as x from audit_entries where target_id = $1 and meta->>'member' = $2 and meta->>'causa' = 'cambio_de_categoria' and after->'antes' = '["ord"]'::jsonb`, [N, estela])), 'y queda en la historia de la persona');
     r = await cat('NEG-BELL'); ok(!r.avisos.some((x) => /equipo/.test(x.tpl)) && (await partes(estela)) === '', 'de vuelta en Belleza no se le quita nada a nadie, ni vuelve solo', r.avisos);
 
+    // Fusionar especialidades: un contador pasa a una de abogados (dentro de una transacción que se deshace: el catálogo queda igual)
+    await q1(`update businesses set category_id = 'NEG-PRO', subcategory_ids = '{NEG-PRO-19}' where id = $1 returning id`, [N]); await da('duena', estela, ['ord']);
+    const kf = await P.db.connect(); try { await kf.query('begin'); const t = await P.accion('lib/equipo-permisos').quitarProfesionalTras(kf, [N], () => kf.query(`select catalogo_fusionar('NEG-PRO-19', 'NEG-PRO-01', $1::uuid, 'prueba')`, [u.duena]));
+      const e2 = (await kf.query(`select panel_access as p from business_members where id = $1::uuid`, [estela])).rows[0].p; ok(!e2.length && t.avisos.some((x) => x.tpl === 'biz_equipo_sin_puesto'), 'al fusionar su especialidad con una reservada también se pierde', [e2, t.avisos]); } finally { await kf.query('rollback'); kf.release(); }
+    await q1(`update businesses set category_id = 'NEG-BELL', subcategory_ids = '{}' where id = $1 returning id`, [N]);
+
     // JT · La cuenta del banco, solo el dueño; con Cobros se ve y se cambia el plan
     const AC = P.accion('app/panel/acciones-cobros'); await da('duena', jefa, ['ord', 'pay', 'team']); await P.sesion(u.jefa);
     r = await AC.cobrosConectar(N); ok(!r.ok && /solo el dueño/i.test(r.mensaje.es), 'con Cobros no conecta la cuenta del banco', r);

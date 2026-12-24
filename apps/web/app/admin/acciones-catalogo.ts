@@ -2,6 +2,7 @@
 /* Acciones del Catálogo (ADM-CAT). Permiso cat:editar; cada cambio queda en la auditoría con lo que afecta
    («afecta a N negocios»). Nada se borra: una subcategoría quitada, un sinónimo o un filtro apagado vuelven con un toque.
    Lo leen la página de categoría (al instante) y Buscar (en menos de un minuto: tiene 60 s de memoria). */
+import { quitarProfesionalTras } from "@/lib/equipo-permisos";
 import { cambiarConfig } from "@/lib/config";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
@@ -189,6 +190,12 @@ export async function subMover(id: string, cat: string, motivo: string): Promise
     ? ` ${E2(`Su tipo de negocio: «${tipoFinal.es}».`, `Its business type: “${tipoFinal.es}”.`)}${tipoFinal.perdido ? ` ${E2(`Antes era «${tipoFinal.perdido}», que está apagado.`, `It used to be “${tipoFinal.perdido}”, which is off.`)}` : ""}` : ""}`);
 }
 
+async function avisarDelEquipo(L: Awaited<ReturnType<typeof quitarProfesionalTras>>["avisos"]) {
+  if (!L.length) return;
+  const { avisar } = await import("@/lib/avisos");
+  for (const a of L) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined);
+}
+
 /* Fusionar A en B (de la misma categoría): los negocios con A pasan a B, los sinónimos de A llevan a B y el nombre de A queda como sinónimo
    de B. A queda «fusionada» (nada se borra) y «Separar» lo devuelve todo (catalogo_fusionar / catalogo_separar, 0179). */
 export async function subFusionar(id: string, destino: string, motivo: string): Promise<ResAdm> {
@@ -197,7 +204,8 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
   if (id === destino) return no(E2("Elige otra subcategoría.", "Pick another subcategory."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  return hacer(async (c, s) => {
+  let avisos: Awaited<ReturnType<typeof quitarProfesionalTras>>["avisos"] = [];
+  const r = await hacer(async (c, s) => {
     const r = (await c.query<{ id: string; cat: string; es: string; status: string }>(
       `select id, category_id as cat, name->>'es' as es, status from subcategories where id = any($1::text[]) order by id for update`, [[id, destino]])).rows;
     const a = r.find((x) => x.id === id), b = r.find((x) => x.id === destino);
@@ -205,13 +213,17 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
     if (a.status === "merged") return E2("Ya está fusionada.", "It is already merged.");
     if (b.status !== "on") return `«${b.es}» no está en la página: restáurala antes de fusionar.`;
     if (a.cat !== b.cat) return E2("Solo se fusiona con una de su misma categoría (muévela antes).", "It only merges with one in its own category (move it first).");
-    const { r: fr, cambian } = await conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m]));
+    const suyos = (await c.query<{ id: string }>(`select id from businesses where subcategory_ids @> array[$1::text] order by id`, [id])).rows.map((x) => x.id);
+    const { r: { r: fr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, () => conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m])));
+    avisos = av; // JT · si la otra especialidad no admite «Profesional», quien lo tenía lo pierde ahora
     const fid = fr.rows[0]!.id;
     const f = (await c.query<{ n: number; syn: number }>(`select cardinality(business_ids) as n, cardinality(syn_new) as syn from subcategory_merges where id = $1::bigint`, [fid])).rows[0]!;
     await auditar(c, { actor: s.id, action: "catalogo.sub.fusionar", targetKind: "subcategory", targetId: id,
       before: { subcategoria: a.es, negocios: negociosTxt(f.n) }, after: { fusionada_en: b.es, sinonimos: `${f.syn} nuevos`, ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Fusionada. Sus negocios ya salen en la otra; «Separar» la devuelve.", "Merged. Its businesses now show under the other one; “Split” brings it back."));
+  if (r.ok) await avisarDelEquipo(avisos);
+  return r;
 }
 
 /* Separar: deshace la fusión viva de A (A vuelve a sus negocios; los sinónimos vuelven como estaban). */
@@ -220,7 +232,8 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
   if (typeof id !== "string" || !SUB.test(id)) return no(E2("Esa subcategoría no existe.", "That subcategory does not exist."));
   const m = limpio(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  return hacer(async (c, s) => {
+  let avisos: Awaited<ReturnType<typeof quitarProfesionalTras>>["avisos"] = [];
+  const r = await hacer(async (c, s) => {
     const x = (await c.query<{ es: string; into_es: string | null; viva: boolean; destino_fusionado: boolean }>(
       `select s.name->>'es' as es, d.name->>'es' as into_es, exists (select 1 from subcategory_merges m where m.from_id = s.id and m.undone_at is null) as viva,
               coalesce(d.status = 'merged', false) as destino_fusionado
@@ -229,12 +242,16 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
     if (!x.viva) return E2("No está fusionada.", "It is not merged.");
     // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
     if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
-    const { r: sr, cambian } = await conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m]));
+    const suyos = (await c.query<{ ids: string[] }>(`select business_ids as ids from subcategory_merges where from_id = $1 and undone_at is null`, [id])).rows[0]?.ids ?? [];
+    const { r: { r: sr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, () => conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])));
+    avisos = av;
     const n = sr.rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,
       before: { subcategoria: x.es, estado: `fusionada en ${x.into_es ?? "otra"}` }, after: { estado: "en la página", negocios: negociosTxt(n), ...(cambian ? { tipo: deTipo(cambian) } : {}) }, reason: m });
     return null;
   }, E2("Separada. Vuelve a sus negocios.", "Split. Its businesses come back."));
+  if (r.ok) await avisarDelEquipo(avisos);
+  return r;
 }
 
 /* Categoría activa por ciudad: apagada, no se ofrece en esa ciudad (página de la categoría, Negocios, Buscar y Publica tu negocio); las fichas

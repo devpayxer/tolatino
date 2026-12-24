@@ -41,6 +41,8 @@ const casos = [
   [G, "apps/web/lib/dinero-alertas.ts", "vendioEsosBoletos(db(), s.id, ...(a.ops ?? []))", "Promise.resolve(false)"],
   [G, "apps/web/lib/ayuda-cita.ts", "v where not v.hoy`", "v where false`"],
   [G, "apps/web/app/admin/acciones-colas.ts", "vendioEsosBoletos(c, s.id, q.op)", "Promise.resolve(false)"],
+  [G, "apps/web/lib/soporte-equipo.ts", "vendioEsosBoletos(c, s.id, k.operation_id)", "Promise.resolve(false)"],
+  [G, "apps/web/app/panel/acciones-cobros.ts", "cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`;", "true)`;"],
   [G, "apps/web/app/admin/acciones-colas.ts", "vendioEsosBoletos(db(), s.id, vd?.op)", "Promise.resolve(false)"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "cuentaCrear(k.clave,", "cuentaCrear(a.negocio.id,"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "if (!(await mismoDueno(c, a.negocio.id, k.dueno))) return false;", ""],

@@ -30,6 +30,8 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 }
 async function origen() { const h = await headers(); return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`; }
 
+// La cuenta del negocio solo si es de quien pregunta: si cambia de dueño entre medias, nunca se abre la de otro.
+const SU_CUENTA = `select stripe_account_id as a from stripe_accounts where business_id = $1 and (owner_user_id is null or cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`;
 /* «Conectar con Stripe»: crea la cuenta (una por negocio) y devuelve el enlace para completarla en Stripe. */
 export async function cobrosConectar(id: string): Promise<Res & { url?: string }> {
   const a = await entrar(id);
@@ -37,7 +39,7 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
   if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO }; // JT · como en Square: quien lleva «Cobros y plan» ve el dinero, pero la cuenta la conecta solo el dueño
   if (pasarela.modo() === "apagado") return no("Los cobros con tarjeta todavía no están encendidos en To’Latino.", "Card payouts are not on in To’Latino yet.");
   try {
-    let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? null;
+    let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, SU_CUENTA, [a.negocio.id, a.yo.id])).rows[0]?.a ?? null;
     if (!acct) {
       // 24 dic · Después de un cambio de dueño, la cuenta es otra (lib/cuenta-cobro-dueno.ts): con la clave de la primera, Stripe devolvería la del dueño anterior.
       const k = await claveDeCuenta(a.negocio.id);
@@ -54,7 +56,7 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
         return true;
       });
       if (!puso) return SIN_ACCESO;
-      acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? acct;
+      acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, SU_CUENTA, [a.negocio.id, a.yo.id])).rows[0]?.a ?? acct;
     }
     // 1147 · Este enlace también deja poner otro banco: con la cuenta ya activa o con su banco puesto, el camino es «Cambiar banco» (el dueño, con su código).
     // Se mira lo que Stripe dice ahora (si no contesta, no hay enlace): lo guardado puede ir atrás del aviso de Stripe.

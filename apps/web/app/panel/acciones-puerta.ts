@@ -155,6 +155,8 @@ export async function evtPuertaCerrarSesion(negocio: string, sesion: string): Pr
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await cerrarSesionPanel(a.negocio.id, String(sesion ?? ""), c);
     if (r.ok) await auditar(c, a, "puerta.cerrar_sesion", { sesion: String(sesion) });
     return r;
@@ -168,6 +170,8 @@ export async function evtPuertaRevocar(negocio: string, sesion: string, motivo?:
   if (!a) return SIN_ACCESO;
   const por = String(motivo ?? "").trim().slice(0, 200) || "Revocado desde el panel";
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await revocarSesion(negocio, a.yo.id, String(sesion ?? ""), por, c);
     if (r.ok) await auditar(c, a, "puerta.revocar_telefono", { sesion: String(sesion), motivo: por });
     return r;

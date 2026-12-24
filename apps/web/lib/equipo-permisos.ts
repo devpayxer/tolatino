@@ -82,6 +82,14 @@ export async function quitarProfesional(c: PoolClient, negocio: string): Promise
   if (L.length && b.dueno) avisos.push({ uid: b.dueno, tpl: "biz_equipo_sin_puesto", vars: { negocio: b.name, personas: L.map((m) => m.nombre).join(", ") }, href: `/panel/${negocio}/pagina/equipo`, ref });
   return avisos;
 }
+/* Lo mismo cuando el equipo de To'Latino fusiona o separa una especialidad: la de varios negocios cambia a la vez. Los candados, en orden y antes que las filas. */
+export async function quitarProfesionalTras<T>(c: PoolClient, negocios: string[], aplicar: () => Promise<T>): Promise<{ r: T; avisos: Awaited<ReturnType<typeof quitarProfesional>> }> {
+  const L = (await c.query<{ id: string }>(`select distinct business_id as id from business_members where business_id = any($1::text[]) and status in ('active', 'invited') and kind <> 'owner' order by 1`, [negocios])).rows, avisos: Awaited<ReturnType<typeof quitarProfesional>> = [];
+  for (const n of L) await candadoEquipo(c, n.id);
+  const r = await aplicar();
+  for (const n of L) avisos.push(...(await quitarProfesional(c, n.id)));
+  return { r, avisos };
+}
 /* Al aceptar la invitación: las partes que traía valen solo si quien las dio (quien invitó o quien las cambió después; ponerPartes lo anota) las puede dar HOY. Si no, la persona entra al equipo sin partes y el dueño ve «Falta decir qué puede hacer». */
 export async function partesAlAceptar(c: PoolClient, miembro: string): Promise<string[]> {
   const m = (await c.query<{ negocio: string; invito: string | null; partes: string[] }>(`select business_id as negocio, invited_by::text as invito, panel_access as partes from business_members where id = $1::uuid and kind <> 'owner'`, [miembro])).rows[0];

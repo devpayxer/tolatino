@@ -53,6 +53,9 @@ const casos = [
   ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id); // JT', '// JT', 'cambiar de categoría quita «Profesional»'],
   ['apps/web/app/admin/acciones-negocios.ts', 'avisos = await EP.quitarProfesional(c, b.id);', '', 'cambiar las especialidades quita «Profesional»'],
   ['apps/web/app/admin/acciones-negocios.ts', 'false, (c) => EP.candadoEquipo(c, id));', 'false);', 'cambiar las especialidades quita «Profesional»'],
+  [R, 'for (const n of L) await candadoEquipo(c, n.id);', '', 'fusionar o separar especialidades'],
+  ['apps/web/app/admin/acciones-catalogo.ts', 'quitarProfesionalTras(c, suyos, () => conTipo(c, s, E2, id, "negocios"', 'nada(c, suyos, () => conTipo(c, s, E2, id, "negocios"', 'catalogo_fusionar: la especialidad'],
+  ['apps/web/app/admin/acciones-catalogo.ts', 'quitarProfesionalTras(c, suyos, () => conTipo(c, s, E2, id, "fusion"', 'nada(c, suyos, () => conTipo(c, s, E2, id, "fusion"', 'catalogo_separar: la especialidad'],
   ['apps/web/app/admin/acciones-negocios.ts', 'primero?.(c)', 'null', 'cambiar las especialidades quita «Profesional»'],
 ];
 let bien = 0;
