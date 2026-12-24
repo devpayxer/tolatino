@@ -208,11 +208,11 @@ We open with five Pennsylvania cities, but the app is for the whole country. Wha
 
 ### 20. DoorDash as delivery backup
 
-If a business has no driver, To'Latino buys the delivery from DoorDash Drive and charges it inside the order. Drive's terms require insurance, each business's acceptance of DoorDash's own terms, and that a delivery be offered to another provider only if DoorDash cannot do it.
+If the business turns it on, To'Latino buys the delivery from DoorDash Drive when the business has no driver online or no one on its team accepts in time; the business can also choose to always use DoorDash. The customer pays, inside the order, the delivery fee the business sets; To'Latino pays DoorDash and deducts the cost of the trip and the tip from what the business receives. Drive's terms require insurance, each business's acceptance of DoorDash's own terms, and that a delivery be offered to another provider only if DoorDash cannot do it.
 
 **Question:** Can we sign them as they are, and does that last rule reach the business's own driver? What addendum does the business need? Who answers to the customer if the order is lost or arrives in bad shape? What must the customer be told about their data, DoorDash's messages and the tip requested at checkout?
 
-**Today:** Built and off. DoorDash receives name, phone, address, instructions, order number, item count, value and tip. The customer complains to To'Latino, which refunds. If the business is at fault, it is deducted from the business; if DoorDash is, To'Latino pays and claims it from DoorDash. Today we ask DoorDash not to send its own messages to the customer.
+**Today:** Built and off. DoorDash receives name, phone, address, instructions, order number, item count, value and tip. The customer files the complaint in the app: the business answers first and, if it does not answer in time or the customer asks, To'Latino steps in. Today, a refund made from the screens deducts the business's share from the business, whoever is at fault. To'Latino paying the whole refund when DoorDash is at fault, and recording any credit DoorDash grants, is coded but has no screen yet; the claim to DoorDash is made by hand. Today we ask DoorDash not to send its own messages to the customer.
 
 **Depending on the answer:** We sign, buy the insurance and write the addendum. Otherwise we open with the business's own drivers only.
 
@@ -222,7 +222,7 @@ Some businesses cook at home. The founder wants them to use the app and delivery
 
 **Question:** What permit does Pennsylvania require to sell home-cooked food online, and does it change with meat or refrigerated food? May it be delivered, and what liability does To'Latino have for displaying it?
 
-**Today:** The business declares that it cooks at home and accepts that it follows its state's laws. Today the registration is neither requested nor checked. It is approved that, at opening, home-cooked food will show only with a permit our team has verified.
+**Today:** The business declares that it cooks at home and accepts that it follows its state's laws. In testing, the homemade food, weekend-only cooking, cakes and pastry, and cake decorating specialties already require the permit: new items do not show until our team verifies it; what was published before keeps showing. It is approved that, at opening, all home-cooked food will show only with a permit our team has verified.
 
 **Depending on the answer:** We ask for the permit you indicate and limit what food is sold. A switch turns DoorDash off for home kitchens; stopping the business's own driver too would have to be built.
 
@@ -230,11 +230,11 @@ Some businesses cook at home. The founder wants them to use the app and delivery
 
 A contractor can ask for a deposit in the app. Charging a project in stages, each one when the customer approves it, is planned.
 
-**Question:** Is the one-third cap on jobs over $1,000 correct? What must the written contract say, and how many days are there to cancel? Must we require the contractor registration, or give notice about lead paint and asbestos?
+**Question:** Is the one-third cap on jobs over $1,000 correct? What must the written contract say, and how many days are there to cancel? Must we require the contractor registration, or give notice about lead paint and asbestos? If we place a hold on the card for the rest of the job without charging it yet, does that hold count toward the one-third cap?
 
-**Today:** The cap is applied automatically. No text about the law is shown and the registration is not required. The written contract is planned and will stay off.
+**Today:** The cap is applied automatically, on the price known at booking. If the job is quoted after a visit, the deposit (up to $500) is asked before the total is known and is not compared with it again; if the visit is marked as free, no deposit is asked. No text about the law is shown and the registration is not required. The written contract is planned and will stay off.
 
-**Depending on the answer:** We adjust the cap and turn on the contract with your text.
+**Depending on the answer:** We adjust the cap and turn on the contract with your text. Until you answer, we count it: deposit and hold together will not exceed the cap.
 
 ### 23. Non-refundable deposits and no-show fees
 
@@ -308,7 +308,7 @@ A business on the Pro plan can let El Compa answer its customers: outside its ho
 
 ### 30. Coins and coupons
 
-Neighbors earn coins for taking part and exchange them for business coupons.
+Neighbors get 100 welcome coins, once, and 200 if they finish in the top three of their city's monthly leaderboard, which is ranked by the points they earn for taking part. Our team can change those amounts and adjust balances with a stated reason. Coins are exchanged for business coupons.
 
 **Question:** Are they gift cards, a sweepstakes or unclaimed property? What should the text say?
 
@@ -322,9 +322,9 @@ The business plan ($14.99 a month) is bought on the website. The Apple and Googl
 
 **Question:** May the apps link to the website to buy it, under today's U.S. rules? What must be said about automatic renewal?
 
-**Today:** There is a 30-day trial without a card. The apps ship without mentioning Pro.
+**Today:** There is a 30-day trial without a card (60 days with a promo code). The apps do not sell Pro, show its price in the dashboard or link to buying it, but they do mention it: the main app advertises the free trial to anyone listing a business, and the business app shows the plan status and receipts.
 
-**Depending on the answer:** Not blocking: they ship without Pro until you answer.
+**Depending on the answer:** Not blocking: they ship without selling Pro until you answer.
 
 ## Blocks a category or a group of services
 
@@ -334,7 +334,7 @@ Medical offices receive appointments through the app. The app does not charge fo
 
 **Question:** (a) Are we a business associate under HIPAA, and is a contract with each office needed? (b) With Medicaid or Medicare patients, are the subscription, time-based ads and a cap on appointments in the free plan safe? (c) What is required for video visits, including mental health, addiction and minors? (d) Is it enough to state "I have their permission" when booking for another adult, and what separate consent does each state require?
 
-**Today:** The reason is stored as a code; the note is encrypted and deleted after 30 days. Video appointments work in testing, for health and for professional services, and the app does not send the link. The video visits suggested by the health catalog are off.
+**Today:** The reason is stored as a code; the note is encrypted and deleted after 30 days. Video appointments work in testing, for health and for professional services, and the app does not send the link. The health services catalog is a proposal, not loaded. A medical office can already offer video visits: sign-up suggests them if it says it works that way, and it can also type them in itself. We do not block that today.
 
 **Depending on the answer:** We sign the contracts you require or stop collecting data. 49 services are waiting: 37 video visits and 12 for psychiatry and addiction. Health is not turned on without (a) and (b).
 
@@ -344,7 +344,7 @@ There are daycares, nannies, after-school programs and school transportation. Su
 
 **Question:** What must the team do, whom do they call and by when? Is the ChildLine number we show correct? What may we say about a place with or without a license? May a business charge for help with the FAFSA, for attending school meetings or for guiding relatives who raise children? What is required to teach foster care or home health aide (HHA) courses, or to run an after-school program without certification? What may we promise about nannies and children's photos?
 
-**Today:** Cases go to a queue with a 4-hour deadline, without a written protocol. An unlicensed place receives no requests. Nannies are contact only.
+**Today:** Cases go to a queue with a 4-hour deadline, without a written protocol. The page of a daycare or home childcare says whether it has a verified license. Children is off. Once turned on, a childcare place without a current license will not receive requests. An after-school program, camp or class does receive them without a license. Nannies are contact only.
 
 **Depending on the answer:** We write the protocol before turning on Children. 7 family and school services are waiting.
 
@@ -364,7 +364,7 @@ Dealers list cars. The app can show a sample payment with down payment, rate and
 
 **Question:** (a) What notices and license do the sample payment, "buy here, pay here", "no credit", ITIN and leases require? (b) Does our warranty text match the Buyers Guide? (c) What is today's cap on the dealer's documentary fee? (d) What license do extended warranties and GAP require? (e) Who is liable in an at-home test drive? (f) Are the license badges correct? (g) Is it correct to let the dealer enter rates from 0 to 30% in the sample payment, and to let the resulting rate in "buy here, pay here" reach 200%?
 
-**Today:** The payment says "estimated, subject to approval". The cap loaded, $477, is unconfirmed. In testing, the sample payment, "buy here, pay here", ITIN and "no credit" are on. The catalog of financing and warranties is a proposal, not loaded.
+**Today:** The payment says "estimated, subject to approval". The cap loaded, $477, is the one the state published for 2025; for 2026 it publishes $490 (electronic) and $409 (non-electronic). It still has to be updated. In testing, the sample payment, "buy here, pay here", ITIN and "no credit" are on. The catalog of financing and warranties is a proposal, not loaded.
 
 **Depending on the answer:** 66 proposed services wait for (a) and 18 for (d). Without an answer, we build a switch and cars are listed with no mention of credit.
 
@@ -384,7 +384,7 @@ In this community "notario" is confused with lawyer. Some businesses and churche
 
 **Question:** Who may fill in or review a form for a fee? What name and notice must a notary carry? How is an accredited representative verified?
 
-**Today:** In testing, churches can offer guidance and classes without a badge; form filing with an accredited representative is off among the suggested services. Lawyers' services and document translation are on. A business can also type in what it offers; we do not block that today. The app does not ask for status.
+**Today:** In testing, churches can offer guidance and classes without a badge; form filing with an accredited representative is off among the suggested services. The suggested list for these trades is still off. Once turned on, document translation and almost all lawyers' services would appear (accident and workers' compensation services stay held). At opening, business sign-up will suggest immigration filings only to lawyers, not to document helpers or notaries. A business can also type in what it offers; we do not block that today. The app does not ask for status.
 
 **Depending on the answer:** 21 services are waiting. Whatever is not allowed stays off for good.
 
@@ -394,7 +394,7 @@ Local businesses send money, cash checks, lend, repair credit, and sell insuranc
 
 **Question:** What license must the app verify for each before showing it? Is it enough to be the agent of a licensed company? What must the page say, and what may not be charged in advance? What registration, beyond the license, is needed to sell ACA or Medicare plans?
 
-**Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. The app would not move that money: it would only show the business.
+**Today:** The list of suggested services for this group is still off. Once turned on, money transfer, check, bill payment, credit, investment, loan, mortgage, bail and health plan services stay held; auto, home, life, dental and commercial insurance services would appear. Business sign-up already suggests auto, home, life and commercial insurance today, in testing. The business can still have a page and type in what it offers; we do not block that today. The app would not move that money: it would only show the business.
 
 **Depending on the answer:** Waiting: 31 credit and investment services, 30 money transfer and check services, and 8 health insurance and bail services.
 
@@ -404,7 +404,7 @@ There are intercity vans, airport rides, party buses, movers, tow trucks and box
 
 **Question:** (a) Does To'Latino need its own broker or intermediary registration for charging moves, freight and boxes? (b) Is the list of permits per service correct (in-state, interstate, by sea, by air)? (c) Does a fixed price based on photos count as a written moving estimate? (d) Is showing a "declared value" selling insurance? (e) What is required for wheelchairs, service animals and drivers of children or patients? (f) What registration, license and insurance are needed to transport farm workers or to drive the customer's own car?
 
-**Today:** Without a verified permit there is no booking in the app. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
+**Today:** At opening, vans, airport and local rides, moving, freight, boxes, and medical, school or worker transport will not be bookable in the app without a verified and current permit. Towing, courier and vehicle rental can be booked, on the Pro plan, without us asking for any permit. The permit depends on the type of business, not on each service. The suggested farm worker and designated driver services are off; a business can still type them in.
 
 **Depending on the answer:** We correct the permits in the app. Without (a), movers and boxes show a phone number only. 14 services wait for (f).
 
@@ -414,7 +414,7 @@ Salons and professionals offer laser, peels, body devices, whitening, henna, mas
 
 **Question:** What may a salon do, and what requires a clinic or a doctor? Is at-home service allowed, barbers included? May a minor be tattooed or pierced with a guardian, babies too? Is a massage license enough for prenatal and post-surgery massage?
 
-**Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. Among those suggested, tattoos and piercings are for adults 18 and over only.
+**Today:** The list of suggested beauty services is still off. Once turned on, 63 stay held until your answer and 13 for microblading and permanent makeup until the permit is verified; ordinary massages, tattoos and piercings would appear. Business sign-up already suggests relaxing massage and microblading today, in testing. The business can still have a page and type in what it offers; we do not block that today. Among those suggested, tattoos and piercings are for adults 18 and over only.
 
 **Depending on the answer:** 63 services are waiting, not counting at-home barbers.
 
@@ -444,7 +444,7 @@ There are laboratories, food coaches and botanicas.
 
 **Question:** May tests be offered without a doctor's order? Who may give nutrition consultations, and under what title? What may a botanica say about its herbs?
 
-**Today:** In testing, botanicas already show almost all of their suggested products; eucalyptus and rue are off. A laboratory can have a page and type in its services. There are no suggested prescription products yet.
+**Today:** The suggested product lists for botanicas are loaded and still off. Once turned on, almost all would appear; in Markets, eucalyptus and rue stay held, but in the Churches list rue would appear, with a notice. A laboratory can have a page and type in its services. There are no suggested prescription products yet.
 
 **Depending on the answer:** 14 services are waiting. Texts carry no health promises.
 
@@ -454,7 +454,7 @@ Pawn and consignment, second-hand goods, cash home buyers, auction car buying, V
 
 **Question:** What license or registration must the app verify for each? Must a funeral home's page show its price list, and does its payment plan need a notice? Are the funeral home and nonprofit badges correct?
 
-**Today:** The suggested services in this group are off. The business can still have a page and type in what it offers; we do not block that today. The funeral home page is contact only. Churches charge nothing in the app.
+**Today:** The suggested lists for stores, funeral homes, investigators and fireworks are still off. Once turned on, pawn, consignment, prepaid funeral plans, surveillance, locating people and the fireworks show stay held; second-hand clothing and the rest would appear. VIN verification is already suggested to auto shops. The lists for home buyers and car auctions are proposals, not loaded. Business sign-up already suggests funeral services today, in testing. The business can still have a page and type in what it offers; we do not block that today. The funeral home page is contact only. Churches charge nothing in the app.
 
 **Depending on the answer:** Turned on one by one: 16 for pawn and consignment and 14 for the rest.
 
@@ -499,3 +499,15 @@ Some companies record how their website is used. We do not.
 **Today:** Not built.
 
 **Depending on the answer:** It stays unbuilt until you answer.
+
+### 49. A car left at the shop that nobody picks up
+
+The shop finishes the work, the app tells the customer the car is ready, and the customer never comes back for it. The customer may have paid a deposit through the app.
+
+**Question:** Under Pennsylvania law: (a) How long must the shop wait, and from what day is it counted? (b) What notice does it send, to whom and how? Is one through the app or by text message valid, or must it be a certified letter? (c) May it charge storage, from when and up to what limit? Must it have said so beforehand, in the appointment or the estimate? (d) What happens to the deposit: does the shop keep it, apply it to what is owed or return it? (e) What may it do with the car if nobody answers: hold it until paid, report it as abandoned or sell it? Does anything change if the owner is known? (f) What may To'Latino say and do, and what is up to the shop alone?
+
+We read chapter 73 of title 75 of the Pennsylvania statutes. We understood that the shop reports to PennDOT, within 24 hours, a car of unknown ownership that has gone 15 days in a row without being picked up since the work was finished (section 7311), and that PennDOT sends the certified notice to the owner (section 7305). We do not know whether this applies when the owner is the customer on the appointment.
+
+**Today:** The app does nothing about this. It says the car is ready, and the appointment stays open, with no deadline, until the shop marks it delivered or the customer marks it picked up. It charges no storage, sends no abandonment notices, and the deposit does not change on its own.
+
+**Depending on the answer:** It stays out of the app until you answer. Then we decide what notices, deadlines and charges the app can offer the shop, and what the customer is told when booking.

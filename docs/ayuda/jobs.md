@@ -52,6 +52,7 @@ Solo Pro, cualquier categoría. Versión: 6 nov 2026. Audiencia: vecino. Tema: e
 | Palabra prohibida o pago menor a $7.25 | El editor lo marca y el botón no deja; el servidor tampoco la guarda. |
 | Muchas solicitudes | Hasta 15 al día por persona; hasta 10 vacantes nuevas al día por negocio. |
 | To'Latino oculta una vacante | Sale de la página; el dueño ve OCULTA POR TO'LATINO con el motivo. |
+| To'Latino cierra las solicitudes de una vacante que ocultó | A quien esperaba respuesta le llega un aviso y lee «Esta vacante ya no está disponible. No es culpa tuya». El negocio deja de ver sus datos y ya no puede contestar. |
 | To'Latino pausa Jobs | Sin pestaña y nadie aplica; el dueño ve la pausa con el motivo. |
 | Sin sesión | Ver, sí; guardar y aplicar llevan a Entra y vuelven. |
 
@@ -116,6 +117,7 @@ personas como puestos buscabas. Al cubrirla, marca «No seleccionado» a quien n
 | Forbidden word or pay under $7.25 | The editor flags it and the button does not allow it; the server does not save it either. |
 | Many applications | Up to 15 a day per person; up to 10 new job posts a day per business. |
 | To'Latino hides a job post | It leaves the page; the owner sees HIDDEN BY TO'LATINO with the reason. |
+| To'Latino closes the applications of a job it hid | People waiting for an answer get a notice and read “This job is no longer available. It is not your fault”. The business stops seeing their details and can no longer reply. |
 | To'Latino pauses Jobs | No tab and nobody applies; the owner sees the pause with the reason. |
 | No session | You can view; saving and applying take you to Sign in and bring you back. |
 

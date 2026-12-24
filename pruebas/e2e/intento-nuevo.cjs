@@ -34,7 +34,7 @@ function stripeFalso() {
     const r = F.llaves.get(o.idem); if (r.error) throw new ErrorStripe(...r.error); return r.pi;
   };
   F.retenidos = () => [...F.pis.values()].filter((x) => x.status === 'requires_capture').length;
-  F.P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => 'sk_test_x', llave: async () => 'sk_test_x' },
+  F.P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => 'sk_test_x', llave: async () => 'sk_test_x' },
     './stripe': { ErrorStripe, stripe: F.stripe, stripeArchivo: async () => { throw new Error('no'); } }, '../tiendas/revision': { pagoBloqueado: async () => null }, ...LUEGO(() => F.P) }).pasarela;
   return F;
 }
@@ -67,7 +67,7 @@ async function regla() {
 }
 async function simulador() {
   console.log('2 · El simulador');
-  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('no'); } }, '../tiendas/revision': { pagoBloqueado: async () => null }, ...LUEGO(() => P) }).pasarela;
+  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('no'); } }, '../tiendas/revision': { pagoBloqueado: async () => null }, ...LUEGO(() => P) }).pasarela;
   const clave = uno(), pago = (l4) => { const pm = `pm_sim_visa_${l4}`; return P.retenerPlataforma({ centavos: 1500, pm, idem: `pat-negocio-x-${clave}-pm${pm}`, grupo: 'patrocinio-negocio', meta: { kind: 'x' }, usuario: { id: U } }); };
   const a = await pago('0408'), b = await pago('4242');
   ok(!a.ok && b.ok && sql(`select (select status from sim_intents where id = 'pi_sim_pat-negocio-x-${clave}-pmpm_sim_visa_0408') || ',' || (select status from sim_intents where id = '${b.pi}')`) === 'canceled,requires_capture', 'salió sin contestar, se cambió de tarjeta: la primera se soltó y queda una');

@@ -94,7 +94,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("SE MANDA A LOS PRO 24/7 QUE LLEGAN A DONDE ESTÁS", "SENT TO THE PRO 24/7 BUSINESSES THAT CAN REACH YOU")}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
-        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
+        <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.06] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? linea911.es : linea911.en}</span></div>
         <LugarCarro es={es} dirs={dirs} valor={lugar} onValor={setLugar} onEntrar={yo ? undefined : entrar} error={errLugar ?? undefined} ayuda={{ es: "La ayuda va a donde está tu carro. Elige una dirección tuya o escribe otra.", en: "Help comes to where your car is. Pick one of your addresses or type another." }} />
         <div className={`flex flex-col gap-4 p-4 ${caja}`}>
           <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué pasa?", "What is going on?")}</div>
@@ -134,7 +134,7 @@ export function EmergenciaAuto({ tipos, es, yo, desde, ek0, linea911, telefono, 
           <div className={K}>{E2("CÓMO FUNCIONA", "HOW IT WORKS")}</div>
           <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         </div>
-        {error && <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" data-pieza="error-envio" className="rounded-[14px] bg-danger/[.06] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <LlamaDirecto L={tope} es={es} />
         <div className="hidden lg:block">{barra}</div>
       </div>

@@ -45,7 +45,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/
   './consulta-pasarela': K, './devolucion-consulta': DC, './soporte': { avisarCaso: async () => undefined } });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K }));
-Object.assign(DI, cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } }));
+Object.assign(DI, cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } }));
 
 const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
@@ -159,7 +159,7 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
   const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
+  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
     '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
@@ -275,7 +275,7 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
       const Bt = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(C))) };
       const av = [];
       const avisos2 = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v, o) => { av.push({ b, t, llave: o?.unaVez ?? null }); return true; } };
-      const DI2 = cargar('apps/web/lib/disputas.ts', { './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
+      const DI2 = cargar('apps/web/lib/disputas.ts', { './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
       const AL2 = cargar('apps/web/lib/dinero-alertas.ts', { './db': Bt, './avisos': avisos2, './disputas': DI2 });
       const Y = `pe2y-${crypto.randomBytes(4).toString('hex')}`, sufijo = `e2y_${RUN}`;
       const duenio = (await suelta(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Dueña') returning id::text`, [await telNuevo()])).rows[0].id;

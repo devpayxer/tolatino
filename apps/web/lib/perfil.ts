@@ -174,27 +174,33 @@ export async function cerrarSesionOtra(userId: string, id: string, actual: strin
 
 /* ── Borrar la cuenta: código a tu teléfono, 30 días para arrepentirte ── */
 const POR = new Set(["uso", "avisos", "priv", "ciudad", "otra"]);
-export async function codigoBorrar(u: Yo): Promise<ResP> {
+export async function codigoBorrar(u: Pick<Yo, "phone">): Promise<ResP> {
   try { const r = await pedirCodigo(u.phone, "account_delete"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }
 /* 9t · Se confirma con el código por SMS (account_delete) o con la llave de acceso: una prueba de lib/llaves/llaves.ts confirmarConLlave
    de ESTE propósito, que se gasta aquí dentro (usarConfirmacionEn; la del archivo no sirve). Guardián confirmarConLlave. */
-export async function borrarCuenta(u: Yo, codigo: string | PruebaLlave, por: string): Promise<ResP> {
+export async function borrarCuenta(u: Pick<Yo, "id" | "phone">, codigo: string | PruebaLlave, por: string): Promise<ResP> {
   const r = await tx(async (c) => {
     const v = typeof codigo === "string" ? await consumirCodigo(c, u.phone, "account_delete", codigo)
       : await (await import("./llaves/llaves")).usarConfirmacionEn(c, u, codigo, "account_delete");
     if (v !== "ok") return v;
-    await c.query(`update users set delete_at = now() + interval '30 days', delete_reason = $2 where id = $1 and delete_at is null`, [u.id, POR.has(por) ? por : null]);
-    await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'delete', null, $2, 'user')`, [u.id, POR.has(por) ? por : null]);
+    // Si ya había un borrado en marcha, no se anota otro.
+    const n = await c.query(`update users set delete_at = now() + interval '30 days', delete_reason = $2 where id = $1 and delete_at is null`, [u.id, POR.has(por) ? por : null]);
+    if (n.rowCount) await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'delete', null, $2, 'user')`, [u.id, POR.has(por) ? por : null]);
     return "ok";
   });
-  if (r === "ok") return { ok: true };
+  if (r === "ok") {
+    // Decisión DE · Lo que nadie le aceptó se cancela y sus planes dejan de cobrar. Con el borrado ya pedido: lo que falte lo termina el barrido.
+    await (await import("./partes-cierre")).cerrarLoNoAceptado({ persona: u.id }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
+    return { ok: true };
+  }
   const m = ERR[r];
   if (m) return no(m[0], m[1], "code");
   const x = (await import("./llaves/llaves")).mensajeConfirmar(r); return no(x.es, x.en, "code");
 }
+/* S-92 · También con la cuenta silenciada o suspendida: arrepentirse no es usar la app. Nunca el borrado que programó To'Latino. */
 export async function cancelarBorrado(userId: string): Promise<ResP> {
-  const r = await db().query(`update users set delete_at = null, delete_reason = null where id = $1 and delete_at > now() and coalesce(delete_reason, '') <> 'admin' and status = 'active'`, [userId]);
+  const r = await db().query(`update users set delete_at = null, delete_reason = null where id = $1 and delete_at > now() and coalesce(delete_reason, '') <> 'admin' and status in ('active', 'muted', 'suspended', 'banned')`, [userId]);
   if (r.rowCount) await db().query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'undelete', null, null, 'user')`, [userId]);
   return r.rowCount ? { ok: true } : no("No hay un borrado que cancelar.", "There is no deletion to cancel.");
 }

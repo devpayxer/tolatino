@@ -25,7 +25,7 @@ export function Borrar({ d, tel, es, yo, pruebas, llave = false }: { d: { d: str
   const t = E2("Borrar mi cuenta", "Delete my account"), telL = tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 ($1) $2-$3");
   if (d.d) {
     const B: Bloque[] = [{ type: "note", tone: "danger", ic: "clock", t: E2(`Tu cuenta se borra el ${dia(d.d)}`, `Your account will be deleted on ${dia(d.d)}`), s: d.admin ? E2("To'Latino programó el borrado. Si es un error, escríbele a Soporte.", "To'Latino scheduled the deletion. If it is a mistake, contact Support.") : E2("Hasta entonces puedes cancelarlo. Después no se puede recuperar.", "Until then you can cancel. After that it cannot be recovered.") }];
-    if (!d.admin) B.push({ type: "acts", cols: "minmax(0,280px)", btns: [[E2("Cancelar el borrado", "Cancel deletion"), "primary", "check", async () => { const r = await borrarCancelar().catch(() => null); if (r?.ok) { ui.toast(E2("Listo. Tu cuenta sigue activa.", "Done. Your account stays active.")); router.push("/cuenta"); refrescar(router); } }]] });
+    if (!d.admin) B.push({ type: "acts", cols: "minmax(0,280px)", btns: [[E2("Cancelar el borrado", "Cancel deletion"), "primary", "check", async () => { const r = await borrarCancelar().catch(() => null); if (r?.ok) { ui.toast(E2("Listo. Tu cuenta sigue activa.", "Done. Your account stays active.")); router.push("/cuenta"); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }]] });
     return <Marco es={es} code="USR-BORRAR" back="/cuenta/ajustes" t={t} s={E2("30 DÍAS PARA ARREPENTIRTE", "30 DAYS TO CHANGE YOUR MIND")} blocks={B} yo={yo} ui={ui} />;
   }
   const pedir = async () => {

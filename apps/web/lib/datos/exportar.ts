@@ -8,6 +8,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "../db";
 import { ponerAcceso, qAcceso } from "../acceso-db";
 import { celda } from "../csv";
+import { VE_LA_NOTA } from "../lugar-pedido";
 import { zipPorPartes } from "../pases/zip";
 import { OPERACION_DELICADA } from "../operacion-delicada";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
@@ -171,7 +172,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
                              o.cancelled_at as cancelado, case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end as subtotal_cents, case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end as delivery_cents, o.tip_cents, case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end as tax_cents,
                              o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
-                             case when not ${OPERACION_DELICADA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
+                             case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 order by p.created_at desc, p.id`),
@@ -218,7 +219,8 @@ async function* porPartes(c: PoolClient, q: Consulta, n: number, tam = PARTE): A
   }
 }
 
-/* Lo que el equipo ve con «Ver como»: las primeras filas de cada parte y cuántas hay (sin armar nada). */
+/* Las primeras filas de cada parte del archivo de la persona y cuántas hay, sin armar el archivo (lo usan las pruebas de la exportación). Lo que ve el equipo con
+   «Ver como» NO sale de aquí sino de lib/ver-como.ts (S-73; guardián verComoTapado). */
 export async function vistaPrevia(consultas: Consulta[], c: PoolClient, filas = 3): Promise<{ k: string; n: number; filas: Fila[] }[]> {
   const out: { k: string; n: number; filas: Fila[] }[] = [];
   for (const q of consultas) {
@@ -318,7 +320,10 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
   }
 }
-const fecha = (iso: Date, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "long" }).format(iso);
+export const fecha = (iso: Date, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "long" }).format(iso);
+/* S-73 · ¿Este archivo de la persona lo pidió el equipo por su caso de Soporte? El pedido deja su cambio de cuenta «export» del equipo en la MISMA transacción (la misma
+   hora exacta). No gasta el «uno cada export_cada_dias» de la persona; el equipo tiene su propio límite, igual (lib/datos/pedido-equipo.ts). `e`: el alias de data_exports. */
+export const DEL_EQUIPO = (e: string) => `exists (select 1 from account_changes ac where ac.user_id = ${e}.user_id and ac.kind = 'export' and ac.by = 'staff' and ac.at = ${e}.requested_at)`;
 /* 9t · Se confirma con el código por SMS (data_export) o con la llave de acceso: una prueba de lib/llaves/llaves.ts confirmarConLlave de ESTE
    propósito, que se gasta aquí dentro (usarConfirmacionEn; la del borrado no sirve). Guardián confirmarConLlave. */
 export async function pedirArchivo(u: { id: string; phone: string }, codigo: string | PruebaLlave, negocio: string | null): Promise<ResExp> {
@@ -337,8 +342,8 @@ export async function pedirArchivo(u: { id: string; phone: string }, codigo: str
     const viva = (await c.query(`select 1 from data_exports where user_id = $1::uuid and coalesce(business_id, '') = $2::text and status in ('pendiente', 'armando', 'listo') and requested_by is null`, [u.id, negocio ?? ""])).rowCount;
     if (viva) return no("Ya pediste un archivo: lo ves aquí cuando esté listo.", "You already requested a file: you will see it here when it is ready.");
     const ult = (await c.query<{ otro: Date | null }>(
-      `select max(requested_at) + make_interval(days => cfg_int('export_cada_dias')) as otro from data_exports
-        where user_id = $1::uuid and coalesce(business_id, '') = $2::text and status <> 'fallo' and requested_by is null`, [u.id, negocio ?? ""])).rows[0]?.otro;
+      `select max(requested_at) + make_interval(days => cfg_int('export_cada_dias')) as otro from data_exports e
+        where user_id = $1::uuid and coalesce(business_id, '') = $2::text and status <> 'fallo' and requested_by is null and not ${DEL_EQUIPO("e")}`, [u.id, negocio ?? ""])).rows[0]?.otro;
     if (ult && ult.getTime() > Date.now()) return no(`Puedes pedir otro archivo el ${fecha(ult, false)}.`, `You can request another file on ${fecha(ult, true)}.`);
     await c.query(`insert into data_exports (user_id, business_id, is_test) values ($1::uuid, $2::text, (select is_test from users where id = $1::uuid))`, [u.id, negocio]);
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1::uuid, 'export', null, $2::text, 'user')`, [u.id, negocio ? `negocio:${negocio}` : "cuenta"]);
@@ -353,7 +358,8 @@ export async function misArchivos(userId: string, negocio: string | null): Promi
     `select id::text, case when status = 'listo' and expires_at <= now() then 'vencido' else status end as estado,
             to_char(requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as pedido, to_char(ready_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as listo,
             to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, to_char(downloaded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as bajado, bytes,
-            to_char((requested_at + make_interval(days => cfg_int('export_cada_dias'))) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as otro
+            to_char(((select max(p.requested_at) from data_exports p where p.user_id = $1::uuid and coalesce(p.business_id, '') = $2::text and p.status <> 'fallo' and p.requested_by is null and not ${DEL_EQUIPO("p")})
+              + make_interval(days => cfg_int('export_cada_dias'))) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as otro
        from data_exports where user_id = $1::uuid and coalesce(business_id, '') = $2::text and requested_by is null order by requested_at desc limit 5`, [userId, negocio ?? ""])).rows;
 }
 
@@ -440,13 +446,15 @@ export async function vencerExportaciones(): Promise<number> {
    22 nov · En flujo: después del permiso se ABRE el objeto en el almacén (abrirObjeto: por partes, nunca entero en memoria) y solo si está se gasta
    el uso; quien pierde la carrera suelta el cuerpo sin leerlo (sin esperar). El cuerpo pasa tal cual a la respuesta (guardián exportacionEnFlujo). */
 export type ResBajar = { ok: true; cuerpo: ReadableStream<Uint8Array>; nombre: string } | { ok: false; status: 404 | 410 };
-export async function bajarExportacion(id: string, userId: string, ip: string | null): Promise<ResBajar> {
+/* `soloPersona` (S-92): con la cuenta suspendida, solo su archivo; el de un negocio no existe para ella. */
+export async function bajarExportacion(id: string, userId: string, ip: string | null, soloPersona = false): Promise<ResBajar> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, status: 404 };
   const e = (await db().query<{ media_key: string | null; status: string; vence: boolean; business_id: string | null; del_equipo: boolean }>(
     `select media_key, status, expires_at > now() as vence, business_id, requested_by is not null as del_equipo from data_exports where id = $1::uuid and user_id = $2::uuid`, [id, userId])).rows[0];
   // De otra persona (o no existe): 404, igual que si no existiera. 26 nov · Uno que armó el equipo (Usuarios 360°) tampoco existe para la persona:
-  // lo baja solo quien lo armó (bajarExportacionEquipo).
+  // no lo baja nadie (S-73).
   if (!e || e.del_equipo) return { ok: false, status: 404 };
+  if (soloPersona && e.business_id) return { ok: false, status: 404 };
   if (e.status !== "listo" || !e.vence || !e.media_key) return { ok: false, status: 410 };
   // El negocio: quien lo pidió sigue siendo su dueño.
   if (e.business_id && !(await db().query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and kind = 'owner' and status = 'active'`, [e.business_id, userId])).rowCount)
@@ -464,17 +472,10 @@ export async function bajarExportacion(id: string, userId: string, ip: string | 
   return { ok: true, cuerpo: a.cuerpo, nombre: e.business_id ? `tolatino-negocio-${e.business_id}.zip` : "tolatino-mis-datos.zip" };
 }
 
-/* ── «Exportar sus datos» del equipo (Super Admin › Usuarios 360° › Privacidad) ──
-   26 nov · Por el MISMO camino que el archivo de la persona (antes: el ZIP entero en memoria y en base64 por la acción del servidor; LAUNCH 9t):
-   - Lo arma, en el momento, la persona del equipo con usr:exportar (la acción revisa el permiso, la ciudad y el motivo): una fila de data_exports con
-     requested_by = quien lo arma (Usuarios 360° la pinta en «Sus archivos»: «Lo pidió <nombre> (equipo)»). La persona no la ve ni le cuenta (su
-     pantalla, su «uno vivo a la vez» y su «uno cada 7 días» miran solo requested_by is null; el índice único también, migración 0227).
-   - El ZIP es el MISMO que el de la persona, byte a byte, salvo lo que pidió en una operación delicada (Seguridad · S-36), que va vacío: armarADisco → armarZip(datosDeCuenta(su cuenta)) a un archivo temporal (se borra en el
-     finally), sube al almacén privado desde el disco (guardarArchivo) con su sha256 y su tamaño, y queda «listo» EQUIPO_VENCE_MIN minutos.
-   - Se baja UNA vez, solo por quien lo armó, con POST /api/admin/usuarios/archivo/<id> (el permiso usr:exportar y la ciudad se revisan OTRA vez en
-     cada descarga: bajarExportacionEquipo) y en flujo desde el almacén. La dirección lleva solo el id de la fila (al azar), nada de la persona.
-   - Bajado, vencido o cortado a mitad: el archivo sale del almacén con el barrido (vencerExportaciones), igual que el de la persona.
-   Guardián exportacionEnFlujo. */
+/* ── El archivo armado como del equipo ──
+   S-73 · El que se pide por Soporte le llega a la PERSONA (lib/datos/pedido-equipo.ts) y el equipo no lo baja: ninguna pantalla, acción ni ruta usa estas dos
+   funciones (guardián exportacionEnFlujo). Quedan solo porque inscripcionesReservadas (S-36) comprueba en ellas que lo del equipo se pide por paraElEquipo;
+   se van cuando esa comprobación pase entera a «Ver como». */
 export const EQUIPO_VENCE_MIN = 10;
 /* La fila, ya «armando» (dentro de la transacción de la acción: el barrido nunca la ve «pendiente»), con la clave donde va a quedar el archivo (así,
    si el proceso se cae después de subirlo, el barrido lo encuentra y lo saca). */
@@ -512,28 +513,6 @@ export async function armarParaEquipo(id: string, userId: string, alListo: (c: P
     if (ruta) await rm(ruta, { force: true }).catch(() => undefined);
   }
 }
-/* Bajarlo (POST /api/admin/usuarios/archivo/<id>): solo quien lo armó, con usr:exportar AHORA y la persona en sus ciudades AHORA; una vez, antes de
-   que venza. Mismo orden que bajarExportacion: el permiso, después abrir el objeto en flujo (si no está, 410 sin gastar el uso) y solo entonces se
-   gasta el uso (gana el primero; quien pierde la carrera suelta el cuerpo sin esperar). De otra persona del equipo, sin permiso o de otra ciudad: 404,
-   igual que si no existiera. */
-export async function bajarExportacionEquipo(id: string, s: { id: string; cities: string[]; puede: (seccion: string, accion: "exportar") => boolean }, ip: string | null): Promise<ResBajar> {
-  if (!/^[0-9a-f-]{36}$/.test(id) || !s.puede("usr", "exportar")) return { ok: false, status: 404 };
-  const e = (await db().query<{ media_key: string | null; status: string; vence: boolean; user_id: string }>(
-    `select e.media_key, e.status, e.expires_at > now() as vence, e.user_id::text from data_exports e join users u on u.id = e.user_id
-      where e.id = $1::uuid and e.requested_by = $2::uuid and e.business_id is null and (cardinality($3::text[]) = 0 or u.home_city_id = any($3::text[]))`, [id, s.id, s.cities])).rows[0];
-  if (!e) return { ok: false, status: 404 };
-  if (e.status !== "listo" || !e.vence || !e.media_key) return { ok: false, status: 410 };
-  const { abrirObjeto } = await import("../medios");
-  const a = await abrirObjeto(e.media_key);
-  if (!a || a.estado !== 200) return { ok: false, status: 410 };
-  const ipHash = ip ? createHash("sha256").update(`ip:${ip}`).digest("hex") : null;
-  let r: { rowCount: number | null };
-  try { r = await db().query(`update data_exports set status = 'bajado', downloaded_at = now(), ip_hash = $3 where id = $1::uuid and requested_by = $2::uuid and status = 'listo' and expires_at > now()`, [id, s.id, ipHash]); }
-  catch (err) { void a.cuerpo.cancel().catch(() => undefined); throw err; }
-  if (!r.rowCount) { void a.cuerpo.cancel().catch(() => undefined); return { ok: false, status: 410 }; }
-  return { ok: true, cuerpo: a.cuerpo, nombre: `tolatino-datos-${e.user_id}.zip` };
-}
-
 /* ── Usuarios 360° › Privacidad: sus archivos (sin contenido) ── */
 export async function archivosDe(userId: string) {
   return (await db().query<{ id: string; negocio: string | null; estado: string; pedido: string; bajado: string | null; bytes: number | null; equipo: string | null }>(

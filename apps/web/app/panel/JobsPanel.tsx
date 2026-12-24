@@ -2,11 +2,11 @@
 /* Jobs en el panel (Panel v2 · Lo que vendes › Jobs, prototipo jobBlocks / jobDet): las vacantes con su pago real por
    hora, las solicitudes de cada una (le vas a llamar, entrevista en un día que abres, no seleccionado), y el editor.
    Siempre igual: el pago se ve completo, se aplica sin CV y nunca se pide estatus, SSN ni pago para aplicar. */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AppPanel, VacPanel, VacPanelDet } from "@/lib/jobs";
 import { bi, DCORTO, diasL, EXP_L, haceL, horaL, horarioL, idiomasL, pagoLargo, PROHIBIDO, tipoL } from "@/lib/jobs-txt";
-import { usd } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, usd, cajaDinero } from "@/lib/dinero-comun";
 import { vacGuardarP, vacModulo, vacPaso, vacResponder } from "./acciones-jobs";
 import { panelTraducir } from "./acciones-traducir";
 import type { Ctx, Sec } from "./Panel";
@@ -19,7 +19,7 @@ const ST_V = (c: Ctx): Record<string, [string, string]> => ({
 });
 const ST_A = (c: Ctx, ivOk = false): Record<string, [string, string]> => ({
   sent: [c.E2("NUEVA", "NEW"), "action"], seen: [c.E2("VISTA", "SEEN"), "neutral"], contact: [c.E2("LE VAS A LLAMAR", "YOU WILL CALL"), "signal"],
-  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"],
+  interview: [ivOk ? c.E2("ENTREVISTA CONFIRMADA", "INTERVIEW CONFIRMED") : c.E2("ENTREVISTA", "INTERVIEW"), "signal"], not_selected: [c.E2("NO SELECCIONADO", "NOT SELECTED"), "neutral"], withdrawn: [c.E2("LA RETIRÓ", "WITHDRAWN"), "neutral"], cut: [c.E2("CERRADA", "CLOSED"), "neutral"],
 });
 const SIEMPRE = (c: Ctx): Bloque => ({ type: "note", tone: "ink", icon: "shield", t: c.E2("Siempre igual: el pago por hora se ve completo, la gente aplica sin CV y nunca se pide estatus migratorio, SSN ni pago para aplicar.", "Always the same: hourly pay is shown in full, people apply without a resume, and immigration status, SSN or a fee to apply are never asked.") });
 const fechaL = (c: Ctx, iso: string, tz?: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { ...(tz ? { timeZone: tz } : {}), weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
@@ -30,7 +30,7 @@ export function jobsBloques(c: Ctx): Sec {
   const { E2, es, d } = c, J = c.jobs?.lista, out: (Bloque | null)[] = [];
   out.push({ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: "Jobs", onBack: () => c.go("mod"), act: d.pro ? { l: E2("Publicar", "Post"), icon: "plus", onClick: () => c.det("vac:new") } : undefined });
   if (!d.pro) {
-    out.push({ type: "lock", t: E2("Publica vacantes con pago real por hora", "Post jobs with real hourly pay"), s: E2("La gente aplica sin CV desde tu página y tú respondes aquí.", "People apply without a resume from your page and you reply here."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Publica vacantes con pago real por hora", "Post jobs with real hourly pay"), E2("La gente aplica sin CV desde tu página y tú respondes aquí.", "People apply without a resume from your page and you reply here.")));
     return { blocks: out, ed: null };
   }
   if (!J) return { blocks: out, ed: null };
@@ -131,9 +131,10 @@ function solicitud(c: Ctx): Sec {
   if (j.days.length && fit < j.days.length) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Puede ${fit} de los ${j.days.length} días que pides.`, `Can work ${fit} of the ${j.days.length} days you need.`) });
   if (a.st === "interview" && a.iv) out.push({ type: "note", tone: a.ivOk ? "ok" : "info", icon: "calendar", t: `${E2("Entrevista: ", "Interview: ")}${fechaL(c, a.iv, j.tz)}${a.ivOk ? E2(`. ${fn} la confirmó.`, `. ${fn} confirmed it.`) : E2(`. Falta que ${fn} la confirme en su solicitud.`, `. Waiting for ${fn} to confirm in their application.`)}` });
   if (a.st === "withdrawn") out.push({ type: "note", tone: "info", t: E2(`${fn} retiró su solicitud.`, `${fn} withdrew the application.`) });
+  if (a.st === "cut") out.push({ type: "note", tone: "info", icon: "shield", t: E2("To’Latino cerró esta solicitud.", "To’Latino closed this application.") });
   // S-42 · Lo que ya no llega lo decide el servidor (lib/solicitante.ts): sin teléfono no hay fila ni «Llamar», y vencida no se contesta.
   if (!a.phone) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Por privacidad, su teléfono y su nota ya no salen aquí.", "For privacy, their phone and note no longer show here.") });
-  const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = (a.phone ?? "").replace(/\D/g, "");
+  const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = a.phone ? a.phone.replace(/\D/g, "") : "";
   if (pick) {
     const D = j.ivDias, sd = D.find((x) => x.d === ui.jbIvD) ?? D[0], sh = sd && sd.horas.includes(ui.jbIvH) ? (ui.jbIvH as number) : sd?.horas[0];
     if (!D.length) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("No abres en los próximos 10 días según tu horario. Revisa tu horario o llámale.", "You are not open in the next 10 days per your hours. Check your hours or call them."), cta: E2("Ir a Horario", "Go to Hours"), onCta: () => c.go("pag", "hor") });
@@ -169,7 +170,7 @@ const BN = (es: unknown): [string, string, string][] => { const E2 = (a: string,
 function editor(c: Ctx, v: string): Sec {
   const { E2, es, d } = c, edita = v.startsWith("edit:"), j0 = edita || v.startsWith("dup:") ? c.jobs?.det ?? null : null;
   if ((edita || v.startsWith("dup:")) && !j0) return noEsta(c);
-  if (!d.pro) return { blocks: [{ type: "head", t: "Jobs", onBack: c.closeDet }, { type: "lock", t: E2("Jobs es de Pro", "Jobs is Pro"), s: E2("Con Pro publicas vacantes en tu página.", "With Pro you post openings on your page."), ...ctaPro(c, E2("Ver Pro", "See Pro")) }], ed: null };
+  if (!d.pro) return { blocks: [{ type: "head", t: "Jobs", onBack: c.closeDet }, candadoPro(c, E2("Jobs es de Pro", "Jobs is Pro"), E2("Con Pro publicas vacantes en tu página.", "With Pro you post openings on your page."))], ed: null };
   const H = c.jobs?.hor ?? { abre: [0, 1, 2, 3, 4], a: 540, z: 1020 };
   const b0: FV = j0 ? {
     t0: j0.title.es, t1: j0.title.en && j0.title.en !== j0.title.es ? j0.title.en : "", kind: j0.kind, lo: String(j0.payFrom / 100), hi: j0.payTo && j0.payTo !== j0.payFrom ? String(j0.payTo / 100) : "", tips: j0.tips,
@@ -183,8 +184,8 @@ function editor(c: Ctx, v: string): Sec {
     { type: "chips", k: E2("TIPO", "TYPE"), items: ["ft", "pt", "fds"].map((k) => ({ l: tipoL(k, es), v: x.kind === k ? "selected" : "filter", onClick: () => F.set({ kind: k }) })) },
     { type: "step", t: E2("Cuántas personas buscas", "How many people you need"), v: String(x.left), onM: () => F.set({ left: Math.max(1, x.left - 1) }), onP: () => F.set({ left: Math.min(20, x.left + 1) }) });
   out.push({ type: "group", k: E2("PAGO · SE VE COMPLETO", "PAY · SHOWN IN FULL") },
-    { type: "field", k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, pre: "$", im: "decimal", max: 6, ph: "15", onChange: (t) => F.set({ lo: t.replace(/[^\d.]/g, "").slice(0, 6) }) },
-    { type: "field", k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, pre: "$", im: "decimal", max: 6, ph: "17", onChange: (t) => F.set({ hi: t.replace(/[^\d.]/g, "").slice(0, 6) }) },
+    cajaDinero(E2, { k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, cero: false, max: 1000, ph: "15", onChange: (t) => F.set({ lo: t }) }),
+    cajaDinero(E2, { k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, cero: false, max: 1000, ph: "17", onChange: (t) => F.set({ hi: t }) }),
     { type: "rows", items: [{ icon: "dollar", t: E2("Lleva propinas", "Includes tips"), s: E2("Sale «+ propinas» junto al pago.", "Shows “+ tips” next to the pay."), tgOn: x.tips, onTg: () => F.set({ tips: !x.tips }) }] });
   out.push({ type: "group", k: E2("DÍAS Y HORARIO", "DAYS AND HOURS") },
     { type: "chips", k: E2("DÍAS", "DAYS"), items: DL.map((l, i) => ({ l, v: x.dd.includes(i) ? "selected" : "filter", onClick: () => F.set({ dd: x.dd.includes(i) ? x.dd.filter((y) => y !== i) : [...x.dd, i].sort((a, b) => a - b) }) })) },
@@ -218,7 +219,7 @@ function editor(c: Ctx, v: string): Sec {
   out.push({ type: "group", k: E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL"), link: E2("Traducir con El Compa", "Translate with El Compa"), onLink: traducir },
     { type: "field", k: E2("PUESTO EN INGLÉS", "POSITION IN ENGLISH"), val: x.t1, max: 50, count: `${x.t1.length}/50`, ph: E2("Si lo dejas vacío, sale en español.", "Leave empty to show the Spanish one."), onChange: (t) => F.set({ t1: t.slice(0, 50) }) });
   if (x.d0.trim()) out.push({ type: "field", k: E2("DESCRIPCIÓN EN INGLÉS", "DESCRIPTION IN ENGLISH"), val: x.d1, area: true, rows: 3, max: 300, count: `${x.d1.length}/300`, onChange: (t) => F.set({ d1: t.slice(0, 300) }) });
-  const lo = Number(x.lo) || 0, hi = Number(x.hi) || 0, loC = Math.round(lo * 100), hiC = hi > lo ? Math.round(hi * 100) : null;
+  const loC = centavosDe(x.lo, 0) || 0, hiE = centavosDe(x.hi, 0), lo = loC / 100, hi = hiE / 100, hiC = hiE > loC ? hiE : null;
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW CLIENTS SEE IT"), items: [
     { icon: "brief", t: (es ? x.t0.trim() : x.t1.trim() || x.t0.trim()) || E2("Puesto", "Position"), s: `${tipoL(x.kind, es)} · ${lo ? pagoLargo(loC, hiC, x.tips, es) : E2("Falta el pago", "Pay missing")}`, compact: true, chev: false },
     { icon: "clock", t: `${diasL(x.dd, es)} · ${horarioL(x.h0, x.h1)}`, compact: true, chev: false },
@@ -230,13 +231,13 @@ function editor(c: Ctx, v: string): Sec {
   if (borrador) out.push({ type: "rows", items: [{ icon: "bolt", t: E2("Publicar al guardar", "Post on save"), s: x.pub ? E2("Sale en la pestaña Jobs de tu página.", "Shows in the Jobs tab of your page.") : E2("Apagado: queda como borrador. Solo tú la ves.", "Off: saved as a draft. Only you see it."), tgOn: x.pub, onTg: () => F.set({ pub: !x.pub }) }] });
   const todo = [x.t0, x.d0, x.t1, x.d1, ...x.req.flat(), ...x.ben.flat()].join(" "), hit = todo.match(PROHIBIDO)?.[0];
   const miss = [x.t0.trim().length < 3 ? E2("puesto", "position") : null, lo < 7.25 ? E2(`pago por hora desde ${usd(725)} (el mínimo de Pensilvania)`, `hourly pay from ${usd(725)} (the Pennsylvania minimum)`) : null,
-    x.hi && hi < lo ? E2("«hasta» mayor que «desde»", "“up to” above “from”") : null, !x.dd.length ? E2("al menos un día", "at least one day") : null].filter(Boolean);
+    x.hi && !(hi >= lo) ? E2("«hasta» mayor que «desde»", "“up to” above “from”") : null, !x.dd.length ? E2("al menos un día", "at least one day") : null].filter(Boolean);
   if (hit) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Quita «${hit}»: To’Latino no deja pedir CV, papeles, estatus, SSN ni pago para aplicar.`, `Remove “${hit}”: To’Latino does not allow asking for a resume, papers, status, SSN or a fee to apply.`) });
   else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
-    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
-      les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }),
+    apply: (y: FV, ok) => noSiMal([y.lo, leerDinero], [y.hi, leerDinero]) ?? vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: centavosDe(y.lo, 0) / 100, hi: y.hi.trim() ? centavosDe(y.hi) / 100 : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
+      les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }, ok),
     toast: borrador && !x.pub ? E2("Guardada como borrador.", "Saved as a draft.") : edita && j0?.st !== "draft" ? E2("Guardado · ya se ve en la pestaña Jobs de tu página", "Saved · it shows in the Jobs tab of your page") : E2("Publicada en la pestaña Jobs de tu página.", "Posted in the Jobs tab of your page."),
     onDone: edita && j0 ? () => c.det(`vac:${j0.id}`) : () => c.go("mod", "jobs"),
   } };

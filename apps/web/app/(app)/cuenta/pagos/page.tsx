@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misTarjetas } from "@/lib/cobros";
+import { llave } from "@/lib/llaves-proveedores";
 import { misMovimientos } from "@/lib/movimientos";
 import { yoMarco } from "../yo";
 import { Pagos } from "./Pagos";
@@ -15,6 +16,6 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/pagos")}`);
-  const [me, tarjetas, mov] = await Promise.all([yoMarco(u, lang === "es"), misTarjetas(u.id), misMovimientos(u.id, typeof sp.c === "string" ? sp.c.slice(0, 60) : null)]);
-  return <Pagos es={lang === "es"} yo={me} tarjetas={tarjetas} mov={mov} pagina={typeof sp.c === "string"} />;
+  const [me, tarjetas, mov, pk] = await Promise.all([yoMarco(u, lang === "es"), misTarjetas(u.id), misMovimientos(u.id, typeof sp.c === "string" ? sp.c.slice(0, 60) : null), llave("STRIPE_PUBLISHABLE_KEY")]);
+  return <Pagos es={lang === "es"} yo={me} tarjetas={tarjetas} pk={pk} mov={mov} pagina={typeof sp.c === "string"} />;
 }

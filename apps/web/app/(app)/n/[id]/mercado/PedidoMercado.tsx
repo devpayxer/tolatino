@@ -17,7 +17,8 @@ import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlc
 import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
 import { cargosDe } from "@/lib/margenes-calculo";
 import { refrescar } from "@/lib/nativo/senal";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
+import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -43,7 +44,8 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   // clave nueva y se manda la anterior, para que el servidor suelte la verificación que quedó con el monto viejo.
   const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
   const sinRespuesta = useRef<string[]>([]); // las claves enviadas que nadie contestó (sin señal): el servidor mira si alguna ya es un pedido
-  if (!intento.current.clave) intento.current.clave = uuid();
+  const contestado = useRef(false); // Seguridad · S-65 · el último envío tuvo un «no»: va la llave que diga el servidor
+  const llave = useLlave("mercado", o.negocio.id, es, yo, (ver) => { olvidarIntento("mercado", o.negocio.id); intento.current = { clave: "", total: null }; sinRespuesta.current.length = 0; if (ver) guardarCarritoMerc(null); });
   // 9al-8 · Alcohol (plan alcohol §4.2): la edad se pide aquí (la fecha vive solo mientras se escribe), se paga con tarjeta y el rechazo de la base se dice con su
   // motivo. Todo detrás de las banderas del servidor: sin alcohol vendible no hay productos 21+ que pedir y esta parte no sale.
   const [fechaN, setFechaN] = useState(""), [confirmaE, setConfirmaE] = useState(false), [vigenteE, setVigenteE] = useState<boolean | null>(null), [errEdad, setErrEdad] = useState<string | null>(null);
@@ -83,14 +85,24 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     if (miss.length || ocupado || !hora) return;
     setOcupado(true); setError(null); setAlcErr(null); setErrEdad(null);
     const monto = local ? total : retener;
+    // Seguridad · S-65
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
+    const contenido = lineas.map((x) => x.l), previo = intento.current.total === null ? leerIntento("mercado", o.negocio.id, contenido) : null;
+    if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
-    if (intento.current.total !== null && intento.current.total !== monto) { anterior = intento.current.clave; intento.current = { clave: uuid(), total: monto }; }
+    if (contestado.current && !previo && intento.current.clave !== llave.clave.current) { anterior = intento.current.clave; intento.current.clave = llave.clave.current; }
+    contestado.current = false;
+    if (!intento.current.clave) intento.current.clave = llave.clave.current;
+    if (intento.current.total !== null && intento.current.total !== monto) { anterior = intento.current.clave; const sinOtra = await llave.otra(); if (sinOtra) { setError(llave.dice(sinOtra)); setOcupado(false); return; } intento.current = { clave: llave.clave.current, total: monto }; }
     else intento.current.total = monto;
     const clave = intento.current.clave, anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
     sinRespuesta.current = [...anteriores, clave];
+    guardarIntento("mercado", o.negocio.id, contenido, { clave, total: monto, sin: sinRespuesta.current });
     const r = await enviarMercado({ negocio: o.negocio.id, clave, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio, total, retener }, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
-      .then((x) => { sinRespuesta.current = []; return x; })
+      .then((x) => { sinRespuesta.current = []; if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("mercado", o.negocio.id); return x; })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/mercado/${r.numero}` : null))) { setOcupado(false); return; }
+    contestado.current = !r.ok && !("verificar" in r && r.verificar);
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }
     setOcupado(false);
@@ -214,6 +226,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
         <Button icon={soloTarjeta ? "card" : "bag"} disabled={(yo && miss.length > 0 && !soloTarjeta) || ocupado} onClick={enviarO}>{ocupado ? E2("Enviando…", "Sending…") : soloTarjeta ? tarjetaL2 : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button>
       </div>
       {V.hoja}
+      {llave.hoja}
       {edit && editada && <HojaMerc key={`${edit.i}-${JSON.stringify(editada.p.grp)}`} es={es} p={editada.p} linea={editada.l} puede foto={editada.p.foto} avisoCaja={edit.msg} onClose={() => setEdit(null)} onOk={(x) => guardarLinea(edit.i, x)} cta={E2("Guardar cambios", "Save changes")}
         precio={<span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{`${money(editada.p.cents)}${editada.p.k === "peso" ? "/lb" : ""}`}</span>} />}
       {hoja && pago && (

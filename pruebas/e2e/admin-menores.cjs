@@ -87,9 +87,9 @@ const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
   // ADM-14 · Atrás: la caja dice lo que muestra la lista.
   await ad.goto(B + '/admin/usuarios');
   const caja = ad.getByLabel('Buscar usuario');
-  for (const q of ['Lucía', 'Héctor']) { await caja.fill(q); await caja.press('Enter'); ok(await espera(() => decodeURIComponent(ad.url()).includes(`q=${q}`)), `ADM-14: busca ${q}`); }
+  for (const q of ['Lucía', 'Héctor']) { const de = ad.url(); await caja.fill(q); await caja.press('Enter'); ok(await espera(() => ad.url() !== de && /[?&]b=/.test(ad.url())) && !decodeURIComponent(ad.url()).includes(q), `ADM-14: busca ${q}, sin decirlo en la dirección (S-75)`); }
   await ad.goBack();
-  ok(await espera(async () => decodeURIComponent(ad.url()).includes('q=Lucía') && (await caja.inputValue()) === 'Lucía'), 'ADM-14: tras «Atrás», la caja dice Lucía');
+  ok(await espera(async () => !decodeURIComponent(ad.url()).includes('Lucía') && (await caja.inputValue()) === 'Lucía'), 'ADM-14: tras «Atrás», la caja dice Lucía');
 
   // TAR-5 · Un voto, en singular (ES y EN).
   const voto = await nueva(390, 844); await entrar(voto, VOTANTE.replace(/^\+1/, ''));

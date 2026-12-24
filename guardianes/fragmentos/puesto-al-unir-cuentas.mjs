@@ -12,8 +12,8 @@ export function puestoAlUnirCuentas({ existsSync, readFileSync, readdirSync, fal
   const pide = (f, t, x, msg) => { if (!(typeof x === "string" ? t.includes(x) : x.test(t))) falla(G, f, 0, msg); };
   // (1) El mapa y el orden.
   pide(MD, readFileSync(MD, "utf8"), /"mercado_puestos": \{[^\n]*"col": "vendedor_id", "accion": "vaciar", "exporta": "puestos_que_llevas", "fusion": "mover"/, "el puesto que lleva la cuenta que se va pasa a la que queda (mercado_puestos.vendedor_id: «mover»)");
-  const fu = sinComent(F), mueve = fu.indexOf('x.fusion === "mover" && x.rol === "persona"'), cierra = fu.indexOf("update users set status = 'merged'");
-  if (mueve < 0 || cierra < 0 || mueve > cierra) falla(G, F, 0, "fusionar mueve los puestos ANTES de cerrar la cuenta: al cerrarla, la base suelta los que queden");
+  const fu = sinComent(F), une = fu.indexOf("export async function fusionar("), mueve = fu.indexOf('x.fusion === "mover" && x.rol === "persona"', une), cierra = fu.indexOf("update users set status = 'merged'", une);
+  if (une < 0 || mueve < 0 || cierra < 0 || mueve > cierra) falla(G, F, 0, "fusionar mueve los puestos ANTES de cerrar la cuenta: al cerrarla, la base suelta los que queden");
   if (/mercado_puestos(?!\.vendedor_id)/.test(fu)) falla(G, F, 0, "fusionar no escribe los puestos por su cuenta: solo por el mapa (la fila que hoy nombra a la cuenta que se va)");
   // (2) La última definición de la base.
   let pa = "", ar = DM, so = "";

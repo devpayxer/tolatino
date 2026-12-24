@@ -73,7 +73,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   const QRG = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('repUsr', 'user', $1, 'hzl', 'normal') returning id::text`, [G])).id;
   // Las dos fusiones (la real, lib/datos/fusionar.ts): E → G y después G → H. Las pide V y las aprueba K (nadie del equipo todavía).
   const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': require(ENT.RAIZ + '/packages/db/mapa-de-datos.json') });
-  const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
+  const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs, '../derechos': { alFusionarCuentas: async () => undefined }, './fusion-dinero': cargar('apps/web/lib/datos/fusion-dinero.ts'), './al-unir': cargar('apps/web/lib/datos/al-unir.ts') });
   for (const [de, a] of [[E, G], [G, H]]) {
     const r = await D.tx((c) => F.fusionar(c, { desde: de, hacia: a, pidio: V, aprobo: K, motivo: `Prueba equipo9b ${RUN}`, cambio: null }));
     if (!r.ok) throw new Error(`la fusión de la prueba no se hizo: ${r.msg}`);
@@ -94,8 +94,10 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   // Nombres al azar y distintos entre sí: un negocio oculto entra a «Posibles duplicados» (biz_dup_probe) si su nombre se parece al de otro de la ciudad, y
   // «Negocio de Hilda [eq9b …]» y los de otras corridas llenaban esa lista (neg9n8 no encontraba su par). Al final se cierran.
   const nombre = () => Array.from({ length: 2 }, () => Array.from({ length: 7 }, (_, i) => (i % 2 ? 'aeiou' : 'bcdfgjklmnprstvz')[crypto.randomInt(0, i % 2 ? 5 : 16)]).join('')).join(' ');
-  await q(`insert into businesses (id, city_id, category_id, name, owner_user_id, status) values ($1, 'hzl', 'NEG-FOOD', $2, $3, 'hidden'), ($4, 'hzl', 'NEG-FOOD', $5, $6, 'hidden'), ($7, 'hzl', 'NEG-FOOD', $8, $9, 'hidden')`,
-    [NH, nombre(), H, NG, nombre(), G, NV, nombre(), V]);
+  await q(`insert into businesses (id, city_id, category_id, name, owner_user_id, status) values ($1, 'hzl', 'NEG-FOOD', $2, $3, 'hidden'), ($4, 'hzl', 'NEG-FOOD', $5, null, 'hidden'), ($6, 'hzl', 'NEG-FOOD', $7, $8, 'hidden')`,
+    [NH, nombre(), H, NG, nombre(), NV, nombre(), V]);
+  // 24 dic (S-113) · Hoy una cuenta unida no recibe un negocio: el de Gabi es una fila de antes, puesta sin los disparadores.
+  await D.tx(async (c) => { await c.query(`set local session_replication_role = 'replica'`); await c.query(`update businesses set owner_user_id = $1::uuid where id = $2`, [G, NG]); });
   const cambio = async (type, kind, target, payload, quien = K) => {
     const id = (await q1(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, reason, requested_by) values ($1, $2, $3, 'hzl', $4::jsonb, $5, $6) returning id::text`, [type, kind, target, JSON.stringify(payload), `Prueba ${TAG}`, quien])).id;
     return (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('cambio', 'sensitive_change', $1, $2, 'hzl') returning id::text`, [id, kind === 'business' ? target : null])).id;
@@ -249,7 +251,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       ok((await ARP.dlvSancionar(H, 'aviso', '0', 'Prueba equipo9b', null)).mensaje === REPA && (await ARP.dlvLevantar(DSH, 'Prueba equipo9b')).mensaje === REPA,
         'la sanción de repartidor de su persona: ni sancionarse ni levantarse la suspensión');
       const DEV = 'Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.';
-      ok((await ATX.devolverTx(OPH, '5', 'Prueba equipo9b', crypto.randomUUID())).mensaje === DEV && (await ASO.sopDevolver(TKH, '5', crypto.randomUUID(), 'Te devolvemos lo de tu pedido', null)).mensaje === DEV,
+      ok((await ATX.devolverTx(OPH, '5', 'Prueba equipo9b', crypto.randomUUID(), 0)).mensaje === DEV && (await ASO.sopDevolver(TKH, '5', crypto.randomUUID(), 'Te devolvemos lo de tu pedido', null)).mensaje === DEV,
         'no se devuelve dinero a sí misma (Transacciones › Devolver y Soporte › Resolver y devolver)');
       // 30 nov (tercera revisión de Fable, I1/I2) · Colas › Ayuda (resolver, con o sin dinero, reponer, la posible estafa) y «Devolver otra vez», sin excepción.
       const AYUDA = 'Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.';

@@ -21,7 +21,7 @@ const avisos = { avisar: async (u, t, v) => { avisados.push([t, v, u]); return t
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos }, MEDIOS = { mediosListos: () => true, borrarObjeto: async () => undefined, leerObjeto: async () => null, existeObjeto: async () => false };
 const P = cargarApp('apps/web/lib/puestos.ts', S), F = cargarApp('apps/web/lib/datos/fusionar.ts', S);
 const PU = cargarApp('apps/web/lib/datos/purgar.ts', { ...S, 'apps/web/lib/medios.ts': MEDIOS }), XP = cargarApp('apps/web/lib/datos/exportar.ts', { ...S, 'apps/web/lib/medios.ts': MEDIOS });
-const uuid = () => crypto.randomUUID(), TODAS = { cat: true, ord: true };
+const PAGINAS = [], uuid = () => crypto.randomUUID(), TODAS = { cat: true, ord: true };
 const persona = async (n) => { const tel = await telNuevo(q1); return { id: (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Apellido') returning id::text`, [tel, n])).id, tel }; };
 const lleva = async (s) => (await q1(`select vendedor_id::text as v from mercado_puestos where id = $1::bigint`, [s])).v;
 const no = async (p, hint) => { try { await p; return false; } catch (e) { return e.hint === hint; } };
@@ -95,6 +95,14 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     const Dp = await persona('Sol'), Hp = await persona('Sol'), Sp = await puesto('Nopales', Dp, PROPIO); await q(`update businesses set owner_user_id = $2::uuid where id = $1`, [PROPIO, Hp.id]);
     ok((await unir(Dp, Hp)).ok && (await lleva(Sp)) === Hp.id, 'si queda la dueña del mercado, lleva el puesto, como al aceptar una invitación suya');
 
+    // «Ver su página»: el negocio se transfiere antes de unir; la página sigue solo si quedó en manos de la cuenta que queda.
+    const [De, He, Dt, Ht] = [await persona('Ada'), await persona('Ada'), await persona('Inés'), await persona('Inés')], pag = async (n, u) => { const id = `fupu-${n}-${RUN}`; await q(`insert into businesses (id, city_id, category_id, name, status, owner_user_id) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', $3::uuid)`, [id, `Página ${n} ${RUN}`, u]); PAGINAS.push(id); return id; };
+    const [Spa, Spb] = [await puesto('Tamales', De), await puesto('Atole', Dt)], [Pa, Pb] = [await pag('suya', De.id), await pag('otra', Dt.id)];
+    for (const [s, p, nuevo] of [[Spa, Pa, He.id], [Spb, Pb, ANA.id]]) { await q(`update mercado_puestos set pagina_id = $2 where id = $1::bigint`, [s, p]); await q(`update businesses set owner_user_id = $2::uuid where id = $1`, [p, nuevo]); }
+    const pagina = async (s) => (await q1(`select pagina_id as p from mercado_puestos where id = $1::bigint`, [s])).p;
+    ok((await unir(De, He)).ok && (await lleva(Spa)) === He.id && (await pagina(Spa)) === Pa, 'la página enlazada sigue si la cuenta que queda es la dueña de ese negocio');
+    ok((await unir(Dt, Ht)).ok && (await lleva(Spb)) === Ht.id && (await pagina(Spb)) === null, 'si el negocio pasó a otra persona, el puesto pasa sin la página');
+
     console.log('6 · Repetir, la carrera y la cadena');
     const foto = async () => JSON.stringify((await q(`select id, vendedor_id, vendedor_at, removed_at from mercado_puestos where business_id = any($1) order by id`, [[B, PROPIO]])).rows), f0 = await foto(), rep = await unir(D1, H1);
     ok(!rep.ok && f0 === (await foto()) && (await q1(`select count(*)::int as n from account_merges where from_user_id = $1::uuid`, [D1.id])).n === 1, 'repetida, no duplica ni pierde');
@@ -119,7 +127,7 @@ const no = async (p, hint) => { try { await p; return false; } catch (e) { retur
     ok(pg.ok && pg.pendientes === 0 && (await lleva(Sa)) === null && (await q1(`select count(*)::int as n from mercado_puestos where vendedor_id = any($1::uuid[])`, [[Da.id, Ha.id]])).n === 0 && (await q1(`select removed_at from mercado_puestos where id = $1::bigint`, [Sa])).removed_at === null, 'al borrar la cuenta, los puestos vuelven al mercado y no queda nada suyo', pg);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
-    await q(`update businesses set status = 'suspended' where id = any($1)`, [[B, PROPIO]]).catch(() => undefined);
+    await q(`update businesses set status = 'suspended' where id = any($1)`, [[B, PROPIO, ...PAGINAS]]).catch(() => undefined);
     await db.end().catch(() => undefined); await Promise.race([app.end(), new Promise((s) => setTimeout(s, 1000))]).catch(() => undefined);
   }
   console.log(`\n${fallas ? '✗' : '✓'} fusion-puestos: ${checks - fallas}/${checks}`);

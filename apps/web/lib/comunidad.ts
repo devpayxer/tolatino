@@ -1,6 +1,8 @@
 import "server-only";
+import { DE_SU_APARATO_SQL } from "./voto-aparato";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
 import { cfgSql, valor } from "./config";
@@ -100,27 +102,27 @@ export type Fila = {
 
 /* Votos, guardados y voto de encuesta de quien mira, para una página entera (una consulta). */
 async function propios(ids: string[], viewer: string) {
-  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null }>();
-  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null }>(
-    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o
+  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null; a: boolean }>();
+  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null; a: boolean }>(
+    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o, pv.opt is null and exists (select 1 from com_poll_votes va where va.post_id = x.id and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "null::uuid")}) as a
        from unnest($1::bigint[]) as x(id)
        left join com_votes v on v.target_kind = 'post' and v.target_id = x.id and v.user_id = $2
        left join com_saves s on s.post_id = x.id and s.user_id = $2
        left join com_poll_votes pv on pv.post_id = x.id and pv.user_id = $2`, [ids, viewer]);
-  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o }]));
+  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o, a: x.a }]));
 }
 
 /* La encuesta como la ve quien mira (prototipo: show = voted || closed): los votos y los % (los calcula el servidor) solo después
-   de votar o al cerrar; antes no salen del servidor. */
-export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean): NonNullable<Pub["encuesta"]> {
+   de votar o al cerrar; antes no salen del servidor. Si ya se votó desde su aparato con otra cuenta tampoco: con pocos votos dirían qué votó esa persona. */
+export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean, aparato = false): NonNullable<Pub["encuesta"]> {
   const ver = mio != null || cerrada, n = opts.map((_, i) => (ver ? conteo[i] ?? 0 : 0)), pc = porcentajes(n);
-  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver };
+  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver, aparato };
 }
 
 export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
   const [mio, A] = await Promise.all([propios(filas.map((f) => f.id), viewer), autores(filas.map((f) => f.autor).filter((x): x is string => !!x))]);
   return filas.map((f) => {
-    const p = mio.get(f.id) ?? { v: 0, s: false, o: null }, oficial = f.author_kind === "official";
+    const p = mio.get(f.id) ?? { v: 0, s: false, o: null, a: false }, oficial = f.author_kind === "official";
     const a: Autor = oficial ? { id: null, nombre: f.oficial?.es ?? "To'Latino", ini: "TL", foto: SELLO_OFICIAL, rango: 0, oficial: true } : (({ ciudad: _c, ...x }) => (void _c, x))(A(f.autor!));
     const lugar: Bi = oficial ? { es: f.ciudad_nombre, en: f.ciudad_nombre } : f.invitado ? { es: `Invitado · de ${f.invitado}`, en: `Visitor · from ${f.invitado}` } : f.zona ?? { es: f.ciudad_nombre, en: f.ciudad_nombre };
     const mia = !!f.autor && f.autor === viewer;
@@ -132,7 +134,7 @@ export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
       negocio: f.biz_id ? { id: f.biz_id, nombre: f.biz_name!, meta: { es: meta("es"), en: meta("en") }, foto: f.biz_foto, verificado: f.biz_ver, para: f.para ?? [] } : null,
       fotos: f.fotos ?? [], revision: mia ? f.revision ?? 0 : 0,
       fuente: f.fuente_url && f.fuente_medio ? { url: f.fuente_url, medio: f.fuente_medio, dominio: dominioDe(f.fuente_url) } : null,
-      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada) : null,
+      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada, p.a) : null,
       up: f.up, dn: f.dn, score: f.score, miVoto: p.v, guardada: p.s, comentarios: f.cms,
     };
   });
@@ -287,6 +289,7 @@ async function ponerFotos(c: PoolClient, userId: string, post: string, fotos: st
 }
 
 export type Entrada = Borrador;
+const UUID_FOTO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* AO 5b · `extra.fuente`: el enlace a la fuente de una nota de una voz de la casa (solo lo pasa lib/compa/noticias.ts; la acción de los vecinos nunca,
    y la base lo rechaza si quien publica no es una voz: com_posts_fuente_anfitrion). */
 export async function publicar(userId: string, ciudad: string, p: Entrada, extra: { fuente?: { url: string; medio: string } } = {}): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
@@ -301,6 +304,14 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     // 5d · La sanción viva decide (silencio o «bloquear publicación»: hasta cuándo y por qué).
     const e = await efectoSancion(c, userId);
     if (!e.publicar) return noPuede(e, { es: "publicar", en: "post" });
+    // Seguridad · S-65
+    await unoPorUno(c, "publicar", userId);
+    const igual = (await c.query<{ id: string }>(
+      `select p.id::text from com_posts p where p.author_user_id = $1::uuid and p.created_at > now() - interval '10 minutes' and p.city_id = $2 and p.kind = $3 and p.body = $4 and p.status in ('visible', 'hidden') and p.business_id is not distinct from $5::text
+          and p.poll_options is not distinct from $6::text[] and coalesce((select array_agg(m.id order by m.id) from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status in ('visible', 'review')), '{}') = coalesce((select array_agg(x order by x) from unnest($7::uuid[]) x), '{}')
+        order by p.id desc limit 1`,
+      [userId, ciudad, p.kind, p.body.trim(), p.kind === "recomendacion" ? String(p.business) : null, p.kind === "encuesta" ? (p.opts ?? []).map((x) => x.trim()).filter(Boolean) : null, p.kind === "encuesta" ? [] : (p.fotos ?? []).map(String).filter((x) => UUID_FOTO.test(x))])).rows[0];
+    if (igual) return { ok: true as const, id: igual.id, crisis: false, ya: true as const };
     // Límite del día (día local; la mitad el primer día de la cuenta). Las borradas cuentan.
     const lim = await limiteDia(c, userId, "publicaciones");
     if (!lim.ok) return lim;
@@ -331,6 +342,7 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     throw e;
   });
   if (!r.ok) return r;
+  if ("ya" in r) return { ok: true, id: r.id, crisis: false, revision: 0 };
   const { revision } = await revisarFotosCom(r.id);
   return { ok: true, id: r.id, crisis: r.crisis, revision };
 }

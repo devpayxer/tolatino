@@ -1,11 +1,12 @@
 "use client";
 /* APP-NEG-GALERIA (diseño «To'Latino Galería»): cuadrícula de fotos del negocio, visor a pantalla completa (flechas,
    deslizar, teclado) y «Reportar foto». Las fotos de los vecinos (reseñas) se suman cuando existan las reseñas (Fase 2). */
-import { conRed } from "@/lib/con-red";
+import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { reportarFoto } from "../../../acciones";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "IconButton" | "Button";
@@ -16,7 +17,8 @@ type Foto = { id: string; chica: string; grande: string; reportada: boolean };
 type Textos = Record<string, string | undefined>;
 const fondo = (u: string, w: number) => ({ backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" });
 
-export function Galeria({ g, inicial, conSesion, t, motivos }: {
+export function Galeria({ es, g, inicial, conSesion, t, motivos }: {
+  es: boolean;
   g: { id: string; nombre: string; fotos: Foto[] }; inicial: number; conSesion: boolean; t: Textos; motivos: { k: string; l: string }[];
 }) {
   const router = useRouter();
@@ -24,6 +26,7 @@ export function Galeria({ g, inicial, conSesion, t, motivos }: {
   const [rep, setRep] = useState<{ why: string; note: string; sent: boolean; id: string } | null>(null);
   const [reportadas, setReportadas] = useState(() => new Set(g.fotos.filter((f) => f.reportada).map((f) => f.id)));
   const [enviando, setEnviando] = useState(false);
+  const [falloRep, setFalloRep] = useState<{ es: string; en: string } | null>(null);
   const toque = useRef<number | null>(null);
   const n = g.fotos.length;
   const ir = (d: number) => n > 1 && setVi((v) => (((v + d) % n) + n) % n);
@@ -45,15 +48,17 @@ export function Galeria({ g, inicial, conSesion, t, motivos }: {
   const pedirReporte = () => {
     if (!x) return;
     if (!conSesion) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${g.id}/fotos?at=${vi}`)}`);
+    setFalloRep(null);
     setRep({ why: "", note: "", sent: false, id: x.id });
   };
   const enviar = async () => {
     if (!rep?.why || enviando) return;
-    setEnviando(true);
+    setEnviando(true); setFalloRep(null);
     const r = await conRed(() => reportarFoto(rep.id, rep.why, rep.note));
     setEnviando(false);
     if (r.ok) { setReportadas((s) => new Set(s).add(rep.id)); setRep({ ...rep, sent: true }); }
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(`/n/${g.id}/fotos?at=${vi}`)}`);
+    else setFalloRep(esFallo(r) ? r.msg : { es: "No se pudo. Prueba de nuevo.", en: "Could not do it. Try again." });
   };
 
   return (
@@ -165,6 +170,7 @@ export function Galeria({ g, inicial, conSesion, t, motivos }: {
                   <textarea value={rep.note} onChange={(e) => setRep({ ...rep, note: e.target.value.slice(0, 200) })} placeholder={t.notaPh} rows={3}
                     className="w-full resize-none rounded-[13px] border-[1.5px] border-line-strong px-3.5 py-3 text-[14px] font-medium leading-[1.45] outline-none" />
                 </label>
+                {falloRep && <div role="alert" className="text-[13px] font-semibold leading-[1.45] text-danger">{dosIdiomas(es, falloRep.es, falloRep.en)}</div>}
                 <div className="flex flex-col gap-2">
                   <div className="flex"><Button block disabled={!rep.why || enviando} onClick={enviar}>{t.enviar}</Button></div>
                   <div className="flex"><Button variant="secondary" block onClick={() => setRep(null)}>{t.cancelar}</Button></div>

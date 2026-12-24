@@ -2,7 +2,7 @@
 -- mercado al cerrar la cuenta que se va, y la persona dejaba de verlo. El mapa de datos dice ahora «mover» (mercado_puestos.vendedor_id) y fusionar lo mueve ANTES
 -- de cerrar esa cuenta. Aquí, la base:
 --   · puestos_antes (la de 0558, igual en lo demás): quien lleva un puesto no cambia por otra persona, lo escriba quien lo escriba, salvo dentro de esa fusión.
---     Quitar al vendedor (a nadie) y aceptar una invitación (de nadie a alguien) siguen igual.
+--     Quitar al vendedor (a nadie) y aceptar una invitación (de nadie a alguien) siguen igual. La página que enlazó se conserva solo si es de la cuenta que queda.
 --   · users_puestos_soltar no cambia: si algo quedara en la cuenta fusionada, vuelve al mercado.
 -- compatible: la app anterior solo pone un vendedor donde no hay ninguno, o lo quita. Vuelta atrás: la función de 0558 y «no» en el mapa.
 begin;
@@ -21,6 +21,11 @@ begin
     -- De una persona a otra, solo al unir sus dos cuentas (fusion_en_curso: de ESA cuenta a ESA otra, dentro de esa transacción). Lo demás pasa por el mercado: quitar e invitar.
     if old.vendedor_id is not null and new.vendedor_id is not null and new.vendedor_id is distinct from old.vendedor_id and not fusion_en_curso(old.vendedor_id, new.vendedor_id) then
       raise exception 'puestos: quien lleva un puesto no cambia por otra persona' using errcode = '23514', hint = 'puesto_fijo';
+    end if;
+    -- Al pasar a la cuenta que queda, «Ver su página» sigue solo si esa cuenta es la dueña de ese negocio y está activo.
+    if new.pagina_id is not null and new.vendedor_id is distinct from old.vendedor_id and fusion_en_curso(old.vendedor_id, new.vendedor_id)
+       and not exists (select 1 from businesses b where b.id = new.pagina_id and b.owner_user_id = new.vendedor_id and b.status = 'active') then
+      new.pagina_id := null;
     end if;
     -- El vendedor cambia lo suyo; el nombre, el lugar, los días, quién lo lleva y si To'Latino lo ocultó, no. (Dejar de llevarlo, sí.)
     if (select acceso_usuario()) is not null and ((new.nombre, new.lugar, new.dias, new.status, new.hidden_reason, new.hidden_by, new.removed_at) is distinct from (old.nombre, old.lugar, old.dias, old.status, old.hidden_reason, old.hidden_by, old.removed_at)

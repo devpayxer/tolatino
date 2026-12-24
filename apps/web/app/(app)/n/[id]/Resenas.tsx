@@ -10,6 +10,7 @@ import { masResenas, reportarRes, utilResena } from "./acciones-resena";
 import { LineaTr, useTraducir, type Tr } from "../../Traducir";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { useAvisoFallo } from "../../AvisoFallo";
 
 type N = "Icon" | "Button" | "Chip" | "ReviewCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -178,7 +179,8 @@ export function useResenas(r: ResumenResenas | null, negocioId: string, sesion: 
     setUtil((u) => ({ ...u, [c.id]: { on: !cur.on, n: cur.n + (cur.on ? -1 : 1) } }));
     const x = await utilResena(c.id).catch(() => null);
     if (x?.ok) setUtil((u) => ({ ...u, [c.id]: { on: x.on, n: x.n } }));
-    else { setUtil((u) => ({ ...u, [c.id]: cur })); if (x && "entrar" in x && x.entrar) entrar(); else if (x && !x.ok) avisar(es ? x.msg.es : x.msg.en); }
+    else { setUtil((u) => ({ ...u, [c.id]: cur })); if (x && "entrar" in x && x.entrar) entrar(); else if (x && !x.ok) avisar(es ? x.msg.es : x.msg.en);
+      else avisar(es ? "No se pudo. Revisa tu conexión." : "Could not do it. Check your connection."); }
   };
   const abrirRep = (c: Tarjeta) => { if (!sesion) return entrar(); setRep({ id: c.id, name: c.name, when: revWhen(c.d, es), why: "", note: "", sent: false, err: null, busy: false }); };
   const enviarRep = async () => {
@@ -421,16 +423,17 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
   const [q, setQ] = useState<{ f: string; star: number; sort: string }>({ f: "all", star: 0, sort: "rec" });
   const [lista, setLista] = useState<{ cards: Tarjeta[]; n: number; cursor: string | null } | null>(null);
   const [cargando, setCargando] = useState(false);
-  const pedir = async (nq: typeof q, cursor: string | null) => {
+  const [fallo, decir] = useAvisoFallo();
+  const pedir = async (nq: typeof q, cursor: string | null, toque = true) => {
     setCargando(true);
     const x = await masResenas(v.negocioId, { ...nq, cursor, miembro: v.r.miembro }).catch(() => null);
     setCargando(false);
-    if (!x) return;
+    if (!x) { if (toque) decir(E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.")); return; }
     setLista((l) => (cursor && l ? { cards: [...l.cards, ...x.cards], n: x.n, cursor: x.cursor } : x));
   };
   // Primera carga al abrir la pestaña.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (r.n > 0) void pedir(q, null); }, []);
+  useEffect(() => { if (r.n > 0) void pedir(q, null, false); }, []);
   const cambiar = (o: Partial<typeof q>) => { const nq = { ...q, ...o }; setQ(nq); void pedir(nq, null); };
   const filt = q.f !== "all" || !!q.star;
   const asp = aspectos(v), rich = r.n >= 5;
@@ -572,6 +575,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
     <div data-screen-label="Ficha · reseñas · desktop" className="grid grid-cols-[minmax(240px,270px)_minmax(0,1fr)] items-start gap-9 pt-6">
       <div className="sticky top-[96px] flex flex-col gap-4">{cabeza}{barras}{aspB}{temasB}{cta}{como}</div>
       <div className="flex min-w-0 flex-col gap-4">{top}{filtros}</div>
+      {fallo}
     </div>
   );
   return (
@@ -584,6 +588,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       {top}
       {filtros}
       {como}
+      {fallo}
     </div>
   );
 }

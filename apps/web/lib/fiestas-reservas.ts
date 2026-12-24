@@ -1,7 +1,8 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { sinCobro } from "./encendido-pendiente";
@@ -10,7 +11,7 @@ import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registra
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
-import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 type Q = PoolClient | ReturnType<typeof db>;
 import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
@@ -139,8 +140,11 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "fiesta", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('fiesta:' || $1 || ':' || $2))`, [negocio, f.day]);
     const x = sinCobro("fiestas-reservas", await contexto(c, negocio, ["NEG-FIESTA"]));
     const s = x ? await servicio(c, negocio, String(f.svc)) : null;
@@ -232,6 +236,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       [op, s.id, JSON.stringify(s.name), s.k === "hora" ? calc.horas : calc.qty, s.cents, calc.tot]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "fiesta", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero };
@@ -397,6 +402,7 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
     const ya = no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status)) return ya;
+      if (await negocioSeFue(c, o.biz)) { o.past = false; o.days_to = Infinity; } // Decisión DE · si el negocio ya no da servicio, siempre es a tiempo: todo vuelve
       const razon = razonDe(o), reglaDias = diasDe(o.det.terms as Terminos | undefined);
       if (razon === "empezo") return no("Ya es la hora de tu fiesta: no se cancela desde aquí. Si nadie ha llegado, dilo con «No ha llegado».", "It is already party time: it can’t be cancelled here. If nobody has arrived, tell us with “Not here yet”.");
       const pierde = pierdeDeposito(razon) && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");

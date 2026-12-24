@@ -64,8 +64,6 @@ export function horasDeEntrega(hoy: [string, string][], ayer: [string, string][]
 export const horaTexto = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 /* Una fecha del calendario más (o menos) días: sin reloj ni zona. */
 export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-/* ¿Es una fecha que existe (el 31 de febrero, no)? */
-export const esFecha = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(`${x}T12:00:00Z`)) && masDias(x, 0) === x;
 /* Cómo se dice la fecha de un encargo («sáb, 26 de dic» · «Sat, Dec 26») y su hora de pared («10:00 AM»), en los dos idiomas. Sin reloj ni zona: la fecha y la
    hora ya vienen en las del negocio. Lo usan las pantallas y los avisos. */
 export const diaTexto = (ymd: string): Bi => {

@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { montoVisto } from "./monto-visto";
@@ -12,7 +13,7 @@ import type { Tarjeta } from "./tarjeta";
 import { llave } from "./llaves-proveedores";
 import { finDePeriodo } from "./periodo-pro";
 import { esSuNegocio } from "./su-persona";
-import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-002 · Patrocinados (canvas tolatino-master+, entrega/cambios.md C-002; migración 0173). Una sola caja para comprar un patrocinio, que usan
    los negocios (aquí) y los eventos (lib/patrocinio-evento.ts, C-003):
@@ -39,7 +40,7 @@ export type Dur = "week" | "month" | "until_event";
 export type ResPat = { ok: true; id?: string; estado?: "activo" | "reservado"; msg?: Bi; devuelto?: number; devolucion?: "en_camino" | "fallida"; aDevolver?: number } | { ok: false; msg: Bi; sinPuestos?: boolean; verificar?: Verificar };
 const no = (es: string, en: string): ResPat => ({ ok: false, msg: { es, en } });
 import { usd as __usd_money } from "./dinero-comun";
-import { qAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
 export const money = __usd_money;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -111,6 +112,12 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
    cuando la renovación esperaba que quien la paga la confirmara con su banco y no se confirmó: lo que pasó, y que no se cobró nada. */
 export const RENOV_VENCIDA: Bi = { es: "no se confirmó con tu banco a tiempo y no se cobró nada", en: "it was not confirmed with your bank in time and nothing was charged" };
 export const RENOV_BANCO_NO: Bi = { es: "tu banco no confirmó el cobro y no se cobró nada", en: "your bank did not confirm the charge and nothing was charged" };
+/* 23 dic (dinero) · El período que tocaba renovar ya pasó entero (el barrido estuvo parado): no se cobra (lib/planes.ts, lo parado no se cobra). */
+export const RENOV_PASADA: Bi = { es: "las fechas que tocaba renovar ya pasaron y no se cobró nada", en: "the dates to renew had already passed and nothing was charged" };
+/* 23 dic (dinero) · Más atrás que esto, la renovación sola empieza hoy y no el día en que terminó el anterior (vencerUno y vencerUnoEvt). */
+export const RENOV_TARDE_MS = 86_400_000;
+/* Las fechas con que se mandó una renovación en camino (las que guardan su puesto). */
+export const fechasMandadas = (d: Record<string, unknown> | undefined): { a: string; b: string } | null => typeof d?.desde === "string" && typeof d.hasta === "string" ? { a: d.desde, b: d.hasta } : null;
 export const RENOV_APAGADA: Bi = { es: "apagaste la renovación antes de confirmarla con tu banco y no se cobró nada", en: "you turned off the renewal before confirming it with your bank and nothing was charged" };
 /* 29 nov (revisión de Fable de 61f4aba) · Cuando lo que se renovaba dejó de estar publicado mientras esperaba al banco (el patrocinio de un evento no se puede
    aplicar a un evento que no se ve: la base no lo deja). */
@@ -668,6 +675,11 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
   try {
     const r = await tx(async (c): Promise<ResPat & { aviso?: { hasta: string } }> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`pat:${n.city_id}:${n.category_id}`]);
+      // Seguridad · S-65
+      const hecha = (await c.query<{ id: string }>(`select ref_id::text as id from sponsorship_payments where idem_key = $1`, [idem])).rows[0];
+      if (hecha) return { ok: true, id: hecha.id };
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: quien }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, quien, x.clave, "patrocinio", negocio); if (cb) return no(cb.es, cb.en); }
       const cruza = (await c.query(`select 1 from sponsorships where business_id = $1 and category_id = $2 and city_id = $3 and status in ('reservado', 'activo') and starts_at < $5::timestamptz and ends_at > $4::timestamptz`,
         [negocio, n.category_id, n.city_id, f.a, f.b])).rowCount;
       if (cruza) return no("Ya tienes un patrocinio en esas fechas.", "You already have a sponsorship on those dates.");
@@ -677,6 +689,9 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
       if (ren) return ren.banco ? no(RENOV_BANCO_COMPRA.es, RENOV_BANCO_COMPRA.en) : no(RENOV_CAMINO_COMPRA.es, RENOV_CAMINO_COMPRA.en);
       const vivos = (await c.query<{ n: number }>(`select patrocinio_a_la_vez($1, $2, $3::timestamptz, $4::timestamptz, null) as n`, [n.city_id, n.category_id, f.a, f.b])).rows[0]!.n;
       if (vivos >= P.puestos) return { ok: false, sinPuestos: true, msg: { es: "Ya no quedan puestos en esas fechas. No se cobró nada.", en: "There are no slots left on those dates. Nothing was charged." } };
+      // POR-2 · La tarjeta queda tomada hasta guardar el patrocinio (el último candado).
+      const fj = await fijarTarjeta(c, quien, card.pm);
+      if (!fj.ok) return { ok: false, msg: fj.mensaje };
       const cobro: Cobro = { kind: "negocio", negocio, ciudad: n.city_id, payer: quien, pm: card.pm, centavos, idem, razon: renovarDe ? "renovacion" : "compra", meta: { business_id: negocio, category_id: n.category_id }, enSesion: true };
       const p = await cobrar(cobro);
       // 3-D Secure: la hoja del banco (verificar) y la pantalla vuelve a mandar lo mismo con la misma clave; no se guardó nada.
@@ -689,6 +704,7 @@ export async function comprarPatrocinio(negocio: string, quien: string, x: Compr
       const cobrado = await capturarCobro(p, centavos);
       await anotarPago(c, { ...cobro, centavos: cobrado, ref: id, pi: p.pi, marca: p.marca, l4: p.l4 });
       otroMonto = { id, cobrado };
+      await cerrarLlave(c, quien, x.clave, "patrocinio", negocio, {}); // Seguridad · S-65
       await c.query(`update sponsorship_waits set status = 'compro' where kind = 'negocio' and business_id = $1 and status = 'espera'`, [negocio]);
       await auditarNegocio(c, quien, negocio, n.city_id, renovarDe ? "patrocinio.renovar" : "patrocinio.comprar",
         { patrocinio: id, duracion: x.dur, desde: f.a, hasta: f.b, monto: money(centavos), renovar_solo: !!x.renovar, estado: empiezaHoy ? "activo" : "reservado" });
@@ -714,6 +730,26 @@ export async function avisameLibre(negocio: string, quien: string): Promise<ResP
   if (!n) return no("Ese negocio no existe.", "That business does not exist.");
   await db().query(`insert into sponsorship_waits (kind, business_id, category_id, city_id, user_id) values ('negocio', $1, $2, $3, $4) on conflict do nothing`, [negocio, n.category_id, n.city_id, quien]);
   return { ok: true };
+}
+
+/* POR-2 · «Usar esta en su lugar»: la renovación sola de un patrocinio (de un negocio o de un evento) pasa a otra tarjeta de quien lo paga. Con su renovación en
+   camino o esperando a su banco, no cambia (ese cobro va con la de su intención). El patrocinio, después el candado de sus cobros y al final la tarjeta. */
+export async function cambiarTarjetaPatrocinio(kind: "negocio" | "evento", quien: string, id: string, de: string, a: string): Promise<ResPat> {
+  if (!/^\d{1,18}$/.test(String(id))) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
+  const T = kind === "evento" ? "event_sponsorships" : "sponsorships", K = kind === "evento" ? "patrocinio_evento" : "patrocinio_negocio";
+  return tx(async (c): Promise<ResPat> => {
+    const s = (await c.query<{ ref: string; ciudad: string }>(`select ${kind === "evento" ? "event_id::text" : "business_id"} as ref, city_id as ciudad from ${T}
+       where id = $1::bigint and payer_user_id = $2::uuid and card_pm = $3 and status in ('activo', 'reservado') for update`, [id, quien, de])).rows[0];
+    if (!s) return no("Ese patrocinio ya cambió.", "That sponsorship already changed.");
+    await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))`, [K, id]);
+    if ((await c.query(`select 1 from offsession_charges where kind = $1 and ref_id = $2 and status = 'pending'`, [K, id])).rowCount) return no("Su renovación va en camino o espera a tu banco.", "Its renewal is on its way or waiting for your bank.");
+    const fj = await fijarTarjeta(c, quien, a);
+    if (!fj.ok) return { ok: false, msg: fj.mensaje };
+    await c.query(`update ${T} set card_pm = $2 where id = $1::bigint`, [id, a]);
+    if (kind === "evento") await (await import("./patrocinio-evento")).auditarEvento(c, quien, s.ref, s.ciudad, "patrocinio_evento.tarjeta", { patrocinio: id });
+    else await auditarNegocio(c, quien, s.ref, s.ciudad, "patrocinio.tarjeta", { patrocinio: id });
+    return { ok: true, id };
+  });
 }
 
 /* Renovación sola (encendida o apagada) del patrocinio vivo. La tarjeta es la del pago. */
@@ -1033,7 +1069,13 @@ async function vencerUno(id: string): Promise<Vencido | null> {
       }
     }
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`pat:${s.city_id}:${s.category_id}`]);
-    const P = await preciosNegocio(), f = (await fechasPeriodo(c, s.city_id, s.fin, s.duration, { tabla: "sponsorships", negocio: s.business_id, categoria: s.category_id }))!;
+    const P = await preciosNegocio();
+    let f = (await fechasPeriodo(c, s.city_id, s.fin, s.duration, { tabla: "sponsorships", negocio: s.business_id, categoria: s.category_id }))!;
+    // 23 dic (dinero) · El barrido estuvo parado y el inicio quedó más de un día atrás, con el período sin terminar: la renovación empieza HOY, entera (los
+    // días que no salió no se cobran). Una ya mandada sigue con las fechas con que se mandó.
+    const tarde = !mandada && Date.parse(f.b) > Date.now() && Date.now() - Date.parse(f.a) > RENOV_TARDE_MS;
+    if (tarde) f = (await fechasPeriodo(c, s.city_id, "hoy", s.duration, { tabla: "sponsorships", negocio: s.business_id, categoria: s.category_id }))!;
+    if (mandada) f = { ...f, ...fechasMandadas(camino!.detalle) };
     const vivos = (await c.query<{ n: number }>(`select patrocinio_a_la_vez($1, $2, $3::timestamptz, $4::timestamptz, $5::bigint) as n`, [s.city_id, s.category_id, f.a, f.b, id])).rows[0]!.n;
     const tarjeta = mandada ? { pm: camino!.pm } : s.card_pm ? await tarjetaDe(s.payer_user_id, s.card_pm) : null;
     let motivo: Bi | null = null;
@@ -1052,6 +1094,8 @@ async function vencerUno(id: string): Promise<Vencido | null> {
     if (otro?.n) motivo = YA_TIENE;
     else if (!mandada && vivos >= P.puestos) motivo = { es: "no quedaba puesto", en: "there was no slot left" };
     else if (!tarjeta) motivo = { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" };
+    // 23 dic (dinero) · Un período que ya pasó entero no se cobra: termina con su motivo. Una renovación ya mandada sigue por su camino.
+    if (!mandada && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;
     if (motivo && camino && !mandada) await CF.soltarSinMandar(camino.id, motivo.en.replace(/\W+/g, "_").slice(0, 60));
     if (!motivo) {
       const centavos = s.duration === "week" ? P.week : P.month, idem = `pat-negocio-renov-${id}`;
@@ -1064,6 +1108,8 @@ async function vencerUno(id: string): Promise<Vencido | null> {
       const cobro: Cobro = { kind: "negocio", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta!.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, category_id: s.category_id }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el negocio ya no está publicado mientras esperaba al
       // banco, sin seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro).
+      // 23 dic · Una anotada que nunca salió lleva las fechas viejas (la intención no se cambia): se suelta y se anota otra, con su llave, desde hoy.
+      if (tarde && camino && !(await CF.soltarSinMandar(camino.id, "empieza_hoy"))) return null;
       const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew ? "apagada" : !s.b_on ? "no_sigue" : false });
       // Stripe no contestó: nada cambia (el patrocinio no termina ni se avisa); el próximo paso del barrido la termina con la misma llave.
       if (!p.ok && p.enCamino) return null;

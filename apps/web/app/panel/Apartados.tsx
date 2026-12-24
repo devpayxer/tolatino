@@ -74,7 +74,7 @@ export function apartadoDetalle(c: Ctx): Sec {
   out.push(avisoTarde(c, x.tarde)); // A-1 · arriba, como en Comida y Mercados
   // Lo que se paga en la caja no trae impuesto (lo suma la tienda): se le recuerda a quien cobra, con las palabras que ya leyó el cliente.
   const masImp = x.imp > 0 || x.pagado || x.plan ? ["", ""] : [", más el impuesto si el artículo lo lleva", ", plus tax if the item is taxable"];
-  const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string, after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
+  const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string | ((r: { ya?: true }) => string), after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
   if (x.st === "pending") {
     const hh = x.faltan; // los minutos que quedan los cuenta el servidor: lo que pinta el navegador al cargar es lo mismo que mandó
     out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Confirma que lo tienes ${hh >= 60 ? `en las próximas ${Math.floor(hh / 60)} h` : `en ${hh} min`}; si no, vence y ${nombre} lo sabe. Las unidades ya están reservadas.`, `Confirm you have it ${hh >= 60 ? `within ${Math.floor(hh / 60)} h` : `within ${hh} min`}; otherwise it expires and ${nombre} is told. The units are already reserved.`) });
@@ -101,7 +101,7 @@ export function apartadoDetalle(c: Ctx): Sec {
     out.push({ type: "kv", items: [{ k: E2("PLAN", "PLAN"), v: `${money(p.pagado)} ${E2("de", "of")} ${money(p.total)}` }, { k: E2("FALTA", "LEFT"), v: money(p.falta) }, { k: E2("PRÓXIMO PAGO", "NEXT PAYMENT"), v: p.siguiente ? `${money(p.siguiente.monto)} · ${f(p.siguiente.vence)}${p.siguiente.st === "late" ? E2(" · ATRASADO", " · LATE") : ""}` : "—" }] });
     out.push({ type: "rows", k: E2("PAGOS", "PAYMENTS"), items: p.pagos.map((z): Fila => ({ key: `lp${z.seq}`, icon: z.st === "paid" || z.st === "waived" ? "check" : z.st === "late" ? "warning" : "clock", t: z.seq === 0 ? E2("Abono", "Down payment") : `${E2("Pago", "Payment")} ${z.seq}`, s: z.st === "paid" || z.st === "waived" ? `${f(z.pagado)} · ${z.donde === "store" ? E2("en la tienda", "at the store") : E2("en la app", "in the app")}` : f(z.vence), r: money(z.monto), tag: z.st === "late" ? E2("ATRASADO", "LATE") : null, tone: "danger", chev: false })) });
     out.push({ type: "acts", items: [
-      ...(p.siguiente ? [{ l: `${E2("Pagó en la tienda", "Paid at the store")} · ${money(p.siguiente.monto)}`, v: "primary" as const, icon: "check", off: c.pending, onClick: () => acc({ que: "pagoTienda" }, E2("Listo: pago anotado.", "Done: payment recorded.")) }] : []),
+      ...(p.siguiente ? [{ l: `${E2("Pagó en la tienda", "Paid at the store")} · ${money(p.siguiente.monto)}`, v: "primary" as const, icon: "check", off: c.pending, onClick: () => acc({ que: "pagoTienda", cuota: p.siguiente!.seq }, (r) => r.ya ? E2("Ese pago ya estaba anotado.", "That payment was already recorded.") : E2("Listo: pago anotado.", "Done: payment recorded.")) }] : []),
       ...(p.puedeCancelarTienda ? [{ l: E2("Cancelar el plan", "Cancel the plan"), v: "secondary" as const, icon: "close", off: c.pending, onClick: () => acc({ que: "cancelarPlan" }, E2(`Listo: plan cancelado. Se devuelven ${money(p.siCancela.app)} por la tarjeta${p.siCancela.tienda ? `; tú devuelves ${money(p.siCancela.tienda)} de lo pagado en la tienda` : ""}.`, `Done: plan cancelled. ${money(p.siCancela.app)} goes back to the card${p.siCancela.tienda ? `; you return ${money(p.siCancela.tienda)} paid at the store` : ""}.`)) }] : [])] });
     if (!p.puedeCancelarTienda && p.st === "late") out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Lleva ${p.atrasoDias} días de atraso. Con 14 puedes cancelar el plan (te quedas con el ${p.cargo} % de lo abonado).`, `${p.atrasoDias} days late. At 14 you can cancel the plan (you keep ${p.cargo}% of what was paid).`) });
   } else if (x.st === "confirmed" && x.ship) {
@@ -170,7 +170,7 @@ function encargoDetalle(c: Ctx, x: ApartadoPanelVista): Sec {
   }
   out.push(avisoSinPersonal(c));
   if (x.nota) out.push({ type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` });
-  const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string | ((r: { cobro?: "cobrado" | "pendiente" }) => string), after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
+  const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string | ((r: { cobro?: "cobrado" | "pendiente"; ya?: true }) => string), after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
   // Cancelar algo ya cobrado devuelve dinero: el dueño, «todo el panel» o quien tiene «Cobros».
   const cobra = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
   const kx = `aptX:${x.numero}`, cx = c.ui[kx] as { m: MotivoCxNeg | null; t: string } | undefined;

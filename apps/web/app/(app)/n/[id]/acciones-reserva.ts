@@ -31,11 +31,12 @@ export async function retenerMesa(negocio: string, i: number, h: number, p: numb
   return rsvRetener(u.id, negocio, Number(i), Number(h), Number(p), String(area ?? ""), typeof editar === "string" && /^R-\d{1,10}$/.test(editar) ? editar : null);
 }
 
-export async function enviarMesa(hold: string, f: DetallesIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true }> {
+export async function enviarMesa(hold: string, f: DetallesIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; entrar?: true; garantia?: true }> {
   if (!(await mismoOrigen())) return { ok: false, msg: NO_ORIGEN };
   const u = await yo();
   if (!u?.first_name) return { ok: false, entrar: true, msg: { es: "Entra para reservar.", en: "Sign in to book." } };
   const r = await rsvEnviar(u.id, String(hold ?? ""), f && typeof f === "object" ? f : {}, ENTORNO);
+  if (r.ok && r.ya) return r; // Seguridad · S-65
   if (r.ok && r.cambio === "pend") await avisarCambio(r.numero, u.first_name);
   else if (r.ok && !r.cambio) await avisarDeMesa(r.numero, u.first_name);
   return r;
