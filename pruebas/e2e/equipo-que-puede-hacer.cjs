@@ -116,8 +116,8 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
 
     // JT · La cuenta del banco, solo el dueño; con Cobros se ve y se cambia el plan
     const AC = P.accion('app/panel/acciones-cobros'); await da('duena', jefa, ['ord', 'pay', 'team']); await P.sesion(u.jefa);
-    r = await AC.cobrosConectar(N); ok(!r.ok && /solo el dueño/.test(r.mensaje.es), 'con Cobros no conecta la cuenta del banco', r);
-    r = await AC.cobrosStripe(N); ok(!r.ok && /solo el dueño/.test(r.mensaje.es), 'ni la cambia', r);
+    r = await AC.cobrosConectar(N); ok(!r.ok && /solo el dueño/i.test(r.mensaje.es), 'con Cobros no conecta la cuenta del banco', r);
+    r = await AC.cobrosStripe(N, '000000'); ok(!r.ok && /solo el dueño/i.test(r.mensaje.es), 'ni la cambia', r);
     r = await AC.cobrosActualizar(N); ok(r.ok, 'pero sí entra a Cobros', r);
     const CP = P.accion('lib/equipo-permisos'), h = await CP.cambiosDePartes(N, jefa); ok(h[0].quien && [...h[0].partes].sort().join() === 'ord,pay,team' && h[0].at, 'el dueño ve quién cambió qué y cuándo', h[0]);
 

@@ -7,7 +7,7 @@ import { db, tx } from "./db";
 import type { Acceso } from "./panel";
 
 type Bi = { es: string; en: string };
-export const SOLO_DUENO: Bi = { es: "Solo el dueño puede cambiar el banco.", en: "Only the owner can change the bank." };
+export const SOLO_DUENO: Bi = { es: "Solo el dueño puede conectar la cuenta o cambiar el banco.", en: "Only the owner can connect the account or change the bank." };
 
 /* El dueño es la persona de businesses.owner_user_id (la que queda, si juntó cuentas); si el negocio no lo dice, quien es dueño en su equipo. «Ver como» del equipo, nunca. */
 export async function esElDueno(a: Acceso): Promise<boolean> {
