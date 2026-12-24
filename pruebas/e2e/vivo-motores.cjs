@@ -85,7 +85,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok((await opDe(r.numero)).st === 'cancelled', `${m} · si vuelve, lo cancelado no revive`);
     } };
     // Tarde para la regla de cada motor: la cita ya casi, la fiesta y el viaje hoy, la noche pasada la hora, el curso empezado.
-    const tarde = (id) => q(`update operations set scheduled_at = now() + interval '1 minute', details = details || jsonb_build_object('cut', -99999, 'starts_on', '2020-01-01') where id = $1::bigint`, [id]);
+    const tarde = (id) => q(`update operations set scheduled_at = now() + interval '1 minute', confirmed_at = confirmed_at - interval '3 hours' /* pasado el rato de gracia de un viaje */, details = details || jsonb_build_object('cut', -99999, 'starts_on', '2020-01-01') where id = $1::bigint`, [id]);
     const vuelto = async (id) => v1(`select p.amount_cents::int as monto, (case when p.status = 'released' then p.amount_cents else p.refunded_cents end)::int as vuelve from payments p where p.operation_id = $1::bigint order by p.id desc limit 1`, [id]);
     const depositos = async (m, b, crear, aceptar, cancelar) => { for (const ido of [true, false]) {
       const r = await crear(); if (!r.ok) { ok(false, `${m} · depósito: nace`, r); return; } let o = await opDe(r.numero); if (o.st === 'pending') await aceptar(r.numero); o = await opDe(r.numero); if (!o.pago) { await cancelar(r.numero); return; }
@@ -93,6 +93,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(x.ok && d.monto > 0 && (ido || m === 'apartado pagado' ? d.vuelve === d.monto : d.vuelve < d.monto), `${m} · cancelar tarde ${ido ? 'con el negocio ido: vuelve todo' : 'con el negocio vivo: la regla de siempre'} (${d.vuelve} de ${d.monto})`, { x, d });
     } };
     const motor = async (m, b, crear, aceptar, cancelar, otra = crear) => {
+      await q(`update operations set sent_at = now() - interval '2 days' where user_id = $1::uuid`, [yo]); // el tope de solicitudes en 24 horas no es lo que se prueba aquí
       await crearSeNiega(m, b, crear);
       const r = await crear(); ok(r.ok, `${m} · con las dos partes nace`, r); if (!r.ok) return null; const espera = (await opDe(r.numero)).st === 'pending';
       if (aceptar && (await opDe(r.numero)).st === 'pending') { await aceptarSeNiega(m, b, r.numero, () => aceptar(r.numero)); const a = await aceptar(r.numero); ok(a.ok && (await opDe(r.numero)).si, `${m} · y se acepta`, a); }
@@ -218,17 +219,17 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('3 · Citas, visitas, consultas, fiestas, viajes, noche e inscripciones');
     const CI = L('citas'), CF = L('citas-flujo'), VI = L('visitas'), SA = L('citas-salud'), PR = L('citas-pro'), FI = L('fiestas-reservas'), VJ = L('viajes'), NO = L('noche-reservas'), IN = L('inscripciones');
     const con = (await v1(`select id::text from business_members where business_id = 'barberia-el-primo' and status = 'active' and kind = 'owner' and takes_bookings limit 1`)).id;
-    const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => (x) => CF.citaCliente(yo, x, 'cancelar', undefined, 'user', 0)];
+    const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => (x) => CF.citaCliente(yo, x, 'cancelar', undefined, 'user', 1e8)];
     const M = [
       ['belleza', 'barberia-el-primo', null, (s) => intenta(DI, HORAS, (i, m) => CI.enviarCita(yo, 'barberia-el-primo', { svc: s, opts: {}, adds: [], con, i, m, para: 'me', pm: PM, clave: id() }, E)), ...cita],
       ['auto', 'taller-hermanos-pena', 'diag', (s) => intenta(DI, HORAS, (i, m) => VI.enviarVisita(yo, 'taller-hermanos-pena', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, pm: PM, clave: id() }, E)), ...cita],
       ['hogar', 'hermanos-diaz-multiservicios', 'visita', (s) => intenta(DI, HORAS, (i, m) => VI.enviarVisita(yo, 'hermanos-diaz-multiservicios', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, acceso: 'casa', pm: PM, clave: id() }, E)), ...cita],
       ['salud', 'centro-medico-quisqueya', 'cons', (s) => intenta(DI, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id() }, E)), ...cita],
       ['profesionales', 'bufete-almonte', 'cons', (s) => intenta(DI, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id() }, E)), ...cita],
-      ['fiestas', 'salon-imperial', 'fijo', (s) => intenta(DI.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, pm: PM, clave: id() }, E, null)), (b) => (x) => FI.responderFecha(b, x, 'confirmar', DU), () => (x) => FI.fiestaCliente(yo, x, 'cancelar', 0)],
+      ['fiestas', 'salon-imperial', 'fijo', (s) => intenta(DI.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, pm: PM, clave: id() }, E, null)), (b) => (x) => FI.responderFecha(b, x, 'confirmar', DU), () => (x) => FI.fiestaCliente(yo, x, 'cancelar', 1e8)],
       ['transporte', 'van-express-nyc', 'priv', (s) => intenta(DI.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { visto: { total: 9999999 }, svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: PM, clave: id() }, E)), (b) => (x) => VJ.responderViaje(b, x, 'confirmar', DU), () => (x) => VJ.viajeCliente(yo, x, 'cancelar', 9999999)],
       ['noche', 'la-terraza-night', 'mesa', (s) => intenta(DI.slice(0, 6), [540, 570, 600, 630], (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, pm: PM, visto: { total: 1e8, deposito: 1e8, cover: 1e8, hr: false }, clave: id() }, E)), (b) => (x) => NO.responderMesa(b, x, 'confirmar', DU), () => (x) => NO.nocheCliente(yo, x, 'cancelar', 1e8), '{"pax": 6, "tables": 4}'],
-      ['educación', 'ingles-para-todos', 'curso', async (s) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', pm: PM, clave: id() }, E, null), (b) => (x) => IN.responderInsc(b, x, 'confirmar', DU), () => (x) => IN.inscCliente(yo, x, 'cancelar', { cents: 0, baja: false })],
+      ['educación', 'ingles-para-todos', 'curso', async (s) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', pm: PM, clave: id() }, E, null), (b) => (x) => IN.responderInsc(b, x, 'confirmar', DU), () => (x) => IN.inscCliente(yo, x, 'cancelar', { cents: 1e8, baja: false })],
     ];
     await q(`insert into booking_policies (business_id, deposit_cents) select x, 2000 from unnest($1::text[]) x on conflict (business_id) do update set deposit_cents = 2000, deposit_kinds = '{}', deposit_min_price_cents = null, deposit_big_cents = null, deposit_big_over_cents = null, auto_approve = false`, [['barberia-el-primo', 'taller-hermanos-pena', 'hermanos-diaz-multiservicios']]);
     await q(`update booking_policies set auto_approve = false where business_id = any($1::text[])`, [['centro-medico-quisqueya', 'bufete-almonte']]);
@@ -243,7 +244,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const num = await motor(m, b, () => crear(it), acepta(b), cancela());
       if (!num) continue;
       // «Otra hora» sobre algo que nunca se aceptó, con la página sin publicar: un «no», no un error.
-      if (m === 'belleza') { const r = await crear(it); await estado(b, 'suspended'); const x = await CF.citaPaso(b, r.numero, 'otra', DU); await estado(b, 'active'); ok(dice(x, 'negocio', 'negocio'), 'belleza · «Otra hora» con la página sin publicar: un «no» con su texto', x); await CF.citaCliente(yo, r.numero, 'cancelar'); }
+      if (m === 'belleza') { const r = await crear(it); await estado(b, 'suspended'); const x = await CF.citaPaso(b, r.numero, 'otra', DU); await estado(b, 'active'); ok(dice(x, 'negocio', 'negocio'), 'belleza · «Otra hora» con la página sin publicar: un «no» con su texto', x); await CF.citaCliente(yo, r.numero, 'cancelar', undefined, 'user', 1e8); }
       if (m === 'fiestas' || m === 'noche') { await estado(b, 'suspended'); const f = m === 'noche' ? await NO.nochePanel(b, num) : await FI.fiestaPanel(b, num); await estado(b, 'active'); ok(!!f, `${m} · la ficha del panel se abre con la página sin publicar`); }
     }
 
