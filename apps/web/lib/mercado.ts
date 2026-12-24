@@ -14,7 +14,7 @@ import { anotarDevolucionPago, comisionDeRegla, devDeLaLlave, ejecutarDevolucion
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { avisarSuDinero, dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, SE_DEBE_SQL, seDebe, voyADecirlo, yaToca } from "./devolucion-sola";
-import { conEspacio, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./salida-tienda";
+import { conEspacio, REVISADO_ANTES_SQL, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./salida-tienda";
 import { vistaSoltada, type DevCancelar, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { impuestoDeLinea, sinTasa, usd } from "./dinero-comun";
@@ -644,20 +644,22 @@ const SALIDA_SQL = `(o.kind = 'market_order' and not o.mayoreo and o.status in (
 const VIVA_SQL = `(p.status = 'held' or (p.status = 'released' and p.failure_code is not distinct from 'soltar'))`;
 /* Un cobro de antes que el equipo ya resolvió (quizá por fuera de Stripe): no se vuelve a devolver (alias o y p). */
 const DEL_EQUIPO_SQL = SUJETO_RESUELTO_SQL(SUJETOS_MERCADO);
+/* 24 dic · … y el que resolvió con el pedido vivo, antes de cancelarse: la deuda se escribe igual, para que saldar abra la alerta nueva y el aviso lo diga (lib/devolucion-sola.ts). */
 /* La deuda de un pedido que ya se cerró, con los candados tomados (tomarCobros): la que hay, o la que falta. Si ya estaba saldada y después entró otro cobro (el OK por más que
    se cruzó con la cancelación, o Stripe ya había cobrado lo que se soltó), se abre otra vez. Se mira cobro por cobro: con uno que se deba, la deuda se escribe entera y saldar aparta
    los que el equipo resolvió antes de abrirla (created_at). Las alertas abiertas de lo que ahora vuelve solo se cierran a la vez: nadie lo devuelve además a mano. null: no se debe nada, o ya lo resolvió el equipo. */
 async function deberMercado(c: PoolClient, opId: string, motivo: Bi = { es: "El pedido del mercado se canceló", en: "The market order was cancelled" }): Promise<string | null> {
-  const z = (await c.query<{ idem: string | null; st: string | null; debe: boolean; avisos: { k: "hold_stuck" | "refund_stuck"; s: string }[] }>(
+  const z = (await c.query<{ idem: string | null; st: string | null; debe: boolean; rev: boolean; avisos: { k: "hold_stuck" | "refund_stuck"; s: string }[] }>(
     `with b as (select p.id, p.stripe_payment_intent as pi from payments p join operations o on o.id = p.operation_id where o.id = $1::bigint and p.kind in ('full', 'extra')
                   and (${VIVA_SQL} or (p.status in ('captured', 'partially_refunded') and (cobro_queda(p.id) > 0 or cobro_en_duda(p.id) is not null) and not ${DEL_EQUIPO_SQL})))
      select d.idem_key as idem, d.status as st, exists (select 1 from b) as debe,
+            exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and cobro_queda(p.id) > 0 and ${REVISADO_ANTES_SQL}) as rev,
             coalesce((select jsonb_agg(jsonb_build_object('k', a.kind, 's', a.subject_id)) from b join money_alerts a on (a.kind = 'hold_stuck' and a.subject_id in ('cobrada:' || b.id, 'suelta:' || b.pi)) or (a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || b.id)
                        join payments p on p.id = b.id and p.status in ('captured', 'partially_refunded')), '[]') as avisos
        from operations o left join lateral (select x.idem_key, x.status from refund_dues x where x.operation_id = o.id order by x.status = 'done', x.id desc limit 1) d on true
       where o.id = $1::bigint and ${SALIDA_SQL}`, [opId])).rows[0];
   if (!z) return null;
-  if (!z.debe) return z.idem;
+  if (!z.debe && (z.idem || !z.rev)) return z.idem;
   if (!z.idem || z.st === "done") { // saldada con otra llave (antes de aceptarse): lo que entró después lleva la suya, y se dice
     await seDebe(c, { opId, idem: llaveDeuda(opId), motivo, por: "policy", actorId: null });
     await c.query(`update refund_dues set status = 'open', done_at = null, next_at = now(), created_at = clock_timestamp() where idem_key = $1`, [llaveDeuda(opId)]);
@@ -759,12 +761,13 @@ export async function porDevolverCancelado(c: PoolClient, opId: string): Promise
   if (!NADIE_ABRIO(o)) await deberMercado(c, opId); // S-82 · lo retenido, y lo que la pasarela cobre entre medias, quedan escritos en la transacción que cierra
   let queda = NADIE_ABRIO(o) ? o.viaje : 0; // nadie abrió: el viaje se queda (del primer cobro y, si no alcanza, del segundo); lo demás vuelve
   for (const p of P.filter((x) => ["captured", "partially_refunded"].includes(x.st))) {
-    const r = (await c.query<{ queda: number; duda: boolean; ya: boolean; disputa: boolean }>(
+    const r = (await c.query<{ queda: number; duda: boolean; ya: boolean; disputa: boolean; equipo: boolean }>(
       `select cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) is not null as duda, coalesce(bool_or(split_part(r.idem_key, '~fallida-', 1) = $2), false) as ya,
-              cobro_en_disputa($1::bigint) as disputa from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
+              cobro_en_disputa($1::bigint) as disputa, (select ${DEL_EQUIPO_SQL} from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint) as equipo from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
     if (r.duda && queda > 0) break; // el viaje se queda una sola vez: primero se sabe qué hay en este cobro
     const hay = r.queda, deja = Math.min(queda, hay), falta = hay - deja;
     queda -= deja;
+    if (r.equipo && !NADIE_ABRIO(o)) continue; // lo resolvió el equipo con el pedido vivo: no vuelve solo (saldar le abre su alerta)
     if (!r.ya && !r.disputa && !r.duda && falta > 0) L.push({ paymentId: p.id, centavos: falta, idem: llaveCancelado(opId, p.id) });
   }
   return L;
@@ -778,10 +781,16 @@ export async function dineroDelCancelado(opId: string, motivo: Bi): Promise<DevC
   await saldarSalida(opId, motivo);
   return comoQuedo(opId);
 }
+/* Lo que el equipo tiene que decidir de un pedido cerrado (lo había revisado con el pedido vivo): por cobro, cuánto. Para quien dice cómo quedó sin pasar por comoQuedo. */
+export async function enRevision(opId: string): Promise<Map<string, number>> {
+  const R = (await qAcceso<{ id: string; n: number }>({ sistema: "mercado-cancelado" }, `select p.id::text, cobro_queda(p.id) - cobro_al_banco(p.id) as n from payments p join operations o on o.id = p.operation_id
+      where o.id = $1::bigint and ${SALIDA_SQL} and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and ${REVISADO_ANTES_SQL}`, [opId])).rows;
+  return new Map(R.filter((x) => x.n > 0).map((x) => [x.id, x.n]));
+}
 /* Cómo está, sin mover nada. */
 async function comoQuedo(opId: string): Promise<DevCancelar[]> {
-  const L = (await qAcceso<{ id: string; st: string; held: number; falta: number; disputa: boolean; banco: number; cierre: number; llave: string; equipo: boolean }>({ sistema: "mercado-cancelado" },
-    `select p.id::text, case when ${VIVA_SQL} then 'held' else p.status end as st, coalesce((select d.idem_key from refund_dues d where d.operation_id = o.id order by d.id desc limit 1), 'mcx-' || o.id) || '-p' || p.id as llave, ${DEL_EQUIPO_SQL} as equipo, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco,
+  const L = (await qAcceso<{ id: string; st: string; held: number; falta: number; disputa: boolean; banco: number; cierre: number; llave: string; equipo: boolean; queda: number; revisado: boolean }>({ sistema: "mercado-cancelado" },
+    `select p.id::text, case when ${VIVA_SQL} then 'held' else p.status end as st, coalesce((select d.idem_key from refund_dues d where d.operation_id = o.id order by d.id desc limit 1), 'mcx-' || o.id) || '-p' || p.id as llave, ${DEL_EQUIPO_SQL} as equipo, cobro_queda(p.id) as queda, ${REVISADO_ANTES_SQL} as revisado, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco,
             (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done' and r.idem_key like 'drive-dev-%') as cierre
        from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [opId])).rows;
   const S = new Map<DevCancelar["e"], number>(), suma = (e: DevCancelar["e"], n: number) => S.set(e, (S.get(e) ?? 0) + n);
@@ -791,13 +800,14 @@ async function comoQuedo(opId: string): Promise<DevCancelar[]> {
     if (!["captured", "partially_refunded", "refunded"].includes(p.st)) continue;
     const r = await devDeLaLlave(p.id, p.llave);
     if (r) suma(r.e, r.monto);
-    else if (p.equipo && p.falta > 0) suma("fallida", p.falta); // no salió sola y el equipo la resolvió
+    else if (p.revisado && p.queda - p.banco > 0) suma("revision", p.queda - p.banco);
+    else if (p.equipo && !p.revisado && p.falta > 0) suma("fallida", p.falta); // no salió sola y el equipo la resolvió
     else if (p.falta <= 0) suma("hecha", p.cierre); // ya había vuelto todo: el cierre de DoorDash (con su monto) o una devolución de antes (sin cifra)
     else if (p.disputa) suma("disputada", p.falta); // S-98 · espera al banco; ganada, el barrido lo devuelve
     else if (p.banco > 0) suma("banco", p.banco);
     else suma("en_camino", p.falta); // otra devolución de ese cobro sigue en camino: el resto lo manda el barrido (repararMercado)
   }
-  return (["fallida", "disputada", "banco", "cobrada", "en_camino", "hecha", "retenida", "liberada"] as const).flatMap((e) => (S.has(e) ? [{ e, monto: S.get(e)! }] : []));
+  return (["revision", "fallida", "disputada", "banco", "cobrada", "en_camino", "hecha", "retenida", "liberada"] as const).flatMap((e) => (S.has(e) ? [{ e, monto: S.get(e)! }] : []));
 }
 
 /* A-1, pieza 4 · El dinero de uno que se cerró porque nadie abrió, ya con el commit: manda lo anotado, cobra de lo retenido SOLO el viaje y suelta el resto, y

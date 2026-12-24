@@ -29,8 +29,11 @@ export async function seDebe(c: Q, x: Deuda): Promise<void> {
 /* Para quien termina varias de una vez con un solo `update … returning o.id, o.number` (en un with llamado `v`): la deuda entra en la misma sentencia. $M = el motivo (jsonb). */
 export const SE_DEBE_SQL = (param: string) => `insert into refund_dues (operation_id, idem_key, reason, initiated_by) select v.id, 'sal-' || v.number, ${param}::jsonb, 'policy' from v on conflict (idem_key) do nothing`;
 /* Algo cambió en sus cobros (la pasarela contestó, o cobró mientras se cerraba): la deuda abierta se mira ya, sin esperar su turno. */
-/* Quien va a dar su aviso de una tanda larga: dos minutos más antes de que el barrido lo diga por él. false: ya se dijo. */
-export async function voyADecirlo(idem: string): Promise<boolean> { return !!(await db().query(`update refund_dues set created_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount; }
+/* Quien va a dar su aviso de una tanda larga: dos minutos más antes de que el barrido lo diga por él. false: ya se dijo. Sin deuda (no había dinero) nadie más lo dice: true. */
+export async function voyADecirlo(idem: string): Promise<boolean> {
+  if ((await db().query(`update refund_dues set created_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount) return true;
+  return !(await db().query(`select 1 from refund_dues where idem_key = $1`, [idem])).rowCount;
+}
 export async function yaToca(c: Q, opId: string | null): Promise<void> { await c.query(`update refund_dues set next_at = now() where operation_id = $1::bigint and status = 'open' and next_at > now()`, [opId]); }
 /* La llave de una salida sin pérdida (rechazo, vencida, «otra hora» que no fue). */
 export const llaveSalida = (numero: string) => `sal-${numero}`;
@@ -41,13 +44,14 @@ const FILA = `select d.id::text, d.operation_id::text as op, d.idem_key as idem,
 
 /* Un cobro como está AHORA. dev: lo que ya volvió o va de vuelta, y duda: todavía no se sabe con certeza (lib/cobro-queda.ts). espera: hay una que Stripe todavía puede contestar. fuera: fallidas que el equipo resolvió por fuera de Stripe.
    perd: lo que el banco ya devolvió por una disputa perdida. mia: la devolución de esta deuda (una que no llegó a mandarse por una disputa no cuenta: al cerrarse la disputa se decide otra vez). */
-type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean };
+type Pago = { id: string; kind: string; st: string; amt: number; ret: number; ref: number; dev: number; duda: Duda; espera: boolean; fuera: number; disp: boolean; perd: number; mia: string | null; mia_amt: number; mia_ok: boolean; rev: boolean };
 /* Mercados suelta lo de más en la base antes que en la pasarela (failure_code «soltar»): mientras no conteste, sigue retenido (pudo haberse cobrado). */
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
-/* Mercados (mcx-): un cobro que el equipo resolvió antes de abrirse la deuda (mercado › deberMercado) no vuelve; los demás, sí. */
-const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]> => {
-  const T = d.idem.startsWith("mcx-") ? await import("./salida-tienda") : null;
-  const equipo = T ? `p.status in ('captured', 'partially_refunded') and ${T.SUJETO_RESUELTO_SQL(T.SUJETOS_MERCADO, "(select x.created_at from refund_dues x where x.idem_key = $2)")}` : "false";
+/* Mercados (con cualquier llave; mayoreo, ccx-, tiene su motor): un cobro que el equipo resolvió con el pedido vivo no vuelve solo (rev); con mcx-, tampoco el que resolvió antes de abrirse la
+   deuda (mercado › deberMercado). Los demás, sí. */
+const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds" | "kind">): Promise<Pago[]> => {
+  const T = d.kind === "market_order" && !d.idem.startsWith("ccx-") ? await import("./salida-tienda") : null, revisado = T ? T.REVISADO_ANTES_SQL : "false";
+  const equipo = T ? `p.status in ('captured', 'partially_refunded') and ${d.idem.startsWith("mcx-") ? `(${revisado} or ${T.SUJETO_RESUELTO_SQL(T.SUJETOS_MERCADO, "(select x.created_at from refund_dues x where x.idem_key = $2)")})` : revisado}` : "false";
   return (await qAcceso<Pago>({ sistema: "cobros" },
   `select p.id::text, p.kind, case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
           cobro_devuelto(p.id) as dev, cobro_en_duda(p.id) as duda,
@@ -55,7 +59,7 @@ const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds">): Promise<Pago[]
           coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int + case when ${equipo} then p.amount_cents else 0 end as fuera,
           cobro_en_disputa(p.id) as disp,
           coalesce((select sum(x.amount_cents) from disputes x where x.payment_id = p.id and x.status in ('lost', 'accepted')), 0)::int as perd,
-          m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok
+          m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok, p.status in ('captured', 'partially_refunded') and ${revisado} as rev
      from payments p join operations o on o.id = p.operation_id
      left join lateral (select r.status as st, r.amount_cents as amt, r.status = 'done' or r.manual_at is not null or r.outside_at is not null as bien from refunds r
                          where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id)
@@ -74,6 +78,8 @@ function faltan(P: Pago[], keep: number): Map<string, number> {
   }
   return M;
 }
+/* Lo que el equipo tiene que decidir de un cobro que ya había revisado con el pedido vivo: lo que no volvió ni va de vuelta. */
+const porDecidir = (p: Pago) => (p.rev && !p.mia_ok && p.mia !== "pending" ? Math.max(0, p.amt - p.dev - p.perd) : 0);
 const rechazada = (p: Pago) => p.mia === "failed" && !p.mia_ok;
 
 /* Lo que pasó con cada cobro, para decirlo: leído de la base, nunca lo supuesto. */
@@ -83,6 +89,8 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     if (p.st === "held") return [{ e: "retenida", monto: p.ret }];
     if (p.mia_ok) return [{ e: "hecha", monto: p.mia_amt }];
     if (p.mia === "pending") return [{ e: "en_camino", monto: p.mia_amt }];
+    if (porDecidir(p) > 0) return [{ e: "revision", monto: porDecidir(p) }];
+    if (p.rev && p.espera && p.amt > p.ref) return [{ e: "en_camino", monto: p.amt - p.ref }]; // la app ya lo está devolviendo entero
     const f = F.get(p.id) ?? 0;
     if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
     if (p.perd > 0 && COBRADO.has(p.st)) return [{ e: "banco", monto: Math.min(p.perd, p.amt) }]; // S-98 · ya se lo devolvió su banco
@@ -123,6 +131,10 @@ const VUELTAS = 12;
 async function anotar(d: Fila, P: Pago[], F: Map<string, number>): Promise<void> {
   const deben = P.filter((p) => (F.get(p.id) ?? 0) > 0), viva = P.some((p) => p.st === "held" || p.espera || p.duda), disp = deben.some((p) => p.disp);
   const st = !deben.length && !viva ? "done" : deben.some((p) => !rechazada(p)) || viva ? "open" : "stuck";
+  // 24 dic · Revisado con el pedido vivo y cerrado después: una alerta nueva por cobro (no se repite ni se reabre), antes de dar la deuda por saldada: si se corta, la próxima vuelta la abre.
+  for (const p of P) if (porDecidir(p) > 0) await (await import("./dinero-alertas")).alertar("refund_stuck", `revisada:${p.id}`, { monto: porDecidir(p), negocio: d.biz, ciudad: d.city, detalle: {
+    es: `Pedido ${d.num}: el equipo ya había revisado este cobro de ${usd(porDecidir(p))} y después el pedido se cerró sin entregarse (${d.reason.es}). No vuelve solo: decide si se devuelve. Si ya se le devolvió por fuera, no lo devuelvas otra vez.`,
+    en: `Order ${d.num}: the team had already reviewed this ${usd(porDecidir(p))} charge and the order was closed afterwards without being delivered (${d.reason.en}). It does not go back by itself: decide whether to refund it. If it was already returned outside the app, do not refund it again.` } });
   await db().query(`update refund_dues set status = $2, done_at = case when $2 = 'done' then now() end, next_at = now() + make_interval(mins => $3::int) where id = $1::bigint`,
     [d.id, st, disp ? 360 : P.some((p) => p.st === "held") ? 10 : st === "stuck" || viva ? 60 : 10]);
   if (st === "done" && d.tries >= VUELTAS - 1) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `deuda:${d.id}`, { es: "El dinero ya volvió a quien pagó", en: "The money is back with the payer" }).catch(() => false);

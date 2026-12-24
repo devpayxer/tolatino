@@ -98,6 +98,11 @@ let n = 0; const fallas = []; const ok = (x, m) => { n++; if (x) console.log('  
       ok(devs(x) === vuelve && deuda(x) === 'done true' && alertas(x) === '0' && avisos(U, x).replace(/,pay_refund$/, '') === a0 && (!llave || fin === 'won' || parte < 3000 || /banco ya te devolvió \$30/.test(w)), `70 días después, ${fin === 'won' ? 'la gana el negocio: vuelve una vez' : parte < 3000 ? 'el banco devolvió $20: vuelven $10' : 'la gana el cliente: no vuelve otra vez'} [${devs(x)} · ${deuda(x)} · ${avisos(U, x)}] ${w}`); }
   }
 
+  console.log('Una tanda larga de vencidos: el barrido de las deudas, en otro proceso, lo dijo antes');
+  for (const [que, nace, pasa] of SALIDAS.filter((s) => /apt_vence|enc_exp/.test(s[4]))) { const x = nace({}), T = motor({ [L + 'devolucion-sola.ts']: { ...D, saldar: async (k) => { const r = await D.saldar(k); await barre(x); return r; } } }); await pasa(T, x); await barre(x);
+    ok(avisos(U, x) === 'dev_sola' && avisos(DUENO, x) === 'biz_dev_sola' && devs(x) === 'full 3000 done', `${que}: un solo aviso a cada parte [${avisos(U, x)} | ${avisos(DUENO, x)}]`); }
+  { const x = hold({ p: null, pay: 'local', vence: "- interval '1 minute'" }), y = hold({ p: null, pay: 'local', enc: true, vence: "- interval '1 minute'" }); for (const z of [x, y]) await M.A.barrerApartados({ numero: z.num }); ok(avisos(U, x) === 'apt_vence' && avisos(U, y) === 'enc_exp', `sin dinero de por medio (no hay deuda): su aviso sale igual [${avisos(U, x)} · ${avisos(U, y)}]`); }
+
   console.log('No entregado, sin deuda escrita y con una devolución resuelta a mano que no cuadra');
   { const x = hold({ ...camino, p: { base: 'captured' } }); sql(`update operations set status = 'cancelled', cancelled_by = 'business', cancel_reason = 'enc_no_llevado', cancelled_at = now() - interval '5 minutes' where id = ${x.op}`);
     sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, sent_at, manual_at) select id, 900, 'Prueba', 'business', 'pending', 'mano-${x.op}', now(), now() from payments where operation_id = ${x.op}; update payments set refunded_cents = 900, status = 'partially_refunded' where operation_id = ${x.op}`);

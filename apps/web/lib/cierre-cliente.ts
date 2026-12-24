@@ -7,7 +7,7 @@ import { cierreTarde } from "./pedido-tarde";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
 import { dineroNoEntregadoCliente } from "./encargo-no-entregado";
 import { esNoEntrega, NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
-import { llaveCancelado } from "./mercado";
+import { enRevision, llaveCancelado } from "./mercado";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 
 /* A-1, pieza 8 · Lo que la página de quien pidió dice de un pedido que se cerró sin que él lo cancelara: no se entregó, lo canceló el negocio ya aceptado o lo
@@ -40,12 +40,13 @@ async function dineroDelCancelado(userId: string, o: { id: string; kind: string;
     const P = (await qAcceso<{ id: string; st: string; held: number; falta: number; devuelto: number }>({ usuario: userId },
       `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, p.refunded_cents as devuelto
          from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [o.id])).rows;
+    const revisa = o.kind === "market_order" ? await enRevision(o.id) : new Map<string, number>();
     for (const p of P) {
       if (p.st === "held") L.push({ e: "retenida", monto: p.held });
       else if (p.st === "released") L.push({ e: "liberada", monto: p.held });
       else if (["captured", "partially_refunded", "refunded"].includes(p.st)) {
         const d = await devDeLaLlave(p.id, o.kind === "market_order" ? llaveCancelado(o.id, p.id) : `pcx-${o.id}`);
-        L.push(d ?? (p.falta > 0 ? { e: "en_camino", monto: p.falta } : { e: "hecha", monto: p.devuelto }));
+        L.push(d ?? (revisa.has(p.id) ? { e: "revision", monto: revisa.get(p.id)! } : p.falta > 0 ? { e: "en_camino", monto: p.falta } : { e: "hecha", monto: p.devuelto }));
       }
     }
   }

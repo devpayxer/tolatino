@@ -9,7 +9,7 @@ import { db, tx } from "./db";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
 import { esNoEntrega, faltaNadie, NO_ENTREGA_L, NO_ENTREGA_SQL, vuelve, type NoEntrega, type PruebaNadie, type ReglaNoEntrega } from "./encargo-no-entregado-comun";
-import { comoVaNadie, dineroDeNadie, dineroDelCancelado, DISPUTA_VIVA, llaveCancelado, llaveDeuda, porDevolverCancelado } from "./mercado";
+import { comoVaNadie, dineroDeNadie, dineroDelCancelado, DISPUTA_VIVA, enRevision, llaveCancelado, llaveDeuda, porDevolverCancelado } from "./mercado";
 import { pruebasNadie, type PruebasNadie } from "./nadie-abre";
 import { PROBLEMAS } from "./repartidor";
 
@@ -231,6 +231,7 @@ async function comoVa(op: string): Promise<Queda> {
     `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, cobro_en_duda(p.id) is not distinct from 'mano' as mano,
             cobro_queda(p.id) as queda, cobro_al_banco(p.id) as banco, cobro_en_disputa(p.id) as disputa,
             not exists (select 1 from refund_dues d where d.operation_id = p.operation_id) and ${RESUELTA_SQL("$2::text")} as resuelta from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op, llaveSegun(op, z.kind)])).rows;
+  const revisa = z.kind === "market_order" ? await enRevision(op) : new Map<string, number>();
   const L: DevCancelar[] = [];
   for (const p of P) {
     if (p.st === "held") L.push({ e: "retenida", monto: p.held });
@@ -238,6 +239,7 @@ async function comoVa(op: string): Promise<Queda> {
     else if (COBRADO.has(p.st)) {
       const d = await devDeLaLlave(p.id, z.kind === "market_order" ? llaveCancelado(op, p.id) : llaveSegun(op, z.kind)), q = p;
       if (d && (d.e === "hecha" || d.e === "en_camino")) L.push(d);
+      else if (revisa.has(p.id)) L.push({ e: "revision", monto: revisa.get(p.id)! }); // el equipo ya lo había revisado con el pedido vivo: decide él
       else if (q.queda <= 0 && q.banco > 0) L.push({ e: "banco", monto: q.banco });
       // S-98 · Con una disputa abierta nada va en camino: espera a que el banco la cierre.
       else if (q.disputa) L.push({ e: "disputada", monto: q.queda });
