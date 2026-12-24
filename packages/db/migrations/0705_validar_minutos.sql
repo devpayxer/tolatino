@@ -3,15 +3,20 @@
 -- Antes, en su propia transacción corta, los dos disparadores de la primera promesa (fuera de 0704 para no alargar su candado sobre operations). Los pedidos que
 -- entren entre 0704 y esto quedan sin primera promesa, como los de antes.
 begin;
-set local lock_timeout = '5s';
+set local lock_timeout = '2s';
 create or replace trigger operations_promesa_nace before insert on operations for each row execute function operations_promesa();
 create or replace trigger operations_promesa_fija before update of promised_at on operations for each row execute function operations_promesa();
 select tolatino_privilegios();
 commit;
 
 begin;
-set local lock_timeout = '5s';
+set local lock_timeout = '2s';
 set local statement_timeout = '5min';
 alter table operations validate constraint operations_extra_min_chk;
+commit;
+
+begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '5min';
 alter table delivery_settings validate constraint delivery_settings_auto_max_chk;
 commit;

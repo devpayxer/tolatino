@@ -82,7 +82,7 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
     nPend = nDia + (c.enc?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
-    { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (nDia && (c.ped || c.mped) ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
+    { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? E2("responde antes de que venza", "reply before it expires") : undefined },
     { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
     { k: E2("VENDIDO HOY", "SOLD TODAY"), v: `$${((H?.vendido ?? 0) / 100).toFixed(0)}` },
     { k: E2("VISTAS HOY", "VIEWS TODAY"), v: String(d.kpis.viewsToday) },

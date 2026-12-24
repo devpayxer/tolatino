@@ -230,8 +230,8 @@ export async function avisoParte(numero: string, tpl: string, f: () => Promise<b
 }
 
 /* Atajos por evento: leen lo necesario del pedido, la mesa, la solicitud o la ayuda. */
-export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way") {
-  if (await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
+export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_exp" | "ord_ready" | "ord_way") {
+  if (tpl !== "ord_exp" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
   const o = (await db().query<{ uid: string; negocio: string; hora: string; motivo: string | null }>(
     `select o.user_id::text as uid, b.name as negocio, o.cancel_reason as motivo, to_char(coalesce(o.ready_at, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'order'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
@@ -241,7 +241,7 @@ export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "o
   // 25 nov (restos de la clase) · Se lee el estado del cobro (no solo «¿hay retención?»): si la consulta falla, un texto que no afirma nada del dinero (antes caía
   // en «No se te cobró nada»); soltada, «no se te cobró nada» con lo que se soltó; cobrado o devuelto (no debería pasar en un pedido que no se aceptó), lo neutro.
   let dinero: Vars[string] = "";
-  if (tpl === "ord_no") {
+  if (tpl === "ord_no" || tpl === "ord_exp") {
     const q = await qAcceso<{ st: string; amt: number }>({ sistema: "avisos" }, `select p.status as st, coalesce(nullif(p.held_cents, 0), p.amount_cents) as amt from payments p join operations o on o.id = p.operation_id where o.number = $1 and o.kind = 'order' and p.kind in ('full', 'deposit') order by (p.status = 'held') desc, p.id desc limit 1`, [numero]).then((r) => r.rows, () => null);
     const h = q?.[0], dc = await import("./devolucion-cancelar"), neutro = { es: " Mira en tu pedido lo que pasó con tu pago.", en: " Check your order to see what happened with your payment." };
     dinero = !q ? neutro : !h || h.st === "failed" ? { es: " No se te cobró nada.", en: " You were not charged." } : h.st === "held" ? dc.sinSoltarCliente(h.amt)

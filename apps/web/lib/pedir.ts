@@ -10,6 +10,8 @@ import { PUNTO_PUBLICO } from "./punto";
 import "server-only";
 import { esNoEntrega, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cfgSql } from "./config";
+import { EN, LIMITE_SQL, PEDIDO_MIN, plazoPedidoAhora, type PlazoPedido } from "./plazo-negocio";
+import { topePersona } from "./tope-persona";
 import type { QueryResult, QueryResultRow } from "pg";
 import { db } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
@@ -154,6 +156,21 @@ const MAX_POR_PLATO = 99;
 /* C-4a · Lo que decide «Aceptar al instante» (lib/aceptar-solo.ts): si el negocio puede ahora y desde cuánto lo decide una persona. */
 const enciendeAuto = (b: Pick<Base, "auto_accept" | "open" | "pause_until">) => b.auto_accept && b.open && !b.pause_until;
 const topeAuto = (b: Pick<Base, "auto_max_cents" | "grande_platos">): TopeAuto => ({ platos: b.grande_platos, cents: b.auto_max_cents });
+
+/* De dónde no pasa el plazo para contestar, en minutos del día. Programado: la hora prometida menos el camino y la preparación, pero nunca menos de diez minutos con el
+   local abierto (antes de abrir, desde que abre). Lo antes posible: la hora en que estaría listo. El minuto de más es porque el reloj del negocio va sin segundos. */
+function topeResponder(b: Pick<Base, "prep_min" | "travel_min">, est: Pick<PEstado, "now" | "later" | "openAt" | "readyMin">, x: { programado: number | null; modo: "pickup" | "delivery"; extra: number }): number {
+  const minimo = (est.later && est.openAt != null ? est.openAt : est.now) + PEDIDO_MIN + 1;
+  if (x.programado == null) return Math.max(minimo, est.now + est.readyMin + x.extra);
+  return Math.min(x.programado, Math.max(minimo, x.programado - (x.modo === "delivery" ? b.travel_min : 0) - b.prep_min - x.extra));
+}
+/* La pantalla de pagar, antes de enviar: la misma cuenta que guarda crearPedido. `extra`: los minutos de más del plato que más tarda (solo para lo que se enseña). */
+export async function plazoAntesDePedir(negocio: string, cuando: string, modo: "pickup" | "delivery", extra: number): Promise<PlazoPedido | null> {
+  const b = await base(db(), negocio);
+  if (!b || b.cat !== "NEG-FOOD") return null;
+  const est = calcEstado(b, await rangosHoy(db(), negocio, b.dow, b.hoy), 0, 1, true);
+  return plazoPedidoAhora(b.id, b.hoy, topeResponder(b, est, { programado: cuando === "asap" ? null : hm2m(cuando), modo, extra }), b.tz);
+}
 
 /* Estado de los pedidos en línea ahora (prototipo menuVals: later, shut, canOrd, closedT/closedS). */
 function calcEstado(b: Base, R: [number, number][], usados: number, cap: number, es: boolean): PEstado {
@@ -363,7 +380,7 @@ export type EntregaEncargo = { ofrece: boolean; porque: Bi | null; envio: number
 export type OpcFechas = { modo?: ModoEncargo; userId?: string | null; direccion?: string | null };
 /* P-2 · Los días y las horas en que se puede recoger ESTE carrito (la acción del pago los enseña antes de pagar). lead: los días que manda el carrito: se
    cancela gratis hasta esa misma hora, `lead` días antes. El cupo y todo lo demás se vuelve a decidir al enviar, con candado. */
-export type FechasEncargo = { ok: true; lead: number; diasMax: number; responderH: number; efectivo: boolean; tarjeta: boolean; modo: ModoEncargo; recoge: boolean; entrega: EntregaEncargo | null /* null: Tiendas, solo para recoger */; dias: (DiaEncargo & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string; sinRecoger?: true /* P-2b · el negocio no tiene recoger, pero sí entrega encargos */ };
+export type FechasEncargo = { ok: true; lead: number; diasMax: number; responderH: number; contesta?: string /* hasta cuándo contestarían si se envía ahora (pared) */; efectivo: boolean; tarjeta: boolean; modo: ModoEncargo; recoge: boolean; entrega: EntregaEncargo | null /* null: Tiendas, solo para recoger */; dias: (DiaEncargo & { dia: Bi })[] } | { ok: false; msg: Bi; item?: string; sinRecoger?: true /* P-2b · el negocio no tiene recoger, pero sí entrega encargos */ };
 /* modo 'delivery' (P-2b): cada hora es el inicio de una franja de una hora (FRANJA_MIN); efectivo sale en false: la entrega va siempre con tarjeta. */
 export async function fechasEncargo(negocio: string, lineas: LineaEncargo[], x: OpcFechas = {}): Promise<FechasEncargo> {
   const b = /^[a-z0-9-]{1,80}$/.test(negocio) ? await base(db(), negocio) : null;
@@ -378,7 +395,7 @@ export async function fechasEncargo(negocio: string, lineas: LineaEncargo[], x: 
   const dir = !porque && x.userId ? await dirEntrega(db(), x.userId, b.id, b.zone_mi, typeof x.direccion === "string" && UUID.test(x.direccion) ? x.direccion : null) : null;
   const entrega: EntregaEncargo = { ofrece: !porque, porque, envio: b.fee_cents, gratisDesde: b.free_over_cents, minimo: b.min_order_cents, propina: b.ask_tip, zona: b.zone_mi, viaje: b.travel_min, franjaMin: FRANJA_MIN,
     dir, dirNo: !porque && x.userId ? direccionNo(dir, b.name, b.zone_mi) : null };
-  return { ok: true, lead: r.lead, diasMax: r.diasMax, responderH: n?.responderH ?? 24, efectivo: modo === "pickup" && !!n?.efectivo, tarjeta: T.on, modo, recoge: b.pickup, entrega, dias: r.dias.map((d) => ({ ...d, dia: diaTexto(d.fecha) })) };
+  return { ok: true, lead: r.lead, diasMax: r.diasMax, responderH: n?.responderH ?? 24, contesta: r.contesta, efectivo: modo === "pickup" && !!n?.efectivo, tarjeta: T.on, modo, recoge: b.pickup, entrega, dias: r.dias.map((d) => ({ ...d, dia: diaTexto(d.fecha) })) };
 }
 
 /* La dirección de entrega (la predeterminada o la que se pide) y si queda dentro de la zona del negocio (en línea recta). */
@@ -458,6 +475,12 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
     const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
     if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
+    // Regla 13 de plazo-del-negocio.md · Cuántos pedidos puede tener una persona (Comida, también los encargos): después del candado del negocio (esta función toma el de la
+    // persona) y antes de anotar, apartar o retener nada.
+    const nombreNeg = (await c.query<{ name: string }>(`select name from businesses where id = $1`, [p.negocio])).rows[0]?.name;
+    if (nombreNeg == null) { await c.query("rollback"); return no("Ese negocio no existe.", "That business does not exist."); }
+    const topeP = await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "order");
+    if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }
     // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
     // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
     // retenida hasta que la soltaba el barrido.
@@ -646,14 +669,15 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const solo = decideAceptarSolo({ enciende: enciendeAuto(b), encargo: !!E, programado: programado != null, cantidades: cuenta.values(), sub, tope: topeAuto(b) }), grande = solo.grande;
     const auto = !E && solo.auto;
     const op = await c.query<{ id: string }>(
-      `insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
+      `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${PEDIDO_MIN}, ${EN("$8", "$34", "$9")}))
+       insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
                                number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents,
-                               pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test, details, delivery_cents, tip_cents, discount_cents, coupon_post_id,
+                               pay_mode, respond_by, answer_from, confirmed_at, answered_at, free_quota_month, client_key, is_test, details, delivery_cents, tip_cents, discount_cents, coupon_post_id,
                                service_fee_cents, small_order_fee_cents, margin_rule_id)
        values ($28, $29::bigint, $30::bigint, $31::jsonb, $1, 'order', $2, $3, $4, $5, $6, $19,
                case when $7::int is null then null else ($8::date + make_interval(mins => $7::int)) at time zone $9 end,
                coalesce($32::timestamptz, ($8::date + make_interval(mins => $10::int)) at time zone $9), nullif($11, ''), $12, $13, $14, $20,
-               coalesce($33::timestamptz, now() + interval '10 minutes'), case when $5 = 'confirmed' then now() end, case when $5 = 'confirmed' then now() end, $15, $16, $17, $18::jsonb, $21, $22, $23, $24::bigint,
+               coalesce($33::timestamptz, (select vence from z)), (select abre from z), case when $5 = 'confirmed' then now() end, case when $5 = 'confirmed' then now() end, $15, $16, $17, $18::jsonb, $21, $22, $23, $24::bigint,
                $25, $26, $27::bigint)
        returning id::text`,
       [num, b.city, b.id, userId, auto ? "confirmed" : "pending", auto ? "accepted" : "sent", programado, E?.fecha ?? b.hoy, b.tz, listoMin, notaCliente, sub, tax, total,
@@ -669,7 +693,8 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         // 9al-5 · alcohol EN EL INSERT (un update después choca con operations_alcohol_vendedor y operations_alcohol_edad), con la licencia y la regla con
         // que se vende y lo que suma por clase (congelado: no retroactivo).
         conAlcohol, AL.ok && AL.alcohol ? AL.licencia : null, AL.ok && AL.alcohol ? AL.regla : null, AL.ok && AL.alcohol ? JSON.stringify(AL.ml) : null,
-        E?.listo ?? null, E?.respondBy ?? null], // P-2 · un encargo se contesta en 24 horas o menos, antes de que empiece su preparación
+        E?.listo ?? null, E?.respondBy ?? null, // P-2 · un encargo trae el suyo, con sus horas y antes de que empiece su preparación (encargos.ts › plazos)
+        topeResponder(b, est, { programado: E ? null : programado, modo, extra })],
     );
     const opId = op.rows[0]!.id;
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
@@ -736,7 +761,7 @@ async function quedanPocos(negocio: string, nombre: string, L: { id: string; ant
 /* ── El pedido (APP-NEG-PEDIDO): solo lo ve quien lo hizo. ── */
 export type PedidoVista = {
   numero: string; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; lat: number | null; lng: number | null };
-  status: string; stage: string | null; sinRespuesta: boolean; enviado: string | null; listo: string | null; programado: string | null; respondeHasta: string | null;
+  status: string; stage: string | null; sinRespuesta: boolean; enviado: string | null; listo: string | null; programado: string | null; respondeHasta: string | null; plazo: PlazoPedido | null /* esperando: hasta cuándo contestan y, si está cerrado, cuándo abre */;
   lineas: { q: number; name: string; sum: string; price: string; img: string | null }[]; nota: string | null; pickupNote: string;
   sub: string; tax: string; total: string; taxL: string; count: number; subC: number; taxC: number;
   tiempos: Record<string, string>; canceladoPor: string | null;
@@ -769,7 +794,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   await vencer({ userId, numero });
   const r = await db().query<{
     id: string; number: string; business_id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null;
-    status: string; stage: string | null; vencido: boolean; enviado: string | null; listo: string | null; programado: string | null; responde: string | null; customer_note: string | null;
+    status: string; stage: string | null; vencido: boolean; enviado: string | null; listo: string | null; programado: string | null; responde: string | null; plazo: PlazoPedido | null; customer_note: string | null;
     subtotal_cents: number; tax_cents: number; total_cents: number; pickup_note: Bi | null; cancelled_by: string | null;
     mode: string | null; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null; repartidor: string | null; llego: boolean; extra: number; enc: { f: string; p: string; r: string | null; c: string; e: boolean; t: boolean } | null; cxr: string | null; det: { to?: { label: string; street: string; apt: string | null; zip: string }; drop?: DropPref; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } } | null;
   }>(
@@ -777,6 +802,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo,
             o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
+            case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
             o.customer_note, o.subtotal_cents, o.tax_cents, o.total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
             o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
             (select split_part(display_name, ' ', 1) from delivery_drivers where id = o.driver_id) as repartidor,
@@ -819,7 +845,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
     pago: pg ? { estado: pg.st, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, alConfirmar: o.alConfirmar, telefono: o.phone, lat: o.lat, lng: o.lng },
     status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), listo: horaO(o.listo), programado: horaO(o.programado),
-    respondeHasta: horaO(o.responde),
+    respondeHasta: horaO(o.responde), plazo: o.plazo,
     lineas: ls.rows.map((l) => ({
       q: l.q, name: tx(l.name, es), img: l.img, price: money(l.total),
       sum: [(Array.isArray(l.options) ? l.options : []).map((x) => tx(x.o, es)).join(" · "), l.instructions ? `“${l.instructions}”` : ""].filter(Boolean).join(" · "),

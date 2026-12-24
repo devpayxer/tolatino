@@ -65,7 +65,8 @@ async function avisarMinutos(numero: string, min: number, h: string) {
 export async function masMinDe(negocio: string, opId: string): Promise<MasMin | null> {
   return (await db().query<MasMin>(
     `select o.extra_min as extra, least(60, ${cfgSql("pedido_extra_max_min")}) as tope, ${HORA} as hora, o.mode = 'delivery' as entrega,
-            exists (select 1 from drive_deliveries d where d.operation_id = o.id and d.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')) as drive
+            (select case when d.status in ('requesting', 'quote') then 'pidiendo' else 'pedido' end from drive_deliveries d
+              where d.operation_id = o.id and d.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') order by d.id desc limit 1) as drive
        from operations o join cities c on c.id = o.city_id
       where o.id = $1::bigint and o.business_id = $2 and o.kind in ('order', 'market_order') and not o.mayoreo and o.status = 'confirmed' and ${SIN_LISTO} and ${NO_ENCARGO} and ${A_TIEMPO}`, [opId, negocio])).rows[0] ?? null;
 }

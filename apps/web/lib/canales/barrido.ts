@@ -3,7 +3,7 @@ import { avisar, avisarNegocio } from "../avisos";
 import { db } from "../db";
 
 /* 9l · Los avisos que salen solos (el barrido central, cada minuto; cada uno UNA vez por objeto con notif_once, que es de solo inserción):
-   - pedidosTarde():    «Tu pedido va tarde» (L345): un pedido aceptado que pasó su hora de listo por pedido_tarde_min y no está listo.
+   - pedidosTarde():    «Tu pedido va tarde» (L345): un pedido aceptado que pasó por pedido_tarde_min la primera hora prometida y no está listo (los minutos que pidió el negocio no la corren).
    - recomendados():    «{negocio} ya está en To'Latino» (L60, L143): al vecino que lo recomendó, cuando el negocio publica su página.
    - busquedas():       «Avísame cuando haya» (L84): un negocio nuevo en la ciudad que coincide con lo que la persona buscó (una vez por alerta).
    - pruebaPro():       la prueba de Pro (L126): «Te quedan 10 días» (día 20) y «Hoy termina» (último día), a las 10 AM de la ciudad, solo sin tarjeta
@@ -12,12 +12,14 @@ import { db } from "../db";
    Nunca lanza una tarea entera por un objeto. */
 const una = async (k: string) => ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [k.slice(0, 200)])).rowCount ?? 0) > 0;
 
+/* La primera hora que se le prometió; sin ella (un pedido de antes), la de estar listo sin los minutos sumados. */
+const PRIMERA = `coalesce(o.promised_at, o.ready_at - make_interval(mins => o.extra_min))`;
 export async function pedidosTarde(): Promise<number> {
   const L = (await db().query<{ id: string; uid: string; num: string; negocio: string }>(
     `select o.id::text, o.user_id::text as uid, o.number as num, b.name as negocio from operations o join businesses b on b.id = o.business_id
       where o.kind = 'order' and o.status = 'confirmed' and o.stage in ('preparing', 'accepted') and o.ready_at is not null
-        and o.ready_at < now() - make_interval(mins => cfg_int('pedido_tarde_min')) and o.ready_at > now() - interval '6 hours'
-        and not exists (select 1 from notif_once n where n.key = 'ord_tarde:' || o.id::text) order by o.ready_at limit 200`)).rows;
+        and ${PRIMERA} < now() - make_interval(mins => cfg_int('pedido_tarde_min')) and ${PRIMERA} > now() - interval '6 hours'
+        and not exists (select 1 from notif_once n where n.key = 'ord_tarde:' || o.id::text) order by ${PRIMERA} limit 200`)).rows;
   let n = 0;
   for (const o of L) if (await una(`ord_tarde:${o.id}`)) { await avisar(o.uid, "ord_tarde", { num: o.num, negocio: o.negocio }, { href: `/pedido/${o.num}`, ref: ["order", o.num] }); n++; }
   return n;

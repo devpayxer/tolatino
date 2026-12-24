@@ -13,14 +13,14 @@ export async function ponerCierreDeHoy(c: PoolClient, negocio: string, cerrar: b
        from cities c where c.id = b.city_id and b.id = $1`, [negocio, cerrar]);
 }
 
-export type VivoHoy = { numero: string; merc: boolean; who: string; entrega: boolean; hora: string | null; programado: boolean; total: number; paso: "pend" | "cocina" | "listo" | "camino"; tarjeta: boolean };
+export type VivoHoy = { numero: string; merc: boolean; who: string; entrega: boolean; hora: string | null; programado: boolean; total: number; paso: "pend" | "cocina" | "listo" | "camino"; tarjeta: boolean; de: number /* cuántos hay de verdad (la lista enseña hasta 100) */ };
 /* Ni los de otro día ni los encargos (tienen su fecha y su agenda) ni lo de por mayor. Lo que ya venció y nadie barrió no sale. */
 export async function vivosDeHoy(negocio: string): Promise<VivoHoy[]> {
   return (await db().query<VivoHoy>(
     `select o.number as numero, o.kind = 'market_order' as merc, coalesce(nullif(u.first_name, ''), '—') as who, o.mode = 'delivery' as entrega, o.scheduled_at is not null as programado,
             to_char(coalesce(o.scheduled_at + make_interval(mins => o.extra_min), o.ready_at) at time zone c.timezone, 'FMHH12:MI AM') as hora,
             case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) else o.total_cents end as total, o.pay_mode = 'app' as tarjeta,
-            case when o.status = 'pending' then 'pend' when o.stage = 'on_the_way' then 'camino' when o.stage = 'ready' then 'listo' else 'cocina' end as paso
+            case when o.status = 'pending' then 'pend' when o.stage = 'on_the_way' then 'camino' when o.stage = 'ready' then 'listo' else 'cocina' end as paso, count(*) over ()::int as de
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
       where o.business_id = $1 and o.kind in ('order', 'market_order') and not o.mayoreo and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now())
         and not exists (select 1 from operation_encargos e where e.operation_id = o.id)

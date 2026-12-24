@@ -8,7 +8,7 @@ export const NOMBRE = G;
 const L = "apps/web/lib/", T = `${L}citas-tope.ts`, P = `${L}tope-persona.ts`, M = "packages/db/migrations/0720_tope_persona.sql";
 const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas-salud.ts": "x)", "citas-pro.ts": "x)" };
 const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "evento-privado.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1, "mercado.ts": 1,
-  "noche-reservas.ts": 1, "pedir.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "reservas.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
+  "noche-reservas.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "reservas.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
 const sinTope = (t) => [...t.matchAll(INSERTA)].filter((m) => { const a = t.slice(0, m.index), f = [...a.matchAll(/^(?:export )?(?:async )?function |^(?:export )?const \w+ = (?:async )?\(/gm)].pop(); return !LLAMA.test(a.slice(f?.index ?? 0)); }).length;
 const u = (t) => t.replace(/\s+/g, " ");
@@ -31,6 +31,12 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
     if (can < 0 || can > i || (ret >= 0 && ret < i)) falla(G, f, 0, "el tope va después del candado del negocio y antes de retener la tarjeta");
     if (!t.slice(i).startsWith(`await topeSolicitudes(c, userId, ${args}`)) falla(G, f, 0, "el tope recibe el negocio y si la cita lleva depósito");
     if (!/^[^\n]*\n\s*if \(tope\) \{ await c\.query\("rollback"\); return \{ ok: false, msg: tope \}; \}/.test(t.slice(i))) falla(G, f, 0, "si el tope dice que no, la cita no se guarda y se explica");
+  }
+  // Comida y al por mayor: después del candado del negocio, antes de retener y de guardar, y si dice que no, no sigue.
+  for (const [k, kind, sale] of [["pedir.ts", "order", 'if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }'], ["mayoreo.ts", "market_order", "if (topeP) return alto(topeP.es, topeP.en);"]]) {
+    const f = L + k, t = existsSync(f) ? sinComent(f) : "", i = t.indexOf(`await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "${kind}")`), can = t.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), ret = t.indexOf("await retenerPedido(");
+    if (i < 0 || can < 0 || can > i || ret < i || t.search(INSERTA) < i) falla(G, f, 0, "el tope de un pedido va después del candado del negocio y antes de retener la tarjeta y de guardar");
+    else if (!t.slice(i, i + 260).includes(sale)) falla(G, f, 0, "si el tope dice que no, el pedido no se guarda y se explica");
   }
   if (!/topePersona\(c, userId, negocio, "appointment", \{ conDeposito \}\)/.test(sinComent(T)) || !/select tope_persona\(\$1::uuid, \$2, \$3, \$4\) as r/.test(sinComent(P))) falla(G, T, 0, "topeSolicitudes usa la función común (topePersona → tope_persona)");
   const b = u(ultimaFn("tope_persona").replace(/--[^\n]*/g, "")), lee = b.indexOf("from operations"), can = b.indexOf("perform pg_advisory_xact_lock(hashtext('persona:' || p_user::text))");

@@ -8,7 +8,7 @@
 const G = "plazoDelNegocioCuentaAbierto";
 export const NOMBRE = G;
 const L = "apps/web/lib/", N = "apps/web/app/(app)/n/[id]/", C = "apps/web/app/(app)/cita/[num]/", P = `${L}plazo-negocio.ts`;
-const URGE = "urgencia: va a quien marca 24 horas y no puede esperar a mañana", CLIENTE = "lo contesta el cliente: su plazo no depende del horario del negocio", SEGUNDA = "segunda subida del plan", PRODUCTOS = "Comida y Mercado: lo arregla Productos";
+const URGE = "urgencia: va a quien marca 24 horas y no puede esperar a mañana", CLIENTE = "lo contesta el cliente: su plazo no depende del horario del negocio", SEGUNDA = "segunda subida del plan", PRODUCTOS = "Mercado: lo arregla Productos";
 // archivo › función: [cuántas veces escribe un plazo por reloj, por qué]
 const POR_RELOJ = {
   // No cambian: urgencias, lo que contesta el cliente y lo que no espera respuesta.
@@ -25,6 +25,7 @@ const POR_RELOJ = {
   "visitas-inm.ts › responderVisita": [2, CLIENTE],
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
+  "mayoreo.ts › proponerMenos": [1, CLIENTE],                   // menos cajas de las pedidas
   "apartados.ts › apartarPieza": [1, "apartado para recoger: la primera hora que se ofrece es una después de abrir"],
   "ayuda.ts › reponerEn": [1, "la reposición nace confirmada: su plazo es nulo"],
   // Por arreglar: cada una sale de aquí cuando pasa a plazo_negocio.
@@ -33,7 +34,6 @@ const POR_RELOJ = {
   "fiestas-reservas.ts › pedirFecha": [1, SEGUNDA],
   "inscripciones.ts › inscribirme": [1, SEGUNDA],
   "apartados.ts › apartar": [3, `${SEGUNDA} (dos: con envío y plan de pagos; la tercera es para recoger y se queda)`],
-  "apartados-encargo.ts › encargar": [1, SEGUNDA],
   "viajes.ts › reservarViaje": [1, SEGUNDA],
   "solicitudes.ts › pedirPre": [1, SEGUNDA],
   "solicitudes.ts › pedirPqHogar": [1, SEGUNDA],
@@ -41,12 +41,11 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
   "solicitudes.ts › solicitudCliente": [2, `${SEGUNDA} (una: enviarla otra vez; la otra es una urgencia y se queda)`],
   "evento-privado.ts › pedirEvp": [1, SEGUNDA],
-  "pedir.ts › crearPedido": [1, PRODUCTOS],
   "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.
-const RECIBE = { "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/ };
-const CUENTA = /\bplazo_(?:negocio|cita|ayuda)\(|\$\{PLAZO_(?:CITA|CAMBIO)\(/, SUMA = /\bnow\(\)(?:::\w+)?\s*\+/;
+const RECIBE = { "apartados-encargo.ts › encargar": /reservarEncargo\(/, "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/ };
+const CUENTA = /\bplazo_(?:negocio|cita|ayuda)\(|\$\{PLAZO_(?:CITA|CAMBIO|HORAS)\(/, SUMA = /\bnow\(\)(?:::\w+)?\s*\+/;
 const ESCRIBE = /insert\s+into\s+[a-z_]+\s*\([^)]*\brespond_by\b[^)]*\)|\brespond_by\s*=(?!\s*null\b)/gi;
 // Las pantallas de una cita. En la Ayuda y la reseña el número viene de la base: ahí solo se niega el escrito a mano. «~15 min» es lo que suele tardar, no un plazo.
 const CITA = [`${C}Estado.tsx`, `${N}cita/Booking.tsx`, `${N}consulta/Consulta.tsx`, `${N}tramite/Tramite.tsx`, `${N}visita/Visita.tsx`, `${N}Servicios.tsx`, `${N}Oficios.tsx`, `${N}Salud.tsx`, `${N}Pro.tsx`, `${N}FichaNueva.tsx`, `${L}plazo-txt.ts`], AYUDA = [`${C}ayuda/AyudaCita.tsx`, `${N}resena/Escribir.tsx`];
@@ -74,6 +73,10 @@ export function plazoDelNegocioCuentaAbierto({ existsSync, falla, sinComent, arc
   const p = sinComent(P), u = (t) => t.replace(/\s+/g, " ");
   if (!/PLAZO_CITA = [^\n]*\n?[^\n]*from plazo_cita\(/.test(p) || !/PLAZO_CAMBIO = [^\n]*from plazo_cita\(/.test(p) || !/from plazo_negocio\(\$1, now\(\), cfg_int\('vis_responder_h'\) \* 60, \$2::timestamptz - interval '1 hour'\)/.test(p)
     || !/const plazo = async \([^)]*\) => plazoVisita\(c, negocio, ini\);/.test(u(sinComent(`${L}visitas-inm.ts`)))) falla(G, P, 0, "PLAZO_CITA, PLAZO_CAMBIO y plazoVisita piden el plazo a la cuenta de la base");
+  // Un encargo y un pedido al por mayor: PLAZO_HORAS. Lo que recibe un encargo sale de encargos.ts › plazos, y sus fechas posibles usan la misma cuenta.
+  const E = `${L}encargos.ts`, e = existsSync(E) ? sinComent(E) : "", de = (n) => { const i = e.indexOf(`function ${n}(`); return i < 0 ? "" : e.slice(i, e.indexOf("\n}", i)); };
+  if (!/PLAZO_HORAS = [^\n]*\n?[^\n]*from plazo_negocio\([^\n]*least\(\$\{tope\}, cita_tope_envio\(now\(\)\)\)/.test(p)) falla(G, P, 0, "PLAZO_HORAS pide el plazo a la cuenta de la base y no pasa de lo que aguanta lo retenido");
+  if (!/\$\{PLAZO_HORAS\([^\n]*"p\.prep"\)\} as resp/.test(de("plazos")) || !/\$\{PLAZO_HORAS\(/.test(de("dias"))) falla(G, E, 0, "un encargo: hasta cuándo contesta el negocio y las fechas que se ofrecen salen de PLAZO_HORAS");
   // (2)
   for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x))) {
     const q = readFileSync(f, "utf8").replace(/--[^\n]*/g, "");

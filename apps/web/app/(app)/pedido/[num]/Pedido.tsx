@@ -3,6 +3,7 @@
    se paga, dónde se recoge y lo que pediste. Mientras espera respuesta, la pantalla se actualiza sola. */
 import { cancelaPedido } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
+import { plazoPedidoFrase } from "@/lib/plazo-txt";
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
   // P-2 · En un encargo las etapas pasan en días distintos: no se ponen horas sueltas; «Listo» dice para cuándo es.
   const steps = nombres.map((label, i) => ({ label, time: p.encargo ? (i === 3 ? (E_LLEVA ? p.encargo.franja ?? "" : p.encargo.para) : "") : i <= st || fin ? horaDe[i]! : i === last ? (dl ? ENT?.llega ?? "" : p.programado ?? p.listo ?? "") : "", state: i < st || fin ? "done" : i === st ? "current" : "next" }));
   const HD = [
-    [E2("Pedido enviado", "Order sent"), (p.respondeHasta ? E2(`${p.negocio.nombre} lo confirma antes de las ${p.respondeHasta}.`, `${p.negocio.nombre} confirms it before ${p.respondeHasta}.`) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
+    [E2("Pedido enviado", "Order sent"), (p.plazo ? plazoPedidoFrase(p.plazo, p.negocio.nombre, es) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Preparando tu pedido", "Preparing your order"), (p.listo ? E2(`${p.negocio.nombre} lo aceptó. Sale hacia tu casa a las ${p.listo}.`, `${p.negocio.nombre} accepted it. Leaves for your place at ${p.listo}.`) : E2(`${p.negocio.nombre} lo aceptó y lo está preparando.`, `${p.negocio.nombre} accepted it and is preparing it.`))],
     [E2("En camino", "On the way"), DD ? E2(`Lo lleva DoorDash${DD.dasher ? `: ${DD.dasher.replace(/\.$/, "")}` : ""}.${ENT?.seguimiento ? " Síguelo en el mapa." : ""}`, `DoorDash has it${DD.dasher ? `: ${DD.dasher.replace(/\.$/, "")}` : ""}.${ENT?.seguimiento ? " Follow it on the map." : ""}`)
       : ENT?.ext ? E2(`Lo lleva un repartidor de ${ENT.ext}.${ENT.seguimiento ? " Síguelo con el enlace." : ""}`, `A ${ENT.ext} driver has it.${ENT.seguimiento ? " Follow it with the link." : ""}`)
@@ -70,7 +71,7 @@ export function Pedido({ p, es, ayuda, ruta = false, llamarRep = false, chatRep 
     [E2("Entregado", "Delivered"), E2("Buen provecho.", "Enjoy your meal.")],
   ] as const;
   const H = dl ? HD : [
-    [E2("Pedido enviado", "Order sent"), (p.respondeHasta ? E2(`${p.negocio.nombre} lo confirma antes de las ${p.respondeHasta}.`, `${p.negocio.nombre} confirms it before ${p.respondeHasta}.`) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
+    [E2("Pedido enviado", "Order sent"), (p.plazo ? plazoPedidoFrase(p.plazo, p.negocio.nombre, es) : E2(`${p.negocio.nombre} lo confirma en unos minutos.`, `${p.negocio.nombre} will confirm it in a few minutes.`))],
     [E2("Pedido aceptado", "Order accepted"), E2("La cocina ya lo tiene.", "The kitchen has it.")],
     [E2("En la cocina", "In the kitchen"), (p.listo ? E2(`Estará listo a las ${p.listo}.`, `It will be ready at ${p.listo}.`) : E2("Te avisamos cuando esté listo.", "We will let you know when it is ready."))],
     [E2("Listo para recoger", "Ready for pickup"), `${E2("Pasa por ", "Go to ")}${p.negocio.direccion ?? (p.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : p.negocio.nombre)}. ${p.pickupNote || E2("Di tu número de pedido.", "Give your order number.")}`],

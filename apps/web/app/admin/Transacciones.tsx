@@ -174,10 +174,11 @@ export function Transacciones({ cierre = null, atascados = [], sinC, encargos, d
         { l: E2("Devoluciones por aprobar", "Refunds to approve"), on: false, onClick: () => router.push("/admin/transacciones/devoluciones") }]) },
   ];
   // C-4a (K1) · «Sin contestar ahora»: a quién llamar, y cuánto falta para que el pedido venza solo.
-  if (sinC && (sinC.total || sinC.desde)) {
-    bloques.push({ type: "rows", k: `${E2("SIN CONTESTAR AHORA", "UNANSWERED NOW")} · ${sinC.ciudades.map((x) => `${x.n.toUpperCase()} ${x.c}`).join(" · ")}`, items: sinC.filas.map((x) => ({ key: `sc${x.num}`, icon: "clock", tone: "danger", chev: true,
-      tag: E2(`VENCE EN ${x.vence} MIN`, `EXPIRES IN ${x.vence} MIN`), t: `${x.bname} · ${x.merc ? x.num : `#${x.num}`}`, s: `${x.ciudad} · ${x.tel ?? E2("sin teléfono", "no phone")} · ${E2(`llegó ${cuando(x.at)}, espera ${x.espera} min`, `came in ${cuando(x.at)}, waiting ${x.espera} min`)}`,
+  if (sinC && (sinC.total || sinC.desde || sinC.cerrados)) {
+    if (sinC.total || sinC.desde) bloques.push({ type: "rows", k: `${E2("SIN CONTESTAR AHORA", "UNANSWERED NOW")} · ${sinC.ciudades.map((x) => `${x.n.toUpperCase()} ${x.c}`).join(" · ")}`, items: sinC.filas.map((x) => ({ key: `sc${x.num}`, icon: "clock", tone: "danger", chev: true,
+      tag: E2(`VENCE EN ${x.vence} MIN`, `EXPIRES IN ${x.vence} MIN`), t: `${x.bname} · ${x.merc ? x.num : `#${x.num}`}`, s: `${x.ciudad} · ${x.telTxt ?? E2("sin teléfono", "no phone")} · ${E2(`llegó ${cuando(x.at)}, espera ${x.espera} min`, `came in ${cuando(x.at)}, waiting ${x.espera} min`)}`,
       onClick: () => router.push(`/admin/negocios/${x.biz}`), acts: x.tel ? [{ l: E2("Llamar", "Call"), v: "secondary", icon: "phone", onClick: () => { location.href = `tel:${x.tel}`; } }] : undefined })) });
+    if (sinC.cerrados) bloques.push({ type: "note", tone: "info", icon: "clock", t: sinC.cerrados === 1 ? E2("Un pedido más espera a que abra su local: su tiempo para contestar todavía no corre.", "One more order is waiting for the business to open: its time to answer has not started.") : E2(`${sinC.cerrados} pedidos más esperan a que abra su local: su tiempo para contestar todavía no corre.`, `${sinC.cerrados} more orders are waiting for the business to open: their time to answer has not started.`) });
     if (sinC.mas || sinC.desde) bloques.push({ type: "acts", items: [...(sinC.desde ? [{ l: E2("Desde el principio", "Back to start"), v: "ghost" as const, onClick: () => ir({ sc: null }) }] : []), ...(sinC.mas ? [{ l: E2("Ver más", "See more"), v: "secondary" as const, onClick: () => ir({ sc: sinC.mas }) }] : [])] });
   }
   // A-1 · Los pedidos que salieron y nadie cerró: qué pasa y el salto a la operación. Los cierra el negocio desde su panel.

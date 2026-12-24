@@ -6,18 +6,24 @@
 --   · operations.extra_min: los minutos que el negocio pidió de más (0 a 60 en total). Los suma lib/pedido-minutos.ts.
 --   · delivery_settings.auto_max_cents: por encima de este subtotal, «Aceptar al instante» deja decidir a una persona ($150 si el negocio no lo cambia).
 --   · Los números (60, 20 y 3), en Configuración, y el aviso ord_mas_min.
+--   · El aviso ord_exp (un pedido que nadie contestó, también en efectivo) y el texto de biz_req con la hora límite (body_plazo, 0599).
+-- Cada tabla grande va en su propia transacción, con espera corta: ninguna queda tomada mientras se espera por otra.
 -- compatible: columnas nuevas con su valor de fábrica y una fila de aviso nueva; la app anterior inserta y actualiza igual (la promesa la pone la base).
 -- Vuelta atrás: la app anterior no las lee; pueden quedarse. Idempotente. Nada se borra.
 begin;
-set local lock_timeout = '5s';
+set local lock_timeout = '2s';
 set local statement_timeout = '1min';
-
 alter table delivery_settings add column if not exists auto_max_cents integer not null default 15000;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'delivery_settings_auto_max_chk') then
     alter table delivery_settings add constraint delivery_settings_auto_max_chk check (auto_max_cents between 100 and 1000000) not valid;
   end if;
 end $$;
+commit;
+
+begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '1min';
 
 create or replace function operations_promesa() returns trigger language plpgsql set search_path = public, pg_temp as $$
 declare d1 bigint; d2 bigint;
@@ -57,10 +63,17 @@ on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values
   ('ord_mas_min', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Tu pedido tarda un poco más","en":"Your order needs a bit longer"}',
-    '{"es":"{negocio} pidió {min} minutos más para tu pedido {num}. {hora}","en":"{negocio} asked for {min} more minutes for your order {num}. {hora}"}')
+    '{"es":"{negocio} pidió {min} minutos más para tu pedido {num}. {hora}","en":"{negocio} asked for {min} more minutes for your order {num}. {hora}"}'),
+  ('ord_exp', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Tu pedido no tuvo respuesta","en":"Your order got no answer"}',
+    '{"es":"{negocio} no contestó a tiempo tu pedido {num}.{dinero}","en":"{negocio} did not answer your order {num} in time.{dinero}"}')
 on conflict (key) do nothing;
+update notif_templates set body_plazo = '{"es":"Nuevo {tipo} de {cliente}. Contesta antes de {vence}.","en":"New {tipo} from {cliente}. Reply before {vence}."}' where key = 'biz_req' and body_plazo is null and edited_by is null;
+commit;
 
--- La tabla grande, al final: su candado dura lo que tardan estas líneas.
+-- La tabla grande, sola: su candado dura lo que tardan estas líneas.
+begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '1min';
 alter table operations add column if not exists promised_at timestamptz;
 alter table operations add column if not exists extra_min smallint not null default 0;
 do $$ begin

@@ -4,6 +4,7 @@
 //   (3) «Más minutos» toma el pedido en su propia sentencia, lo lee después y no pasa del tope; avisa una vez y no le habla a DoorDash.
 //   (4) Rechazar pide un motivo de la lista en Comida y en Mercados, antes de escribir.
 //   (5) «Cerrar por hoy» toma el candado de pedir antes de cerrar.
+//   (6) Cobrar al crear depende de `auto`, y las cuentas que lo encienden (enciendeAuto, topeAuto) son exactamente las suyas.
 // Al revés: pruebas/alreves/alrevesCocinaViva.cjs. De punta a punta: pruebas/e2e/c4a-minutos, c4a-rechazo, c4a-cerrar, c4a-grande y c4a-cola.
 import { readdirSync, readFileSync } from "node:fs";
 export const NOMBRE = "cocinaViva";
@@ -19,7 +20,15 @@ export function cocinaViva({ existsSync, falla, sinComent, archivos, ultimaFn })
   if (!/if tg_op = 'UPDATE' then\s+if new\.promised_at is distinct from old\.promised_at then\s+raise exception [^;]*errcode = '23514', hint = 'promesa_fija';/.test(fn)) no(S, "la base no deja reescribir la primera promesa");
   if (!/new\.promised_at := null;/.test(fn)) no(S, "la primera promesa la calcula la base, no quien inserta");
   if (!/before insert on operations for each row execute function operations_promesa\(\);/.test(sql(SD)) || !/before update of promised_at on operations for each row execute function operations_promesa\(\);/.test(sql(SD))) no(SD, "los dos disparadores de la primera promesa: al nacer y al reescribirla");
-  for (const f of readdirSync(DIR).filter((x) => x.endsWith(".sql") && x > "0704_")) if (/(?:drop trigger|disable trigger)[^;]*operations_promesa/i.test(sql(DIR + f))) no(DIR + f, "quita el disparador de la primera promesa");
+  for (const f of readdirSync(DIR).filter((x) => x.endsWith(".sql") && x > "0704_")) {
+    const q = sql(DIR + f);
+    if (/(?:drop trigger|disable trigger)[^;]*operations_promesa/i.test(q) || /alter table (?:only )?(?:public\.)?operations\b[^;]*disable trigger (?:user|all)\b/i.test(q)) no(DIR + f, "quita el disparador de la primera promesa");
+    if (/drop (?:function|routine)[^;]*\boperations_promesa\b/i.test(q)) no(DIR + f, "borra la función de la primera promesa");
+    for (const m of q.matchAll(/create (?:or replace )?(?:constraint )?trigger\s+(operations_promesa\w*)\s+([^;]*);/gi)) {
+      const cual = { operations_promesa_nace: "before insert", operations_promesa_fija: "before update of promised_at" }[m[1].toLowerCase()];
+      if (m[2].replace(/\s+/g, " ").trim().toLowerCase() !== `${cual} on operations for each row execute function operations_promesa()`) no(DIR + f, `el disparador ${m[1]} solo puede ser «${cual ?? "ninguno más"}»`);
+    }
+  }
   for (const f of archivos.filter((x) => /^(?:apps\/web|services|packages)\/.*\.(?:tsx?|mjs|js)$/.test(x) && existsSync(x))) {
     const crudo = readFileSync(f, "utf8"); if (!/promised_at|auto_accept|decideAceptarSolo/.test(crudo)) continue; const t = sinComent(f);
     if (/\bpromised_at\s*=(?!=)/.test(t) || /insert into operations\b[^)]*\bpromised_at\b/.test(t)) no(f, "la app no escribe la primera promesa");
@@ -29,6 +38,10 @@ export function cocinaViva({ existsSync, falla, sinComent, archivos, ultimaFn })
   const pe = sinComent(PE), cr = de(pe, "crearPedido"), pg = sinComent(PG), as = sinComent(AS);
   if (!/if \(!x\.enciende \|\| x\.encargo \|\| x\.programado\) return \{ auto: false, grande: false \};\s+const grande = \[\.\.\.x\.cantidades\]\.some\(\(q\) => q > x\.tope\.platos\) \|\| x\.sub > x\.tope\.cents;\s+return \{ auto: !grande, grande \};/.test(as)) no(AS, "un pedido grande (por platos o por monto) no se acepta solo");
   if (!/const solo = decideAceptarSolo\(\{ enciende: enciendeAuto\(b\), encargo: !!E, programado: programado != null, cantidades: cuenta\.values\(\), sub, tope: topeAuto\(b\) \}\), grande = solo\.grande;\s+const auto = !E && solo\.auto;/.test(cr)) no(PE, "crearPedido usa decideAceptarSolo con lo que sumó el servidor");
+  if (!pe.includes("const enciendeAuto = (b: Pick<Base, \"auto_accept\" | \"open\" | \"pause_until\">) => b.auto_accept && b.open && !b.pause_until;")) no(PE, "enciendeAuto: solo con «Aceptar al instante» encendido, el local abierto y sin pausa");
+  if (!pe.includes("const topeAuto = (b: Pick<Base, \"auto_max_cents\" | \"grande_platos\">): TopeAuto => ({ platos: b.grande_platos, cents: b.auto_max_cents });")) no(PE, "topeAuto: el monto del negocio y los platos de Configuración");
+  if (!/auto \? "confirmed" : "pending"/.test(cr) || (cr.match(/"confirmed"/g) ?? []).length !== 1) no(PE, "el pedido nace aceptado solo si `auto`");
+  if (!/if \(ret\?\.ok && auto\) await cobrarOperacion\(opId\);/.test(cr) || (cr.match(/cobrarOperacion\(/g) ?? []).length !== 1) no(PE, "al crear se cobra solo lo que se aceptó solo");
   if (!/const auto = decideAceptarSolo\(/.test(pg)) no(PG, "la pantalla de pagar dice si se cobra ya con la misma función");
   // (3)
   const pm = de(sinComent(PM), "pedirMinutos");

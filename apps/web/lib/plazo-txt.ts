@@ -36,4 +36,10 @@ export function plazoFrase(p: PlazoVista, quien: string, es: boolean, cambio = f
   if (p.abre) return es ? `${quien} te contesta ${desdeEl(p.abre, true)}, ${antesTras(p.hasta, p.abre, true)}.` : `${quien} replies ${desdeEl(p.abre, false)}, ${antesTras(p.hasta, p.abre, false)}.`;
   return es ? `${quien} no abre en los próximos días. Si no contesta ${antesDe(p.hasta, true)}, ${fin}.` : `${quien} does not open in the next few days. If there is no reply ${antesDe(p.hasta, false)}, ${fin}.`;
 }
+/* Un pedido de Comida: «tiene hasta las 8:24 PM para contestar» y, con el local cerrado, «abre a las 10:00 AM; tiene hasta las 10:10 AM para contestar». */
+const aLas = (x: Limite, es: boolean) => es ? (x.dias <= 0 ? `a ${laHora(x.h)}` : x.dias === 1 ? `mañana a ${laHora(x.h)}` : `el ${diaMes(x.ymd, true)} a ${laHora(x.h)}`) : x.dias <= 0 ? `at ${x.h}` : x.dias === 1 ? `tomorrow at ${x.h}` : `on ${diaMes(x.ymd, false)} at ${x.h}`;
+export function plazoPedidoFrase(p: { hasta: Limite; abierto: boolean; abre: Limite | null }, quien: string, es: boolean): string {
+  const h = p.abre && p.abre.ymd === p.hasta.ymd ? { ...p.hasta, dias: 0 } : p.hasta, fin = es ? `tiene ${hastaEl(h, true)} para contestar` : `has ${hastaEl(h, false)} to answer`;
+  return p.abierto || !p.abre ? `${quien} ${fin}.` : es ? `${quien} abre ${aLas(p.abre, true)}; ${fin}.` : `${quien} opens ${aLas(p.abre, false)}; it ${fin}.`;
+}
 export const sueleContestar = (min: number, es: boolean) => { const t = min >= 60 ? `${Math.round(min / 60)} h` : `${min} min`; return es ? `Suele contestar en ${t}.` : `Usually replies in ${t}.`; };

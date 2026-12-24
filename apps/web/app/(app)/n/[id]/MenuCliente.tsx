@@ -26,6 +26,8 @@ import type { MenuFicha } from "@/lib/unidades-menu";
 import { Lleva } from "./Lleva";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const foto = (u: string | null, w: number): CSSProperties => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
+/* 99 es el tope de un pedido, no lo que queda. */
+const quedan = (it: PItem, cap: number, es: boolean) => cap >= 99 && it.left == null ? (es ? "Hasta 99 por pedido." : "Up to 99 per order.") : es ? `Solo quedan ${cap}.` : `Only ${cap} left.`;
 const stop = (e?: { stopPropagation?: () => void }) => e?.stopPropagation?.();
 
 /* ── Carrito en el teléfono (por negocio, 24 h) ── */
@@ -217,7 +219,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const push = (c0: Linea[], id: string, c: Record<string, number[]>, q: number, nt = "", cp?: Record<string, string>) => {
     const it = m.items[id]!, cap = capOf(it), had = c0.filter((l) => l.id === id).reduce((a, l) => a + l.q, 0);
     if (had + q > cap) {
-      setTimeout(() => flash(it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${it.maxQ} por pedido.`, `Up to ${it.maxQ} per order.`) : E2(`Solo quedan ${cap}.`, `Only ${cap} left.`)), 0);
+      setTimeout(() => flash(it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${it.maxQ} por pedido.`, `Up to ${it.maxQ} per order.`) : quedan(it, cap, es)), 0);
       q = cap - had; if (q <= 0) return c0;
     }
     const clave = (l: { id: string; ch: Record<string, number[]>; nt: string; c?: Record<string, string> }) => l.id + JSON.stringify(l.ch) + l.nt + JSON.stringify(l.c ?? {});
@@ -345,7 +347,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     disabled: ms.length > 0 || subiendo,
     cta: ms.length === 1 ? `${E2("Elige: ", "Choose: ")}${shortN(ms[0]!)}` : ms.length ? E2(`Elige ${ms.length} opciones`, `Choose ${ms.length} options`) : `${edit != null ? E2("Guardar cambios · ", "Save changes · ") : E2("Agregar · ", "Add · ")}${money(u * qty)}`,
     onNote: (v: string) => setNote(v.slice(0, 200)),
-    onInc: () => { const c2 = Math.min(99, capOf(it)); if (qty + 1 > c2) { flash(it.maxQ && it.maxQ === c2 ? E2(`Máximo ${c2} por pedido.`, `Up to ${c2} per order.`) : E2(`Solo quedan ${c2}.`, `Only ${c2} left.`)); return; } setQty(qty + 1); },
+    onInc: () => { const c2 = Math.min(99, capOf(it)); if (qty + 1 > c2) { flash(it.maxQ && it.maxQ === c2 ? E2(`Máximo ${c2} por pedido.`, `Up to ${c2} per order.`) : quedan(it, c2, es)); return; } setQty(qty + 1); },
     onDec: () => setQty(Math.max(1, (it.encargo?.min ?? 1) - (qOf(it.id) - (edit != null ? cart[edit]?.q ?? 0 : 0)), qty - 1)), onAdd: add,
     saved: gd.guardado(it.id), onSave: () => { void gd.cambiar(it.id).then((x) => { if (x) flash(x); }); },
     onClose: () => { setVista(""); if (edit != null && backCart) setCartOpen(true); setEdit(null); },
@@ -358,7 +360,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     return {
       i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [nombreUnidad(E2, m.mas?.[l.id]?.u), sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
       onEdit: (desk = false) => { setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setCampos(l.c ?? {}); setCampoErr(null); setSubiendo(false); setOtraVez(false); setEdit(i); setBackCart(cartOpen); setCartOpen(false); setVista(desk ? "dlg" : "sheet"); },
-      onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(E2(`Solo quedan ${capOf(it2)}.`, `Only ${capOf(it2)} left.`)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
+      onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(quedan(it2, capOf(it2), es)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
       // P-2 · Por debajo del mínimo no se queda: se quita la línea (con «Deshacer»).
       onDec: () => {
         if (li.encargo && qOf(l.id) <= li.encargo.min && linesOf(l.id).length === 1) { setCart(cart.filter((_, j) => j !== i)); flash(E2(`Quitaste ${li.name}`, `Removed ${li.name}`), cart); return; }
@@ -389,7 +391,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       })) : AL.map(([l, i]) => ({
         sum: sm(l), price: money(unit(ai, l.ch) * l.q), q: l.q,
         onMinus: () => { const c = cart.map((x) => ({ ...x })); if (c[i]!.q === 1) { c.splice(i, 1); if (AL.length <= 2) setAsk(null); } else c[i]!.q -= 1; setCart(c); },
-        onPlus: () => { if (aq + 1 > capOf(ai)) return flash(E2(`Solo quedan ${capOf(ai)}.`, `Only ${capOf(ai)} left.`)); const c = cart.map((x) => ({ ...x })); c[i]!.q += 1; setCart(c); },
+        onPlus: () => { if (aq + 1 > capOf(ai)) return flash(quedan(ai, capOf(ai), es)); const c = cart.map((x) => ({ ...x })); c[i]!.q += 1; setCart(c); },
       })),
       onCustom: () => { const last = AL[AL.length - 1]![0]; setAsk(null); setSel(A.id); setCh(JSON.parse(JSON.stringify(last.ch))); setQty(1); setNote(last.nt); setEdit(null); setCustom(true); setVista(A.desk ? "dlg" : "sheet"); },
       sameK: AL.length > 1 ? E2("REPETIR UNA DE ESTAS", "REPEAT ONE OF THESE") : E2("OTRA IGUAL", "SAME AGAIN"),

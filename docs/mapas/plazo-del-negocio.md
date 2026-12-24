@@ -35,6 +35,9 @@ Mira varios tramos, cruce de medianoche, `23:59` como medianoche, días especial
 | Cuántas solicitudes puede tener una persona | `tope_persona` (0720), por `tope-persona.ts › topePersona` y, en las citas, `citas-tope.ts › topeSolicitudes`: candado del negocio, candado de la persona y después las filas. Los números, en Configuración (`tope_persona_*`) |
 | Si cambia el horario, se alarga | 0597: disparadores diferidos en `business_hours`, `special_hours` y `businesses` → `plazos_alargar`. Solo solicitudes de cita vivas que esperan al negocio; solo hacia adelante, y con las horas con que se envió cada una (`answer_h`) |
 
+**Comida, encargos y al por mayor (C-4a, 24 dic):** `pedir.ts › crearPedido` pide el plazo dentro del `insert` (10 min abiertos; tope: `topeResponder`, la hora prometida menos camino y preparación, y nunca menos de 10 min abiertos) y guarda `answer_from`. Encargos y al por mayor: `PLAZO_HORAS`.
+La pantalla de pagar pregunta con `plazoDelPedido` y el seguimiento lee `PedidoVista.plazo`; las dos lo dicen con `plazo-txt.ts › plazoPedidoFrase`. No se alarga si el horario cambia después. Prueba: `c4a-plazo.cjs`.
+
 **Para la pantalla:** la acción `plazoDeCita(negocio, i, m, cambiar?)` (`n/[id]/acciones-cita.ts`) dice, antes de enviar, `{ hasta, abierto, abre, margen, poco, conHorario }`; sin `i` ni `m`, lo mismo para la ficha.
 `citaVista(...).plazo` trae lo mismo de una solicitud ya enviada, y `chg.hasta` hasta cuándo contesta el cambio que pidió. Pruebas: `plazo-negocio.cjs` (la cuenta) y `plazo-citas.cjs` (por el servidor).
 

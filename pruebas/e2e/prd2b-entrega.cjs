@@ -305,7 +305,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     try { // El 14 de marzo de 2027 no existen las 2:00: ni la franja que empieza ahí ni la que terminaría ahí.
       const enEl = { query: (t3, p) => c3.query(String(t3).replace(/\bnow\(\)|clock_timestamp\(\)/g, `timestamptz '2027-03-05 12:00Z'`), p) }, fx = await E.fechasPosibles(enEl, B, lin, { viaje: 15, margen: 30 }), mz = fx.dias.find((d) => d.fecha === '2027-03-14')?.horas ?? [];
       ok(mz.includes('00:30') && !mz.includes('01:00') && !mz.includes('02:00') && !mz.includes('02:30') && mz.includes('03:00'), 'el día del cambio de hora', mz.slice(0, 8));
-      const pz = await E.plazos(c3, { tz: TZ, fecha: '2027-03-14', hora: '03:00', lead: 1, responderH: 24, viaje: 15 }); ok(new Date(pz.para) - new Date(pz.listo) === 15 * 60e3, 'el viaje se cuenta en minutos de verdad');
+      const pz = await E.plazos(c3, { negocio: B, tz: TZ, fecha: '2027-03-14', hora: '03:00', lead: 1, responderH: 24, viaje: 15 }); ok(new Date(pz.para) - new Date(pz.listo) === 15 * 60e3, 'el viaje se cuenta en minutos de verdad');
     } finally { c3.release(); }
 
     console.log('11 · Lo normal no cambia');

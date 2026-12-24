@@ -16,7 +16,9 @@ import { calc, carritoGuardado, entrega, EnvioGratis, guardarCarrito, guardarMod
 import { pedirAbrir, unidad } from "../encargo";
 import { franjaTexto, horaPared, leerCampos, masDias, momentoTexto } from "@/lib/encargos-comun";
 import type { FechasEncargo } from "@/lib/pedir";
-import { cuponPago, edadAlcohol, enviarPedido, fechasDelEncargo } from "../acciones-pedido";
+import { cuponPago, edadAlcohol, enviarPedido, fechasDelEncargo, plazoDelPedido } from "../acciones-pedido";
+import { plazoPedidoFrase } from "@/lib/plazo-txt";
+import type { PlazoPedido } from "@/lib/plazo-negocio";
 import { ofertaDrive } from "./acciones-drive";
 import type { OfertaDrive } from "@/lib/drive-cliente";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
@@ -179,18 +181,29 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
   const paraT = diaOk && horaOk ? cuandoT(`${diaOk.fecha} ${horaOk}`) : null;
   const paraE = paraT && dl ? (() => { const [a = "", b = ""] = franjaTexto(horaOk!).split("–"); return `${diaOk!.dia[es ? "es" : "en"]}, ${E2(`entre ${a.replace(/ (AM|PM)$/, a.slice(-2) === b.slice(-2) ? "" : " $1")} y ${b}`, `between ${a} and ${b}`)}`; })() : paraT;
   const cancela = fe?.ok && diaOk && horaOk ? `${masDias(diaOk.fecha, -fe.lead)} ${horaOk}` : null;
-  const contesta = fe?.ok && cancela ? (() => { const a = pared(Date.now() + Math.min(24, fe.responderH) * 3600e3, tz); return a < cancela ? a : cancela; })() : null;
+  const contesta = fe?.ok && cancela ? (() => { const a = fe.contesta ?? pared(Date.now() + Math.min(24, fe.responderH) * 3600e3, tz); return a < cancela ? a : cancela; })() : null;
   const faltaFecha = hayEnc && !paraT;
   const sinTarjetaE = hayEnc && dl && !conTarjeta ? E2("La entrega de un encargo se paga con tarjeta. Este negocio no la tiene ahora: elige recoger.", "Special order delivery is paid by card. This business is not taking cards now: choose pickup.") : "";
   const bloqueo = dirNoE || sinTarjetaE || ENT.blk || soloP || (sinMapa ? E2("No encontramos tu dirección en el mapa. Revisa la calle y el número, o pide para recoger.", "We couldn't find your address on the map. Check the street and number, or order pickup.") : "");
   const cta = sinDir ? E2("Agrega tu dirección", "Add your address") : dirNoE ? E2("No llega a tu dirección", "Does not reach your address") : ENT.blk ? ENT.blkS : soloP ? E2("Solo para recoger", "Pickup only") : faltaFecha ? E2("Elige el día y la hora", "Pick the day and time") : hayEnc ? `${E2("Enviar encargo · ", "Send special order · ")}${money(total)}` : `${E2("Enviar pedido · ", "Place order · ")}${money(total)}`;
   const auto = decideAceptarSolo({ enciende: !!m.estado.auto, encargo: hayEnc, programado: cuando !== "asap", cantidades: [...(cart ?? []).reduce((a, l) => a.set(l.id, (a.get(l.id) ?? 0) + l.q), new Map<string, number>()).values()], sub: calc(m, cart ?? []).sub, tope: m.estado.autoTope }).auto; // C-4a · programado o grande: lo acepta el negocio
+  // Hasta cuándo contesta el negocio si se envía ahora: lo calcula la base (con el local abierto) y se vuelve a preguntar cada minuto.
+  const extraMin = Math.max(0, ...(cart ?? []).map((l) => m.items[l.id]?.extra ?? 0));
+  const [plazo, setPlazo] = useState<PlazoPedido | null>(null);
+  useEffect(() => {
+    if (hayEnc || auto) { setPlazo(null); return; }
+    let vivo = true;
+    const pide = () => void plazoDelPedido(biz, cuando, dl ? "delivery" : "pickup", extraMin).then((x) => { if (vivo) setPlazo(x); }).catch(() => undefined);
+    pide(); const t = setInterval(pide, 60000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [biz, cuando, dl, extraMin, hayEnc, auto]);
+  const plazoT = plazo && !hayEnc && !auto ? ` ${plazoPedidoFrase(plazo, m.negocio.nombre, es)}` : "";
   const hold = hayEnc ? (conTarjeta ? E2(`Retenemos ${money(total)} en tu tarjeta${dl ? ", con el envío y la propina" : ""}. Se cobra ${dl ? "todo " : ""}cuando ${m.negocio.nombre} acepta tu encargo; si no contesta ${contesta ? `antes del ${cuandoT(contesta)}` : "a tiempo"}, se libera completo.`, `We hold ${money(total)} on your card${dl ? ", delivery fee and tip included" : ""}. ${dl ? "It is all charged" : "It is charged"} when ${m.negocio.nombre} accepts your special order; if they don’t answer ${contesta ? `before ${cuandoT(contesta)}` : "in time"}, it is fully released.`)
       : E2(`Pagas ${money(total)} en efectivo al recoger. No se cobra nada en la app.`, `You pay ${money(total)} in cash at pickup. Nothing is charged in the app.`))
     : conTarjeta ? (auto ? E2(`Se cobran ${money(total)} al enviar: ${m.negocio.nombre} acepta pedidos al instante. Si algo falla, te lo devolvemos completo.`, `We charge ${money(total)} when you place it: ${m.negocio.nombre} accepts orders instantly. If anything goes wrong, you get it all back.`)
-      : E2(`Retenemos ${money(total)} en tu tarjeta. Se cobra cuando ${m.negocio.nombre} acepta el pedido; si no lo acepta en 10 minutos, se libera completo.`, `We hold ${money(total)} on your card. It is charged when ${m.negocio.nombre} accepts the order; if not accepted in 10 minutes, it is fully released.`))
-    : dl ? E2(`Pagas ${money(total)} en efectivo al recibir. No se cobra nada en la app.`, `You pay ${money(total)} in cash on delivery. Nothing is charged in the app.`)
-    : E2(`Pagas ${money(total)} en el local al recoger. No se cobra nada en la app.`, `You pay ${money(total)} at the store when you pick up. Nothing is charged in the app.`);
+      : E2(`Retenemos ${money(total)} en tu tarjeta. Se cobra cuando ${m.negocio.nombre} acepta el pedido.${plazoT} Si no contesta, se libera completo.`, `We hold ${money(total)} on your card. It is charged when ${m.negocio.nombre} accepts the order.${plazoT} If there is no answer, it is fully released.`))
+    : dl ? E2(`Pagas ${money(total)} en efectivo al recibir. No se cobra nada en la app.${plazoT}`, `You pay ${money(total)} in cash on delivery. Nothing is charged in the app.${plazoT}`)
+    : E2(`Pagas ${money(total)} en el local al recoger. No se cobra nada en la app.${plazoT}`, `You pay ${money(total)} at the store when you pick up. Nothing is charged in the app.${plazoT}`);
   const sinPedidos = hayEnc ? !est.encargos.on : !est.canOrd;
   const dropL = dropE === "mano" ? E2("En la mano", "Hand it to me") : E2("Dejar en la puerta", "Leave at door");
   const atL = AT.filter((a) => at.includes(a[0])).map((a) => (es ? a[1] : a[2]));

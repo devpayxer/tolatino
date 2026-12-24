@@ -1,5 +1,5 @@
 import { notaLinea } from "./nota-linea";
-import { VE_LA_CASA_MESA } from "./lugar-pedido";
+import { VE_LA_CASA_MESA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
 import "server-only";
 import { soloLectura } from "./vista-equipo";
 import { diasEspeciales, diasEspecialesVarios, horasDelDia, type DiasEsp } from "./dias-especiales";
@@ -652,7 +652,7 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
   const r = await db().query<{ number: string; first_name: string | null; last_name: string | null; party: number; ymd: string; hm: string; status: string; detail: string | null; area: string; hoy: string; late: number | null; sent_mins: number; occ: string | null; needs: string[]; nota: string | null; chg: boolean }>(
     `select o.number, u.first_name, u.last_name, o.party_size as party, (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm,
             o.status, o.status_detail as detail, coalesce(o.details->>'area', 'salon') as area, (now() at time zone c.timezone)::date::text as hoy, (o.details->>'late')::int as late,
-            floor(extract(epoch from now() - o.sent_at) / 60)::int as sent_mins, o.details->>'occ' as occ, coalesce(o.details->'needs', '[]'::jsonb) as needs, o.customer_note as nota,
+            floor(extract(epoch from now() - o.sent_at) / 60)::int as sent_mins, o.details->>'occ' as occ, coalesce(o.details->'needs', '[]'::jsonb) as needs, case when ${soloLectura() ? "false" : VE_LA_NOTA_FECHA("o")} then o.customer_note end as nota,
             exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.kind = 'table' and ${w.join(" and ")}
       order by ${f ? "o.id desc" : "o.scheduled_at"} limit ${f ? 31 : 200}`, v);
@@ -662,7 +662,7 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
     const per: Bi = { es: `${x.party} ${x.party === 1 ? "persona" : "personas"}`, en: `${x.party} ${x.party === 1 ? "guest" : "guests"}` };
     const ar = AREAS[x.area] ?? AREAS.salon!;
     return { numero: x.number, who: [x.first_name, x.last_name ? `${x.last_name[0]}.` : ""].filter(Boolean).join(" ") || "—", p: x.party, ymd: x.ymd, h, dia, area: x.area, st, tarde: x.late,
-      hace: x.sent_mins, occ: x.occ, needs: x.needs, nota: soloLectura() ? null : x.nota, chg: x.chg, // la nota es para el restaurante: en la vista del equipo no sale
+      hace: x.sent_mins, occ: x.occ, needs: x.needs, nota: x.nota, chg: x.chg, // la nota, mientras toca (lib/lugar-pedido.ts); en la vista del equipo no sale
       s: { es: `${cuando.es} · ${hora(h)} · ${per.es} · ${ar.es}${x.late ? ` · llega ${x.late} min tarde` : ""}`, en: `${cuando.en} · ${hora(h)} · ${per.en} · ${ar.en}${x.late ? ` · ${x.late} min late` : ""}` } };
   });
   // Cuentas por filtro (con la misma búsqueda), para los chips de Clientes.

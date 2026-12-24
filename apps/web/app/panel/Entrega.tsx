@@ -36,8 +36,8 @@ export function entregaBloques(c: Ctx): Sec {
   const A = c.ped?.drv ?? null, baseDrv: ValoresDrive | null = A?.puede ? A.valores : null;
   const base: EntregaForm = { delivery: a.delivery, pickup: a.pickup, pkNote: (es ? a.pickupNote?.es : a.pickupNote?.en) ?? "", zone: a.zone, fee: a.fee, free: a.free, min: a.min, travel: a.travel, dEnd: a.dEnd, who: a.who, ext: a.ext, drv: baseDrv, leyes: A?.leyes ?? false, feeT: textoDeCentavos(a.fee), autoT: textoDeCentavos(a.autoMax) };
   const F = c.form<EntregaForm>(`dlv:${d.id}`, base), v = F.d;
-  // C-4a (regla 13) · De $0 a $15; uno mayor que ya estaba guardado se deja como está.
-  const feeLim = { min: 0, max: Math.max(15, a.fee / 100) };
+  // C-4a (regla 13) · De $0 a $15; uno mayor que ya estaba guardado se deja como está (ese mismo, ni un centavo distinto: lo que acepta el servidor).
+  const limDe = (t: string) => { const r = leerDinero(t); return { min: 0, max: r.ok && r.v === a.fee ? Math.max(15, a.fee / 100) : 15 }; }, feeLim = limDe(v.feeT);
   const pk = a.prep + a.busy, dl = [pk + v.travel, pk + 2 * v.travel];
   const chips = <K extends keyof EntregaIn>(k: string, key: K, ops: [EntregaIn[K], string][], help?: string): Bloque => ({ type: "chips", k, help, items: ops.map(([n, l]) => ({ l, v: v[key] === n ? "selected" : "filter", onClick: () => F.set({ [key]: n } as Partial<EntregaForm>) })) });
 
@@ -52,7 +52,7 @@ export function entregaBloques(c: Ctx): Sec {
   if (v.delivery) {
     out.push({ type: "group", k: E2("ZONA Y COSTO", "AREA AND FEE") },
       chips(E2("HASTA DÓNDE LLEVAS", "HOW FAR YOU DELIVER"), "zone", [1, 3, 5, 10].map((z) => [z, `${z} mi`] as [number, string]), (ZONA(es)[v.zone]!).toUpperCase()),
-      cajaDinero(E2, { k: E2("LO QUE COBRAS POR LLEVARLO · DE $0 A $15", "DELIVERY FEE · $0 TO $15"), val: v.feeT, cero: true, ...feeLim, ph: "3.50", onChange: (t) => { const r = leerDinero(t, feeLim); F.set({ feeT: t, ...(r.ok ? { fee: r.v } : {}) }); } }));
+      cajaDinero(E2, { k: E2("LO QUE COBRAS POR LLEVARLO · DE $0 A $15", "DELIVERY FEE · $0 TO $15"), val: v.feeT, cero: true, ...feeLim, ph: "3.50", onChange: (t) => { const r = leerDinero(t, limDe(t)); F.set({ feeT: t, ...(r.ok ? { fee: r.v } : {}) }); } }));
     if (v.fee) out.push(chips(E2("GRATIS DESDE", "FREE FROM"), "free", [[0, E2("Nunca", "Never")], [2500, "$25"], [4000, "$40"], [6000, "$60"]]));
     out.push(chips(E2("PEDIDO MÍNIMO PARA DELIVERY", "DELIVERY MINIMUM"), "min", [[0, E2("Sin mínimo", "No minimum")], [1000, "$10"], [1500, "$15"], [2000, "$20"], [2500, "$25"]]));
     if (v.fee && v.free && v.min >= v.free) out.push({ type: "note", tone: "info", t: E2("Tu mínimo es igual o mayor que «gratis desde»: todos los delivery salen gratis.", "Your minimum is at or above “free from”: every delivery is free.") });

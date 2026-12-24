@@ -22,7 +22,7 @@ referencia. Se recoge en el negocio o, si ese negocio lleva con su propio equipo
 |---|---|
 | Con tarjeta | El total se **retiene** al enviar y se cobra cuando el negocio acepta. |
 | En efectivo al recoger | Solo si ese negocio lo acepta para encargos. |
-| El negocio no contesta a tiempo (24 horas como mucho) | El encargo vence y la retención se suelta: no se cobra nada. |
+| El negocio no contesta a tiempo (24 horas, o un poco más si está cerrado; antes de enviar ves la hora) | El encargo vence y la retención se suelta: no se cobra nada. |
 | El negocio no puede | Se libera lo retenido. |
 | La tarjeta no se deja cobrar al aceptar | El encargo no queda en pie y no se cobra. Hazlo otra vez con otra tarjeta. |
 | El cobro queda pendiente | El encargo sigue aceptado; te avisamos cuando el cobro pase. |
@@ -69,7 +69,7 @@ dozen or by the pack and have a minimum. The business may ask for a text (for ex
 |---|---|
 | Card | The total is **held** when you send it and charged when the business accepts. |
 | Cash at pickup | Only if that business accepts it for special orders. |
-| No answer in time (24 hours at most) | The order expires and the hold is released: nothing is charged. |
+| No answer in time (24 hours, or a bit longer if it is closed; you see the time before sending) | The order expires and the hold is released: nothing is charged. |
 | The business cannot take it | The hold is released. |
 | The card cannot be charged on acceptance | The order does not go through and nothing is charged. Place it again with another card. |
 | The charge is pending | The order stays accepted; we tell you when the charge goes through. |

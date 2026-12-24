@@ -13,6 +13,10 @@ const casos = [
   [L + 'citas-salidas.ts', Z, RELOJ, cuenta('citas-salidas.ts › moverHora')],
   [L + 'visitas-cambio.ts', '${PLAZO_CAMBIO("$8", "$4::timestamptz", EN("$5", "$6", "$7"))}', "least($4::timestamptz, now() + interval '2 hours')", cuenta('visitas-cambio.ts › cambiarVisita')],
   [L + 'visitas-inm.ts', 'const p = await plazo(c, x.id, ini);', 'const p = { rb: new Date(Date.now() + 144e5).toISOString(), abre: null, ok: true };', cuenta('visitas-inm.ts › pedirVisita')],
+  [L + 'pedir.ts', "coalesce($33::timestamptz, (select vence from z))", "coalesce($33::timestamptz, now() + interval '10 minutes')", cuenta('pedir.ts › crearPedido')],
+  [L + 'mayoreo.ts', '${PLAZO_HORAS("$4", "$12", "z.para - interval \'2 hours\'")}', "least(now() + make_interval(hours => $12::int), z.para - interval '2 hours')", cuenta('mayoreo.ts › crearPedidoMayoreo')],
+  [L + 'encargos.ts', '${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp', 'least(now() + make_interval(hours => $5::int), p.prep) as resp', 'salen de PLAZO_HORAS'],
+  [L + 'plazo-negocio.ts', 'least(${tope}, cita_tope_envio(now()))', '${tope}', 'PLAZO_HORAS pide el plazo'],
   // Un plazo nuevo donde no había, y uno más en una función que ya está en la lista.
   [L + 'envios.ts', 'confirmed_at = now(), respond_by = null,', "confirmed_at = now(), respond_by = now() + interval '3 hours',", cuenta('envios.ts › aceptarPrecio')],
   [L + 'viajes.ts', "status = 'change_proposed', answered_at = now(), respond_by = least(now() + interval '24 hours', scheduled_at),", "status = 'change_proposed', answered_at = now(), respond_by = scheduled_at, respond_by = least(now() + interval '24 hours', scheduled_at),", cuenta('viajes.ts › responderViaje')],
