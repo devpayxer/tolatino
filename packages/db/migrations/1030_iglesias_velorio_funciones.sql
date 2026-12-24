@@ -123,10 +123,11 @@ begin
   elsif p_que = 'rechazar_foto' then
     update wake_notices set photo_id = null where id = p_id;                       -- sube la versión…
     update wake_notices set ok_version = version where id = p_id;                  -- …y es la que esta persona acaba de revisar
+  -- Esconder y quitar no dan nada por revisado: si se devuelve con un nombre o una foto que nadie aprobó, vuelve a la cola.
   elsif p_que = 'esconder' then
     insert into wake_removals (notice_id, city_id, reason, hid, decision, decided_at) values (p_id, w.city_id, 'equipo', true, 'quitar', now());
     update wake_removals set decision = 'quitar', decided_at = now() where notice_id = p_id and decision is null;
-    update wake_notices set hidden_at = coalesce(hidden_at, now()), ok_version = version where id = p_id;
+    update wake_notices set hidden_at = coalesce(hidden_at, now()) where id = p_id;
   elsif p_que = 'devolver' then
     update wake_removals set decision = 'devolver', decided_at = now() where notice_id = p_id and decision is null;
     update wake_notices set hidden_at = null where id = p_id;
@@ -134,11 +135,11 @@ begin
     update wake_notices set ok_version = least(ok_version, version - 1) where id = p_id and photo_id is distinct from photo_ok_id and photo_id is not null;
   else
     update wake_removals set decision = 'quitar', decided_at = now() where notice_id = p_id and decision is null;
-    update wake_notices set hidden_at = coalesce(hidden_at, now()), ok_version = version where id = p_id;
+    update wake_notices set hidden_at = coalesce(hidden_at, now()) where id = p_id;
   end if;
   perform set_config('tl.velorio', marca, true);
   sigue := exists (select 1 from wake_removals r where r.notice_id = p_id and r.decision is null)
-    or exists (select 1 from wake_notices n where n.id = p_id and n.status in ('published', 'cancelled') and n.ok_version < n.version);
+    or exists (select 1 from wake_notices n where n.id = p_id and n.status in ('published', 'cancelled') and n.hidden_at is null and n.ok_version < n.version);
   -- Desde Negocios 360° puede no haber caso abierto: si queda algo por ver, se abre.
   if sigue then
     insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('velorio', 'wake_notice', p_id::text, w.business_id, w.city_id, 'normal')

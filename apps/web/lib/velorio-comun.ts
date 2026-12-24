@@ -10,9 +10,9 @@ export const FLAG_VEL = "iglesias_velorio";
 export const PALABRAS_NO = ["murio", "murieron", "muerte", "muerto", "muerta", "fallecio", "fallecido", "fallecida", "cancer", "covid", "tumor", "leucemia", "accidente", "suicidio",
   "asesinado", "asesinada", "asesinato", "homicidio", "sobredosis", "infarto", "enfermedad", "baleado", "baleada", "balacera", "tiroteo", "died", "killed",
   "murdered", "suicide", "overdose", "accident", "disease", "shooting", "zelle", "cashapp", "venmo", "paypal", "gofundme", "gofund", "donacion", "donaciones",
-  "donativo", "donativos", "colecta", "dinero", "donate", "donation", "donations", "fundraiser", "money", "apartamento", "apartment", "apt", "domicilio", "vivienda"];
+  "donativo", "donativos", "colecta", "dinero", "donate", "donation", "donations", "fundraiser", "money", "apartamento", "apartment", "apt", "domicilio", "vivienda", "death", "dead", "murder", "victim", "victima", "attack", "shot", "stabbed"];
 export const LUGAR_NO = ["unit", "unidad", "piso", "floor", "casa", "www", "http", "https", "com", "vive", "viven", "vivia", "donde", "familia", "residencia", "lives", "lived", "where",
-  "my"];
+  "my", "apto", "depto", "departamento"];
 const pelado = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), palabrasDe = (t: string) => pelado(t).split(/[^a-z]+/);
 const vetada = (t: string) => /[a-z0-9-]{2,}\.(com|org|net|me|co|io|us|info|link|ly|gg|app|shop|site|online)\b/.test(pelado(t)) || palabrasDe(t).some((w) => PALABRAS_NO.includes(w));
 /* El apóstrofo del teléfono («O’Neill») se guarda como el de siempre. */
@@ -27,7 +27,7 @@ export const DIR_MAX = 80;
 export function direccionVelOk(t: string): boolean {
   const x = limpioVel(t);
   return x.length >= 6 && x.length <= DIR_MAX && x.split(" ").length <= 14 && /^[0-9]{1,6}([A-Za-z]|-[0-9]{1,6})? [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ .,'-]+$/.test(x)
-    && !/[0-9]{7,}/.test(x) && !/[0-9]{3}[ .-][0-9]{3}[ .-]?[0-9]{4}/.test(x) && !vetada(x) && !palabrasDe(x).some((w) => LUGAR_NO.includes(w));
+    && !/[0-9]{7,}/.test(x) && !/[0-9]{3}[ .-][0-9]{3}[ .-]?[0-9]{4}/.test(x) && !/\b[0-9]{3}[ .-][0-9]{4}\b/.test(x) && !vetada(x) && !palabrasDe(x).some((w) => LUGAR_NO.includes(w));
 }
 
 export type TipoVel = "velatorio" | "servicio" | "misa" | "rosario" | "entierro";

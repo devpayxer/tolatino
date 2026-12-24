@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'velorioSinCausaNiCasa';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "'donde', ", "", "la lista de velorio_direccion_ok y la del código no son la misma: donde"],
-  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "[ .-]?[0-9]{4}' and not public.velorio_vetada(t)", "[ .-]?[0-9]{4}'", "pasan por la misma lista"],
+  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "[0-9]{4}\\M' and not public.velorio_vetada(t)", "[0-9]{4}\\M'", "pasan por la misma lista"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "between 6 and 80 and", "between 6 and 400 and", "el mismo tope corto"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "translate(coalesce(t, ''), '’‘ʼ´`', '''''''''''')", "coalesce(t, '')", "el apóstrofo del teléfono"],
   ["apps/web/lib/velorio-comun.ts", "(com|org|net|me|co|", "(com|net|me|co|", "«Rosa ayuda.org» no va en un aviso"],
