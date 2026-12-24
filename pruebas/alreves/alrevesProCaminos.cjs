@@ -44,6 +44,8 @@ const casos = [
   ['apps/web/lib/total-escrito.ts', 'if (gov > 0 && dijo && dijo !== "aparte") return no(', 'if (false) return no(', 'se suma solo si va aparte', 'proRespuestas'],
   ['apps/web/lib/total-escrito.ts', 'if (gobPuso > fee) return no(', 'if (false) return no(', 'se suma solo si va aparte', 'proRespuestas'],
   ['apps/web/app/(app)/cita/[num]/Estado.tsx', 'prof.total ? gobDe(prof.total, prof.gx) : null', 'null', 'dicen lo mismo que se guardó', 'proRespuestas'],
+  ['apps/web/app/(app)/cita/[num]/CasoPro.tsx', 'const g = gobDe(z, p.gx)', 'const g = gobDe(z, false)', 'donde se ve el precio se dice'],
+  ['apps/web/app/panel/Citas.tsx', ': gobDe(z, p.gx).k === "aparte" ? [{ icon: "law"', ': false ? [{ icon: "law"', 'donde se ve el precio se dice'],
   ['apps/web/app/panel/Citas.tsx', 'gobIn: como === "incluida" ? n : 0', 'gobIn: 0', 'dicen lo mismo que se guardó', 'proRespuestas'],
   ['apps/web/lib/citas-pro.ts', 'if (O.ol.length && !vioLoMismo(O, V?.opc))', 'if (false)', 'se comparan con lo que vio', 'proOpciones'],
   ['apps/web/lib/citas-pro.ts', 'const dur = O.dur;', 'const dur = s.dur;', 'los minutos de esa cuenta', 'proOpciones'],

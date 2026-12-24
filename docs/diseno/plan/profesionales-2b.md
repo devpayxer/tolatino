@@ -40,3 +40,20 @@ cliente contesta entra en su caso, solo lo ve el despacho; se toma que nunca via
 
 ## No entra
 Subir fotos o papeles al pedir (PR-3 y PR-5), enlace de video (PR-6), construir «Reglas por estado».
+
+## Relevo · 24 dic (el carril se cierra por orden del fundador: terminar lo abierto)
+Hecho: PR-1, PR-2a (A–G), H1 (respuestas del trámite, 1187), H2 (opciones con precio y tiempo) y la marca de la tarifa del gobierno en el total por escrito (1188: aparte, ya incluida, no lleva). La categoría sigue apagada para el público.
+
+La marca (1188): `written_totals.gov_como` y `gov_in_cents`; se lee solo con `gobDe` (`lib/pro-camino.ts`). Lo incluido no se suma. Sin marca, lo que diga el trámite. Un panel de antes conserva la marca ya aceptada. Guardián `proRespuestas`, casos en `alrevesProCaminos.cjs`, prueba en `pro-alta.cjs` (7b-2).
+
+Falta, en este orden:
+1. **H3 · video propuesto al activar.** Está hecha en el commit `29afc69ce` y apartada de la entrega: `git cherry-pick 29afc69ce`. Pasó sus pruebas y todos los guardianes; no tuvo corrida sobre base recién sembrada. No lleva migración. Decide la oficina: nada queda marcado de fábrica.
+2. **H4 · buscar por necesidad.** Los alias de los sugeridos ya se buscan (`lib/buscar-platos.ts`, `service_templates.alias_doc`); falta comprobar las frases de necesidad de Profesionales y medirlas.
+3. **H5 · licencias.** Usar «Reglas por estado» cuando esté en `main`; FMCSA; cambiar la forma de cobro del sugerido.
+4. **Mi cuenta (E).** Solo lo que falte sobre Hogar 2: `consulted`, `quote` y `hired` como próximas y en «Pendiente de ti».
+5. **Usar lo de otros carriles:** `licencia_vale`, `yaEsHora`, la pieza común de dinero de Super Admin y el video de País.
+6. PR-6, PR-3, PR-4, PR-5, PR-7, PR-8 y PR-9 de `profesionales-completa.md`.
+
+Antes de encender la categoría: S-74, y que el hilo que abre la oficina no gaste el tope de conversaciones del cliente.
+
+De la verificación: la batería completa y los 9 dispositivos no se corrieron aquí (CI). Migraciones usadas: 1180–1188; libres 1189–1199. Letra usada: JD; libres JE y JF. `reparto-alreves.json` está sin medir de nuevo: ProCaminos creció.
