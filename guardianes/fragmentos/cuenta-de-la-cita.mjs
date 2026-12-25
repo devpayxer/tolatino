@@ -17,6 +17,6 @@ export function cuentaDeLaCita({ falla, sinComent }) {
   if ((sinComent(PC).match(/money\(x\.cuenta\?\.persona \?\? x\.total\)/g) ?? []).length !== 2) falla(NOMBRE, PC, 0, "«Cobras en el local» no dice el número del servidor en los dos idiomas");
   for (const a of [ES, EC, PC]) if (/(?:total|siNoTot|fin|final)\s*-\s*(?:[cx]\.)?(?:dep|cobro|devuelto|deposito)\b/.test(sinComent(a))) falla(NOMBRE, a, 0, "la pantalla resta el depósito por su cuenta: el número sale de lib/cita-cuenta.ts");
   pide(TX, "Math.max(0, total - (q?.abono ?? 0))", "con otro total, lo que falta no quita lo que ya se cobró en la app");
-  if (!/if \(!q \|\| !q\.devuelto \|\| !q\.persona\) return "";/.test(sinComent(TX))) falla(NOMBRE, TX, 0, "la explicación sale siempre que algo volvió y queda algo por pagar");
+  if (!/if \(!q \|\| !\(q\.devuelto \|\| q\.banco\) \|\| !q\.persona\) return "";/.test(sinComent(TX))) falla(NOMBRE, TX, 0, "la explicación sale siempre que algo volvió y queda algo por pagar");
   for (const a of [ES, EC, PC]) pide(a, "cuentaTxt(es, ", "la pantalla no explica lo cobrado, lo devuelto y lo que queda con la frase común");
 }
