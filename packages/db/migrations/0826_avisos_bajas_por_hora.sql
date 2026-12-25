@@ -6,10 +6,10 @@
 -- (3) compa_outbound: lo que estaba pendiente puede terminar en «baja» (no se intentó), no en «fallo».
 -- (4) canal_stop_propia nace en 0 (la manda Telnyx) y su texto dice qué pasa en cada caso. Solo cambia el valor de fábrica: si el equipo guardó uno, vive en
 --     platform_config y no se toca.
--- (5) topes_purgar guarda un día las cuentas diarias nuevas (baja_tel, baja_mandao, codigo_baja, codigo_baja_total); codigos_stop_dia, su tope por número.
+-- (5) codigos_stop_dia, el tope por número. Las cuentas diarias nuevas (baja_tel, baja_mandao, codigo_baja, codigo_baja_total) se guardan un día en la 1368, que junta topes_purgar con la 1229.
 -- (6) canal_alertas admite «sin_hora» y su aviso al equipo (canal_sin_hora): un STOP o START llegó sin hora que se pueda leer.
 -- compatible: columnas nuevas con valor de fábrica; la app anterior sigue insertando sin ellas (valen por at) y las funciones conservan su firma.
--- Vuelta atrás: volver a crear las funciones de 0123, 0142 y 0451 y update config_keys set def = 1 where key = 'canal_stop_propia'. Las columnas pueden quedarse.
+-- Vuelta atrás: volver a crear las funciones de 0123 y 0142 y update config_keys set def = 1 where key = 'canal_stop_propia'. Las columnas pueden quedarse.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '5min';
@@ -82,14 +82,4 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('canal_sin_hora', 'mod', null, false, 'nunca', true, true, 'cliente', null, '{"es":"Un mensaje llegó sin hora","en":"A message arrived with no time"}',
     '{"es":"Llegó un {que} por {canal} de un teléfono que termina en {ultimos} sin una hora que se pueda leer. Un STOP vale igual; un START no quita la baja. Míralo en Notificaciones › SMS y WhatsApp.","en":"A {que} arrived by {canal} from a phone ending in {ultimos} with no readable time. A STOP still counts; a START does not lift the opt-out. See it in Notifications › SMS and WhatsApp."}')
 on conflict (key) do nothing;
-
-create or replace function topes_purgar() returns integer language plpgsql as $$
-declare n integer;
-begin
-  with x as (delete from rate_counters where scope not in ('corte', 'corte_fallas')
-                and window_start < clock_timestamp() - case when scope in ('errores_descartados', 'baja_tel', 'baja_mandao', 'codigo_baja', 'codigo_baja_total') then interval '25 hours'
-                                                            when scope = 'ramp_subir' then interval '70 minutes' else interval '10 minutes' end returning 1)
-  select count(*) into n from x;
-  return n;
-end $$;
 commit;

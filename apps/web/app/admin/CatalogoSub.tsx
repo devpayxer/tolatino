@@ -35,6 +35,7 @@ export type SubExp = {
   control: { control: Exclude<Control, "normal">; motivo: Bi | null; permiso: string | null; desde: string | null; gracia: string | null } | null; clasesConRegla: string[]; estadosControl: string[] /* donde se puede comprobar el permiso de la subcategoría */; // CA-7a · el de la subcategoría entera
   /* CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto) y cuántas formas de cobrar exige el perfil (Auto, 1; las demás, 0). */
   modulos: Mod[]; kindsMin: number;
+  urg?: { k: string; es: string; en: string }[]; // AUT-75 · las urgencias de Auto que un sugerido de grúa puede atender
   etq?: Record<string, { es: string; en: string }>; // Revisión E · el rótulo vigente de ASE, inspector de PA y seguros (Catálogo › Etiquetas de Auto)
   actividad?: FilaAutoSub | null; minCasos?: number; // E-2 · su actividad de 30 días (Auto, con el mínimo de casos), si quien mira ve Analítica
   historial: { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
@@ -175,6 +176,8 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
     const setQ = (i: number, j: 0 | 1, v: string) => set({ q: q.map((x, n): [string, string] => (n === i ? (j === 0 ? [v, x[1]] : [x[0], v]) : x)) });
     const preguntas = q.filter((x) => x[0].trim()).map((x) => ({ es: x[0].trim(), en: x[1].trim() || x[0].trim() }));
     const a = { ...f.a } as Record<string, unknown>; if (f.w) a.w = f.w; else delete a.w;
+    const sym = Array.isArray(f.a.sym) ? f.a.sym.map(String) : [], esGrua = f.k === "grua" && !!d.urg?.length;
+    if (!esGrua) { const r = sym.filter((x) => !x.startsWith("u:")); if (r.length) a.sym = r; else delete a.sym; }
     const enviar = () => setConf({
       titulo: f.id ? E2(`Servicio «${f.nameEs}»`, `Service “${f.nameEs}”`) : E2("Nuevo servicio sugerido", "New suggested service"), cta: E2("Guardar", "Save"),
       sub: f.id ? E2("Los servicios que cada negocio ya creó con este no cambian. Queda en la auditoría.", "Services each business already created from this one don’t change. It stays in the audit log.") : E2("Entra al final de la lista y los negocios lo ven como sugerido. Sin precio: lo pone cada negocio.", "It goes at the end of the list and businesses see it as suggested. No price: each business sets its own."),
@@ -191,6 +194,8 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           { type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), items: (p?.kinds ?? []).map((x) => chip(kn(x), f.k === x, () => set({ k: x }))) },
           cajaCantidad(E2, { k: E2("DURACIÓN · MINUTOS (5 A 480)", "DURATION · MINUTES (5 TO 480)"), val: f.dur, decimales: 0, cero: false, onChange: (v) => set({ dur: v }) }),
           { type: "chips", k: E2("DÓNDE SE HACE", "WHERE IT IS DONE"), items: DONDE(E2).map(([v, l]) => chip(l, f.w === v, () => set({ w: v }))) },
+          ...(esGrua ? [{ type: "chips", k: E2("PARA QUÉ URGENCIA ES", "WHICH EMERGENCY IT IS FOR"), help: E2("El servicio que se cree con este sugerido solo recibe estas urgencias. Sin marcar, ninguna.", "A service created from this suggestion only gets these emergencies. Unmarked, none."),
+            items: d.urg!.map((x) => chip(en ? x.en : x.es, sym.includes(x.k), () => { const r = sym.includes(x.k) ? sym.filter((y) => y !== x.k) : [...sym, x.k]; const b = { ...f.a }; if (r.length) b.sym = r; else delete b.sym; set({ a: b }); })) } as Bloque] : []),
           { type: "chips", k: E2("SE COORDINA POR TELÉFONO", "COORDINATED BY PHONE"), items: [chip(E2("Sí", "Yes"), f.coordina, () => set({ coordina: true })), chip(E2("No, se reserva en línea", "No, booked online"), !f.coordina, () => set({ coordina: false }))] },
           { type: "group", k: E2("PREGUNTAS AL CLIENTE · HASTA 3", "QUESTIONS FOR THE CUSTOMER · UP TO 3") },
           ...q.flatMap(([es, e], i): Bloque[] => [

@@ -70,7 +70,7 @@ export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, stri
   h24: { t: ["Atiende las 24 horas", "Be open 24 hours"], s: ["Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours."] },
   pro: { t: ["Sigue con Pro", "Stay on Pro"], s: ["Las urgencias llegan a los talleres Pro.", "Emergencies go to Pro shops."] },
   punto: { t: ["Pon tu punto en el mapa", "Put your point on the map"], s: ["Con él calculamos quién está más cerca del carro varado.", "We use it to find who is closest to the stranded car."] },
-  grua: { t: ["Ponle precio a tu servicio de grúa", "Set the price of your tow service"], s: ["Sin precio de salida no se manda ninguna urgencia.", "Without a call-out price no emergency is sent."] },
+  grua: { t: ["Prepara tu servicio de grúa", "Get your tow service ready"], s: ["Ponle precio de salida y marca qué urgencias atiende. Sin las dos cosas no te llega ninguna.", "Set its call-out price and mark which emergencies it covers. Without both, none reach you."] },
   cotiza: { t: ["Muestra un servicio que se cotiza", "Show a quoted service"], s: ["Así te llegan las solicitudes de precio de tu especialidad.", "So price requests for your specialty reach you."] },
   medida: { t: ["Marca tus llantas por medida", "Mark your tires by size"], s: ["En el servicio de llantas: «el precio depende de la medida».", "In the tire service: “price depends on the size”."] },
   cobro: { t: ["Conecta tu cuenta de cobro", "Connect your payout account"], s: ["Para cobrar con tarjeta en la app. Sin ella, los depósitos esperan y tus clientes no los ven.", "To take cards in the app. Without it, deposits wait and your clients don’t see them."] },

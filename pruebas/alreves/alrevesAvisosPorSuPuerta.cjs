@@ -30,6 +30,8 @@ const casos = [
   [MB, "s.channel = 'sms' and s.action = 'stop'", "s.business_id is null and s.channel = 'sms' and s.action = 'stop'", 'solo el STOP a un número'],
   [MB, "s.channel = 'sms' and s.action = 'stop'", "s.channel = 'sms' and s.action = 'stop' and s.business_id is null", 'solo el STOP al de To\'Latino'],
   [MB, "                      and (a.business_id is null or a.business_id is not distinct from s.business_id)\n", '', 'el START a otro negocio la quita'],
+  ['packages/db/migrations/1368_topes_purgar_una_sola.sql', ", 'codigo_baja', 'codigo_baja_total')", ')', 'el barrido olvida los códigos del día'],
+  ['packages/db/migrations/1368_topes_purgar_una_sola.sql', "'dmca_ip_dia', 'dmca_dia', ", '', 'el barrido olvida los avisos de derechos de autor del día'],
   [MB, "then return 'repetida'; end if;", "then null; end if;", 'la misma entrada, dos veces'],
   [MB, 'least(p_hora, clock_timestamp()), p_hora is null', 'clock_timestamp(), false', 'la hora de anotarlo, no la del mensaje'],
   [K, 'cambio === "cambia" && (canal', 'cambio !== "repetida" && (canal', 'un segundo STOP se confirma otra vez'],

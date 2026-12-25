@@ -33,7 +33,7 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "zona_usuario" | "zona_ip"
   // 23 dic (A-2) · conexiones al panel en vivo por persona (/api/panel/vivo; ventana de 10 min, como «vivo»)
   | "panel_vivo"
-  // 24 dic (Seguridad · S-78) · lib/sms/baja.ts, por día (topes_purgar los guarda 25 h, 0826)
+  // 24 dic (Seguridad · S-78) · lib/sms/baja.ts, por día (topes_purgar los guarda 25 h, 1368)
   | "baja_tel" | "baja_mandao" | "codigo_baja" | "codigo_baja_total"
   // 23 dic (C-6) · fotos de la carta que sube una persona de un negocio (ventana de 10 min: topes_purgar la guarda eso)
   | "carta_subir"
