@@ -445,7 +445,7 @@ try {
 } catch { /* nada */ }
 if (mal.length) { console.log(`En rojo (${mal.length}):`); for (const r of mal) console.log(`  ✗ ${r.nombre} (código ${r.codigo}) · ${r.error}\n    ${r.salida}`); }
 /* 9b-2 · En el CI no hay a dónde mirar después (el almacén de artefactos no siempre se puede bajar): la cola de cada roja va al registro. */
-if (mal.length && process.env.CI) for (const r of mal) { try { const t = readFileSync(r.salida, "utf8").trimEnd().split("\n").slice(-50); console.log(`\n── cola de ${r.nombre} ──\n${t.map((l) => l.slice(0, 2000)).join("\n")}`); } catch { /* sin salida */ } }
+if (mal.length && process.env.CI) for (const r of mal) { try { const t = readFileSync(r.salida, "utf8").trimEnd().split("\n").slice(-140); console.log(`\n── cola de ${r.nombre} ──\n${t.map((l) => l.slice(0, 2000)).join("\n")}`); } catch { /* sin salida */ } }
 // La última línea de la corrida (decisión AU): después de las colas, para que ninguna línea de una prueba quede detrás de ella.
 { const pedidas = new Set(sel.map((t) => t.nombre)); lineaResultados({ delCarril: [...new Set(mal.filter((r) => !pedidas.has(r.nombre)).map((r) => r.nombre))] }); }
 process.exit(mal.length ? 1 : 0);

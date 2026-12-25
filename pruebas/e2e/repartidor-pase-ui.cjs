@@ -25,6 +25,13 @@ const uno = async ({ MERC, DUE, PRE, KIND, DET, num, pie }) => {
     const abre = async (o, tel, k) => { const cx = await b.newContext(o); await medios(cx); const p = await cx.newPage(); p.on('pageerror', (e) => err.push(`${k} ${e.message}`)); await entrar(p, tel); return p; };
     const PC = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'es-US' }, TL = { ...devices['iPhone 13'], locale: 'es-US' };
     const t = await abre(TL, DUE, 'panel-tel'), d = await abre(PC, DUE, 'panel-pc'), r1 = await abre(TL, T1, 'beto'), r2 = await abre(TL, T2, 'carla'), r2pc = await abre(PC, T2, 'carla-pc');
+    // DIAGNÓSTICO 3 (rama suelta): la pantalla de computadora diez veces, con el sitio del botón cada 16 ms (con reloj, no con cuadros, para no despertar nada).
+    await d.addInitScript(() => { const R = window.__sitio = []; let u = ''; const t0 = Date.now(); setInterval(() => { const x = [...document.querySelectorAll('[role=button],button')].find((e) => e.textContent.includes('Pasar a otro repartidor') && e.getBoundingClientRect().width); const b = x && x.getBoundingClientRect(); const s = b ? [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 10) / 10).join(',') + ' s' + Math.round(scrollY) : 'no está'; if (s !== u) { u = s; R.push((Date.now() - t0) + 'ms ' + s); if (R.length > 400) R.splice(0, 200); } }, 16); });
+    for (let i = 0; i < 10; i++) { await d.goto(B + `/panel/${MERC}/hoy?det=${PRE}:${num}`); const bt = V(d.getByRole('button', { name: 'Pasar a otro repartidor' })), t0 = Date.now();
+      const r = await bt.click({ timeout: 9000 }).then(() => 'sí', (e) => 'NO ' + e.message.replace(/\s+/g, ' ').slice(-260));
+      const m = await Promise.race([d.evaluate(() => { const R = window.__sitio; const x = [...document.querySelectorAll('[role=button],button')].find((e) => e.textContent.includes('Pasar a otro repartidor')); const b = x && x.getBoundingClientRect(), p = b && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return { cambios: R.length, primeros: R.slice(0, 6), ultimos: R.slice(-6), encima: p ? (x.contains(p) ? 'el botón' : p.outerHTML.slice(0, 140)) : 'fuera de la vista', vista: [innerWidth, innerHeight] }; }), new Promise((q) => setTimeout(() => q('no contesta'), 6000))]);
+      console.log(`  DIAG3 ${i} clic ${r} en ${Date.now() - t0} ms ${JSON.stringify(m)}`);
+      if (r !== 'sí') { for (const [n, f] of [['otra vez', async () => {}], ['al frente', () => d.bringToFront()], ['a la vista', () => bt.evaluate((x) => x.scrollIntoView({ block: 'center' }))]]) { await f(); const q = await bt.click({ trial: true, timeout: 5000 }).then(() => 'sí', () => 'no'); console.log(`  DIAG3 ${i} ${n}: ${q}`); if (q === 'sí') break; } } }
     for (const [p, k] of [[t, 'tel'], [d, 'pc']]) {
       await p.goto(B + `/panel/${MERC}/hoy?det=${PRE}:${num}`); await V(p.getByRole('button', { name: 'Pasar a otro repartidor' })).click();
       await V(p.getByText('¿QUIÉN LO RECIBE?')).waitFor(); await V(p.getByText(/^Carla/)).click(); await V(p.getByText('Falló su vehículo', { exact: true })).click();
@@ -39,6 +46,7 @@ const uno = async ({ MERC, DUE, PRE, KIND, DET, num, pie }) => {
     await V(r2.getByRole('button', { name: 'Ya lo tengo' })).click(); await r2.waitForURL(new RegExp(`p=${num}`)); await V(r2.getByText('418 Diamond', { exact: false })).waitFor(); await shot(r2, 'pase-ya-es-suyo-tel.png');
     ok(sql(`select (driver_id = ${R2})::text || '|' || stage from operations where number = '${num}'`) === 'true|on_the_way' && sql(`select count(*) from notifications where ref_id = '${num}' and tpl = 'drv_cambio'`) === '1', '«Ya lo tengo»: es de Carla, en camino, y el cliente lo sabe');
     await d.reload(); await V(d.getByText('Carla', { exact: true })).waitFor(); await r1.reload(); await r1.waitForTimeout(800); ok((await r1.getByText(num, { exact: false }).count()) === 0, 'a Beto ya no le sale');
+    throw new Error('DIAGNÓSTICO: a propósito, para que salga el registro');
     ok(!err.length, `sin errores en la página (${err.join(' · ').slice(0, 200)})`);
   } finally {
     sql(`update operations set status = 'cancelled', cancelled_at = now() where number = '${num}'; update delivery_drivers set status = 'removed', online = false where id in (${R1}, ${R2}); update delivery_settings set who = '${who}' where business_id = '${MERC}'`);
