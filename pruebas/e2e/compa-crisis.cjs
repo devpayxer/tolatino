@@ -21,7 +21,7 @@ const CFG = { compa_msgs_hora: 100, compa_msgs_dia: 500, compa_turnos_max: 50, c
 const COP = {};
 const STUBS = {
   'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: nada, auditar: nada, requerir: nada }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
-  'apps/web/lib/avisos.ts': { avisar: nada, avisarMuchos: nada }, 'apps/web/lib/cuenta.ts': { dispositivo: nada, normalizarTelefono: (t) => t, mismoOrigen: async () => true, usuarioActual: nada },
+  'apps/web/lib/avisos.ts': { avisar: nada, avisarMuchos: nada, avisarHilo: nada, avisarNegocio: nada }, 'apps/web/lib/cuenta.ts': { dispositivo: nada, normalizarTelefono: (t) => t, mismoOrigen: async () => true, usuarioActual: nada },
   'apps/web/lib/config.ts': { ...cargarApp('apps/web/lib/config.ts', { 'apps/web/lib/db.ts': D }), valor: async (k) => CFG[k], valores: async (...k) => Object.fromEntries(k.map((x) => [x, CFG[x]])) },
   'apps/web/lib/cifrado.ts': { cifrar: (t) => Buffer.from(t), descifrar: (b) => (b ? b.toString() : null), huella: (t) => crypto.createHash('sha256').update(t).digest('hex') },
   'apps/web/lib/sms.ts': { enviarSms: nada }, 'apps/web/lib/sms/index.ts': { enviarSms: nada },
