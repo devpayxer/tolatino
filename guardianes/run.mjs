@@ -35243,7 +35243,7 @@ const guardianes = {
 
   /* 3 dic (9w-2) · cobrarAhoraNoSobregira: «Cobrar ahora» nunca paga más de lo disponible. (1) La base, al crear el pago: toma el saldo (for update) ANTES
      de calcular, pone el cargo (tarifa vigente), cuenta las veces del día en la hora de la ciudad y lanza si monto + cargo > driver_disponible (lo de un
-     tramo en disputa y lo de un pago fallido sin revertir no cuentan); (2) el servidor no manda cargo ni cuenta: pide el monto con la llave del toque
+     pago fallido sin revertir no cuenta; una disputa del cliente no retiene nada: KS); (2) el servidor no manda cargo ni cuenta: pide el monto con la llave del toque
      (instant:<persona>:<toque>, on conflict do nothing: dos toques son el mismo pago); (3) el semanal paga lo disponible de la base. */
   cobrarAhoraNoSobregira() {
     const G = "cobrarAhoraNoSobregira", RD = "apps/web/lib/repartidor-dinero.ts", MIG = "packages/db/migrations";
