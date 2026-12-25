@@ -1068,7 +1068,7 @@ export async function cobrarApartado(opId: string, quien: Acceso, mostrador = fa
   const r = await pasarela.cobrar(p.pi, monto, fee);
   if (!r.ok) {
     const codigo = r.codigo ?? "error";
-    await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id, codigo]);
+    await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, codigo, p.pi]);
     if (!mostrador && cob.CAPTURA_TERMINAL.has(codigo)) await cob.alertarNoSeCobra(opId, p.id, monto, codigo);
     return { r: cob.capturaSinRespuesta({ ok: false, codigo }) ? "sin_respuesta" : "rechazado", cobrado: 0, liberado: 0 };
   }

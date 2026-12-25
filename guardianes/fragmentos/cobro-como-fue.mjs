@@ -37,12 +37,18 @@ export function cobroComoFue({ existsSync, falla, sinComent, archivos }) {
   if (env < 0 || mu < env || va < mu || !a.includes('if (d.e === "nunca" && (await noSalio(x.op, negocio)))')) falla(G, A, 0, "con un «no» claro del banco el apartado no se envía");
   if (!d.includes('(x && (x.estado === "canceled" || x.estado === "requires_payment_method") ? x.estado : null))(await pasarela.intento(p.pi).catch(() => null)); if (!codigo) continue;')) falla(G, D, 0, "si el banco solo no contesta, no es un «no»");
   // (4)
+  const E = `${L}stripe-eventos.ts`, ev = u(sinComent(E)), k0 = ev.lastIndexOf('case "payment_intent.canceled":'), k1 = ev.indexOf("set hold_checked_at = null", k0), k2 = ev.indexOf("if (vivo.rowCount) return;", k1), k3 = ev.indexOf("set status = 'released'", k0);
+  if (k0 < 0 || k1 < k0 || k2 < k1 || k3 < k2 || !ev.slice(k1, k2).includes("o.status in ('pending', 'change_proposed', 'confirmed')")) falla(G, E, 0, "el aviso de Stripe de una retención cancelada no la da por soltada si lo que se pidió sigue en pie");
+  // Quien anota el «no» del banco lo anota en ESA retención: la persona pudo poner otra tarjeta mientras tanto.
+  for (const f of [D, `${L}cobros.ts`, M, `${L}layaway.ts`, `${L}estimados.ts`, A]) if (!/update payments set failure_code = \$2, updated_at = now\(\) where id = \$1(::bigint)? and status = 'held' and stripe_payment_intent = \$3`/.test(u(sinComent(f)))) falla(G, f, 0, "el «no» del banco se anota solo en su propia retención");
+  if (!u(sinComent(`${L}layaway.ts`)).includes("kind = 'balance' and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rowCount) return no(")) falla(G, `${L}layaway.ts`, 0, "una cuota ya cobrada en la app no se cobra otra vez en la tienda");
   const v0 = d.indexOf("async function anotarMuerta("), v1 = d.indexOf("export async function avisarSinCobro("), vig = d.slice(v0, v1);
   if (v0 < 0 || v1 < v0 || /pasarela\.(cobrar|liberar|retener|devolver)\(|cobrarOperacion\(|soltar\w*\(|update operations|set status/.test(vig)) falla(G, D, 0, "el vigilante no mueve dinero ni cambia la operación");
   if (!vig.includes('alertarOReabrir("hold_stuck", `cobrar:${p.id}`') || !vig.includes("await enUnRato(x.id)")) falla(G, D, 0, "el vigilante deja una alerta por cobro y vuelve a preguntar si el banco no contesta");
   // (5)
-  const can = o.indexOf("select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))"), vis = o.indexOf("if (visto !== total)", can), sol = o.indexOf('for (const p of M) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }', vis), ret = o.indexOf("await pasarela.retener(", sol);
-  if (can < 0 || vis < can || sol < vis || ret < sol || !o.includes("const M = muertas(x.P), p0 = M[0]; if (!x.o.otra || !p0)")) falla(G, O, 0, "otra tarjeta: el candado, el monto visto y la de antes suelta, en ese orden y antes de retener");
+  const can = o.indexOf("select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))"), vis = o.indexOf("if (visto !== total)", can), sol = o.indexOf('for (const p of Q) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }', vis), ret = o.indexOf("await pasarela.retener(", sol);
+  if (can < 0 || vis < can || sol < vis || ret < sol || !o.includes("const Q = muertas(x.P), M = Q.filter((p) => !p.sobra), p0 = M[0]; if (!x.o.otra || !p0)")) falla(G, O, 0, "otra tarjeta: el candado, el monto visto y la de antes suelta, en ese orden y antes de retener");
   if (!o.includes("where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`") || !o.includes("status = 'held' order by id for update`")) falla(G, O, 0, "otra tarjeta: el cobro es el mismo renglón y nadie más lo cambió");
+  const pn = o.indexOf("const pn = await puedeCobrarNuevo({ negocio: x.o.biz }, c); if (!pn.ok)", vis); if (pn < 0 || pn > sol) falla(G, O, 0, "otra tarjeta: no se retiene para un negocio que ya no puede cobrar");
   if (!o.includes("if (!x.o.otra || !M.length || M.length !== x.P.length) return no(")) falla(G, O, 0, "cobrar en la tienda solo si ninguna retención sigue viva");
 }

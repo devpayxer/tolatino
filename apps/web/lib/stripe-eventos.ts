@@ -210,6 +210,11 @@ export async function aplicar(ev: Ev) {
       throw new Error(`aplicar no corre ${ev.type}: va por reclamarYAplicar`);
     case "payment_intent.canceled":
       await txAcceso({ sistema: "stripe" }, async (c) => {
+        // 25 dic · Si lo que se pidió sigue en pie, el dinero NO quedó «liberado» sin más: hay que decirlo y buscarle salida. Sigue retenido en el libro y el vigilante lo mira en su próxima
+        // vuelta (cobro-dicho › vigilarRetenciones: la alerta, un aviso a cada parte y otra tarjeta). Quien soltó a propósito lo anota él.
+        const vivo = await c.query(`update payments p set hold_checked_at = null, updated_at = now() from operations o where o.id = p.operation_id and p.stripe_payment_intent = $1 and p.status = 'held'
+            and p.kind in ('full', 'deposit', 'extra', 'balance', 'visit', 'estimate') and o.kind <> 'rental' and o.status in ('pending', 'change_proposed', 'confirmed')`, [String(o.id)]);
+        if (vivo.rowCount) return;
         const p = (await c.query<{ op: string }>(`update payments set status = 'released', released_at = coalesce(released_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
         if (p) await c.query(`update operations set pay_status = 'released' where id = $1::bigint`, [p.op]);
       });

@@ -247,7 +247,7 @@ export async function liquidarCuota(paymentId: string, quien: Acceso, enPersona 
   if (!p || (p.st !== "held" && !p.anotada)) return { ok: p?.st === "captured", listo: false, ...(await seCancelo()) };
   if (!p.vivo) { await soltarCuotas(p.op, p.id); return { ok: false, listo: false, cancelado: true }; } // el plan se canceló mientras se pagaba: no se cobra, se suelta
   const r = p.anotada ? { ok: true as const, cobrado: undefined } : await pasarela.cobrar(p.pi, p.monto, Math.min(p.fee, p.monto));
-  if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]);
+  if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, r.codigo ?? "error", p.pi]);
     // S-130 · Lo que la pasarela ya no deja cobrar: el equipo lo sabe una vez y el barrido deja de reintentarlo (YA_NO_SE_COBRA).
     const cob = await import("./cobros");
     if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "") && (await cerrarCuotaMuerta(p, enPersona))) return { ok: false, listo: false, ...(await seCancelo()), cerrada: true };
@@ -292,7 +292,7 @@ export async function pagoEnTienda(negocio: string, numero: string, cuota: numbe
     if (st !== "active" && st !== "late") return no("Este plan no tiene pagos pendientes.", "This plan has no pending payments.");
     const s = (await c.query<{ seq: number; monto: number }>(`select seq, amount_cents as monto from layaway_payments where plan_id = $1::bigint and seq >= 1 and status in ('due', 'late') order by seq limit 1`, [x.plan])).rows[0];
     if (s?.seq !== cuota) return NO_CUOTA;
-    if ((await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'balance' and seq = $2 and status = 'held'`, [x.op, s.seq])).rowCount) return no("Ese pago se está cobrando en la app ahora mismo.", "That payment is being charged in the app right now.");
+    if ((await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'balance' and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rowCount) return no("Ese pago ya se hizo en la app y se está anotando. No lo cobres en la tienda: actualiza en unos minutos.", "That payment was already made in the app and is being recorded. Do not charge it at the store: refresh in a few minutes.");
     await c.query(`update layaway_payments set status = 'waived', paid_at = now(), paid_where = 'store' where plan_id = $1::bigint and seq = $2`, [x.plan, s.seq]);
     await ev(c, x.op, "lay_paid", "business", actorId, { es: `Pagó ${money(s.monto)} del plan en la tienda (pago ${s.seq})`, en: `Paid ${money(s.monto)} of the plan at the store (payment ${s.seq})` });
     monto = s.monto;

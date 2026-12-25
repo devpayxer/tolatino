@@ -10,7 +10,7 @@ import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
 import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
-import { alNoRetener } from "./deposito-comun";
+import { alNoRetener, pagoDicho } from "./deposito-comun";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { cargoVisto, montoVisto } from "./monto-visto";
@@ -271,10 +271,10 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
 
 /* ── Leer y avisar ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; ymd: string; m: number; tz: string;
-  det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean; cx: string | null; ayuda: "abierta" | "decidida" | null } & RelojViaje;
+  det: Record<string, unknown>; tot: number; pay: string | null; pid: string | null; codigo?: string | null; amount: number | null; refunded: number | null; hours_to: number; past: boolean; cx: string | null; ayuda: "abierta" | "decidida" | null } & RelojViaje;
 const SEL_VIAJE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
-                    c.timezone as tz, o.details as det, o.total_cents as tot, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
+                    c.timezone as tz, o.details as det, o.total_cents as tot, o.pay_status as pay, p.id::text as pid, p.failure_code as codigo, p.amount_cents as amount, p.refunded_cents as refunded,
                     (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as hours_to, o.scheduled_at < now() as past, o.cancel_reason as cx, (select case when h.status <> 'resolved' then 'abierta' when h.reason = 'nollego' then 'decidida' end from help_requests h where h.operation_id = o.id) as ayuda, ${SALIDA_VIAJE_SQL}
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'full'`;
@@ -749,7 +749,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
     numero, status: o.status, detalle: o.detail, salida: alCancelarViaje(o), cx: o.cx, ayuda: o.ayuda ? o.ayuda : o.status === "confirmed" && o.marcado ? "puede" : null, cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, negocio: { id: o.biz, nombre: o.negocio, telefono: b?.phone ?? null, direccion: b?.address ?? null, alConfirmar: !!b?.alConfirmar }, svc: (d.svc as Bi | undefined) ?? { es: "Viaje", en: "Trip" }, svcId: String(d.svcId ?? ""), k: String(d.k),
     ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsIncl: Number(d.bagsIncl ?? 0), bagsExtra: Number(d.bagsExtra ?? 0),
     inc: (d.inc as Bi[] | undefined) ?? [], from: (d.from as Bi | null) ?? null, to: (d.to as Bi | null) ?? null, pickup: (d.pickup as { t: string } | null)?.t ?? null,
-    tot: o.tot, pago: { st: o.pay, monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,
+    tot: o.tot, pago: { st: pagoDicho(o.status, o.pay, o.codigo ?? null), monto: o.amount ?? o.tot, devuelto: o.refunded ?? 0, marca: b?.marca ?? null, l4: b?.l4 ?? null }, horasFaltan: o.hours_to, cobroMitad: Number(d.cobroMitad ?? 0), motivoNeg: (d.motivoNeg as string | undefined) ?? null,
     alt: P.rows[0] ?? null, tarde: R.rows[0]?.m ?? null, linea: E.rows,
     devolucion: await devolucionesDe(o.id),
     boxes: Number(d.boxes ?? 0), dest: d.k === "caja" ? await destinatarioDe(o.id, { usuario: userId }) : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,

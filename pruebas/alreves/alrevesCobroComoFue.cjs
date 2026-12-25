@@ -22,9 +22,14 @@ const casos = [
   [D, 'if (!r) return void (await enUnRato(x.id));', 'if (!r) return void (await pasarela.liberar(x.pi));', 'no mueve dinero'],
   [D, 'alertarOReabrir("hold_stuck", `cobrar:${p.id}`', 'alertarOReabrir("hold_stuck", `cobrar:${p.pi}`', 'una alerta por cobro'],
   [O, 'if (visto !== total) {', 'if (false) {', 'el monto visto'],
-  [O, 'for (const p of M) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }', '', 'la de antes suelta'],
+  [O, 'for (const p of Q) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }', '', 'la de antes suelta'],
   [O, "and status = 'held' and stripe_payment_intent = $10`", 'and $10::text is not null`', 'el mismo renglón'],
   [O, '|| M.length !== x.P.length) return no(', ') return no(', 'ninguna retención sigue viva'],
+  [O, 'if (!pn.ok) {', 'if (false) {', 'que ya no puede cobrar'],
+  [L + 'stripe-eventos.ts', 'if (vivo.rowCount) return;', '', 'el aviso de Stripe'],
+  [D, "and status = 'held' and stripe_payment_intent = $3`", "and status = 'held' and $3::text is not null`", 'en su propia retención'],
+  [L + 'cobros.ts', "where id = $1 and status = 'held' and stripe_payment_intent = $3`", "where id = $1 and $3::text is not null`", 'en su propia retención'],
+  [L + 'layaway.ts', "and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq]", "and seq = $2 and status = 'held'`, [x.op, s.seq]", 'no se cobra otra vez en la tienda'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

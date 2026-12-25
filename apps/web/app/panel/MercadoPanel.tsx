@@ -22,6 +22,7 @@ import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./accion
 import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import type { Ctx, Editor } from "./Panel";
+import { tieneCobros } from "./cobros-permiso";
 import { abrirRechazo, minutosBloques, rechazoAbierto, rechazoBloques } from "./Cocina";
 import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
 
@@ -137,8 +138,8 @@ export function mercadoDetalle(c: Ctx): Sec {
   ];
   out.push(avisoTarde(c, x.tarde));
   if (x.sinCobro) {
-    const enTienda = x.modo !== "delivery" && (D === "pesado" || D === "listo");
-    out.push({ type: "note", tone: "warn", icon: "card", t: `${E2(`La tarjeta ya no deja cobrar ${money(x.sinCobro)}: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta al cliente.`, `The card can no longer be charged ${money(x.sinCobro)}: do not hand it over or send it yet. We already asked the client for another card.`)} ${enTienda ? E2("También puedes cobrarle en la tienda o cancelar el pedido.", "You can also charge them at the store or cancel the order.") : D === "camino" ? E2("Si no la pone, ciérralo con «No se pudo entregar».", "If they do not add one, close it with “Could not deliver”.") : E2("Si no la pone, cancela el pedido.", "If they do not add one, cancel the order.")}` });
+    const enTienda = tieneCobros(c) && x.modo !== "delivery" && (D === "pesado" || D === "listo");
+    out.push({ type: "note", tone: "warn", icon: "card", t: `${E2(`La tarjeta ya no deja cobrar ${money(x.sinCobro)}: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta al cliente.`, `The card can no longer be charged ${money(x.sinCobro)}: do not hand it over or send it yet. We already asked the client for another card.`)} ${enTienda ? E2("También puedes cobrarle en la tienda o cancelar el pedido.", "You can also charge them at the store or cancel the order.") : D === "camino" ? E2("Si no la pone, ciérralo con «No se pudo entregar».", "If they do not add one, close it with “Could not deliver”.") : x.st === "pending" ? E2("Si no la pone, toca «No puedo».", "If they do not add one, tap “I can’t”.") : E2("Si no la pone, cancela el pedido.", "If they do not add one, cancel the order.")}` });
     if (enTienda) out.push({ type: "acts", items: [{ l: E2("Cobrarle en la tienda", "Charge them at the store"), v: "secondary", icon: "dollar", off: c.pending, onClick: () => c.run(() => mercEnTienda(c.d.id, x.numero), (r: { monto?: number }) => E2(`Listo: paga ${money(r?.monto ?? 0)} en la tienda y ya lo sabe.`, `Done: they pay ${money(r?.monto ?? 0)} at the store and they know.`)) }] });
   }
   if (x.corrige) out.push({ type: "note", tone: "warn", icon: "scale", t: E2("Cambiaste algo después de mandarlo: el cliente espera el nuevo total. Mándalo otra vez.", "You changed something after sending it: the client is waiting for the new total. Send it again.") });

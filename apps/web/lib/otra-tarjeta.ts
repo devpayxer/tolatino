@@ -9,6 +9,7 @@ import { usd } from "./dinero-comun";
 import { guardia } from "./guardia-retencion";
 import { pasarela, type Verificar } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
+import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 25 dic (dinero) · Un pedido que sigue en pie y cuya retención el banco ya no deja cobrar tiene salida:
@@ -20,15 +21,17 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
 type Bi = { es: string; en: string };
 export type ResOtra = { ok: true; monto: number } | { ok: false; msg: Bi; tarjeta?: true; verificar?: Verificar; cambio?: true };
 const no = (es: string, en: string, x: { tarjeta?: true; cambio?: true } = {}): Extract<ResOtra, { ok: false }> => ({ ok: false, msg: { es, en }, ...x });
+/* Lo de más del mercado que la persona todavía no aprobó: se suelta y no pasa a la otra tarjeta (se cobraría más de lo aprobado). */
+const SOBRA_SQL = `(payments.kind = 'extra' and exists (select 1 from operations z where z.id = payments.operation_id and not (coalesce(z.details, '{}'::jsonb) ? 'approved_at')))`;
 const NUM = /^[A-Z]-\d{1,10}$/;
-type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; svc: number; codigo: string | null; obo: string | null };
+type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; svc: number; codigo: string | null; obo: string | null; sobra: boolean };
 type Op = { id: string; num: string; uid: string; biz: string; city: string; kind: string; mode: string; otra: boolean; detail: string | null };
 const leer = async (c: Pick<PoolClient, "query">, numero: string, donde: "user_id" | "business_id", quien: string): Promise<{ o: Op; P: Fila[] } | null> => {
   // Primero los cobros y después la operación, como todo lo que mueve dinero.
   const w = donde === "user_id" ? "o.user_id = $2::uuid" : "o.business_id = $2";
   const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and ${w} and o.kind in ('hold', 'market_order')`, [numero, quien])).rows[0]?.id;
   if (!id) return null;
-  const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, service_cents as svc, failure_code as codigo, stripe_on_behalf_of as obo
+  const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, service_cents as svc, failure_code as codigo, stripe_on_behalf_of as obo, ${SOBRA_SQL} as sobra
       from payments where operation_id = $1::bigint and kind in ('full', 'extra', 'deposit') and status = 'held' order by id for update`, [id])).rows;
   const o = (await c.query<Op>(`select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, o.city_id as city, o.kind, o.mode, o.status_detail as detail, ${OTRA_TARJETA_SQL} as otra from operations o where o.id = $1::bigint for update of o`, [id])).rows[0]!;
   return { o, P };
@@ -45,7 +48,8 @@ export async function faltaTarjeta(quien: { usuario: string } | { negocio: strin
   if (!NUM.test(numero)) return 0;
   const u = "usuario" in quien;
   return Number((await qAcceso<{ n: number }>(quien, `select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int as n from operations o join payments p on p.operation_id = o.id
-      where o.number = $1 and ${u ? "o.user_id = $2::uuid" : "o.business_id = $2"} and ${OTRA_TARJETA_SQL} and p.kind in ('full', 'extra', 'deposit') and p.status = 'held' and p.failure_code = any($3::text[])`,
+      where o.number = $1 and ${u ? "o.user_id = $2::uuid" : "o.business_id = $2"} and ${OTRA_TARJETA_SQL} and p.kind in ('full', 'extra', 'deposit') and p.status = 'held' and p.failure_code = any($3::text[])
+        and not (p.kind = 'extra' and not (coalesce(o.details, '{}'::jsonb) ? 'approved_at')) and not negocio_se_fue(o.business_id)`,
     [numero, u ? quien.usuario : quien.negocio, [...CAPTURA_TERMINAL]])).rows[0]?.n ?? 0);
 }
 
@@ -62,13 +66,15 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     await c.query(`select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))`, [numero]);
     const x = await leer(c, numero, "user_id", userId);
     if (!x) { await c.query("rollback"); return no("Ese pedido no existe.", "That order does not exist."); }
-    const M = muertas(x.P), p0 = M[0];
+    const Q = muertas(x.P), M = Q.filter((p) => !p.sobra), p0 = M[0];
     if (!x.o.otra || !p0) { await c.query("rollback"); return no("Este pedido ya cambió: no hace falta otra tarjeta. No se cobró nada ahora.", "This order already changed: no other card is needed. Nothing was charged now.", { cambio: true }); }
     total = M.reduce((s, p) => s + p.monto, 0);
     if (visto !== total) { await c.query("rollback"); return no(`Ahora son ${usd(total)}. Míralo y vuelve a tocar. No se cobró nada.`, `It is now ${usd(total)}. Check it and tap again. Nothing was charged.`, { cambio: true }); }
     const cta = await cuentaDeOperacion(c, x.o.id);
     if (!cta?.cobra) { await c.query("rollback"); return no("El negocio no está cobrando con tarjeta ahora. Escríbele para acordar el pago.", "The business is not taking cards right now. Message them to agree on payment."); }
-    for (const p of M) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }
+    const pn = await puedeCobrarNuevo({ negocio: x.o.biz }, c);
+    if (!pn.ok) { await c.query("rollback"); return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
+    for (const p of Q) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }
     // Una sola retención por lo que falta. Se queda en el primer renglón; los demás (lo de más del mercado) quedan soltados.
     const fee = Math.min(M.reduce((s, p) => s + p.fee, 0), total), svc = Math.min(M.reduce((s, p) => s + p.svc, 0), fee), base = `otra-${x.o.id}-${p0.id}-${p0.pi.slice(-10)}-` /* una llave por retención muerta: elegir la misma tarjeta otra vez retiene de nuevo */, idem = `${base}${pm.slice(-24)}`;
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
@@ -78,7 +84,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     const suya = { pi: ret.pi, que: { es: `${numero}: otra tarjeta (se retuvo y no se guardó)`, en: `${numero}: another card (held and not saved)` }, monto: total, persona: userId, negocio: x.o.biz, ciudad: x.o.city, llave: p0.obo ? `${idem}-a-${p0.obo}` : idem };
     if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
     await gd.tomar(suya);
-    for (const p of M.slice(1)) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+    for (const p of Q.filter((z) => z !== p0)) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
     const u = await c.query(`update payments set stripe_payment_intent = $2, amount_cents = $3, held_cents = $3, fee_cents = $4, service_cents = $11, card_brand = $5, card_last4 = $6, payment_method = $7, card_fingerprint = $8,
         simulated = $9, held_at = now(), failure_code = null, hold_checked_at = null, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`,
       [p0.id, ret.pi, total, fee, ret.marca, ret.ultimos4, pm, ret.huella && /^[A-Za-z0-9_]{6,64}$/.test(ret.huella) ? ret.huella : null, ret.pi.startsWith("pi_sim_"), p0.pi, svc]);
@@ -87,7 +93,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     await evento(c, x.o.id, "otra_tarjeta", "user", userId, { es: `Pagó con otra tarjeta: ${usd(total)} retenidos (la de antes: ${p0.pi})`, en: `Paid with another card: ${usd(total)} held (the earlier one: ${p0.pi})` });
     if (p0.pk === "deposit") await porDecir(c, x.o.id);
     await gd.guardar();
-    cobros = M.map((p) => p.id); aviso = x.o; muertoEra = p0.pk;
+    cobros = Q.map((p) => p.id); aviso = x.o; muertoEra = p0.pk;
   } catch (e) {
     await gd.fallo();
     throw e;
