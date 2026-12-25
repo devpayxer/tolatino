@@ -19,7 +19,7 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - Seguridad · S-114. El cargo de un «Cobrar ahora» que hicimos esperar vuelve solo cuando se sabe que el dinero no salió: si se intentó mandar, se le pregunta a Stripe y cuenta la respuesta dada una hora o más después del último intento. La hora la eligió Claude; la coordinadora estuvo de acuerdo. Si el equipo reanuda antes de saberse, el pago sale y el cargo se queda.
 - 25 dic · Seguridad · S-99 · Ajuste en la vista del equipo, con sus guardianes, su «al revés» y sus pruebas. Revisado por otro modelo.
 - 25 dic · Seguridad · S-141 (Colas). Cerrada en `c00b73055`, con su guardián, su «al revés» y su prueba.
-- 25 dic · Seguridad · S-146. Hecha, con su prueba.
+- 25 dic · Seguridad · S-146. Hecha, con su prueba. Leída por otro modelo.
 
 ## 25 dic · Paquete 7: Servicios, la Puerta y la cuenta, Mercados y rentas (sin servir todavía)
 - **Servicios (S-118, S-128, S-130 y S-133).** Quien renta su silla abre solo sus citas y sus clientes; «Voy tarde» con su prueba; el equipo recibe una alerta más en Planes › Ingresos. **Qué mirar:** Tu página › Equipo › alguien que renta su silla › Qué puede hacer; y Dirección y mapa de una cocina que pasa a local.
