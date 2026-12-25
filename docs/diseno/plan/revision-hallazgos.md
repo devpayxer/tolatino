@@ -1093,7 +1093,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 |---|---|---|---|---|---|
 | Comida | Vistos arreglados los que frenaban; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
 | Belleza | Vistos arreglados los que frenaban; falta el vistazo del fundador | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
-| Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
+| Autos | Vistos arreglados los que frenaban; falta el vistazo del fundador | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | No | HGR-3, HGR-42 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
 ### Lo que frena, uno por uno
@@ -1121,9 +1121,9 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
-| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
-| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
-| AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
+| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Autos A1 | Sí: mismo commit que el servido, 22915a42b, en copia limpia; falta el vistazo del fundador |
+| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Autos A1 | Sí: mismo commit que el servido, 22915a42b, en copia limpia; falta el vistazo del fundador |
+| AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Autos A1 | Sí: mismo commit que el servido, 22915a42b, en copia limpia; falta el vistazo del fundador |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
@@ -1518,3 +1518,21 @@ Dónde: Super Admin, una cita sin depósito devuelta entera (C-4985). El negocio
 3. En el panel, quita del equipo a alguien con citas: se abre la lista para decidir cada una.
 4. En Horario, marca cerrado un feriado con citas: sale cada cita, con «La atiendo igual» o «Cancelar y avisar».
 5. Apaga Citas con una cita viva: Hoy sigue y la cita se puede atender.
+
+## Repetido sobre lo servido, `22915a42b` (25 dic, copia local limpia, 753 migraciones)
+
+Cliente en teléfono ES y computadora EN; el panel, en teléfono ES. Las horas de prueba de manejo se pusieron a mano, porque la semilla no trae.
+
+- **AUT-48, arreglado:** antes de confirmar dice «su número sale cuando confirmas»; al confirmar salen el teléfono y «Llamar». Visto en el GAP (D-8101), la garantía (D-8102), la oferta por tu carro (D-8105) y la precalificación con ITIN (D-8106). [Captura](capturas-revision/aut-48-telefono.png)
+- **AUT-49, arreglado:** si el precio cambia con la hoja abierta, no se envía, lo dice y enseña el nuevo; al enviar otra vez se guarda ese. Visto al subir ($13,163 → $14,223, D-8103) y al bajar ($7,863 → $7,333, D-8104). Las rentas no se repitieron enteras aquí. [Captura](capturas-revision/aut-49-precio.png)
+- **AUT-50, arreglado:** «La llamada · Gratis» y «Precio · $495» en el GAP; $1,295 en la garantía; la grúa dice «Pregunta el precio». [Garantía](capturas-revision/aut-50-garantia.png) · [GAP en computadora](capturas-revision/aut-50-gap-computadora.png)
+
+Con estos tres, los 14 que frenaban Autos están vistos arreglados. Los otros 11 se vieron sobre lo servido antes (598ddd5fa y 576ed3d8e) y no se repitieron aquí.
+
+### Autos · qué mirar en el teléfono
+
+1. Un concesionario, un carro, «Prueba de manejo»: el precio en la puerta es el mismo en la ficha y al revisar.
+2. Primer Carro, GAP: la llamada dice «Gratis» y el precio, $495.
+3. En su panel, esa solicitud: sin teléfono antes de confirmar; con teléfono y «Llamar» después.
+4. Un taller manda un estimado: el cliente lo abre, elige arreglos y el botón dice lo mismo que se retiene.
+5. Un diagnóstico sin aprobar ningún arreglo: al cerrar, se paga solo el diagnóstico.
