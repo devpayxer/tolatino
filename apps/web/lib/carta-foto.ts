@@ -9,10 +9,10 @@ import { cfgSql } from "./config";
 import { db } from "./db";
 import { leerDinero, LIM_NUM } from "./dinero-comun";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
-import { revisarEscritos } from "./escrito-a-mano";
 import { menuPanel } from "./menu";
 import { editorDe } from "./modulos-editor";
 import { catalogoOn } from "./onb/alta-catalogo";
+import { revisarEscritos } from "./escrito-a-mano";
 
 /* C-6, pieza 8 · Leer la carta de una foto (docs/diseno/plan/c6-menu-y-alergias.md, reglas 2 y 14; tablas, tope e interruptor en 0856).
    Comparado (regla 4): Toast, Uber Eats y DoorDash dejan que el negocio mande su carta y se revisa antes de publicar. Aquí igual, y la revisa el propio dueño.

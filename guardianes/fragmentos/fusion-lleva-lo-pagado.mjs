@@ -29,6 +29,8 @@ const SE_QUEDA = {
     cols: ["walkin_queue.user_id", "health_queue.user_id"] },
   ayuda: { t: { es: "Los turnos de una ayuda y el «puedes volver» los pasa aid_turnos_fusionar: con dos turnos vivos queda el más próximo. La constancia de quién abrió una lista no cambia de persona.", en: "Aid turns and “you can come back” are moved by aid_turnos_fusionar: with two live turns the nearest one stays. The record of who opened a list never changes person." },
     cols: ["aid_turns.user_id", "aid_turn_again.user_id", "aid_turn_opens.user_id"] },
+  cita_dicha: { t: { es: "Lo último que se le dijo a esa cuenta sobre una cita que atiende: solo sirve para no repetir un aviso, y la cuenta que queda recibe el suyo si algo cambia.", en: "The last thing that account was told about a booking they take: it only avoids repeating a notice, and the remaining account gets its own if anything changes." },
+    cols: ["cita_avisada.user_id"] },
   garantia: { t: { es: "La garantía de una mesa sigue con su reservación y la tarjeta que se aceptó; se mira siempre por la cuenta que queda.", en: "A table guarantee stays with its reservation and the card that was accepted; it is always looked up by the account that stays." },
     cols: ["reservation_guarantees.user_id"] },
   mandao: { t: { es: "Un Mandao en camino frena la fusión; los que terminaron se quedan con su cobro. Con uno de cada semana sin terminar tampoco se fusiona.", en: "A Mandao on its way stops the merge; finished ones stay with their charge. An active weekly one also stops it." },

@@ -3,15 +3,16 @@ import { dispositivo, mismoOrigen, normalizarTelefono } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import { candadoEquipo } from "@/lib/equipo-permisos";
 import { abrirPuerta } from "@/lib/puerta";
-import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, invitarPortero, quitarPortero, reenviarCodigo, reglasPuerta, type ReglasCambio } from "@/lib/puerta-equipo";
+import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, devolverPortero, invitarPortero, quitarPortero, reenviarCodigo, reglasPuerta, type ReglasCambio } from "@/lib/puerta-equipo";
 import { ponerReglasAforo, reglasAforo, revocarSesion } from "@/lib/puerta-flujo";
 import type { Res } from "./acciones";
 
 /* 6g · Panel › Eventos › PUERTA (PORTEROS · ESCANEAN EN LA PUERTA, REGLAS DE PUERTA, «Abrir modo puerta» y el Monitor). Todo pide la parte
    «evt» del equipo (el dueño siempre) y filtra por SU negocio; cada cambio queda en la auditoría del panel. Nada aquí toca dinero (D1). */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
-const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
+const SIN = ["No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard."] as const, SIN_ACCESO = no(...SIN);
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen()) || typeof id !== "string") return null;
   return accesoPanel(id, "evt");
@@ -22,12 +23,20 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown,
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before), JSON.stringify(after ?? null)]);
 }
 
+/* KG · Con el candado del equipo (el que toma el cambio de dueño) y mirando otra vez quién puede hoy: quien acaba de perder el negocio no deja un portero suyo. */
+async function yaNoPuede(c: PoolClient, a: Acceso): Promise<{ ok: false; msg: { es: string; en: string } } | null> {
+  await candadoEquipo(c, a.negocio.id);
+  return (await c.query<{ ok: boolean }>(`select equipo_hoy_puede($1, $2::uuid, '{evt}') as ok`, [a.negocio.id, a.yo.id])).rows[0]?.ok ? null : { ok: false, msg: { es: SIN[0], en: SIN[1] } };
+}
+
 export async function evtPorteroInvitar(negocio: string, nombre: string, tel: string, evento: string | null): Promise<Res & { codigo?: string }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const t = normalizarTelefono(String(tel ?? ""));
   if (!t) return no("Escribe su teléfono de 10 números.", "Write their 10-digit phone.");
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await invitarPortero(a.negocio.id, a.yo.id, String(nombre ?? ""), t, evento == null ? null : String(evento), c);
     if (r.ok) await auditar(c, a, "puerta.invitar", { nombre: String(nombre ?? "").trim().slice(0, 40), telefono: `··${t.slice(-4)}`, alcance: evento ? `evento ${evento}` : "todos" });
     return r;
@@ -41,6 +50,8 @@ export async function evtPorteroReenviar(negocio: string, id: string): Promise<R
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await reenviarCodigo(a.negocio.id, a.yo.id, String(id ?? ""), c);
     if (r.ok) await auditar(c, a, "puerta.reenviar", { portero: String(id), telefono: `··${r.tel4}`, codigoNuevo: r.nuevo });
     return r;
@@ -53,6 +64,8 @@ export async function evtPorteroQuitar(negocio: string, id: string, motivo: stri
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await quitarPortero(a.negocio.id, String(id ?? ""), String(motivo ?? ""), a.yo.id, c);
     if (r.ok) await auditar(c, a, "puerta.quitar", { portero: String(id), motivo: String(motivo ?? "").trim().slice(0, 200) });
     return r;
@@ -60,10 +73,27 @@ export async function evtPorteroQuitar(negocio: string, id: string, motivo: stri
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }
+/* KG · «Darle lo mismo»: el portero que quedó cerrado al cambiar el dueño vuelve a sus eventos, y se entera. */
+export async function evtPorteroDevolver(negocio: string, id: string): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
+    const r = await devolverPortero(a.negocio.id, String(id ?? ""), c);
+    if (r.ok) await auditar(c, a, "puerta.devolver", { portero: String(id) });
+    return r;
+  });
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (r.uid) await (await import("@/lib/avisos")).avisar(r.uid, "puerta_devuelta", { negocio: r.neg ?? a.negocio.name }, { href: "/puerta", ref: ["door_staff", String(id)] });
+  return { ok: true };
+}
 export async function evtPorteroAsignar(negocio: string, id: string, evento: string | null): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await asignarPortero(a.negocio.id, String(id ?? ""), evento == null ? null : String(evento), c);
     if (r.ok) await auditar(c, a, "puerta.asignar", { portero: String(id), alcance: evento ? `evento ${evento}` : "todos" });
     return r;
@@ -76,6 +106,8 @@ export async function evtPorteroDesasignar(negocio: string, id: string, evento: 
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await desasignarPortero(a.negocio.id, String(id ?? ""), String(evento ?? ""), c);
     if (r.ok) await auditar(c, a, "puerta.desasignar", { portero: String(id), evento: String(evento) });
     return r;
@@ -123,6 +155,8 @@ export async function evtPuertaCerrarSesion(negocio: string, sesion: string): Pr
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await cerrarSesionPanel(a.negocio.id, String(sesion ?? ""), c);
     if (r.ok) await auditar(c, a, "puerta.cerrar_sesion", { sesion: String(sesion) });
     return r;
@@ -136,6 +170,8 @@ export async function evtPuertaRevocar(negocio: string, sesion: string, motivo?:
   if (!a) return SIN_ACCESO;
   const por = String(motivo ?? "").trim().slice(0, 200) || "Revocado desde el panel";
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
     const r = await revocarSesion(negocio, a.yo.id, String(sesion ?? ""), por, c);
     if (r.ok) await auditar(c, a, "puerta.revocar_telefono", { sesion: String(sesion), motivo: por });
     return r;

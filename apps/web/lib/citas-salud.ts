@@ -70,7 +70,7 @@ async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "N
   const lic = await licenciados(c, negocio);
   const G = quienToma(await gente(c, x), lic, s.who, cat);
   const cand = con !== "any" && UUID.test(con) ? G.filter((p) => p.id === con) : G;
-  return { x, s, G, cand, lic, occ: await ocupadas(c, x) };
+  return { x, s, G, cand, lic, occ: await ocupadas(c, x, null, con === "any") };
 }
 /* Hoy, desde dentro de 1 hora (por video, 30 min). */
 const filtroHoy = (x: Ctx, i: number, tele: boolean) => (h: Hueco) => i > 0 || h.m >= x.now + (tele ? 30 : 60);

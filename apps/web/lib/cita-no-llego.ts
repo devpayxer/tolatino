@@ -53,7 +53,7 @@ export async function barrerSiFui(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("citasSiFui");
   const L = (await db().query<{ id: string; op: string; biz: string; num: string; dom: boolean }>(
     `select h.id::text, h.operation_id::text as op, h.business_id as biz, o.number as num, ${A_DOMICILIO} as dom from help_requests h join operations o on o.id = h.operation_id
-      where h.status = 'open' and h.reason = 'sifui' and not o.details ? 'ausencia' and ${AYUDA_VENCIDA("h.")} order by h.created_at, h.id limit 100`)).rows;
+      where h.status = 'open' and h.reason = 'sifui' and not o.details ? 'ausencia' and ${AYUDA_VENCIDA("h.")} and not cita_en_disputa(o.id) order by h.created_at, h.id limit 100`)).rows;
   await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
     const llave = llaveCita("no_atendio", x.num, x.id);
     const si = await tx(async (c) => {
@@ -62,7 +62,7 @@ export async function barrerSiFui(): Promise<number> {
       await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
       await c.query(`select 1 from operations where id = $1::bigint for update`, [x.op]);
       const h = await c.query(`update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now(), updated_at = now(),
-              resolution = $2 where id = $1::bigint and status = 'open' and reason = 'sifui'`, [x.id, `El negocio no contestó a tiempo: vale que sí ${x.dom ? "estuviste" : "fuiste"}. Si pagaste en la app, vuelve a ti.`]);
+              resolution = $2 where id = $1::bigint and status = 'open' and reason = 'sifui' and not cita_en_disputa(operation_id)`, [x.id, `El negocio no contestó a tiempo: vale que sí ${x.dom ? "estuviste" : "fuiste"}. Si pagaste en la app, vuelve a ti.`]); // S-112
       if (!h.rowCount) return false;
       await seDebe(c, { opId: x.op, idem: llave, motivo: x.dom ? { es: "Dijo que sí estuvo y el negocio no contestó", en: "They said they were there and the business did not reply" } : { es: "Dijo que sí fue y el negocio no contestó", en: "They said they came and the business did not reply" }, por: "policy", actorId: null, kinds: ["deposit"] });
       // Doctores: la línea de tiempo no se borra y su «No llegó» sí (olvidarNoLlego): lo que se resolvió queda en la solicitud.

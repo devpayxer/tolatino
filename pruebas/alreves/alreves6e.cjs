@@ -31,7 +31,11 @@ const casos = [
   ['pagoDespuesDelEvento', MS, "  if (now() at time zone tz)::date < old.pay_on then raise exception", "  if false then raise exception"],
   ['pagoDespuesDelEvento', MS, "  if k.abiertas > 0 then raise exception 'evt_liq_disputa: hay una disputa abierta en esta fecha'; end if;\n", ""],
   ['pagoDespuesDelEvento', MS, "  if k.pendientes > 0 then raise exception 'evt_liq_devolucion: hay devoluciones pendientes en esta fecha'; end if;\n", ""],
-  ['pagoDespuesDelEvento', MS, "  if evt_liq_retener_nuevo(new.event_id, new.business_id) then raise exception 'evt_liq_nuevo: primer evento de un organizador nuevo sobre el tope: lo revisa Confianza'; end if;\n", ""],
+  ['pagoDespuesDelEvento', MS, "  if evt_tramo_retener_nuevo(new.event_id, new.business_id, new.tramo) then raise exception 'evt_liq_nuevo: primer evento de un organizador nuevo sobre el tope: lo revisa Confianza'; end if;\n", ""],
+  // S-72 (1247) · una por fecha y dueño que vendió
+  ['pagoDespuesDelEvento', MS, " || case when new.tramo = 0 then '' else '-' || new.tramo end;", ";"],
+  ['pagoDespuesDelEvento', 'packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql', 'create unique index if not exists event_settlements_fecha_tramo', 'create index if not exists event_settlements_fecha_tramo'],
+  ['pagoDespuesDelEvento', MS, 'if (new.event_date_id, new.tramo, new.event_id,', 'if (new.event_date_id, old.tramo, new.event_id,'],
   ['pagoDespuesDelEvento', MS, " or a.payouts_paused then raise exception 'evt_liq_cuenta", " then raise exception 'evt_liq_cuenta"],
   ['pagoDespuesDelEvento', MS, "new.base_cents := k.base;", "new.base_cents := coalesce(new.base_cents, k.base);"],
   ['pagoDespuesDelEvento', MS, "      raise exception 'evt_liq_fija: lo que se transfiere ya quedó fijo';", "      null;"],

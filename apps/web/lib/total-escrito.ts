@@ -1,4 +1,5 @@
 import "server-only";
+import { SIN_QUIEN, sinNadie } from "./cita-por-asignar";
 import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
@@ -113,6 +114,7 @@ export async function pasoPro(negocio: string, numero: string, paso: PasoPro, ac
     const o = await abrir(c, { negocio }, numero);
     if (!o) return NO_ES;
     const conf = o.status === "confirmed", d = o.detail ?? "", una = esUna(o.det);
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (una && paso !== "hecha" && paso !== "sipaso") return ES_UNA;
     if (paso === "hecha") {
       // Si la app de antes la dejó en «consulta hecha» o con un total mandado, también se termina por aquí.
@@ -255,6 +257,7 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
     if (esUna(o.det)) return ES_UNA;
     // Contratado: es un cambio (vale el aceptado hasta su OK). Vencido hace poco: otro total reabre la misma consulta. Si no, después de la consulta.
     const cambia = o.status === "confirmed" && o.detail === "hired";
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (!cambia && !o.renueva && !(o.status === "confirmed" && ["consulted", "quote"].includes(o.detail ?? ""))) return no("El total se manda después de la consulta.", "The total is sent after the consultation.");
     if (o.renueva && !o.partes) return NO_PARTE;
     if (o.ayuda_at) return EN_AYUDA;

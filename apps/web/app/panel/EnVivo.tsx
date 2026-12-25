@@ -94,7 +94,8 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
     poner({ caido: true });
   }
   function llego(ev: string, d: { partes?: string[]; esperan?: Cuentas; calla?: Cuentas; solos?: Cuentas }) {
-    if (ev === "apagada" || ev === "cerrada") { morir(); return; }
+    if (ev === "apagada") { morir(); return; }
+    if (ev === "cerrada") { morir(); refrescar(T.router); return; } // ya no es de su equipo: la pantalla deja de enseñar lo del negocio en el momento
     if (ev !== "listo" && ev !== "cambio") return;
     if (ev === "listo") { if (respaldo) { clearInterval(respaldo); respaldo = null; } solosAntes = 0; }
     const esperan = d.esperan ?? {}, solos = suma(d.solos ?? {});

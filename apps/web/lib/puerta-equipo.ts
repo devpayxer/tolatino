@@ -19,7 +19,7 @@ type R = { ok: true } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 
 export type PorteroPanel = { id: string; nombre: string; tel4: string; estado: "invited" | "active"; todos: boolean; eventos: string[]; codigo: string | null; vence: string | null;
-  ultima: string | null; enPuerta: boolean };
+  ultima: string | null; enPuerta: boolean; cambio: null | "cerrado" | "hoy" };
 /* Los porteros del negocio (los de este evento primero: los de «todos tus eventos» y los asignados a él). Sin teléfono: «··1234». */
 export async function porterosDe(negocio: string): Promise<PorteroPanel[]> {
   return (await db().query<PorteroPanel>(
@@ -27,7 +27,10 @@ export async function porterosDe(negocio: string): Promise<PorteroPanel[]> {
             case when f.status = 'invited' then f.invite_code end as codigo,
             case when f.status = 'invited' then to_char(f.invite_expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as vence,
             (select to_char(max(s.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from door_sessions s where s.door_staff_id = f.id) as ultima,
-            exists (select 1 from door_sessions s where s.door_staff_id = f.id and s.ended_at is null and puerta_acceso(s.id, s.user_id)) as "enPuerta"
+            exists (select 1 from door_sessions s where s.door_staff_id = f.id and s.ended_at is null and puerta_acceso(s.id, s.user_id)) as "enPuerta",
+            case when f.owner_change_at is null or f.status <> 'active' then null
+                 when exists (select 1 from events e join event_dates d on d.event_id = e.id where e.business_id = f.business_id and e.status in ('live', 'paused') and d.status = 'scheduled'
+                                and (f.scope = 'all' or e.id = any(f.event_ids)) and now() < portero_hasta(f.owner_change_at, d.id)) then 'hoy' else 'cerrado' end as cambio
        from door_staff f where f.business_id = $1 and f.status in ('invited', 'active') order by f.status = 'active' desc, f.display_name limit 100`, [negocio])).rows;
 }
 
@@ -116,12 +119,19 @@ export async function quitarPortero(negocio: string, id: string, motivo: string,
   const r = await (cx ?? db()).query(`update door_staff set status = 'removed', removed_at = now(), removed_by = $3, removed_reason = $4, invite_code = null where id = $1::bigint and business_id = $2 and status <> 'removed'`, [id, negocio, actorId, m]);
   return r.rowCount ? { ok: true } : no("Ese portero ya no está.", "That door staffer is no longer there.");
 }
+/* KG · El negocio cambió de dueño y la puerta de este portero está cerrada (1248): el dueño nuevo se la devuelve igual que la tenía. */
+export async function devolverPortero(negocio: string, id: string, c: PoolClient): Promise<R & { uid?: string; neg?: string }> {
+  if (!ID.test(String(id ?? ""))) return no("Ese portero no existe.", "That door staffer does not exist.");
+  const f = (await c.query<{ uid: string; neg: string }>(`update door_staff f set owner_change_at = null from businesses b where f.id = $1::bigint and f.business_id = $2 and b.id = f.business_id and f.status = 'active' and f.owner_change_at is not null returning f.user_id::text as uid, b.name as neg`, [id, negocio])).rows[0];
+  return f ? { ok: true, ...f } : no("Ese portero ya no espera por ti.", "That door staffer is no longer waiting on you.");
+}
 /* Ponerlo también en este evento (o en todos). Al portero activo le llega «Tienes una puerta». */
 export async function asignarPortero(negocio: string, id: string, eventoId: string | null, cx?: PoolClient): Promise<R & { aviso?: { uid: string; vars: Record<string, string | Bi>; href: string } }> {
   if (!ID.test(String(id ?? "")) || (eventoId !== null && !ID.test(eventoId))) return no("Ese portero no existe.", "That door staffer does not exist.");
   return enTx(cx, async (c) => {
-    const f = (await c.query<{ scope: string; ids: string[]; uid: string | null; st: string }>(`select scope, event_ids::text[] as ids, user_id::text as uid, status as st from door_staff where id = $1::bigint and business_id = $2 and status <> 'removed' for update`, [id, negocio])).rows[0];
+    const f = (await c.query<{ scope: string; ids: string[]; uid: string | null; st: string; cambio: boolean }>(`select scope, event_ids::text[] as ids, user_id::text as uid, status as st, owner_change_at is not null as cambio from door_staff where id = $1::bigint and business_id = $2 and status <> 'removed' for update`, [id, negocio])).rows[0];
     if (!f) return no("Ese portero ya no está.", "That door staffer is no longer there.");
+    if (f.cambio) return no("Primero dale lo mismo que tenía con el dueño anterior.", "First give them what they had with the previous owner.");
     if (eventoId === null) await c.query(`update door_staff set scope = 'all', event_ids = '{}' where id = $1::bigint`, [id]);
     else {
       const e = (await c.query<{ t: Bi; dia: string; h0: number; neg: string }>(`select e.title as t, e.start_date::text as dia, e.start_min as h0, b.name as neg from events e join businesses b on b.id = e.business_id where e.id = $1::bigint and e.business_id = $2`, [eventoId, negocio])).rows[0];

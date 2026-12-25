@@ -208,7 +208,7 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   if (!ev.includes("pool = (u = ENT.sec('DATABASE_URL_APP'))") || !ev.includes("A = pool(), B = pool(),") || !ev.includes("ra.u === 'tolatino_app' && !ra.s")) no(EV, "vivo-cierre corre el servidor con el papel de la app (DATABASE_URL_APP), no con el dueño de la base");
 
   // (9) Lo aceptado de un negocio que se fue: cancelar no cuesta.
-  if (!/o\.ido \? "a_tiempo"/.test(sinComent(`${L}/citas-salidas.ts`)) || !/negocio_se_fue\(o\.business_id\) as ido/.test(sinComent(`${L}/citas-salidas.ts`))) no(`${L}/citas-salidas.ts`, "cancelar una cita de un negocio que se fue es siempre a tiempo");
+  if (!/o\.ido \? "a_tiempo"/.test(sinComent(`${L}/citas-salidas.ts`)) || !/\(negocio_se_fue\(o\.business_id\) or \$\{POR_ASIGNAR\}\) as ido/.test(sinComent(`${L}/citas-salidas.ts`))) no(`${L}/citas-salidas.ts`, "cancelar una cita de un negocio que se fue es siempre a tiempo");
   if (!/\(!o\.ido && vaAlCliente\(o\.det\)/.test(sinComent(`${L}/citas-salidas.ts`)) || !fn(`${L}/citas-flujo.ts`, "citaCliente").includes('que === "nollego" && !nadie && !o.ido')) no(`${L}/citas-flujo.ts`, "«No llegó» con el negocio ido no se ofrece, y si se toca sale como cancelar");
   /* Transporte lo decide en un solo sitio (alCancelarViaje): con el negocio ido la razón es «sin_servicio», antes que ninguna otra de una reserva confirmada, y vuelve todo. */
   { const vs = sinComent(`${L}/viajes-salidas.ts`), vc = fn(`${L}/viajes.ts`, "viajeCliente");

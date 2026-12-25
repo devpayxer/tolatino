@@ -12,10 +12,10 @@ const casos = [
   [L, 'return !cat || NEUTRAS', 'return !!cat && NEUTRAS', 'sin saber de quién es'],
   [A, 'tpl = nt.tpl; v = {};', 'tpl = nt.tpl;', DECIDE],
   [A, 'const nt = await neutroDe(tpl, o.negocio);', 'const nt = null as Awaited<ReturnType<typeof neutroDe>>;', DECIDE],
-  [ME, 'ref: ["chat", threadId], negocio });', 'ref: ["chat", threadId] });', QUIEN],
+  [A, '...(sinSms ? { sinSms } : {}), negocio, deNegocio: negocio };', '...(sinSms ? { sinSms } : {}), deNegocio: negocio };', 'el aviso al equipo dice siempre'],
   [ME, 'ref: ["chat", x.tid], negocio: x.biz }', 'ref: ["chat", x.tid] }', QUIEN],
-  [CO, 'ref: ["compa", conv.number], negocio: x.negocio.id }', 'ref: ["compa", conv.number] }', QUIEN],
-  [ME, 'avisar(u.id, "biz_msg", v, { href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId], negocio });', 'avisar(u.id, "biz_msg", { ...v, negocio });', QUIEN],
+  [CO, 'avisarNegocio(x.negocio.id, "compa_te_paso",', 'avisar(x.negocio.id, "compa_te_paso",', QUIEN],
+  [ME, 'avisarHilo(b.id, "biz_msg",', 'avisar(b.id, "biz_msg",', QUIEN],
   [M, "Tienes un mensaje en To''Latino. Contéstalo", "{cliente} te escribió. Contéstalo", 'no lleva huecos'],
 ];
 let bien = 0;

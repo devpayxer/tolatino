@@ -32,6 +32,8 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 | Caso | Qué pasa |
 |---|---|
 | Quitas a un portero | Su puerta se cierra al momento en todos sus teléfonos y ya no puede escanear. Queda en la auditoría con el motivo. |
+| El negocio cambia de dueño | Los porteros del dueño anterior se cierran en ese momento y las invitaciones sin aceptar se cancelan. Solo siguen en el evento que ya empezó, o que empezaba en las 12 horas siguientes, hasta que termina (uno de varios días cuenta entero). El dueño nuevo los ve en la ficha de un evento, en PORTEROS: **Darle lo mismo** les devuelve los eventos que tenían; **Quitar** los saca en el momento. A cada portero se le avisa. |
+| Tu plan pasa a Free (o recibes el negocio sin Pro) | Eventos sale con candado, pero tus porteros siguen a la vista ahí, en PORTEROS · PUEDES QUITARLOS SIEMPRE, y los quitas igual: no hace falta Pro. Para darles lo mismo o invitar a otro, sí. |
 | Invitas un teléfono que ya está en tus porteros | No deja: ese teléfono ya es portero tuyo. |
 | Invitas a muchos en un día | Hay un tope diario; y un máximo de porteros por negocio. |
 | El código vence (7 días) | Invítalo otra vez. |
@@ -83,6 +85,8 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
 | Case | What happens |
 |---|---|
 | You remove a door staff member | Their door closes at once on all their phones and they can no longer scan. It is recorded in the audit with the reason. |
+| The business changes owner | The previous owner's door staff are closed right then and invites nobody accepted are canceled. They only continue at an event that had started, or was starting within the next 12 hours, until it ends (a multi-day event counts as one). The new owner sees them on an event page, under DOOR STAFF: **Give the same** gives back the events they had; **Remove** takes them out at once. Each one is told. |
+| Your plan goes to Free (or you receive the business without Pro) | Events shows a lock, but your door staff stay visible there, under DOOR STAFF · YOU CAN ALWAYS REMOVE THEM, and you remove them the same way: no Pro needed. To give them the same or invite someone else, you do need it. |
 | You invite a phone that is already one of your door staff | It isn't allowed: that phone is already your door staff. |
 | You invite many in one day | There is a daily cap; and a maximum of door staff per business. |
 | The code expires (7 days) | Invite them again. |

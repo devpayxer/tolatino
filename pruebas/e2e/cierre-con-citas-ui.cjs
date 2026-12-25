@@ -96,6 +96,7 @@ const ESCRITORIO = { width: 1440, height: 900 };
     const q1 = cita(q.id, Ana, '', { d: 4, h: 10 }, { con: mia }), q2 = cita(q.id, Eva, '', { d: 4, h: 12 }, { con: mia });
     await ir(`/panel/${q.id}/pagina/equipo?det=stf:${mia}`);
     await boton('Quitar del equipo').click();
+    await boton('Decidir una por una').click(); // o pasarlas, soltarlas o cancelarlas todas (equipo-quitar)
     await boton('Sí, quitar del equipo').click();
     await fila('Ana').waitFor({ timeout: 20000 });
     ok(sql(`select status || '|' || takes_bookings || '|' || (leaving is not null) from business_members where id = '${mia}'`) === 'active|false|true', 'deja de recibir al momento y queda saliendo');

@@ -185,9 +185,9 @@ export async function negocio360(s: Staff, id: string) {
          and (status = 'visible' or removed_reason = 'admin') order by status = 'visible' desc, sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null; causa: string | null;
-      panel: boolean; panel_off: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
+      panel: boolean; panel_off: string | null; partes: string[]; dicho: boolean; uid: string | null; visto: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
       `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, ${telTapado("m")} as phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason, hidden_cause as causa,
-              (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off
+              (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off, case when kind = 'renter' then partes_de_renta(panel_access) else panel_access end as partes, panel_said_at is not null as dicho, user_id::text as uid, panel_visto_at as visto
          from business_members m where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
     db().query<{ text: string; quien: string | null; at: string }>(
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
