@@ -101,8 +101,12 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
       await entrar(p, CL_T);
 
       parte('1 · El formulario');
-      await p.goto(`${B}/n/${FICHA}/presupuestos?s=${sF}`, { waitUntil: 'networkidle' });
+      // 25 dic · Se entra por «Cotizar», en la hoja del servicio: abre el formulario del traslado (con su destino y su fecha), no el pre-estimado. Lo que sigue se hace desde ahí.
+      await p.goto(`${B}/n/${FICHA}?tab=svc&of=${sF}`, { waitUntil: 'networkidle' });
+      const hoja = p.getByRole('dialog', { name: 'Traslado de prueba' }); await hoja.waitFor({ timeout: 60000 }); await cap('tr-hoja-cotizar');
+      await hoja.getByRole('button', { name: 'Cotizar', exact: true }).click(); await p.waitForURL(/\/presupuestos\?s=/, { timeout: 60000 }); await p.waitForLoadState('networkidle');
       await p.getByText('Traslado a hasta 3').first().waitFor();
+      ok(await p.locator('[data-pieza="lugar-carro"]').count() === 2, '«Cotizar» abre el formulario del traslado, con Recoger y Entregar');
       ok(await p.getByText('Recoger', { exact: true }).first().isVisible() && await p.getByText('Entregar', { exact: true }).first().isVisible(), 'los dos selectores: Recoger y Entregar');
       ok(await p.getByLabel('Fecha deseada').isVisible() && await p.getByText('¿ENCIENDE?').first().isVisible() && await p.getByText('¿RUEDA?').first().isVisible(), 'fecha, «¿Enciende?» y «¿Rueda?»');
       ok(await p.getByText('No escribas direcciones aquí: ya van aparte y el transportista las ve al confirmar.').first().isVisible(), 'el aviso de la nota: no escribir direcciones');
