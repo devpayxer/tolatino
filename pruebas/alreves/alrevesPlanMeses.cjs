@@ -63,7 +63,7 @@ const casos = [
   [P, '(await enRevision(c, v.num)) || await visitaYaPagada(', 'await visitaYaPagada(', 'quita la visita de un mes en revisión'],
   [P, ' and not ${EN_REVISION}\n', '\n', 'quita la visita de un mes en revisión'],
   [P, 'todas ? await enRevisionPorVenir(c, numero) : [', 'todas ? [] : [', 'quita la visita de un mes en revisión'],
-  [P, 'revisar: r.que === "duda" || r.equipo', 'revisar: r.que === "duda"', 'devuelve solo un mes en revisión'],
+  [P, 'revisar: r.que !== "sin_dar" || r.equipo', 'revisar: r.que !== "sin_dar"', 'devuelve solo un mes en revisión'],
   [P, 'if (x.equipo) { await fin("equipo"); return { que: "nada" }; }', '', 'devuelve solo un mes en revisión'],
   [P, 'idem, nadieMira: true, sinVisita: true }', 'idem, nadieMira: true }', 'devuelve solo un mes en revisión'],
   ['packages/db/migrations/1342_caso_partes_mes_de_plan.sql', 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;\n    else desconocido', 'negocios := negocios || x.business_id;\n    else desconocido', 'de quién es el caso'],
