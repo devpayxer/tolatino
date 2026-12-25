@@ -533,6 +533,7 @@ async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): P
     try {
       if (!x.pago && (await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount) return "guardada";
       if (x.persona && x.monto > 0) await pasarela.gastarLlave({ pi, base: x.llave, quien: { id: x.persona, negocio: x.negocio ?? undefined, ciudad: x.ciudad ?? undefined }, monto: x.monto });
+      if (!x.pago && (await seGuardoMientras(pi))) return "guardada";
       return "suelta";
     } catch (e) {
       console.error(`[suelta] ${pi}: no se pudo mirar el libro ni gastar su llave: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
@@ -542,6 +543,14 @@ async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): P
     }
   }
 }
+/* 25 dic · Un doble toque comparte la retención: el otro envío pudo estar guardándola en este instante. Con la llave ya gastada se espera su candado (el mismo que toma guardia-retencion ›
+   guardar antes de su commit) y se mira el libro otra vez: o ya la guardó y no se suelta, o todavía no y al llegar verá la llave gastada y no la guardará. */
+export const candadoRetencion = (pi: string) => `retencion:${pi}`;
+const seGuardoMientras = (pi: string) => tx(async (c) => {
+  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" });
+  await c.query("select pg_advisory_xact_lock(hashtext($1))", [candadoRetencion(pi)]);
+  return !!(await c.query(`select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount;
+});
 /* No se sabe si la operación quedó guardada: no se suelta a ciegas (podría ser el depósito de una cita que sí está). Lo mira una persona. */
 export async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
   const monto = x.monto > 0 ? money(x.monto) : null;

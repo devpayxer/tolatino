@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
-import { noSeSabe, soltarSuelta, type Retenida } from "./cobros";
+import { candadoRetencion, noSeSabe, soltarSuelta, type Retenida } from "./cobros";
 import { db } from "./db";
 import { cerrarAlertaSola } from "./dinero-alertas";
 
@@ -51,6 +51,11 @@ export function guardia(c: PoolClient): Guardia {
       await c.query("rollback").catch(() => undefined);
     },
     async guardar() {
+      // El doble toque comparte la retención: si el otro envío ya gastó su llave para soltarla, esta operación no se guarda con ella (quien toque de nuevo retiene otra).
+      for (const r of L) {
+        await c.query("select pg_advisory_xact_lock(hashtext($1))", [candadoRetencion(r.pi)]);
+        if ((await c.query(`select 1 from payment_actions where pi = $1::text and status = 'soltada'`, [r.pi])).rowCount) throw new Error(`la retención ${r.pi} se está soltando: no se guarda con ella`);
+      }
       if (L.length) xid = (await c.query<{ x: string }>("select pg_current_xact_id()::text as x")).rows[0]!.x;
       pedido = true;
       await c.query("commit");
