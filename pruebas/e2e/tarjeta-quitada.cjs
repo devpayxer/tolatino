@@ -108,12 +108,13 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
 
     console.log('3 · El precio de una mudanza');
     {
-      const EN = L('envios'), b = await negocio('NEG-TRANS', '{svc}'), it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Mudanza","en":"Move"}', 0, 'cotiza', 60, '{}', true, 'live') returning id::text`, [b])).id, num = `V-${Date.now() % 1e9}`, clave = id();
-      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', jsonb_build_object('k', 'cotiza', 'svcId', $4::text, 'svc', '{"es":"Mudanza","en":"Move"}'::jsonb), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, yo, it])).id;
-      await q(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', 1, 50000, 50000, now() + interval '1 day', 'sent')`, [op, b]);
-      // El servicio existe y el negocio tiene su licencia al día (Seguridad · S-46): sin eso se niega por otra razón y aquí no se prueba nada.
+      const EN = L('envios'), b = await negocio('NEG-TRANS', '{svc}'), num = `V-${Date.now() % 1e9}`, clave = id();
+      // S-62 · la mudanza dice de qué servicio es, y ese servicio sigue a la vista y con sus permisos
+      const svcId = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Mudanza","en":"Move"}', 0, 'cotiza', 60, '{}', true, 'live') returning id::text`, [b])).id;
       await q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on) select $1, k.kind, '{"es":"Prueba","en":"Test"}', 'X-1', 'valid', now(), 'hzl', current_date + 90
-        from viaje_clases($2::bigint) c(clase) cross join lateral (select r.kind from license_rules r where r.license_class = c.clase and r.status = 'on' order by (r.scope = 'US') desc, r.kind limit 1) k`, [b, it]);
+        from viaje_clases($2::bigint) c(clase) cross join lateral (select r.kind from license_rules r where r.license_class = c.clase and r.status = 'on' order by (r.scope = 'US') desc, r.kind limit 1) k`, [b, svcId]);
+      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}'::jsonb || jsonb_build_object('svcId', $4::text), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, yo, svcId])).id;
+      await q(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', 1, 50000, 50000, now() + interval '1 day', 'sent')`, [op, b]);
       const A = await tarjeta(yo), B = await tarjeta(yo);
       await quitar(A); await seNiega('mudanza', A, () => EN.aceptarPrecio(yo, num, 1, A, null, clave));
       const s = await v1(`select o.status as st, w.status as precio from operations o join written_totals w on w.operation_id = o.id where o.id = $1::bigint`, [op]); ok(s.st === 'pending' && s.precio === 'sent', 'mudanza: el precio sigue esperando su respuesta', s);

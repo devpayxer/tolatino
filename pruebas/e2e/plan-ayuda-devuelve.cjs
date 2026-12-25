@@ -90,7 +90,10 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
 
     const AY = L('ayuda-cita'), CO = L('cobros'), K = await persona('Karla'), aud = [];
     const colas = { colasVisibles: () => ['sop', 'plan'], casoSoloAdmin: () => false }, ADM = { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } };
-    const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': colas, 'apps/web/lib/admin.ts': ADM }, REF);
+    const COLAS = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': colas, 'apps/web/lib/admin.ts': ADM }, REF);
+    // S-141 · La pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
+    const vio = async (caso) => (await v1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [caso]))?.v ?? null;
+    const ACO = { ...COLAS, decidirSop: async (caso, texto, monto, clave) => COLAS.decidirSop(caso, texto, monto, clave, null, null, await vio(caso)), reponerSop: async (caso, texto) => COLAS.reponerSop(caso, texto, await vio(caso)) };
     const T = 'Quedó mal hecho y dejaron todo sucio.', Y = 'Tienes razón, disculpa.', dinero = (n) => `$${(n / 100).toFixed(2)}`;
     // Un plan con enero cobrado (o no) y su visita dada el mismo día; la solicitud, pedida. La hora queda en el 12 de enero.
     const cierra = (vid) => q(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1`, [vid]);

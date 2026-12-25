@@ -127,6 +127,16 @@ const casos = [
   ['devolverDiceLoQueQueda', 'apps/web/lib/deposito-tope.ts', "    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.id = $1::bigint`, [opId]);\n", ''],
   // La llave tras un rechazo, la etiqueta, el total del caso en la hoja y en el mensaje.
   ['devolverDiceLoQueQueda', CB, 'r.key_n + ${LLAVES_GASTADAS} as kn', 'r.key_n as kn'],
+  // SOP-1
+  ['devolverDiceLoQueQueda', SEQ, '  if (fila?.status === "failed") return no(', '  if (fila?.status === "nunca") return no('],
+  ['devolverDiceLoQueQueda', SEQ, '        if (!previa) await conLlavePropia();\n', ''],
+  ['devolverDiceLoQueQueda', SEQ, '[k.id, p.id, `tk-${randomUUID()}`, cents, s.id]', '[k.id, p.id, idem, cents, s.id]'],
+  ['devolverDiceLoQueQueda', SEQ, 'if (P.some((x) => x.status !== "done")) return no(YA_VA(E2, mandado));', ''],
+  ['devolverDiceLoQueQueda', CB, 'msg: NO_SALIO, otra: true }', 'msg: otroMonto(h.monto) }'],
+  ['devolverDiceLoQueQueda', CB, 'msg: STRIPE_NO, otra: true }', 'msg: STRIPE_NO }'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/drive-staff.ts', " and r.status <> 'failed' and starts_with", ' and starts_with'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/repartidor-dinero.ts', 'if (ya?.estado === "failed" && centavos', 'if (ya?.estado === "nunca" && centavos'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/llave-pantalla.ts', ' || (r as { otra?: unknown }).otra)', ')'],
   // Seguridad · S-124
   ['devolverDiceLoQueQueda', CB, '  if (r.sinsaber) return aRevision(r);\n', ''],
   ['devolverDiceLoQueQueda', CB, '  if (m.skn === null && r.gast > 0) return aRevision(r);', ''],

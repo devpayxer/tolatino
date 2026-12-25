@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pagoDicho } from "./deposito-comun";
 import "server-only";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { soloLectura } from "./vista-equipo";
@@ -268,13 +269,13 @@ function puertaNueva(m: MesaCuenta, dep: number, hasta?: number | null, falta = 
 }
 
 /* ── Datos y avisos ── */
-type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; night: string; tz: string; city: string; det: Record<string, unknown>;
+type Op = { id: string; num: string; codigo: string | null; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; night: string; tz: string; city: string; det: Record<string, unknown>;
   pax: number; dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; code: string | null; nowN: number; hoy: string };
 /* El código de una noche que nadie aceptó deja de valer (lib/partes-cierre.ts, dentro de su transacción). */
 export const soltarCodigo = (c: PoolClient, op: string) => c.query(`update operations set door_code = null where id = $1::bigint`, [op]);
 const SEL_NOCHE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     o.night_date::text as night, c.timezone as tz, o.city_id as city, o.details as det, o.party_size as pax, o.deposit_cents as dep, o.pay_status as pay,
-                    p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded, o.door_code as code,
+                    p.id::text as pid, p.failure_code as codigo, p.amount_cents as amount, p.refunded_cents as refunded, o.door_code as code,
                     (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", ${NOCHE_SQL("now()", "c.timezone")}::text as hoy
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
@@ -1034,11 +1035,11 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
   if (!NUM_N.test(numero)) return null;
   await vencerNoche({ userId, numero });
   const o = (await qAcceso<{ id: string; num: string; tz: string; status: string; detail: string | null; det: Record<string, unknown>; night: string; hoy: string; nowN: number; pax: number; note: string | null; code: string | null;
-    horas: number | null; dep: number; biz: string; nombre: string; phone: string | null; address: string | null; alConfirmar: boolean; foto: string | null; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
+    horas: number | null; dep: number; biz: string; nombre: string; phone: string | null; address: string | null; alConfirmar: boolean; foto: string | null; pst: string | null; codigo: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; resp: number | null }>({ usuario: userId },
     `select o.id::text, o.number as num, c.timezone as tz, case when o.status = 'pending' and o.respond_by is not null then greatest(1, ceil(extract(epoch from o.respond_by - now()) / 60))::int end as resp, ${HORAS_DUDA} as horas, o.status, o.status_detail as detail, o.details as det, o.night_date::text as night, ${NOCHE_SQL("now()", "c.timezone")}::text as hoy,
             (extract(epoch from (now() at time zone c.timezone) - (o.night_date + time '12:00')) / 60)::int as "nowN", o.party_size as pax, o.customer_note as note, o.door_code as code,
             o.deposit_cents as dep, b.id as biz, b.name as nombre, b.phone, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", ${FOTO_NEG("b")} as foto,
-            p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4
+            p.status as pst, p.failure_code as codigo, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
       where o.kind = 'night' and o.number = $1 and o.user_id = $2`, [numero, userId])).rows[0];
   if (!o) return null;
@@ -1052,8 +1053,8 @@ export async function nocheVista(userId: string, numero: string): Promise<NocheV
     svc: d.svc as Bi, night: o.night, hoy: o.night === o.hoy, dow: new Date(`${o.night}T12:00:00Z`).getUTCDay(), llega: Number(d.arrive), pax: o.pax, occ: (d.occ as string) ?? null, nota: o.note,
     // El código solo mientras la reserva está viva (y nunca antes de que el local confirme la mesa).
     code: o.status === "confirmed" ? o.code : null, puerta: { es: puertaTexto(d, true), en: puertaTexto(d, false) }, edad: Number(d.edad ?? 21), hold: Number(d.hold ?? await valor("noche_mesa_guardada_min")), resp: o.resp, corteBase: await valor("noche_corte_min"),
-    cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt: alt ? vistaAlt(d, o.pax, o.dep, alt.m) : null, bajo: d.bajo === true, motivoNeg: (d.motivoNeg as string) ?? null,
-    perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, mesa: d.k === "lista" ? null : mesaDe(d, o.pax), duda: o.detail === "por_aclarar" ? { horas: o.horas ?? 1, dije: dijo(d.fue_cli), no: dijo(d.fue_neg) === false && dijo(d.fue_cli) === null ? { hasta: d.neg_aviso_at && d.duda_vence ? hastaL(String(d.duda_vence), o.tz) : null, monto: ["held", "captured", "partially_refunded"].includes(o.pst ?? "") ? Math.max(0, (o.amt ?? 0) - (o.dev ?? 0)) : 0 } : null } : null, adelanto, linea: L,
+    cut: d.cut == null ? null : Number(d.cut), nowN: o.nowN, dep: o.dep, pago: { st: pagoDicho(o.status, o.pst, o.codigo), monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, alt: alt ? vistaAlt(d, o.pax, o.dep, alt.m) : null, bajo: d.bajo === true, motivoNeg: (d.motivoNeg as string) ?? null,
+    perdio: !!d.perdio, inN: d.in_n == null ? null : Number(d.in_n), cover: Number(d.cover_cents ?? 0), gratis: d.gratis === true, resena, mesa: d.k === "lista" ? null : mesaDe(d, o.pax), duda: o.detail === "por_aclarar" ? { horas: o.horas ?? 1, dije: dijo(d.fue_cli), no: dijo(d.fue_neg) === false && dijo(d.fue_cli) === null ? { hasta: d.neg_aviso_at && d.duda_vence ? hastaL(String(d.duda_vence), o.tz) : null, monto: ["held", "captured", "partially_refunded"].includes(pagoDicho(o.status, o.pst, o.codigo) ?? "") ? Math.max(0, (o.amt ?? 0) - (o.dev ?? 0)) : 0 } : null } : null, adelanto, linea: L,
     devolucion: await devolucionesDe(o.id),
   };
 }
@@ -1090,7 +1091,7 @@ export async function nocheHoy(negocio: string): Promise<{ dudas: FilaNoche[]; e
   return { dudas: F.filter((z) => z.detalle === "por_aclarar" && z.fueNeg == null), esperan: F.filter((z) => z.st === "pending" || z.st === "change_proposed"), mesas: F.filter((z) => z.esHoy && z.k !== "lista" && (z.st === "confirmed" || z.st === "done")),
     lista: F.filter((z) => z.esHoy && z.k === "lista" && (z.st === "confirmed" || z.st === "done")), hoy: x.hoy, nowN: x.ahoraN };
 }
-export type NochePanelV = FilaNoche & { slots: number[]; puerta: Bi; edad: number; mesa: MesaCuenta | null; motivoNeg: string | null; linea: { at: string; kind: string; note: Bi | null }[];
+export type NochePanelV = FilaNoche & { dicho: string | null /* el pago como se dice (pagoDicho) */; slots: number[]; puerta: Bi; edad: number; mesa: MesaCuenta | null; motivoNeg: string | null; linea: { at: string; kind: string; note: Bi | null }[];
   // S-70 · Si ya se puede marcar su entrada; si no, desde cuándo y cómo va el pedido de adelantarla. `deshecha`: se marcó y se deshizo.
   entrada: { vale: boolean; msg: Bi | null; pedido: "open" | "declined" | null; puedeProponer: boolean } | null; deshecha: boolean };
 export async function nochePanel(negocio: string, numero: string): Promise<NochePanelV | null> {
@@ -1107,5 +1108,5 @@ export async function nochePanel(negocio: string, numero: string): Promise<Noche
   const L = await lineaDe(o.id, o.detail, "night_said");
   const h = o.status === "confirmed" && o.night === o.hoy ? await yaEsHora(db(), { op: o.id, paso: PASO_ENTRADA, que: "hecho", cuando: await cuandoEntra(db(), o) }) : null;
   const entrada = !h ? null : h.vale ? { vale: true, msg: null, pedido: null, puedeProponer: false } : { vale: false, msg: h.msg, pedido: h.pedido, puedeProponer: h.puedeProponer };
-  return { ...f, slots, puerta: { es: puertaTexto(o.det, true), en: puertaTexto(o.det, false) }, edad: Number(o.det.edad ?? 21), mesa: o.det.k === "lista" ? null : mesaDe(o.det, o.pax), motivoNeg: (o.det.motivoNeg as string) ?? null, linea: L, entrada, deshecha: !!o.det.deshecho };
+  return { ...f, dicho: pagoDicho(o.status, o.pay, o.codigo), slots, puerta: { es: puertaTexto(o.det, true), en: puertaTexto(o.det, false) }, edad: Number(o.det.edad ?? 21), mesa: o.det.k === "lista" ? null : mesaDe(o.det, o.pax), motivoNeg: (o.det.motivoNeg as string) ?? null, linea: L, entrada, deshecha: !!o.det.deshecho };
 }

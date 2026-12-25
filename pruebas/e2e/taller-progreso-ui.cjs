@@ -23,7 +23,7 @@ const creadas = [];
 const crear = (detalle, desfase = 0) => {
   const n = 'C-8' + String(Math.floor(Math.random() * 90000) + 10000);
   sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, vehicle_id)
-       select '${n}', 'appointment', b.city_id, b.id, '${CLIENTE}', (select m.id from business_members m where m.business_id = b.id order by m.id limit 1), 'confirmed', nullif('${detalle}', ''), now() + interval '${desfase} minutes', 60, 0,
+       select '${n}', 'appointment', b.city_id, b.id, '${CLIENTE}', (select m.id from business_members m where m.business_id = b.id and m.status = 'active' order by m.id limit 1), 'confirmed', nullif('${detalle}', ''), now() + interval '${desfase} minutes', 60, 0,
               jsonb_build_object('rubro', 'auto', 'k', 'fijo', 'w', 'espera', 'sel', '{}'::jsonb, 'sms', false, 'svc', (select name from items where id = ${ITEM}), 'svcId', '${ITEM}', 'veh', jsonb_build_object('t', '2019 Honda Accord', 'size', 's', 'mi', 50000)),
               8900, 8900, 0, 'local', gen_random_uuid(), '${VEH}'::uuid from businesses b where b.id = '${BIZ}'`);
   creadas.push(n); return n;

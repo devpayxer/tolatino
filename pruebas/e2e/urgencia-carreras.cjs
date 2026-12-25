@@ -19,6 +19,7 @@ const chocar = async (llave, ...f) => { const soltar = await sostener(llave), P 
       const R = RUBROS[rubro], una = (e, m) => ok(X.citasDe(e) <= 1 && (X.citasDe(e) === 1) === (X.st(e) === 'taken'), `${m}: ${X.st(e)}, ${X.citasDe(e)} cita viva`);
       const ronda = (e) => +sql(`select em_round from service_requests where number = '${e}'`);
       const dueños = (b) => +sql(`select count(distinct user_id) from business_members where business_id = '${b}' and kind = 'owner' and status = 'active' and user_id is not null`);
+      const suyos = (c) => +sql(`select count(distinct m.user_id) from business_members m join operations o on o.business_id = m.business_id where o.number = '${c}' and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or m.id = o.member_id)`); // 1381: el dueño y quien la lleva
 
       console.log(`${rubro} · 1 y 2 · cancelar y aceptar a la vez; dos la toman`);
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e), antes = X.avisos('biz_em', e);
@@ -32,7 +33,7 @@ const chocar = async (llave, ...f) => { const soltar = await sostener(llave), P 
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e); X.prometida(c, 20);
         const [p, q] = await chocar(`cita:${R.a}`, () => X.cita(c, 'nollego'), () => X.cita(c, 'nollego')); await X.barrido();
         ok(p.ok && q.ok && ronda(e) === 2 && X.st(e) === 'sent', 'los dos toques salen bien y la solicitud sale una vez');
-        ok(X.avisos('biz_em_cx', c) === dueños(R.a) && +sql(`select coalesce(max(n), 0) from (select count(*) as n from notifications where tpl = 'biz_em' and ref_id = '${e}' and href like '/panel/${R.b}/%' and user_id in (select user_id from business_members where business_id = '${R.b}' and kind = 'owner') group by user_id) z`) === 2 - (X.viva(e).includes(R.b) ? 0 : 1), '«No vayas» una vez; al segundo, un aviso por salida'); X.limpiar(); }
+        ok(X.avisos('biz_em_cx', c) === suyos(c) && +sql(`select coalesce(max(n), 0) from (select count(*) as n from notifications where tpl = 'biz_em' and ref_id = '${e}' and href like '/panel/${R.b}/%' and user_id in (select user_id from business_members where business_id = '${R.b}' and kind = 'owner') group by user_id) z`) === 2 - (X.viva(e).includes(R.b) ? 0 : 1), '«No vayas» una vez; al segundo, un aviso por salida'); X.limpiar(); }
 
       console.log(`${rubro} · 4 · la app se corta después de guardar: el barrido termina`);
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e);

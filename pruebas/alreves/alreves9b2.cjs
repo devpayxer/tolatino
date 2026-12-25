@@ -28,7 +28,10 @@ const casos = [
   ['tuberiaAccesibilidad', 'pruebas/herramientas/package.json', '"@axe-core/playwright": "4.10.2"', '"@axe-core/playwright": "^4.10.2"'],
   // tuberiaSeguridad: el audit más flojo, Semgrep sin que un hallazgo rompa, el trabajo apagable
   ['tuberiaSeguridad', Y, 'pnpm audit --audit-level high', 'pnpm audit --audit-level critical'],
-  ['tuberiaSeguridad', Y, 'scan --config semgrep/ --error --metrics=off', 'scan --config semgrep/ --metrics=off'],
+  ['tuberiaSeguridad', Y, 'scan --config semgrep/ --error --timeout 60', 'scan --config semgrep/ --timeout 60'],
+  ['tuberiaSeguridad', Y, '--error --timeout 60 --metrics=off', '--error --metrics=off'],
+  ['tuberiaSeguridad', Y, '--error --timeout 60 --metrics=off', '--error --timeout 5 --metrics=off'],
+  ['tuberiaSeguridad', Y, '--error --timeout 60 --metrics=off', '--error --timeout 60 --exclude acciones-colas.ts --metrics=off'],
   ['tuberiaSeguridad', Y, '  seguridad:\n    name: seguridad', '  seguridad:\n    if: github.event_name == \'push\'\n    name: seguridad'],
   ['tuberiaSeguridad', 'semgrep/tolatino.yml', 'id: tolatino-html-crudo\n    languages: [typescript, javascript]\n    severity: ERROR', 'id: tolatino-html-crudo\n    languages: [typescript, javascript]\n    severity: WARNING'],
   // tuberiaVelocidad: una pantalla sin presupuesto, la velocidad que deja de correr, el --medir fijo

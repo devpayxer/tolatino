@@ -20,7 +20,7 @@ const casos = [
   [G, MS, "evt_liq_deuda_de(new.business_id, a.stripe_account_id, new.id)", "evt_liq_deuda(new.business_id, new.id)"],
   [G, M7, "where s.business_id = biz and s.destination = acct and", "where s.business_id = biz and"],
   [G, MS, "from evt_tramo_cuenta(new.event_date_id, new.tramo)", "from evt_liq_cuenta(new.event_date_id)"],
-  [G, M7, "fid and (p_tramo is null or evt_tramo(o.business_id, o.sent_at) = p_tramo)\n  ), x as", "fid\n  ), x as"],
+  [G, require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_tramo_calc'), "fid and (p_tramo is null or evt_tramo(o.business_id, o.sent_at) = p_tramo)\n  ), viva as", "fid\n  ), viva as"],
   [G, M7, "s.cleared_nuevo and evt_tramo_dueno(biz, s.tramo) is not distinct from k.uid", "s.cleared_nuevo"],
   [G, LQ, "on conflict (event_date_id, tramo)", "on conflict (event_date_id)"],
   [G, LQ, '`select ${MIA("$3")} as mia, s.tramo', "`select false as mia, s.tramo"],

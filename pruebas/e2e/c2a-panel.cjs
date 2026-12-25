@@ -123,7 +123,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       for (const sv of svPz) {
         const r = await S.pedirPz(u.id, { negocio: YONKE, svc: sv, negocios: [NEG], pieza: `Relleno ${i} ${sv.slice(-2)}`, clave: UUID() });
         if (!r.ok) throw new Error('no se pudo crear el relleno: ' + r.msg.es);
-        const rr = await S.responderSolicitud(NEG, r.numero, (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 order by m.user_id limit 1`, [NEG])).id, { que: 'no' });
+        const rr = await S.responderSolicitud(NEG, r.numero, (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 and m.status = 'active' order by m.user_id limit 1`, [NEG])).id, { que: 'no' });
         if (!rr.ok) throw new Error('no se pudo responder el relleno: ' + rr.msg.es);
       }
     }
@@ -148,7 +148,7 @@ const entrar = async (p, t) => { await p.goto(B + '/entrar', { timeout: 180000 }
       const nF = await S.pedirPq(fer.id, { negocio: FICHA, svc: svCot, negocios: [NEG], nota: 'Ruido raro al frenar.', fotos: [await foto(fer.id)], clave: UUID(), resp: [] });
       ok(nD.ok && nE.ok && nF.ok, `el servidor crea otras tres (${nD.numero}, ${nE.numero}, ${nF.numero})`);
       if (!(nD.ok && nE.ok && nF.ok)) { console.log(nD, nE, nF); continue; }
-      const actor = (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 order by m.user_id limit 1`, [NEG])).id;
+      const actor = (await v1(`select m.user_id::text as id from business_members m where m.business_id = $1 and m.status = 'active' order by m.user_id limit 1`, [NEG])).id;
       const rD = await S.responderSolicitud(NEG, nD.numero, actor, { que: 'ten', pz: { precio: 5000, cond: 'usada', gar: 10 } });
       const rE = await S.responderSolicitud(NEG, nE.numero, actor, { que: 'no' });
       const rF = await S.responderSolicitud(NEG, nF.numero, actor, { que: 'see', lo: 10000, hi: 40000, nota: 'Hay que revisarlo.' });

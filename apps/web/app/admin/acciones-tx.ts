@@ -70,7 +70,7 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const ref = /^([A-Z]+)-/.test(String(numero)) ? String(numero) : `#${numero}`, usd = (n: number) => `$${(n / 100).toFixed(2)}`; /* dinero fijo: super admin */
   const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },
     (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: mo.m }));
-  if (!r.ok) { revalidatePath("/admin/transacciones"); return { ok: false, mensaje: E2(r.msg.es, r.msg.en) }; }
+  if (!r.ok) { revalidatePath("/admin/transacciones"); return { ok: false, mensaje: E2(r.msg.es, r.msg.en), ...(r.otra ? { otra: true as const } : {}) }; }
   if (o.kind === "table") await (await import("@/lib/mesa-garantia")).garantiaDevuelta(o.id).catch((e) => console.error("[garantia]", o.id, e instanceof Error ? e.message : e)); // lo termina el barrido
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }

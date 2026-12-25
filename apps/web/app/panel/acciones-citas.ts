@@ -126,7 +126,7 @@ export async function citaCambioResponder(id: string, numero: string, que: "acep
    retirar esa propuesta y cancelarla. Todas piden «ord»; cancelar con un depósito de por medio pide además «pay» (lo decide el servidor, dentro de la transacción). */
 export async function citaSalidas(id: string, numero: string): Promise<SalidasNegocio | null> {
   const a = await entrar(id);
-  return a ? salidasNegocio(a.negocio.id, String(numero ?? ""), !!(await accesoPanel(id, "pay"))) : null;
+  return a ? salidasNegocio(a.negocio.id, String(numero ?? ""), !!(await accesoPanel(id, "pay")), a.yo.id) : null;
 }
 export async function citaHorasNuevas(id: string, numero: string, dia: number): Promise<HorasNegocio | null> {
   const a = await entrar(id);

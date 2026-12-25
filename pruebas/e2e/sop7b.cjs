@@ -290,7 +290,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   await p.goto(B + `/admin/soporte?caso=${TK1}`);
   ok(/Puedes devolver hasta \$110(?!\.?\d)/.test(await accion(p, 'sopDevolver', [TK1, '200', sql('select gen_random_uuid()'), 'Te devolvemos todo y más.'])), 'Admin · $200 sobre $150 cobrados → «Puedes devolver hasta $110.00» (nunca más de lo cobrado)');
   ok(pago() === 'partially_refunded|15000|4000', 'nada se movió');
+  // SOP-1 · En la misma hoja: un monto que no cabe, otro que tampoco, y el correcto (abajo, con la misma llave). Nada dice «ya se devolvieron».
   const K = sql('select gen_random_uuid()');
+  for (const m of ['200', '180', '200']) ok(/Puedes devolver hasta \$110(?!\.?\d)/.test(await accion(p, 'sopDevolver', [TK1, m, K, 'Te devolvemos todo y más.'])), `$${m} con la llave de la hoja → otra vez «hasta $110», no que ya se devolvió`);
+  ok(sql(`select count(*) from support_refunds where idem_key = 'tk-${K}'`) === '0', 'la llave de la hoja no se gastó');
   const [d1, d2] = await Promise.all([accion(p, 'sopDevolver', [TK1, '60', K, 'Te devolvemos $60 más del cobro doble.']), accion(p, 'sopDevolver', [TK1, '60', K, 'Te devolvemos $60 más del cobro doble.'])]);
   ok(/"ok":true/.test(d1) || /"ok":true/.test(d2), 'Admin · $60 → devuelto (rol sin tope, hasta lo cobrado)');
   await p.waitForTimeout(1500);
@@ -299,7 +302,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   const d3 = await accion(p, 'sopDevolver', [TK1, '60', K, 'Te devolvemos $60 más del cobro doble.']);
   ok(/Ya se devolvió/.test(d3) && pago() === 'partially_refunded|15000|10000', 'repetirla después → «Ya se devolvió», nada más');
   ok(sql(`select string_agg(staff_role || ':' || coalesce(cap_cents::text, 'sin tope') || ':' || amount_cents, ',' order by id) from support_refunds where status = 'done' and case_id = (select id from support_cases where number = '${TK1}')`) === 'soporte:5000:4000,admin:sin tope:6000', 'support_refunds: soporte $40 (tope $50) y admin $60 (sin tope)');
-  ok(sql(`select status || '|' || coalesce(fail_reason, '') from support_refunds where amount_cents = 20000 and case_id = (select id from support_cases where number = '${TK1}')`).startsWith('failed|Puedes devolver hasta'), 'el intento de $200 queda «fallida» con su motivo');
+  ok(sql(`select status || '|' || coalesce(fail_reason, '') from support_refunds where amount_cents = 20000 and case_id = (select id from support_cases where number = '${TK1}') order by id limit 1`).startsWith('failed|Puedes devolver hasta'), 'el intento de $200 queda «fallida» con su motivo');
   let insOk = true; try { sql(`delete from support_refunds where idem_key = 'tk-${K}'`); insOk = false; } catch { /* esperado */ }
   ok(insOk, 'support_refunds no se borra (la base lo impide)');
   // La base pone el tope aunque alguien se salte la app.

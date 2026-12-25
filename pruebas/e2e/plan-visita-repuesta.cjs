@@ -241,13 +241,13 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await nadie(a); const c = await visita(p); await nadie(c);
       const pide = await AY.pedirAyudaCita(yo, c, { reason: 'otro', body: 'Sí estaba en casa y nadie tocó.', wants: 'corr' }), K = await persona('Karla'), h = await v1(`update help_requests h set status = 'escalated', escalated_by = 'user' from operations o where o.id = h.operation_id and o.number = $1 returning h.id::text`, [c]);
       await q(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('sop', 'help_request', $1, $2, 'hzl', 'normal') on conflict do nothing`, [h.id, b]);
-      const caso = (await v1(`select id::text from queue_items where queue = 'sop' and subject_id = $1`, [h.id])).id, aud = [];
+      const caso = (await v1(`select id::text from queue_items where queue = 'sop' and subject_id = $1`, [h.id])).id, aud = [], vio = async () => (await v1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [caso])).v; // S-141 · la versión que enseñó la pantalla
       const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { colasVisibles: () => ['sop'] },
         'apps/web/lib/admin.ts': { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } } }, REF);
-      avisados.length = 0; const r = await ACO.reponerSop(caso, 'Revisamos tu visita: te ponemos otra sin costo.'), o = await det(c);
+      avisados.length = 0; const r = await ACO.reponerSop(caso, 'Revisamos tu visita: te ponemos otra sin costo.', await vio()), o = await det(c);
       ok(pide.ok && r.ok && !!o.d.repuesta && (await v1(`select status from help_requests where id = $1::bigint`, [h.id])).status === 'resolved', 'nace la visita y el caso queda resuelto', { pide, r, d: o.d });
       ok(aud.length === 1 && aud[0].action === 'soporte.reponer' && avisados.some((z) => z.u === yo && z.tpl === 'plan_repone'), 'queda en la auditoría y la persona recibe la fecha', { aud, a: avisados.map((z) => z.tpl) });
-      const r2 = await ACO.reponerSop(caso, 'Otra vez.'); ok(!r2.ok, 'una sola vez', r2); }
+      const r2 = await ACO.reponerSop(caso, 'Otra vez.', await vio()); ok(!r2.ok, 'una sola vez', r2); }
     console.log('16 · El banco dice que no, y después sí');
     { const p = await plan({ next_visit_on: hoy, next_charge_on: hoy }), a = await visita(p); await nadie(a); const r1 = (await det(a)).d.repuesta, dia1 = (await det(r1)).ymd, v = [P.cobrarFuera, P.cobrarDirecto];
       P.cobrarFuera = P.cobrarDirecto = async () => ({ ok: false, codigo: 'rechazada', mensaje: { es: 'no', en: 'no' } });

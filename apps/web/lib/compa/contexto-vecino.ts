@@ -9,6 +9,7 @@ import { usd } from "../dinero-comun";
 import { LIMITE_SQL } from "../citas-salidas";
 import { antesDe, type Limite } from "../plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { cargosQuitadosSql } from "../reparto-comun";
 
 /* 7c · Lo que El Compa sabe de un VECINO (fase7-compa.md §3 «Qué datos ve»; guardianes compaSoloSusDatos y compaSinDatosSensibles). Recibe
    SOLO el id de la sesión y lee lo que esa persona ya ve en Mi cuenta: su nombre de pila, idioma, ciudad y sus últimas compa_contexto_ops
@@ -56,7 +57,7 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
       `select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid,
               to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
               case when o.kind in ('appointment', 'table') and o.status in ('change_proposed', 'confirmed') then (select ${LIMITE_SQL("p.respond_by", "coalesce(ci.timezone, 'America/New_York')")} from change_proposals p
-                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, coalesce(${CITA_APROBADO("o")}, case when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and not ${CITA_DESDE("o")} then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end) as total,
+                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, coalesce(${CITA_APROBADO("o")}, case when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and not ${CITA_DESDE("o")} then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end) - ${cargosQuitadosSql("o")} as total,
               case when o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() and coalesce(o.status_detail, '') <> 'seg' then ${LIMITE_SQL("o.respond_by", "coalesce(ci.timezone, 'America/New_York')")} end as resp
          from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
         where o.user_id = $1

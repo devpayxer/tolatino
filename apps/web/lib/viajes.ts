@@ -786,7 +786,7 @@ export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]
 }
 export type ViajePanelV = FilaViaje & { cambio: CambioV | null; puede: { cancelar: boolean; cambiar: boolean }; hoy: string; // el cambio que espera al cliente, y lo que el negocio puede hacer ahora
   pickup: string | null; espera: boolean; millas: number | null; prov: string | null; // espera: la dirección se ve al confirmar
-  nota: string | null; pay: string | null; alt: { ymd: string; m: number } | null; otras: { run: string; ymd: string; m: number; quedan: number }[]; eventos: { at: number; kind: string; note: Bi | null }[];
+  nota: string | null; pay: string | null; dicho: string | null /* el pago como se dice (pagoDicho) */; alt: { ymd: string; m: number } | null; otras: { run: string; ymd: string; m: number; quedan: number }[]; eventos: { at: number; kind: string; note: Bi | null }[];
   boxes: number; dest: Destino | null; rastreo: string | null; fotos: string[]; drop: string | null; precio: Precio | null;
   destDias: number }; // 9n-5 · a los cuántos días se borra el destinatario (con las notas cifradas: Configuración · sp_notas_purga_dias)
 export async function viajePanel(negocio: string, numero: string): Promise<ViajePanelV | null> {
@@ -819,7 +819,7 @@ export async function viajePanel(negocio: string, numero: string): Promise<Viaje
     otras = cand.sort((a, z) => Math.abs(a.t - t0) - Math.abs(z.t - t0)).slice(0, 6).sort((a, z) => a.t - z.t).map(({ t: _t, ...r }) => r);
   }
   return { numero, st: o.status, who: o.cliente ?? "Cliente", svc: (d.svc as Bi | undefined) ?? { es: "Viaje", en: "Trip" }, k: String(d.k), ymd: o.ymd, m: o.m, adults: Number(d.adults ?? 1), kids: Number(d.kids ?? 0), childSeat: !!d.childSeat, bagsExtra: Number(d.bagsExtra ?? 0),
-    tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pasada: o.termino, cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, puede: { cancelar: o.status === "confirmed" && !o.det.run && !(o.det.k === "caja" && !!o.detail), cambiar: o.status === "confirmed" && !o.marcado && !o.past }, hoy: (await db().query<{ d: string }>(`select (now() at time zone $1)::date::text as d`, [o.tz])).rows[0]!.d, pickup: lugar?.exacto ? lugar.dir : null, espera, millas: lugar?.millas ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay,
+    tot: o.tot, resp: N.rows[0]?.resp ?? null, detalle: o.detail, run: (d.run as string | null) ?? null, abordo: null, pasada: o.termino, cambio: o.status === "confirmed" ? await cambioAbierto(db(), o.id) : null, puede: { cancelar: o.status === "confirmed" && !o.det.run && !(o.det.k === "caja" && !!o.detail), cambiar: o.status === "confirmed" && !o.marcado && !o.past }, hoy: (await db().query<{ d: string }>(`select (now() at time zone $1)::date::text as d`, [o.tz])).rows[0]!.d, pickup: lugar?.exacto ? lugar.dir : null, espera, millas: lugar?.millas ?? null, nota: N.rows[0]?.nota ?? null, pay: o.pay, dicho: pagoDicho(o.status, o.pay, o.codigo ?? null),
     alt: P.rows[0] ?? null, otras, eventos: E.rows,
     boxes: Number(d.boxes ?? 0), dest: d.k === "caja" && exacto ? await destinatarioDe(o.id, { negocio }) : null, prov: d.k === "caja" && espera ? String(d.prov ?? "") || null : null, rastreo: ((d.tracking as { code?: string } | undefined)?.code) ?? null,
     fotos: d.k === "cotiza" ? await fotosDe(o.id) : [], drop: exacto ? drop : dropZona, precio: d.k === "cotiza" ? await precioDe(o.id) : null,

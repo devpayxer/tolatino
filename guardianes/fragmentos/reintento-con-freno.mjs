@@ -1,6 +1,6 @@
 // 24 dic (Seguridad · S-130) · Guardián reintentoConFreno: todo reintento de cobro lleva el mismo freno. Lo que la pasarela ya no deja cobrar (CAPTURA_TERMINAL) avisa al equipo una vez
 // (cobrar:<cobro>), deja de reintentarse solo con esa alerta anotada y no ocupa el sitio de los demás cobros del negocio.
-//   (1) quien llama a pasarela.cobrar está en la lista, con el barrido que lo reintenta: uno nuevo no entra sin su freno;  (2) al fallar, anota el código y alerta;  (3) su barrido lo excluye.
+//   (1) quien llama a pasarela.cobrar está en la lista, con el barrido que lo reintenta: uno nuevo no entra sin su freno;  (2) al fallar, anota el código y alerta;  (3) su barrido lo excluye;  (4) una cuota del layaway avisa antes de soltarse.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesReintentoConFreno.cjs. Lo que pasa de verdad: pruebas/e2e/reintento-con-freno.cjs.
 const G = "reintentoConFreno";
 export const NOMBRE = G;
@@ -32,6 +32,10 @@ export function reintentoConFreno({ existsSync, falla, sinComent, archivos }) {
     // (3)
     if (!FRENO.test(b)) falla(G, f, 0, `${barre} reintenta sin fin lo que la pasarela ya no deja cobrar, y tapa a los demás cobros del negocio`);
   }
+  // (4) 25 dic · La alerta estaba escrita, pero la cuota se soltaba y se salía antes de llegar a ella: primero la alerta, después soltar; y a la suelta sin su alerta se la repone el barrido.
+  const Y = sinComent(L + "layaway.ts"), lc = fn(Y, "liquidarCuota"), al = lc.indexOf("alertarNoSeCobra("), ce = lc.indexOf("cerrarCuotaMuerta(");
+  if (al < 0 || (ce >= 0 && ce < al)) falla(G, L + "layaway.ts", 0, "liquidarCuota suelta la cuota que no se dejó cobrar antes de avisar al equipo: la alerta no sale nunca");
+  if (!/p\.status = 'released' and p\.failure_code in \$\{CAPTURA_TERMINAL_SQL\}[\s\S]{0,120}?and not exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck'[\s\S]{0,200}?B\.cada\(N,[^\n]*alertarNoSeCobra\(/.test(fn(Y, "repararPlanes"))) falla(G, L + "layaway.ts", 0, "repararPlanes no repone la alerta de una cuota ya suelta que no se dejó cobrar");
   if (!/HORAS_RENOVAR\}\) and not \$\{YA_NO_SE_COBRA\}/.test(fn(sinComent(L + "rentas.ts"), "barrerRentas"))) falla(G, L + "rentas.ts", 0, "se vuelve a retener un depósito que el equipo ya resuelve a mano");
   const E = sinComent(L + "estimados.ts");
   if (!/p\.capture_target_cents is not null and not \(p\.capture_target_cents > 0 and \$\{YA_NO_SE_COBRA\}\)`/.test(fn(E, "cobrarLiquidacion"))) falla(G, L + "estimados.ts", 0, "otra retención de la misma cita vuelve a intentar la que ya no se deja cobrar");

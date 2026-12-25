@@ -83,7 +83,8 @@ async function avisarPlazo(): Promise<void> {
 
 /* Las puertas por donde sale un pedido de comida pagado con tarjeta: el restaurante lo marca en camino o entregado, el repartidor lo recoge, se le pide a DoorDash. Con un «no» claro del
    banco no sale (null = puede); si solo no contesta, sí: el barrido lo cobra. Lo que ya va en camino se termina, y lo que un Dasher ya recogió es un hecho: solo se avisa. Se pregunta
-   antes de tomar los candados. Un encargo tiene las suyas (encargo-salida.ts), el mercado y el apartado también (cobro-dicho › retencionMuerta).
+   antes de tomar los candados. El mercado, cuando lo recoge un repartidor o DoorDash; lo que hace él mismo en su
+   panel (mercado.ts › pasoMercado) y el apartado preguntan con retencionMuerta. Un encargo tiene las suyas (encargo-salida.ts).
    Prueba: pedido-cobro-dicho.cjs (O). */
 type Quien = { op: string } | { negocio: string; numero: string } | { repartidor: string; numero: string };
 export async function noSaleSinCobro(q: Quien): Promise<{ es: string; en: string } | null> {
@@ -93,7 +94,9 @@ export async function noSaleSinCobro(q: Quien): Promise<{ es: string; en: string
     ? (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2::uuid and d.status = 'active'`, [q.numero, quien])).rows[0]?.id
     : (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select o.id::text from operations o where o.number = $1 and o.business_id = $2`, [q.numero, q.negocio])).rows[0]?.id;
   if (!id) return null;
-  const o = (await qAcceso<{ id: string; suelto: boolean }>({ sistema: "cobros" },
+  // El mercado: lo marcaron «listo» con la retención viva y el banco la soltó después. Lo que ya va en camino se termina.
+  const merc = !!(await qAcceso({ sistema: "cobros" }, `select 1 from operations where id = $1::bigint and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app' and coalesce(stage, '') <> 'on_the_way' and coalesce(status_detail, '') <> 'camino'`, [id])).rowCount;
+  const o = merc ? { id, suelto: false } : (await qAcceso<{ id: string; suelto: boolean }>({ sistema: "cobros" },
     `select o.id::text, p.status = 'released' as suelto from operations o join payments p on p.operation_id = o.id and p.kind = 'full'
       where o.id = $1::bigint and o.kind = 'order' and o.status = 'confirmed' and o.pay_mode = 'app' and coalesce(o.stage, '') <> 'on_the_way' and (p.status = 'held' or p.status = 'released' and p.failure_code = any($2::text[]))
         and not exists (select 1 from operation_encargos e where e.operation_id = o.id) order by p.id desc limit 1`, [id, [...CAPTURA_TERMINAL]])).rows[0];

@@ -113,11 +113,12 @@ const accion = async (p, nombre, args) => {
       return { num, op, q: primero(sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('sop', 'help_request', '${h}', '${N}', 'hzl', 'normal') returning id`)) };
     };
     const adm = await pestana(ADM.tel), flo = await pestana(FLO.tel), quieto = (k) => sql(`select o.status_detail || ':' || p.status || ':' || q.status from operations o join payments p on p.operation_id = o.id join queue_items q on q.id = ${k.q} where o.id = ${k.op}`) === 'en_ayuda:held:open';
+    const vio = (k) => sql(`select extract(epoch from h.updated_at)::text from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = ${k.q}`); // S-141 · la versión que enseñó la pantalla
     const k1 = await caso(), k2 = await caso(), CTA = 'Resolver y decidir el depósito';
     await flo.goto(`${B}/admin/colas?cola=sop&caso=${k1.q}`); await flo.getByText(/está solo retenido/).first().waitFor();
     ok(!(await vis(flo.getByRole('button', { name: CTA }))) && !(await vis(flo.getByRole('button', { name: 'Resolver con un mensaje' }))), 'sin el permiso de dinero no hay botón de resolver');
-    for (const d of [null, 'local', 'cliente']) { const r = await accion(flo, 'decidirSop', [k1.q, 'Lo revisamos con el local.', null, null, null, d]); ok(r?.ok === false && quieto(k1), `ni por la acción (${d ?? 'sin elegir'}): ${r?.mensaje}`); }
-    await adm.goto(`${B}/admin/colas?cola=sop&caso=${k1.q}`); let r = await accion(adm, 'decidirSop', [k1.q, 'Lo revisamos con el local.', null, null, null]);
+    for (const d of [null, 'local', 'cliente']) { const r = await accion(flo, 'decidirSop', [k1.q, 'Lo revisamos con el local.', null, null, null, d, vio(k1)]); ok(r?.ok === false && quieto(k1), `ni por la acción (${d ?? 'sin elegir'}): ${r?.mensaje}`); }
+    await adm.goto(`${B}/admin/colas?cola=sop&caso=${k1.q}`); let r = await accion(adm, 'decidirSop', [k1.q, 'Lo revisamos con el local.', null, null, null, null, vio(k1)]);
     ok(r?.ok === false && /\$50\.00/.test(r.mensaje) && quieto(k1), 'con permiso y sin elegir: no se resuelve, y dice el monto');
     await clic(adm.getByRole('button', { name: CTA })); await adm.getByText('¿A quién va el depósito de $50.00?').first().waitFor();
     await clic(adm.getByText('Revisamos tu noche: el depósito es del local.', { exact: true }));
@@ -128,8 +129,8 @@ const accion = async (p, nombre, args) => {
     ok(pago(k1.num) === 'captured:5000:0' && auditada(k1, 'transacciones.cobrar') === '1', 'se cobró, y queda en la auditoría como dinero');
     // Se cortó a la mitad: la decisión quedó escrita y el caso abierto. Lo contrario no pasa; repetirla la termina, sin otra auditoría de dinero.
     sql(`update operations set status_detail = 'resuelta', details = details || '{"a_favor":"cliente","a_favor_caso":"${k2.q}"}'::jsonb where id = ${k2.op}`);
-    await adm.goto(`${B}/admin/colas?cola=sop&caso=${k2.q}`); r = await accion(adm, 'decidirSop', [k2.q, 'Lo revisamos con el local.', null, null, null, 'local']); ok(r?.ok === false && pago(k2.num).startsWith('held:'), 'lo ya decidido no se cambia a mitad');
-    const dos = await Promise.all([1, 2].map(() => accion(adm, 'decidirSop', [k2.q, 'Lo revisamos con el local.', null, null, null, 'cliente'])));
+    await adm.goto(`${B}/admin/colas?cola=sop&caso=${k2.q}`); r = await accion(adm, 'decidirSop', [k2.q, 'Lo revisamos con el local.', null, null, null, 'local', vio(k2)]); ok(r?.ok === false && pago(k2.num).startsWith('held:'), 'lo ya decidido no se cambia a mitad');
+    const dos = await Promise.all([1, 2].map(() => accion(adm, 'decidirSop', [k2.q, 'Lo revisamos con el local.', null, null, null, 'cliente', vio(k2)])));
     ok(dos.filter((x) => x?.ok).length === 1 && /volvió al cliente/.test(dos.find((x) => x?.ok).mensaje) && pago(k2.num).startsWith('released:') && sql(`select status from queue_items where id = ${k2.q}`) === 'decided', 'reintentar la termina, una sola vez aunque sean dos toques');
     ok(!err.length, `sin errores de página (${err.join(' | ').slice(0, 200)})`);
     console.log(`\n✓ noche-monto: ${n}`);

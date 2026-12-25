@@ -10,6 +10,7 @@ import "server-only";
 import { formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { millasVistas, montoVisto } from "./monto-visto";
+import { RENTA_CAMBIO, VISTO_RENTA_SQL } from "./visto-colas";
 import { esSuPersona } from "./su-persona";
 import { contestarAdelanto, proponerAdelanto, yaEsHora } from "./ya-es-hora";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -1782,7 +1783,7 @@ async function caso(c: PoolClient, rid: string) {
    dano · tarde (el cliente no está de acuerdo, o calló y no se podía cobrar) · dif (los días entre lo que dijo cada uno) · volvio (sigue fuera: qué día volvió, o que no volvió, y cuánto) ·
    deposito (hay algo aprobado y la retención ya no está: se cierra sin cobrar en la app). enCaso cierra el caso y audita en la MISMA transacción (queda: quedan asuntos). */
 export type AsuntoRenta = "dano" | "tarde" | "dif" | "volvio" | "deposito";
-export type DecisionRenta = { asunto: AsuntoRenta; cents: number; dia?: string | null };
+export type DecisionRenta = { asunto: AsuntoRenta; cents: number; dia?: string | null; visto: string | null };
 class NoSeDecide extends Error { constructor(public msg: Bi) { super(msg.es); } }
 export async function resolverDano(numero: string, d: DecisionRenta, adminId: string, enCaso?: (c: PoolClient, queda: boolean) => Promise<Bi | null>): Promise<Res<{ queda: boolean }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
@@ -1797,6 +1798,8 @@ export async function resolverDano(numero: string, d: DecisionRenta, adminId: st
   const r = await tx(async (c): Promise<{ ok: true; queda: boolean } | { ok: false; msg: Bi } | "camino"> => {
     if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
     const y = await tomarRenta(c, x);
+    // Seguridad · S-141 · Con la renta bloqueada: se decide sobre lo que se miró. Guardián colasDecideLoQueVio.
+    if ((await c.query<{ v: string }>(`select ${VISTO_RENTA_SQL("r")} as v from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]?.v !== d?.visto) return { ok: false, msg: RENTA_CAMBIO };
     const m = (await c.query<{ dano: number | null; tarde: number; dif: number; perdido: boolean; aprobado: number }>(`select damage_cents as dano, late_asked_cents as tarde, gap_cents as dif, (${DEL_EQUIPO} and r.hold_lost_at is not null and r.status = 'back') as perdido,
         (case when late_status = 'accepted' then late_cents else 0 end + coalesce(gap_decided_cents, 0) + case when damage_status = 'accepted' then coalesce(damage_decided_cents, damage_cents) else 0 end) as aprobado from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!;
     const hasta$ = (max: number) => cents <= max ? null : no(`Va de $0 a ${money(max)}.`, `It goes from $0 to ${money(max)}.`);

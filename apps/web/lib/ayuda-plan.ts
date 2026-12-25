@@ -68,7 +68,7 @@ export const salioAlgo = (ayuda: string, ampliada: boolean): Promise<boolean> =>
 /* La devolución de un mes quedó hecha por una solicitud de ayuda (la aceptó el negocio, o la persona aceptó su propuesta): al negocio, con lo que salió de verdad, la cierre quien la cierre.
    Lo que decide el equipo ya tiene su aviso (biz_ayuda_decidida). */
 export async function avisarDevueltoAlNegocio(idem: string, monto: number): Promise<void> {
-  const id = /^(?:ayb-[hv]|ayc-v?)(\d{1,18})-p\d{1,18}$/.exec(idem)?.[1];
+  const id = /^(?:ayb-[hv]|ayc-v?)(\d{1,18})(?:-p\d{1,18}){1,2}$/.exec(idem)?.[1];
   if (!id) return;
   const { db } = await import("./db");
   const h = (await db().query<{ biz: string; sol: string; num: string; cliente: string | null }>(`select h.business_id as biz, h.number as sol, o.number as num, nullif(u.first_name, '') as cliente

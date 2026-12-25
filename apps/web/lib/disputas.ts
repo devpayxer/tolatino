@@ -67,7 +67,7 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
        values ($1, $2, $3, $4, coalesce($5, (select l.city_id from leg_charges l where l.pi = $11::text)), $6, $7, $8, $9, $10, (select l.id from leg_charges l where l.pi = $11::text), $12)
        on conflict (stripe_dispute_id) do update set status = case when disputes.status in ('won', 'lost', 'accepted') then disputes.status else excluded.status end, updated_at = now()
        returning id::text, (xmax = 0) as nuevo, status as st, city_id as city, payment_id::text as pid, operation_id::text as op, business_id as biz`,
-      // 9w-2 · $11: el intento; si es el cobro de un tramo (leg_charges), la disputa queda atada a él (su dinero no se cobra mientras siga abierta).
+      // 9w-2 · $11: el intento; si es el cobro de un tramo (leg_charges), la disputa queda atada a él (al repartidor no le frena nada: S-114).
       [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated, x.pi,
         piD]);
     const d = dq.rows[0]!;

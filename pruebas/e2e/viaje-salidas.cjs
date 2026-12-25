@@ -43,6 +43,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     const L = app(DB), VJ = L('viajes'), VS = L('viajes-salidas'), h = (o) => hacer(q, yo, o), E = (x) => est(q, x), cl = (x, que, v = 0) => VJ.viajeCliente(yo, x, que, v), barre = () => VS.barrerSalidasViaje(VJ.AVISOS_VIAJE);
     // Lo que ya hubiera en la base no estorba al barrido.
     await q(`update operations set status = 'expired' where kind = 'trip' and status = 'confirmed'`);
+    await L('transporte').salidasDe(VN); // las salidas nacen al abrir su página: en una base recién sembrada puede no haberla abierto nadie
     const svcRun = (await q(`select r.item_id::text as i, r.city_id as c from trip_runs r join items i on i.id = r.item_id where r.business_id = $1 and i.removed_at is null and i.svc_attrs->'sal' is not null order by r.id desc limit 1`, [VN])).rows[0]; let km = 0;
     const salida = async (min, st = 'scheduled') => (await q(`insert into trip_runs (business_id, item_id, city_id, run_at, seats_total, seats_outside, seats_booked, status) values ($1, $2::bigint, $3, now() + make_interval(mins => $4::int, secs => $5::int), 14, 0, 1, $6) returning id::text`, [VN, svcRun.i, svcRun.c, min, ++km % 50, st])).rows[0].id;
     let r, x, y;

@@ -5,6 +5,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import { usd as dinero } from "@/lib/dinero-comun";
+import { diceOtraTarjeta } from "@/lib/como-se-pago";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
 import { verAviso } from "@/lib/ver-aviso";
@@ -14,7 +15,7 @@ import { useVerificacion } from "./Verificacion";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<"Icon" | "Button", ComponentType<any>>;
 
-export function OtraTarjeta({ numero, monto, es, modo, pk, tarjetas: T0 }: { numero: string; monto: number; es: boolean; modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] }) {
+export function OtraTarjeta({ numero, monto, cobrado = 0, es, modo, pk, tarjetas: T0 }: { numero: string; monto: number; cobrado?: number /* lo que de este pedido ya se cobró en la app */; es: boolean; modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const [tarjetas, setTarjetas] = useState(T0), [sel, setSel] = useState<Tarjeta | null>(null), [hoja, setHoja] = useState(false), [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [hecho, setHecho] = useState(false);
   const V = useVerificacion(es, modo, pk);
@@ -32,7 +33,7 @@ export function OtraTarjeta({ numero, monto, es, modo, pk, tarjetas: T0 }: { num
     <div data-otra-tarjeta className="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-ink bg-white p-4 text-left">
       <div className="flex items-start gap-3"><Icon name="card" size={20} color="var(--tl-pro-ink)" />
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{E2("Elige otra tarjeta", "Choose another card")}</div>
-          <p className="m-0 mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/70">{E2(`Tu banco ya no deja cobrar ${dinero(monto)} en la tarjeta de antes y no se te cobró nada. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `Your bank no longer allows the ${dinero(monto)} charge on the earlier card and you were not charged anything. Your order still stands: add another card and it continues.`)}</p></div></div>
+          <p className="m-0 mt-1.5 text-pretty text-[13px] font-medium leading-[1.5] text-ink/70">{diceOtraTarjeta(monto, cobrado, E2)}</p></div></div>
       {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       {sel && <button type="button" onClick={() => setHoja(true)} className="flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-paper px-3.5 text-[13px] font-bold"><span>{tarjetaL(sel)}</span><span className="text-action">{E2("Cambiar", "Change")}</span></button>}
       <div className="flex"><Button block icon="card" disabled={ocupado} onClick={() => { if (sel) void pagar(sel); else setHoja(true); }}>{sel ? E2(`Pagar ${dinero(monto)}`, `Pay ${dinero(monto)}`) : E2("Elegir tarjeta", "Choose card")}</Button></div>

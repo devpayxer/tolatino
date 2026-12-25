@@ -8,6 +8,7 @@
      depósito calculados) · Proponer otra fecha · No puedo (motivo); confirmado: lo acordado, el cambio que piden (mandar el cambio o «No puedo
      hacer el cambio») y «Cancelar el evento» (motivo; devolución completa); Mensajes, la ayuda y la línea de tiempo.
    Lo que se ve mientras se arma es solo para mirar: la base calcula el total, el impuesto y el depósito al mandarla. */
+import { rotuloPago } from "@/lib/como-se-pago";
 import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { cobradoVisto, hayQueDevolver, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { enGuardado } from "@/lib/dos-idiomas";
@@ -159,7 +160,7 @@ export function evpDetalle(c: Ctx): Sec {
     tag: ({ sent: E2("ENVIADA", "SENT"), accepted: E2("ACEPTADA", "ACCEPTED"), superseded: E2("REEMPLAZADA", "REPLACED"), expired: E2("VENCIÓ", "EXPIRED"), closed: E2("CERRADA", "CLOSED") } as Record<string, string>)[q.st], tone: q.st === "accepted" ? "signal" : q.st === "sent" ? "action" : "neutral" })) });
   // Lo acordado y el dinero
   if (x.acuerdo && ["confirmed", "done", "cancelled"].includes(x.st)) out.push({ type: "kv", items: [
-    { k: E2("ACORDADO", "AGREED"), v: `${dinero(x.acuerdo.tot)} · v${x.acuerdo.v}` }, { k: E2("DEPÓSITO", "DEPOSIT"), v: `${dinero(x.pago.monto)} · ${({ held: E2("retenido", "held"), captured: E2("cobrado", "charged"), partially_refunded: E2("devuelto en parte", "partly refunded"), refunded: E2("devuelto", "refunded"), released: E2("liberado", "released") } as Record<string, string>)[x.pago.st ?? ""] ?? "—"}` },
+    { k: E2("ACORDADO", "AGREED"), v: `${dinero(x.acuerdo.tot)} · v${x.acuerdo.v}` }, { k: E2("DEPÓSITO", "DEPOSIT"), v: `${dinero(x.pago.monto)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}` },
     { k: E2("TE LLEGA", "YOU GET"), v: dinero(Math.max(0, x.pago.monto - x.pago.devuelto - Math.round((x.pago.comision * (x.pago.monto - x.pago.devuelto)) / Math.max(1, x.pago.monto)))) }, { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, x.acuerdo.tot - x.acuerdo.dep)) },
     { k: E2("CANCELA GRATIS", "FREE CANCEL"), v: E2(`hasta ${x.cancelH} h antes`, `up to ${x.cancelH} h before`) } ] });
   if (x.motivoNo) out.push({ type: "note", tone: "ink", icon: "close", t: E2(`No pudiste: «${x.motivoNo}».`, `You declined: “${x.motivoNo}”.`) });

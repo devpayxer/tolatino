@@ -37,6 +37,15 @@ corre(async () => {
     const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), l2 = await x.paso('listo'), e = await x.paso('entregado'); ok(f > 0 && r.ok && l2.ok && e.ok && await capt(x) === 3000 && antes < 3000, 'con otra tarjeta se cobra solo la diferencia', { f, r, l2, e, antes, c: await capt(x) }); }
   { const x = await peso('0404'), l = await x.paso('listo'), e = await x.paso('entregado'); ok(l.ok && e.ok && /todavía no está confirmado/.test(e.mensaje?.es ?? '') && await tpl(x, 'persona', /^cobro_/) === 0, 'el banco solo no contesta: se entrega y se dice que todavía no confirma', { l, e }); }
 
+  // Listo con la retención viva, y el banco la suelta antes de que se lo lleven: ni el repartidor ni DoorDash. Con el banco callado, sí.
+  for (const l4 of ['4242', '0404']) { const x = await peso(l4), P = lib('pedido-sin-cobro'), R = lib('repartidor'), rep = await persona('Rolo'), l = await x.paso('listo');
+    const did = (await q1(`insert into delivery_drivers (business_id, user_id, display_name, status) values ($1, $2, 'Rolo', 'active') returning id::text`, [x.b, rep.id])).id;
+    const op = (await q1(`update operations set mode = 'delivery', driver_id = $2::bigint where number = $1 returning id::text`, [x.num, did])).id; if (l4 === '4242') await muere(x);
+    const dd = await P.noSaleSinCobro({ op }), r = await seguro(R.pasoRepartidor(rep.id, x.num, 'recogi')), st = (await q1(`select coalesce(stage, '') as s from operations where id = $1::bigint`, [op])).s;
+    if (l4 === '0404') { ok(l.ok && dd === null && r.ok && st === 'on_the_way', 'el repartidor, con el banco callado: se lo lleva', { l, dd, r, st }); continue; }
+    ok(l.ok && dd && !r.ok && /falta confirmar el pago/.test(r.msg?.es ?? '') && st !== 'on_the_way', 'ya listo y sin cobro: ni el repartidor ni DoorDash se lo llevan', { l, dd, r, st });
+    const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), t = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), r2 = await seguro(R.pasoRepartidor(rep.id, x.num, 'recogi')); ok(t.ok && r2.ok, 'con otra tarjeta, sale', { f, t, r2 }); }
+
   console.log('2 · La tienda, con envío y pagado en línea');
   { const x = await pide('envio'); await x.paso('tengo'); await muere(x); const a = await x.paso('enviado'), o = await oper(x); x.total = o.total; const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), e = await x.paso('enviado');
     ok(!a.ok && o.st === 'confirmed' && f === x.total && r.ok && e.ok && await capt(x) === x.total, 'no se envía; con otra tarjeta sale y se cobra', { a, o, f, r, e, c: await capt(x) }); }

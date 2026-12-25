@@ -89,7 +89,10 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const AY = L('ayuda-cita'), CO = L('cobros'), K = await persona('Karla'), aud = [];
     const duena = async (b) => (await q(`select user_id::text as id from business_members where business_id = $1 and kind = 'owner'`, [b])).rows[0].id; // E-6 · los pasos los marca alguien del negocio
     const colas = { colasVisibles: () => ['sop'] }, ADM = { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } };
-    const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': colas, 'apps/web/lib/admin.ts': ADM }, REF);
+    const COLAS = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': colas, 'apps/web/lib/admin.ts': ADM }, REF);
+    // S-141 · La pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
+    const vio = async (caso) => (await v1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [caso]))?.v ?? null;
+    const ACO = { ...COLAS, decidirSop: async (caso, texto, monto, clave) => COLAS.decidirSop(caso, texto, monto, clave, null, null, await vio(caso)), reponerSop: async (caso, texto) => COLAS.reponerSop(caso, texto, await vio(caso)) };
     const T = 'Quedó mal hecho y dejaron todo sucio.', Y = 'Tienes razón, disculpa.', dinero = (n) => `$${(n / 100).toFixed(2)}`;
     // Un plan con enero cobrado (o no) y su visita dada el mismo día; la solicitud, pedida. La hora queda en el 12 de enero.
     const cierra = (vid) => q(`update operations set status = 'done', status_detail = 'done', done_at = now(), updated_at = now() where id = $1`, [vid]);
@@ -170,7 +173,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
 
     console.log('8 · La decide el equipo desde Colas');
     const alEquipo = async (p) => { await pide(p, 'corr'); await dice(p, 'no'); await AY.citaAyudaCliente(yo, p.v.num, 'revisar', id()); return caso(p); };
-    { const p = await con(), antes = await foto(p), k = await alEquipo(p); avisados.length = 0; aud.length = 0; const r = await ACO.reponerSop(k, 'Revisamos tu visita: vuelven sin cargo.'), G = await gars(p), s = await sol(p);
+    { const p = await con(), antes = await foto(p), k = await alEquipo(p); { const z = await COLAS.reponerSop(k, 'Revisamos tu visita: vuelven sin cargo.', '1'); ok(!z.ok && /cambió mientras/.test(JSON.stringify(z)) && !(await gars(p)).length, 'con una versión vieja de la solicitud, el equipo no pone nada', z); } avisados.length = 0; aud.length = 0; const r = await ACO.reponerSop(k, 'Revisamos tu visita: vuelven sin cargo.'), G = await gars(p), s = await sol(p);
       ok(r.ok && s.st === 'resolved' && G.length === 1 && G[0].dia === '2027-01-18' && G[0].suya && await foto(p) === antes, 'el caso se cierra y la visita queda puesta', { r, s, G });
       ok(aud.length === 1 && avisados.some((z) => z.u === yo && z.tpl === 'cita_ok') && avisados.some((z) => z.b === p.b && z.tpl === 'biz_ayuda_decidida' && /18 de enero/.test(z.v.decision.es)), 'con su auditoría y un aviso a cada uno con la fecha', avisados.map((z) => z.tpl));
       ok(!(await ACO.reponerSop(k, 'Otra vez.')).ok && (await gars(p)).length === 1, 'una sola vez'); ok((await vista(p)).garantia?.usada === G[0].num, 'la persona la ve');

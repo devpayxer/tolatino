@@ -14,7 +14,7 @@ import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
 import { cobrarYDecir, porDecir, solicitudDe } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
-import { alNoRetener } from "./deposito-comun";
+import { alNoRetener, pagoDicho } from "./deposito-comun";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { sinCobro } from "./encendido-pendiente";
@@ -26,6 +26,7 @@ import { alCancelarInsc, etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroI
 import { esCuidado, kindNinosDe, type KindNinos, pideEscuela } from "./ninos-comun";
 import { negocioNoRecibeNinos, noRecibeNinos } from "./ninos";
 import { soloLectura } from "./vista-equipo";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
 import { kindFeDe } from "./fe-comun";
 import { FRANJAS, taparNumeros } from "./visitas-inm-comun";
@@ -377,10 +378,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
 }
 
 /* ── Datos y avisos ── */
-type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, unknown>;
+type Op = { id: string; num: string; codigo: string | null; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, unknown>;
   mat: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hoy: string; sent: string; cxReq: string | null };
 const SEL_INSC = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
-                    c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as mat, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
+                    c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as mat, o.pay_status as pay, p.id::text as pid, p.failure_code as codigo, p.amount_cents as amount, p.refunded_cents as refunded,
                     (now() at time zone c.timezone)::date::text as hoy, o.sent_at::text as sent, o.details->>'cancel_req_at' as "cxReq"
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
@@ -1051,7 +1052,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
     numero: o.num, estado: o.status, detalle: o.detail, rubro: o.det.rubro as RubroInsc, k, svc: o.det.svc as Bi, grupo: (o.det.group as Bi) ?? null, inicio: (o.det.starts_on as string) ?? null,
     fin: (o.det.ends_on as string) ?? null, cuando: { es: cuandoInsc(o.det, true).replace(/^ · /, ""), en: cuandoInsc(o.det, false).replace(/^ · /, "") },
     para: o.det.for as Para, nivel: (o.det.level as Nivel) ?? null, equipo: (o.det.team_name as string) ?? null, precio: Number(o.det.price_cents ?? 0), gratis: o.det.gratis === true, mat: o.mat,
-    matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
+    matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: pagoDicho(o.status, o.pay, o.codigo), monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
     devolucion: await devolucionesDe(o.id),
     plan: t ? { cal: t.schedule, pagadas, texto: t.text } : null, cert: (o.det.cert as Bi) ?? null, oficial: !!o.det.oficial, certDado: !!o.det.cert_given,
     contrato: Number(o.det.contract_m ?? 0), salir: Number(o.det.cancel_fee_cents ?? 0), inscripcion: o.det.signup_cents == null ? null : Number(o.det.signup_cents), g1: !!o.det.g1, vence: x.vence, alt: alt ? { label: alt.label, inicio: alt.starts_on } : null,
@@ -1071,21 +1072,35 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
 
 export { avisarCliente, avisarNeg }; // los usa lib/ninos-sigue.ts
 
+/* Seguridad · S-99 · Guardián inscripcionReservadaAlEquipo. */
+const INSC_TAPADA = { es: "Inscripción", en: "Enrollment" };
+const TAPADO = { tapada: true, svc: INSC_TAPADA, grupo: null, inicio: null, para: "yo", nivel: null, equipo: null, mat: 0, pago: null } as const;
+const paraEquipo = <T extends object>({ reservada, ...x }: T & { reservada: boolean }) => (soloLectura() && reservada ? { ...x, ...TAPADO, libres: null } : { ...x, tapada: false }) as unknown as T & { tapada: boolean };
+/* Su línea de tiempo: solo lo que habla de si entró y sigue. Es la lista de lo que SÍ sale. */
+const PASOS_QUE_SALEN = new Set(["insc_sent", "insc_ok", "insc_no", "insc_alt", "alt_accepted", "alt_declined", "insc_exp", "insc_cx", "insc_cx_kept", "insc_biz_cx", "insc_seg_cx", "insc_start", "insc_done", "insc_cancel_req", "insc_cancel_ok"]);
+
+/* Seguridad · S-99 · Los grupos en la vista del equipo. También lib/edu.ts. */
+export async function gruposTapados(negocio: string): Promise<boolean> {
+  if (!soloLectura()) return false;
+  if ((await contexto(db(), negocio))?.neutro !== false) return true; // sin poder saberlo, tapados
+  return (await db().query<{ si: boolean }>(`select exists (select 1 from operations o where o.business_id = $1 and o.kind = 'enrollment' and ${OPERACION_DELICADA("o")}) as si`, [negocio])).rows[0]?.si !== false;
+}
+
 /* Panel › Hoy e Inscripciones. */
-export type FilaInsc = { numero: string; estado: string; detalle: string | null; cliente: string; svc: Bi; grupo: Bi | null; inicio: string | null; para: Para; nivel: Nivel | null; equipo: string | null;
+export type FilaInsc = { tapada: boolean; numero: string; estado: string; detalle: string | null; cliente: string; svc: Bi; grupo: Bi | null; inicio: string | null; para: Para; nivel: Nivel | null; equipo: string | null;
   mat: number; pago: string | null; vence: string | null; libres: number | null; enviada: string; bajaPedida: string | null };
 const FILA = `select /* pantalla */ o.number as numero, o.status as estado, o.status_detail as detalle, coalesce(nullif(u.first_name, ''), 'Cliente') as cliente, o.details->'svc' as svc, o.details->'group' as grupo,
                      o.details->>'starts_on' as inicio, o.details->>'for' as para, o.details->>'level' as nivel, o.details->>'team_name' as equipo, o.deposit_cents as mat, o.pay_status as pago,
                      o.respond_by::text as vence, o.sent_at::text as enviada, o.details->>'cancel_req_at' as "bajaPedida",
-                     (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id = entero_o_nulo(o.details->>'group_id')) as libres
+                     (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id = entero_o_nulo(o.details->>'group_id')) as libres, ${OPERACION_DELICADA("o")} as reservada
                 from operations o join users u on u.id = o.user_id and o.kind = 'enrollment'`;
 export type GrupoPanel = { id: string; svc: Bi; label: Bi; inicio: string; fin: string | null; estado: string; total: number; fuera: number; ocupados: number; libres: number; inscritos: number; espera: number; sigue: boolean; dinero: boolean };
-export type EsperaPanel = { id: string; cliente: string; svc: Bi; grupo: Bi | null; estado: string; vence: string | null; desde: string; libres: number | null };
-export type InscPanel = { esperan: FilaInsc[]; bajas: FilaInsc[]; activas: FilaInsc[]; grupos: GrupoPanel[]; espera: EsperaPanel[]; hoy: string; plazos: PlazosInsc };
+export type EsperaPanel = { tapada?: boolean; id: string; cliente: string; svc: Bi; grupo: Bi | null; estado: string; vence: string | null; desde: string; libres: number | null };
+export type InscPanel = { gruposTapados: boolean; esperan: FilaInsc[]; bajas: FilaInsc[]; activas: FilaInsc[]; grupos: GrupoPanel[]; espera: EsperaPanel[]; hoy: string; plazos: PlazosInsc };
 export async function inscPanel(negocio: string): Promise<InscPanel> {
   await vencerInsc({ negocio });
   const hoy = (await db().query<{ hoy: string }>(`select (now() at time zone ci.timezone)::date::text as hoy from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]?.hoy ?? "";
-  const F = (await db().query<FilaInsc>(`${FILA} where o.business_id = $1 and o.kind = 'enrollment' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.respond_by nulls last, o.sent_at limit 300`, [negocio])).rows;
+  const F = (await db().query<FilaInsc & { reservada: boolean }>(`${FILA} where o.business_id = $1 and o.kind = 'enrollment' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.respond_by nulls last, o.sent_at limit 300`, [negocio])).rows.map((x) => paraEquipo<FilaInsc>(x));
   const grupos = (await db().query<GrupoPanel>(
     `select g.id::text, i.name as svc, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.status as estado, g.ongoing as sigue, g.seats_total as total, g.seats_outside as fuera, g.seats_booked as ocupados,
             greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres,
@@ -1098,10 +1113,14 @@ export async function inscPanel(negocio: string): Promise<InscPanel> {
             case when g.id is not null then greatest(0, g.seats_total - g.seats_outside - g.seats_booked) when o.id is not null then o.openings end as libres
        from waitlist_entries w join users u on u.id = w.user_id join items i on i.id = w.item_id left join class_groups g on g.id = w.group_id left join care_openings o on o.id = w.band_id
       where w.business_id = $1 and w.status in ('waiting', 'offered') order by w.id limit 100`, [negocio])).rows;
-  return { esperan: F.filter((x) => x.estado === "pending" || x.estado === "change_proposed"), bajas: F.filter((x) => x.detalle === "cancel_req"), activas: F.filter((x) => x.estado === "confirmed" && x.detalle !== "cancel_req"), grupos, espera, hoy, plazos: await plazosInsc() };
+  // Seguridad · S-99
+  const lugar = soloLectura() && (await contexto(db(), negocio))?.neutro !== false;
+  if (lugar) for (const w of espera) Object.assign(w, { tapada: true, svc: { es: "Lista de espera", en: "Waitlist" }, grupo: null, libres: null });
+  const tapados = await gruposTapados(negocio);
+  return { gruposTapados: tapados, esperan: F.filter((x) => x.estado === "pending" || x.estado === "change_proposed"), bajas: F.filter((x) => x.detalle === "cancel_req"), activas: F.filter((x) => x.estado === "confirmed" && x.detalle !== "cancel_req"), grupos: tapados ? [] : grupos, espera, hoy, plazos: await plazosInsc() };
 }
 /* El detalle en el panel: los datos del niño SOLO aquí, para el negocio de esa inscripción, y cada vista queda en la auditoría. */
-export type InscDetalle = InscVista & { cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
+export type InscDetalle = InscVista & { tapada: boolean; dicho: string | null /* el pago como se dice (pagoDicho) */; cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
   historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean; tutor: string | null; noRecibe: Bi | null };
 export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
   if (!NUM_I.test(numero)) return null;
@@ -1109,6 +1128,12 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
   const o = await leerInscComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
   if (!o) return null;
   const v = await vista(o, false);
+  if (soloLectura() && (await db().query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false) {
+    const pasos = (await db().query<{ at: string; kind: string }>(`select at::text, kind from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
+    return { ...v, ...TAPADO, k: "clase", cuando: { es: "", en: "" }, fin: null, pasos: [], precio: 0, gratis: false, matLocal: 0, monto: 0, devuelto: 0, devolucion: { camino: 0, fallida: 0 }, plan: null, cert: null, oficial: false, certDado: false, contrato: 0, salir: 0, inscripcion: null, g1: false,
+      dicho: null, alt: null, perdio: false, cancelo: null, motivoNeg: null, nino: null, fecha: false, franja: null, altFranja: null, neutro: true, sigue: null, cliente: o.cliente ?? "Cliente", nota: null, ninoPanel: null, notaPrivada: false, tutor: null, otros: [], fechas: [], noRecibe: null,
+      historial: pasos.filter((e) => PASOS_QUE_SALEN.has(e.kind)).map((e) => ({ ...e, note: null })) };
+  }
   let ninoPanel: InscDetalle["ninoPanel"] = null;
   if (o.det.for === "hijo") {
     ninoPanel = await (await import("./ninos-privado")).leerNino(o.id, { negocio, actor: actorId }); // la vista queda en la auditoría (Ni-1)
@@ -1126,7 +1151,7 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
     const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item_id), o.id);
     otros = s ? (await grupos(db(), x, s, null)).filter((g) => g.id !== String(o.det.group_id) && g.libres > 0 && !g.empezo).map((g) => ({ id: g.id, label: g.label, inicio: g.inicio, libres: g.libres })) : [];
   }
-  return { ...v, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null,
+  return { ...v, tapada: false, pago: o.pay /* el de la base: con él se pide el permiso «Cobros» */, dicho: v.pago, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null,
     noRecibe: o.status === "pending" && o.det.rubro === "ninos" ? (await negocioNoRecibeNinos(db(), negocio))?.neg ?? null : null };
 }
 export const etiquetaInsc = (inicio: string | null, min: number | null, es: boolean) => (inicio ? `${fechaCorta(inicio, es)}${min != null ? ` · ${horaInsc(min)}` : ""}` : "");
