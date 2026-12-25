@@ -65,6 +65,20 @@ const leer = (k) => fs.readFileSync(k === 'scheduler' ? path.join(path.dirname(f
     const hay = (k) => p.locator('#' + k).evaluate((e) => (e.type === 'checkbox' ? String(e.checked) : e.value));
     // Lo primero, que el navegador haya aceptado lo escrito: si la caja sigue igual, falla la forma de escribir de la prueba, no la pieza.
     const entra = async (que, k, escribe) => { const antes = await hay(k); await escribe(); const ya = await hay(k); ok(ya !== antes, `${que}: el navegador aceptó lo escrito`, [antes, ya]); };
+    // Una fecha no se escribe igual en todos los navegadores: se prueba, en orden, lo que haría una persona con teclas, hasta que la caja la tenga.
+    const F = '#fecha', CON_TECLAS = [
+      ['12/31/2026', async () => { await p.locator(F).focus(); await p.keyboard.type('12/31/2026'); }],
+      ['Tab y 12/31/2026', async () => { await p.locator('#sel').focus(); await p.keyboard.press('Tab'); await p.keyboard.type('12/31/2026'); }],
+      ['tocar y 12/31/2026', async () => { await p.locator(F).click({ position: { x: 8, y: 8 }, timeout: 3000 }); await p.keyboard.type('12/31/2026'); }],
+      ['12312026', async () => { await p.locator(F).focus(); await p.keyboard.type('12312026'); }],
+      ['flechas', async () => { await p.locator(F).focus(); for (const k of ['ArrowUp', 'ArrowRight', 'ArrowUp', 'ArrowRight', 'ArrowUp']) await p.keyboard.press(k); }],
+      ['flechas con Tab', async () => { await p.locator(F).focus(); for (const k of ['ArrowUp', 'Tab', 'ArrowUp', 'Tab', 'ArrowUp']) await p.keyboard.press(k); }],
+    ];
+    let manera = null, sinTeclas = false; // la que vale en este navegador
+    const conTeclas = async () => { for (const [m, f] of manera ? [manera] : CON_TECLAS) { await f().catch((e) => console.log('  · fecha,', m + ':', e.message.split('\n')[0])); if (await hay('fecha')) { if (!manera) console.log('  · la fecha entra con teclas:', m); manera = [m, f]; return true; } } return false; };
+    // Lo que deja un selector de fecha: el valor y sus dos avisos. Los de un guion no son de una persona (isTrusted): la pieza ya cargada no los atiende.
+    const comoSelector = () => p.evaluate((q) => { const e = document.querySelector(q); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2026-12-31'); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, F);
+    const fecha = async () => { if (!sinTeclas && await conTeclas()) return; if (!sinTeclas) console.log('  · este navegador no deja poner una fecha con teclas:', await p.locator(F).evaluate((e) => [e.type, e.offsetWidth, e.offsetHeight, document.activeElement.id, typeof e.showPicker, navigator.userAgent].join(' · '))); sinTeclas = true; await comoSelector(); };
     // [qué, cómo se escribe, clave, lo que la página tiene que saber, ¿falla sin la pieza?]
     const casos = [
       ['un texto', () => teclea('texto', 'Motor'), 'texto', 'Motor', true],
@@ -74,19 +88,22 @@ const leer = (k) => fs.readFileSync(k === 'scheduler' ? path.join(path.dirname(f
       ['un texto que la página pone en mayúsculas', () => teclea('mayus', 'hola'), 'mayus', 'HOLA', true],
       ['un selector', async () => { await p.locator('#sel').focus(); await p.keyboard.press('b'); }, 'sel', 'b', true],
       ['un número', () => teclea('num', '12.5'), 'num', '12.5', true],
-      ['una fecha', () => teclea('fecha', '12/31/2026'), 'fecha', '2026-12-31', true], // con barras: WebKit no salta solo del mes al día
+      ['una fecha', fecha, 'fecha', null, true], // la que quede en la caja
       ['una casilla', async () => { await p.locator('#casilla').focus(); await p.keyboard.press('Space'); }, 'casilla', true, true],
       ['pegar, sin teclas', async () => { await p.locator('#texto').focus(); await p.keyboard.insertText('Pegado'); }, 'texto', 'Pegado', true],
     ];
-    for (const antes of [true, false]) for (const [que, escribe, k, quiere, falla] of casos) {
+    for (const antes of [true, false]) for (const [que, escribe, k, espera, falla] of casos) {
+      // Sin teclas no hay fecha «de una persona» con la pieza ya cargada: no se da por comprobado, se dice. Donde las teclas valen (Chromium), nunca se llega aquí.
+      if (k === 'fecha' && !antes && sinTeclas) { console.log('  ! SIN COMPROBAR en este navegador: una fecha con la pieza ya cargada y la página sin conectar'); continue; }
       const cuando = antes ? 'antes de cargar la pieza' : 'con la pieza cargada y la página sin conectar';
-      conPieza = true; await abrir(); if (!antes) await cargar(); await entra(que, k, escribe); if (antes) await cargar(); await conectar();
+      conPieza = true; await abrir(); if (!antes) await cargar(); await entra(que, k, escribe); const quiere = espera ?? await caja(k); if (antes) await cargar(); await conectar();
       ok((await sabe(k)) === quiere, `${que}, ${cuando}: la página lo sabe`, await sabe(k));
       ok(k === 'casilla' ? (await p.locator('#casilla').isChecked()) === quiere : (await caja(k)) === String(quiere), `${que}: y la caja enseña lo mismo`);
       ok((await cuenta('cambios')) === 1 && (await cuenta('envios')) === 0, `${que}: un solo aviso y ningún envío`, await cuenta('cambios'));
       if (antes && falla) { conPieza = false; await abrir(); await entra(que, k, escribe); await conectar(); ok((await sabe(k)) !== quiere, `${que}: sin la pieza la página no se entera (la prueba mira lo que debe)`, await sabe(k)); }
     }
     conPieza = true;
+    ok(!sinTeclas || !/Chrome\//.test(await p.evaluate(() => navigator.userAgent)), 'en Chromium la fecha se escribe con teclas');
 
     // El cursor no se mueve: en medio de la palabra, y sin teclear nada después.
     await abrir(); await teclea('texto', 'Motr usado'); for (let i = 0; i < 7; i++) await p.keyboard.press('ArrowLeft'); await cargar(); await conectar();
