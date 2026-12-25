@@ -81,7 +81,7 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   const de = (t2, n) => { const i = t2.search(new RegExp(`(?:async )?function ${n}\\(`)); return i < 0 ? "" : t2.slice(i, t2.indexOf("\n}", i)); };
   const pd = de(sinComent(PD), "crearPedido"), ps = sinComent(PS), ci = sinComent(CI);
   if (!/const deEncargo = !!p\.encargo \|\| !!\(await c\.query\(`select 1 from item_encargo where business_id = \$1 and enabled and item_id = any/.test(pd) || !/if \(!p\.encargo\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: un producto por encargo lo decide la base, y sin fecha no entra (nunca «para hoy»)");
-  if (!antes(pd, "await reservarEncargo(c,", "await retenerPedido(") || !antes(pd, "await guardarEncargo(c,", 'await c.query("commit")')) no(PD, "crearPedido: se reserva el día antes de retener la tarjeta y el encargo se guarda en la misma transacción");
+  if (!antes(pd, "await reservarEncargo(c,", "await retenerPedido(") || !antes(pd, "await guardarEncargo(c,", "await dinero.guardar();")) no(PD, "crearPedido: se reserva el día antes de retener la tarjeta y el encargo se guarda en la misma transacción");
   if (!/if \(!conTarjeta && !E\.efectivo\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: en efectivo solo si el negocio lo encendió para sus encargos");
   if (!/const auto = !E && /.test(pd) || !/E\?\.respondBy \?\? null,/.test(pd) || !/coalesce\(\$33::timestamptz, \(select vence from z\)\)/.test(pd) || !/if \(!E\) for \(const \[id, q\] of cuenta\)/.test(pd)) no(PD, "crearPedido: un encargo no se acepta solo, lleva su plazo y no toca el inventario de hoy");
   const cp = de(ps, "cambiarPaso");

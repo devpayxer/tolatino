@@ -38,7 +38,7 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   if (env < 0 || mu < env || va < mu || !a.includes('if (d.e === "nunca" && (await noSalio(x.op, negocio)))')) falla(G, A, 0, "con un «no» claro del banco el apartado no se envía");
   if (!d.includes('(x && (x.estado === "canceled" || x.estado === "requires_payment_method") ? x.estado : null))(await pasarela.intento(p.pi).catch(() => null)); if (!codigo) continue;')) falla(G, D, 0, "si el banco solo no contesta, no es un «no»");
   // (4)
-  const E = `${L}stripe-eventos.ts`, ev = u(sinComent(E)), k0 = ev.lastIndexOf('case "payment_intent.canceled":'), k1 = ev.indexOf("set hold_checked_at = null", k0), k2 = ev.indexOf("if (vivo.rowCount) return;", k1), k3 = ev.indexOf("set status = 'released'", k0);
+  const E = `${L}stripe-eventos.ts`, ev = u(sinComent(E)), k0 = ev.lastIndexOf('case "payment_intent.canceled":'), k1 = ev.indexOf("set hold_checked_at = null", k0), k2 = ev.indexOf("if (vivo.rowCount) return null;", k1), k3 = ev.indexOf("set status = 'released'", k0);
   if (k0 < 0 || k1 < k0 || k2 < k1 || k3 < k2 || !ev.slice(k1, k2).includes("o.status in ('pending', 'change_proposed', 'confirmed')")) falla(G, E, 0, "el aviso de Stripe de una retención cancelada no la da por soltada si lo que se pidió sigue en pie");
   // Quien anota el «no» del banco lo anota en ESA retención: la persona pudo poner otra tarjeta mientras tanto.
   for (const f of [D, `${L}cobros.ts`, M, `${L}layaway.ts`, `${L}estimados.ts`, A]) if (!/update payments set failure_code = \$2, updated_at = now\(\) where id = \$1(::bigint)? and status = 'held' and stripe_payment_intent = \$3`/.test(u(sinComent(f)))) falla(G, f, 0, "el «no» del banco se anota solo en su propia retención");
@@ -57,7 +57,7 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
   // Cada `sin` escrito: sin montos, sin banco y sin tarjeta.
   let sines = 0;
-  for (const f of [D, O, `${L}envios.ts`, `${L}noche-reservas.ts`]) for (const x of u(sinComent(f)).matchAll(/\b(?:sin:|(?:NO_ENTREGUES|SIN_CONFIRMAR|AVISA_COBROS): Bi =) \{ es: (["`])(.*?)\1, en: (["`])(.*?)\3 \}/g)) { sines++; if (/usd\(|money\(|monto|\$\{m\}|\$\d|banco|bank|tarjeta|\bcard\b/i.test(x[2] + x[4])) falla(G, f, 0, PERM); }
+  for (const f of [D, O, `${L}envios.ts`, `${L}noche-reservas.ts`, `${L}pedido-sin-cobro.ts`]) for (const x of u(sinComent(f)).matchAll(/\b(?:sin:|(?:NO_ENTREGUES|SIN_CONFIRMAR|AVISA_COBROS): Bi =) \{ es: (["`])(.*?)\1, en: (["`])(.*?)\3 \}/g)) { sines++; if (/usd\(|money\(|monto|\$\{m\}|\$\d|banco|bank|tarjeta|\bcard\b/i.test(x[2] + x[4])) falla(G, f, 0, PERM); }
   if (sines < 11 || !d.includes("sin: otra ? NO_ENTREGUES : SIN_CONFIRMAR }") || d.split("num: deQue(o), dice: {").length !== 3 || !d.includes("sin: !o.reservado ? {")) falla(G, D, 0, PERM);
   if (/NO_SALGA = \([^)]*monto/.test(d)) falla(G, D, 0, PERM);
   // Y en los que avisan por su cuenta: el local de noche, la inscripción reservada y la otra tarjeta; y al navegador del panel no le viaja cuánto falta.

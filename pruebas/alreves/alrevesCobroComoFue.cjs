@@ -26,7 +26,7 @@ const casos = [
   [O, "and status = 'held' and stripe_payment_intent = $10`", 'and $10::text is not null`', 'el mismo renglón'],
   [O, '|| M.length !== x.P.length) return no(', ') return no(', 'ninguna retención sigue viva'],
   [O, 'if (!pn.ok) {', 'if (false) {', 'que ya no puede cobrar'],
-  [L + 'stripe-eventos.ts', 'if (vivo.rowCount) return;', '', 'el aviso de Stripe'],
+  [L + 'stripe-eventos.ts', 'if (vivo.rowCount) return null;', '', 'el aviso de Stripe'],
   [D, "and status = 'held' and stripe_payment_intent = $3`", "and status = 'held' and $3::text is not null`", 'en su propia retención'],
   [L + 'cobros.ts', "where id = $1 and status = 'held' and stripe_payment_intent = $3`", "where id = $1 and $3::text is not null`", 'en su propia retención'],
   [L + 'layaway.ts', "and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rowCount", "and seq = $2 and status = 'held'`, [x.op, s.seq])).rowCount", 'no se cobra otra vez en la tienda'],

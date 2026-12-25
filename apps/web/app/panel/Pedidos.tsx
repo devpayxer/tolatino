@@ -50,7 +50,7 @@ import { avisoTarde, noEntregaBloques } from "./NoEntrega";
 import { dineroAlNegocio, notaAlSoltar, textoPanelCancelar, type DevCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { verBloque } from "./ver-bloque";
-const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("falló", "failed") }; };
+const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("no se pudo cobrar", "could not be charged") }; };
 const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
   ok: [E2("ACEPTADO", "ACCEPTED"), "signal"], ready: [E2("LISTO PARA RECOGER", "READY"), "signal"], out: [E2("EN CAMINO", "ON THE WAY"), "action"], done: [E2("LISTO", "DONE"), "neutral"],
   no: [E2("NO SE PUDO", "DECLINED"), "danger"], exp: [E2("SIN RESPUESTA", "NO REPLY"), "danger"], cx: [E2("CANCELADO", "CANCELLED"), "neutral"],
@@ -280,11 +280,17 @@ export function pedidoDetalle(c: Ctx): Sec {
       texto: (c.ui[kA] as string | null | undefined) ?? null, escribir: (t) => c.setUi({ [kA]: t }),
       ajustar: () => c.run(() => pedidoAjuste(c.d.id, x.numero, String(c.ui[kA] ?? "")), E2(`${n} ya lo ve en su pedido. Te avisamos cuando decida.`, `${n} now sees it in their order. We will tell you when they decide.`), () => c.setUi({ [kA]: null })) }));
   }
+  // 25 dic · En todo pedido con tarjeta, no solo en los encargos: aceptado y todavía sin cobrar, o que ya no se deja cobrar.
+  const enPie = ["ok", "ready", "out", "done"].includes(x.st);
+  if (enPie && x.pago?.estado === "held") out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`El cobro de ${money(x.pago.monto)} quedó pendiente: el banco no contestó. Se vuelve a intentar solo; revisa que diga «cobrado» antes de entregarlo.`, `The ${money(x.pago.monto)} charge is pending: the bank did not answer. It is retried automatically; check it says “charged” before handing it over.`) });
+  if (enPie && x.pago?.estado === "failed") out.push({ type: "note", tone: "danger", icon: "warning", t: x.st === "done"
+    ? E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}. Ponte de acuerdo con el cliente para cobrarle.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected. Work out payment with the customer.`)
+    : x.st === "out" ? E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}. El pedido va en camino: ponte de acuerdo con el cliente para cobrarle.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected. The order is on its way: work out payment with the customer.`)
+    : E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}. El pedido sigue en pie: ponte de acuerdo con el cliente para cobrarle, o cancélalo.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected. The order still stands: work out payment with the customer, or cancel it.`) });
   out.push(avisoTarde(c, x.tarde), ...tardeBloques(c, x)); // S-89 · y lo que pasó su hora sin estar listo, o listo sin recoger
   if (enc && (x.st === "pend" || x.st === "ok" || x.st === "ready" || x.st === "out")) {
     if (ev?.noSalio && !x.otraHora) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("La franja ya pasó y no ha salido. Llama o escribe al cliente: llévalo hoy, entrégalo en tu local o cancélalo y se le devuelve todo.", "The window has passed and it has not left. Call or message the client: take it today, hand it over at your store, or cancel it and they get everything back.") });
     out.push({ type: "note", tone: "ink", icon: "calendar", t: (enc.entrega ? E2(`Entrega el ${fecha}. Lo lleva tu equipo y se entrega en la mano.${ev?.sale ? ` Sale a las ${ev.sale}.` : ""}`, `Delivery on ${fecha}. Your team takes it and hands it over in person.${ev?.sale ? ` Leaves at ${ev.sale}.` : ""}`) : E2(`Se entrega el ${fecha}.`, `Hand it over on ${fecha}.`)) + (enc.futuro && x.st === "ok" && ev ? E2(` La preparación empieza el ${ev.empieza.es}.`, ` Preparation starts ${ev.empieza.en}.`) : "") });
-    if (x.st !== "pend" && x.pago?.estado === "held") out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`El cobro de ${money(x.pago.monto)} quedó pendiente: el banco no contestó. Se vuelve a intentar solo; revisa que diga «cobrado» antes de entregarlo.`, `The ${money(x.pago.monto)} charge is pending: the bank did not answer. It is retried automatically; check it says “charged” before handing it over.`) });
     out.push(avisoSinPersonal(c));
   }
   // Delivery: a dónde, cómo se entrega y qué hacer al llegar (Checkout · cómo entregar), y el teléfono del cliente.
@@ -486,7 +492,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
   const key = `cxp:${x.numero}`, h = c.ui[key] as { m: MotivoCxNeg | null; t: string } | null | undefined;
   if (!h) { out.push({ type: "acts", pt: "4px", items: [{ l: x.encargo ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [key]: { m: null, t: "" } }) }] }); return out; }
   const pg = x.pago, tarjeta = !!pg && (pg.estado === "held" || pg.estado === "captured" || pg.estado === "partially_refunded"), resta = pg ? money(pg.monto - pg.devuelto) : "";
-  const dinero = !tarjeta ? (pg ? E2("No queda dinero de la tarjeta por devolver.", "There is no card money left to refund.") : E2("Pagaba en efectivo o en el local: no hay dinero que devolver.", "They were paying cash or at the store: there is no money to refund."))
+  const dinero = !tarjeta ? (pg ? pg.estado === "failed" ? E2("La tarjeta no se dejó cobrar: no hay dinero que devolver.", "The card could not be charged: there is no money to refund.") : E2("No queda dinero de la tarjeta por devolver.", "There is no card money left to refund.") : E2("Pagaba en efectivo o en el local: no hay dinero que devolver.", "They were paying cash or at the store: there is no money to refund."))
     : pg!.estado === "held" ? E2(`Soltamos los ${resta} retenidos en su tarjeta: no se le cobra nada.`, `We release the ${resta} held on their card: they are not charged.`)
     : E2(`Le devolvemos todo al cliente (${resta}) a su tarjeta.`, `We refund the client in full (${resta}) to their card.`);
   const partes = [dinero, E2("El cliente recibe el aviso con el motivo.", "The client gets the notice with the reason."),

@@ -15,7 +15,7 @@ import { usd } from "./dinero-comun";
 type Bi = { es: string; en: string };
 /* Para el negocio: lo que lee quien lleva Cobros y, en `sin`, lo que lee el resto del equipo (qué hacer, sin montos ni lo que dijo el banco). */
 export type BiEquipo = Bi & { sin: Bi };
-type Leido = { id: string; num: string; kind: string; st: string; detail: string | null; mode: string | null; uid: string; biz: string; marca: string | null; pid: string | null; pi: string | null; pago: string | null; monto: number | null; codigo: string | null; pk: string | null; otra: boolean; cita: boolean; dicho: boolean; tienda: boolean; reservado: boolean; dia: string | null; sinsms: boolean };
+type Leido = { id: string; num: string; kind: string; st: string; detail: string | null; mode: string | null; uid: string; biz: string; marca: string | null; pid: string | null; pi: string | null; pago: string | null; monto: number | null; codigo: string | null; pk: string | null; otra: boolean; cita: boolean; dicho: boolean; tienda: boolean; reservado: boolean; comida: boolean; dia: string | null; sinsms: boolean };
 export type EstadoCobro = "cobrado" | "despues" | "nunca" | "sin";
 export type Dicho = { e: EstadoCobro; monto: string; cliente: Bi; negocio: BiEquipo };
 const NADA: Bi = { es: "", en: "" };
@@ -31,7 +31,7 @@ export const OTRA_TARJETA_SQL = `(o.pay_mode = 'app' and o.status in ('pending',
   or o.kind = 'hold' and o.stage is distinct from 'on_the_way' and o.details->>'como' in ('envio', 'pagado') and not exists (select 1 from operation_encargos en where en.operation_id = o.id)))`;
 const leer = async (opId: string): Promise<Leido | null> => (await qAcceso<Leido>({ sistema: "cobros" },
   `select o.id::text, o.number as num, o.kind, o.status as st, o.status_detail as detail, o.mode, o.user_id::text as uid, o.business_id as biz, o.details->>'cobroPorDecir' as marca,
-          p.id::text as pid, p.stripe_payment_intent as pi, p.status as pago, case when o.kind = 'market_order' and p.status = 'held' then least(h.monto, coalesce((o.details->>'approved_total')::int, h.monto)) else p.amount_cents end as monto, p.failure_code as codigo, p.kind as pk, ${OTRA_TARJETA_SQL} as otra, o.kind = 'appointment' and o.details ? 'depPorDecir' as cita, (o.kind = 'market_order' and o.details ? 'settled_at' or exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status <> 'pending')) as dicho, o.mode = 'pickup' and (o.kind = 'market_order' or o.details->>'como' = 'pagado') as tienda, (o.details->>'rubro' in ('salud', 'fe') or o.details->>'neutro' = 'true' or (select b.category_id in ('NEG-SALUD', 'NEG-NINOS') from businesses b where b.id = o.business_id)) is true as reservado, to_char(o.scheduled_at at time zone (select ci.timezone from cities ci where ci.id = o.city_id), 'YYYY-MM-DD') as dia, coalesce(o.details->>'sms', '') = 'false' as sinsms
+          p.id::text as pid, p.stripe_payment_intent as pi, p.status as pago, case when o.kind = 'market_order' and p.status = 'held' then least(h.monto, coalesce((o.details->>'approved_total')::int, h.monto)) else p.amount_cents end as monto, p.failure_code as codigo, p.kind as pk, ${OTRA_TARJETA_SQL} as otra, o.kind = 'appointment' and o.details ? 'depPorDecir' as cita, (o.kind = 'market_order' and o.details ? 'settled_at' or exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status <> 'pending')) as dicho, o.mode = 'pickup' and (o.kind = 'market_order' or o.details->>'como' = 'pagado') as tienda, (o.details->>'rubro' in ('salud', 'fe') or o.details->>'neutro' = 'true' or (select b.category_id in ('NEG-SALUD', 'NEG-NINOS') from businesses b where b.id = o.business_id)) is true as reservado, o.kind = 'order' and o.status = 'confirmed' and not exists (select 1 from operation_encargos en where en.operation_id = o.id) as comida, to_char(o.scheduled_at at time zone (select ci.timezone from cities ci where ci.id = o.city_id), 'YYYY-MM-DD') as dia, coalesce(o.details->>'sms', '') = 'false' as sinsms
      from operations o left join lateral (select * from payments z where z.operation_id = o.id and z.kind in ('full', 'deposit', 'extra') order by (z.status = 'held') desc, z.id desc limit 1) p on true
        left join lateral (select sum(coalesce(z.held_cents, z.amount_cents))::int as monto from payments z where z.operation_id = o.id and z.kind in ('full', 'extra') and z.status = 'held') h on true where o.id = $1::bigint`, [opId])).rows[0] ?? null;
 const estado = (o: Leido): EstadoCobro => { const p = pagoDicho(o.st, o.pago, o.codigo); return !p ? "sin" : depositoCobrado(p) ? "cobrado" : p === "held" ? "despues" : "nunca"; };
@@ -129,12 +129,14 @@ async function anotarMuerta(opId: string, p: Held, codigo: string): Promise<void
       es: `${o.num}: sigue en pie y el banco ya soltó lo retenido (${m}; ${codigo}). No se cobró nada y no se canceló nada: se les avisó a la persona y al negocio.`,
       en: `${o.num}: it still stands and the bank already released the hold (${m}; ${codigo}). Nothing was charged and nothing was cancelled: the person and the business were told.` } });
     // La cita confirmada que todavía no dijo su depósito lo dice ella (cita-deposito.ts).
-    if (!o.cita && !(await avisarSinRetencion({ ...o, pid: p.id, pi: p.pi, monto: p.monto }))) throw new Error(`${o.num}: el aviso de la retención que ya no sirve no les quedó a los dos`);
+    // El pedido de comida ya aceptado tiene los suyos (pedido-sin-cobro.ts), abajo: salen cuando el código ya está anotado.
+    if (!o.cita && !o.comida && !(await avisarSinRetencion({ ...o, pid: p.id, pi: p.pi, monto: p.monto }))) throw new Error(`${o.num}: el aviso de la retención que ya no sirve no les quedó a los dos`);
   }
   // Al final: si algo de arriba falla, la próxima vuelta lo repite (la alerta y los avisos salen una sola vez).
   const u = await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, codigo, p.pi]);
   // Mientras se avisaba, la persona puso otra tarjeta (el renglón ya tiene otra retención): esa no se toca y la alerta sobra.
   if (!u.rowCount) await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrar:${p.id}`, { es: "Cerrada sola: el cobro ya cambió.", en: "Closed by itself: the charge already changed." });
+  else if (sigue && o?.comida) await (await import("./pedido-sin-cobro")).decirSinCobro(opId); // lo que no quede lo manda barrerSinCobro
 }
 /* Antes de enviar o entregar: ¿el banco dijo un «no» claro? Si solo no contesta, no es un «no» (muerta: false) y se sigue. */
 export async function retencionMuerta(opId: string): Promise<{ muerta: boolean; monto: number }> {

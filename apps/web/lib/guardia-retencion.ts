@@ -91,7 +91,7 @@ export async function txConRetencion<T>(fn: (c: PoolClient, g: Pick<Guardia, "to
    después de la alerta (o a la vez: el commit que entró tarde); la de una operación que se quiere soltar (failure_code liberar:) no es esto. */
 export async function cerrarSueltasGuardadas(): Promise<number> {
   const L = (await qAcceso<{ pi: string }>({ sistema: "cobros" }, `select p.stripe_payment_intent as pi from money_alerts a join payments p on p.stripe_payment_intent = substr(a.subject_id, 8) join operations o on o.id = p.operation_id
-     where a.kind = 'hold_stuck' and a.subject_id like 'suelta:%' and a.at > now() - interval '10 days' and p.kind in ('full', 'deposit') and p.status in ('held', 'captured') and p.held_at > a.at - interval '2 minutes'
+     where a.kind = 'hold_stuck' and a.subject_id like 'suelta:%' and a.at > now() - interval '10 days' and p.status in ('held', 'captured') and p.held_at > a.at - interval '2 minutes'
        and coalesce(p.failure_code, '') not like 'liberar:%' and o.status in ('pending', 'change_proposed', 'confirmed', 'done')
        and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') limit 50`)).rows;
   let n = 0;

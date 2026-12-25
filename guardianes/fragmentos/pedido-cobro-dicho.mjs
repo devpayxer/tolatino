@@ -1,0 +1,52 @@
+// 25 dic (dinero) · Guardián pedidoCobroDicho (dinero: CE, nace con su «al revés»). Lo que se dice de un pedido con tarjeta sale de lo que pasó con el cobro. Afirma:
+//   (1) la retención de un pedido se suelta con su llave: antes de dejar el candado si no se guardó, y preguntando a la base cómo acabó cuando ya se pidió guardar.
+//   (2) el recibo sale solo con el cobro hecho, y cuando se cobra después sale entonces.
+//   (3) lo que ya no se deja cobrar se les dice a los dos, una vez, y el barrido repasa lo que no quedó.
+//   (4) la pantalla del cliente, la del panel y la del repartidor no dicen «retenido» ni «pagado» de lo que no se cobró.
+// Al revés: pruebas/alreves/alrevesPedidoCobroDicho.cjs. De punta a punta: pruebas/e2e/pedido-cobro-dicho.cjs.
+export const NOMBRE = "pedidoCobroDicho";
+export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
+  const G = NOMBRE, L = "apps/web/lib/", P = L + "pedir.ts", CO = L + "cobros.ts", R = L + "correo/recibos.ts", S = L + "pedido-sin-cobro.ts", B = L + "barrido.ts", GU = L + "guardia-retencion.ts", IT = L + "pagos/intento-tarjeta.ts", SE = L + "stripe-eventos.ts", RE = L + "repartidor.ts",
+    PC = "apps/web/app/(app)/pedido/[num]/Pedido.tsx", PP = "apps/web/app/panel/Pedidos.tsx", RP = "apps/web/app/repartidor/Repartidor.tsx";
+  for (const f of [P, CO, R, S, B, GU, IT, SE, RE, PC, PP, RP]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo que dice si un pedido se cobró");
+  const t = (f) => sinComent(f).replace(/\s+/g, " "), si = (f, m, ...xs) => { const s = t(f); if (xs.some((x) => !s.includes(x))) falla(G, f, 0, m); };
+  // (1)
+  { const d = t(L + "deposito-comun.ts"), set = /CAPTURA_TERMINAL = new Set\(\[([^\]]*)\]\)/.exec(d)?.[1], sql = /CAPTURA_TERMINAL_SQL = `\(([^)]*)\)`/.exec(d)?.[1];
+    if (!set || !sql || set.replace(/"/g, "'") !== sql) falla(G, L + "deposito-comun.ts", 0, "los códigos de «ya no se deja cobrar» son los mismos en el código y en la consulta"); }
+  si(CO, "retenerPedido devuelve la llave con la que retuvo", "return { ...r, comision: fee, servicio, llave: base };");
+  const p = t(P), a = p.indexOf("dinero = guardia(c);"), ret = p.indexOf("ret = await retenerPedido({"), sp = p.indexOf("await dinero.tomar(retenido);"), ins = p.indexOf("insert into operations (", ret), man = p.indexOf("await dinero.guardar();", ins), f0 = p.indexOf("await dinero.fallo();", man);
+  if (a < 0 || ret < a || sp < ret || ins < sp || man < ins || f0 < man || p.slice(ret, f0).includes('query("commit")')) falla(G, P, 0, "un pedido con dinero retenido se guarda por la guardia: tomar tras retener, guardar en vez del commit y fallo en el catch");
+  si(P, "la petición que no se guarda suelta la retención antes de dejar el candado", "if (!g.ok) { await dinero.deshacer(); return g; }");
+  si(GU, "lo que no se pidió guardar se suelta con el candado puesto, antes de deshacer", 'query("rollback to savepoint guardia_retencion")');
+  si(GU, "antes del commit se anota qué transacción es", "pg_current_xact_id()", 'pedido = true; await c.query("commit");');
+  si(GU, "si se perdió la respuesta del commit, se suelta solo cuando la base dice que no quedó; si no se sabe, queda la alerta", 'if (fin === "no") return suelta(mias);', "await noSeSabe(");
+  si(GU, "antes de guardar se toma el candado de la retención y se mira que nadie la esté soltando", "[candadoRetencion(r.pi)]); if ((await c.query(`select 1 from payment_actions where pi = $1::text and status = 'soltada'`, [r.pi])).rowCount) throw");
+  si(CO, "con la llave gastada se mira otra vez si el otro envío la guardó", 'if (!x.pago && (await seGuardoMientras(pi))) return "guardada"; return "suelta";', "[candadoRetencion(pi)]);");
+  si(IT, "lo retenido sin compra también se averigua, salvo lo que ya respalda una", "i.status = 'retenido' and i.sent_at > now() - interval '2 days'", "not exists (select 1 from payments p where p.stripe_payment_intent = i.payment_intent)", "not exists (select 1 from sponsorship_payments s where s.pi = i.payment_intent)");
+  si(IT, "lo que el banco no contestó y nadie volvió a tocar se averigua en el barrido, y un toque a la vez espera", "update card_attempts set status = 'revisar'", "and status in ('enviado', 'sin_respuesta', 'retenido', 'accion')`, [f.id])).rowCount) return espera;");
+  si(B, "el barrido averigua los intentos sin respuesta y cierra las alertas de lo que ya se guardó", '["tarjetasSinRespuesta",', '["sueltasGuardadas",');
+  // (2)
+  si(R, "el recibo de un pedido sale solo si se cobró", "if (!p0 || (p0.pago && !depositoCobrado(p0.pago.estado))) return;");
+  si(CO, "un pedido que se cobra después manda su recibo entonces", 'if (tocada) await (await import("./correo/recibos")).reciboPedido(opId)');
+  si(SE, "el recibo sale también cuando el cobro lo anota el aviso de la pasarela", 'if (op) await (await import("@/lib/correo/recibos")).reciboPedido(op);');
+  // (3)
+  si(CO, "lo que ya no se deja cobrar se le dice a quien pidió y al negocio", 'if (CAPTURA_TERMINAL.has(codigo)) await (await import("./pedido-sin-cobro")).decirSinCobro(opId);');
+  si(S, "solo se dice que no se cobró cuando la base dice que ya no se puede", 'if (!o || pagoDicho(o.st, o.pago, o.codigo) !== "failed") return true;');
+  si(SE, "la retención de un pedido aceptado que canceló la pasarela también se dice", 'if (op) await (await import("@/lib/pedido-sin-cobro")).decirSinCobro(op);');
+  // Con el pedido en pie, el aviso de la pasarela no lo da por soltado: lo mira el vigilante (cobro-dicho.ts), que anota el código y DESPUÉS lo dice.
+  si(SE, "la de un pedido en pie que canceló la pasarela sigue anotada y la mira el vigilante", "set hold_checked_at = null, updated_at = now() from operations o", "if (vivo.rowCount) return null;");
+  si(L + "cobro-dicho.ts", "el vigilante anota el código y después dice el pedido por su camino, no dos veces", "if (!o.cita && !o.comida && !(await avisarSinRetencion(", 'else if (sigue && o?.comida) await (await import("./pedido-sin-cobro")).decirSinCobro(opId);');
+  si(S, "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco", 'sin: o.st === "confirmed" && !o.camino ? NO_ENTREGUES : SIN_CONFIRMAR } }');
+  si(S, "cada aviso de «no se cobró» va una sola vez", "unaVez: `ord_sin_cobro:${opId}`", "unaVez: `biz_ord_sin_cobro:${opId}`");
+  const s = t(S), f1 = s.indexOf("if (cliente === false || !negocio) return false;"), an = s.indexOf("insert into notif_once (key) values ($1)");
+  if (f1 < 0 || an < f1) falla(G, S, 0, "se da por dicho solo cuando les quedó a los dos");
+  si(B, "el barrido repasa los avisos de «no se cobró» que no quedaron", '["pedidosSinCobro", async () => (await import("./pedido-sin-cobro")).barrerSinCobro()],');
+  // (4)
+  si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
+  si(CO, "el panel dice el cobro por pagoDicho", "estado: pagoDicho(st, v.estado, codigo)!");
+  si(PC, "aceptado y sin cobrar es «cobro pendiente», no «se cobra al aceptar»", 'g?.estado === "held" && ["confirmed", "done"].includes(p.status) ? E2(`COBRO PENDIENTE');
+  si(PC, "el cliente ve que no se le cobró", "failed: E2(`NO SE PUDO COBRAR");
+  si(PP, "el panel avisa del cobro pendiente y del que ya no se puede, en todo pedido", 'if (enPie && x.pago?.estado === "held") out.push(', 'if (enPie && x.pago?.estado === "failed") out.push(');
+  si(RE, "el repartidor sabe si la tarjeta todavía no se cobró", 'sinCobrar: x.pay_mode === "app" && !x.mercado && ["held", "released"].includes(x.pay_status ?? "")');
+  if ((t(RP).match(/: x\.sinCobrar \? E2\(/g) ?? []).length !== 2 || (t(RP).match(/x\.pagado \? E2\(/g) ?? []).length !== 2) falla(G, RP, 0, "el repartidor no dice «pagado» de lo que no se cobró");
+}

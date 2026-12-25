@@ -41,7 +41,7 @@ export function SinSenalRep() {
       { k: E2("RECOGER EN", "PICK UP AT"), v: `${x.negocio}${x.dirNegocio ? ` · ${x.dirNegocio}` : ""}` },
       { k: E2("ENTREGAR EN", "DELIVER TO"), v: [x.calle, x.apto, x.zip].filter(Boolean).join(" · ") || E2("Sin dirección", "No address") },
       ...(x.indicaciones ? [{ k: E2("INDICACIONES", "NOTES"), v: x.indicaciones }] : []),
-      { k: E2("COBRO", "PAYMENT"), v: x.efectivo != null ? E2(`Cobrar ${money(x.efectivo)} en efectivo`, `Collect ${money(x.efectivo)} in cash`) : E2("Pagado en la app", "Paid in the app") },
+      { k: E2("COBRO", "PAYMENT"), v: x.efectivo != null ? E2(`Cobrar ${money(x.efectivo)} en efectivo`, `Collect ${money(x.efectivo)} in cash`) : x.pagado ? E2("Pagado en la app", "Paid in the app") : E2("Con tarjeta: no le cobres tú", "By card: do not collect it") },
     ] });
     B.push({ type: "acts", items: [{ l: E2("Abrir mapa", "Open map"), v: "secondary", icon: "pin", onClick: () => { void abrirFuera(urlComoLlegar({ dir: `${x.calle ?? ""}, ${x.zip ?? ""}` })); } }] });
   }
