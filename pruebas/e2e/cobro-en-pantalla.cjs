@@ -77,6 +77,7 @@ corre(async () => {
     { const x = await pide('envio', '0404'); bien(await x.paso('tengo'), 'tengo'); await mira('tienda por enviar · panel', x.du, deten(x, 'apt'), x.num, [[/Retenido \$[\d.,]+ · se cobra al enviarlo/, /Held \$[\d.,]+ · charged when it ships/], [/Al marcarlo «Enviado» se cobran/, /Marking it “Shipped” charges/]], [PDUDA[0], PDUDA[1]]);
       bien(await x.paso('enviado'), 'enviado'); await mira('tienda en camino sin saber · panel', x.du, deten(x, 'apt'), x.num, [PDUDA, [/En camino\./, /On its way\./]], [/se cobra al enviarlo|charged when it ships/, RETP, MAL]);
       bien(await x.paso('entregado'), 'entregado'); await mira('tienda entregado sin saber · panel', x.du, deten(x, 'apt'), x.num, [PDUDA], [/se cobra al enviarlo|charged when it ships|cobrado en línea|charged online/, MAL]); }
+    for (const m of ['envio', 'pagado']) { const x = await pide(m); await cae(x); await mira(`${m} por confirmar, tarjeta caída · panel`, x.du, deten(x, 'apt'), x.num, [PNO], [RETP, /se cobra al enviarlo|charged when it ships/]); }
     { const x = await pide('envio'); bien(await x.paso('tengo'), 'tengo'); await cae(x); const u = await solo(x), NUNCA = [/se cobra al enviarlo|charged when it ships|se cobran \$|charges \$/, /^\s*(?:Enviado|Shipped)\s*$/m, RETP];
       await mira('tienda tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [[/no lo envíes/, /do not ship it/], [/suelta el apartado\./, /release the hold\./], PNO], NUNCA);
       await mira('tienda tarjeta caída · equipo', u, deten(x, 'apt'), x.num, [[/no lo envíes/, /do not ship it/], AVISA], [...NUNCA, /suelta el apartado|, release the hold/]);
@@ -89,7 +90,7 @@ corre(async () => {
     { const x = await pide('pagado'); bien(await x.paso('tengo'), 'tengo'); await cae(x); const DICE = [/se cobra cuando te lo entregan|se cobran cuando te lo entregan|en ese momento se cobra|charged when they hand it over|that is when you are charged/i, MAL];
       await mira('recogida tarjeta caída · cliente', x.C.id, `/apartado/${x.num}`, x.num, [ELIGE, [/TOTAL · NO SE COBRÓ/, /TOTAL · NOT CHARGED/]], DICE);
       await ido(x, 'recogida ida tarjeta caída · cliente', `/apartado/${x.num}`, [NO], DICE);
-      await mira('recogida tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [PNO], [RETP]);
+      await mira('recogida tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [PNO, [/Guárdalo hasta/, /Keep it until/]], [RETP, /(?:hasta|until) [^\n]*\.\./]);
       await mira('recogida tarjeta caída · lista', x.du, `/panel/${x.b}/hoy`, x.num, [[/NO SE COBRÓ/, /NOT CHARGED/]], []); }
     { const x = await M.peso({ lb: 2 }); await cae(x); const u = await solo(x);
       const rec = async () => { await q(`update operations set details = details || jsonb_build_object('weighed_at', now() - interval '11 minutes') where number = $1`, [x.num]); await MER.vencerMercado({ numero: x.num }); return (await q1(`select details ? 'rec10' as r from operations where number = $1`, [x.num])).r; };

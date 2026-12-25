@@ -33,8 +33,8 @@ function cuando(es: boolean, f: string, m: number) { const d = new Date(`${f}T12
 /* A-2 · Lo pagado en línea se dice según el cobro, nunca según lo que se eligió al apartar (details.como): retenido, cobrado, devuelto, soltado o sin cobro. */
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const SIN_SEGUIR = ["declined", "expired", "cancelled"];
-/* Ya aceptado y sin cobrar: con un «no» del banco, que no se cobró; ya enviado o entregado y sin respuesta, que no está confirmado. Lo demás, undefined. */
-const sinCobrar = (c: Ctx, x: { st: string; ship: boolean; etapa?: string | null; cobro: Cobro }) => (x.cobro.cob > 0 || !["confirmed", "done"].includes(x.st) ? undefined
+/* Sin cobrar: con un «no» del banco (también por confirmar), que no se cobró; ya enviado o entregado y sin respuesta, que no está confirmado. Lo demás, undefined. */
+const sinCobrar = (c: Ctx, x: { st: string; ship: boolean; etapa?: string | null; cobro: Cobro }) => (x.cobro.cob > 0 || SIN_SEGUIR.includes(x.st) ? undefined
   : (x.cobro.nunca ?? 0) > 0 ? rotuloPago("confirmed", "failed", c.E2) : (x.cobro.pend ?? 0) > 0 && (x.st === "done" || x.etapa === "on_the_way") ? rotuloPago("confirmed", "held", c.E2) : undefined);
 function dineroApartado(c: Ctx, x: { st: string; ship: boolean; etapa?: string | null; cobro: Cobro }): string {
   const { E2 } = c, k = x.cobro, muerto = SIN_SEGUIR.includes(x.st);
@@ -134,7 +134,7 @@ export function apartadoDetalle(c: Ctx): Sec {
   } else if (x.st === "confirmed" && x.pagado && x.recoger) {
     // P-1 · Pagado en línea: se entrega con su código (o su identificación, desde la hora que eligió) y en ese momento se cobra. El código nunca llega aquí.
     const R = x.recoger, key = `aptC:${x.numero}`, val = (c.ui[key] as string | undefined) ?? "";
-    const fh = (iso: string, l: string) => new Date(iso).toLocaleString(l, { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const fh = (iso: string, l: string) => new Date(iso).toLocaleString(l, { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\.$/, "");
     const entregar = (a: { codigo?: string; identificacion?: boolean }) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, { que: "recogio", ...a }), (r: { cobro?: "cobrado" | "pendiente"; monto?: number }) => r.cobro === "pendiente"
       ? E2(`Listo: entrégaselo. El cobro de ${money(r.monto ?? x.tot)} está en camino.`, `Done: hand it over. The ${money(r.monto ?? x.tot)} charge is on its way.`)
       : E2(`Listo: entrégaselo. Cobrado ${money(r.monto ?? x.tot)}.`, `Done: hand it over. ${money(r.monto ?? x.tot)} charged.`), () => c.setUi({ [key]: "" }));
