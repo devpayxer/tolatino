@@ -1,4 +1,5 @@
 import "server-only";
+import { EMER_AUTO } from "./catalogo-auto-comun";
 import type { PoolClient } from "pg";
 import { CARA_NEG, LOGO_NEG } from "./foto-se-ve";
 import { cfgSql, valor, valores } from "./config";
@@ -1332,13 +1333,7 @@ export const EMER: Record<string, [string, string, string[]]> = {
   "e:tormenta": ["Daño por tormenta", "Storm damage", ["NEG-HOGAR-01", "NEG-HOGAR-23", "NEG-HOGAR-36"]],
 };
 /* Urgencias de Auto: la clave (el negocio las marca en su servicio de grúa con svc_attrs.sym), el rótulo y las subcategorías que las atienden. */
-export const EMER_AUTO: Record<string, [string, string, string[]]> = {
-  "u:grua": ["Remolque", "Tow", ["NEG-AUTO-34"]],
-  "u:ponch": ["Ponchadura", "Flat tire", ["NEG-AUTO-35"]],
-  "u:gas": ["Sin gasolina", "Out of gas", ["NEG-AUTO-35"]],
-  "u:corr": ["Paso de corriente", "Jump start", ["NEG-AUTO-15", "NEG-AUTO-35"]],
-  "u:llave": ["Abrir el carro", "Car lockout", ["NEG-AUTO-33"]],
-};
+export { EMER_AUTO };
 /* El registro del motor por rubro: el rubro sale del prefijo de la clave del tipo («e:» Hogar, «u:» Auto). */
 export type RubroEm = "hogar" | "auto";
 export const MOTOR_EM: Record<RubroEm, { cat: string; k: string; tipos: Record<string, [string, string, string[]]>; linea: Bi; lugar: "casa" | "punto" }> = {
@@ -1364,7 +1359,7 @@ const GRUA_SIN_MARCAR = `i.template_id is null and item_subcategoria(i.id) = any
 type GruaVista = { id: string; tpl: string | null; sub: string | null; a: unknown };
 export const marcasU = (a: unknown): string[] => { const z = (a as { sym?: unknown } | null)?.sym; return Array.isArray(z) ? z.map(String).filter((x) => x.startsWith("u:")) : []; };
 export const gruaSinMarcarVale = (s: GruaVista, vivas: GruaVista[]): boolean =>
-  !s.tpl && !!s.sub && Object.keys(EMER_AUTO).some((ek) => SOLO_DE(ek).includes(s.sub!)) && !vivas.some((g) => g.id !== s.id && g.sub === s.sub && (!g.tpl || marcasU(g.a).length > 0));
+  !s.tpl && !!s.sub && Object.keys(EMER_AUTO).some((ek) => SOLO_DE(ek).includes(s.sub!)) && vivas.filter((g) => g.sub === s.sub && (!g.tpl || marcasU(g.a).length > 0)).length <= 1; // `vivas` la trae a ella: es la única
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
 /* `de`: la solicitud que vuelve a salir. Su casa (no la que hoy sea la de siempre) y sin quien ya la tomó y no fue (request_targets.fell_at). `techo`: sale sola, y solo a quien hoy no pide más. */
 async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, de: { rid: string; casa: string | null; techo?: number | null } | null = null): Promise<CandEm[]> {
