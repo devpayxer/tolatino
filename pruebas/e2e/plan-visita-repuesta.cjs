@@ -218,7 +218,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const V = await AY.ayudaDeCita(yo, a); ok(V.puede === true, 'la ayuda está abierta', { p: V.puede, m: V.motivo }); }
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, `now() - interval '4 days'`), b = await visita(p, `now() - interval '4 days'`); await q(`update operations set details = details - 'plan' where number = $1`, [b]);
       // Primero se pregunta a los dos; se cierra cuando pasa la fecha que se les dijo sin que nadie conteste (cita-silencio).
-      for (const n of [a, b]) await F.vencerCitas({ numero: n }); const pre = await det(a); ok(pre.st === 'confirmed' && !pre.d.repuesta && !!pre.d.sm?.p1, 'primero se pregunta: ni se cierra ni se repone todavía', pre.d);
+      // De noche no se pregunta (DE_DIA): aquí es mediodía en su ciudad, corra la prueba a la hora que corra.
+      const tz0 = (await v1(`select timezone as z from cities where id = 'hzl'`)).z, h = new Date().getUTCHours() - 12; await q(`update cities set timezone = $1 where id = 'hzl'`, [`Etc/GMT${h >= 0 ? '+' : ''}${h}`]);
+      for (const n of [a, b]) await F.vencerCitas({ numero: n }); await q(`update cities set timezone = $1 where id = 'hzl'`, [tz0]); const pre = await det(a); ok(pre.st === 'confirmed' && !pre.d.repuesta && !!pre.d.sm?.p1, 'primero se pregunta: ni se cierra ni se repone todavía', pre.d);
       await q(`update operations set details = jsonb_set(details, '{sm}', details->'sm' || jsonb_build_object('p2', now() - interval '1 day', 'hasta', now() - interval '1 minute')) where number = any($1)`, [[a, b]]);
       await abre(async () => { for (const n of [a, a, b]) await F.vencerCitas({ numero: n }); });
       const o = await det(a), t = avisados.filter((z) => z.u === yo && z.tpl === 'plan_repone'), ob = await det(b);

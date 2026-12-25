@@ -24,11 +24,12 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     const cada = async (quien, url, nombre, hacer) => { for (const v of VISTAS) for (const lang of ['es', 'en']) { const p = await tab(quien, v, lang); await ir(p, url); const en = await hacer(p, lang === 'es', `${v.k} ${lang}`); if (FOTOS) { if (en) await en.scrollIntoViewIfNeeded(); await p.waitForTimeout(350); await p.screenshot({ path: `${FOTOS}/${nombre}-${v.k}-${lang}.png` }); } } };
 
     console.log('1 · Los que se ven');
+    sql(`insert into business_stats_cache (business_id) values ('${N.id}') on conflict do nothing`); // sin ella su página no abre
     sql(`insert into item_sections (business_id, module, name) values ('${N.id}', 'svc', '{"es":"Plomería","en":"Plumbing"}')`);
     const svc = (es, en, cents) => primero(sql(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, duration_min, sell, status, svc_attrs) select '${N.id}', 'svc', max(id), '{"es":"${es}","en":"${en}"}', ${cents}, 'fijo', 60, true, 'live', '{}'::jsonb from item_sections where business_id = '${N.id}' returning id`));
-    svc('Destape de drenaje', 'Drain cleaning', 18500); const sin = svc('Cambio de llave', 'Faucet swap', 'null');
+    svc('Destape de drenaje', 'Drain cleaning', 18500); const sin = svc('Cambio de llave', 'Faucet swap', 0); sql(`update items set subcategory_id = 'NEG-HOGAR-01' where id = ${sin}`); // del catálogo y en $0: todavía sin precio
     await cada(Dora, `/panel/${N.id}/vendes/servicios`, 'panel-cuantos-se-ven', (p, es, m) => hay(p, es ? /^1 de 2 se ven en tu página$/ : /^1 of 2 show on your page$/, `${m}: el que no tiene precio no cuenta`));
-    { const p = await tab(Ana, VISTAS[0], 'es'); await ir(p, `/n/${N.id}?tab=svc`); const t = await texto(p); ok(/Destape de drenaje/.test(t) && !/Cambio de llave/.test(t), 'y es lo que sale en su página'); }
+    { const p = await tab(Ana, VISTAS[0], 'es'); await ir(p, `/n/${N.id}?tab=svc`); const t = await texto(p); ok(/Destape de drenaje/.test(t) && !/Cambio de llave/.test(t), 'y es lo que sale en su página', t.slice(0, 700)); }
     sql(`update items set price_cents = 9500 where id = ${sin}`); { const p = await tab(Dora, VISTAS[0], 'es'); await ir(p, `/panel/${N.id}/vendes/servicios`); await hay(p, /^2 de 2 se ven en tu página$/, 'con su precio, cuentan los dos'); }
 
     console.log('2 · La visita que ya está cubierta');
@@ -44,6 +45,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     for (const v of VISTAS) { const p = await tab(Ana, v, 'es'), calle = `${40 + ++i} N Laurel St`; await ir(p, '/cuenta/casas'); await p.getByRole('button', { name: 'Agregar casa', exact: true }).first().click(); await p.waitForURL(/\/cuenta\/direcciones\/nueva/);
       await p.getByPlaceholder('58 W Oak St').first().fill(calle); await p.locator('input[inputmode="numeric"]').first().fill('18201'); await p.getByRole('button', { name: /^Guardar/ }).last().click(); await p.waitForURL(/\/cuenta\/casas\?dir=/, { timeout: 20000 });
       const g = p.getByRole('button', { name: 'Guardar casa', exact: true }).first(); await g.waitFor({ timeout: 20000 }); ok((await texto(p)).includes(calle), `${v.k}: al volver, el formulario de ${calle} ya está abierto`); if (FOTOS) await p.screenshot({ path: `${FOTOS}/agregar-casa-${v.k}-es.png` });
+      for (const b of ['Casa', 'Soy dueño']) await p.getByText(b, { exact: true }).first().click();
       await g.click(); for (let k = 0; k < 60 && sql(`select count(*) from user_homes where user_id = '${Ana.id}'`) !== String(1 + i); k++) await p.waitForTimeout(200); ok(sql(`select count(*) from user_homes where user_id = '${Ana.id}'`) === String(1 + i), `${v.k}: la casa queda guardada`); }
     { const p = await tab(Ana, VISTAS[0], 'es'); await ir(p, `/cuenta/casas?dir=${ajena}`); ok(!(await p.getByRole('button', { name: 'Guardar casa', exact: true }).count()) && !(await texto(p)).includes('Ajena'), 'con la dirección de otra persona en el enlace no se abre nada'); }
 
