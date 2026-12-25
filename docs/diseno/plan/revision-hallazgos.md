@@ -1168,13 +1168,13 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 
 Dónde: `/fiesta/F-…` › Cancelar la fecha, teléfono ES y computadora EN. Pasos: 1) la hoja dice «es gratis»; 2) vence el plazo; 3) «Sí, cancelar». Se ve: no cancela, y eso está bien, pero la hoja se cierra, el error sale arriba, fuera de la vista en el teléfono, y al abrirla otra vez sigue diciendo «es gratis». Debería enseñar el costo nuevo y volver a preguntar, como en citas. Código: `apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx:30`.
 
-**Comprobación:** visto en F-5103 y F-5106, dos veces en cada una; confirmado en el código. Arreglado en `claude/carril-fiestas` (84566f1d2, Paquete 6), sin servir.
+**Comprobación:** visto en F-5103 y F-5106, dos veces en cada una; confirmado en el código. Arreglado en `claude/carril-fiestas` (84566f1d2), servido con la 7.
 
 ### FIE-2 · Un negocio de fiestas sin Cobros dice «No pide» depósito y, al lado, que se retiene · se nota
 
 Dónde: ficha de `dj-el-cibaeno`, teléfono ES y computadora EN. Código: textos fijos en `apps/web/app/(app)/n/[id]/Fiesta.tsx:247`, `:249`, `:250` y `:254`.
 
-**Comprobación:** visto dos veces; confirmado en el código. Misma clase que AUT-43. Arreglado en `claude/carril-pais` (8bbad7222), sin servir.
+**Comprobación:** visto dos veces; confirmado en el código. Misma clase que AUT-43. Arreglado en `claude/carril-pais` (8bbad7222), servido con la 7 y repetido.
 
 De Fiestas FI-1a pasa lo demás que se miró: la política antes de la tarjeta, cancelar a tiempo, arrepentirse, cancelar tarde y conservar la política de lo ya pedido (F-5101 a F-5106). No se probaron el día de la fiesta ni lo que hace el equipo.
 
@@ -1412,7 +1412,7 @@ Panel › la cita, después de «Llegué» y los 15 minutos de espera. Un toque 
 
 ## Repetido sobre `8896f236d` (24 dic, copia local limpia): SOP-1
 
-**SOP-1 arreglado.** Va para la subida 7; en el sandbox todavía no está. En Soporte se escribe $2,000, dice el tope, se corrige y sale solo el monto corregido:
+**SOP-1 arreglado.** Va para la subida 8; no viajó en la 7 (repetido sobre `4c290b3e8`, el 25 dic: sigue igual que antes). En Soporte se escribe $2,000, dice el tope, se corrige y sale solo el monto corregido:
 
 - Cita de un cobro, teléfono, en la misma hoja: $30 (C-4829).
 - Pedido, computadora, en la misma hoja: $5 (1001).
@@ -1442,7 +1442,7 @@ Unión de Mercados y rentas con citas y Belleza; va para la subida 7. Colas › 
 
 Ficha: «Hasta $30.00». Se escribe $35 y contesta «Puedes devolver hasta $8». Con el de $8 en disputa contesta que no se devuelve nada, y sí salen los $30. No sale dinero equivocado. Repetido en teléfono ES y computadora EN. Código: `app/admin/acciones-colas.ts`, el `order by` que elige el cobro cae en el más nuevo si ninguno alcanza; debería caer en el que más tiene.
 
-**Visto arreglado en copia, `080bcd130` (24 dic).** Teléfono ES y computadora EN, con y sin el de $8 en disputa: $35 contesta «Puedes devolver hasta $30» y no sale nada; $30 sale entero, del cobro de $30. Falta que se sirva.
+**Visto arreglado en copia, `080bcd130` (24 dic).** Teléfono ES y computadora EN, con y sin el de $8 en disputa: $35 contesta «Puedes devolver hasta $30» y no sale nada; $30 sale entero, del cobro de $30. Servido con la 7: ver «Repetido sobre la 7».
 
 ### MER-61 · Dos personas del equipo deciden a la vez: dice «Stripe no pudo con el resto» y sí salió todo · menor (nuevo)
 
@@ -1469,7 +1469,7 @@ Si el barrido de las deudas llega antes que el aviso, el que paga en el mercado 
 
 Cobro de $22 en revisión y el banco devuelve $5: quedan $17 y la página dice $12. Con $15: quedan $7 y dice «No se cobró nada» o que los $22 van en camino. No se mueve dinero. Código: `lib/mercado.ts:760`, `803` y `820`: `cobro_queda` ya trae restado lo del banco.
 
-**MER-63, 64 y 65: vistos arreglados en copia, `023cd3d45` (25 dic).** Base nueva. Falta que se sirvan.
+**MER-63, 64 y 65: vistos arreglados en copia, `023cd3d45` (25 dic).** Base nueva. Servidos con la 7: ver «Repetido sobre la 7».
 - MER-63: 18 combinaciones de nota posterior y barrido, ninguna devuelve sola; la alerta nueva sigue abierta. Sin pantalla.
 - MER-64: en una tanda larga, el que paga en el mercado recibe el aviso de vencido, una vez. Con tarjeta, solo el del dinero. Sin pantalla.
 - MER-65: página del pedido en teléfono ES y computadora EN: con $5 del banco dice $17, con $15 dice $7.
@@ -1539,3 +1539,22 @@ Con estos tres, los 14 que frenaban Autos están vistos arreglados. Los otros 11
 3. En su panel, esa solicitud: sin teléfono antes de confirmar; con teléfono y «Llamar» después.
 4. Un taller manda un estimado: el cliente lo abre, elige arreglos y el botón dice lo mismo que se retiene.
 5. Un diagnóstico sin aprobar ningún arreglo: al cerrar, se paga solo el diagnóstico.
+
+## Repetido sobre la 7, `4c290b3e8` (25 dic, mismo commit, en copia)
+
+Mismo commit que el sandbox, en copia con base nueva: no se abrió el sandbox. Teléfono ES y computadora EN. Los pedidos, los cobros y la parte que devuelve el banco se pusieron en la base; lo demás se hizo en la app.
+
+**Arreglados:**
+
+- **CAT-7:** «Cancelar» pregunta antes, y al confirmar el pedido sale cancelado, sin la línea de pasos y con «No se cobró nada». En el panel ya no dice «Total real».
+- **MER-60:** con un cobro de $30 y otro de $8, $35 contesta «Puedes devolver hasta $30» y $30 sale entero, del cobro de $30.
+- **MER-65:** nadie abrió y el cobro de $22 está en revisión: con $5 devueltos por el banco dice $17, y con $15 dice $7.
+- **MER-63 y MER-64:** sin pantalla. `mercado-no-puede` 167, `salidas-tienda` 258, `purga-devolucion` 55 y `fusion-dinero` 32, sin rojas.
+- **DOC-1:** un consultorio que solo atiende con seguro dice «Solo con seguro».
+- **DOC-2:** «Agregar otro seguro» abre el formulario al primer toque.
+- **FIE-2:** `dj-el-cibaeno`, sin Cobros, dice «No pide» y «sin depósito»; ya no habla de retener.
+- **FIE-1 y REN-1 a REN-10:** ya vistos en pantalla antes; aquí, sus pruebas (`fi1a-*`, `renta4f`, `renta-devuelve`, `s70-renta`), sin rojas.
+
+**Sigue sin servir: SOP-1.** Se escribe $2,000, dice el tope, y al corregir a $20 contesta que «ya se devolvieron $2,000» y no sale nada, en ES y EN. Su arreglo (`8896f236d`) está en `19a8acf86`, la 8. Mientras tanto, la cola de ayuda sí acepta el monto corregido.
+
+GUA-2, HOG-6 y HOG-7 van con Hogar 2.
