@@ -96,6 +96,27 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       ok(new RegExp(`${T('Confirmada', 'Confirmed')}[^#]{0,60}${hm.a}[^#]{0,40}${T('Cancelada', 'Cancelled')} ${hm.c}`).test(t), `«Confirmada» a las ${hm.a} y «Cancelada» a las ${hm.c}`) || console.log(t.slice(0, 1500));
       await p.context().close();
     }
+    // 25 dic (Autos) · Antes del estimado, la cita de un taller que cobra con tarjeta dice que el resto se retiene al responderlo; sin tarjeta, o con precio cerrado, se paga en el local.
+    console.log('auto · 7 · Antes del estimado: cómo se paga, para el cliente y en el panel');
+    const T7 = N.auto, cargos = (on) => db.query(`update stripe_accounts set charges_enabled = $2 where business_id = $1`, [T7.id, on]);
+    const TJ = { es: /Al responder el estimado/i, en: /When you answer the estimate/i }, RET = { es: /se retiene en tu tarjeta y se cobra al terminar\. Si no llegas a responder uno, lo pagas en el local\./, en: /held on your card and charged when they finish\. If you do not get to answer one, you pay at the shop\./ };
+    const PN = { es: /Al responder tu estimado, el resto se retiene en su tarjeta y se cobra al entregar el carro/, en: /When they answer your estimate, the rest is held on their card and charged when you hand back the car/ }, LOC = { es: /en el local|Efectivo o tarjeta/, en: /at the shop|Cash or card/ };
+    const det = async (p, x) => { await p.goto(B + `/panel/${T7.id}/hoy?det=cita:${x.num}`); await visto(p.getByText(x.num)).waitFor({ timeout: 20000 }); await hasta(async () => /Nada se hace ni se cobra|Nothing is done or charged/.test(await texto(p))); return texto(p); };
+    const con = await cita(T7, cli, 'auto', { dep: 5000, paso: null }), fijo = await cita(T7, cli, 'auto', { paso: null }), desde = await cita(T7, cli, 'auto', { paso: null });
+    await db.query(`update operations set details = details || '{"k":"fijo"}'::jsonb where id = $1::bigint`, [fijo.id]); await db.query(`update operations set details = details || '{"k":"desde","desde":true}'::jsonb where id = $1::bigint`, [desde.id]);
+    for (const [lang, pc] of [['es', false], ['en', true]]) {
+      const s = `${lang}-${pc ? 'compu' : 'tel'}`, p = await nav(cli, lang, pc), d = await nav(T7.u, lang, pc);
+      await cargos(true); await abre(p, con); let t = await texto(p);
+      ok(TJ[lang].test(t) && RET[lang].test(t) && !/Efectivo o tarjeta|Cash or card/.test(t), `${s}: el diagnóstico dice que se retiene al responder`); await foto(p, p.getByText(TJ[lang]), `antes-cliente-${s}`);
+      await abre(p, desde); t = await texto(p); ok(TJ[lang].test(t) && RET[lang].test(t), `${s}: y uno con precio «desde»`);
+      await abre(p, fijo); t = await texto(p); ok(!TJ[lang].test(t) && LOC[lang].test(t), `${s}: el de precio cerrado sigue en el local`);
+      t = await det(d, con); ok(PN[lang].test(t) && !/Cobras el resto en el taller|Collect the rest at the shop/.test(t), `${s}: el panel dice lo mismo`); await foto(d, d.getByText(PN[lang]), `antes-panel-${s}`);
+      await cargos(false); await abre(p, con); t = await texto(p); ok(!TJ[lang].test(t) && LOC[lang].test(t), `${s}: sin cobrar con tarjeta, en el local`);
+      t = await det(d, con); ok(!PN[lang].test(t) && /Cobras el resto en el taller|Collect the rest at the shop/.test(t), `${s}: y el panel también`); await cargos(true);
+      await p.context().close(); await d.context().close();
+    }
+    await db.query(`update operations set status_detail = 'ready' where id = $1::bigint`, [con.id]);
+    { const p = await nav(cli, 'es', false); await abre(p, con); const t = await texto(p); ok(!TJ.es.test(t) && /en el local/.test(t), 'terminado sin mandar estimado: se paga en el local'); await p.context().close(); }
     ok(err.length === 0, `sin errores en la pantalla ${err.join(' | ').slice(0, 300)}`);
   } catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e && e.stack ? e.stack.split('\n').slice(0, 6).join(' | ') : e}`); }
   finally {
