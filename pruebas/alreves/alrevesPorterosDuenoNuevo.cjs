@@ -2,6 +2,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const RZ = ENT.RAIZ, G = 'porterosDelDuenoNuevo';
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // la 1370 (S-129) vuelve a definir dos funciones de la 1248
 const M = 'packages/db/migrations/1248_porteros_cambio_de_dueno.sql', PU = 'apps/web/lib/puerta.ts', PE = 'apps/web/lib/puerta-equipo.ts', A = 'apps/web/app/panel/acciones-puerta.ts', D = 'apps/web/lib/equipo-cambio-dueno.ts';
 const casos = [
   [M, 'after update of owner_user_id on businesses', 'after update of name on businesses', 'no cierra a los porteros'],
@@ -11,9 +12,9 @@ const casos = [
   [M, 'portero_hasta(f.owner_change_at, s.event_date_id) is null;', 'false;', 'se cierran en el acto'],
   [M, "interval '12 hours'", "interval '72 hours'", 'en 12 horas, hasta que termina'],
   [M, 'max(x.ends_at) > p_cambio then', 'true then', 'en 12 horas, hasta que termina'],
-  [M, ' and now() < portero_hasta(f.owner_change_at, d.id))', ')', 'fuera de su última noche'],
-  [M, ' and (portero_hasta(f.owner_change_at, s.event_date_id) is not null or d.ends_at <= f.owner_change_at))', ')', 'lo que escaneó sin señal sube'],
-  [M, ' or d.ends_at <= f.owner_change_at))', '))', 'lo que escaneó sin señal sube'],
+  [archivoUltimaFn('puerta_puede'), ' and now() < portero_hasta(f.owner_change_at, d.id))', ')', 'fuera de su última noche'],
+  [archivoUltimaFn('puerta_sesion_cola'), ' and (portero_hasta(f.owner_change_at, s.event_date_id) is not null or d.ends_at <= f.owner_change_at))', ')', 'lo que escaneó sin señal sube'],
+  [archivoUltimaFn('puerta_sesion_cola'), ' or d.ends_at <= f.owner_change_at))', '))', 'lo que escaneó sin señal sube'],
   [M, "case when d.ends_at <= now() then 'system' else 'removed' end", "'removed'", 'se cierran en el acto'],
   [M, 'min(e.created_at) <= p_cambio and ', '', 'en 12 horas, hasta que termina'],
   [PU, ' and now() < portero_hasta(x.cambio, d.id)', '', 'le ofrecen una puerta'],
