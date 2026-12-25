@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { txAcceso } from "./acceso-db";
 import { DISPUTA_ABIERTA, DOM_SQL, EQ_NUEVO, EQUIPO_RESOLVIO, FIN_SQL, LA_TIENE_EL_EQUIPO, LIMITE_SQL, PREGUNTA_MIN, REVISA_EQUIPO, SIN_OTRO_DUENO, SM_NUEVO, type Avisos } from "./citas-salidas";
 import { cfgSql } from "./config";
@@ -33,7 +34,7 @@ export async function preguntar(a: Avisos, numero: string | null): Promise<void>
       const t = { si: x.si, decide: x.decide, hasta: x.hasta, vuelve: x.v === 1, pago: x.pago, queda: x.queda }, llave = (tpl: string) => ({ unaVez: `${tpl}:${x.id}:${x.epoca}` });
       // Quien ya dijo que sí no se pregunta otra vez; el negocio lo supo en ese momento, y el segundo aviso se lo recuerda.
       if (!x.si) await a.cliente(x.number, cli, { dev: colaAviso(t, "cliente") }, llave(cli));
-      if (!x.si || k === "p2") await a.negocio(x.number, biz, { dinero: colaAviso(t, "negocio") }, llave(biz));
+      if (!x.si || k === "p2") await a.negocio(x.number, biz, { dinero: soloCobros(colaAviso(t, "negocio"), colaAviso({ ...t, pago: null, queda: 0 }, "negocio")) }, llave(biz));
       await marcar(x.id, k, x.epoca); // después de mandarlos: si se corta aquí, la vuelta siguiente manda solo el que falte
     })().catch((e) => console.error(`[¿se hizo?] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   };

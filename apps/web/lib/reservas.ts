@@ -531,7 +531,7 @@ async function avisarMesaVencida(numero: string, porAlt: boolean) {
 }
 
 /* C-11a · Al restaurante: qué pasó con la otra hora que propuso para una mesa confirmada (la aceptó, prefiere la suya o no contestó). `hora` es la que vale ahora. */
-export async function avisarRespuestaMesa(numero: string, tpl: "biz_rsv_prop_ok" | "biz_rsv_prop_no" | "biz_rsv_prop_fin" | "biz_rsv_cx" | "biz_rsv_tarde", mas: Record<string, string> = {}) {
+export async function avisarRespuestaMesa(numero: string, tpl: "biz_rsv_prop_ok" | "biz_rsv_prop_no" | "biz_rsv_prop_fin" | "biz_rsv_cx" | "biz_rsv_tarde", mas: import("./aviso-dinero").VarsNegocio = {}) {
   const o = (await db().query<{ biz: string; cliente: string | null; dia: string; dia_en: string; hora: string }>(
     `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en,
             to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora

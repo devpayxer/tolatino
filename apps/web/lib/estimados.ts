@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { SIN_QUIEN, sinNadie } from "./cita-por-asignar";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import type { PoolClient } from "pg";
@@ -287,7 +288,8 @@ async function avisarC(numero: string, tpl: string, v: Record<string, string | {
   if (!d) return;
   await (await import("./avisos")).avisar(d.uid, tpl, { negocio: d.negocio, num: numero, ...v }, { href: `/cita/${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}) });
 }
-async function avisarN(numero: string, tpl: string, v: Record<string, string | { es: string; en: string }>) {
+const SIN_MONTO: Bi = { es: "pago", en: "payment" }; // la frase de quien no lleva Cobros: «La retención de pago de la cita…»
+async function avisarN(numero: string, tpl: string, v: import("./aviso-dinero").VarsNegocio) {
   const d = (await db().query<{ biz: string; cliente: string }>(`select o.business_id as biz, coalesce(u.first_name, '') as cliente from operations o join users u on u.id = o.user_id where o.number = $1`, [numero])).rows[0];
   if (!d) return;
   await (await import("./avisos")).avisarNegocio(d.biz, tpl, { cliente: d.cliente, num: numero, ...v }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
@@ -350,7 +352,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
   const biz = await negocioDe(numero, userId);
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
-  let aviso: Record<string, string> | null = null, retenido = 0, trabaja: string | null = null;
+  let aviso: import("./aviso-dinero").VarsNegocio | null = null, retenido = 0, trabaja: string | null = null;
   const r = await txConRetencion(async (c, gd): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
@@ -383,7 +385,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     await ev(c, o.id, "lines_approved", "user", userId, n
       ? { es: `Aprobó ${n} de ${L.length} · ${money(apr)}`, en: `Approved ${n} of ${L.length} · ${money(apr)}` }
       : { es: "No aprobó arreglos", en: "Approved no repairs" });
-    aviso = { n: String(n), de: String(L.length), monto: money(apr) };
+    aviso = { n: String(n), de: String(L.length), monto: soloCobros(money(apr), { es: "míralo en la cita", en: "see the booking" }) };
     if (n > 0 && o.det?.rubro === "auto") trabaja = o.id; // cambio 21: «Empezaron con tu carro» solo si aprobó algo (con nada, pasa a «listo»)
     return { ok: true, retenido };
   });
@@ -608,7 +610,7 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
     const auto = (await db().query<{ id: string }>(`select id::text from operations where id = $1::bigint and details->>'rubro' = 'auto'`, [opId])).rows[0];
     if (auto) await avisarC(num, "cita_entregada", { monto: { es: `se cobró ${money(cob)} a tu tarjeta${lib > 0 ? ` y se liberó ${money(lib)}` : ""}`, en: `${money(cob)} charged to your card${lib > 0 ? ` and ${money(lib)} released` : ""}` } }, { unaVez: `cita_entregada:${opId}` });
     else await avisarC(num, "cita_pagada", { monto: money(cob), libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : "" });
-    await avisarN(num, "biz_cita_pagada", { monto: money(cob) });
+    await avisarN(num, "biz_cita_pagada", { monto: soloCobros(money(cob), { es: "en la app", en: "in the app" }) });
   }
 }
 
@@ -665,13 +667,13 @@ export async function renovacionRetencion(pago: string): Promise<import("./renov
     // 26 nov (LAUNCH «el dinero dice lo que pasó» (i), Opus) · «Pagas eso en el negocio» / «cóbralo en el local» solo si Stripe soltó la vieja; si no la soltó
     // todavía o ya la había cobrado, hold_fallo_suelta y biz_hold_fallo_suelta (0226) con {dinero}: el mismo texto de lo soltado (devolucion-cancelar).
     avisar: async (m, s) => {
-      if (s.e === "liberada") { await avisarC(p.num, m === "banco" ? "hold_fallo" : "hold_no_renovada", { monto: money(p.held) }); await avisarN(p.num, "biz_hold_fallo", { monto: money(p.held) }); return; }
+      if (s.e === "liberada") { await avisarC(p.num, m === "banco" ? "hold_fallo" : "hold_no_renovada", { monto: money(p.held) }); await avisarN(p.num, "biz_hold_fallo", { monto: soloCobros(money(p.held), SIN_MONTO) }); return; }
       const D = await import("./devolucion-cancelar");
       const v = s.e === "cobrada" ? { e: "cobrada" as const, monto: s.cobrado } : { e: "retenida" as const, monto: p.held };
       const cli = D.soltadaO(v, "", "cliente") as Bi, neg = D.soltadaO(v, "", "negocio") as Bi;
       await avisarC(p.num, "hold_fallo_suelta", { monto: money(p.held), dinero: v.e === "retenida" ? { es: `${cli.es} Lo de la cita lo pagas en el negocio.`, en: `${cli.en} You pay for the booking at the business.` } : cli });
-      await avisarN(p.num, "biz_hold_fallo_suelta", { monto: money(p.held), dinero: v.e === "retenida" ? { es: `${neg.es} Cóbralo en ${p.casa ? "persona" : "el local"}.`, en: `${neg.en} Collect it in person.` }
-        : { es: `${neg.es} No lo cobres en ${p.casa ? "persona" : "el local"} hasta que To'Latino lo revise.`, en: `${neg.en} Do not collect it in person until To'Latino reviews it.` } });
+      await avisarN(p.num, "biz_hold_fallo_suelta", { monto: soloCobros(money(p.held), SIN_MONTO), dinero: soloCobros(v.e === "retenida" ? { es: `${neg.es} Cóbralo en ${p.casa ? "persona" : "el local"}.`, en: `${neg.en} Collect it in person.` }
+        : { es: `${neg.es} No lo cobres en ${p.casa ? "persona" : "el local"} hasta que To'Latino lo revise.`, en: `${neg.en} Do not collect it in person until To'Latino reviews it.` }, v.e === "retenida" ? { es: ` Cóbralo en ${p.casa ? "persona" : "el local"}.`, en: " Collect it in person." } : { es: ` No lo cobres en ${p.casa ? "persona" : "el local"} hasta que To'Latino lo revise.`, en: " Do not collect it in person until To'Latino reviews it." }) });
     },
   };
 }

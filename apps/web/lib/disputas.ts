@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { type Acceso, hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -90,7 +91,7 @@ export async function candadoDeDisputa(c: Pick<PoolClient, "query">, stripeId: s
    delicado, el neutro. Dice si quedó, como avisarNegocio; undefined si nadie lo puede recibir. null: no es una cita, sigue el aviso de siempre. Quien renta y no tiene «Hoy y pedidos» no
    abre el panel: su enlace es el de su cuenta de cobro. */
 type TplCita = readonly [siempre: string, neutro: string];
-async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: TplCita, v: Record<string, string | Bi>, unaVez: string): Promise<boolean | undefined | null> {
+async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: TplCita, v: import("./aviso-dinero").VarsNegocio, unaVez: string): Promise<boolean | undefined | null> {
   const x = (await db().query<{ num: string; neutro: boolean; silla: boolean; mid: string | null; uid: string | null; activa: boolean; panel: boolean }>(
     `select o.number as num, ${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla, m.id::text as mid, m.user_id::text as uid, coalesce(m.status = 'active', false) as activa,
             coalesce(equipo_hoy_puede(o.business_id, m.user_id, '{ord}'), false) as panel
@@ -102,6 +103,7 @@ async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: T
   const href = x.panel ? cita : x.activa ? `/cuenta/silla/${x.mid}` : undefined;
   return (await A.avisar(x.uid, tpl, vars, { ...(href ? { href } : {}), ref, unaVez })) !== false;
 }
+const EN_COBROS: Bi = { es: "lo ve quien lleva Cobros", en: "whoever handles Payments can see it" };
 const CITA_ABRE: TplCita = ["biz_cita_disputa", "biz_sal_disputa"], CITA_FIN: TplCita = ["biz_cita_disputa_fin", "biz_sal_disputa_fin"];
 /* S-72 (1247) · Boletos que vendió un dueño anterior: la disputa es de su dinero y se le dice a esa persona, no a quien lleva el negocio hoy. null: es del dueño de hoy (o no son boletos). */
 async function deAntes(op: string): Promise<{ uid: string | null; n: string } | null> {
@@ -109,12 +111,12 @@ async function deAntes(op: string): Promise<{ uid: string | null; n: string } | 
 }
 export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
   if (!r.biz || !r.op) return undefined;
-  const cita = await avisarDeCita({ biz: r.biz, op: r.op }, CITA_ABRE, { monto: money(monto) }, `disputa-${r.id}`).catch(() => false);
+  const cita = await avisarDeCita({ biz: r.biz, op: r.op }, CITA_ABRE, { monto: soloCobros(money(monto), EN_COBROS) }, `disputa-${r.id}`).catch(() => false);
   if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
   const antes = await deAntes(r.op);
   if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_antes", { num, monto: money(monto), negocio: antes.n }, { href: "/soporte", unaVez: `disputa-${r.id}` }).catch(() => false) : undefined;
-  return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(monto) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
+  return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: soloCobros(money(monto), EN_COBROS) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
 }
 
 /* Resultado del banco (webhook charge.dispute.closed, o el simulador): ganada o perdida. Avisa al dueño.

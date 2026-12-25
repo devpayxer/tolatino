@@ -57,7 +57,7 @@ const casos = [
   ['liberarMira', 'el aviso del barrido sin reclamo', CO, '  if (!falta) return null;\n  let hecho', '  let hecho'],
   ['liberarMira', 'viaje: el aviso de lo cobrado sin reclamo', VL, '        if ((mitad > 0 || x.d.e === "cobrada") && !(await reclamarAvisoCobro(o.id))) return;\n', ''],
   ['liberarMira', 'evento privado: el aviso de lo cobrado sin reclamo', EP, '  if (quedo && !(await reclamarAvisoCobro(opId))) return { ok: true, devuelto: 0, perdio: true, devolucion: "nada" };\n', ''],
-  ['liberarMira', 'el aviso del viaje sin el del negocio', VL, 'avisarNeg(numero, "biz_viaje_cx", { dep: { es: ` ${mitad ? seCobro.es : ya.es}`', 'avisarNeg(numero, "biz_viaje_x", { dep: { es: ` ${mitad ? seCobro.es : ya.es}`'],
+  ['liberarMira', 'el aviso del viaje sin el del negocio', VL, 'avisarNeg(numero, "biz_viaje_cx", { dep: soloCobros({ es: ` ${mitad ? seCobro.es : ya.es}`', 'avisarNeg(numero, "biz_viaje_x", { dep: soloCobros({ es: ` ${mitad ? seCobro.es : ya.es}`'],
   // La «cobrada» por relectura sin la regla que aplicó el barrido.
   ['liberarMira', 'la relectura sin regla', CO, 'return { e: "cobrada", monto: Math.max(0, y.amt - y.ref), ...(regla ? { regla } : {}) };', 'return { e: "cobrada", monto: Math.max(0, y.amt - y.ref) };'],
   // barrerAlertasDinero cierra alertas por su cuenta (la prueba din9x da por hecho que solo por cerrarAlertasResueltas).
@@ -188,10 +188,10 @@ const casos = [
   // El fallo del 25 nov: el aviso al negocio del viaje en español aunque salga en inglés.
   ['avisoNegUnIdioma', 'viaje: «N personas» en español', VL, 'personas: { es: `${n} ${n === 1 ? "persona" : "personas"}`, en: `${n} ${n === 1 ? "person" : "people"}` }', 'personas: `${n} ${n === 1 ? "persona" : "personas"}`'],
   ['avisoNegUnIdioma', 'viaje: el servicio en español', VL, 'servicio: svc?.es ? { es: svc.es, en: svc.en || svc.es } : ""', 'servicio: svc?.es ?? ""'],
-  ['avisoNegUnIdioma', 'viaje: {dep} con seCobro.es', VL, '{ dep: mitad ? { es: ` ${seCobro.es}`, en: ` ${seCobro.en}` } : "" }', '{ dep: mitad ? ` ${seCobro.es}` : "" }'],
-  ['avisoNegUnIdioma', 'viaje: extra sin Bi', VL, 'async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {', 'async function avisarNeg(numero: string, tpl: string, extra: Record<string, string> = {}, unaVez?: string) {'],
+  ['avisoNegUnIdioma', 'viaje: {dep} con seCobro.es', VL, '{ dep: soloCobros(mitad ? { es: ` ${seCobro.es}`, en: ` ${seCobro.en}` } : "") }', '{ dep: soloCobros(mitad ? ` ${seCobro.es}` : "") }'],
+  ['avisoNegUnIdioma', 'viaje: extra sin Bi', VL, 'async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}, unaVez?: string) {', 'async function avisarNeg(numero: string, tpl: string, extra: Record<string, string> = {}, unaVez?: string) {'],
   // La misma clase en la noche, la fiesta, la inscripción y la visita.
-  ['avisoNegUnIdioma', 'noche: el depósito en español', 'apps/web/lib/noche-reservas.ts', '{ dep: o.dep ? { es: ` Depósito ${usdN(o.dep)} retenido.`, en: ` ${usdN(o.dep)} deposit held.` } : "" }', '{ dep: o.dep ? ` Depósito ${usdN(o.dep)} retenido.` : "" }'],
+  ['avisoNegUnIdioma', 'noche: el depósito en español', 'apps/web/lib/noche-reservas.ts', '{ dep: soloCobros(o.dep ? { es: ` Depósito ${usdN(o.dep)} retenido.`, en: ` ${usdN(o.dep)} deposit held.` } : "") }', '{ dep: soloCobros(o.dep ? ` Depósito ${usdN(o.dep)} retenido.` : "") }'],
   ['avisoNegUnIdioma', 'fiesta: «N invitados» en español', 'apps/web/lib/fiestas-reservas.ts', 'invitados: g ? { es: `${g} invitados`, en: `${g} guests` } : ""', 'invitados: g ? `${g} invitados` : ""'],
   ['avisoNegUnIdioma', 'inscripción: el grupo con .es', 'apps/web/lib/inscripciones.ts', 'avisarNeg(numero, "biz_insc_alt_ok_din", { grupo: lb?.es ? { es: lb.es, en: lb.en || lb.es } : "",', 'avisarNeg(numero, "biz_insc_alt_ok_din", { grupo: lb?.es ?? "",'],
   ['avisoNegUnIdioma', 'visita: {que} con .es', 'apps/web/lib/visitas-inm.ts', 'que: QUE[queDe(o)].n, extra: ""', 'que: QUE[queDe(o)].n.es, extra: ""'],
@@ -247,7 +247,7 @@ const casos = [
   ["avisoNegUnIdioma", "ayudante avisarEvp: {dep} en español", EP, '{ dep: { es: " No se había cobrado nada.", en: " Nothing had been charged." } }', '{ dep: " No se había cobrado nada." }'],
   ["avisoNegUnIdioma", "const vars = { … }: el día con diaEvp(…, true)", EP, 'dia: { es: diaEvp(o.ymd, true), en: diaEvp(o.ymd, false) }, hora: horaL(o.m)', 'dia: diaEvp(o.ymd, true), hora: horaL(o.m)'],
   ["avisoNegUnIdioma", "ayudante avisarDueño: el día con es-US fijo", 'apps/web/lib/suscripcion.ts', 'dia: { es: new Date(s.trial_ends_at!).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(/\\./g, ""), en: new Date(s.trial_ends_at!).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "America/New_York" }) }', 'dia: new Date(s.trial_ends_at!).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(/\\./g, "")'],
-  ["avisoNegUnIdioma", "ayudante avisarDueño: el respaldo «tarjeta»", 'apps/web/lib/suscripcion.ts', 'monto: money(a.monto), negocio: await nombre(s.business_id), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } }', 'monto: money(a.monto), negocio: await nombre(s.business_id), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "tarjeta" }'],
+  ["avisoNegUnIdioma", "ayudante avisarDueño: el respaldo «tarjeta»", 'apps/web/lib/suscripcion.ts', 'monto: soloCobros(money(a.monto), LA_CUOTA), negocio: await nombre(s.business_id), tarjeta: soloCobros(t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : TARJETA, TARJETA) }', 'monto: soloCobros(money(a.monto), LA_CUOTA), negocio: await nombre(s.business_id), tarjeta: soloCobros(t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "tarjeta", TARJETA) }'],
   ["avisoNegUnIdioma", "aviso = { … }: el artículo con .es (mercado)", 'apps/web/lib/mercado.ts', 'articulo: { es: l.name.es, en: l.name.en || l.name.es }', 'articulo: l.name.es'],
   ["avisoNegUnIdioma", "ayudante avisarC: «liberado» en español", 'apps/web/lib/estimados.ts', 'libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : ""', 'libre: lib > 0 ? ` · liberado ${money(lib)}` : ""'],
   ["avisoNegUnIdioma", "avisarHilo: «Un cliente»", 'apps/web/lib/mensajes.ts', 'cliente: yo?.nombre ?? { es: "Un cliente", en: "A customer" }', 'cliente: yo?.nombre ?? "Un cliente"'],
@@ -258,7 +258,7 @@ const casos = [
   ["avisoNegUnIdioma", "par {x}+{x_en} que la plantilla en inglés no lee", 'apps/web/lib/repartidor-admin.ts', 'que: `${q[0]}${hasta}`, que_en: `${q[1]}${hastaEn}`, motivo: m', 'texto: `${q[0]}${hasta}`, texto_en: `${q[1]}${hastaEn}`, motivo: m'],
   // Una ruta es solo lo que empieza por «/»; el nombre propio fijo es solo «To'Latino».
   ["avisoNegUnIdioma", "un texto con «/» y sin espacios ya no pasa por ruta", 'apps/web/lib/apartados.ts', '"apt_falta", { negocio: x.bname, articulo: ln.n }', '"apt_falta", { negocio: x.bname, articulo: "pan/queso" }'],
-  ["avisoNegUnIdioma", "«To'Latino» fijo no excusa otras palabras", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: { es: corto(', 'cliente: "To\'Latino decidió", que: { es: corto('],
+  ["avisoNegUnIdioma", "«To'Latino» fijo no excusa otras palabras", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: soloCobros({ es: corto(', 'cliente: "To\'Latino decidió", que: soloCobros({ es: corto('],
   ["avisoNegUnIdioma", "«-- pantalla» ya no excusa la consulta (es /* pantalla */)", 'apps/web/lib/citas.ts', "coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as svc_en, (o.scheduled_at", "-- pantalla\n (o.scheduled_at"],
   // porIdioma respalda en los dos sentidos; avisarMuchos resuelve cada Bi por idioma.
   ["avisoNegUnIdioma", "porIdioma solo respalda el inglés vacío", 'apps/web/lib/avisos.ts', '(es ? x.es || x.en : x.en || x.es)', '(es ? x.es : x.en || x.es)'],
@@ -267,7 +267,7 @@ const casos = [
   // href y tpl cuentan como texto en el objeto de VARIABLES (solo se saltan en las opciones y el aviso guardado); el nombre de respaldo en español no sale del SQL a un aviso.
   ["avisoNegUnIdioma", "avisarMuchos (con SMS) manda a todas las variables del español", 'apps/web/lib/avisos.ts', 'await avisar(id, tpl, en.has(id) ? ven : ves, o);', 'await avisar(id, tpl, ves, o);'],
   ["avisoNegUnIdioma", "el avisar() propio del archivo: un texto en el cuarto argumento (envios)", 'apps/web/lib/envios.ts', 'tpl, { rastreo: code })', 'tpl, { rastreo: "Código " + code })'],
-  ["avisoNegUnIdioma", "una variable que se llama tpl lleva texto (rentas)", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: { es: corto(', 'tpl: "Ver la renta", cliente: "To\'Latino", que: { es: corto('],
+  ["avisoNegUnIdioma", "una variable que se llama tpl lleva texto (rentas)", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: soloCobros({ es: corto(', 'tpl: "Ver la renta", cliente: "To\'Latino", que: soloCobros({ es: corto('],
   ["avisoNegUnIdioma", "el nombre de respaldo «Cliente» sale del SQL a un aviso (envios)", 'apps/web/lib/envios.ts', "nullif(u.first_name, '') as cliente", "coalesce(nullif(u.first_name, ''), 'Cliente') as cliente"],
   // (revisión de 4691118) La marca «/* pantalla */» no se acepta a ciegas: el lector compartido de apartados (leer) deja el nombre vacío; la marca no va en un ayudante de SQL (QUIEN) sino en la consulta que lo usa.
   ["avisoNegUnIdioma", "el lector compartido (apartados › leer) vuelve a dar el respaldo «Cliente» que llega a un aviso", 'apps/web/lib/apartados.ts', "nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,\n            o.details->>'dia'",

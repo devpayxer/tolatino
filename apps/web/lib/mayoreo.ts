@@ -563,7 +563,9 @@ export async function vencerMayoreo(f: { numero?: string } = {}): Promise<number
 }
 
 /* Los avisos que solo tiene el mayoreo; los demás los manda el ciclo de los encargos con su texto de mayoreo. */
-async function avisar(opId: string, tpl: string, x: Record<string, string | Bi>, llave = `${tpl}:${opId}`): Promise<void> {
+async function avisar(opId: string, tpl: `biz_${string}`, x: import("./aviso-dinero").VarsNegocio, llave?: string): Promise<void>;
+async function avisar(opId: string, tpl: `may_${string}`, x: Record<string, string | Bi>, llave?: string): Promise<void>;
+async function avisar(opId: string, tpl: string, x: import("./aviso-dinero").VarsNegocio | Record<string, string | Bi>, llave = `${tpl}:${opId}`): Promise<void> {
   const o = (await db().query<{ num: string; uid: string; biz: string; negocio: string; cliente: string; fecha: string; hora: string; responde: string | null; modo: string }>(
     `select o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, coalesce(u.first_name, '') as cliente, e.fecha::text as fecha, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hora,
             to_char(o.respond_by at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as responde, o.mode as modo

@@ -117,7 +117,7 @@ const casos = [
   // La plantilla del viaje sin cupo vuelve a «Liberamos lo retenido».
   ['plantilla viaje_no sin {dinero}', 'packages/db/migrations/0222_avisos_retencion_y_negocio_lo_que_paso.sql', '{"es":"{negocio} no tiene cupo para el {dia} a las {hora}.{dinero}","en":"{negocio} has no room on {dia} at {hora}.{dinero}"}', '{"es":"{negocio} no tiene cupo para el {dia} a las {hora}. Liberamos lo retenido.","en":"{negocio} has no room on {dia} at {hora}. We released the hold."}'],
   // Al negocio de la noche otra vez «Se le devuelve el depósito» con lo decidido.
-  ['biz_noche_cx con lo decidido', 'apps/web/lib/noche-reservas.ts', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dinero: pierde ?', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dep: o.dep ? ` Se le devuelve el depósito de ${usdN(o.dep)}.` : "", x: pierde ?'],
+  ['biz_noche_cx con lo decidido', 'apps/web/lib/noche-reservas.ts', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dinero: soloCobros(pierde ?', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dep: o.dep ? ` Se le devuelve el depósito de ${usdN(o.dep)}.` : "", x: (pierde ?'],
   // Lo que se queda la fiesta vuelve a ser el depósito entero.
   ['fiesta se queda el depósito entero', 'apps/web/lib/fiestas-reservas.ts', '      const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));', '      const queda = o.dep;'],
   // El panel de la noche vuelve a «se liberó su depósito» sin mirar.
@@ -139,7 +139,7 @@ const casos = [
   // Al negocio, otra vez el depósito entero aunque ya hubo una devolución parcial.
   ['cita se queda el depósito entero', 'apps/web/lib/citas-flujo.ts', 'const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));', 'const queda = o.dep;'],
   // biz_cita_cx vuelve a {dep} con lo decidido.
-  ['biz_cita_cx sin {dinero}', 'apps/web/lib/citas-flujo.ts', 'await avisarNeg(numero, "biz_cita_cx", { dinero: pierde ?', 'await avisarNeg(numero, "biz_cita_cx", { dep: pierde ?'],
+  ['biz_cita_cx sin {dinero}', 'apps/web/lib/citas-flujo.ts', 'await avisarNeg(numero, "biz_cita_cx", { dinero: soloCobros(pierde ?', 'await avisarNeg(numero, "biz_cita_cx", { dep: soloCobros(pierde ?'],
   // Las plantillas de 0223 vuelven a lo de antes.
   ['plantilla biz_cita_cx con {dep}', 'packages/db/migrations/0223_avisos_cita_y_pedido_lo_que_paso.sql', '{hora}.{dinero}","en":"{cliente} cancelled {servicio} on {dia} at {hora}.{dinero}"', '{hora}.{dep}","en":"{cliente} cancelled {servicio} on {dia} at {hora}.{dep}"'],
   ['plantilla ord_no fija', 'packages/db/migrations/0223_avisos_cita_y_pedido_lo_que_paso.sql', '\'{"es":"{negocio} no pudo aceptar tu pedido #{num}.{dinero}","en":"{negocio} could not accept your order #{num}.{dinero}"}\'', '\'{"es":"{negocio} no pudo aceptar tu pedido #{num}. No se te cobró nada.","en":"{negocio} could not accept your order #{num}. You were not charged."}\''],

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { FOTO_NEG } from "./foto-se-ve";
@@ -427,7 +428,7 @@ const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; retur
 const conSin = (x: Bi, sin: Bi): Bi & { sin: Bi } => ({ es: x.es, en: x.en, sin });
 const reservada = (o: Op) => !!o.det.neutro || o.det.rubro === "fe";
 export const tplNeg = (tpl: string, neutro: boolean) => (neutro ? tpl.replace(/^biz_insc/, "biz_inscn") : tpl);
-async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
@@ -970,7 +971,7 @@ export async function vencerInsc(f: { negocio?: string; userId?: string; numero?
     // «Otro grupo / otra fecha» que no contestó: se cancela y se avisa a los dos, una vez (solo quien la cancela avisa; otra pasada ya no la ve).
     else {
       await avisarCliente(o.num, "insc_alt_fin", { dev: o.mat ? soltadaO(s, { es: ` Se liberó tu matrícula de ${usdI(o.mat)}.`, en: ` Your ${usdI(o.mat)} fee was released.` }) : { es: " No se cobró nada.", en: " Nothing was charged." } });
-      await avisarNeg(o.num, "biz_insc_alt_fin", { dinero: soltadaO(s, o.mat ? { es: ` Se liberó su matrícula de ${usdI(o.mat)}.`, en: ` Their ${usdI(o.mat)} fee was released.` } : { es: " No se cobró nada.", en: " Nothing was charged." }, "negocio") });
+      await avisarNeg(o.num, "biz_insc_alt_fin", { dinero: soloCobros(soltadaO(s, o.mat ? { es: ` Se liberó su matrícula de ${usdI(o.mat)}.`, en: ` Their ${usdI(o.mat)} fee was released.` } : { es: " No se cobró nada.", en: " Nothing was charged." }, "negocio")) });
     }
   }
   // S-46 · Lo que está en revisión o en espera no empieza ni termina solo (pasos 2 y 4): primero se le dice a la persona en qué quedó.

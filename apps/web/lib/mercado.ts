@@ -1,3 +1,4 @@
+import { soloCobros } from "./aviso-dinero";
 import { leerMotivoCxNeg, motivoCxNegTexto, SOLO_ENTREGA_CX } from "./pedido-cancelar-comun";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { pesarUna } from "./pesar";
@@ -1128,7 +1129,7 @@ export async function aprobarPeso(userId: string, numero: string, visto?: unknow
   if (m.q === "no") return m.r;
   if (m.q === "falta") return { ...no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen."), cambio: true };
   const t = await liquidarMercado(m.id, { usuario: userId });
-  if (t.cobrado) await avisar(numero, "biz_merc_ok", { monto: money(t.cobrado) });
+  if (t.cobrado) await avisar(numero, "biz_merc_ok", { monto: soloCobros(money(t.cobrado), { es: "los artículos", en: "the total" }) });
   // No se cobró nada: se le dice por qué (el banco todavía no confirma, o ya no se puede), según lo que quedó en la base.
   const d = t.cobrado ? null : await cobroDe(m.id);
   return { ok: true, ...t, ...(m.bajo ? { bajo: true } : {}), ...(d && (d.e === "despues" || d.e === "nunca") ? { dice: { es: d.cliente.es.trim(), en: d.cliente.en.trim() } } : {}) };
@@ -1560,7 +1561,9 @@ export async function repararMercado(negocio: string) {
 /* Avisos (al cliente con enlace a su pedido; al negocio con enlace al detalle). */
 /* {dinero} de merc_no y merc_exp (0222; antes la plantilla decía «No se cobró nada» a secas, también con la retención todavía en la tarjeta). */
 const conMotivo = (m: Bi, d: Bi | string): Bi => { const y = typeof d === "string" ? { es: d, en: d } : d; return { es: ` Motivo: ${m.es}.${y.es}`, en: ` Reason: ${m.en}.${y.en}` }; };
-async function avisar(numero: string, tpl: string, extra: Record<string, string | Bi>) {
+async function avisar(numero: string, tpl: `biz_${string}`, extra: import("./aviso-dinero").VarsNegocio): Promise<void>;
+async function avisar(numero: string, tpl: `${"merc" | "ord"}_${string}`, extra: Record<string, string | Bi>): Promise<void>;
+async function avisar(numero: string, tpl: string, extra: import("./aviso-dinero").VarsNegocio | Record<string, string | Bi>) {
   const { avisar: a, avisarNegocio } = await import("./avisos");
   const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null }>(
     `select o.user_id::text as uid, b.id as biz, b.name as negocio, u.first_name as cliente from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.number = $1`, [numero])).rows[0];

@@ -160,7 +160,7 @@ export async function cerrarFallo(c: PoolClient, id: string, aplicado: boolean):
    deja 'done'. Si el proceso se corta entre confirmar y avisar, barrerCobrosFuera la toma pasada la gracia (sigue 'applied') y los manda una vez (la llave
    no deja salir dos veces el que ya salió). Uno que no queda se reintenta en su turno (abajo); pasadas AVISO_FALLO_HORAS, la alerta notice_stuck fallo:<id>
    y 'done'. Guardián falloUnaVez. */
-export type AvisoDebido = { a: "u" | "b"; quien: string; tpl: string; v: Record<string, string | number | Bi>; href?: string; ref?: [string, string]; unaVez: string };
+export type AvisoDebido = ({ a: "u"; v: Record<string, string | number | Bi> } | { a: "b"; v: import("./aviso-dinero").VarsNegocio }) & { quien: string; tpl: string; href?: string; ref?: [string, string]; unaVez: string };
 export const AVISO_FALLO_HORAS = 24;
 /* 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · El aviso que no queda ya no se reintenta en cada vuelta del barrido (cada minuto durante
    AVISO_FALLO_HORAS: ~1 440 intentos a la misma persona). Como el «cambia la tarjeta» de la 0236 (TARJETA_ESPERA_MIN) y el aviso de una verificación de la

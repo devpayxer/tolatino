@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { calleConDia, FRANJA_NUEVA_SQL, FRANJA_REP_SQL, franjaRep, LISTO_AHORA_SQL, type FranjaRep } from "./pedido-tarde-comun";
 import { qAcceso } from "./acceso-db";
 import { randomInt } from "node:crypto";
@@ -374,7 +375,7 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
   if (r.ok && "op" in r && r.op && !merc) await (await import("./correo/recibos")).reciboPedido(r.op as string); // 2q: recibo por correo
   // JW · Al negocio le faltó efectivo: se entera en el momento y de qué pedido, no solo en la suma del corte.
   if (r.ok && "falto" in r && r.falto) { const f = r.falto as { negocio: string; falta: number };
-    await (await import("./avisos")).avisarNegocio(f.negocio, "biz_dlv_falta", { num: numero, monto: money(f.falta) }, { href: `/panel/${f.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch(() => undefined); }
+    await (await import("./avisos")).avisarNegocio(f.negocio, "biz_dlv_falta", { num: numero, monto: soloCobros(money(f.falta), { es: "billetes", en: "some cash" }) }, { href: `/panel/${f.negocio}/hoy?det=ped:${numero}`, ref: ["order", numero] }).catch(() => undefined); }
   if (r.ok && "op" in r && r.op) await (await import("./avisos")).avisarEntregado(r.op as string); // 9l: «Tu pedido llegó»
   return r;
 }
@@ -405,7 +406,7 @@ export const PROBLEMAS_ALCOHOL: Record<Exclude<ResultadoId, "ok">, Bi> = {
   tomado: { es: "Se ve bajo los efectos del alcohol", en: "Appears intoxicated" }, se_nego: { es: "No quiso mostrar la identificación", en: "Would not show ID" },
   no_esta: { es: "No estaba la persona del pedido", en: "The person who ordered was not there" },
 };
-export async function problemaRepartidor(userId: string, numero: string, motivo: string, nota: string): Promise<ResR & { aviso?: { negocio: string; vars: Record<string, string | Bi> }; tpl?: string }> {
+export async function problemaRepartidor(userId: string, numero: string, motivo: string, nota: string): Promise<ResR & { aviso?: { negocio: string; vars: import("./aviso-dinero").VarsNegocio }; tpl?: string }> {
   if (NUM_REPARTO.test(numero) && Object.hasOwn(PROBLEMAS_ALCOHOL, motivo)) {
     const v = await (await import("./alcohol-entrega")).volverConAlcohol(userId, numero, motivo as ResultadoId);
     return v.ok ? { ok: true, ...(v.aviso ? { aviso: v.aviso, tpl: "biz_alc_vuelve" } : {}) } : v;

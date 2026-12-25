@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
@@ -400,7 +401,7 @@ export async function cancelarPlan(f: { numero: string; userId?: string; negocio
   await av.avisar(x.uid, "lay_cancelado", { negocio: x.bname, devuelto: { es: T.map((t) => t.es).join(" "), en: T.map((t) => t.en).join(" ") } }, hrefC(x));
   const que: Bi = { es: `${por === "user" ? "canceló su plan" : "plan cancelado"} · vuelve al estante${tienda ? ` · devuélvele ${money(tienda)} de lo que pagó en la tienda` : ""}${cargo ? ` · te quedas ${money(cargo)} del cargo` : ""}`,
     en: `${por === "user" ? "canceled their plan" : "plan canceled"} · it goes back on the shelf${tienda ? ` · give them back the ${money(tienda)} they paid at the store` : ""}${cargo ? ` · you keep the ${money(cargo)} fee` : ""}` };
-  await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: dinero.es ? { es: sin(`${que.es}.${dinero.es}`), en: sin(`${que.en}.${dinero.en}`) } : que }, hrefN(x));
+  await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: soloCobros(dinero.es ? { es: sin(`${que.es}.${dinero.es}`), en: sin(`${que.en}.${dinero.en}`) } : que, { es: `${por === "user" ? "canceló su plan" : "plan cancelado"} · vuelve al estante${tienda ? " · avísale a quien lleva Cobros" : ""}`, en: `${por === "user" ? "canceled their plan" : "plan canceled"} · it goes back on the shelf${tienda ? " · tell whoever handles Payments" : ""}` }) }, hrefN(x));
   await dicho(llavePlan(x.numero));
   return { ok: true, devuelto: dev, tienda, dinero };
 }
@@ -442,7 +443,7 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
         await ev(c, y.op, "lay_late", "system", null, { es: `Pago ${y.seq} atrasado (${money(y.monto)})`, en: `Payment ${y.seq} late (${money(y.monto)})` });
         return true;
       });
-      if (u) { await av.avisar(x.uid, "lay_atrasado", { negocio: x.bname, monto: money(y.monto) }, hrefC(x)); await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `se atrasó en su plan (${money(y.monto)})`, en: `fell behind on their plan (${money(y.monto)})` } }, hrefN(x)); }
+      if (u) { await av.avisar(x.uid, "lay_atrasado", { negocio: x.bname, monto: money(y.monto) }, hrefC(x)); await av.avisarNegocio(x.biz, "biz_apartado", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `se atrasó en su plan (${money(y.monto)})`, en: `fell behind on their plan (${money(y.monto)})`, sin: { es: "se atrasó en su plan", en: "fell behind on their plan" } } }, hrefN(x)); }
     } else {
       const k = await db().query(`update layaway_payments set reminded_at = now() where plan_id = $1::bigint and seq = $2 and reminded_at is null`, [y.plan, y.seq]);
       if (k.rowCount) await av.avisar(x.uid, "lay_pronto", { negocio: x.bname, monto: money(y.monto), fecha: fechaL(y.vence) }, hrefC(x));

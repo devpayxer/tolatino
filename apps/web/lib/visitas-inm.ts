@@ -1,4 +1,5 @@
 import "server-only";
+import type { VarsNegocio } from "./aviso-dinero";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, LIMITE_SQL, plazoVisita, venceTxt } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
@@ -369,7 +370,7 @@ async function avisarCliente(o: Op, tpl: string, extra: Record<string, string | 
 }
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
-async function avisarNeg(o: Op, tpl: string, extra: Record<string, string | Bi> = {}) {
+async function avisarNeg(o: Op, tpl: string, extra: VarsNegocio = {}) {
   const { avisarNegocio } = await import("./avisos");
     await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o), item: itemL(o),
     que: QUE[queDe(o)].n, extra: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num] });

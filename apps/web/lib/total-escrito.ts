@@ -101,7 +101,7 @@ const reabrir = async (c: PoolClient, op: string, detalle: "consulted" | "quote"
                         details = (details - 'cierre' - 'qmes' - 'faltaTotal') || $3::jsonb, updated_at = now() where id = $1::bigint`, [op, detalle, JSON.stringify(marca)]);
 };
 const aCliente = async (o: OpPro, tpl: string, v: Record<string, string | Bi> = {}, unaVez?: string) => { const { avisar } = await import("./avisos"); await avisar(o.uid, tpl, { negocio: o.negocio, dia: o.dia, ...v }, { href: `/cita/${o.number}`, ref: ["appointment", o.number], ...(unaVez ? { unaVez } : {}) }); };
-const aOficina = async (o: OpPro, tpl: string, v: Record<string, string | number | Bi> = {}, unaVez?: string) => { const { avisarNegocio } = await import("./avisos"); await avisarNegocio(o.biz, tpl, { cliente: o.cliente, dia: o.dia, ...v }, { href: `/panel/${o.biz}/hoy?det=cita:${o.number}`, ref: ["appointment", o.number], ...(unaVez ? { unaVez } : {}) }); };
+const aOficina = async (o: OpPro, tpl: string, v: import("./aviso-dinero").VarsNegocio = {}, unaVez?: string) => { const { avisarNegocio } = await import("./avisos"); await avisarNegocio(o.biz, tpl, { cliente: o.cliente, dia: o.dia, ...v }, { href: `/panel/${o.biz}/hoy?det=cita:${o.number}`, ref: ["appointment", o.number], ...(unaVez ? { unaVez } : {}) }); };
 type Despues = (() => Promise<void>) | null;
 
 /* ── La oficina ── «Pasó la consulta» · «Sí pasó» (se cerró sola) · «Cerrar sin total» · «Retirar el cambio» · «No puedo seguir» · «Terminó el trámite». */
