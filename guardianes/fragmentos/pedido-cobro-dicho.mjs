@@ -72,7 +72,7 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(L + "cobro-dicho.ts", "el encargo que ya no se puede cobrar se dice como es", "enc = antes && o.encargo;", 'enc ? "cobro_no" : antes ? "cobro_solto"', ": enc ? { es: `Si lo aceptas".replace("`", '"'));
   // (9) Quien no lleva Cobros: lo del cobro no sale del servidor y la pantalla no lo nombra. Y el aviso de pagar en persona dice lo que falló, no lo que se va a pagar.
   { const PD = L + "pedidos.ts", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx";
-    si(PD, "lo del cobro no sale del servidor para quien no lleva Cobros", 'pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }', "sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }");
+    si(PD, "lo del cobro no sale del servidor para quien no lleva Cobros", 'pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }', "sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }", "tl: x.tl.filter((e) => !e.cobro)", "!T[e.kind] && COBRO_EN_HISTORIAL(e.kind, e.note) ? { cobro: true as const } : {}");
     si(PG, "el panel recorta lo del cobro según el permiso", '!puedeParte(acc.partes, "pay") ? sinLoDeCobros(x) : x');
     si(PP, "sin Cobros, el panel no dice el monto ni que la tarjeta falló", '!tieneCobros(c) && x.pago.estado === "failed" ? E2("sin confirmar"', 't: !tieneCobros(c) ? E2("El pago todavía no está confirmado.', 't: !tieneCobros(c) ? (plazo');
     si(L + "otra-tarjeta.ts", "el aviso de pagar en persona dice lo que falló", "falto: p.monto", "monto: usd(r.falto), sigue:"); }
