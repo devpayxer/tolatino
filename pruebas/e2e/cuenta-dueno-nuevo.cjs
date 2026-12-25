@@ -173,7 +173,7 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     ok((await de(p1.op)) && (await de(vendido)) && !(await de(hoyB.op)), 'lo cobrado y los boletos vendidos antes son del anterior; lo de hoy, del nuevo');
     const sin = await q(sqlDe.operaciones, [id]), nB = (await q1(`select number as n from operations where id = $1::bigint`, [hoyB.op])).n, suma = (await q1(`select coalesce(sum(total_cents) filter (where not operacion_de_dueno_anterior($1, id)), 0)::int as hoy, sum(total_cents)::int as todo from operations where business_id = $1 and kind = 'appointment'`, [id]));
     ok(sin.find((x) => x.numero === num1).total_cents === null && sin.find((x) => x.numero === nB).total_cents === 5000 && suma.hoy < suma.todo && (await q(sqlDe.clientes, [id])).filter((x) => x.tipo === 'appointment').reduce((a, x) => a + (x.total_cents ?? 0), 0) === suma.hoy, 'y lo mismo con sus demás operaciones: la del anterior sin monto, la del nuevo con el suyo');
-    const EX = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/datos/exportar.ts'), 'utf8'), cq = /L\("cobros", `([^`]+)`/.exec(EX)[1];
+    const cq = sqlDe.cobros; // la consulta ya armada, la que corre
     const arch = (await q(cq, [id])).map((x) => x.operacion), numB = (await q1(`select number as n from operations where id = $1::bigint`, [hoyB.op])).n;
     ok(arch.includes(numB) && !arch.includes(num1), 'el archivo del negocio trae sus cobros y no los del anterior');
     await crudo((k) => k.query(`update event_settlements set base_cents = base_cents - 700, net_cents = net_cents - 700 where event_date_id = $1::bigint`, [vieja.f]));
