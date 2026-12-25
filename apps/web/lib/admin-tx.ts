@@ -7,7 +7,7 @@ import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
 import { ES_UNA_SQL } from "./pro-camino";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
 import { ESPERA_EST_SQL } from "./estimado-silencio";
-import { FALTO_CON, SIFUI_HASTA } from "./ayuda-etapa";
+import { FALTO_CON, SIFUI_HASTA, type Falto } from "./ayuda-etapa";
 import { LIMITE_SQL } from "./plazo-negocio";
 import type { Staff } from "./admin";
 import { db } from "./db";
@@ -65,7 +65,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4d: estimado de Auto y Hogar (versiones, aprobado, cobrado en la app y retenciones que no se pudieron renovar).
   volvio: number; // de la sobra, lo que ya salió
   sobra: number; // 23 dic (DS) · Auto y Hogar: lo que sobró del depósito al cerrar
-  espEst: import("./silencio-texto").EsperaEstimado | null; espFalto: (import("./ayuda-etapa").Falto & { entro: boolean }) | null; estV: number; estAp: number; estCob: number; estFallo: number;
+  espEst: import("./silencio-texto").EsperaEstimado | null; espFalto: (Falto & { entro: boolean }) | null; estV: number; estAp: number; estCob: number; estFallo: number;
   dev?: DevolverTx | null; // 24 dic · lo que «Devolver» puede devolver de toda la operación (null en lo que no se devuelve desde aquí)
   recibo?: ReciboCita | null; // 23 dic (H-1b) · cita cerrada de Auto o de Hogar: lo que pagó en total, la misma cuenta que ve el cliente
   cant: CantMedida | null; // Cierre de Auto (CT) · la cantidad de una cita por unidad (null fuera de las citas)
