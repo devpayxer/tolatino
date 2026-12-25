@@ -1,0 +1,48 @@
+// 25 dic (dinero) · Guardián cobroComoFue: lo que se retiene se guarda con su guardia, lo que se dice de un cobro es lo que pasó, y con un «no» claro del banco no se entrega.
+//   (1) toda retención de lib/ (pasarela.retener) deja lo retenido en la guardia (lib/guardia-retencion.ts, tomar); las que tienen su propia forma van en una lista cerrada, con su motivo;
+//   (2) quien cobra al confirmar lo hace por cobrarYDecir (mira la base después de intentarlo) y deja la marca porDecir con la confirmación; lo que quedó por decir lo dice el barrido;
+//   (3) antes de «listo», «va en camino», «entregado» (mercado) y «lo envié» (apartado) se pregunta por la retención; si el banco no contesta, no es un «no»;
+//   (4) el vigilante no cobra, no suelta y no cambia la operación: anota, una alerta y un aviso a cada parte;
+//   (5) otra tarjeta: con el candado, el monto que la persona vio, solo si la de antes ya no se deja cobrar y soltándola de verdad antes de retener.
+// Al revés: pruebas/alreves/alrevesCobroComoFue.cjs. Lo que pasa de verdad: pruebas/e2e/guardar-con-retencion.cjs, cobro-dicho.cjs y no-se-entrega-sin-cobro.cjs.
+const G = "cobroComoFue", L = "apps/web/lib/";
+export const NOMBRE = G;
+const u = (t) => t.replace(/\s+/g, " ");
+const SUYAS = {
+  [`${L}citas.ts`]: "la cita suelta con su llave y su candado (depositoComoFue)", [`${L}visitas.ts`]: "igual que la cita (depositoComoFue)",
+  [`${L}cobros.ts`]: "la función que retiene para Comida, el mercado y la tienda: la guardia la pone quien la llama", [`${L}patrocinio.ts`]: "se busca por su intención guardada (cobro-fuera)",
+  [`${L}renovar-retencion.ts`]: "cambia una retención viva por otra, con su intención guardada", [`${L}rentas.ts`]: "la intención se guarda antes de mandar", [`${L}repartidor-dinero.ts`]: "la fila del tramo se guarda antes de mandar",
+};
+const CONFIRMAN = ["viajes", "envios", "evento-privado", "inscripciones", "fiestas-reservas", "noche-reservas"];
+export function cobroComoFue({ existsSync, falla, sinComent, archivos }) {
+  const D = `${L}cobro-dicho.ts`, O = `${L}otra-tarjeta.ts`, M = `${L}mercado.ts`, A = `${L}apartados.ts`, B = `${L}barrido.ts`;
+  for (const f of [D, O]) if (!existsSync(f)) return falla(G, f, 0, "falta la pieza que dice un cobro como fue");
+  // (1)
+  for (const f of archivos.filter((x) => /^apps\/web\/lib\/[^/]+\.ts$/.test(x) && !SUYAS[x] && existsSync(x))) {
+    const t = u(sinComent(f)); let i = -1;
+    while ((i = t.search(/pasarela\.retener(Plataforma)?\(/) < 0 ? -1 : t.indexOf("pasarela.retener", i + 1)) >= 0) if (!t.slice(i, i + 3200).includes(".tomar(")) falla(G, f, 0, "lo retenido se deja en la guardia (tomar) antes de guardar nada");
+  }
+  // (2)
+  const d = u(sinComent(D)), o = u(sinComent(O)), m = u(sinComent(M)), a = u(sinComent(A)), b = u(sinComent(B));
+  for (const n of CONFIRMAN) { const f = `${L}${n}.ts`, t = u(sinComent(f)), cy = t.split("cobrarYDecir(").length - 1, pd = t.split("await porDecir(c, ").length - 1;
+    if (!cy || (t.match(/(?<!=> |cap = await )cobrarOperacion\(/g) ?? []).length || cy !== pd) falla(G, f, 0, "lo que se cobra al confirmar va por cobrarYDecir, y la confirmación deja la marca porDecir"); }
+  if (!d.includes('!p ? "sin" : depositoCobrado(p) ? "cobrado" : p === "held" ? "despues" : "nunca"') || !d.includes("const d = await cobroDe(opId); await avisa(d);")) falla(G, D, 0, "lo que se dice sale de la base, después de intentar el cobro");
+  if (!d.includes('if (e === "despues") return;') || !d.includes('if (e === "nunca") { if (await avisarSinRetencion(o)) await quitar(o.id); return; }') || !d.includes("unaVez = `cobro_si:${o.pid}`") || !d.includes("const unaVez = `ret_no:${o.pi ?? o.pid}:")) falla(G, D, 0, "lo que quedó por decir se dice una vez, cuando ya se sabe");
+  for (const [k, f] of [["retencionesVivas", "vigilarRetenciones"], ["cobrosPorDecir", "barrerCobrosPorDecir"]]) if (!b.includes(`["${k}", async () => (await import("./cobro-dicho")).${f}()]`)) falla(G, B, 0, "el barrido vigila las retenciones y dice lo que quedó por decir");
+  if (!m.includes("if (falla && !nadie) await quedaPorDecir(opId)") || !m.includes("o.status = 'confirmed' and o.details ? 'approved_at' and not (o.details ? 'settled_at') and not ${YA_NO_SE_COBRA}")) falla(G, M, 0, "el cobro del mercado que no salió se dice y se reintenta");
+  // (3)
+  const paso = m.indexOf('if (paso === "listo" || paso === "camino" || paso === "entregado") {'), sale = m.indexOf("if (v && mu?.muerta) { const m = NO_SALGA(", paso), tx = m.indexOf("const r = await tx(async (c)", paso);
+  if (paso < 0 || sale < paso || tx < sale) falla(G, M, 0, "con un «no» claro del banco el pedido no pasa a listo ni se entrega");
+  const env = a.indexOf('if (a?.que === "enviado") {'), mu = a.indexOf("mu = await D.retencionMuerta(x.op); if (mu.muerta) return", env), va = a.indexOf("set stage = 'on_the_way'", env);
+  if (env < 0 || mu < env || va < mu || !a.includes('if (d.e === "nunca" && (await noSalio(x.op, negocio)))')) falla(G, A, 0, "con un «no» claro del banco el apartado no se envía");
+  if (!d.includes('(x && (x.estado === "canceled" || x.estado === "requires_payment_method") ? x.estado : null))(await pasarela.intento(p.pi).catch(() => null)); if (!codigo) continue;')) falla(G, D, 0, "si el banco solo no contesta, no es un «no»");
+  // (4)
+  const v0 = d.indexOf("async function anotarMuerta("), v1 = d.indexOf("export async function avisarSinCobro("), vig = d.slice(v0, v1);
+  if (v0 < 0 || v1 < v0 || /pasarela\.(cobrar|liberar|retener|devolver)\(|cobrarOperacion\(|soltar\w*\(|update operations|set status/.test(vig)) falla(G, D, 0, "el vigilante no mueve dinero ni cambia la operación");
+  if (!vig.includes('alertarOReabrir("hold_stuck", `cobrar:${p.id}`') || !vig.includes("await enUnRato(x.id)")) falla(G, D, 0, "el vigilante deja una alerta por cobro y vuelve a preguntar si el banco no contesta");
+  // (5)
+  const can = o.indexOf("select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))"), vis = o.indexOf("if (visto !== total)", can), sol = o.indexOf('for (const p of M) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }', vis), ret = o.indexOf("await pasarela.retener(", sol);
+  if (can < 0 || vis < can || sol < vis || ret < sol || !o.includes("const M = muertas(x.P), p0 = M[0]; if (!x.o.otra || !p0)")) falla(G, O, 0, "otra tarjeta: el candado, el monto visto y la de antes suelta, en ese orden y antes de retener");
+  if (!o.includes("where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`") || !o.includes("status = 'held' order by id for update`")) falla(G, O, 0, "otra tarjeta: el cobro es el mismo renglón y nadie más lo cambió");
+  if (!o.includes("if (!x.o.otra || !M.length || M.length !== x.P.length) return no(")) falla(G, O, 0, "cobrar en la tienda solo si ninguna retención sigue viva");
+}
