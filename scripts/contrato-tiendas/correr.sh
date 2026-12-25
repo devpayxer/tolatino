@@ -11,7 +11,7 @@ trap 'rm -rf -- "$T"' EXIT
 SPECS="${CONTRATO_SPECS:-$T/specs}"
 GOOGLE_COMMIT=be503e8963ac11ca328020a6a42316b00b3d8601
 mkdir -p "$SPECS" "$T/src" "$T/node_modules/server-only"
-[ -f "$SPECS/androidpublisher-v3.json" ] || curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/androidpublisher-v3.json" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$GOOGLE_COMMIT/androidpublisher/v3/androidpublisher-api.json"
+[ -f "$SPECS/androidpublisher-v3.json" ] || curl -fsSL -o "$SPECS/androidpublisher-v3.json" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$GOOGLE_COMMIT/androidpublisher/v3/androidpublisher-api.json"
 cp "$RAIZ"/apps/web/lib/tiendas/asc.ts "$RAIZ"/apps/web/lib/tiendas/play.ts "$T/src/"
 echo 'module.exports = {};' > "$T/node_modules/server-only/index.js"
 (cd "$RAIZ/apps/web" && npx tsc --outDir "$T/out" --module commonjs --target es2022 --moduleResolution node --esModuleInterop --skipLibCheck --types node --rootDir "$T/src" "$T"/src/*.ts > /dev/null) || true

@@ -2,6 +2,8 @@
 //   · El teléfono de la persona sale al negocio solo en una llamada (precalificación u oferta), solo confirmada, nunca en espera ni en la vista del equipo, y cada vista queda auditada.
 //   · Lo que se guarda como «lo que viste al pedir» se comparó antes con lo que la pantalla tenía: si cambió, no se guarda.
 //   · Un carro que no va por la calle no tiene prueba de manejo: ni al pedir, ni al confirmar, ni al aceptar otra hora.
+//   · AUT-53 · La hora la cambia solo quien pidió la visita, sobre lo que tenía a la vista, con los candados en su orden; el cupo nuevo se toma y el de antes se suelta juntos (pasarCupo), y el
+//     negocio no contesta sobre una hora que ya cambió. Prueba: pruebas/e2e/visita-cambiar-hora.cjs.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesVisitasLoQueVio.cjs. Prueba: pruebas/e2e/visitas-lo-que-vio.cjs.
 const G = "visitasLoQueVio";
 export const NOMBRE = G;
@@ -25,6 +27,11 @@ export function visitasLoQueVio({ falla, sinComent }) {
   pide(/if \(it\.que === "lote" && \(f\.que === "prueba" \|\| f\.casa\)\) \{/.test(ped) && (v.match(/if \(await noSeManeja\(c, o\)\) return NO_SE_MANEJA;/g) ?? []).length === 2, V, "el servidor rechaza la prueba de un carro que no circula al pedir, al confirmar y al aceptar otra hora");
   pide(/\(it\.que === "prueba" \|\| it\.que === "lote"\) && f\.que !== it\.que\) \{[^\n]*\{ precio: true \}/.test(ped), V, "si el carro cambió entre «prueba» y «verlo en el lote», la pantalla se refresca");
   pide((d.match(/QUE\[noCircula\(x\) \? "lote" : "prueba"\]\.pedir/g) ?? []).length === 2 && !/E2\("Prueba de manejo", "Test drive"\), icon: x/.test(d), D, "la lista y la hoja del carro dicen «Verlo en el lote»");
+  // Cambiar la hora (AUT-53).
+  const cam = v.slice(v.indexOf("export async function cambiarHoraVisita("), v.indexOf("async function yaSeRento(")), orden = ["await candadosHora(c, o0, [quiere]);", "await candadoAnuncio(c, o0.biz, o0.det.item_id);",
+    'await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);', "if (!mismaHora || visto.estado !== o.status) return", "await frenoCambio(c, o)", 'if (!(await itemDe(c, e.x, String(o.det.item_id)))) return', "await cierraVis(c, o, e.h.dia, e.h.min)", "if (!(await pasarCupo(c, g, grupoVivo(o)))) return tomada;", "update operations set status = 'pending'"].map((x) => cam.indexOf(x));
+  pide(orden.every((x, i) => x > 0 && (!i || x > orden[i - 1])) && !/insert into operations|seats_booked/.test(cam), V, "cambiar la hora: candados, su visita, lo que veía, por qué no, y el cupo nuevo antes de escribir; nunca nace otra operación");
+  pide(/if \(visto != null && visto !== slotDe\(String\(o\.det\.dia\), Number\(o\.det\.min\)\)\) return no\(/.test(v) && [...p.matchAll(/visResponder\(([^)]*\)?)/g)].every((m) => /visto\(x\)/.test(m[1])), P, "el negocio contesta sobre la hora que ve: si la persona la cambió, se le enseña la nueva");
   // Los textos.
   pide(!/llamada \? E2\("Gratis", "Free"\) : cp\.svcCents/.test(z) && /it\.gratis \? E2\("Gratis", "Free"\)/.test(z) && /s\.gratis \? "Gratis" : "Pregunta el precio"/.test(v), Z, "«Gratis» solo si el negocio lo marcó gratis: un servicio con precio dice su precio");
   pide(/type: "acts", items: \[\s*\.\.\.\(x\.tel \? /.test(p), P, "confirmada, el panel trae «Llamar»");

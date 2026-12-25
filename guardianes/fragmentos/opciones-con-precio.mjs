@@ -28,7 +28,7 @@ export function opcionesConPrecio({ existsSync, falla, sinComent, archivos }) {
   si(g.includes("if (presCobra(v.v.k, opts)) return no(") && en("if (presCobra(v.v.k, opts)) return no(") < escribe && en("if (presCobra(v.v.k, opts)) return no(") > en("opts = o.v;") && una(OS).includes('opcionSinPrecio = (k: string): boolean => k === "pres"') && una(OS).includes("opcionSinPrecio(k) && G.some((g) => g.o.some((o) => o.p !== 0))"),
     AO, "un presupuesto no cobra por sus opciones: su precio en la app es el de la visita, y oficioGuardar rechaza las que suman o restan");
   // (3)
-  const v = una(V), cmp = v.indexOf('if (!warr && (visto?.o !== undefined ? !mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al)) : rubro === "hogar" && calc.ol.length > 0)) { await c.query("rollback"); return no(');
+  const v = una(V), cmp = v.indexOf('if ((visto?.o !== undefined ? !mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al)) : rubro === "hogar" && calc.ol.length > 0)) { await c.query("rollback"); return no(');
   si(cmp > 0 && cmp < v.indexOf("pasarela.retener({"), V, "enviarVisita compara los nombres de lo elegido con los de ahora, antes de retener la tarjeta");
   si(/visto: \{ total, dep, u: uni0, o: nombresElegidos\(/.test(una(VI)), VI, "la pantalla manda los nombres de lo que el cliente eligió (visto.o)");
   si(una(C).includes("optIdx: await eleccionVigente(r.det)") && fn(una(C), "eleccionVigente").includes("x.t.es === y.g.es && x.o[k]?.n.es === y.o.es"), C, "«Reservar otra vez» trae lo elegido solo si hoy se llama igual");

@@ -14,7 +14,7 @@ GOOGLE_COMMIT=be503e8963ac11ca328020a6a42316b00b3d8601
 # El documento de esa revisión (walletobjects v1, revisión 20260806): si el archivo cambia, el contrato no corre a ciegas.
 GOOGLE_SHA=d5a73991282d0a06d94f74e77b0ae5f863b274a4a1b817a43a3f54dd37b92ffc
 mkdir -p "$SPECS" "$T/src/pases" "$T/src/push" "$T/node_modules/server-only"
-[ -f "$SPECS/walletobjects-v1.json" ] || curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/walletobjects-v1.json" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$GOOGLE_COMMIT/walletobjects/v1/walletobjects-api.json"
+[ -f "$SPECS/walletobjects-v1.json" ] || curl -fsSL -o "$SPECS/walletobjects-v1.json" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$GOOGLE_COMMIT/walletobjects/v1/walletobjects-api.json"
 echo "$GOOGLE_SHA  $SPECS/walletobjects-v1.json" | sha256sum -c --quiet -
 cp "$RAIZ"/apps/web/lib/pases/{der,zip,apple,apns-pase,google}.ts "$T/src/pases/"
 cp "$RAIZ"/apps/web/lib/push/{fcm,webpush}.ts "$T/src/push/"

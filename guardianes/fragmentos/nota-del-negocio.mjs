@@ -7,7 +7,7 @@ const G = "notaDelNegocio";
 export const NOMBRE = G;
 const W = "apps/web/", L = `${W}lib/nota-negocio.ts`, P = `${W}app/panel/[id]/[[...r]]/page.tsx`, C = `${W}app/panel/NotaDelEquipo.tsx`, A = `${W}app/admin/acciones-sistema.ts`;
 const CONOCIDOS = new Set(["apartados", "apartados-encargo", "ayuda", "citas", "citas-panel", "citas-pro", "citas-salud", "datos/exportar", "encargos-panel", "evento-privado", "fiestas-reservas", "inscripciones", "lugar-pedido", "mayoreo", "mercado",
-  "ninos-privado", "noche-reservas", "nota-negocio", "pedidos", "pedir", "planes", "reservas", "solicitudes", "viajes", "visitas", "visitas-inm"].map((x) => `${W}lib/${x}.ts`));
+  "ninos-privado", "noche-reservas", "nota-negocio", "pedidos", "pedir", "planes", "reservas", "solicitudes", "viajes", "visita-garantia", "visitas", "visitas-inm"].map((x) => `${W}lib/${x}.ts`));
 const u = (t) => t.replace(/\s+/g, " ");
 
 export function notaDelNegocio({ existsSync, falla, sinComent, archivos }) {

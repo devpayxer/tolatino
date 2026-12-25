@@ -42,6 +42,7 @@ export const CRUDO_FILTROS = {
   "app/(app)/publica/acciones.ts": [1, ALTA],
   "lib/autos.ts": [3, PANEL],
   "lib/deporte.ts": [3, PANEL],
+  "lib/licencias.ts": [3, "el barrido y Colas quitan la etiqueta de inspector que ya no vale: no la enseñan a nadie"],
   "lib/edu.ts": [7, PANEL],
   "lib/fe.ts": [3, PANEL],
   "lib/fiestas.ts": [3, PANEL],

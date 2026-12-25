@@ -12,7 +12,7 @@ trap 'rm -rf -- "$T"' EXIT
 SPECS="${CONTRATO_SPECS:-$T/specs}"
 FCM_COMMIT=be503e8963ac11ca328020a6a42316b00b3d8601
 mkdir -p "$SPECS" "$T/src" "$T/node_modules/server-only"
-[ -f "$SPECS/fcm-v1.json" ] || curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/fcm-v1.json" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$FCM_COMMIT/fcm/v1/fcm-api.json"
+[ -f "$SPECS/fcm-v1.json" ] || curl -fsSL -o "$SPECS/fcm-v1.json" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$FCM_COMMIT/fcm/v1/fcm-api.json"
 if [ ! -f "$SPECS/http_ece/package.json" ]; then
   (cd "$SPECS" && npm pack --silent http_ece@1.2.1 > /dev/null && mkdir -p http_ece && tar xzf http_ece-1.2.1.tgz -C http_ece --strip-components 1)
 fi

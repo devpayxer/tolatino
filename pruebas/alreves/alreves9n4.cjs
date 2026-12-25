@@ -40,7 +40,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const W = 'apps/web/', L = W + 'lib/', MIG = 'packages/db/migrations/0148_dinero2.sql';
 const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarela.ts', SU = L + 'suscripcion.ts', ME = L + 'mercado.ts', AY = L + 'ayuda.ts',
-  AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
+  AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', VG = L + 'visita-garantia.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
   FI = W + 'app/(app)/n/[id]/fiesta/Booking.tsx', VS = W + 'app/(app)/n/[id]/visita/Visita.tsx', ES = W + 'app/(app)/cita/[num]/EstimadoCliente.tsx', PN = W + 'app/panel/Panel.tsx',
   RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = L + 'stripe-eventos.ts', CO = L + 'cobro-fuera.ts', DA = L + 'dinero-alertas.ts',
   PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG36 = 'packages/db/migrations/0236_cambia_la_tarjeta_con_tope.sql',
@@ -302,17 +302,26 @@ const casos = [
   // … la base deja reponer dos veces la misma solicitud
   ['reponerSinCosto', MIG, 'create unique index if not exists help_requests_repone_uno', 'create index if not exists help_requests_repone_uno'],
   // garantiaSinCargo: la garantía sin que el negocio la aceptara
-  ['garantiaSinCargo', VI, "and h.wants = 'reponer' and h.decision = 'ok'", "and h.wants = 'reponer'"],
+  ['garantiaSinCargo', VG, "and h.wants = 'reponer' and h.decision = 'ok'", "and h.wants = 'reponer'"],
   // … la visita de garantía con depósito
-  ['garantiaSinCargo', VI, 'const dep = quien.cuenta && !warr ?', 'const dep = quien.cuenta ?'],
+  ['garantiaSinCargo', VG, "$12::jsonb, 0, 0, 0, 'none',", "$12::jsonb, 0, 0, 1000, 'deposit',"],
   // … la visita de garantía con su precio
-  ['garantiaSinCargo', VI, 'warr ? 0 : calc.cents, dep, warr ? "none"', 'calc.cents, dep, warr ? "none"'],
+  ['garantiaSinCargo', VG, "$3::jsonb, 1, 0, 0, 0, $4::jsonb)", "$3::jsonb, 1, 100, 100, 0, $4::jsonb)"],
   // … la base deja dos garantías por solicitud
   ['garantiaSinCargo', MIG, 'create unique index if not exists help_requests_garantia_una', 'create index if not exists help_requests_garantia_una'],
   // garantiaSinCargo (23 dic): la base deja cambiar la garantía de una visita en pie, o la que canceló la persona; y la app no la deja reservar otra vez
   ['garantiaSinCargo', 'packages/db/migrations/0586_citas_negocio.sql', 'new.warranty_op_id is null or not garantia_perdida(old.warranty_op_id)', 'new.warranty_op_id is null'],
   ['garantiaSinCargo', 'packages/db/migrations/0586_citas_negocio.sql', "o.cancelled_by in ('business', 'system')", "o.cancelled_by in ('business', 'system', 'user')"],
-  ['garantiaSinCargo', VI, 'h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)', 'h.warranty_op_id is null'],
+  ['garantiaSinCargo', VG, '(warranty_op_id is null or garantia_perdida(warranty_op_id))', 'warranty_op_id is null'],
+  ['garantiaSinCargo', VG, 'if (r.usada && !r.perdida) return', 'if (false) return'],
+  // garantiaSinCargo (24 dic): entra más de lo que cubre, se cobra por la lista de hoy, o la visita no pasa por la puerta
+  ['garantiaSinCargo', VG, 'if (fuera) return await mal(fuera);', 'void fuera;'],
+  ['garantiaSinCargo', VG, 'if (f.svc && String(f.svc) !== (g.svcId ?? ""))', 'if (false)'],
+  ['garantiaSinCargo', VG, 'if (sel.some(([k, v]) => suyas[k] !== v))', 'if (false)'],
+  ['garantiaSinCargo', VG, 'if (pide.some((k) => !hoy[k] || !g.adds.some((a) => igual(a, hoy[k]!.n))))', 'if (false)'],
+  ['garantiaSinCargo', VG, '{ negocio, bloquear: true }', '{ negocio }'],
+  ['garantiaSinCargo', VG, 'adds: g.adds.map((name) => ({ name, cents: 0 }))', 'adds: f.adds'],
+  ['garantiaSinCargo', VI, 'if (f?.warr) return (await import("./visita-garantia")).enviarGarantia(', 'if (false) return (await import("./visita-garantia")).enviarGarantia('],
   // devueltoSeCierra: el plazo fijo en el código
   ['devueltoSeCierra', AC, 'const dias = `${cfgSql("ayuda_devuelto_dias")}`;', 'const dias = "14";'],
   // … el recordatorio en cada barrido
