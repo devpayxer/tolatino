@@ -63,6 +63,7 @@ const casos = [
   [DM + '9999_alreves_lic.sql', null, "begin;\nalter function permiso_de_persona(text, text, uuid, timestamptz, text) reset all;\ncommit;\n", 'un alter le quita el envoltorio', 'no sé leer lo que le hace a permiso_de_persona'],
   [DM + '9999_alreves_lic.sql', null, "begin;\nalter function estado_negocio(text) security definer volatile;\ncommit;\n", 'un alter le cambia el dueño con que corre', 'no sé leer lo que le hace a estado_negocio'],
   [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function estado_negocio(p_business text) returns text security definer ${GUARDA} begin return (select coalesce(b.state, c.state) from businesses b join cities c on c.id = b.city_id where b.id = p_business); end $$;\ncommit;\n`, 'otra cabecera con el mismo final', 'estado_negocio con otra firma'],
+  [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function estado_negocio(p_business text) returns text ${GUARDA.replace('$$', '$f$$')} begin return (select c.state from businesses b join cities c on c.id = b.city_id where b.id = p_business); end $f$;\ncommit;\n`, 'el estado de la ciudad, con otra etiqueta', 'estado_negocio cambió'],
   [M7, "if to_regprocedure('licencia_vale(bigint, timestamptz)') is null then", 'if true then', 'pisa la cuenta de la otra migración'],
   [M79, "where l.id = p_licencia and l.status = 'valid'", 'where l.id = p_licencia', 'la que nadie verificó'],
   [M34, "l.status = 'valid' and licencia_vale(l.id)), '{}')", "l.status = 'valid'), '{}')", 'el sello cuenta la vencida'],
