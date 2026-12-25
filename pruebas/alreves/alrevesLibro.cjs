@@ -202,7 +202,7 @@ async function base() {
     const ac = { id: cuenta, payouts_enabled: true, requirements: { currently_due: [] }, external_accounts: { data: [{ last4: '1111', available_payout_methods: ['standard'] }] } };
     // El webhook real (lib/stripe-eventos.ts › aplicarEstado, account.updated), en la misma transacción.
     const { cargar } = require('../lib/ts-servidor.cjs');
-    const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': B, '@/lib/disputas': {} });
+    const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/correo/recibos': { reciboPedido: async () => undefined }, '@/lib/pedido-sin-cobro': { decirSinCobro: async () => true }, '@/lib/db': B, '@/lib/disputas': {} });
     const evAc = { id: `evt_ar_${base}`, type: 'account.updated', account: cuenta, data: { object: ac } };
     const w1 = (await enFila(() => conSp(() => EV.aplicarEstado(C, evAc)))).aplicado, w2 = (await enFila(() => conSp(() => EV.aplicarEstado(C, evAc)))).aplicado;
     const cta = await v1(`select bank_last4, instant_enabled, status from driver_stripe_accounts where user_id = $1`, [E8]);

@@ -1,6 +1,7 @@
 /* 24 dic (dinero) · Cómo se dice el depósito de una operación. Sin importaciones: la usan el servidor y las pruebas.
    CAPTURA_TERMINAL · Lo que Stripe contesta a una captura cuando el intento ya no se deja cobrar (nunca más: cancelado, sin tarjeta, la autorización venció). */
 export const CAPTURA_TERMINAL = new Set(["canceled", "requires_payment_method", "charge_expired_for_capture", "no_existe"]);
+export const CAPTURA_TERMINAL_SQL = `('canceled', 'requires_payment_method', 'charge_expired_for_capture', 'no_existe')`; // los mismos, para una consulta fija (guardián pedidoCobroDicho)
 /* Con la operación aceptada, lo retenido que ya no se deja cobrar no se cobró ni se va a cobrar: se dice «failed» (no se cobró), nunca «retenido». En lo demás, lo que dice la base.
    25 dic · También cuando fue la pasarela la que canceló la retención de algo aceptado (stripe-eventos la deja «released» con ese código): no se soltó por gusto, no se cobró. */
 export const pagoDicho = (operacion: string, pago: string | null, codigo: string | null): string | null =>

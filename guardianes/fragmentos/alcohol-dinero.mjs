@@ -56,7 +56,7 @@ export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) =>
   const rp = cuerpo(cob, "export async function retenerPedido(", "\nexport async function registrarRetencion(") ?? "";
   if (!rp.includes("const aNombreDe = x.alcohol === true ? await vendedorDelNegocio(c, x.negocio) : null;") || !rp.includes("if (x.alcohol === true && aNombreDe !== x.cuenta) return { ok: false, codigo: \"a_nombre_de\""))
     falla(G, COB, 0, "retenerPedido: con alcohol el vendedor es la cuenta de cobro del negocio (stripe_accounts), no la que trae el llamador");
-  if (!rp.includes("...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });") || !rp.includes("return { ...r, comision: fee, servicio };"))
+  if (!rp.includes("...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });") || !rp.includes("return { ...r, comision: fee, servicio, llave: base };"))
     falla(G, COB, 0, "retenerPedido: con alcohol pasa aNombreDe a la pasarela (on_behalf_of) y devuelve lo que ella contestó");
   if (!rp.includes("const llana = `ord-${x.clave}-${x.pm.slice(-24)}`, base = llaveDeVendedor(llana, aNombreDe);")) falla(G, COB, 0, "retenerPedido: la verificación de antes se busca con la llave del vendedor");
   {

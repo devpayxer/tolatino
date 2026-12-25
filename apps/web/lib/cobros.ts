@@ -193,10 +193,8 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
     // el equipo de dinero lo sabe, una vez por cobro (hold_stuck cobrar:<cobro>; se cierra sola cuando el cobro deja de estar retenido).
     // 25 nov (revisión de 483a3af) · Solo de lo aceptado (alertarNoSeCobra mira la operación): la captura tarde de una cancelación (viaje, evento privado)
     // que ya no se deja cobrar no es un problema, la retención se suelta acto seguido. Y el barrido lo deja de reintentar solo con su alerta anotada.
-    if (CAPTURA_TERMINAL.has(codigo)) {
-      await alertarNoSeCobra(opId, p.id, p.amount, codigo);
-      await (await import("./pedido-sin-cobro")).decirSinCobro(opId); // 25 dic · y en un pedido, quien pidió y el negocio, una vez
-    }
+    if (CAPTURA_TERMINAL.has(codigo)) await alertarNoSeCobra(opId, p.id, p.amount, codigo);
+    if (CAPTURA_TERMINAL.has(codigo)) await (await import("./pedido-sin-cobro")).decirSinCobro(opId); // 25 dic · y en un pedido, quien pidió y el negocio, una vez
     return { ok: false, codigo };
   }
   // 25 nov · Ya estaba capturado (un reintento o una respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo que se pidió.

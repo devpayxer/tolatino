@@ -83,14 +83,12 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
     // Retenido por otro monto (o para la cuenta del dueño anterior) y sin compra que lo use: se suelta antes de retener el nuevo.
     else if (f.monto !== x.centavos || (f.destino && f.destino !== (x.destino ?? null))) { if (!(await m.soltar(f.pi, { monto: f.monto, persona: f.uid }))) return espera; await cerrar(f.id, "soltado", f.pi); f = { ...f, st: "soltado" }; }
   }
-  if (f?.st === "revisar") return espera; // 25 dic · lo tomó el barrido (sinRespuesta) después de mirar los abiertos: se está soltando
   if (!f || CERRADO.has(f.st)) {
     await db().query(`insert into card_attempts (base_idem, grp, n, user_id, pm, amount_cents, meta, destination) values ($1, $2, $3, $4::uuid, $5, $6, $7::jsonb, $8) on conflict (base_idem, n) do nothing`,
       [x.idem, grp, f ? f.n + 1 : 0, x.usuario!.id, x.pm, x.centavos, JSON.stringify(x.meta), x.destino ?? null]);
     f = (await ultima())!;
-  } else if ((f.st === "sin_respuesta" || f.st === "enviado")
-    // 25 dic · El barrido (barrerSinRespuesta) pudo tomarlo en este instante para soltarlo: entonces se pide esperar, nunca se usa lo que se está soltando.
-    && !(await db().query(`update card_attempts set status = 'enviado', sent_at = now() where id = $1::bigint and status in ('sin_respuesta', 'enviado')`, [f.id])).rowCount) return espera;
+  // 25 dic · Se sigue con el mismo intento y se renueva su hora: el barrido (sinRespuesta) no lo toma mientras se guarda la compra. Si ya lo tomó para soltarlo ('revisar'), se pide esperar.
+  } else if (!(await db().query(`update card_attempts set status = case when status in ('retenido', 'accion') then status else 'enviado' end, sent_at = now() where id = $1::bigint and status in ('enviado', 'sin_respuesta', 'retenido', 'accion')`, [f.id])).rowCount) return espera;
   // Los datos son los de la primera vez (el número de la orden cambia en cada toque): con la misma llave y otros datos, Stripe no contesta lo que ya hizo.
   return { ok: true, i: { id: f.id, idem: f.n ? `${llave}-r${f.n}` : llave, meta: { ...f.meta, tl_intencion: `card_attempts:${f.id}` } } };
 }
@@ -112,13 +110,21 @@ export async function cerrarIntento(i: Intento, r: Retencion): Promise<Retencion
 }
 
 /* 25 dic · El banco no contestó y la persona no volvió a intentarlo: nadie preguntaba qué pasó y, si se había retenido, el dinero seguía apartado sin compra ni alerta. El barrido lo
-   pregunta con la regla de siempre (resolver): lo retenido sin compra se suelta. Primero se toma ('revisar'), así un toque que llega a la vez espera. Lo que sigue sin saberse se pregunta otra vez. */
+   pregunta con la regla de siempre (resolver): lo retenido sin compra se suelta. Primero se toma ('revisar'), así un toque que llega a la vez espera. Lo que sigue sin saberse se pregunta otra vez.
+   También lo que quedó retenido sin compra porque el proceso murió antes de guardarla (últimos 2 días). La hora que cuenta es la del último toque: la compra que se está guardando aún no se ve. */
 export const SIN_RESPUESTA_MIN = 10;
 export async function sinRespuesta(m: Mirar): Promise<number> {
-  const L = (await db().query<Abierto & { uid: string }>(
-    `update card_attempts a set status = 'revisar', sent_at = now() from (select id, sent_at from card_attempts where status in ('enviado', 'sin_respuesta', 'revisar') and sent_at < now() - make_interval(mins => ${SIN_RESPUESTA_MIN})
-        and created_at > now() - interval '10 days' order by sent_at limit 30 for update skip locked) v
-      where a.id = v.id returning a.id::text, a.pm, a.status as st, extract(epoch from now() - v.sent_at)::int as hace, a.user_id::text as uid`)).rows;
+  const V = (await qAcceso<{ id: string; hace: number }>({ sistema: "cobros" },
+    `select i.id::text, extract(epoch from now() - i.sent_at)::int as hace from card_attempts i where i.sent_at < now() - make_interval(mins => ${SIN_RESPUESTA_MIN})
+        and ((i.status in ('enviado', 'sin_respuesta', 'revisar') and i.created_at > now() - interval '10 days')
+          or (i.status = 'retenido' and i.sent_at > now() - interval '2 days' and i.payment_intent is not null
+            and not exists (select 1 from payments p where p.stripe_payment_intent = i.payment_intent) and not exists (select 1 from sponsorship_payments s where s.pi = i.payment_intent)
+            and not exists (select 1 from payment_actions v where v.pi = i.payment_intent and v.status in ('pendiente', 'verificada'))))
+        order by i.sent_at, i.id limit 30`)).rows;
+  // Se toman de una vez y solo los que siguen quietos: un toque que llegó entre medias ya renovó su hora, y otro barrido no toma el mismo.
+  const L = !V.length ? [] : (await db().query<Omit<Abierto, "hace"> & { uid: string }>(
+    `update card_attempts set status = 'revisar', sent_at = now() where id = any($1::bigint[]) and status in ('enviado', 'sin_respuesta', 'revisar', 'retenido') and sent_at < now() - make_interval(mins => ${SIN_RESPUESTA_MIN})
+      returning id::text, pm, status as st, user_id::text as uid`, [V.map((v) => v.id)])).rows.map((o) => ({ ...o, hace: V.find((v) => v.id === o.id)?.hace ?? 0 }));
   let n = 0;
   for (const o of L) try { if (await resolver(o, o.uid, m)) n++; } catch (e) { console.error(`[intento] ${o.id}: no se pudo averiguar (se vuelve a preguntar): ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
   return n;

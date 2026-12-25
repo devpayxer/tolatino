@@ -2,7 +2,7 @@
    Sale de los cobros (payments, kind full y extra) y de operations.pay_mode, nunca del estado del pedido; una devolución pendiente no se da por hecha
    (refunded_cents solo sube con la devolución hecha; lo pendiente se lee de refunds). Las palabras son las de la página del pedido.
    Sin imports de servidor: la pantalla usa comoSePago y la consulta COBRO_SQL. Quien consulta declara quién pide (payments tiene RLS). */
-import { CAPTURA_TERMINAL } from "./deposito-comun";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 
 export type Cobro = { ret: number; cob: number; dev: number; camino: number; lib: number; mal: number; nunca?: number /* aceptado o no, la tarjeta ya no se deja cobrar */ };
@@ -13,7 +13,7 @@ export const COBRO_SQL = `(select jsonb_build_object(
     'dev', coalesce(sum(p.refunded_cents), 0)::int,
     'camino', coalesce((select sum(r.amount_cents) from refunds r join payments q on q.id = r.payment_id where q.operation_id = o.id and q.kind in ('full', 'extra') and r.status = 'pending'), 0)::int,
     'lib', count(*) filter (where p.status = 'released')::int,
-    'nunca', count(*) filter (where p.status in ('held', 'released') and p.failure_code in (${[...CAPTURA_TERMINAL].map((x) => `'${x}'`).join(", ")}))::int,
+    'nunca', count(*) filter (where p.status in ('held', 'released') and p.failure_code in ${CAPTURA_TERMINAL_SQL})::int,
     'mal', count(*) filter (where p.status = 'failed')::int) from payments p where p.operation_id = o.id and p.kind in ('full', 'extra'))`;
 
 /* vivo: sigue en curso · cerrado: no se dio (cancelado, no aceptado, sin respuesta) · hecho: entregado, recogido o devuelto a la tienda. */

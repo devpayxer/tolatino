@@ -47,7 +47,7 @@ const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefi
 const organizadorVerificado = (biz) => q1(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now(), blocked_at = null returning business_id`, [biz]);
 const evtComun = cargar('apps/web/lib/evt-comun.ts', {});
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos });
-const cobrosCon = (PS) => cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+const cobrosCon = (PS) => cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
   './dinero-alertas': alertas, './consulta-pasarela': {}, './devolucion-consulta': {} });
 
 const SB = pasarelaEn('pruebas'), PR = pasarelaEn('produccion');
@@ -332,7 +332,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
           './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
           '../tiendas/revision': { pagoBloqueado: async () => null } });
         const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos });
-        const C = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': SB, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+        const C = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': SB, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
           './dinero-alertas': alertas, './consulta-pasarela': {}, './devolucion-consulta': {} });
         const organizadorVerificado = (biz) => q1(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now(), blocked_at = null returning business_id`, [biz]);
         const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,

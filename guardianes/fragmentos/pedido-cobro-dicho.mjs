@@ -11,6 +11,8 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   for (const f of [P, CO, R, S, B, GU, IT, SE, RE, PC, PP, RP]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo que dice si un pedido se cobró");
   const t = (f) => sinComent(f).replace(/\s+/g, " "), si = (f, m, ...xs) => { const s = t(f); if (xs.some((x) => !s.includes(x))) falla(G, f, 0, m); };
   // (1)
+  { const d = t(L + "deposito-comun.ts"), set = /CAPTURA_TERMINAL = new Set\(\[([^\]]*)\]\)/.exec(d)?.[1], sql = /CAPTURA_TERMINAL_SQL = `\(([^)]*)\)`/.exec(d)?.[1];
+    if (!set || !sql || set.replace(/"/g, "'") !== sql) falla(G, L + "deposito-comun.ts", 0, "los códigos de «ya no se deja cobrar» son los mismos en el código y en la consulta"); }
   si(CO, "retenerPedido devuelve la llave con la que retuvo", "return { ...r, comision: fee, servicio, llave: base };");
   const p = t(P), a = p.indexOf("dinero = guardia(c);"), ret = p.indexOf("ret = await retenerPedido({"), sp = p.indexOf("await dinero.tomar(retenido);"), ins = p.indexOf("insert into operations (", ret), man = p.indexOf("await dinero.guardar();", ins), f0 = p.indexOf("await dinero.fallo();", man);
   if (a < 0 || ret < a || sp < ret || ins < sp || man < ins || f0 < man || p.slice(ret, f0).includes('query("commit")')) falla(G, P, 0, "un pedido con dinero retenido se guarda por la guardia: tomar tras retener, guardar en vez del commit y fallo en el catch");
@@ -20,15 +22,15 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(GU, "si se perdió la respuesta del commit, se suelta solo cuando la base dice que no quedó; si no se sabe, queda la alerta", 'if (fin === "no") return suelta(mias);', "await noSeSabe(");
   si(GU, "antes de guardar se toma el candado de la retención y se mira que nadie la esté soltando", "[candadoRetencion(r.pi)]); if ((await c.query(`select 1 from payment_actions where pi = $1::text and status = 'soltada'`, [r.pi])).rowCount) throw");
   si(CO, "con la llave gastada se mira otra vez si el otro envío la guardó", 'if (!x.pago && (await seGuardoMientras(pi))) return "guardada"; return "suelta";', "[candadoRetencion(pi)]);");
-  si(IT, "lo que el barrido está soltando no se usa para otro toque", 'if (f?.st === "revisar") return espera;');
-  si(IT, "lo que el banco no contestó y nadie volvió a tocar se averigua en el barrido, y un toque a la vez espera", "update card_attempts a set status = 'revisar'", ".rowCount) return espera;");
+  si(IT, "lo retenido sin compra también se averigua, salvo lo que ya respalda una", "i.status = 'retenido' and i.sent_at > now() - interval '2 days'", "not exists (select 1 from payments p where p.stripe_payment_intent = i.payment_intent)", "not exists (select 1 from sponsorship_payments s where s.pi = i.payment_intent)");
+  si(IT, "lo que el banco no contestó y nadie volvió a tocar se averigua en el barrido, y un toque a la vez espera", "update card_attempts set status = 'revisar'", "and status in ('enviado', 'sin_respuesta', 'retenido', 'accion')`, [f.id])).rowCount) return espera;");
   si(B, "el barrido averigua los intentos sin respuesta y cierra las alertas de lo que ya se guardó", '["tarjetasSinRespuesta",', '["sueltasGuardadas",');
   // (2)
   si(R, "el recibo de un pedido sale solo si se cobró", "if (!p0 || (p0.pago && !depositoCobrado(p0.pago.estado))) return;");
   si(CO, "un pedido que se cobra después manda su recibo entonces", 'if (tocada) await (await import("./correo/recibos")).reciboPedido(opId)');
   si(SE, "el recibo sale también cuando el cobro lo anota el aviso de la pasarela", 'if (op) await (await import("@/lib/correo/recibos")).reciboPedido(op);');
   // (3)
-  si(CO, "lo que ya no se deja cobrar se le dice a quien pidió y al negocio", 'await alertarNoSeCobra(opId, p.id, p.amount, codigo); await (await import("./pedido-sin-cobro")).decirSinCobro(opId);');
+  si(CO, "lo que ya no se deja cobrar se le dice a quien pidió y al negocio", 'if (CAPTURA_TERMINAL.has(codigo)) await (await import("./pedido-sin-cobro")).decirSinCobro(opId);');
   si(S, "solo se dice que no se cobró cuando la base dice que ya no se puede", 'if (!o || pagoDicho(o.st, o.pago, o.codigo) !== "failed") return true;');
   si(SE, "la retención de un pedido aceptado que canceló la pasarela también se dice", 'if (op) await (await import("@/lib/pedido-sin-cobro")).decirSinCobro(op);');
   si(S, "cada aviso de «no se cobró» va una sola vez", "unaVez: `ord_sin_cobro:${opId}`", "unaVez: `biz_ord_sin_cobro:${opId}`");
