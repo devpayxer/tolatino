@@ -42,6 +42,8 @@ const casos = [
   [D, 'from rentals r where r.user_id in', 'from users r where r.id in', 'DINERO.renta: ya no mira rentals'],
   [D, 'Dile: «Entra con la cuenta', '«Entra con la cuenta', 'DINERO.plan: solo la persona puede cerrarlo'],
   ['apps/web/app/admin/ColasFusion.tsx', 'x.es.includes("Dile: «")', 'x.es === ""', 'la hoja dice qué contarle a la persona'],
+  ['apps/web/app/admin/ColasFusion.tsx', ' solo si escribe con la cuenta que se va', '', 'solo se le cuenta a quien escribe con ella'],
+  ['apps/web/lib/planes.ts', 'noEstaGuardada(y.err ?? undefined)', 'y.err === "tarjeta_quitada"', 'la que se quedó en otra cuenta (noEstaGuardada)'],
   [F, 'select id from rentals where user_id', 'select id from users where id', 'fusionar toma rentals antes de mirar'],
   ['apps/web/lib/planes.ts', ' or tarjeta_ajena(s.payment_method, s.user_id)', '', 'pide una tarjeta (tarjeta_ajena)'],
   [GU, 'mandao_orders: MAN, payment_actions:', 'payment_actions:', 'mandao_orders: cobra después con una tarjeta guardada'],

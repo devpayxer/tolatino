@@ -10,7 +10,7 @@ import { REPONEN_SQL } from "./cita-razones";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { montoVisto, type Montos } from "./monto-visto";
-import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Planes recurrentes del Hogar (Fase 4 · bloque 4f-1). Diseño: neg-hogar-plan.js (planForm / planStatus).
    - Día fijo: el N-ésimo día de la semana de cada mes (p. ej. el 2.º martes), en una franja de 2 h desde que abre el negocio.
@@ -818,7 +818,7 @@ export async function falloPlan(id: string): Promise<void> {
     if (!(await CF.tomarFallo(c, id))) return;
     const y = (await c.query<FalloLeido>(LEER_FALLO, [id])).rows[0];
     if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }
-    const sinVerificar = y.err === "plan_sin_verificar", sinTarjeta = y.err === "tarjeta_quitada", plan: Bi = { es: y.plan, en: y.plan_en };
+    const sinVerificar = y.err === "plan_sin_verificar", sinTarjeta = noEstaGuardada(y.err ?? undefined), plan: Bi = { es: y.plan, en: y.plan_en };
     const u = (await c.query<{ fails: number; pausa: boolean; retry: string | null }>(
       `update plan_subscriptions s set fail_count = s.fail_count + 1, retry_on = case when s.fail_count + 1 >= 3 then null else (now() at time zone ci.timezone)::date + 2 end,
               status = case when s.fail_count + 1 >= 3 then 'paused' else s.status end, paused_until = null, updated_at = now()

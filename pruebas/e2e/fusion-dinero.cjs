@@ -92,7 +92,7 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     await aplicar(pe); ok(await contiene(pe, 'No se pueden unir todavía.') && (await texto(pe)).includes('Saldo de repartidor sin pagar'), 'lo dice al aplicar');
     ok(sql(`select status from users where id = '${U}'`) === 'active' && sql(`select count(*) from account_merges where from_user_id = '${U}'`) === '0', 'la cuenta sigue activa y no hay fusión');
     const dile = await texto(pe); await pe.goto(URLC); await contiene(pe, PLAN); const hoja = await texto(pe);
-    ok(/abre tu plan y toca Cancelar el plan/.test(dile) && /toca Ya no la necesito, o pídele al negocio que la cancele/.test(hoja) && hoja.includes('Dile lo que arriba dice «Dile»') && hoja.includes('No se pueden unir ahora; escríbenos'), 'y trae qué decirle a la persona del plan y de la renta');
+    ok(/abre tu plan y toca Cancelar el plan/.test(dile) && /toca Ya no la necesito, o pídele al negocio que la cancele/.test(hoja) && hoja.includes('Dile lo que arriba dice «Dile» solo si escribe con la cuenta que se va') && hoja.includes('No se pueden unir ahora; escríbenos'), 'y trae qué decirle a la persona del plan y de la renta');
     limpiar();
 
     console.log('3 · Lo que nace mientras se aplica no se cuela');

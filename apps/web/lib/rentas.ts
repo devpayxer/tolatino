@@ -1,7 +1,7 @@
 import { DE_DIA, SILENCIO } from "./silencio";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
-import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, noEstaGuardada, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
 import { msgDuda, type Duda } from "./cobro-queda";
 import { FOTO_ITEM } from "./foto-se-ve";
@@ -591,7 +591,7 @@ async function cerrarTarjeta(id: string) {
 const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" ? { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco", en: "the deposit was not confirmed with the bank" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido", en: "the deposit was not held" }
-  : err === "tarjeta_quitada" ? { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" }
+  : noEstaGuardada(err ?? undefined) ? { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" }
   : { es: "la tarjeta no pasó", en: "the card did not go through" };
 /* Lo que pasó, para el aviso al negocio (biz_renta {que}); negocioDice le suma lo que se hizo. 29 nov (0241) · El depósito rechazado tiene el suyo (antes
    caía en «la tarjeta no pasó»). 29 nov (LAUNCH 9q «"no se cobró nada" aunque el depósito no se haya podido soltar») · Con el depósito que la intención
@@ -600,7 +600,7 @@ const negocioTarjeta = (err: string | null, dep: DepBarrido = null): Bi => err =
   ? { es: `no confirmó el cobro de la renta con su banco · ${dep ? depNegocio(dep).es : "no se cobró la renta"}`, en: `did not confirm the rent charge with their bank · ${dep ? depNegocio(dep).en : "the rent was not charged"}` }
   : err === "deposito_sin_verificar" ? { es: `no confirmó el depósito con su banco · ${depNegocio(dep).es}`, en: `did not confirm the deposit with their bank · ${depNegocio(dep).en}` }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido al recogerla · no se cobró nada", en: "the deposit was not held at pickup · nothing was charged" }
-  : err === "tarjeta_quitada" ? { es: `su tarjeta ya no está guardada · ${depNegocio(dep).es}`, en: `their card is no longer saved · ${depNegocio(dep).en}` }
+  : noEstaGuardada(err ?? undefined) ? { es: `su tarjeta ya no está guardada · ${depNegocio(dep).es}`, en: `their card is no longer saved · ${depNegocio(dep).en}` }
   : { es: `la tarjeta no pasó al recogerla · ${depNegocio(dep).es}`, en: `the card did not go through at pickup · ${depNegocio(dep).en}` };
 /* Lo anotado del depósito (hold_end) en palabras, para el aviso al negocio desde el barrido. */
 const depNegocio = (dep: DepBarrido): Bi => !dep ? { es: "no se cobró nada", en: "nothing was charged" }
