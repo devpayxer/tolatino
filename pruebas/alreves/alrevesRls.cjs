@@ -139,7 +139,7 @@ const casos = [
   [M3, "  perform acceso_exigir_lectura(u, 'driver_indep_requisitos');\n", ''],
   [M3, "  perform acceso_exigir_lectura(u, 'driver_puede_recibir_indep');\n", "  perform acceso_exigir_persona(null, 'driver_puede_recibir_indep');\n"],
   [M3, 'alter function driver_payouts_antes() security definer set search_path = public, pg_temp;\n', ''],
-  [M3, "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
+  ['packages/db/migrations/1005_pagos_repartidor_en_revision.sql', "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
   [M3, "  perform acceso_exigir_ve_todo('tarjetas_en_varias_cuentas');\n", ''],
   [M3, 'from payment_methods m where m.stripe_pm_id = p_pm $$;', 'from payment_methods m where m.stripe_pm_id = p_pm or m.card_fingerprint = p_pm $$;'],
   [M3, 'where mp.member_id = p_miembro and mp.charges_enabled $$;', 'where mp.member_id = p_miembro $$;'],

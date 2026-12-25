@@ -11,6 +11,7 @@ import { pideVerificar } from "./pagos/verificacion";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { avisarDisputasDeFraude, terminarRevisiones, cerrarRevision, mirarPago, pagoEnEspera, pagosSiguen } from "./repartidor-freno";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
    las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
@@ -32,6 +33,7 @@ const ID = /^[0-9]{1,18}$/;
 const SUELTA_VUELTAS = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export const EN_REVISION: Bi = { es: "Revisamos tus pagos, 7 días como máximo. Lo que trabajaste se te paga siempre.", en: "We are reviewing your payouts, 7 days at most. What you worked is always paid." };
 /* Lo que la base dice (sus raise) en palabras para la persona. Nunca se muestra el error crudo. */
 function enPalabras(e: unknown): Bi {
   const m = String((e as Error)?.message ?? e);
@@ -39,6 +41,7 @@ function enPalabras(e: unknown): Bi {
   if (/no sobregira/.test(m)) return { es: "Eso es más de lo que tienes disponible para cobrar.", en: "That is more than you have available to cash out." };
   if (/veces hoy/.test(m)) return { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." };
   if (/el mínimo para cobrar/.test(m)) return { es: "El monto es menor que el mínimo para cobrar ahora.", en: "The amount is below the minimum to cash out now." };
+  if (/en revisión/.test(m)) return EN_REVISION;
   if (/en pausa/.test(m)) return { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." };
   if (/sin cuenta de pagos|no admite pago al momento/.test(m)) return { es: "Conecta tu cuenta de pagos (y una tarjeta de débito para cobrar al momento).", en: "Connect your payout account (and a debit card to cash out instantly)." };
   if (/venció/.test(m)) return { es: "El precio venció. Vuelve a pedirlo.", en: "The price expired. Ask for it again." };
@@ -648,13 +651,15 @@ async function esDeSuCiudad(s: Staff, userId: string): Promise<boolean> {
   if (!C.length) return true;
   return ((await qAcceso({ equipo: s.id }, `select 1 from driver_profiles where user_id = $1::uuid and city_id = any($2::text[]) union all select 1 from driver_stripe_accounts where user_id = $1::uuid and city_id = any($2::text[])`, [userId, C])).rowCount ?? 0) > 0;
 }
-export type Saldo = { saldo: number; disponible: number; retenido: number; cuenta: { estado: string; pagos: boolean; instante: boolean; banco: string | null; pausada: boolean } | null };
+export type Saldo = { saldo: number; disponible: number; retenido: number; cuenta: { estado: string; pagos: boolean; instante: boolean; banco: string | null; pausada: boolean } | null; /* S-114 · hasta cuándo revisa el equipo sus pagos, y lo que ya se apartó en pagos que esperan salir */ revision: string | null; espera: number };
 async function saldoDe(userId: string, quien: Acceso): Promise<Saldo> {
-  const r = (await qAcceso<{ saldo: string; disp: string; ret: string; estado: string | null; pagos: boolean | null; instante: boolean | null; banco: string | null; pausada: boolean | null }>(quien, 
+  const r = (await qAcceso<{ saldo: string; disp: string; ret: string; estado: string | null; pagos: boolean | null; instante: boolean | null; banco: string | null; pausada: boolean | null; revision: string | null; espera: string }>(quien, 
     `select driver_saldo($1::uuid)::text as saldo, driver_disponible($1::uuid)::text as disp, driver_retenido($1::uuid)::text as ret,
-            a.status as estado, a.payouts_enabled as pagos, a.instant_enabled as instante, a.bank_last4 as banco, a.payouts_paused as pausada
+            a.status as estado, a.payouts_enabled as pagos, a.instant_enabled as instante, a.bank_last4 as banco, a.payouts_paused as pausada,
+            (select to_char(min(h.review_by) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_pay_holds h where h.user_id = $1::uuid and h.released_at is null) as revision,
+            (select coalesce(sum(p.amount_cents), 0)::text from driver_payouts p where p.user_id = $1::uuid and p.status = 'created') as espera
        from (select 1) x left join driver_stripe_accounts a on a.user_id = $1::uuid`, [userId])).rows[0]!;
-  return { saldo: Number(r.saldo), disponible: Number(r.disp), retenido: Number(r.ret),
+  return { saldo: Number(r.saldo), disponible: Number(r.disp), retenido: Number(r.ret), revision: r.revision, espera: Number(r.espera),
     cuenta: r.estado ? { estado: r.estado, pagos: !!r.pagos, instante: !!r.instante, banco: r.banco, pausada: !!r.pausada } : null };
 }
 /* El de la persona misma: `yo` es el id de la sesión y solo ve el suyo (ver el de otro = null). */
@@ -894,7 +899,8 @@ export async function vencerAjustes(): Promise<number> {
   return (await db().query<{ n: number }>(`select ajustes_vencer() as n`)).rows[0]?.n ?? 0;
 }
 
-/* Pausar (o reanudar) los pagos de un repartidor: «Transacciones › aprobar», con motivo y auditoría. Lo que ya va en camino sigue; no sale nada nuevo. */
+/* Pausar (o reanudar) los pagos de un repartidor: «Transacciones › aprobar», con motivo y auditoría. Lo que ya va en camino sigue; no sale nada nuevo.
+   S-114 · Reanudar también cierra la revisión de una sanción grave (es la decisión del equipo). */
 export async function pausarPagos(s: Staff, userId: string, pausar: boolean, motivo: string): Promise<{ ok: true } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para pausar pagos.", "You do not have permission to pause payouts.");
   const m = sinControl(String(motivo ?? "").replace(/\s+/g, " ").trim()); // 11 dic (QA6) · sin caracteres de control (guardián dineroEntradaEstricta)
@@ -907,7 +913,10 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
     const u = await c.query<{ ciudad: string }>(
       `update driver_stripe_accounts set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_by = case when $2 then $4::uuid else null end, paused_at = case when $2 then now() else null end
         where user_id = $1::uuid and payouts_paused <> $2 and (cardinality($5::text[]) = 0 or city_id = any($5::text[])) returning city_id as ciudad`, [userId, pausar, m, s.id, s.cities]);
+    // La revisión, en sus ciudades y con la misma nota.
+    const rv = !pausar && (await c.query(`select 1 from driver_pay_holds where user_id = $1::uuid and released_at is null and (cardinality($2::text[]) = 0 or city_id is null or city_id = any($2::text[])) limit 1`, [userId, s.cities])).rowCount ? await cerrarRevision(c, s.id, userId, m, null, s.cities) : 0;
     if (u.rowCount) await auditar(c, { actor: s.id, action: pausar ? "repartidor.pagos_pausa" : "repartidor.pagos_reanuda", targetKind: "user", targetId: userId, city: u.rows[0]!.ciudad, reason: m });
+    if (rv) return "revision" as const;
     if (u.rowCount) return 1;
     // Nada cambió: decir por qué (no es de su ciudad, no tiene cuenta de pagos, o ya estaba así), no siempre «ya estaba así».
     const a = (await c.query<{ ciudad: string }>(`select city_id as ciudad from driver_stripe_accounts where user_id = $1::uuid`, [userId])).rows[0];
@@ -918,7 +927,34 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
   if (n === "sinCuenta") return no("Ese repartidor todavía no tiene cuenta de pagos.", "That driver doesn't have a payout account yet.");
   if (n === "otraCiudad") return no("Esa cuenta no es de una ciudad tuya.", "That account isn't in one of your cities.");
   if (n === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
+  if (n && !pausar) await pagosSiguen(userId);
   return n ? { ok: true } : no("Esa cuenta ya estaba así.", "That account was already like that.");
+}
+
+/* S-114 · Con sus pagos en pausa o en revisión, lo que ya se apartó y nunca se mandó vuelve a su saldo (monto y cargo: lo devuelve la base), para revisarlo entero
+   o anotar un reclamo. Uno que ya se mandó a Stripe no se toca: lo cierra lo que diga Stripe. Con el pago y la cuenta tomados, en el orden de mirarPago. */
+const AL_SALDO = "al_saldo";
+export async function pagosAlSaldo(s: Staff, userId: string, motivo: string): Promise<{ ok: true; n: number } | No> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
+  const m = sinControl(String(motivo ?? "").replace(/\s+/g, " ").trim());
+  if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
+  if (!UUID.test(userId)) return no("No encontramos esa cuenta.", "We could not find that account.");
+  if (!(await esDeSuCiudad(s, userId))) return no("Ese repartidor no es de una ciudad tuya.", "That driver isn't in one of your cities.");
+  const n = await tx(async (c) => {
+    await ponerAcceso(c, { equipo: s.id });
+    if (await esSuPersona(c, s.id, userId)) return "suyo" as const;
+    await c.query(`select 1 from users where id = $1::uuid for key share`, [userId]); // el mismo orden que un baneo: la persona y después su cuenta de pagos
+    const L = (await c.query<{ id: string }>(`select id::text from driver_payouts where user_id = $1::uuid and status = 'created' and sent_at is null and transfer_id is null order by driver_payouts.id for update`, [userId])).rows.map((x) => x.id);
+    await c.query(`select 1 from driver_stripe_accounts where user_id = $1::uuid for update`, [userId]);
+    if (!(await c.query(`select 1 from driver_pay_holds where user_id = $1::uuid and released_at is null union all select 1 from driver_stripe_accounts where user_id = $1::uuid and payouts_paused`, [userId])).rowCount) return "activos" as const;
+    const r = await c.query<{ id: string; monto: number; ciudad: string }>(
+      `update driver_payouts set status = 'failed', failure_code = $2 where id = any($1::bigint[]) and status = 'created' and sent_at is null returning id::text, amount_cents as monto, city_id as ciudad`, [L, AL_SALDO]);
+    for (const x of r.rows) await auditar(c, { actor: s.id, action: "repartidor.pago_al_saldo", targetKind: "user", targetId: userId, city: x.ciudad, after: { pago: x.id, monto: usd(x.monto) }, reason: m });
+    return r.rowCount ?? 0;
+  });
+  if (n === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
+  if (n === "activos") return no("Sus pagos están activos: sale solo. Páusalos primero si hay algo que revisar.", "Their payouts are active: it goes out by itself. Pause them first if there is something to review.");
+  return n ? { ok: true, n } : no("Ese pago ya se mandó a Stripe: lo cierra lo que diga Stripe.", "That payout was already sent to Stripe: it closes with what Stripe says.");
 }
 
 /* ════════════════════ Los pagos ════════════════════ */
@@ -948,8 +984,8 @@ export async function cobrarAhora(yo: string, centavos: number, token: string, c
     return { ok: false, msg: enPalabras(e) };
   }
   if (p.estado === "created") await ejecutarPago(p.id);
-  const e = (await db().query<{ estado: string }>(`select status as estado from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!.estado;
-  return { ok: true, pago: p.id, monto: p.monto, cargo: p.cargo, estado: e };
+  const e = (await db().query<{ estado: string; volvio: boolean }>(`select status as estado, fee_waived_at is not null as volvio from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!;
+  return { ok: true, pago: p.id, monto: p.monto, cargo: e.volvio ? 0 : p.cargo, estado: e.estado };
 }
 
 /* La semana que paga el lunes (la anterior, ISO) en la hora del Este. */
@@ -970,6 +1006,7 @@ export async function pagarSemana(o: { semana?: string; forzar?: boolean } = {})
   const L = (await qAcceso<{ u: string }>({ sistema: "pagos-repartidor" }, 
     `select a.user_id::text as u from driver_stripe_accounts a join driver_balances b on b.user_id = a.user_id
       where a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused and b.balance_cents > 0 and repartidor_dinero_on(a.user_id)
+        and not exists (select 1 from driver_pay_holds h where h.user_id = a.user_id and h.released_at is null)
         and not exists (select 1 from driver_payouts p where p.user_id = a.user_id and p.kind = 'weekly' and p.week = $1)
       order by a.user_id limit 5000`, [semana])).rows;
   let n = 0;
@@ -1003,9 +1040,14 @@ export async function ejecutarPago(id: string): Promise<void> {
   // 9 dic (revisión de modo por cuenta) · Antes de anotar que se manda (sent_at): si queda saldo cobrado del otro lado que su cuenta sin cubrir, no se
   // manda nada y queda «creado» como estaba (nunca entra al camino de la llave vieja ni a resolverPago).
   if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);
-  const marca = p.vieja ? { rowCount: 0 } : await db().query(
+  // S-114 · Uno frenado cuya llave ya pasó también espera: sin preguntarle a Stripe ni avisar cada día de que «no sale».
+  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno); }
+  // S-114 · Con candado y en cada intento: en pausa o en revisión no se manda. Queda creado, como estaba, y el equipo lo ve.
+  const mira = p.vieja ? null : await mirarPago(id, p.u, (c) => c.query(
     `update driver_payouts set sent_at = coalesce(sent_at, now()), gateway_ref = coalesce(gateway_ref, 'driver_payouts:' || id)
-      where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);
+      where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]));
+  if (mira?.freno) return pagoEnEspera(id, p, mira.freno);
+  const marca = mira ? mira.r : { rowCount: 0 };
   if (!marca.rowCount) {
     await A.alertarOReabrir("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
       es: `El pago ${id} a un repartidor lleva más de un día sin salir. Ya no se manda con su llave: el servidor le pregunta a Stripe (transferencia drvpay-${id}, payout drvpo-${id}) y lo cierra con lo que diga; si Stripe no lo tiene, lo manda con otra llave. El dinero sigue apartado de su saldo.`,
@@ -1043,9 +1085,13 @@ export async function ejecutarPago(id: string): Promise<void> {
     await db().query(`update driver_payouts set transfer_id = $2, stripe_transferred_at = $3::timestamptz where id = $1::bigint and transfer_id is null`, [id, t.id, t.creado ?? null]);
     tr = t.id;
   }
+  // Y otra vez antes de que salga de su cuenta al banco: lo que se frenó mientras se transfería espera ahí.
+  const antes = await mirarPago(id, p.u, async () => null);
+  if (antes.freno) return pagoEnEspera(id, p, antes.freno);
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });
+  await pagosSiguen(p.u); // si esperaba, su alerta se cierra
 }
 /* 9 dic (revisión de modo por cuenta) · Los cobros de los tramos son de la plataforma y el pago al repartidor sale de ese saldo. En el sandbox con la clave
    de prueba conviven los dos lados: un cobro simulado no puso dinero en el saldo de prueba de Stripe, ni uno de Stripe en el simulador. «Cobrar ahora»
@@ -1482,8 +1528,10 @@ async function asentarSiToca(tramo: string): Promise<number> {
 export async function barrerPagos(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("pagosRepartidor");
   await B.uno("lunes", () => pagarSemana());
-  const creados = (await db().query<{ id: string }>(`select p.id::text from driver_payouts p where p.status = 'created' order by p.created_at, p.id limit 500`)).rows;
+  const creados = (await db().query<{ id: string }>(`select p.id::text from driver_payouts p where p.status = 'created' order by exists (select 1 from driver_pay_holds h where h.user_id = p.user_id and h.released_at is null), p.created_at, p.id limit 500`)).rows;
   await B.cada(creados, (x) => `pago ${x.id}`, (x) => ejecutarPago(x.id));
+  await terminarRevisiones(B);
+  await B.uno("disputas de fraude", () => avisarDisputasDeFraude(B));
   // Los fallidos de los últimos dos días a los que todavía les falta su aviso a la persona (la marca de avisos › unaVez) o su alerta al equipo (el aviso y la
   // alerta son una vez; la reversión pendiente se manda), y las reversiones que quedaron en camino.
   // 11 dic (REP) · Solo lo que FALTA: antes tomaba los 500 más viejos de la ventana, ya avisados o no; con más de 500 fallidos en dos días (un lote del lunes
@@ -1494,6 +1542,7 @@ export async function barrerPagos(): Promise<void> {
       where d.failed_at >= now() - interval '2 days' and d.status in ('failed', 'reversed')
         and (not exists (select 1 from notif_once o where o.key = 'drv-po-falla:' || d.id || ':' || d.user_id)
              or not exists (select 1 from money_alerts a where a.kind = 'payout_failed' and a.subject_id = 'driver_payouts:' || d.id))
+        and d.failure_code is distinct from '${AL_SALDO}' -- el que el equipo devolvió a su saldo no es un pago que falló
       order by d.failed_at, d.id limit 500`)).rows;
   await B.cada(fallidos, (x) => `fallido ${x.id}`, (x) => pagoFallido(x.id));
   const revs = (await db().query<{ id: string }>(`select v.id::text from driver_payout_reversals v where v.status = 'pending' and v.manual_at is null order by coalesce(v.key_from, v.created_at), v.id limit 500`)).rows;

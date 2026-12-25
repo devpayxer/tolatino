@@ -195,6 +195,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       r = await FR.soltarPagosEvt(puede, b9, LARGO); ok(r.err && r.confirma?.n === 1 && r.confirma.fallidas === 1, 'una cita cancelada cuya devolución no salió la decide el Admin; no queda esperando para siempre', r);
       await S.query(`update refunds set status = 'pending', amount_cents = 1000 where payment_id = $1::bigint`, [c9.pid]);
       r = await FR.soltarPagosEvt(puede, b9, LARGO); ok(/falta 1 cancelación o devolución/.test(r.err ?? '') && !r.confirma, 'con una parte en camino y el resto sin anotar, falta por terminar: ni un Admin los suelta todavía', r);
+      await S.query(`update operations set details = details || jsonb_build_object('segAt', now()) where id = $1::bigint`, [c9.id]); // sus filas se escribieron a mano: que el barrido de otra prueba no las siga
     }
 
     console.log('6b · El mismo control para la pausa puesta a mano y al restaurar');

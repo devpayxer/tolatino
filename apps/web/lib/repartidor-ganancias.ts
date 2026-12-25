@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { KIND_REPARTO, propinaRealSql, propinaSinEntregar } from "./reparto-comun";
-import { miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
+import { EN_REVISION, miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
 import { qAcceso } from "./acceso-db";
 
@@ -51,7 +51,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
          from driver_ledger l where l.user_id = $1::uuid and l.kind in ('delivery_pay', 'return_pay', 'cancel_pay', 'tip') and l.created_at >= now() - interval '9 days'
         group by 1`, [userId, H.z]),
     qAcceso<PagoEnCamino>({ usuario: userId }, 
-      `select p.id::text, p.amount_cents as monto, p.fee_cents as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
+      `select p.id::text, p.amount_cents as monto, case when p.fee_waived_at is null then p.fee_cents else 0 end as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
          from driver_payouts p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid and p.status in ('created', 'in_transit') order by p.created_at desc, p.id desc limit 5`, [userId]),
     db().query<PagoFallido>(
       `select p.id::text, p.amount_cents as monto, ${ISO("p.failed_at")} as cuando from driver_payouts p
@@ -160,10 +160,11 @@ export async function viajesContados(userId: string): Promise<number> {
 /* ════════ «Cobrar ahora» ════════ */
 export type VistaCobro =
   | { ok: true; monto: number; cargo: number; total: number; disponible: number; banco: string | null }
-  | { ok: false; razon: "apagado" | "sin_cuenta" | "sin_instante" | "pausa" | "minimo" | "veces" | "sin_saldo" | "otra"; msg: Bi; minimoCents?: number };
+  | { ok: false; razon: "apagado" | "sin_cuenta" | "sin_instante" | "pausa" | "revision" | "minimo" | "veces" | "sin_saldo" | "otra"; msg: Bi; minimoCents?: number };
 const TEXTO: Record<Exclude<Extract<VistaCobro, { ok: false }>["razon"], "minimo" | "sin_saldo" | "otra">, Bi> = {
   apagado: { es: "Esto todavía no está disponible en tu ciudad.", en: "This is not available in your city yet." },
   pausa: { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." },
+  revision: EN_REVISION,
   sin_instante: { es: "Tu cuenta todavía no admite cobrar al momento. Agrega una tarjeta de débito en Cobros.", en: "Your account does not support instant cash out yet. Add a debit card in Payouts." },
   sin_cuenta: { es: "Conecta tu cuenta de pagos para cobrar.", en: "Connect your payout account to cash out." },
   veces: { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." },
