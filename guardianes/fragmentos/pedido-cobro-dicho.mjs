@@ -49,6 +49,11 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
     const s = t(f), i = s.indexOf(llama), j = s.indexOf(antes); if (i < 0 || j < i) falla(G, f, 0, `con un «no» claro del banco un pedido no sale: ${m} pregunta antes`); }
   si(S, "un pedido no sale si el banco dijo que no, y lo que ya va en camino se termina", "coalesce(o.stage, '') <> 'on_the_way'", "if (!o || !(o.suelto || (await retencionMuerta(o.id)).muerta)) return null;");
   si(L + "otra-tarjeta.ts", "la otra tarjeta de un pedido aceptado se cobra al momento", 'if (o.kind === "order") { const r = await (await import("./cobros")).cobrarOperacion(o.id)');
+  // (6) Pasado el plazo decide el negocio: lo mira el servidor con los candados puestos, se suelta la retención antes de mandar a pagar en persona y cancelar por eso no cuenta en su tasa.
+  { const o = t(L + "otra-tarjeta.ts"), k = o.indexOf("export async function cobrarEnPersona"), z = o.slice(k), p1 = z.indexOf("pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))"), p2 = z.indexOf("if (!(await D.decideElNegocio(c, x.o.id))) return no("), p3 = z.indexOf('if (v.cobrado) return no('), p4 = z.indexOf("if (!v.vale) return no("), p5 = z.indexOf('if ((await vieja(p, x.o)).e !== "liberada") return no('), p6 = z.indexOf("update operations set pay_mode"), p7 = z.indexOf("await audita(c);");
+    if (k < 0 || p1 < 0 || p2 < p1 || p3 < p2 || p4 < p3 || p5 < p4 || p6 < p5 || p7 < p6) falla(G, L + "otra-tarjeta.ts", 0, "cobrar en persona: la misma cerradura que la otra tarjeta, el plazo, nada cobrado ya, la retención suelta y después el cambio, con su auditoría"); }
+  si(L + "pedido-cancelar.ts", "cancelar porque la tarjeta no se dejó cobrar se comprueba con los candados puestos", 'if (q.k === "negocio" && mo.m === SIN_PAGO && !(await (await import("./pedido-sin-cobro")).decideElNegocio(c as PoolClient, o.id))) return {');
+  si("apps/web/app/panel/acciones-pedidos.ts", "cobrar en persona pide el permiso de Cobros", 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cobrar en persona');
   // (4)
   si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
   si(CO, "el panel dice el cobro por pagoDicho", "estado: pagoDicho(st, v.estado, codigo)!");

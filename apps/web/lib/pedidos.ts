@@ -278,6 +278,7 @@ export type DetallePed = Fila & {
   cupon: { code: string; cents: number } | null; // 9n-21 · el cupón para seguidores que usó el cliente (lo pone el negocio)
   tl: { t: Bi; at: string }[];
   drive: import("./drive-panel").DriveVista | null; driveAntes: { nota: Bi; siempre: boolean } | null; driveNo: Bi | null; // 9dd-4 · por qué no va con DoorDash · 9dd-6 · «Lo lleva DoorDash» y la nota de antes de aceptar (null con «reparto.drive» apagado)
+  sinCobro: import("./pedido-sin-cobro").SinCobroPed | null; // 25 dic · la tarjeta ya no se deja cobrar: hasta cuándo se espera otra y qué puede decidir
   pago: PagoVista | null; // tarjeta en la app (retenido, cobrado, liberado, devuelto)
   repartidor: { id: string; nombre: string } | null; equipo: boolean; // delivery con «Mi equipo»: quién lo lleva
   // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
@@ -358,6 +359,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     ready: (q) => (o.mode === "delivery" ? { es: `Listo para llevar${q ? ` · ${q}` : ""}`, en: `Ready to deliver${q ? ` · ${q}` : ""}` } : { es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
     on_the_way: (q) => ({ es: `Salió en camino${q ? ` · ${q}` : ""}`, en: `Out for delivery${q ? ` · ${q}` : ""}` }),
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
+    en_persona: (q) => ({ es: `La tarjeta no se dejó cobrar: se paga en persona${q ? ` · ${q}` : ""}`, en: `The card could not be charged: paid in person${q ? ` · ${q}` : ""}` }),
     otra_tarjeta: () => ({ es: "El cliente pagó con otra tarjeta", en: "The client paid with another card" }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),
     driver_unassigned: (q) => ({ es: `Sin repartidor${q ? ` · ${q}` : ""}`, en: `Driver removed${q ? ` · ${q}` : ""}` }),
@@ -376,7 +378,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
     lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: soloVer ? null : l.instructions, cents: l.total, unidad: l.unit })),
     tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
-    pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
+    pago, sinCobro: pago?.estado === "failed" && o.status === "confirmed" ? await (await import("./pedido-sin-cobro")).sinCobroDe(negocio, o.id).then((s) => s && { ...s, hasta: s.hasta && hora(hm2m(s.hasta)) }) : null, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     rechazo: o.status === "declined" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null } : null,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
     noEntrega: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,

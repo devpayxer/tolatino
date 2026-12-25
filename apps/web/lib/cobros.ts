@@ -1778,13 +1778,15 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
   return { ok: true, ids };
 }
 
+/* Un pedido de comida cuya tarjeta no se dejó cobrar y pasó a pagarse en persona (otra-tarjeta › cobrarEnPersona): lo de la tarjeta ya no es su pago. */
+export const EN_PERSONA_SQL = `(o.kind = 'order' and o.pay_mode <> 'app' and p.status = 'released')`;
 /* El pago de una operación, para mostrarlo (cliente, panel, admin). */
 export type PagoVista = { id: string; estado: string; monto: number; devuelto: number; comision: number; marca: string | null; ultimos4: string | null; simulado: boolean; disputa: boolean; banco: number /* S-98 */ };
 /* Seguridad · S-02 (0471) · quien: el que mira (el panel del negocio, la persona, o el sistema en el cobro de fondo); nunca más de lo necesario. */
 export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | null> {
   const r = (await qAcceso<PagoVista & { codigo: string | null; st: string }>(quien, 
     `select p.id::text, p.status as estado, p.amount_cents as monto, p.refunded_cents as devuelto, p.fee_cents as comision, p.card_brand as marca, p.card_last4 as ultimos4, p.simulated as simulado, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco,
-            p.failure_code as codigo, o.status as st from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.kind = 'full'`, [opId])).rows[0];
+            p.failure_code as codigo, o.status as st from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.kind = 'full' and not ${EN_PERSONA_SQL}`, [opId])).rows[0];
   if (!r) return null;
   const { codigo, st, ...v } = r;
   return { ...v, estado: pagoDicho(st, v.estado, codigo)! }; // aceptado y ya no se deja cobrar: «failed», nunca «retenido»

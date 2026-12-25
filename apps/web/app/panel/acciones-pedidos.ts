@@ -91,6 +91,15 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
   return { ok: true, devolucion: r.devolucion };
 }
 
+/* 25 dic · La tarjeta no se dejó cobrar y el cliente no puso otra a tiempo: se cobra en persona (lib/otra-tarjeta.ts decide). Suelta la retención: el mismo permiso que cancelar. */
+export async function pedidoEnPersona(id: string, numero: string): Promise<Res & { monto?: number }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cobrar en persona quita el pago con tarjeta: lo hace el dueño o quien tiene «Cobros».", "Charging in person removes the card payment: the owner or someone with “Payouts” does it.");
+  const num = String(numero ?? ""), r = await (await import("@/lib/otra-tarjeta")).cobrarEnPersona(a.negocio.id, num, a.yo.id, (c) => auditar(c, a, "pedido.en_persona", { pedido: `#${num}`, pago: "tarjeta" }, { pedido: `#${num}`, pago: "en persona" }));
+  return r.ok ? { ok: true, monto: r.monto } : { ok: false, mensaje: r.msg };
+}
+
 /* S-89 · Un pedido que va tarde: proponer otra hora (la elige de las que da el servidor; no mueve dinero). El cliente puede decir que no y cancelar. */
 export async function pedidoOtraHora(id: string, numero: string, min: number, visto: string): Promise<Res> {
   const a = await entrar(id, "ord");

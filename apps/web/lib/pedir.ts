@@ -859,7 +859,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   const tiempos: Record<string, string> = {};
   for (const e of ev.rows) tiempos[e.kind] = hora(hm2m(e.at));
   const pg = (await qAcceso<{ fallo: string | null; st: string; amount: number; refunded: number; brand: string | null; l4: string | null }>({ usuario: userId }, 
-    `select failure_code as fallo, status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4 from payments where operation_id = $1 and kind = 'full'`, [o.id])).rows[0];
+    `select failure_code as fallo, status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4 from payments where operation_id = $1 and kind = 'full' and not (status = 'released' and exists (select 1 from operations z where z.id = $1 and z.pay_mode <> 'app'))`, [o.id])).rows[0];
   const MARCA: Record<string, string> = { visa: "Visa", mc: "Mastercard", mastercard: "Mastercard", amex: "Amex", disc: "Discover", discover: "Discover" };
   // 9n · El código del cliente (se lo dice al repartidor al recibir), la foto de la entrega y lo que le escribió su repartidor. Solo de SU pedido
   // (pedidoDe ya filtró por user_id). El código solo mientras el pedido está en curso.

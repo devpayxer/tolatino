@@ -3,6 +3,7 @@
 //   A · cobrado: un solo cobro, «PAGADO» y el recibo al entregar.      B · el banco no contesta: ni recibo ni «cobrado»; cuando el barrido cobra, el recibo sale una vez.
 //   C · ya no se deja cobrar: a quien pidió y al negocio, una vez; sin recibo.      D · el aviso que no quedó lo manda el barrido.
 //   E · no se guarda: se suelta y el mismo envío retiene de nuevo.     F · la pasarela calla al soltar.   G · se guarda y se pierde la respuesta: la retención sigue.   H · doble toque.
+//   P · pasado el plazo decide el negocio: esperar, cobrar en persona o cancelar sin que cuente en su tasa.
 //   O · con un «no» claro del banco no sale (restaurante, repartidor, DoorDash) y con otra tarjeta sí.   J · el repartidor propio.   M · el cobro o la cancelación los anota el aviso de la pasarela.
 const ENT = require('../lib/entorno.cjs');
 const { randomUUID } = require('crypto');
@@ -178,6 +179,29 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
       { const o = await pedido('0404'); await paso(o.num, 'aceptar'); await muere(o); await paso(o.num, 'entregado'); const f = await OT.faltaTarjeta({ usuario: o.u }, o.num); P.cobrar = async (pi, ...a) => { await cancelado(pi); return cob0.call(P, pi, ...a); };
         const r = await OT.pagarConOtra(o.u, o.num, await T.tarjeta(o.u), f); P.cobrar = cob0; const e = await est(o.num, o.u), s = await paso(o.num, 'entregado');
         ok(!r.ok && e.cli.length === 2 && e.neg.length === 2 && nada(s) && (await OT.faltaTarjeta({ usuario: o.u }, o.num)) === f, 'la segunda tarjeta tampoco se deja: se dice otra vez y sigue sin salir', { r, c: e.cli.length, n: e.neg.length, s }); }
+      console.log('P · el cliente no pone otra tarjeta a tiempo');
+      const vence = (o) => q(`update notif_once set at = now() - interval '11 minutes' where key = 'ord_sin_cobro:' || $1 || ':' || $2`, [o.id, o.pi]), audita = async () => undefined, enPersona = (o) => OT.cobrarEnPersona(N, o.num, T.duena, audita);
+      const muerto = async (prep) => { const o = await pedido('0404'); await paso(o.num, 'aceptar'); if (prep) await prep(o); await muere(o); return o; }, det = async (o) => (await PD.pedidoNegocio(N, o.num)).sinCobro, CX = L('pedido-cancelar'), sinRep = await T.persona('Fuera');
+      const cancela = (o, motivo) => CX.cancelarAceptadoNegocio({ negocio: N, numero: o.num, userId: T.duena, motivo, texto: null, puedeDrive: true }), tasa = async () => Number((await v1('select cancelados as n from tasa_cancelacion_negocio($1, 30)', [N])).n);
+      ok(K.servicio + K.pequeno === 0, 'la regla de esta ciudad no lleva cargos de la app', K);
+      for (const [t, prep, modo, sale] of [['para recoger', null, 'local', (o) => paso(o.num, 'entregado')], ['con el repartidor del negocio', (o) => envio(o, true), 'entrega', (o) => REP.pasoRepartidor(rep, o.num, 'recogi')]]) {
+        const o = await muerto(prep), a = await det(o), antes = await enPersona(o), cx0 = await cancela(o, 'sin_pago'); ok(a && !a.decide && a.hasta && !antes.ok && !cx0.ok && (await st(o)).status === 'confirmed', `${t}: dentro del plazo no se cobra en persona ni se cancela por eso`, { a, antes, cx0 });
+        if (prep) { const m = (await REP.misEntregas(rep)).find((x) => x.numero === o.num); ok(m?.espera === true && m.efectivo === null, 'el repartidor lee que espere', m); }
+        await vence(o); await SC.barrerSinCobro(); await SC.barrerSinCobro(); const av = (await T.avisos(T.duena, o.num)).filter((x) => x.tpl === 'biz_ord_sin_cobro'), b = await det(o);
+        ok(b.decide && b.persona && av.length === 2 && av.some((x) => /decide/.test(x.body)), `${t}: pasado el plazo el negocio recibe un aviso más, uno solo, y decide`, { b, av });
+        const D = await Promise.all([enPersona(o), enPersona(o)]), op = await v1('select pay_mode, total_cents as t from operations where id = $1::bigint', [o.id]), s = (await v1('select status from sim_intents where id = $1', [o.pi])).status, cli = (await T.avisos(o.u, o.num)).filter((x) => x.tpl === 'ord_sin_cobro');
+        ok(D.filter((x) => x.ok).length === 1 && op.pay_mode === modo && s === 'canceled' && cli.length === 2 && cli.some((x) => /en efectivo|en el local/.test(x.body)), `${t}: se cobra en persona, una vez, y el cliente lo sabe`, { D, op, s, cli });
+        const f = await OT.faltaTarjeta({ usuario: o.u }, o.num), otra = await OT.pagarConOtra(o.u, o.num, await T.tarjeta(o.u), op.t), v = await PI.pedidoDe(o.u, o.num, 'es'); ok(f === 0 && !otra.ok && v.pago === null && (await CO.pagoDe(o.id, { negocio: N })) === null, `${t}: y ya no se le cobra a ninguna tarjeta`, { f, otra, p: v.pago });
+        if (prep) { const m = (await REP.misEntregas(rep)).find((x) => x.numero === o.num); ok(m?.espera === false && m.efectivo === op.t, 'el repartidor lee cuánto cobra', m); }
+        const r = await sale(o); ok(r.ok, `${t}: y ya sale`, r); }
+      { const o = await muerto(); await vence(o); const f = await OT.faltaTarjeta({ usuario: o.u }, o.num), pm2 = await T.tarjeta(o.u), [a, b] = await Promise.all([OT.pagarConOtra(o.u, o.num, pm2, f), enPersona(o)]), op = await v1('select pay_mode from operations where id = $1::bigint', [o.id]), cobr = (await sims(pm2)).filter((x) => x.status === 'succeeded').length, vivas = (await sims(pm2)).filter((x) => x.status === 'requires_capture').length;
+        ok(a.ok !== b.ok && !vivas && (a.ok ? op.pay_mode === 'app' && cobr === 1 : op.pay_mode === 'local' && cobr === 0), 'la otra tarjeta y «en persona» a la vez: solo una', { a, b, op, cobr, vivas }); }
+      { const o = await muerto(); await vence(o); const f = await OT.faltaTarjeta({ usuario: o.u }, o.num), r = await OT.pagarConOtra(o.u, o.num, await T.tarjeta(o.u), f), cx = await cancela(o, 'sin_pago'); ok(r.ok && !cx.ok && (await st(o)).status === 'confirmed', 'esperar vale: paga después del plazo, y ya no se cancela por eso', { r, cx }); }
+      { const t0 = await tasa(), o = await muerto(); await vence(o); const cx = await cancela(o, 'sin_pago'), t1 = await tasa(), o2 = await muerto(), cx2 = await cancela(o2, 'cierre'), t2 = await tasa(); ok(cx.ok && t1 === t0 && cx2.ok && t2 === t0 + 1, 'cancelarlo por eso no cuenta en su tasa; por otro motivo, sí', { cx, t0, t1, t2 });
+        ok((await T.avisos(o.u, o.num)).some((x) => x.tpl === 'ord_cx_neg' && /No se pudo cobrar tu tarjeta/i.test(x.body)), 'y el cliente lee por qué', await T.avisos(o.u, o.num)); }
+      { await q(`update delivery_settings set who = 'external' where business_id = $1`, [N]); const o = await muerto((z) => envio(z, false)); await vence(o); const b = await det(o), r = await enPersona(o); ok(b.decide && !b.persona && !r.ok, 'con una app de fuera no hay a quién pagarle: no se ofrece ni entra', { b, r }); await q(`update delivery_settings set who = 'team' where business_id = $1`, [N]);
+        const ajeno = await OT.cobrarEnPersona('otro-negocio', o.num, sinRep, audita); ok(!ajeno.ok, 'otro negocio no lo toca', ajeno); }
+      { const o = await muerto(); await vence(o); P.liberar = async () => ({ ok: false, codigo: 'red' }); const r = await enPersona(o); P.liberar = lib0; const op = await v1('select pay_mode from operations where id = $1::bigint', [o.id]); ok(r.ok || op.pay_mode === 'app', 'si el banco calla al soltar, no se manda a pagar otra vez', { r, op }); }
       delete process.env.TOLATINO_DRIVE_SIMULADOR; }
     console.log('J · el repartidor propio');
     { const [u, pm, k] = await uno('0404'), r = await enviar(u, pm, k), e0 = await est(r.numero, u), rep = await T.persona('Rita');
