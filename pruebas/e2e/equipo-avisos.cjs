@@ -24,7 +24,11 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
       const r = await manda(tpl); ok(r === 'ana,beto,duena,todo', `${que}: la dueña y quien lleva Hoy`, r);
     }
     { const v = (await q1(`select coalesce(string_agg(key, ',' order by key), '') as k from notif_templates where app = 'negocio' and biz_pref is not null and biz_parte is null`)).k; ok(v === 'evt_venta_congelada', 'todo aviso con su grupo dice qué parte del panel lo abre (1326), menos la venta que congela To’Latino: es una sanción, solo del dueño (1242)', v); }
-    let r = await manda('biz_msg'); ok(r === 'chat,duena,todo', 'mensaje: la dueña y quien lleva Mensajes', r);
+    // 25 dic (1381) · Y ninguno nace solo para el dueño sin que alguien lo haya decidido: lo que no dice su parte está en esta lista (cobros, plan, licencias, decisiones de To'Latino, y los que llevan montos).
+    { const DUENO = /^(biz_(alc_(licencia_\w+|pausa|ramp_vence|reanuda)|licencia_\w+|dmca_\w+|cupon_(free|no|ok|pausa)|patevt_\w+|patrocinio_\w+|plan_\w+|pro_sin_tarjeta|seg_\w+|silla_cobro|stripe_on|vivienda_aviso|mayores_(no|ok)|rep_oculto|dato_(no|ok)|help_(pausa|reanuda|sancion)|dispute|dispute_end|(cita|sal)_disputa(_fin)?|ayuda_decidida|sin_fotos|may_(conf|desconf)|cx_tarde|dev_sola|dlv_falta|may_cx|no_recogido|sin_recoger|pst_vend|(del|sal)_compa)|compa_auto_(apagado|levantado)|evt_(ajuste_admin|bloqueado|cambios|desbloqueado|oculto|oculto_seguridad|pago|pago_retenido|pagos_sueltos|rechazado|venta_congelada|verificado|visible|visible_cancelado)|hoy_retirada|pay_(hold|resume)|pro_(charged|d25|failed|free|sube))$/;
+      const v = (await db.query(`select key from notif_templates where app = 'negocio' and biz_parte is null order by 1`)).rows.map((x) => x.key).filter((k) => !DUENO.test(k)); ok(v.length === 0, 'todo aviso del negocio dice su parte, o está en la lista de los que son solo del dueño', v); }
+    let r = await manda('biz_rsv_cx'); ok(r === 'ana,beto,duena,todo', 'mesa que canceló el cliente: el dueño y quien lleva Hoy, no todo el equipo', r);
+    r = await manda('biz_msg'); ok(r === 'chat,duena,todo', 'mensaje: la dueña y quien lleva Mensajes', r);
     for (const tpl of ['biz_dispute', 'pay_hold', 'biz_licencia_no', 'evt_bloqueado', 'biz_msg_equipo', 'evt_venta_congelada']) { r = await manda(tpl); ok(r === 'duena', `${tpl}: solo la dueña`, r); }
 
     // 1b · En un negocio delicado el aviso cambia de texto, no de gente: quien lleva Mensajes lo ve
@@ -92,9 +96,20 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     r = await q1(`select error_code as e, attempts as n from sms_outbox where id = $1::bigint`, [s1.id]); ok(r.e === 'ya_no_es_suyo' && r.n === 0, 'y queda dicho por qué, sin gastar un intento', r);
     r = await AV.smsRespaldo(otra.id); ok(r === 'apagado', 'el SMS de respaldo tampoco', r);
     r = await manda('biz_req'); ok(r === 'beto,duena,todo', 'y los nuevos ya no le llegan', r);
-    r = await P.equipo.equipoQuitar(N, m.todo); ok(r.ok, 'la dueña quita a otra persona', r);
+    // 25 dic · Quien SALE del negocio (lo quitan, o se va): ni la lista, ni el contador, ni el enlace directo le enseñan nada de ese negocio, tampoco lo que ya le había llegado.
+    const RUTA = P.accion('app/(cascara)/app/aviso/[id]/route'), suyos = async (uid) => (await db.query(`select id::text, href from notifications where user_id = $1 and member_id is not null and href like $2 order by id`, [uid, `/panel/${N}%`])).rows;
+    const mira = async (uid) => { const S = await suyos(uid); await db.query(`update notifications set read_at = null, seen_at = null, opened_at = null where user_id = $1`, [uid]); await P.sesion(uid); let abre = 0, lleva = 0;
+      for (const a of S) { if ((await AV.abrirAviso(uid, a.id)) !== null) abre++; const z = await RUTA.GET(new Request(`http://localhost/app/aviso/${a.id}?v=push`), { params: Promise.resolve({ id: a.id }) }); if ((z.headers.get('location') ?? '').includes('/panel/')) lleva++; }
+      await db.query(`update notifications set read_at = null, seen_at = null where user_id = $1`, [uid]);
+      const propios = (await db.query(`select tpl from notifications where user_id = $1 and member_id is null`, [uid])).rows.map((x) => x.tpl); // los de su propia cuenta («ya no estás en el equipo»)
+      return { hay: S.length, lista: (await AV.misAvisos(uid, null)).filas.filter((x) => S.some((y) => y.id === String(x.id))).length, cuenta: await AV.noLeidos(uid) - propios.length, propios, abre, lleva }; };
+    const an = await mira(u.todo); ok(an.hay > 0 && an.lista > 0 && an.cuenta === an.hay && an.abre === an.hay && an.lleva === an.hay, 'mientras está en el equipo, los ve, los cuenta y los abre', an);
+    await P.sesion(u.duena); r = await P.equipo.equipoQuitar(N, m.todo); ok(r.ok, 'la dueña quita a otra persona', r);
     ok(!(await AV.misAvisos(u.todo, null)).filas.some((x) => x.tpl.startsWith('biz_')), 'no le queda ni uno del negocio');
+    r = await mira(u.todo); ok(r.hay > 0 && r.lista === 0 && r.cuenta === 0 && r.abre === 0 && r.lleva === 0, 'a quien quitan: ni lista, ni contador, ni enlace directo', r);
     r = await manda('biz_req'); ok(r === 'beto,duena', 'ni le llega otro', r);
+    await P.sesion(u.beto); r = await P.equipo.equipoSalir(m.beto); if (!r.ok) r = await P.equipo.equipoSalir(N); ok(r.ok, 'Beto se va por su cuenta', r);
+    r = await mira(u.beto); ok(r.hay > 0 && r.lista === 0 && r.cuenta === 0 && r.abre === 0 && r.lleva === 0, 'a quien se va: tampoco', r);
   } catch (e) { malas++; console.log('  ✗', String(e?.stack ?? e).slice(0, 900)); }
   finally { await P.cerrarSesiones().catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(malas ? `✗ equipo-avisos: ${malas} fallo(s)` : 'OK equipo-avisos'); process.exit(malas ? 1 : 0);

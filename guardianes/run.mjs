@@ -30683,6 +30683,7 @@ const guardianes = {
   liberarSoloPorLaRegla() {
     const G = "liberarSoloPorLaRegla", CO = "apps/web/lib/cobros.ts", PA = "apps/web/lib/pagos/pasarela.ts";
     if (!existsSync(CO) || !existsSync(PA)) return falla(G, CO, 0, "falta lib/cobros.ts o la pasarela (soltar lo retenido)");
+    const SOLTAR = /update payments(?: (?:as )?(?!set\b)\w+)? set (?=(?:(?! where )[^`])*?\bstatus = 'released')(?=(?:(?! where )[^`])*?failure_code = 'soltar')/;
     const MUEVE = /(?:^|[;{]|\)\s)\s*await (?:\(await import\([^)]*\)\)\.)?pasarela\.(?:cobrar|capturarPlataforma|devolver|revertirTransferencia|transferir|cobrarFuera|cobrarDirecto)\(/;
     for (const f of archivos.filter((x) => /^apps\/web\/.*\.(ts|tsx)$/.test(x) && x !== PA)) {
       const raw = readFileSync(f, "utf8");
@@ -30747,11 +30748,42 @@ const guardianes = {
       if (!/'released'/.test(raw)) continue;
       const L = sinComent(f).split("\n");
       L.forEach((l, i) => {
-        if (!/update payments set status = 'released'/.test(l)) return;
+        if (!/update payments(?: (?:as )?(?!set\b)\w+)? set (?:(?! where )[^`])*?\bstatus = 'released'/.test(l) || SOLTAR.test(l)) return; // la marca «soltar» tiene su propia regla: (6b)
         const ctx = L.slice(Math.max(0, i - 8), i + 1).join("\n");
-        if (/\.e (?:===|!==) "liberada"/.test(ctx) || /if \(!r\.ok\) return "fallo";/.test(ctx) || /case "payment_intent\.canceled":/.test(ctx)) return;
+        if (/\.e (?:===|!==) "liberada"/.test(ctx) || /if \(!r\.ok\) return "fallo";/.test(ctx) || [...L.slice(0, i).join("\n").matchAll(/^ {4}case "([^"]+)":/gm)].pop()?.[1] === "payment_intent.canceled") return;
         falla(G, f, i + 1, "se escribe 'released' en payments sin mirar antes que Stripe la soltó («liberada»): si no se soltó (o ya estaba cobrada), el libro la diría soltada");
       });
+    }
+    // (6b) 25 dic · La marca «cambiar por otra retención»: released + failure_code 'soltar' dice «ya no cuenta, y la pasarela la suelta DESPUÉS de guardar». Es lo único
+    // que se escribe 'released' antes de soltar, y por eso se nombra: hasta aquí pasaba solo por cómo estaba escrita la sentencia. Vale si: se escribe con el cliente de una
+    // transacción (c.query), solo sobre lo que sigue 'held', y devuelve lo que marcó; quien la escribe no suelta ahí mismo; si en esa transacción se retiene otra, se marca
+    // DESPUÉS de retenerla (si la nueva falla, la vieja sigue viva; la nueva puede ser de $0, así que se pide el orden y no una fila); hay quien insiste con lo marcado; y la
+    // marca se quita solo con «liberada». Al revés: alrevesDineroDiceLoQuePaso.
+    const TS = archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && existsSync(x) && /payments|oltar|retener/.test(readFileSync(x, "utf8"))).map((x) => [x, sinComent(x)]);
+    const FN = TS.flatMap(([f, x]) => [...x.matchAll(/^(?:export )?(?:async )?function (\w+)[\s\S]*?\n\}/gm)].map((m) => ({ f, n: m[1], c: m[0], ln: x.slice(0, m.index).split("\n").length })));
+    const marcan = new Set();
+    for (const [f, x] of TS) {
+      x.split("\n").forEach((l, i, L) => {
+        if (!SOLTAR.test(l)) return;
+        const st = L.slice(i, i + 8).join("\n").split("`"), d = FN.find((y) => y.f === f && y.ln <= i + 1 && i + 1 < y.ln + y.c.split("\n").length), sql = st[1] ?? "";
+        if (!d || !/\bc: PoolClient\b/.test(d.c.slice(0, 400)) || !/\bc\.query(?:<[^`]*>)?\(`/.test(l)) return falla(G, f, i + 1, "la marca «soltar» (cambiar por otra retención) se escribe fuera de una transacción que recibe (c: PoolClient): si lo demás falla, la vieja quedaría dada por soltada");
+        if (!/\bstatus = 'held'/.test(sql.slice(sql.indexOf(" where ") < 0 ? sql.indexOf("\n") : sql.indexOf(" where "))) || !/\breturning\b/.test(sql)) falla(G, f, i + 1, "la marca «soltar» no mira que siga 'held' o no devuelve lo que marcó: nadie sabría qué soltar después");
+        marcan.add(d.n);
+        if (![...x.matchAll(/`([^`]*)`/g)].some((m) => /^\s*(?:with|select)\b[\s\S]*status = 'released' and (?:\w+\.)?failure_code = 'soltar'[\s\S]*\b(?:order by|limit)\b/.test(m[1]))) falla(G, f, i + 1, "nadie vuelve a buscar en este archivo lo marcado «soltar»: si la pasarela no contesta, esa retención quedaría viva y dada por soltada");
+      });
+      for (const m of x.matchAll(/set failure_code = null[^`]*failure_code = 'soltar'/g)) {
+        const ln = x.slice(0, m.index).split("\n").length; if (!/\.e (?:===|!==) "liberada"/.test(x.split("\n").slice(Math.max(0, ln - 9), ln).join("\n"))) falla(G, f, ln, "se quita la marca «soltar» sin mirar que Stripe la soltó («liberada»)");
+      }
+    }
+    // Quien llama a la que marca con el cliente de su transacción, también marca (la cadena entera, aunque pase de archivo).
+    for (let antesN = -1; antesN !== marcan.size;) { antesN = marcan.size; for (const y of FN) if (/\bc: PoolClient\b/.test(y.c.slice(0, 400)) && [...marcan].some((n) => new RegExp(`\\b${n}\\(c\\b`).test(y.c.slice(20)))) marcan.add(y.n); }
+    for (const y of FN) {
+      const cu = y.c.slice(y.c.indexOf("(")), M = [...marcan].flatMap((n) => [...cu.matchAll(new RegExp(`\\b${n}\\(`, "g"))].map((m) => [m.index, n]));
+      if (marcan.has(y.n) && /\b(?:soltarSuelta|liberarOperacion)\(/.test(cu)) falla(G, y.f, y.ln, `${y.n}: marca «soltar» y suelta en la misma transacción: se suelta después de guardar`);
+      for (const [i, n] of M) {
+        if (!new RegExp(`\\b${n}\\(c\\b`).test(cu.slice(i, i + n.length + 3))) { falla(G, y.f, y.ln, `${y.n}: llama a ${n} sin el cliente de la transacción (c): la marca «soltar» quedaría guardada aparte`); continue; }
+        if (/\b(?:retener[A-Z]\w*|pasarela\.retener|pasarela\.autorizar)\(/.test(cu.slice(i + n.length))) falla(G, y.f, y.ln, `${y.n}: marca «soltar» la retención vieja ANTES de retener la nueva: si la nueva falla, la persona se queda sin ninguna y el libro dice que sí`);
+      }
     }
     // (7) 26 nov (LAUNCH (2)) · Lo que la pantalla de quien suelta le dice a la persona sale de lo que pasó, nunca de «no era retenida»: la acción devuelve
     // soltada (devolucion-cancelar › vistaSoltada: «retenida» o «cobrada») y la pantalla la dice con notaAlSoltar (el texto del aviso). Pasaba: las acciones
