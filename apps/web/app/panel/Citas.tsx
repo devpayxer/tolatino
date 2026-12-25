@@ -2,6 +2,7 @@
 /* Citas en el panel (Panel v2 · reqRow/detBlocks k='cita'): fila con Confirmar / Otra hora / No puedo; el detalle con lo
    que pidió (servicio, opciones, extras, para quién, nota y fotos), el depósito, el historial y lo que sigue (Llegó · en
    atención / No llegó / Terminada · cobrar; aceptar el cambio que pide el cliente); Clientes › Citas con filtros. */
+import { abrirTelefono } from "@/lib/nativo/senal";
 import { dePedido } from "@/lib/palabra-pedido";
 import type { NotaGarantia } from "@/lib/garantia-reclamo";
 import { textoGarantia } from "@/lib/garantia-texto";
@@ -77,7 +78,7 @@ type DesdeMias = { sinTel: boolean; llamar: () => void; marcar: (a: { motivo: Mo
 export function noPudeEntrar(c: Ctx, x: { numero: string; who: string }, nad: { puede: boolean; no: { es: string; en: string } | null; ausente: { llamo: boolean } }, dinero: string, mias?: DesdeMias): Bloque[] {
   const { E2, es } = c, n = x.who.split(" ")[0], F = c.form(`aus:${x.numero}`, { on: false, m: "" as MotivoEntrar | "", t: "", foto: null as string | null, fotoU: null as string | null }), d = F.d;
   const cierra = () => F.set({ on: false }), sinTel = !!mias?.sinTel;
-  const llamar = { l: nad.ausente.llamo ? E2("Llamar otra vez", "Call again") : E2("Llamar", "Call"), v: "secondary", icon: "phone", off: c.pending, onClick: mias ? mias.llamar : () => c.run(() => citaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => { location.href = `tel:${r.tel}`; }) };
+  const llamar = { l: nad.ausente.llamo ? E2("Llamar otra vez", "Call again") : E2("Llamar", "Call"), v: "secondary", icon: "phone", off: c.pending, onClick: mias ? mias.llamar : () => c.run(() => citaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => abrirTelefono(r.tel)) };
   const out: Bloque[] = [{ type: "note", tone: "info", icon: "home", t: E2(`${n} avisó que no iba a estar y dejó cómo entrar.${sinTel ? "" : " Si no puedes, llámale desde aquí primero."}`, `${n} said they would be out and left a way in.${sinTel ? "" : " If you cannot get in, call them from here first."}`) }];
   if (!nad.puede && nad.no) out.push({ type: "note", tone: "info", icon: "clock", t: es ? nad.no.es : nad.no.en });
   const marca = { l: E2("Marcar que no pude entrar", "Mark that I could not get in"), v: "primary", icon: "check", off: c.pending || !nad.puede, onClick: () => c.run(() => citaResponder(c.d.id, x.numero, "nadie", null, null, { motivo: d.m || null, nota: d.t, foto: d.foto }), E2(`Anotado: ${n} ya lo sabe y puede contestar.`, `Noted: ${n} knows and can answer.`), cierra) };
