@@ -29,7 +29,7 @@ const casos = [
   [L + 'stripe-eventos.ts', 'if (vivo.rowCount) return;', '', 'el aviso de Stripe'],
   [D, "and status = 'held' and stripe_payment_intent = $3`", "and status = 'held' and $3::text is not null`", 'en su propia retención'],
   [L + 'cobros.ts', "where id = $1 and status = 'held' and stripe_payment_intent = $3`", "where id = $1 and $3::text is not null`", 'en su propia retención'],
-  [L + 'layaway.ts', "and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq]", "and seq = $2 and status = 'held'`, [x.op, s.seq]", 'no se cobra otra vez en la tienda'],
+  [L + 'layaway.ts', "and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rowCount", "and seq = $2 and status = 'held'`, [x.op, s.seq])).rowCount", 'no se cobra otra vez en la tienda'],
   [L + 'avisos.ts', 'await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {', 'await avisar(u.id, tpl, v, {', 'no le llega el monto'],
   [L + 'avisos.ts', "array['all', 'pay']) as cobros", "array['all', 'pay', 'ord']) as cobros", 'no le llega el monto'],
   [D, 'sin: { es: " El cobro ya está confirmado."', 'sin: { es: ` Se cobraron ${m}.`', 'no le llega el monto'],

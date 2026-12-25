@@ -118,7 +118,9 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
       const quien = POR[`${corto}:${m0[1]}`];
       if (quien ? !/parteFuera\(e\)/.test(fn(f, quien)) : !TRADUCE.test(m0[0]) && !(CON[`${corto}:${m0[1]}`] && m0[0].includes(CON[`${corto}:${m0[1]}`]) && TRADUCE.test(t0))) no(f, `${m0[1]}: traduce la respuesta de la base cuando falta una de las partes (partes-vivas)`);
       const fin = m0[0].lastIndexOf("} catch ("), c = fin < 0 ? "" : m0[0].slice(fin);
-      if (/soltarSuelta\(/.test(c) && /textoParteFuera\(/.test(c) && c.indexOf("soltarSuelta(") > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
+      // 25 dic · Lo suelta la guardia (gd.fallo) o, donde aún no la hay, soltarSuelta.
+      const suelta = c.search(/soltarSuelta\(|\bgd\.fallo\(/);
+      if (suelta >= 0 && /textoParteFuera\(/.test(c) && suelta > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
     }
   }
   // Lo ya aceptado se termina aunque la página no esté publicada; loAceptado cambia solo el estado del negocio.
