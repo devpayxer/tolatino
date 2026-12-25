@@ -66,7 +66,7 @@ const limpiar = () => sql(`update operations set status = 'cancelled', cancelled
   await h.goto(B + `/panel/${H}/hoy?det=cita:${N}`); await clic(ht.getByRole('button', { name: 'Llegué' })); ok(await espera(() => det(N), 'confirmed|in') === 'confirmed|in', 'Llegué');
   ok(sql(`select count(*) from notifications where tpl = 'cita_llego' and ref_id = '${N}'`) === '1', 'aviso: ya llegó');
   sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${N}')`);
-  await h.goto(B + `/panel/${H}/hoy?det=cita:${N}`); await clic(ht.getByRole('button', { name: 'No había nadie' }));
+  await h.goto(B + `/panel/${H}/hoy?det=cita:${N}`); await clic(ht.getByRole('button', { name: 'No había nadie', exact: true })); await clic(ht.getByRole('button', { name: 'Sí, no había nadie', exact: true })); // pregunta antes (AUT-90)
   ok(await espera(() => det(N), 'done|noshow') === 'done|noshow', 'No había nadie');
   await m.goto(B + `/cita/${N}`); await m.getByText('NO HABÍA NADIE').first().waitFor(); ok(true, 'cliente: no había nadie · no se cobró nada');
   ok(sql(`select count(*) from audit_entries where action = 'cita.camino' and at > now() - interval '2 minutes'`) !== '0', 'cada paso queda en la auditoría');
