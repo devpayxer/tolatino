@@ -14,7 +14,9 @@ Lo que salió, sin que ninguno cobre mal (en LAUNCH): antes del estimado, la cit
 
 **Repaso sobre el 7 definitivo, 25 dic, en copia limpia de befd7012e** (cobros simulados; sin servir todavía): se repitió lo que cambió desde 4770ceb8e. El trabajo empezado que se queda sin nadie se vio en pantalla, terminado y cancelado, con su dinero comprobado en la base. AUT-18 se vio en pantalla con la ciudad puesta en las 11 PM: la persona y la grúa leen «11:29 PM – 12:59 AM», en teléfono y computadora, en español. Corrieron 65 pruebas y cayeron dos, las dos por la propia prueba: cotizado-vale (cae solo por la mañana de Hazleton) y auto-e3-textos (tomaba a una persona ya quitada del equipo; corregida, pasa).
 
-**Pendiente conocido al cerrar el 7:** en Safari, en el panel de una cita a domicilio, «No pude entrar» › «Llamar» recarga la página y se pierde lo escrito; la llamada queda registrada. Venía de antes. Se arregla en la 9 y se repasa al servirse.
+**Pendiente conocido al cerrar el 7:** en Safari, en el panel de una cita a domicilio, «No pude entrar» › «Llamar» recarga la página y se pierde lo escrito; la llamada queda registrada. Venía de antes. Arreglado en la 9, verde en el Safari del CI (iPhone SE y iPad); se cierra al servirse.
+
+**Autos sobre la 9, 25 dic, en copia limpia de c5cea9eba** (sin servir): 80 pruebas, 79 verdes. La roja, equipo-avisos, no es de Autos y ya está corregida en 5bd1f3b5b. Dinero y candados, igual que en el 7. Lo que cambió después (82fd89290 y 5bd1f3b5b) se construyó y se probó aparte: bien.
 
 **La fecha de «Presupuestos» en WebKit** (traslado, página dormida, 25 dic): tecleada y como la deja un selector, la página la reconoce al despertar. Se probó con WebKitGTK, que no es un iPhone. **Falta verla en un iPhone de verdad**, puesta con su selector.
 
