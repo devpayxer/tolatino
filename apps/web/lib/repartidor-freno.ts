@@ -33,14 +33,14 @@ const POR: Record<Freno, { es: string; en: string }> = {
 };
 type Bi = { es: string; en: string };
 /* El pago espera, tal cual (creado, sin intento nuevo): el equipo lo ve una vez y el barrido lo vuelve a mirar en cada vuelta. El cargo de un «Cobrar ahora» que
-   hicimos esperar vuelve a su saldo solo, una vez (la base lo asienta: 1350), si el pago a su banco nunca se pudo pedir (sin transferencia: va siempre después; se mira con la fila tomada, no con lo que esta ejecución leyó al empezar)
+   hicimos esperar vuelve a su saldo solo, una vez (la base lo asienta: 1350), si el dinero no salió (driver_cargo_puede_volver, 1383: sin transferencia y, si se intentó mandar, con Stripe diciendo que no la tiene; se mira con la fila tomada, no con lo que esta ejecución leyó al empezar)
    y si sus pagos siguen frenados ahora, con la fila de la persona, el pago y la cuenta tomados en ese orden. */
 export async function pagoEnEspera(id: string, p: { u: string; monto: number; ciudad: string }, freno: Freno): Promise<void> {
   await tx(async (c) => { await ponerAcceso(c, { sistema: "pagos-repartidor" });
     await c.query(`select 1 from users where id = $1::uuid for key share`, [p.u]);
     await c.query(`select 1 from driver_payouts where id = $1::bigint for update`, [id]);
     await c.query(`select 1 from driver_stripe_accounts where user_id = $1::uuid for update`, [p.u]);
-    await c.query(`update driver_payouts set fee_waived_at = now() where id = $1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and transfer_id is null and driver_pago_freno(user_id) is not null`, [id]); });
+    await c.query(`update driver_payouts set fee_waived_at = now() where id = $1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and driver_cargo_puede_volver(id) and driver_pago_freno(user_id) is not null`, [id]); });
   const n = await nombre(p.u), fin = { es: "Se decide en su ficha, en Repartidores: «Reanudar pagos» lo manda.", en: "Decide it on their page, in Couriers: “Resume payouts” sends it." };
   await (await import("./dinero-alertas")).alertarOReabrir("driver_hold", `repartidor:${p.u}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
     es: `Un pago de ${usd(p.monto)} a ${n} espera: ${POR[freno].es}. Nada se pierde. ${fin.es}`,

@@ -21,8 +21,8 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
   const B = { db: () => ({ query: q }), tx: (f) => enFila(() => conSp(() => f(C))) };
   try {
     // La pasarela de ESTA prueba: cuenta lo que se le manda y puede no contestar, o hacer algo justo después de transferir.
-    let mudo = false, alTransferir = null, bancoMudo = false; const mandado = [];
-    const { RD, avisados } = M.montar(B, { pasarelaRD: (P) => ({ ...P, pasarela: new Proxy(P.pasarela, { get: (o, k) => k === 'transferir' ? async (x) => { mandado.push(['tr', x.meta.driver_payout]); if (mudo) return { ok: false, codigo: 'red' }; const r = await o.transferir(x); if (alTransferir) { const f = alTransferir; alTransferir = null; await f(); } return r; }
+    let mudo = false, trMuda = false, alTransferir = null, bancoMudo = false; const mandado = [];
+    const { RD, avisados } = M.montar(B, { pasarelaRD: (P) => ({ ...P, pasarela: new Proxy(P.pasarela, { get: (o, k) => k === 'transferir' ? async (x) => { mandado.push(['tr', x.meta.driver_payout]); if (mudo) return { ok: false, codigo: 'red' }; const r = await o.transferir(x); if (trMuda) return { ok: false, codigo: 'red' }; if (alTransferir) { const f = alTransferir; alTransferir = null; await f(); } return r; }
       : k === 'pagarCuentaRepartidor' ? async (x) => { mandado.push(['po', x.meta.driver_payout]); const r = await o.pagarCuentaRepartidor(x); return bancoMudo ? { ok: false, codigo: 'red' } : r; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k] }) }) });
     await M.encender(v1);
     const [E1, E2] = (await q(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id limit 2`)).rows.map((x) => x.id);
@@ -122,16 +122,25 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
 
     console.log('5c · «Cobrar ahora» que hicimos esperar: su cargo vuelve solo, una vez');
     { const cobra = async (u, n) => { mudo = true; const x = await RD.cobrarAhora(u, 500, `s114cargo${n}`); mudo = false; return x; }, asientos = async (u) => (await v1(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::int as m from driver_ledger where user_id = $1::uuid and kind = 'cashout_fee_back'`, [u]));
+      // Pasa una hora sin tocar el pago (y la consulta anterior queda lejos): el barrido vuelve a preguntar.
+      const pasaHora = async (id) => { await q(`set local session_replication_role = replica`); await q(`update driver_payouts set updated_at = now() - interval '61 minutes' where id = $1::bigint`, [id]); await q(`delete from gateway_checks where subject_kind = 'driver_payouts' and subject_id = $1::bigint`, [id]); await q(`set local session_replication_role = origin`); };
       const { u } = await con('Olga'), s0 = await saldo(u), x = await cobra(u, 'olga'); ok(x.ok && x.cargo > 0 && (await saldo(u)) === s0 - 500 - x.cargo && (await asientos(u)).n === 0, 'sin freno, su cargo se queda', x);
-      await RD.pausarPagos(S, u, true, 'Datos por confirmar'); await RD.ejecutarPago(x.pago); await RD.ejecutarPago(x.pago); const a = await asientos(u);
-      ok(a.n === 1 && a.m === x.cargo && (await saldo(u)) === s0 - 500, 'en espera por nosotros: el cargo vuelve a su saldo, una vez', { a, s: await saldo(u) });
+      await RD.pausarPagos(S, u, true, 'Datos por confirmar'); await RD.ejecutarPago(x.pago); ok((await asientos(u)).n === 0, 'recién intentado y Stripe no lo tiene: todavía no se sabe, el cargo espera');
+      await pasaHora(x.pago); process.env.TOLATINO_SIM_CONSULTA = 'caida'; await RD.ejecutarPago(x.pago); delete process.env.TOLATINO_SIM_CONSULTA; ok((await asientos(u)).n === 0, 'Stripe no contesta: el cargo espera');
+      await pasaHora(x.pago); await RD.ejecutarPago(x.pago); await RD.ejecutarPago(x.pago); const a = await asientos(u);
+      ok(a.n === 1 && a.m === x.cargo && (await saldo(u)) === s0 - 500, 'una hora después Stripe dice que no lo tiene: el cargo vuelve a su saldo, una vez', { a, s: await saldo(u) });
       await RD.pausarPagos(S, u, false, 'Datos confirmados'); await RD.ejecutarPago(x.pago); ok((await pago(x.pago)).st === 'in_transit' && (await saldo(u)) === s0 - 500, 'y al reanudar sale, sin cargo');
-      const k = await con('Pepe'), k0 = await saldo(k.u), y = await cobra(k.u, 'pepe'); await RD.pausarPagos(S, k.u, true, 'Datos por confirmar'); await RD.ejecutarPago(y.pago);
+      const k = await con('Pepe'), k0 = await saldo(k.u), y = await cobra(k.u, 'pepe'); await RD.pausarPagos(S, k.u, true, 'Datos por confirmar'); await pasaHora(y.pago); await RD.ejecutarPago(y.pago); ok((await asientos(k.u)).n === 1, 'a otra persona, igual');
       await q(`update driver_payouts set status = 'failed', failure_code = 'account_closed' where id = $1::bigint`, [y.pago]); ok((await saldo(k.u)) === k0, 'si después falla, vuelve solo su monto: el cargo no se devuelve dos veces', [await saldo(k.u), k0]);
       const no = async (t, p, re) => { try { await q(t, p); return false; } catch (e) { return re.test(e.message); } };
       const z = await con('Remi'), v = await cobra(z.u, 'remi'), z0 = await saldo(z.u); ok(await no(`update driver_payouts set fee_waived_at = now() where id = $1::bigint`, [v.pago], /en pausa o en revisión/), 'sin freno, la base no deja devolver el cargo');
       await q(`update driver_payouts set sent_at = now(), gateway_ref = 'driver_payouts:' || id, transfer_id = 'tr_s114_remi' where id = $1::bigint`, [v.pago]); await RD.pausarPagos(S, z.u, true, 'Datos por confirmar'); await RD.ejecutarPago(v.pago);
       ok((await pago(v.pago)).st === 'created' && (await asientos(z.u)).n === 0 && (await saldo(z.u)) === z0, 'el que ya se había mandado y quizá llegó espera, y su cargo no vuelve');
+      const t = await con('Toni'); trMuda = true; const g = await RD.cobrarAhora(t.u, 500, 's114cargotoni'); trMuda = false; const g0 = await saldo(t.u); ok(!(await pago(g.pago)).tr, 'Stripe creó la transferencia y la respuesta se perdió');
+      await RD.pausarPagos(S, t.u, true, 'Datos por confirmar'); await pasaHora(g.pago); ok(await no(`update driver_payouts set fee_waived_at = now() where id = $1::bigint`, [g.pago], /salió o no se sabe/), 'sin haber preguntado, la base no devuelve el cargo');
+      await RD.ejecutarPago(g.pago); ok((await pago(g.pago)).tr && (await asientos(t.u)).n === 0 && (await saldo(t.u)) === g0, 'se le pregunta a Stripe, se anota la que tiene y el cargo no vuelve', await pago(g.pago));
+      ok(await no(`update driver_payouts set fee_waived_at = now() where id = $1::bigint`, [g.pago], /salió o no se sabe/), 'con transferencia, la base tampoco lo devuelve');
+      await RD.pausarPagos(S, t.u, false, 'Datos confirmados'); await RD.ejecutarPago(g.pago); ok((await pago(g.pago)).st === 'in_transit' && veces(g.pago) === 'tr,po', 'y al reanudar sale con esa, sin transferir otra vez', veces(g.pago));
       const d = await con('Sara'), e = await cobra(d.u, 'sara'), e0 = await saldo(d.u);
       alLeer = async () => { bancoMudo = true; await RD.ejecutarPago(e.pago); bancoMudo = false; await RD.pausarPagos(S, d.u, true, 'Datos por confirmar'); }; await RD.ejecutarPago(e.pago);
       ok(veces(e.pago) === 'tr,tr,po' && (await pago(e.pago)).st === 'created' && (await asientos(d.u)).n === 0 && (await saldo(d.u)) === e0, 'dos ejecuciones a la vez: si la otra ya pidió el pago a su banco, el cargo no vuelve', { m: veces(e.pago), a: await asientos(d.u) });
