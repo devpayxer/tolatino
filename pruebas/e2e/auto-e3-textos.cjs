@@ -60,7 +60,7 @@ const accion = async (p, id, args) => {
   const numC = 'C-8' + String(Math.floor(Math.random() * 90000) + 10000);
   const ITEM = sql(`select id from items where business_id = '${T}' and module = 'svc' and name->>'es' = 'Cambio de aceite' and removed_at is null order by id limit 1`);
   sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, sent_at, answered_at)
-       select '${numC}', 'appointment', b.city_id, b.id, '${cli}', (select m.id from business_members m where m.business_id = b.id order by m.id limit 1), 'confirmed', now() + interval '1 day', 60, 0,
+       select '${numC}', 'appointment', b.city_id, b.id, '${cli}', (select m.id from business_members m where m.business_id = b.id and m.status = 'active' order by m.id limit 1), 'confirmed', now() + interval '1 day', 60, 0,
               jsonb_build_object('rubro', 'auto', 'k', 'fijo', 'w', 'espera', 'sel', '{}'::jsonb, 'sms', false, 'svc', (select name from items where id = ${ITEM}), 'svcId', '${ITEM}', 'veh', jsonb_build_object('t', '2020 Honda Civic', 'size', 's', 'mi', 50000)),
               8900, 8900, 0, 'local', gen_random_uuid(), now() - interval '40 minutes', now() - interval '25 minutes' from businesses b where b.id = '${T}'`);
   const br = await chromium.launch();
