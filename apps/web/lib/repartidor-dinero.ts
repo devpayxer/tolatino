@@ -1040,12 +1040,12 @@ export async function ejecutarPago(id: string): Promise<void> {
   // manda nada y queda «creado» como estaba (nunca entra al camino de la llave vieja ni a resolverPago).
   if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);
   // S-114 · Uno frenado cuya llave ya pasó también espera: sin preguntarle a Stripe ni avisar cada día de que «no sale».
-  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno, !p.tr); }
+  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno); }
   // S-114 · Con candado y en cada intento: en pausa o en revisión no se manda. Queda creado, como estaba, y el equipo lo ve.
   const mira = p.vieja ? null : await mirarPago(id, p.u, (c) => c.query(
     `update driver_payouts set sent_at = coalesce(sent_at, now()), gateway_ref = coalesce(gateway_ref, 'driver_payouts:' || id)
       where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]));
-  if (mira?.freno) return pagoEnEspera(id, p, mira.freno, !p.tr);
+  if (mira?.freno) return pagoEnEspera(id, p, mira.freno);
   const marca = mira ? mira.r : { rowCount: 0 };
   if (!marca.rowCount) {
     await A.alertarOReabrir("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
@@ -1086,7 +1086,7 @@ export async function ejecutarPago(id: string): Promise<void> {
   }
   // Y otra vez antes de que salga de su cuenta al banco: lo que se frenó mientras se transfería espera ahí.
   const antes = await mirarPago(id, p.u, async () => null);
-  if (antes.freno) return pagoEnEspera(id, p, antes.freno, !p.tr);
+  if (antes.freno) return pagoEnEspera(id, p, antes.freno);
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });

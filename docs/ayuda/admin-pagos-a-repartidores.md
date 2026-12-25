@@ -33,7 +33,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   luego **Reanudar pagos** con tu nota. Lo que trabajó se le paga siempre. Si ya había un pago apartado que espera, **Devolver a su saldo** lo
   deshace entero para poder descontar de ahí. Desde el día 8 llega una alerta **urgente** cada día, la primera de la lista, y tienes que elegir: **Reanudar pagos**, o **Seguir revisando** con tu motivo
   escrito (hasta mañana). Nada se paga ni se pierde solo.
-- **El cargo de un «Cobrar ahora» que hicimos esperar** (pausa o revisión) vuelve a su saldo solo, una vez; el pago sale después sin cargo. Si ya se había mandado a su banco y no sabemos si llegó, el cargo se queda.
+- **El cargo de un «Cobrar ahora» que hicimos esperar** (pausa o revisión) vuelve a su saldo solo, una vez; el pago sale después sin cargo. Si el dinero ya había empezado a salir (ya se había transferido), el cargo se queda.
 - **Una disputa por fraude:** si un cliente le dice a su banco que no reconoce el cobro de un viaje, te llega una alerta con cuántas lleva ese repartidor en 90 días. Sus pagos no esperan por eso. Si ves
   fraude suyo, sanciónalo por seguridad o fraude: eso abre la revisión.
 - **Tope de ajustes y segunda firma:** cada persona del equipo puede sumar a saldos de repartidores, con ajustes positivos, hasta su **tope del día**
@@ -193,7 +193,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   **clawback**, then **Resume payouts** with your note. What they worked is always paid. If a payout was already set aside and is waiting,
   **Return to their balance** undoes it in full so you can take from it. From day 8 an **urgent** alert arrives every day, first on the list, and you have to choose: **Resume payouts**, or **Keep reviewing** with your
   written reason (until tomorrow). Nothing is paid or lost by itself.
-- **The fee of a «Cash out now» we made wait** (pause or review) goes back to their balance by itself, once; the payout then goes out without a fee. If it had already been sent to their bank and we do not know whether it arrived, the fee stays.
+- **The fee of a «Cash out now» we made wait** (pause or review) goes back to their balance by itself, once; the payout then goes out without a fee. If the money had already started to go out (already transferred), the fee stays.
 - **A fraud dispute:** if a customer tells their bank they do not recognize the charge for a trip, you get an alert with how many that driver has had in 90 days. Their payouts do not wait for it. If you see
   fraud on their side, sanction them for safety or fraud: that opens the review.
 - **Adjustment cap and second signature:** each team member can add to driver balances, with positive adjustments, up to their **daily cap** (24 hours;

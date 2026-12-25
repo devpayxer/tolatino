@@ -15,13 +15,15 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
   let sp = 0, cola = Promise.resolve();
   const conSp = async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } };
   const enFila = (f) => { const p = cola.then(f); cola = p.catch(() => {}); return p; };
-  const q = (...a) => enFila(() => conSp(() => C.query(...a))), v1 = async (t, p = []) => (await q(t, p)).rows[0];
+  // alLeer: lo que pasa justo después de que una ejecución lee el pago (otra ejecución del mismo pago se adelanta).
+  let alLeer = null;
+  const q = async (...a) => { const r = await enFila(() => conSp(() => C.query(...a))); if (alLeer && /key_n as kn/.test(a[0])) { const f = alLeer; alLeer = null; await f(); } return r; }, v1 = async (t, p = []) => (await q(t, p)).rows[0];
   const B = { db: () => ({ query: q }), tx: (f) => enFila(() => conSp(() => f(C))) };
   try {
     // La pasarela de ESTA prueba: cuenta lo que se le manda y puede no contestar, o hacer algo justo después de transferir.
-    let mudo = false, alTransferir = null; const mandado = [];
+    let mudo = false, alTransferir = null, bancoMudo = false; const mandado = [];
     const { RD, avisados } = M.montar(B, { pasarelaRD: (P) => ({ ...P, pasarela: new Proxy(P.pasarela, { get: (o, k) => k === 'transferir' ? async (x) => { mandado.push(['tr', x.meta.driver_payout]); if (mudo) return { ok: false, codigo: 'red' }; const r = await o.transferir(x); if (alTransferir) { const f = alTransferir; alTransferir = null; await f(); } return r; }
-      : k === 'pagarCuentaRepartidor' ? async (x) => { mandado.push(['po', x.meta.driver_payout]); return o.pagarCuentaRepartidor(x); } : typeof o[k] === 'function' ? o[k].bind(o) : o[k] }) }) });
+      : k === 'pagarCuentaRepartidor' ? async (x) => { mandado.push(['po', x.meta.driver_payout]); const r = await o.pagarCuentaRepartidor(x); return bancoMudo ? { ok: false, codigo: 'red' } : r; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k] }) }) });
     await M.encender(v1);
     const [E1, E2] = (await q(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id limit 2`)).rows.map((x) => x.id);
     const S = { id: E1, role: 'admin', cities: [], puede: () => true };
@@ -130,6 +132,9 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
       const z = await con('Remi'), v = await cobra(z.u, 'remi'), z0 = await saldo(z.u); ok(await no(`update driver_payouts set fee_waived_at = now() where id = $1::bigint`, [v.pago], /en pausa o en revisión/), 'sin freno, la base no deja devolver el cargo');
       await q(`update driver_payouts set sent_at = now(), gateway_ref = 'driver_payouts:' || id, transfer_id = 'tr_s114_remi' where id = $1::bigint`, [v.pago]); await RD.pausarPagos(S, z.u, true, 'Datos por confirmar'); await RD.ejecutarPago(v.pago);
       ok((await pago(v.pago)).st === 'created' && (await asientos(z.u)).n === 0 && (await saldo(z.u)) === z0, 'el que ya se había mandado y quizá llegó espera, y su cargo no vuelve');
+      const d = await con('Sara'), e = await cobra(d.u, 'sara'), e0 = await saldo(d.u);
+      alLeer = async () => { bancoMudo = true; await RD.ejecutarPago(e.pago); bancoMudo = false; await RD.pausarPagos(S, d.u, true, 'Datos por confirmar'); }; await RD.ejecutarPago(e.pago);
+      ok(veces(e.pago) === 'tr,tr,po' && (await pago(e.pago)).st === 'created' && (await asientos(d.u)).n === 0 && (await saldo(d.u)) === e0, 'dos ejecuciones a la vez: si la otra ya pidió el pago a su banco, el cargo no vuelve', { m: veces(e.pago), a: await asientos(d.u) });
       const w = await con('Quique'), i = await crear(w.u); await RD.pausarPagos(S, w.u, true, 'Datos por confirmar'); await RD.ejecutarPago(i); ok((await asientos(w.u)).n === 0, 'el del lunes no tiene cargo que devolver');
       ok((await v1(`select count(*)::int as n from driver_libro_cuadra() where user_id = any($1::uuid[])`, [[u, k.u, w.u]])).n === 0, 'y el libro cuadra'); }
 
