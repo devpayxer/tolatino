@@ -51,20 +51,20 @@ const atrasar = async (s, v = []) => { const c = await db.connect(); try { await
 // ts-servidor no declara y, con RLS en los cobros, la app no los vería.
 const AC = cargar('apps/web/lib/acceso-db.ts', { './db': DA });
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [];
 const avisos = { avisar: async (_u, t, v) => { avisados.push({ t, v }); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push({ t, v }); return true; },
   avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 const MG = cargar('apps/web/lib/margenes.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
-const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './menu': { AGOTADO_SQL: 'false' },
+const MER = require('../lib/merc-visto.cjs')(cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './menu': { AGOTADO_SQL: 'false' },
   './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': {}, './avisos': avisos, './dinero-alertas': alertas, './margenes': MG,
-  './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': {} });
+  './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': {} }));
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const ED = cargar('apps/web/lib/alcohol-edad.ts', { './acceso-db': AC });
 const ID = cargar('apps/web/lib/alcohol-id.ts', { './acceso-db': AC, './alcohol-edad': ED });
@@ -72,15 +72,17 @@ const ID = cargar('apps/web/lib/alcohol-id.ts', { './acceso-db': AC, './alcohol-
 let AE = null, RP = null, caer = false;
 const aeNom = { __esModule: true, motivoEntrega: (...a) => AE.motivoEntrega(...a), volverConAlcohol: (...a) => AE.volverConAlcohol(...a) };
 const config = { valor: async (k) => ({ entrega_codigo_intentos: 5, oferta_seg: 60, rep_mensajes_max: 20 })[k] ?? 30, valores: async () => ({}), cfgSql: (k) => `cfg_int('${k}')` };
-RP = cargar('apps/web/lib/repartidor.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
-  './drive-despacho': { driveVivo: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
+RP = cargar('apps/web/lib/repartidor.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(DA), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
+  './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
   './alcohol-entrega': aeNom });
 const rpNom = { __esModule: true, liquidarVueltaMercado: async (id) => { if (caer) { caer = false; throw new Error('el proceso cayó'); } return RP.liquidarVueltaMercado(id); } };
+const DSO = cargar('apps/web/lib/devolucion-sola.ts', { './db': DA, './acceso-db': AC, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './dinero-alertas': alertas, './avisos': avisos });
 AE = cargar('apps/web/lib/alcohol-entrega.ts', { './alcohol-id': ID, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom,
-  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC }), './dinero-alertas': alertas });
-const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': config, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
-  './drive-despacho': { driveVivo: async () => false } });
-const PE = cargar('apps/web/lib/pedidos.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './encargos-ciclo': { cobrarAntesDeEntregar: async () => undefined }, './cobros': cobros, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
+  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC }), './dinero-alertas': alertas,
+  './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './devolucion-sola': DSO });
+const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(DA), './config': config, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
+  './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false } });
+const PE = cargar('apps/web/lib/pedidos.ts', { './devolucion-sola': {}, './ve-telefono': cargar('apps/web/lib/ve-telefono.ts', { './config': config }), './pedido-tarde-comun': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/pedido-tarde-comun.ts'), './alergia-pedido': { alergiaEspera: async () => null, errorAlergia: () => null }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './encargos-ciclo': { cobrarAntesDeEntregar: async () => undefined }, './cobros': cobros, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
   './correo/recibos': { reciboPedido: async () => undefined }, './drive-panel': {}, './repartidor-ofertas': OF, './resena-pedir': {}, './alcohol-entrega': aeNom });
 
 const PM = 'pm_sim_visa_4242';
@@ -399,6 +401,13 @@ async function main() {
   ok(avisados.some((a) => a.t === 'alc_devuelto' && a.v.monto === '$12.72') && avisados.some((a) => a.t === 'biz_alc_devuelto'), 'el cliente recibe «No se pudo entregar el alcohol» con $12.72; el negocio, el suyo');
   await AE.volvioALaTienda(B, V.num, duena);
   ok((await pagos(V.op)).devuelto === 1272 && (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [V.op])).n === 1, 'tocar otra vez no devuelve dos veces (llave alc-vuelta)');
+  // 24 dic · Con el cobro en disputa: no sale nada, el aviso lo dice sin prometer, y ganada vuelve solo, una vez.
+  { const X = await comida(); await ID.revisarId(dario, 'repartidor', X.op, { vista: false, motivo: 'sin_id' }, CERCA); await RP.problemaRepartidor(dario, X.num, 'sin_id', '');
+    await q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated) select 'dp_alc_' || p.id, p.id, p.operation_id, p.business_id, p.city_id, p.amount_cents, 'general', 'needs_response', true from payments p where p.operation_id = $1::bigint`, [X.op]);
+    avisados.length = 0; const x = await AE.volvioALaTienda(B, X.num, duena), del = avisados.filter((a) => /^alc_devuelto|^dev_sola/.test(a.t));
+    ok(x.ok && x.devuelto === 0 && (await pagos(X.op)).devuelto === 0 && del.length === 1 && del[0].t === 'alc_devuelto_banco' && /en disputa con tu banco/.test(del[0].v.dinero.es), `con una disputa abierta no sale nada y se dice una vez (${del.map((a) => a.t).join(', ')})`);
+    await q(`update disputes set status = 'won', closed_at = now() where operation_id = $1::bigint`, [X.op]); await DSO.saldar(`alc-vuelta-${X.op}`); await DSO.saldar(`alc-vuelta-${X.op}`);
+    ok((await pagos(X.op)).devuelto === ALC, `ganada, el six-pack vuelve solo y una vez (${(await pagos(X.op)).devuelto})`); }
   const NET = POLLO + 84 + ENV + SVC; // 2191
   const M = await mercado();
   await ID.revisarId(dario, 'repartidor', M.op, vista({ nacimiento: dia(-365 * 19) }), CERCA);

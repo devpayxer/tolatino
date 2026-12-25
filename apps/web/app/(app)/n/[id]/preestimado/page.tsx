@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -9,9 +8,10 @@ import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
 import { PreEstimado } from "./PreEstimado";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Pre-estimado · To'Latino" };
+export const generateMetadata = titulo("Pre-estimado · To'Latino", "Pre-estimate · To'Latino");
 
 /* APP-NEG-AUTO-PREEST / APP-NEG-HOGAR-PREEST: llega desde la hoja del servicio (?s=servicio). Solo para servicios sin precio
    cerrado (Auto «desde» y «se cotiza»; Hogar visita, por hora y por medida). Ver no pide cuenta; mandar sí. */
@@ -24,6 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: como hoy).
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y
   // sabiendo si quedan en la zona de ESTE negocio (enZona, la misma regla del envío): la que queda fuera se marca y no se elige.
+  if (op.sinPunto && s.a?.w === "dom") redirect(`/n/${id}?tab=svc&of=${s.id}`); // va donde está el carro y el negocio todavía no puso su punto
   const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
   return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={await askServicio(id, s.id)} dom={dom} dirs={dirs} />;
 }

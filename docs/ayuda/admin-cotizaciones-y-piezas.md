@@ -1,7 +1,7 @@
 # Super Admin: Cotizaciones y piezas · Super Admin: Quotes and parts
 
 _Pantallas: **Super Admin › Colas › Cotizaciones y piezas** (`/admin/colas/cotizaciones`) y **Sistema › Configuración › Hogar y Auto**. Teléfono y escritorio.
-Ver: permiso de Colas. Cerrar: permiso de Colas para aprobar. Versión: 19 dic 2026. Audiencia: equipo. Tema: equipo._
+Ver: permiso de Colas. Cerrar: permiso de Colas para aprobar. Versión: 24 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - Lista las **cotizaciones a hasta 3 negocios** y las **preguntas por una pieza** de la ciudad que elegiste arriba, las más nuevas primero. **Ver más** trae las siguientes.
@@ -11,6 +11,8 @@ Ver: permiso de Colas. Cerrar: permiso de Colas para aprobar. Versión: 19 dic 2
   **FOTOS** y **LO QUE RESPONDIÓ CADA NEGOCIO**. **Nunca ves el teléfono, la dirección, la placa ni el VIN.**
 - **Cerrar la solicitud** con un motivo de una lista y una nota interna. Es lo único que se puede hacer desde aquí: no se edita ni se responde por un negocio.
 - En **Configuración › Hogar y Auto** están los topes y los dos interruptores de esta función.
+- **El total de una cita reservada con una cotización** es lo que contestó el negocio. **Transacciones**, el buscador, la ficha del negocio y Soporte dicen lo mismo que ven la persona y el
+  negocio: un precio, un rango («$600–$800») o «Desde $165» mientras falte un precio aprobado. La descarga de Transacciones también lo escribe así.
 
 ## Cómo se usa
 1. Abre **Colas › Cotizaciones y piezas** y toca la solicitud.
@@ -30,6 +32,11 @@ Para cambiar un tope o un interruptor: **Sistema › Configuración › Hogar y 
 - **Preguntar por una pieza · horas para responder** (`sol_pz_h`, 24; 2 a 72);
 - **Preguntar por una pieza · horas que vale el precio** (`sol_pz_vale_h`, 48; 12 a 168): también lo que se guarda apartada;
 - **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 = apagado.
+
+Hogar tiene los suyos, contados aparte de los de Auto (presupuestos y pre-estimados de Hogar suman juntos):
+- **Hogar · presupuesto a hasta 3 negocios** (`sol_pq_hogar`): 1 = encendido, 0 = apagado. El pre-estimado a un negocio sigue;
+- **a cuántos negocios va** (`sol_hg_n`, 3; 1 a 3), **cuántas abiertas por persona** (`sol_hg_abiertas`, 3; 1 a 10), **cuántas manda una persona al día** (`sol_hg_dia`, 5; 1 a 20)
+  y **cuántas recibe un negocio al día** (`sol_hg_max_neg`, 20; 1 a 200).
 
 El plazo de la cotización es el de **Presupuesto a hasta 3 · horas para responder** (`sol_pq_h`, 48; 12 a 120).
 
@@ -71,6 +78,8 @@ el VIN solo se piden si ese tipo de servicio los pide, y a ti nunca te salen aqu
   the **PHOTOS** and **WHAT EACH BUSINESS REPLIED**. **You never see the phone, the address, the plate or the VIN.**
 - **Close the request** with a reason from a list and an internal note. It is the only thing you can do from here: you do not edit or reply for a business.
 - In **Settings › Home and Auto** are the limits and the two switches for this feature.
+- **The total of a booking made with a quote** is what the business answered. **Transactions**, the search, the business page and Support say the same as the person and the business see:
+  a price, a range (“$600–$800”) or “From $165” while an approved price is still missing. The Transactions download writes it the same way.
 
 ### How to use it
 1. Open **Queues › Quotes and parts** and tap the request.
@@ -90,6 +99,11 @@ To change a limit or a switch: **System › Settings › Home and Auto**, tap th
 - **Ask for a part · hours to reply** (`sol_pz_h`, 24; 2 to 72);
 - **Ask for a part · hours the price is good for** (`sol_pz_vale_h`, 48; 12 to 168): also how long the part is held;
 - **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off.
+
+Home has its own, counted apart from Auto (Home estimates and pre-estimates add up together):
+- **Home · estimates from up to 3 businesses** (`sol_pq_hogar`): 1 = on, 0 = off. The pre-estimate to one business carries on;
+- **how many businesses get it** (`sol_hg_n`, 3; 1 to 3), **how many open per person** (`sol_hg_abiertas`, 3; 1 to 10), **how many one person sends a day** (`sol_hg_dia`, 5; 1 to 20)
+  and **how many one business gets a day** (`sol_hg_max_neg`, 20; 1 to 200).
 
 The quote deadline is **Quote from up to 3 · hours to reply** (`sol_pq_h`, 48; 12 to 120).
 

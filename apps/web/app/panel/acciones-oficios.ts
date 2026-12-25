@@ -6,48 +6,63 @@
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
-import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn } from "@/lib/oficios";
+import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
+import { espAplicar, especialidadesVivas, herramientaAplicar, limpiarOficio, recalcularFiltros, rubroDe, tienePrecio, wPorPerfil, type Attrs, type HerramientaIn, preciosOficio } from "@/lib/oficios";
 import { perfilesDe, perfilesEncendidosDe, sinAbogado } from "@/lib/catalogo-sub";
 import { ETIQUETAS_EDITABLES } from "@/lib/esp-etiquetas-comun";
 import { puedeGratis } from "@/lib/oficios-texto";
-import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
+import { CON_DEPOSITO, GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import type { OpcionSvc } from "@/lib/servicios";
+import { PRES_NO_CAMBIA, SIN_OPCIONES, cambiosDeOpciones, llevaOpciones, opcionesDeOficio, presCobra } from "@/lib/opciones-svc";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import type { ListaFuera } from "@/lib/cierre-txt";
 import type { Res } from "./acciones";
+import { mirando } from "./mirando";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
-import { usd } from "@/lib/dinero-comun";
+import { usd, leerCentavos, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
+import { plazoCitaH } from "@/lib/plazos-cita";
+import { revisarEscritos } from "@/lib/escrito-a-mano";
 
-async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>): Promise<Res & { id?: string }> {
+type ConDentro = Res & { id?: string; dentro?: ListaFuera };
+/* `mira`: el cambio puede dejar citas sin resolver (ocultar un servicio): pasa por la puerta (mirando.ts). */
+async function hacer(id: string, fn: (c: PoolClient, a: Acceso, cat: string) => Promise<Res | null>, mira = false): Promise<ConDentro> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
-  return tx(async (c) => {
+  const todo = async (c: PoolClient): Promise<Res> => {
     const cat = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1`, [a.negocio.id])).rows[0]?.cat ?? "";
     if (!rubroDe(cat)) return no("Esto es para talleres y servicios del hogar.", "This is for auto shops and home services.");
     const r = await fn(c, a, cat);
     if (!r || r.ok) await recalcularFiltros(c, a.negocio.id);
     return r ?? { ok: true };
-  });
+  };
+  if (!mira) return tx(todo);
+  const g = await mirando(a, todo);
+  return g.r.ok ? { ...g.r, ...g.res } : g.r;
 }
 async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown, after: unknown) {
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb, $6::jsonb)`,
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
 }
 
+/* Las opciones en una línea, para la auditoría. */
+const opcL = (G: readonly OpcionSvc[]) => G.map((g) => `${g.t.es}: ${g.o.map((o) => `${o.n.es} ${o.p < 0 ? "" : "+"}${usd(o.p)}`).join(", ")}`).join(" · ");
 /* ── Un servicio (dash2-asv asvDet · Hogar con sus formas de cobrar) ── */
 export type OficioForm = { name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; k: string; cents: number; dur: number | null; a: Attrs; foto: string | null; visible: boolean;
   /* De qué subcategoría del negocio y de qué servicio sugerido sale (0484). Sin el campo, al editar se conserva lo que tenía; null lo quita. */
   subcategory_id?: string | null; template_id?: string | null;
   /* CZ (0531, 0536) · El dueño lo marcó «Gratis» (las formas de GRATIS_K). Sin el campo, al editar se conserva. */
-  gratis?: boolean };
-export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm): Promise<Res & { id?: string }> {
-  let nuevoId: string | undefined;
+  gratis?: boolean;
+  /* H-2 (pieza 4) · Las opciones, con el precio como se escribió («+1.50», «-20», «0»). Sin el campo, al editar se conservan las que tenía. confirma: un cambio de diez veces, ya visto. */
+  opts?: { t: string; tEn: string; o: { n: string; nEn: string; p: string; m: number }[] }[]; confirma?: CambioPrecio[] | null };
+export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm, confirmado?: CambioPrecio[] | null): Promise<ConDentro> {
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -63,9 +78,12 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // De qué subcategoría y plantilla sale: la subcategoría es del negocio y la plantilla, de esa subcategoría (y encendida si es nueva).
     const SUBID = /^NEG-[A-Z]+-\d{2,3}$/;
     const antes = itemId === "new" ? null : ID.test(itemId)
-      ? (await c.query<{ k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
+      ? (await c.query<{ cents: number; at: Attrs | null; k: string | null; sub: string | null; tpl: string | null; w: string | null; fr: string | null; gratis: boolean; opts: OpcionSvc[] }>(`select price_cents as cents, svc_attrs as at, is_free as gratis, coalesce(svc_opts, '[]'::jsonb) as opts, svc_kind as k, subcategory_id as sub, template_id::text as tpl, svc_attrs->>'w' as w, case when svc_kind = 'plan' then coalesce(svc_attrs->>'fr', 'mes') end as fr from items where id = $1 and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0] ?? null
       : null;
     if (itemId !== "new" && !antes) return no("Ese servicio ya no está.", "That service is gone.");
+    // Un precio ya guardado que cambia diez veces o más se confirma (lib/dinero-comun pideConfirmar).
+    // Se pregunta una sola vez, junto con las opciones (abajo).
+    const era = antes ? preciosOficio(antes.cents, antes.at) : [], suben = antes ? preciosOficio(v.v.cents, v.v.a).map((x) => ({ ...x, antes: era.find((y) => y.campo === x.campo)?.ahora })) : [];
     // H-1b (P3) · Un plan nuevo es de cada mes. «Por temporada» y los demás solo se conservan en el plan que ya los tenía.
     if (v.v.k === "plan" && v.v.a.fr !== "mes" && v.v.a.fr !== antes?.fr) return no("Por ahora un plan es de una visita y un cobro cada mes.", "For now a plan is one visit and one charge a month.");
     let sub: string | null = p?.subcategory_id === undefined ? antes?.sub ?? null : p.subcategory_id === null ? null : String(p.subcategory_id);
@@ -106,6 +124,18 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       const w = wPorPerfil((await perfilesDe([sub], c)).get(sub)?.ask.ubic, v.v.a);
       if (!w.ok) return no(w.es, w.en);
     }
+    // H-2 (pieza 4) · Las opciones: con sus reglas y cada una con su precio dicho (una sugerida sin precio no entra). Sin el campo se conservan; lo que no se reserva eligiendo no las lleva.
+    let opts: OpcionSvc[] = antes?.opts ?? [];
+    if (p?.opts !== undefined) {
+      const o = opcionesDeOficio(p.opts);
+      if (!o.ok) return no(o.es, o.en);
+      if (o.v.length && !llevaOpciones(v.v.k)) return no(SIN_OPCIONES.es, SIN_OPCIONES.en);
+      suben.push(...cambiosDeOpciones(opts, o.v));
+      opts = o.v;
+    }
+    if (rub === "hogar" && !llevaOpciones(v.v.k)) opts = [];
+    // Un presupuesto no cobra por sus opciones: ni las nuevas ni las que ya tenía al cambiar de forma de cobrar.
+    if (presCobra(v.v.k, opts)) return no(PRES_NO_CAMBIA.es, PRES_NO_CAMBIA.en);
     // Un servicio que nace de un servicio sugerido trae su precio (el sugerido no lo tiene: lo pone el negocio).
     if (itemId === "new" && tpl !== null && !pideG && ["fijo", "insp", "goma", "grua"].includes(v.v.k) && !(v.v.cents > 0)) return no("Ponle tu precio.", "Set your price.");
     // E-1 (cambio 2), CA-2a · Un servicio ligado a una subcategoría del catálogo no se guarda como visible sin precio (el alta lo crea sin
@@ -115,37 +145,57 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     // sin marcar sigue como estaba). Un precio mayor que $0 lo apaga; no lleva extras ni opciones con precio, y no retiene depósito (depositoDe).
     const marca = p?.gratis === undefined ? antes?.gratis === true : p.gratis === true, gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);
     if (p?.gratis === true && !puedeGratis(rub, v.v.k)) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
-    if (gratis && gratisCobra(v.v.a, antes?.opts)) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
+    if (gratis && gratisCobra(v.v.a, opts)) return no(GRATIS_NO_COBRA.es, GRATIS_NO_COBRA.en);
     if (gratis) v.v.a = sinCobros(v.v.a);
-    // Al bajar el precio también se mira la peor combinación con las opciones que el servicio ya tenía: nunca queda en $0 o menos.
-    const mal = peorCombinacion(v.v.a.sz ?? [v.v.cents], antes?.opts);
+    // La peor combinación con sus opciones (las de ahora o las que ya tenía, también al bajar el precio) nunca queda en $0 o menos.
+    const mal = peorCombinacion(v.v.a.sz ?? [v.v.cents], opts);
     if (mal) return no(mal.es, mal.en);
     if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))
       return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+    // 0792 · La inspección del estado (o la de emisiones) nace de su propio servicio: ni un extra ni otro servicio se vuelve una, y ella no se vuelve otra cosa. La base también lo rechaza.
+    if (cat === "NEG-AUTO") {
+      const z = (await c.query<{ es: boolean; extra: boolean; suya: boolean }>(`select inspeccion_en_servicio($1, jsonb_build_object('es', $2::text, 'en', $3::text), $6::jsonb) as es, inspeccion_en_extras(jsonb_build_object('x', $4::jsonb)) as extra,
+                   exists (select 1 from service_templates t where t.id = $5::bigint and t.license_need = 'inspeccion_estado') as suya`, [v.v.k, name, en, JSON.stringify(v.v.a.x ?? []), tpl, JSON.stringify(antes?.opts ?? [])])).rows[0]!;
+      if (z.extra) return no("La inspección del estado o de emisiones va como un servicio aparte, no como extra.", "The state inspection or emissions test goes as its own service, not as an extra.");
+      if (z.es && tpl && !z.suya) return no("Este servicio es otro: para la inspección del estado o de emisiones, crea uno nuevo.", "This is a different service: create a new one for the state inspection or emissions test.");
+      if (antes?.tpl && z.suya && !z.es && v.v.k !== antes.k) return no("Esta es tu inspección del estado: para otro servicio, crea uno nuevo.", "This is your state inspection: create a new one for a different service.");
+    }
+    // HGR-40 (24 dic) · Un servicio nuevo, o uno al que se le quita el precio o la marca, no queda en $0 callado: su precio, o «Gratis» si su forma lo admite. En la visita y el presupuesto
+    // $0 es «sin cargo de visita» (DS), y un diagnóstico a $0 lleva su «si no» (limpiarOficio lo pide). Lo que ya estaba a $0 se sigue editando.
+    if (v.v.cents === 0 && !gratis && !["visita", "pres", "diag"].includes(v.v.k) && (!antes || antes.cents > 0 || antes.gratis || antes.k !== v.v.k))
+      return puedeGratis(rub, v.v.k) ? no("Ponle precio o toca «Gratis».", "Set a price or tap “Free”.") : no("Ponle precio.", "Set a price.");
+    // Confirmar un cambio grande va al final: nunca se pide el sí a algo que después no se puede guardar.
+    const pide = pideConfirmar(suben, confirmado ?? p?.confirma);
+    if (pide) return pide;
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
+    const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] });
+    if (der) return no(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
     if (sec && !(await c.query(`select 1 from item_sections where id = $1 and business_id = $2 and module = 'svc' and removed_at is null`, [sec, a.negocio.id])).rowCount) sec = null;
     const nueva = txt(p?.newSec, 30);
+    // La sección de su plantilla trae su inglés; una que escribió el negocio sale igual en los dos.
+    const secT = !sec && nueva && tpl !== null ? (await c.query<{ en: string | null }>(`select section->>'en' as en from service_templates where id = $1::bigint and left(section->>'es', 30) = $2`, [tpl, nueva])).rows[0]?.en : null;
     if (!sec && nueva) sec = (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', $2::jsonb, (select coalesce(max(sort), -1) + 1 from item_sections where business_id = $1 and module = 'svc')) returning id::text`,
-      [a.negocio.id, JSON.stringify({ es: nueva, en: nueva })])).rows[0]!.id;
+      [a.negocio.id, JSON.stringify({ es: nueva, en: secT ? secT.slice(0, 30) : nueva })])).rows[0]!.id;
     if (!sec) return no("Elige la sección.", "Pick the section.");
-    const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, !gratis && ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false, gratis];
+    const x = v.v, vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), x.cents, x.dur, !gratis && ["desde", "cotiza", "pres"].includes(x.k), x.k, JSON.stringify(x.a), foto ? [foto] : [], p?.visible !== false, gratis, JSON.stringify(opts)];
     if (itemId === "new") {
       nuevoId = (await c.query<{ id: string }>(
-        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, is_free, sort, subcategory_id, template_id)
-         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc'), $13, $14) returning id::text`, [...vals, sub, tpl])).rows[0]!.id;
+        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, photos, sell, is_free, svc_opts, sort, subcategory_id, template_id)
+         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13::jsonb, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc'), $14, $15) returning id::text`, [...vals, sub, tpl])).rows[0]!.id;
     } else {
-      const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, price_from = $7, svc_kind = $8, svc_attrs = $9::jsonb, photos = $10, sell = $11, is_free = $12,
-                                 subcategory_id = $14, template_id = $15, updated_at = now()
-                               where id = $13 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
+      const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, price_from = $7, svc_kind = $8, svc_attrs = $9::jsonb, photos = $10, sell = $11, is_free = $12, svc_opts = $13::jsonb,
+                                 subcategory_id = $15, template_id = $16, updated_at = now()
+                               where id = $14 and business_id = $1 and module = 'svc' and removed_at is null`, [...vals, itemId, sub, tpl]);
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
-    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(sub ? { especialidad: sub } : {}) });
+    aviso = (await revisarEscritos(c, a.negocio.id, [itemId === "new" ? nuevoId : itemId])).aviso; // 1146 · lo escrito a mano, contra el catálogo
+    await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", p?.opts !== undefined && antes?.opts.length ? { opciones: opcL(antes.opts) } : null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(p?.opts !== undefined && (opts.length || antes?.opts.length) ? { opciones: opcL(opts) || "—" } : {}), ...(sub ? { especialidad: sub } : {}) });
     return null;
-  });
-  return { ...r, id: nuevoId };
+  }, true);
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */
@@ -191,30 +241,36 @@ export async function especialidadDeclarar(negocio: string, clave: string, si: b
   return hacer(negocio, async (c, a) => {
     if (!(ETIQUETAS_EDITABLES as readonly string[]).includes(clave) || typeof si !== "boolean") return no("Ese dato no se guarda aquí.", "That field is not saved here.");
     const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
-    if (![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+    // 0792 · La etiqueta de inspector también la declara quien ya ofrece la inspección del estado, tenga o no esa especialidad.
+    const ofrece = clave === "inspector_pa" && !!(await c.query(`select 1 from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and i.removed_at is null and t.license_need = 'inspeccion_estado' limit 1`, [a.negocio.id])).rowCount;
+    if (!ofrece && ![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
     const antes = (await c.query<{ v: boolean | null }>(`select (category_attrs->'declarado'->>$2::text)::boolean as v from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.v === true;
-    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{declarado}', coalesce(category_attrs->'declarado', '{}'::jsonb) || jsonb_build_object($2::text, $3::boolean), true), updated_at = now() where id = $1`, [a.negocio.id, clave, si]);
+    await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{declarado}', coalesce(category_attrs->'declarado', '{}'::jsonb) || jsonb_build_object($2::text, $3::boolean), true) || case when $2::text = 'inspector_pa' and $3::boolean then jsonb_build_object('inspector_pide', now()) else '{}'::jsonb end, updated_at = now() where id = $1`, [a.negocio.id, clave, si]); // 0792 · cuándo la declaró: después de un «No aparece», declararla otra vez la devuelve a la cola
     await auditar(c, a, "especialidad.declarado", { [clave]: antes ? "sí" : "no" }, { [clave]: si ? "sí" : "no" });
     return null;
   });
 }
 
 /* ── Citas de un taller o servicio del hogar: el depósito por forma de cobrar, por trabajo grande y con mínimo. ── */
-export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
-export async function citasOficioGuardar(negocio: string, p: CitasOficioIn): Promise<Res> {
+export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; kinds: string[]; bigOver: number | null; big: number | null; min: number | null; exp?: number };
+export async function citasOficioGuardar(negocio: string, p: CitasOficioIn, confirmado?: CambioPrecio[] | null): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 12, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
-    const cent = (v: unknown, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= max && n % 500 === 0 ? n : null; };
-    const dep = cent(p?.dep, 50000) ?? 0, big = cent(p?.big, 100000), bigOver = cent(p?.bigOver, 10_000_000), min = cent(p?.min, 10_000_000);
-    const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
-    const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
-    if (big != null && (bigOver == null || bigOver <= 0)) return no("Di desde qué precio es un trabajo grande.", "Say from what price a job is big.");
-    await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at)
-                   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
+    const D = depositoCita(p); // lo que no puso es null y lo que no cabe se rechaza (lib/monto.ts)
+    if ("mal" in D) return no(D.mal.es, D.mal.en);
+    const { dep, big, bigOver, min } = D.v;
+    const era = (await c.query<{ dep: number | null; big: number | null; over: number | null; min: number | null }>(`select deposit_cents as dep, deposit_big_cents as big, deposit_big_over_cents as over, deposit_min_price_cents as min from booking_policies where business_id = $1 for update`, [a.negocio.id])).rows[0];
+    const pide = pideConfirmar([{ campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: dep ? era?.dep : null, ahora: dep }, { campo: "big", nombre: { es: "Depósito del trabajo grande", en: "Big job deposit" }, antes: big ? era?.big : null, ahora: big ?? 0 },
+      { campo: "over", nombre: { es: "Desde qué precio es grande", en: "Price that makes it big" }, antes: big && bigOver ? era?.over : null, ahora: bigOver ?? 0 }, { campo: "min", nombre: { es: "Precio mínimo para pedir depósito", en: "Minimum price to ask for a deposit" }, antes: min ? era?.min : null, ahora: min ?? 0 }], confirmado);
+    if (pide) return pide;
+    const kinds = [...new Set((Array.isArray(p?.kinds) ? p.kinds : []).map(String))], K = CON_DEPOSITO[cat === "NEG-AUTO" ? "auto" : "hogar"];
+    if (!kinds.every((k) => K.includes(k))) return no("Elige de la lista en qué servicios pides depósito.", "Pick from the list which services ask for a deposit.");
+    await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at, expires_h)
+                   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), coalesce($12::int, 2))
                    on conflict (business_id) do update set auto_approve = $2, response_min = $3, deposit_cents = $4, cancel_free_h = $5, staff_pick = $6, deposit_kinds = $7, deposit_big_over_cents = $8,
-                     deposit_big_cents = $9, deposit_min_price_cents = $10, updated_by = $11, updated_at = now()`,
-      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, kinds, big != null ? bigOver : null, big, min, a.yo.id]);
-    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: usd(dep), solo_en: kinds.join(", ") || "todos", trabajo_grande: big != null ? `${usd(big)} desde ${usd(bigOver ?? 0)}` : "—", cancelar_gratis: `${cxh} h` });
+                     deposit_big_cents = $9, deposit_min_price_cents = $10, updated_by = $11, updated_at = now(), expires_h = coalesce($12::int, booking_policies.expires_h)`,
+      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, kinds, bigOver, big, min, a.yo.id, plazoCitaH(p?.exp)]);
+    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: usd(dep), solo_en: kinds.join(", ") || "todos", trabajo_grande: big != null ? `${usd(big)} desde ${usd(bigOver ?? 0)}` : "—", solo_desde: min != null ? usd(min) : "—", cancelar_gratis: `${cxh} h`, ...(plazoCitaH(p?.exp) ? { plazo_para_contestar: `${plazoCitaH(p?.exp)} h` } : {}) });
     return null;
   });
 }

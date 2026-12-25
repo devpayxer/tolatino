@@ -31,7 +31,7 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
     await clic(hoja.getByRole('button', { name: 'Apartar', exact: true })); await hoja.waitFor({ state: 'detached' });
   };
   const pg = m.locator('[data-screen-label="APP-NEG-TIENDA-APARTADO · móvil"]');
-  const mandar = async (cap, dentro) => {
+  const mandar = async (cap, dentro, antes) => {
     if (!dentro) { await clic(m.getByRole('button', { name: /^(Ver apartado|Ver lo que apartas)/ }) /* C-008: en el teléfono, la barra negra */); await m.waitForURL(/\/apartar$/); }
     await m.getByText('TU APARTADO').first().waitFor(); if (cap) await m.screenshot({ path: OUT + 'q3-apartado-m.png', fullPage: true });
     await clic(m.getByRole('button', { name: 'Continuar' }));
@@ -40,20 +40,20 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
     await clic(pg.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\d{1,2}(:\d\d)? [AP]M$/ }).first());
     await clic(m.getByRole('button', { name: 'Continuar' })); await m.getByText('BUENO SABER').first().waitFor();
     if (cap) await m.screenshot({ path: OUT + 'q4-revisa-m.png', fullPage: true });
-    await clic(m.getByRole('button', { name: 'Apartar', exact: true }));
+    antes?.(); await clic(m.getByRole('button', { name: 'Apartar', exact: true }));
   };
   const det = async (n) => { await h.goto(B + `/panel/${T}/hoy?det=apt:${n}`); await h.getByText(`#${n}`).first().waitFor(); };
 
   // ── 1. Ficha: pestaña Productos, la nota con las horas de la tienda, la hoja con Talla ──
   await tienda();
   ok(!!(await vis(m.getByRole('tab', { name: 'Productos' }).or(m.getByRole('button', { name: 'Productos' })))), 'Tiendas: la pestaña se llama Productos');
-  ok(!!(await vis(m.getByText(/te lo guardan 72 horas y pagas en la caja lo mismo que ves aquí/))), 'nota: las 72 horas de Tu herramienta');
+  ok(!!(await vis(m.getByText(/Pagas en la caja\. La tienda suma el impuesto si el artículo lo lleva\. Apartar no cobra nada: te lo guardan 72 horas/))), 'nota: las 72 horas de Tu herramienta');
   await m.screenshot({ path: OUT + 'q1-productos-m.png', fullPage: true });
   let hoja = await abrir('Blusa de encaje');
   ok(!!(await vis(hoja.getByText('ELIGE LA TALLA'))) && await (await vis(hoja.getByRole('button', { name: 'Apartar', exact: true }))).isDisabled(), 'hoja: sin talla no se aparta («ELIGE LA TALLA»)');
   ok(await hoja.getByRole('radio', { name: /^2X( |$)/ }).first().getAttribute('aria-disabled') === 'true' && !!(await vis(hoja.getByText('Agotada'))), 'talla 2X agotada: no se elige');
   ok(!!(await vis(hoja.getByText('quedan 1'))), 'XL: «quedan 1»');
-  ok(!!(await vis(hoja.getByText(/Te lo guardan 72 horas y pagas \$\d+ en la caja/))), 'hoja: «Te lo guardan 72 horas»');
+  ok(!!(await vis(hoja.getByText(/Te lo guardan 72 horas\. Precio: \$\d+\. Pagas en la caja\./))), 'hoja: «Te lo guardan 72 horas»');
   await clic(hoja.getByRole('radio', { name: /^M( |$)/ })); await m.screenshot({ path: OUT + 'q2-hoja-talla-m.png' });
   ok((await hoja.getByRole('radio', { name: /^3( |$)/ }).count()) === 0, 'M tiene 2: ¿cuántos? llega a 2');
   await clic(hoja.getByText('2', { exact: true })); await clic(hoja.getByRole('button', { name: 'Apartar', exact: true })); await hoja.waitFor({ state: 'detached' });
@@ -98,7 +98,9 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
   // ── 5. Carrito viejo con una talla agotada: el servidor lo frena ──
   const v2x = sql(`select v.id from item_variants v join items i on i.id = v.item_id where i.business_id = '${T}' and i.name->>'es' = 'Vestido de fiesta' and v.label = '2X'`), it = sql(`select id from items where business_id = '${T}' and name->>'es' = 'Vestido de fiesta' and removed_at is null`);
   await tienda(); await m.evaluate(([k, l]) => localStorage.setItem(k, JSON.stringify(l)), [`tl-apartado-${T}`, [{ item: it, qty: 1, v: v2x }]]);
-  await m.goto(B + `/n/${T}/apartar`); await mandar(false, true);
+  await m.goto(B + `/n/${T}/apartar`); await clic(pg.getByText('Se agotó. Quítalo para seguir.')); ok(await m.getByRole('button', { name: 'Continuar' }).first().getAttribute('aria-disabled') === 'true', 'talla ya agotada: «Tu apartado» lo dice y no deja seguir');
+  // Se agota con la pantalla ya abierta: lo frena el servidor.
+  const pon2x = (n) => sql(`update item_variants set stock_left = ${n} where id = ${v2x}`); pon2x(1); await m.goto(B + `/n/${T}/apartar`); await m.getByRole('button', { name: 'Continuar' }).first().waitFor(); await mandar(false, true, () => pon2x(0));
   ok(!!(await (async () => { for (let i = 0; i < 20; i++) { if (await vis(m.getByText(/está agotado en talla 2X/))) return true; await m.waitForTimeout(250); } return false; })()), 'talla agotada: «está agotado en talla 2X» y no se aparta');
 
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

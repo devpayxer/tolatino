@@ -90,6 +90,13 @@ async function anotarse(p, zip, tel, negocio = null) {
     await pt.goto(B + '/acceso'); await pt.locator('[data-pantalla="APP-LANDING-PRE"]').waitFor();
     ok(await pt.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'teléfono 390: sin desbordarse a lo ancho');
     await shot(pt, 'landing-es-390');
+    ok(/Pedidos, citas y cobros en la app/.test(await texto(pt)) && /\$\d/.test((await texto(pt)).replace(/\$0\b/g, '')), 'en la web: el plan Pro con su precio');
+    { // KF · Dentro de la app: ni la tarjeta de Pro ni su precio, tampoco en lo que manda el servidor.
+      const { devices } = require('playwright'), T = devices['iPhone 13'], ap = await b.newContext({ ...T, userAgent: T.userAgent + ' TLApp/cliente/ios/1.0.0 (101)' }), pa = await ap.newPage(); abiertas.push(ap);
+      const ra = await pa.goto(B + '/acceso'), html = await ra.text(); await pa.locator('[data-pantalla="APP-LANDING-PRE"]').waitFor(); const ta = await texto(pa);
+      ok(/Para negocios/.test(ta) && /Fundadores/.test(ta) && !/Pedidos, citas y cobros en la app/.test(ta) && !/\$[1-9]/.test(ta), 'en la app: sin la tarjeta de Pro y sin precios', ta.match(/.*(?:Pro\b|\$).*/g));
+      ok(!/\{precio\}|\$14|Pedidos, citas y cobros en la app/.test(html), 'y el precio no viaja en la página'); await shot(pa, 'landing-app-390');
+    }
     await pt.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await pt.waitForTimeout(600);
     ok(await pt.locator('[data-barra-avisame]').count() === 1, 'teléfono: la barra fija «Avísame» sale cuando el formulario no se ve');
     await pt.locator('[data-barra-avisame]').getByText('Avísame', { exact: true }).click(); await pt.waitForTimeout(900);
@@ -329,7 +336,7 @@ async function anotarse(p, zip, tel, negocio = null) {
       ok(sql(`select status || '|' || code || '|' || city_id from business_referrals where business_id = '${N.id}'`) === `traido|${PC}|hzl`
         && sql(`select promo_code || '|' || (trial_ends_at > now() + interval '59 days') from subscriptions where business_id = '${N.id}'`) === `${PC}|true`, `un negocio publicado con ${PC}: 60 días de prueba y «traído» por el promotor`);
       await pa.goto(B + '/admin/crecimiento?t=promo'); await pa.getByText(new RegExp(`· ${PC}`)).first().waitFor();
-      ok(/1 negocios traídos/.test(await texto(pa)), 'Promotores lo cuenta (1 negocio traído)');
+      ok(/1 negocio traído(?!s)/.test(await texto(pa)), 'Promotores lo cuenta (1 negocio traído)');
       // 21 nov · El código ESCRITO vale aunque no se toque «Aplicar» (lo valida el servidor al publicar), y uno que no existe no publica callado.
       const N2 = await publicarBarberia(b, { promo: PC, aplicar: false, promoAntes: 'NOEXISTE9', nombre: 'Nora', apellido: 'Sinaplicar' });
       ok(sql(`select status || '|' || code from business_referrals where business_id = '${N2.id}'`) === `traido|${PC}`

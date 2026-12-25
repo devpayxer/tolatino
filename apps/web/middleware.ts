@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { destinoEnApp, leerRotulo } from "./lib/app-nativa-comun";
+import { rutaSinBuscado } from "./lib/numero-de-algo";
+import { RUTA_ADMIN } from "./lib/sesion-termino";
 import { cspProduccion, esSandbox } from "./lib/csp";
 
 /* Identificador del dispositivo (cookie tl_dev, la misma de lib/cuenta.ts): se crea en la primera visita para que la
@@ -31,14 +33,20 @@ function cascara(req: NextRequest): NextResponse | null {
   r.headers.set("cache-control", "no-store");
   return r;
 }
+/* ADM-11 · Al abrir una página de /admin, su ruta viaja al servidor (lib/sesion-termino.ts): sin sesión se va a entrar y se vuelve a ella. */
+function conRuta(req: NextRequest, h: Headers) {
+  h.delete(RUTA_ADMIN);
+  if (/^\/admin(\/|$)/.test(req.nextUrl.pathname)) h.set(RUTA_ADMIN, rutaSinBuscado(req.nextUrl.pathname, req.nextUrl.searchParams).slice(0, 1000));
+  return h;
+}
 function principal(req: NextRequest) {
   const fuera = cascara(req);
   if (fuera) return fuera;
-  if (UUID.test(req.cookies.get("tl_dev")?.value ?? "")) return llaveBoletos(req, NextResponse.next());
+  if (UUID.test(req.cookies.get("tl_dev")?.value ?? "")) return llaveBoletos(req, NextResponse.next({ request: { headers: conRuta(req, new Headers(req.headers)) } }));
   const id = crypto.randomUUID();
   const h = new Headers(req.headers);
   h.set("cookie", `${req.headers.get("cookie") ? `${req.headers.get("cookie")}; ` : ""}tl_dev=${id}`);
-  const res = NextResponse.next({ request: { headers: h } });
+  const res = NextResponse.next({ request: { headers: conRuta(req, h) } });
   res.cookies.set("tl_dev", id, { path: "/", maxAge: 5 * 365 * 86400, sameSite: "lax", httpOnly: true, secure: req.headers.get("x-forwarded-proto") === "https" });
   return llaveBoletos(req, res);
 }

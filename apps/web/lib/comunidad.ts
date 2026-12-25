@@ -1,6 +1,10 @@
 import "server-only";
+import { DE_SU_APARATO_SQL } from "./voto-aparato";
+import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA } from "./visible-publico";
 import type { PoolClient } from "pg";
+import { CARA_NEG, FOTO_CUENTA } from "./foto-se-ve";
 import { db, tx } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
 import { cfgSql, valor } from "./config";
@@ -59,7 +63,7 @@ export async function autores(ids: string[]) {
   if (faltan.length) {
     // AO · La marca de un anfitrión sale de la base con el autor (com_hosts.gender), nunca de su nombre.
     const r = await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; ciudad: string | null; anf: Anf }>(
-      `select u.id::text, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
+      `select u.id::text, u.first_name, u.last_name, ${FOTO_CUENTA("u")} as photo_url, coalesce(cp.rank_level, 1) as rango, u.home_city_id as ciudad, h.gender as anf
          from users u left join community_profiles cp on cp.user_id = u.id left join com_hosts h on h.user_id = u.id and u.kind = 'host' where u.id = any($1::uuid[])`, [faltan]);
     for (const x of r.rows) { const n = corto(x.first_name, x.last_name); cache.set(x.id, { at: ahora, a: { id: x.id, nombre: n, ini: ini(n), foto: x.photo_url, rango: x.anf ? 1 : x.rango, oficial: false, anfitrion: x.anf ?? null, ciudad: x.ciudad } }); }
   }
@@ -77,7 +81,7 @@ export const COLS = (centro: string | null) => `
   z.name as zona, case when gc.id is not null then gc.name || ', ' || gc.state end as invitado, oc.name || ', ' || oc.state as ciudad_nombre, oa.name as oficial,
   ${centro ? `round((st_distance(p.geom, ${centro}) / 1609.34)::numeric, 1)::float8` : "null::float8"} as mi,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
-  coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto,
+  ${CARA_NEG("b")} as biz_foto,
   (select coalesce(array_agg(m.url order by m.sort, m.created_at), '{}') from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'visible') as fotos,
   (select count(*)::int from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'review') as revision,
   p.source_url as fuente_url, p.source_name as fuente_medio`;
@@ -88,7 +92,7 @@ export const JOINS = `
   left join city_official_accounts oa on p.author_kind = 'official' and oa.city_id = p.city_id
   left join businesses b on b.id = p.business_id
   left join business_stats_cache bs on bs.business_id = b.id
-  left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]`;
+  left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]`;
 export type Fila = {
   id: string; kind: Pub["kind"]; topic: string | null; body: string; lang: Pub["lang"]; author_kind: string; autor: string | null; city_id: string; status: Pub["estado"]; hidden_reason: string | null;
   at: string; editada: boolean; editar_hasta: string; editable: boolean; fijada: boolean; salud: boolean; resuelta: boolean; cerrados: boolean;
@@ -100,27 +104,27 @@ export type Fila = {
 
 /* Votos, guardados y voto de encuesta de quien mira, para una página entera (una consulta). */
 async function propios(ids: string[], viewer: string) {
-  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null }>();
-  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null }>(
-    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o
+  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null; a: boolean }>();
+  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null; a: boolean }>(
+    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o, pv.opt is null and exists (select 1 from com_poll_votes va where va.post_id = x.id and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "null::uuid")}) as a
        from unnest($1::bigint[]) as x(id)
        left join com_votes v on v.target_kind = 'post' and v.target_id = x.id and v.user_id = $2
        left join com_saves s on s.post_id = x.id and s.user_id = $2
        left join com_poll_votes pv on pv.post_id = x.id and pv.user_id = $2`, [ids, viewer]);
-  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o }]));
+  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o, a: x.a }]));
 }
 
 /* La encuesta como la ve quien mira (prototipo: show = voted || closed): los votos y los % (los calcula el servidor) solo después
-   de votar o al cerrar; antes no salen del servidor. */
-export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean): NonNullable<Pub["encuesta"]> {
+   de votar o al cerrar; antes no salen del servidor. Si ya se votó desde su aparato con otra cuenta tampoco: con pocos votos dirían qué votó esa persona. */
+export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean, aparato = false): NonNullable<Pub["encuesta"]> {
   const ver = mio != null || cerrada, n = opts.map((_, i) => (ver ? conteo[i] ?? 0 : 0)), pc = porcentajes(n);
-  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver };
+  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver, aparato };
 }
 
 export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
   const [mio, A] = await Promise.all([propios(filas.map((f) => f.id), viewer), autores(filas.map((f) => f.autor).filter((x): x is string => !!x))]);
   return filas.map((f) => {
-    const p = mio.get(f.id) ?? { v: 0, s: false, o: null }, oficial = f.author_kind === "official";
+    const p = mio.get(f.id) ?? { v: 0, s: false, o: null, a: false }, oficial = f.author_kind === "official";
     const a: Autor = oficial ? { id: null, nombre: f.oficial?.es ?? "To'Latino", ini: "TL", foto: SELLO_OFICIAL, rango: 0, oficial: true } : (({ ciudad: _c, ...x }) => (void _c, x))(A(f.autor!));
     const lugar: Bi = oficial ? { es: f.ciudad_nombre, en: f.ciudad_nombre } : f.invitado ? { es: `Invitado · de ${f.invitado}`, en: `Visitor · from ${f.invitado}` } : f.zona ?? { es: f.ciudad_nombre, en: f.ciudad_nombre };
     const mia = !!f.autor && f.autor === viewer;
@@ -132,7 +136,7 @@ export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
       negocio: f.biz_id ? { id: f.biz_id, nombre: f.biz_name!, meta: { es: meta("es"), en: meta("en") }, foto: f.biz_foto, verificado: f.biz_ver, para: f.para ?? [] } : null,
       fotos: f.fotos ?? [], revision: mia ? f.revision ?? 0 : 0,
       fuente: f.fuente_url && f.fuente_medio ? { url: f.fuente_url, medio: f.fuente_medio, dominio: dominioDe(f.fuente_url) } : null,
-      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada) : null,
+      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada, p.a) : null,
       up: f.up, dn: f.dn, score: f.score, miVoto: p.v, guardada: p.s, comentarios: f.cms,
     };
   });
@@ -244,12 +248,12 @@ export async function negociosParaRecomendar(ciudad: string, q: string) {
   const palabras = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5) ?? [];
   if (!palabras.length) return [];
   const r = await db().query<{ id: string; name: string; sub: Bi | null; subs: Bi[]; foto: string | null; ver: boolean }>(
-    `select b.id, b.name, sc.name as sub, coalesce((select array_agg(s.name order by s.sort) from subcategorias_vivas s where s.id = any(b.subcategory_ids)), '{}') as subs,
+    `select b.id, b.name, sc.name as sub, coalesce((select array_agg(s.name order by s.sort) from subcategorias_vivas s where s.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as foto,
             coalesce(bs.verified, false) as ver
-       from businesses b left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]
-      where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2)
-      order by ts_rank(b.search_doc, to_tsquery('simple', $2)) desc, b.name limit 8`, [ciudad, palabras.map((p) => `${p}:*`).join(" & ")]);
+       from businesses b left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]
+      where b.city_id = $1 and b.status = 'active' and b.search_doc @@ to_tsquery('simple', $2) and ${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', $2)
+      order by ts_rank(${DOC_A_LA_VISTA("b")}, to_tsquery('simple', $2)) desc, b.name limit 8`, [ciudad, palabras.map((p) => `${p}:*`).join(" & ")]);
   return r.rows.map((x) => ({ id: x.id, nombre: x.name, meta: x.sub ?? { es: "", en: "" }, subs: x.subs.slice(0, 4), foto: x.foto, verificado: x.ver }));
 }
 export type NegocioRec = Awaited<ReturnType<typeof negociosParaRecomendar>>[number];
@@ -262,7 +266,6 @@ export async function quien(c: PoolClient, userId: string, ciudad: string): Prom
             coalesce(u.lang, 'es') as lang, coalesce(cp.rank_level, 1) as rango, ciudad_abierta_para($2::text, u.id) as "ciudadOn"
        from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [userId, ciudad])).rows[0] ?? null;
 }
-export const fechaHasta = (iso: string | null, es: boolean) => iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" }) : "";
 
 /* Un negocio que la persona maneja (dueña o en su equipo): no se lo recomienda a sí misma (guardián noTePromuevas). */
 export async function esSuNegocio(c: PoolClient, userId: string, negocio: string) {
@@ -288,11 +291,14 @@ async function ponerFotos(c: PoolClient, userId: string, post: string, fotos: st
 }
 
 export type Entrada = Borrador;
+const UUID_FOTO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* AO 5b · `extra.fuente`: el enlace a la fuente de una nota de una voz de la casa (solo lo pasa lib/compa/noticias.ts; la acción de los vecinos nunca,
    y la base lo rechaza si quien publica no es una voz: com_posts_fuente_anfitrion). */
 export async function publicar(userId: string, ciudad: string, p: Entrada, extra: { fuente?: { url: string; medio: string } } = {}): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
   const f = revisarPublicacion(p, diasEncuesta(await valor("com_encuesta_dias_max")));
   if (f) return { ok: false, msg: f.msg, campo: f.campo };
+  const vj = await (await import("./vivienda-textos")).frenoViviendaCom(p.body); // Br-2 · Un cuarto o una casa no se ofrece excluyendo a nadie
+  if (vj) return { ok: false, msg: vj, campo: "texto" };
   // 5h · El idioma del texto (para «Ver traducción»): el traductor propio lo detecta antes de abrir la transacción; si no, el de la app.
   const det = await detectarIdioma(p.body);
   const r = await tx(async (c) => {
@@ -302,6 +308,14 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     // 5d · La sanción viva decide (silencio o «bloquear publicación»: hasta cuándo y por qué).
     const e = await efectoSancion(c, userId);
     if (!e.publicar) return noPuede(e, { es: "publicar", en: "post" });
+    // Seguridad · S-65
+    await unoPorUno(c, "publicar", userId);
+    const igual = (await c.query<{ id: string }>(
+      `select p.id::text from com_posts p where p.author_user_id = $1::uuid and p.created_at > now() - interval '10 minutes' and p.city_id = $2 and p.kind = $3 and p.body = $4 and p.status in ('visible', 'hidden') and p.business_id is not distinct from $5::text
+          and p.poll_options is not distinct from $6::text[] and coalesce((select array_agg(m.id order by m.id) from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status in ('visible', 'review')), '{}') = coalesce((select array_agg(x order by x) from unnest($7::uuid[]) x), '{}')
+        order by p.id desc limit 1`,
+      [userId, ciudad, p.kind, p.body.trim(), p.kind === "recomendacion" ? String(p.business) : null, p.kind === "encuesta" ? (p.opts ?? []).map((x) => x.trim()).filter(Boolean) : null, p.kind === "encuesta" ? [] : (p.fotos ?? []).map(String).filter((x) => UUID_FOTO.test(x))])).rows[0];
+    if (igual) return { ok: true as const, id: igual.id, crisis: false, ya: true as const };
     // Límite del día (día local; la mitad el primer día de la cuenta). Las borradas cuentan.
     const lim = await limiteDia(c, userId, "publicaciones");
     if (!lim.ok) return lim;
@@ -332,6 +346,7 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     throw e;
   });
   if (!r.ok) return r;
+  if ("ya" in r) return { ok: true, id: r.id, crisis: false, revision: 0 };
   const { revision } = await revisarFotosCom(r.id);
   return { ok: true, id: r.id, crisis: r.crisis, revision };
 }
@@ -340,6 +355,8 @@ class FotosAjenas extends Error {}
 /* Editar: solo quien la escribió, en sus primeros minutos (Configuración · com_editar_min); el tipo, el negocio y las opciones no cambian. */
 export async function editar(userId: string, id: string, p: Pick<Entrada, "body" | "topic" | "para" | "fotos">): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
   if (!ID.test(id)) return no("Esa publicación ya no está.", "That post is gone.");
+  const vj = await (await import("./vivienda-textos")).frenoViviendaCom(p.body); // Br-2 · Vivienda justa: también al editar
+  if (vj) return { ok: false, msg: vj, campo: "texto" };
   const det = await detectarIdioma(p.body); // 5h: si cambia el texto, su idioma se vuelve a detectar (y la traducción, por el hash)
   const r = await tx(async (c) => {
     const x = (await c.query<{ kind: Entrada["kind"]; body: string; business_id: string | null; poll_options: string[] | null; topic: string | null; a_tiempo: boolean; city_id: string }>(

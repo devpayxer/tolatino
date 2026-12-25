@@ -1,9 +1,10 @@
 import "server-only";
 import { db } from "./db";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
 import { pasarela } from "./pagos/pasarela";
 import { viajesEnLinea } from "./viajes-gratis";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import type { PermisoViaje } from "./viaje-permiso";
 import { herramientaTrans, kindTrans, salidasDe } from "./transporte";
 import { type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transporte-comun";
@@ -15,7 +16,7 @@ import { type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transp
 export type TransPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; ciudad: string };
   secciones: { id: string; name: Bi }[]; servicios: (SvcTrans & { permiso: PermisoViaje })[]; kind: KindTrans; h: Omit<HerrTrans, "salidas"> | null;
-  lic: { kind: string; titulo: Bi; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cobra: boolean; tope: boolean; cotOff: boolean;
+  lic: { kind: string; titulo: Bi; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cobra: boolean; tope: boolean; cotOff: boolean; enLugar: boolean;
   tags: string[]; zone: number | null; sinLocal: boolean; h24: boolean;
 };
 
@@ -25,7 +26,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   const b = (await db().query<{ id: string; name: string; address: string | null; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[];
     cat: string; zone: number | null; casa: boolean; ciudad: string }>(
     `select b.id, b.name, b.address, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_off as off, b.filter_values as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad
+            b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.service_radius_mi as zone, b.works_from_home as casa, ci.name as ciudad
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-TRANS" || (b.off ?? {}).svc) return null;
   const k = await kindTrans(negocio);
@@ -41,7 +42,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
     `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.expires_on::text as vence,
             (l.checked_at at time zone ci.timezone)::date::text as revisada, case when exists (select 1 from license_rules r where r.kind = l.kind and r.scope = 'US' and r.status = 'on') then 'US' else coalesce(l.state, ci.state) end as estado
        from licenses l join license_kinds lk on lk.key = l.kind join businesses b on b.id = l.business_id join cities ci on ci.id = b.city_id
-      where l.business_id = $1 and l.member_id is null and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())) order by l.sort`, [negocio]);
+      where l.business_id = $1 and l.member_id is null and l.status = 'valid' and licencia_vale(l.id) order by l.sort`, [negocio]);
   const h0 = await herramientaTrans(negocio);
   // La próxima salida con asientos de cada ruta: hoy (las que faltan) o mañana.
   let prox: Record<string, { m: number; hoy: boolean; quedan: number }> = {};
@@ -66,7 +67,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows.map((s) => ({ ...s, ...(EN_LA_APP.includes(s.k) ? {} : { permiso: "llama" as const }), prox: prox[s.id] ?? null })), kind, h,
     lic: L.rows, licOk, licEnRevision: I.rows.some((s) => s.permiso === "review"),
-    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), cobra, tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
+    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), cobra, tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), enLugar: enLugar("viajes"), tags, zone: b.zone,
     sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24,
   };
 }

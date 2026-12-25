@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { direccionDe, misDirecciones, zonaDe } from "@/lib/direcciones";
@@ -7,8 +6,9 @@ import { ubicacion } from "@/lib/ubicacion";
 import { rutaPropia } from "@/lib/volver";
 import { yoMarco } from "../../yo";
 import { Editor } from "./Editor";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Dirección · To'Latino" };
+export const generateMetadata = titulo("Dirección · To'Latino", "Address · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-DIRECCION: nueva (/cuenta/direcciones/nueva) o editar una. ?volver= regresa a donde estaba (p. ej. el pago). */

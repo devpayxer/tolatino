@@ -2,6 +2,8 @@
 /* ADM-NOTIF · Notificaciones (Super Admin.dc.html secNotif): cifras de hoy, Plantillas por grupo (editar ES/EN con motivo,
    probar en mi teléfono), Envíos (cada aviso con su estado de SMS, toca para ver a la persona) y Reglas. «Anuncios in-app»
    del diseño queda para cuando exista el banner del home (LAUNCH-CHECKLIST). */
+import { MAIL_TPL } from "./mail-tpl";
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -13,17 +15,17 @@ import { plantillaEditar, plantillaProbar, plantillaPush } from "./acciones-noti
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const G = (E2: EF): Record<GrupoNotif, string> => ({ crit: E2("CRÍTICO · SIEMPRE LLEGA", "CRITICAL · ALWAYS DELIVERED"), tx: E2("PEDIDOS, RESERVACIONES Y SOLICITUDES", "ORDERS, RESERVATIONS AND REQUESTS"), support: E2("SOPORTE · LO DEL CASO SIEMPRE LLEGA", "SUPPORT · CASE UPDATES ALWAYS DELIVERED"), events: E2("EVENTOS · LO QUE NO ES CRÍTICO SE APAGA", "EVENTS · NON-CRITICAL CAN BE TURNED OFF"), community: E2("COMUNIDAD · SE APAGA O VA EN EL RESUMEN DIARIO", "COMMUNITY · CAN BE TURNED OFF OR GO IN THE DAILY DIGEST"), mod: E2("MODERACIÓN", "MODERATION"), biz: E2("AL NEGOCIO", "TO THE BUSINESS"), mkt: E2("CRECIMIENTO · RESPETA AVISOS Y SILENCIO", "GROWTH · RESPECTS NOTIFICATION SETTINGS AND QUIET HOURS") });
-const SMS = (E2: EF): Record<string, [string, string]> => ({ respaldo: [E2("SMS DE RESPALDO", "BACKUP SMS"), "neutral"], ahorrado: [E2("SMS AHORRADO", "SMS SAVED"), "signal"], no: [E2("SOLO BANDEJA", "INBOX ONLY"), "neutral"], pruebas: [E2("SMS EN PRUEBAS", "SMS IN TEST MODE"), "action"], pendiente: [E2("SMS PENDIENTE", "SMS PENDING"), "neutral"], enviado: [E2("SMS ENVIADO", "SMS SENT"), "signal"], fallo: [E2("SMS FALLÓ", "SMS FAILED"), "danger"], silencio: [E2("HORAS DE SILENCIO", "QUIET HOURS"), "neutral"], apagado: [E2("SMS APAGADO", "SMS OFF"), "neutral"], sin_proveedor: [E2("SIN PROVEEDOR", "NO PROVIDER"), "danger"], baja: [E2("PIDIÓ STOP", "SENT STOP"), "neutral"], sin_promo: [E2("SMS DE PROMOCIÓN APAGADO", "PROMO TEXT OFF"), "neutral"] });
+const SMS = (E2: EF): Record<string, [string, string]> => ({ respaldo: [E2("SMS DE RESPALDO", "BACKUP SMS"), "neutral"], ahorrado: [E2("SMS AHORRADO", "SMS SAVED"), "signal"], no: [E2("SOLO BANDEJA", "INBOX ONLY"), "neutral"], pruebas: [E2("SMS EN PRUEBAS", "SMS IN TEST MODE"), "action"], pendiente: [E2("SMS PENDIENTE", "SMS PENDING"), "neutral"], enviado: [E2("SMS ENVIADO", "SMS SENT"), "signal"], fallo: [E2("SMS FALLÓ", "SMS FAILED"), "danger"], silencio: [E2("HORAS DE SILENCIO", "QUIET HOURS"), "neutral"], turno: [E2("FUERA DE SU TURNO", "OUTSIDE THEIR SHIFT"), "neutral"], apagado: [E2("SMS APAGADO", "SMS OFF"), "neutral"], sin_proveedor: [E2("SIN PROVEEDOR", "NO PROVIDER"), "danger"], baja: [E2("PIDIÓ STOP", "SENT STOP"), "neutral"], sin_promo: [E2("SMS DE PROMOCIÓN APAGADO", "PROMO TEXT OFF"), "neutral"] });
 const PREF = (E2: EF): Record<string, string> => ({ ord: E2("Pedidos", "Orders"), cit: E2("Citas y reservas", "Bookings and reservations"), emp: E2("Empleos", "Jobs"), hoy: E2("Lo que traen hoy", "What’s in today"), com: E2("Respuestas y votos", "Replies and votes"), msg: E2("Mensajes de vecinos", "Messages from neighbors"), evt: E2("Boletos y cambios", "Tickets and changes"), evtR: E2("Recordatorios", "Reminders"), evtG: E2("Eventos que guardas", "Events you save") });
-const cuando = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuando = (iso: string, en = false) => horaAdmin(iso, en);
 
 const MAIL = (E2: EF): Record<string, [string, string]> => ({ pruebas: [E2("EN MODO PRUEBAS", "IN TEST MODE"), "action"], pendiente: [E2("PENDIENTE", "PENDING"), "neutral"], enviado: [E2("ENVIADO", "SENT"), "signal"], fallo: [E2("FALLÓ", "FAILED"), "danger"], sin_proveedor: [E2("SIN PROVEEDOR", "NO PROVIDER"), "danger"] });
-const MAIL_TPL = (E2: EF): Record<string, string> => ({ verify: E2("Confirma tu correo", "Confirm your email"), receipt_order: E2("Recibo de pedido", "Order receipt"), receipt_table: E2("Mesa confirmada", "Table confirmed"), receipt_pro: E2("Recibo de Pro", "Pro receipt"), receipt_tickets: E2("Recibo de boletos", "Ticket receipt"), report: E2("Reporte programado", "Scheduled report"), founder_daily: E2("Reporte diario", "Daily report"), campaign: E2("Campaña", "Campaign"), support_reply: E2("Respuesta de Soporte", "Support reply"), support_ack: E2("Soporte: recibimos tu correo", "Support: we got your email") });
 // 8c · Push: el estado de cada aviso y qué app lo abre.
-const PUSH = (E2: EF): Record<string, [string, string]> => ({ pendiente: [E2("PUSH EN COLA", "PUSH QUEUED"), "neutral"], enviado: [E2("PUSH ENTREGADO", "PUSH DELIVERED"), "signal"], pruebas: [E2("PUSH EN PRUEBAS", "PUSH IN TEST MODE"), "action"], fallo: [E2("PUSH FALLÓ", "PUSH FAILED"), "danger"], silencio: [E2("PUSH · SILENCIO", "PUSH · QUIET HOURS"), "neutral"], apagado: [E2("PUSH APAGADO", "PUSH OFF"), "neutral"] });
+const PUSH = (E2: EF): Record<string, [string, string]> => ({ pendiente: [E2("PUSH EN COLA", "PUSH QUEUED"), "neutral"], enviado: [E2("PUSH ENTREGADO", "PUSH DELIVERED"), "signal"], pruebas: [E2("PUSH EN PRUEBAS", "PUSH IN TEST MODE"), "action"], fallo: [E2("PUSH FALLÓ", "PUSH FAILED"), "danger"], silencio: [E2("PUSH · SILENCIO", "PUSH · QUIET HOURS"), "neutral"], turno: [E2("PUSH · FUERA DE SU TURNO", "PUSH · OUTSIDE THEIR SHIFT"), "neutral"], apagado: [E2("PUSH APAGADO", "PUSH OFF"), "neutral"] });
 const APP = (E2: EF): Record<string, string> => ({ cliente: "TO'LATINO", negocio: E2("NEGOCIOS", "BUSINESS"), delivery: E2("REPARTIDOR", "DRIVER"), checkin: E2("PUERTA", "DOOR") });
 const SMS_MODO = (E2: EF): Record<string, string> => ({ siempre: E2("SMS SIEMPRE", "SMS ALWAYS"), sin_push: E2("SMS SI NO HAY PUSH", "SMS IF NO PUSH"), nunca: "" });
 export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = false }: { d: DatosNotif; tab: "tpl" | "log" | "rules" | "mail" | "push"; puede: boolean; com?: boolean; evt?: boolean; sop?: boolean }) {
@@ -54,7 +56,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
       : p.priv ? E2("Apple y Google verán el título y el texto del aviso.", "Apple and Google will see the notification’s title and text.") : E2("Por Apple y Google solo pasa «Tienes un aviso nuevo en To'Latino.»; el detalle se lee al abrirlo.", "Only “You have a new notification on To'Latino.” goes through Apple and Google; the details are read when it’s opened."),
     nota: "interna", hacer: (m) => plantillaPush(p.key, campo, campo === "push" ? (p.push ? "no" : "si") : p.priv ? "no" : "si", m),
   });
-  const probar = (p: Plantilla) => start(async () => { const r = await plantillaProbar(p.key); setToast(r.mensaje ?? E2("Enviada.", "Sent.")); refrescar(router); });
+  const probar = (p: Plantilla) => start(async () => { const r = await conRedAdm(() => plantillaProbar(p.key), E2("", "x") === "x"); setToast(r.mensaje ?? E2("Enviada.", "Sent.")); refrescar(router); });
   const ir = (t: string, antes?: string) => { const q = t === "tpl" && !antes ? "" : `tab=${t}${antes ? `&antes=${antes}` : ""}`; router.push(q ? `/admin/notificaciones?${q}` : "/admin/notificaciones"); };
   const k = d.kpi;
   const B: Bloque[] = [
@@ -83,7 +85,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
     if (!L.length) continue;
     B.push({ type: "group", k: gG[g] }, { type: "rows", cols: desk ? "repeat(auto-fill,minmax(380px,1fr))" : undefined, items: L.map((p) => ({
       key: p.key, icon: p.sms ? "phone" : "bell", t: tx(p.title), s: tx(p.body),
-      m: [`${E2("BANDEJA", "INBOX")}${p.push ? ` · PUSH${p.priv ? E2(" GENÉRICO", " GENERIC") : ""} → ${app[p.app]}` : ""}`, smsModo[p.sms_mode] || null, p.pref ? `${E2("SE APAGA EN", "TURNED OFF IN")} ${pref[p.pref]?.toUpperCase() ?? p.pref}` : null, E2(`${p.n7} EN 7 D`, `${p.n7} IN 7 D`), p.editada ? E2("EDITADA", "EDITED") : null].filter(Boolean).join(" · "),
+      m: [`${E2("BANDEJA", "INBOX")}${p.push ? ` · PUSH${p.priv ? E2(" GENÉRICO", " GENERIC") : ""} → ${app[p.app]}` : ""}`, smsModo[p.sms_mode] || null, p.pref ? `${E2("SE APAGA EN", "TURNED OFF IN")} ${pref[p.pref]?.toUpperCase() ?? p.pref}` : null, p.n7 === null ? E2("NO SE CUENTA", "NOT COUNTED") : E2(`${p.n7} EN 7 D`, `${p.n7} IN 7 D`), p.editada ? E2("EDITADA", "EDITED") : null].filter(Boolean).join(" · "),
       acts: puede ? [{ l: E2("Editar español", "Edit Spanish"), icon: "edit", onClick: () => editar(p, "es") }, { l: E2("Editar inglés", "Edit English"), icon: "edit", onClick: () => editar(p, "en") },
         { l: p.push ? E2("Apagar push", "Turn push off") : E2("Encender push", "Turn push on"), icon: "bell", onClick: () => cambiarPush(p, "push") },
         ...(p.fija ? [] : [{ l: p.priv ? E2("Mostrar texto en el push", "Show text in the push") : E2("Texto genérico", "Generic text"), icon: "lock", onClick: () => cambiarPush(p, "priv") }]),
@@ -94,7 +96,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
   if (tab === "log") {
     if (!d.envios.length) B.push({ type: "empty", icon: "bell", t: E2("Todavía no sale ningún aviso", "No notifications sent yet"), s: E2("Aparecen aquí cuando un negocio acepta un pedido, confirma una mesa o responde una solicitud.", "They show here when a business accepts an order, confirms a table or answers a request.") });
     else B.push({ type: "rows", items: d.envios.map((x) => ({
-      key: x.id, icon: x.sms === "no" ? "bell" : "phone", t: `${x.title} · ${x.quien}`, s: x.body, m: `${ct(x.at)}${push[x.push] ? ` · ${push[x.push]![0]}` : ""}${x.abierto ? E2(" · ABIERTO DESDE EL PUSH", " · OPENED FROM PUSH") : x.leido ? E2(" · LEÍDO", " · READ") : ""}`,
+      key: x.id, icon: x.sms === "no" ? "bell" : "phone", t: `${tx(d.plantillas.find((p) => p.key === x.tpl)?.title ?? { es: x.tpl, en: x.tpl })} · ${x.quien}`, m: `${ct(x.at)}${push[x.push] ? ` · ${push[x.push]![0]}` : ""}${x.abierto ? E2(" · ABIERTO DESDE EL PUSH", " · OPENED FROM PUSH") : x.leido ? E2(" · LEÍDO", " · READ") : ""}`,
       tag: sms[x.sms]?.[0] ?? x.sms, tone: sms[x.sms]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/usuarios/${x.uid}`),
     })) });
   }
@@ -103,7 +105,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
     B.push({ type: "note", tone: "info", icon: "info", t: E2(`Correo con plantillas propias, enviado por Amazon SES. 24 h: ${m.hoy} correos · ${m.enviados} enviados${m.pruebas ? ` · ${m.pruebas} en modo pruebas (no salen)` : ""}${m.problemas ? ` · ${m.problemas} con problema` : ""}. Solo a correos confirmados y si la persona tiene «Recibos» encendido.`, `Email with our own templates, sent through Amazon SES. 24 h: ${m.hoy} emails · ${m.enviados} sent${m.pruebas ? ` · ${m.pruebas} in test mode (not sent)` : ""}${m.problemas ? ` · ${m.problemas} with issues` : ""}. Only to confirmed emails and if the person has “Receipts” on.`) });
     if (!d.correos.length) B.push({ type: "empty", icon: "info", t: E2("Todavía no sale ningún correo", "No emails sent yet"), s: E2("Aparecen aquí cuando alguien confirma su correo, termina un pedido, le confirman una mesa o se cobra Pro.", "They show here when someone confirms their email, completes an order, gets a table confirmed or is charged for Pro.") });
     else B.push({ type: "rows", items: d.correos.map((x) => ({
-      key: x.id, icon: "info", t: x.subject, s: `${mailTpl[x.tpl] ?? x.tpl} · ${x.quien ?? "—"} · ${x.to}${x.error ? ` · ${x.error}` : ""}`, m: ct(x.at),
+      key: x.id, icon: "info", t: mailTpl[x.tpl] ?? x.tpl, s: `${x.quien ?? "—"} · ${x.to}${x.error ? ` · ${x.error}` : ""}`, m: ct(x.at),
       tag: mail[x.status]?.[0] ?? x.status, tone: mail[x.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/notificaciones/correo/${x.id}`),
     })) });
   }

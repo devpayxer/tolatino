@@ -27,7 +27,7 @@ const RUN = crypto.randomBytes(3).toString('hex');
 (async () => {
   // ── Precondiciones propias ──
   const flag0 = sql(`select enabled::text || '|' || scope || '|' || coalesce(cities::text, '{}') from feature_flags where key = 'reparto.drive'`).split('|');
-  const antesEntrega = sql(`select delivery::text || '|' || pay_card::text || '|' || auto_accept::text || '|' || who || '|' || fee_cents from delivery_settings where business_id = '${BIZ}'`).split('|');
+  const antesEntrega = sql(`select delivery::text || '|' || pay_card::text || '|' || auto_accept::text || '|' || who || '|' || fee_cents || '|' || pay_cash_delivery::text from delivery_settings where business_id = '${BIZ}'`).split('|');
   sql(`insert into platform_config (key, value, note, updated_by) values ('entorno', '"pruebas"'::jsonb, 'Sandbox (ped9dd7)', 'semilla') on conflict (key) do update set value = excluded.value`);
   sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${BIZ}', 'acct_sim_${BIZ}', 'enabled', true, true, true)
        on conflict (business_id) do update set status = 'enabled', charges_enabled = true, payouts_enabled = true, simulated = true, payouts_paused = false`);
@@ -60,7 +60,7 @@ const RUN = crypto.randomBytes(3).toString('hex');
     await alPago(vec);
     let t = await texto(vec);
     ok(!/DoorDash/.test(t) && !/data-avisos-drive/.test(t), 'sin bloque ni línea de DoorDash');
-    ok(/La propina va completa al repartidor/.test(t) && /Envío \$3(?!\.)/.test(t), 'la propina dice lo de hoy y el envío es el del negocio ($3.00)');
+    ok(/La propina es para quien te lo entrega; con el equipo del negocio/.test(t) && /Envío \$3(?!\.)/.test(t), 'la propina dice lo de hoy y el envío es el del negocio ($3.00)');
     await shot(vec, '01-pago-apagado-telefono');
     const esc = await nuevo(ESC); await entrarComo(esc, VEC); await alPago(esc); await shot(esc, '01-pago-apagado-computadora');
 
@@ -71,17 +71,22 @@ const RUN = crypto.randomBytes(3).toString('hex');
     await alPago(vec);
     t = await texto(vec);
     ok(/Envío \$4\.50/.test(t), 'el cargo de entrega es el que da el servidor con la regla ($4.50), no el del negocio ($3.00)');
-    ok(/Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo/.test(t), 'la línea de privacidad: «Si lo lleva DoorDash, recibe tu nombre, teléfono y dirección solo para entregarlo»');
+    ok(/Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo/.test(t), 'la línea de privacidad: «Si lo lleva DoorDash, recibe tu nombre, teléfono, dirección e indicaciones de entrega para llevarlo»');
     ok(/Acepto recibir por mensaje de texto los avisos de DoorDash/.test(t), 'el consentimiento de avisos de DoorDash y de quien lleve el pedido (TCPA)');
     ok(/100 % para quien te lo lleva/.test(t) && /después de la entrega no se puede dar propina/.test(t), 'la propina: «100 % para quien te lo lleva» y que después no hay propina');
-    ok(!/La propina va completa al repartidor/.test(t), 'ya no dice la frase vieja');
+    ok(!/La propina es para quien te lo entrega; con el equipo del negocio/.test(t), 'ya no dice la frase vieja');
     ok(await vec.locator('a[href="/privacidad"]').count() > 0, 'enlace a Privacidad');
     await shot(vec, '02-pago-doordash-telefono');
     await alPago(esc); await shot(esc, '02-pago-doordash-computadora');
     // Sin marcar el consentimiento no se envía.
     const antes = sql(`select count(*) from operations where user_id = '${U}'`);
     await vec.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click();
-    await vec.getByText(/Marca que aceptas los avisos de DoorDash/).first().waitFor({ timeout: 8000 });
+    // El mensaje sale dentro de su caja (junto a la casilla que falta) y entero a la vista, no en el recuadro de arriba.
+    const falta = vec.locator('[data-avisos-drive] [role="alert"]').filter({ visible: true, hasText: /Marca que aceptas los avisos de DoorDash/ }).first();
+    await falta.waitFor({ timeout: 8000 }); await new Promise((r) => setTimeout(r, 1500));
+    const [fa, ba] = [await falta.boundingBox(), await vec.locator('[data-screen-label="Checkout · barra"]').boundingBox()];
+    ok(fa.y >= 0 && fa.y + fa.height <= ba.y + 1, `el aviso está junto a la casilla y a la vista, sobre la barra (${Math.round(fa.y)} → ${Math.round(fa.y + fa.height)} de ${Math.round(ba.y)})`);
+    await vec.screenshot({ path: `${CAP}/03-pago-sin-consentimiento-a-la-vista.png` });
     ok(sql(`select count(*) from operations where user_id = '${U}'`) === antes, 'sin marcar los avisos: aviso en pantalla y no hay pedido');
     await shot(vec, '03-pago-sin-consentimiento-telefono');
     // La acción del servidor SIN el consentimiento (la pantalla lo marcó, pero la petición llega sin él, o con otro valor que no es true): el servidor
@@ -112,6 +117,10 @@ const RUN = crypto.randomBytes(3).toString('hex');
     const N2 = await (async () => { await alPago(vec); return enviar(vec); })();
     const N3 = await (async () => { await alPago(vec); return enviar(vec); })();
     // Efectivo no va por DoorDash: el pago en efectivo vuelve al cargo del negocio y sin bloque.
+    // COM-25 · Solo se ofrece si el negocio lo acepta al entregar: apagado no sale (el servidor tampoco lo tomaba) y encendido, sí.
+    sql(`update delivery_settings set pay_cash_delivery = false where business_id = '${BIZ}'`); await alPago(vec); await vis(vec.getByRole('tab', { name: 'Tarjeta' }));
+    ok((await vec.getByRole('tab', { name: 'Tarjeta' }).count()) > 0 && (await vec.getByRole('tab', { name: /Efectivo al recibir/ }).count()) === 0, 'con el efectivo al entregar apagado, solo se ofrece la tarjeta');
+    sql(`update delivery_settings set pay_cash_delivery = true where business_id = '${BIZ}'`);
     await alPago(vec); await vec.getByRole('tab', { name: /Efectivo al recibir/ }).click(); await new Promise((r) => setTimeout(r, 800));
     t = await texto(vec);
     ok(!/Si lo lleva DoorDash/.test(t) && /Envío \$3(?!\.)/.test(t), 'en efectivo: sin bloque de DoorDash y el cargo del negocio');
@@ -206,7 +215,7 @@ const RUN = crypto.randomBytes(3).toString('hex');
     for (const c of ctxs) await c.close().catch(() => {});
     await b.close();
     sql(`update feature_flags set enabled = ${flag0[0]}, scope = '${flag0[1]}', cities = '${flag0[2]}' where key = 'reparto.drive'`);
-    sql(`update delivery_settings set delivery = ${antesEntrega[0]}, pay_card = ${antesEntrega[1]}, auto_accept = ${antesEntrega[2]}, who = '${antesEntrega[3]}', fee_cents = ${antesEntrega[4]} where business_id = '${BIZ}'`);
+    sql(`update delivery_settings set delivery = ${antesEntrega[0]}, pay_card = ${antesEntrega[1]}, auto_accept = ${antesEntrega[2]}, who = '${antesEntrega[3]}', fee_cents = ${antesEntrega[4]}, pay_cash_delivery = ${antesEntrega[5]} where business_id = '${BIZ}'`);
     // Lo que deja: pedidos de prueba cerrados (nada se borra) y su regla queda (solo inserción); la siguiente corrida pone la suya encima.
     sql(`update operations set status = case when status in ('done') then status else 'cancelled' end where user_id in (select id from users where phone in ('+1${VEC}', '+1${OTRO}')) and status in ('pending', 'confirmed')`);
     volverHoras();

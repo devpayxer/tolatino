@@ -2,15 +2,17 @@
 /* APP-NEG-RENTAR (diseño neg-hogar-plan.js › rentForm, sobre la vista del pre-estimado): dónde la recoges (te la guardan
    48 horas), cuántos días (la semana paga 5), cuándo la recoges, la tarjeta con la que se cobra al recoger y cómo se cobra.
    Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ComponentType } from "react";
+import { useRef, useState, useTransition, type ComponentType } from "react";
 import type { OpcionesRenta } from "@/lib/rentas";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { apartarLaRenta } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,9 +31,12 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [dias, setDias] = useState<number>(1), [pick, setPick] = useState(o.dias[0]?.f ?? null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
-  const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const clave = useRef(uuid());
-  const a = o.art, name = nm(a.n), cost = costo(a.precio, dias), back = pick ? addD(pick, dias) : null;
+  const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [mandando, setOcupado] = useState(false);
+  // S-48 · Mientras se vuelve a leer el precio que cambió no se puede confirmar: lo que se manda es siempre lo que se ve.
+  const [releyendo, releer] = useTransition(), ocupado = mandando || releyendo;
+  const a = o.art;
+  const llave = useLlave("renta", `${o.negocio.id}:${a.id}`, es, yo), clave = llave.clave; // Seguridad · S-65
+  const name = nm(a.n), cost = costo(a.precio, dias), back = pick ? addD(pick, dias) : null;
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `el ${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} de ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const pickL = (d: OpcionesRenta["dias"][number]) => { const x = new Date(`${d.f}T12:00:00Z`); return d.k === "hoy" ? E2("Hoy", "Today") : d.k === "man" ? E2("Mañana", "Tomorrow") : es ? `${DL(es)[x.getUTCDay()]!.charAt(0).toUpperCase()}${DL(es)[x.getUTCDay()]!.slice(1)} ${x.getUTCDate()}` : `${DL(es)[x.getUTCDay()]} ${x.getUTCDate()}`; };
   const pickS = (d: OpcionesRenta["dias"][number]) => (d.h24 ? E2("Abierto 24 horas", "Open 24 hours") : d.k === "hoy" ? `${E2("Hasta las ", "Until ")}${hL(d.z)}` : `${hL(d.a)} – ${hL(d.z)}`);
@@ -41,19 +46,25 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
     if (!yo) return entrar();
     if (miss.length || ocupado || !pick || !tarjeta || !o.tarjeta) return;
     setOcupado(true); setError(null);
-    const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
+    const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current, visto: { total: cost, deposito: a.dep, ...(a.veh ? { mpd: a.veh.mpd, mi: a.veh.mi } : {}) } }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) router.push(`/renta/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); }
+    if (!(await llave.contesto(r, r.ok ? `/renta/${r.numero}` : null))) return;
+    if (r.ok) router.push(`/renta/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); if ("cambio" in r && r.cambio) { releer(() => refrescar(router)); verAlerta(); } }
   };
   const how = [E2("Hoy no se cobra nada: te la apartan 48 horas.", "Nothing today: it is held for 48 hours."),
     E2(`Al recogerla se cobran ${dinero(cost)} de renta y se retiene el depósito de ${dinero(a.dep)}.`, `At pickup ${dinero(cost)} rent is charged and the ${dinero(a.dep)} deposit is held.`),
-    E2(`La devuelves ${back ? fL(back) : "el último día"} y se libera el depósito. Si llega tarde, se cobra un día más; si llega dañada, te enseñan el daño con foto antes de descontar.`, `Return it on ${back ? fL(back) : "the last day"} and the deposit is released. If late, one more day is charged; if damaged, they show you with a photo before deducting.`)];
+    E2(`La devuelves ${back ? fL(back) : "el último día"} y se libera el depósito. Si llega dañada, te enseñan el daño con foto antes de descontar.`, `Return it on ${back ? fL(back) : "the last day"} and the deposit is released. If damaged, they show you with a photo before deducting.`),
+    // S-86 · La regla de los días tarde se dice ANTES de apartar: cuánto, el tope, las 24 horas y que callar acepta.
+    a.dep ? E2(`Cada día tarde cuesta ${dinero(a.precio)}, hasta el depósito de ${dinero(a.dep)}. Ves la cuenta y tienes al menos 24 horas para decir si no estás de acuerdo; si no contestas, queda aceptada y se cobra.`, `Each late day costs ${dinero(a.precio)}, up to the ${dinero(a.dep)} deposit. You see the bill and have at least 24 hours to say if you disagree; if you do not answer, it counts as accepted and is charged.`)
+      : E2(`Cada día tarde cuesta ${dinero(a.precio)}, hasta ${dinero(cost)} (lo que cuesta tu renta), a esta tarjeta. Ves la cuenta y tienes al menos 24 horas para decir si no estás de acuerdo; si no contestas, queda aceptada y se cobra.`, `Each late day costs ${dinero(a.precio)}, up to ${dinero(cost)} (what your rental costs), on this card. You see the bill and have at least 24 hours to say if you disagree; if you do not answer, it counts as accepted and is charged.`)];
   const sinDep = a.dep === 0;
+  if (sinDep) how[2] = E2(`La devuelves ${back ? fL(back) : "el último día"}. Si llega dañada, se arregla en el local: sin depósito, la app no cobra un daño.`, `Return it on ${back ? fL(back) : "the last day"}. If damaged, it is settled in person: with no deposit, the app does not charge for damage.`);
   if (sinDep) how[1] = E2(`Al recogerla se cobran ${dinero(cost)} de renta. No pide depósito.`, `At pickup ${dinero(cost)} rent is charged. No deposit.`);
   // 4y-4 · Vehículo: licencia y 21+ en persona; millas incluidas y la de más (se descuenta del depósito con foto del odómetro).
   if (a.veh) {
     how.push(E2("Lleva tu licencia vigente: tienes que tener 21 años o más. Te la revisan al entregarla.", "Bring your valid license: you must be 21 or older. They check it at pickup."));
-    if (a.veh.mpd) how.push(E2(`Incluye ${a.veh.mpd} millas por día. La milla de más cuesta ${dinero(a.veh.mi ?? 0)} y se descuenta del depósito: te enseñan la foto del odómetro antes.`, `Includes ${a.veh.mpd} miles per day. Each extra mile costs ${dinero(a.veh.mi ?? 0)}, deducted from the deposit: they show you the odometer photo first.`));
+    if (a.veh.mpd) how.push(E2(`Incluye ${a.veh.mpd} millas por día. La milla de más cuesta ${dinero(a.veh.mi ?? 0)} y ${sinDep ? "se arregla en el local: esta renta no pide depósito" : "se descuenta del depósito: te enseñan la foto del odómetro antes"}.`, `Includes ${a.veh.mpd} miles per day. Each extra mile costs ${dinero(a.veh.mi ?? 0)}, ${sinDep ? "settled in person: this rental has no deposit" : "deducted from the deposit: they show you the odometer photo first"}.`));
   }
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && o.tarjeta && !tarjeta && !!pick, tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
@@ -69,7 +80,7 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/n/${o.negocio.id}?tab=shop`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{`${E2("Rentar · ", "Rent · ")}${name}`}</div>
-          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${dinero(a.precio)}${E2("/DÍA · ", "/DAY · ")}${sinDep ? E2("SIN DEPÓSITO", "NO DEPOSIT") : `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(a.dep)}`} · ${o.negocio.nombre}`.toUpperCase()}</div></div>
+          <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${dinero(a.precio)}${E2("/DÍA · ", "/DAY · ")}${!o.tarjeta ? "" : sinDep ? `${E2("SIN DEPÓSITO", "NO DEPOSIT")} · ` : `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(a.dep)} · `}${o.negocio.nombre}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[620px] flex-col gap-3 px-4 pt-4">
         <div className={`flex flex-col gap-3 p-4 ${caja}`}>
@@ -112,13 +123,14 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
           <div className="mt-3 flex flex-col gap-2.5">{how.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
           {!sinDep && <div className="mt-3.5 flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="shield" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2("Lo retenido no es un cobro: el depósito vuelve a tu tarjeta al devolverla.", "A hold is not a charge: the deposit returns to your card when you bring it back.")}</span></div>}
         </div>
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div className="hidden lg:block">{barra}</div>
       </div>
       <div data-screen-label="Rentar · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("Se cobra al recoger la herramienta. Hoy no se cobra nada.", "Charged when you pick up the tool. Nothing today.")}
-          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

@@ -6,19 +6,20 @@
    Lo decide el servidor (reservarViaje); la pantalla solo muestra.
    4y-2: Tu envío (¿cuántas cajas? 1–4, recogida, DESTINATARIO privado, «Lo que no se puede mandar») y Tu mudanza (fotos 1–6,
    recogida y destino; hoy $0, el precio cerrado llega después). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { lineaTrans } from "@/lib/transporte-comun";
 import type { BookingViaje } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { reservarViajeAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -48,7 +49,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const [boxes, setBoxes] = useState(1), [dest, setDest] = useState({ nombre: "", tel: "", prov: "", dir: "", ref: "" }), [prohibido, setProhibido] = useState(false), [drop, setDrop] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), fileRef = useRef<HTMLInputElement>(null);
-  const clave = useRef(uuid());
+  const llave = useLlave("viaje", b.negocio.id, es, !!yo), clave = llave.clave; // Seguridad · S-65
   // Ir a guardar una dirección y volver no borra lo escrito: se guarda en esta pestaña al salir y se quita al regresar (el destinatario no queda en el teléfono).
   const BORRADOR = `viaje-borrador:${b.negocio.id}:${s.id}`;
   useEffect(() => {
@@ -88,16 +89,18 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: tot }, day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
       ...(esCaja ? { boxes, dest, prohibido } : {}), ...(cot ? { drop, fotos: fotos.map((f) => f.id) } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/viaje/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/viaje/${r.numero}${"bajo" in r && r.bajo ? "?bajo=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("precio" in r && r.precio) refrescar(router);
-    if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
+    if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
     if ("salida" in r && r.salida) { setSel(null); setPaso(1); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
@@ -105,7 +108,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("trip", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const campo = (k: keyof typeof dest, l: string, ph: string, max: number, tipo = "text") => (
@@ -239,7 +242,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const payK = cot ? E2("HOY", "TODAY") : enApp ? E2("SE RETIENE", "HELD") : "TOTAL";
   const cta = esCaja ? E2("Enviar", "Send") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
   return (
@@ -283,11 +286,12 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
         </div>
       </div>
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu viaje de ", "For your trip of ")}${dinero(tot)}. ${E2("Se retiene al reservar y se cobra al confirmar.", "Held when booking and charged on confirmation.")}`}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

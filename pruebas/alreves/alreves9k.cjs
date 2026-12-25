@@ -9,7 +9,9 @@ const M = 'packages/db/migrations/0141_conciliacion.sql', BA = 'apps/web/lib/bar
   DI = 'apps/web/lib/disputas.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', WH = 'apps/web/lib/stripe-eventos.ts',
   AC = 'apps/web/app/(app)/pago/acciones.ts', PG = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx', TX = 'apps/web/app/admin/acciones-tx.ts', HO = 'apps/web/app/admin/page.tsx',
   CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs',
-  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', M561 = 'packages/db/migrations/0561_entregas_sin_callejon.sql', PLT = 'apps/web/app/admin/Planes.tsx';
+  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', M561 = 'packages/db/migrations/0561_entregas_sin_callejon.sql', PLT = 'apps/web/app/admin/Planes.tsx',
+  ATX = 'apps/web/lib/admin-tx.ts', UITX = 'apps/web/app/admin/Transacciones.tsx',
+  DEQ = 'apps/web/lib/devolver-equipo.ts', ACO = 'apps/web/lib/admin-colas.ts', CLA = 'apps/web/app/admin/acciones-colas.ts', SEQ = 'apps/web/lib/soporte-equipo.ts';
 // La última migración que define money_alerts_kind_check (la que lee alertasDelDinero).
 const ULTIMO_CHECK_ALERTAS = 'packages/db/migrations/' + fs.readdirSync(path.join(R, 'packages/db/migrations')).filter((f) => f.endsWith('.sql')).sort()
   .filter((f) => /add constraint money_alerts_kind_check/.test(fs.readFileSync(path.join(R, 'packages/db/migrations', f), 'utf8'))).pop();
@@ -28,8 +30,8 @@ const casos = [
   // … el Inicio deja de decir «el dinero no cuadra»
   ['conciliacionDiaria', HO, 'EL DINERO NO CUADRA', 'DIFERENCIAS'],
   // tresDSecure: la pasarela deja de reusar la verificación (cobraría otra vez), o el simulador da por retenido un «requires_action»
-  ['tresDSecure', PA, '    const v = await this.verificacionPrevia(x.idem, !!x.usuario);\n    if (v && "r" in v) return v.r;\n    const idem = v?.idem ?? x.idem;\n    // 9 dic (modo por cuenta) · El modo es el de la cuenta del negocio (destino): acct_sim_ al simulador aunque haya clave; una real, a Stripe.\n    const modo = modoDe(x.destino);\n    if (modo === "simulador") {\n      const m = SIM_PM.exec(x.pm);\n      if (!m) return { ok: false, codigo: "card_declined", mensaje: { es: "Esa tarjeta no es de prueba. En el sandbox usa 4242 4242 4242 4242.", en: "That is not a test card. In the sandbox use 4242 4242 4242 4242." } };\n      const id = `pi_sim_${idem}`, h = huellaSim(m[1]!, m[2]!);\n      const ya = (await db().query<{ id: string; status: string }>', '    const idem = x.idem;\n    // 9 dic (modo por cuenta) · El modo es el de la cuenta del negocio (destino): acct_sim_ al simulador aunque haya clave; una real, a Stripe.\n    const modo = modoDe(x.destino);\n    if (modo === "simulador") {\n      const m = SIM_PM.exec(x.pm);\n      if (!m) return { ok: false, codigo: "card_declined", mensaje: { es: "Esa tarjeta no es de prueba. En el sandbox usa 4242 4242 4242 4242.", en: "That is not a test card. In the sandbox use 4242 4242 4242 4242." } };\n      const id = `pi_sim_${idem}`, h = huellaSim(m[1]!, m[2]!);\n      const ya = (await db().query<{ id: string; status: string }>'],
-  ['tresDSecure', PA, '      if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") } : { ok: true, pi: ya.id, estado: "retenido"', '      if (ya) return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") } : { ok: true, pi: ya.id, estado: "retenido"'],
+  ['tresDSecure', PA, '    const v = await this.verificacionPrevia(x.idem, !!x.usuario, x.centavos);\n    if (v && "r" in v) return v.r;\n    const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);', '    const I = await empezarIntento(x, x.idem, mirarIntento);'],
+  ['tresDSecure', PA, '      if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido"', '      if (ya) return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido"'],
   // … el pedido vuelve a soltar el cobro y pedir otra tarjeta, o la pantalla deja de abrir la hoja
   ['tresDSecure', PE, 'const v = (await import("./pagos/verificacion")).pideVerificar(ret);', 'const v = null as null | { verificar: never };'],
   ['tresDSecure', PG, '      {V.hoja}\n', ''],
@@ -59,7 +61,8 @@ const casos = [
   // 0249, luego 0267, ahora 0269 con connect_cost): una migración nueva que lo vuelve a definir no deja este caso sembrando donde el guardián ya no mira.
   ['alertasDelDinero', ULTIMO_CHECK_ALERTAS, "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
   // 23 dic (A-1, 0561) · Una migración que amplía la lista desde su definición viva: el tipo que añade cuenta (en la app y en la base) y no la reescribe a ciegas.
-  ['alertasDelDinero', AL, '| "entrega_stuck";', ';'],
+  ['alertasDelDinero', AL, '| "entrega_stuck"\n', '\n'],
+  ['alertasDelDinero', AL, '| "sin_recoger";', ';'], // TIE-0 · S8 (0930)
   ['alertasDelDinero', M561, "tipo_nuevo constant text := 'entrega_stuck';", "tipo_nuevo constant text := 'entrega_otra';"],
   ['alertasDelDinero', M561, 'select pg_get_constraintdef(oid) into de_hoy from', 'select null::text into de_hoy from'],
   ['alertasDelDinero', M561, "then raise exception 'money_alerts_kind_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;", 'then return; end if;'],
@@ -86,8 +89,58 @@ const casos = [
   ['pagoAlBancoMartes', WH, '    case "payout.paid":\n', ''],
   ['pagoAlBancoMartes', M, `    false, '{"es":"Fijo los martes por decisión del fundador.","en":"Fixed on Tuesdays by founder decision."}', null, 950),`, `    true, null, null, 950),`],
   // devolverRepartido: una sola llave para todas las partes; Transacciones vuelve a devolver de un solo cobro
-  ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, conservar: x.conservar, delCierre: x.delCierre },', 'idem: x.idem, conservar: x.conservar, delCierre: x.delCierre },'], // 9dd-2: la llamada a devolverPago lleva «conservar»
-  ['devolverRepartido', TX, 'const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },', 'const r = await devolverUna({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },'],
+  ['devolverRepartido', CB, 'idem: `${x.idem}-p${p.id}`, ...(x.visto', 'idem: x.idem, ...(x.visto'], // 9dd-2: la llamada a devolverPago lleva «conservar»
+  ['devolverRepartido', TX, 'const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },', 'const r = await devolverUna({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },'],
+  // devolverDiceLoQueQueda (24 dic): la cuenta sin lo que va en camino; el tope, la pantalla, los cobros, la disputa, el botón, el monto o los tipos por otro lado
+  ['devolverDiceLoQueQueda', DEQ, ' and not cobro_en_disputa(p.id) then cobro_tope_equipo(p.id) else 0 end`;', ' then cobro_tope_equipo(p.id) else 0 end`;'],
+  ['devolverDiceLoQueQueda', DEQ, 'then cobro_tope_equipo(p.id) else 0 end`;', 'then p.amount_cents - p.refunded_cents else 0 end`;'],
+  ['devolverDiceLoQueQueda', ATX, 'sum(${QUEDA_COBRO})', 'sum(p.amount_cents)'],
+  ['devolverDiceLoQueQueda', ATX, '($2::jsonb -> o.kind) ? p.kind and', "p.kind = 'deposit' and"],
+  ['devolverDiceLoQueQueda', TX, 'kinds: KINDS[o.kind]!', 'kinds: ["deposit"]'],
+  ['devolverDiceLoQueQueda', ATX, 'p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena', "p2.operation_id = o.id and p2.kind = 'deposit' and cobro_en_disputa(p2.id)) as frena"],
+  ['devolverDiceLoQueQueda', ATX, 'dev: devs.get(x.num) ?? null, ', ''],
+  ['devolverDiceLoQueQueda', UITX, '!!x.dev && x.dev.queda > 0 && !x.dev.frena && !x.dev.camino ?', 'x.pago === "captured" ?'],
+  ['devolverDiceLoQueQueda', UITX, 'x.dev.queda > 0 && !x.dev.frena && !x.dev.camino ?', 'x.dev.queda > 0 && !x.dev.camino ?'],
+  ['devolverDiceLoQueQueda', UITX, 'x.dev.queda > 0 && !x.dev.frena && !x.dev.camino ?', 'x.dev.queda > 0 && !x.dev.frena ?'],
+  ['devolverDiceLoQueQueda', UITX, '${dineroTx(E2, x)}', ''],
+  ['devolverDiceLoQueQueda', UITX, 'const resto = x.dev!.queda;', 'const resto = x.dep - x.devuelto;'],
+  ['devolverDiceLoQueQueda', UITX, '`Hasta ${money(d.queda)}', '`Hasta ${money(d.cobrado)}'],
+  ['devolverDiceLoQueQueda', DEQ, ' party: ["deposit"],', ''],
+  ['devolverDiceLoQueQueda', DEQ, "p.kind in ('deposit', 'estimate', 'extra', 'visit')", "p.kind in ('deposit')"],
+  ['devolverDiceLoQueQueda', ACO, 'case when o.kind = \'appointment\' then ${QUEDA_CITA}', 'case when o.kind = \'appointment\' then 0'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', "case when o.kind = 'market_order' and ${TOPE_COBRO_SQL} < $2::int then ${TOPE_COBRO_SQL} end desc nulls last, ", ''],
+  ['devolverDiceLoQueQueda', ACO, 'then (select max(${TOPE_COBRO_SQL}) from payments p', 'then (select sum(${TOPE_COBRO_SQL}) from payments p'],
+  ['devolverDiceLoQueQueda', ACO, "jsonb_set(${YA_DEL_CASO}, '{sigue}', 'false')", 'null'],
+  ['devolverDiceLoQueQueda', SEQ, '(x.disputa ? 0 : x.queda)', 'x.queda'],
+  ['devolverDiceLoQueQueda', CLA, 'if (q.k === "appointment") {', 'if (q.k === "nunca") {'],
+  ['devolverDiceLoQueQueda', SEQ, 'if (op?.k === "appointment" && !previa)', 'if (op?.k === "nunca" && !previa)'],
+  ['devolverDiceLoQueQueda', SEQ, 'if (otras.faltan) {', 'if (false) {'],
+  ['devolverDiceLoQueQueda', CB, 'kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);', 'kind = any($2::text[])`, [x.opId, x.kinds]);'],
+  ['devolverDiceLoQueQueda', CB, 'kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);', 'kind = any($2::text[]) order by id desc for update`, [x.opId, x.kinds]);'],
+  ['devolverDiceLoQueQueda', CB, 'sq = /^sop-q(\\d{1,18})(?:-p\\d{1,18})?$/', 'sq = /^sop-q(\\d{1,18})$/'],
+  ['devolverDiceLoQueQueda', CB, 'idem: `${x.idem}-p${p.id}`, total: n },', 'idem: `${x.idem}-p${p.id}` },'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', "filter (where status = 'done' or manual_at is not null), 0)::int as salio", "filter (where status <> 'failed'), 0)::int as salio"],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', '    if (va) return no(', '    if (false) return no('],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/soporte-equipo.ts', '  if (mal && !st) return no(', '  if (false) return no('],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/ayuda-etapa.ts', 'await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);\n', ''],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/deposito-tope.ts', 'await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);\n', ''],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/deposito-tope.ts', "    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.id = $1::bigint`, [opId]);\n", ''],
+  // La llave tras un rechazo, la etiqueta, el total del caso en la hoja y en el mensaje.
+  ['devolverDiceLoQueQueda', CB, 'r.key_n + ${LLAVES_GASTADAS} as kn', 'r.key_n as kn'],
+  // Seguridad · S-124
+  ['devolverDiceLoQueQueda', CB, '  if (r.sinsaber) return aRevision(r);\n', ''],
+  ['devolverDiceLoQueQueda', CB, '  if (m.skn === null && r.gast > 0) return aRevision(r);', ''],
+  ['devolverDiceLoQueQueda', CB, 'r.sent_key_n is null and ${LLAVES_GASTADAS} > 0', 'r.sent_key_n is null and false'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/devolucion-consulta.ts', '  if (v?.noLlego && r.sinsaber && !persona) return "sigue";\n', ''],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/devolucion-consulta.ts', ' and not ${LLAVE_SIN_SABER}) as igual', ') as igual'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', ' && !vivas.some((x) => x.antes)', ''],
+  ['devolverDiceLoQueQueda', DEQ, " and not bool_or(r.idem_key = 'sop-q' || $3::text)", ''],
+  ['devolverDiceLoQueQueda', 'packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql', "select 'refund_stuck', s.sujeto,", "select 'refund_failed', s.sujeto,"],
+  ['devolverDiceLoQueQueda', 'packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql', 'and (old.sent_at is not null or new.sent_at is null)', 'and false'],
+  ['devolverDiceLoQueQueda', CB, "x.id < r.id and x.status = 'failed'", "x.id < r.id"],
+  ['devolverDiceLoQueQueda', UITX, 'const yaTx = (d: DevTx) => d.devuelto - d.camino;', 'const yaTx = (d: DevTx) => d.devuelto;'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/Colas.tsx', 'ini: (totalCaso / 100).toFixed(2)', 'ini: (h.pago / 100).toFixed(2)'],
+  ['devolverDiceLoQueQueda', SEQ, 'monto: money(amt + sinDecir)', 'monto: money(amt)'],
   // contratoCubreLaPasarela (ampliado): el contrato vuelve a correr sin el doble de la base, o deja de probar la huella
   ['contratoCubreLaPasarela', CS, 'const clientes = new Map<string, string | null>();', 'const otros = new Map<string, string | null>();'],
   ['contratoCubreLaPasarela', CP, "const hu = await pasarela.huella('pm_card_visa_123');", "const hu = null;"],

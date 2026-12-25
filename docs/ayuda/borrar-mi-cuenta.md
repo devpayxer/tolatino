@@ -4,8 +4,13 @@ _Pantallas: **Mi cuenta › Ajustes › Borrar mi cuenta** (`/cuenta/ajustes/bor
 Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
-- **Si borras tu cuenta tienes 30 días para arrepentirte; después se borra todo. Los cobros quedan en Stripe como pide la ley.**
-- Durante esos 30 días tu cuenta sigue como está: si entras (con el código o con tu llave de acceso) o tocas **«Cancelar el borrado»**, se cancela.
+- **Si borras tu cuenta tienes 30 días para arrepentirte; después se borra lo tuyo. Tus pedidos, citas, boletos y cobros se guardan como pide la ley, sin tu
+  nombre ni tu teléfono, y lo de tus tarjetas queda en Stripe.**
+- Durante esos 30 días tus datos siguen ahí y puedes seguir usando la app, pero algunas cosas se frenan: no puedes empezar algo nuevo como un «Voy» o un
+  patrocinio, tus Mandaos programados no salen, tu plan del hogar queda en pausa y, si eres dueño de un negocio, deja de recibir clientes (ver «Qué pasa en
+  cada caso»). Antes de borrarla puedes **pasar el negocio a otra persona**: la pantalla te lo ofrece.
+- Si vuelves a entrar (con el código o con tu llave de acceso) o tocas **«Cancelar el borrado»**, se cancela. Si el borrado lo programó To'Latino, solo
+  Soporte lo cancela.
 - Pasados los 30 días **ya no se puede recuperar**:
   - **Se borra**: tu perfil (nombre, foto, correo), tus direcciones, lo que guardaste, a quién seguías, tus alertas, tus avisos, tus búsquedas, tus
     llaves de acceso, tus sesiones y tus fotos.
@@ -21,6 +26,10 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 - **Lo que está en curso no se corta:** si a los 30 días queda un pedido, una cita, una renta u otra cosa aceptada sin terminar, se borra todo menos
   los datos de esa operación, que salen cuando termina. El tope es de 90 días desde que pediste el borrado (To'Latino puede cambiar ese número): al
   llegar salen igual y se avisa al equipo.
+- **Si te debemos dinero** (una devolución, tus entregas sin pagar o un premio por recomendar), guardamos solo tu teléfono hasta que te llegue, para
+  poder dártelo. Todo lo demás se borra a los 30 días.
+- **Si tu cuenta estaba baneada por fraude o por seguridad**, al borrarla queda solo una **huella** de tu teléfono: un código que sirve para reconocer
+  ese número si vuelve, sin guardar el número ni tu nombre. Se borra si el baneo se levanta. Con cualquier otra cuenta no queda ninguna huella.
 - Si vuelves con **el mismo teléfono**, es **una cuenta nueva**: no trae nada de la anterior.
 
 ## Cómo se usa
@@ -43,10 +52,12 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | Tenías un archivo de tus datos sin bajar | Se va con la cuenta. |
 | Pediste un Envío o un Mandao | El viaje queda como «Cuenta borrada» (lo que costó, las horas y las fotos de entrega, para recibos y reclamos), sin tu dirección ni los puntos del viaje. En tus Mandaos, los datos de la otra persona de uno ya terminado (nombre, teléfono y dirección, que escribiste tú) también se vacían; en uno que sigue en curso se guardan hasta que termine. Los de un Envío que creaste para un negocio son del negocio y no cambian. |
 | Tienes un Mandao en camino (buscando repartidor o ya con uno) | Sigue hasta entregarse y se cobra como siempre. Tu dirección se guarda mientras ese viaje la necesite; cuando termina o se cancela, se vacía sola. |
-| Tienes un Mandao programado para después | Mientras tu cuenta se está borrando no sale ni se cobra: cuando llega su hora (o al cumplirse los 30 días) se cancela sin cargo y se suelta lo que estaba retenido en tu tarjeta. Si cancelas el borrado antes de su hora, sale como lo pediste. |
+| Tienes un Mandao programado para después | Se cancela sin cargo en cuanto pides el borrado y se suelta lo que estaba retenido en tu tarjeta. Si cambias de idea, cancela el borrado y pídelo otra vez. Desde el 23 dic. |
+| Pediste algo que el negocio todavía no te aceptó (pedido, cita, reserva, apartado, inscripción, solicitud de precio) | Se cancela al pedir el borrado: lo retenido se suelta y lo cobrado vuelve entero. El negocio solo ve que se canceló. Lo que ya te aceptaron sigue y lo puedes cancelar como siempre. Si después cancelas el borrado, lo cancelado no vuelve: pídelo otra vez. |
 | Quieres programar un Mandao, o repetir uno cada semana, con el borrado pedido | No se puede: «Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.» Uno para «ahora» sí. |
 | Alguien iba a poner su dirección por el link de tu Mandao | Si la pone mientras tu cuenta se está borrando, ese Mandao se cancela sin cargo. |
 | Tenías un Mandao «cada semana» | Mientras tu cuenta se está borrando no se pide ni se cobra; si cancelas el borrado, la semana siguiente sale. Al cumplirse los 30 días se termina. |
+| Tenías una apelación abierta | Durante los 30 días se responde como siempre. Si llega el día y nadie la ha decidido, se cierra con la cuenta. |
 | Vuelves con tu número | Empiezas una cuenta nueva. |
 | Tenías otra cuenta que To'Latino juntó con esta | Lo que quedó en esa otra cuenta también se borra, a los mismos 30 días. Mientras tanto, si borras tu cuenta, ninguna de las dos se puede juntar con otra. |
 | Esa otra cuenta tenía otro número | Al juntarlas, To'Latino no guarda ese número (pudo pasar a otra persona). Los códigos de entrada que se mandaron a ese número se borran solos a los 7 días (nunca más de 30), así que cuando tu cuenta se borra ya no queda ninguno de antes. |
@@ -60,6 +71,9 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | Un negocio te pregunta por un arreglo más o te pide retener más dinero | No se puede aceptar nada nuevo. Lo que ya habías aceptado sigue igual. |
 | Eres el único dueño de un negocio y pides el borrado | Desde ese día el negocio deja de cobrar cuotas y planes del hogar, y su Pro no se renueva. Lo ya aceptado se termina. Si cancelas el borrado, vuelve a como estaba lo que no haya pasado a Free. |
 | A los 30 días tienes algo aceptado sin terminar | Se borra todo lo demás; los datos de esa operación salen cuando termina, o al llegar el tope de 90 días desde que lo pediste. |
+| A los 30 días tienes una devolución en camino o que el banco rechazó | Se borra todo lo demás. Tu teléfono sale cuando la devolución termina; mientras tanto no puedes abrir una cuenta nueva con ese número. |
+| A los 30 días tienes entregas sin pagar, un pago en camino o un premio ganado | Igual: tu teléfono espera a que te llegue. Si a los 14 días no se te pudo pagar, lo ve una persona del equipo. |
+| Tu cuenta estaba baneada por fraude o seguridad | Se borra igual, a su fecha, y queda solo la huella del teléfono. Si se te debe dinero, primero se te paga. |
 
 ## Preguntas frecuentes
 - **¿Puedo recuperar mi cuenta después de los 30 días?** No. Por eso tienes 30 días para arrepentirte.
@@ -70,9 +84,13 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 
 ## English
 ### What it does
-- **If you delete your account you have 30 days to change your mind; after that everything is deleted. Payment records stay with Stripe as the law
-  requires.**
-- During those 30 days your account stays as it is: if you sign in (with the code or your passkey) or tap **"Cancel deletion"**, it is cancelled.
+- **If you delete your account you have 30 days to change your mind; after that your data is deleted. Your orders, appointments, tickets and payments are kept
+  as the law requires, without your name or phone, and your card data stays with Stripe.**
+- During those 30 days your data is still there and you can keep using the app, but some things stop: you can't start something new like a "Going" or a
+  sponsorship, your scheduled Mandaos don't go out, your home plan is paused and, if you own a business, it stops taking customers (see "What happens in each
+  case"). Before deleting you can **hand the business to someone else**: the screen offers it.
+- If you sign in again (with the code or your passkey) or tap **"Cancel deletion"**, it is cancelled. If To'Latino scheduled the deletion, only Support can
+  cancel it.
 - After 30 days **it cannot be recovered**:
   - **Deleted**: your profile (name, photo, email), your addresses, what you saved, who you followed, your alerts, notifications, searches, passkeys,
     sessions and photos.
@@ -89,6 +107,10 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 - **What is in progress is not cut off:** if after 30 days an accepted order, appointment, rental or other thing has not ended, everything is
   deleted except the data of that operation, which goes when it ends. The limit is 90 days from the day you asked (To'Latino can change that
   number): then it goes anyway and the team is told.
+- **If we owe you money** (a refund, unpaid deliveries or a referral reward), we keep only your phone number until it reaches you, so we can pay you.
+  Everything else is deleted after 30 days.
+- **If your account was banned for fraud or safety**, deleting it leaves only a **fingerprint** of your phone number: a code used to recognize that number
+  if it comes back, without keeping the number or your name. It is deleted if the ban is lifted. No other account leaves a fingerprint.
 - If you come back with **the same phone**, it is **a new account**: nothing from the old one comes back.
 
 ### How to use it
@@ -111,10 +133,12 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | You had a data file not yet downloaded | It goes with the account. |
 | You requested a Delivery or a Mandao | The trip stays as "Cuenta borrada" (Deleted account) (what it cost, the times and the delivery photos, for receipts and claims), without your address or the trip's points. On your Mandaos, the other person's details on one that already ended (name, phone and address, which you typed) are erased too; on one still in progress they are kept until it ends. Those on a Delivery you created for a business belong to the business and do not change. |
 | You have a Mandao on its way (looking for a driver or already with one) | It continues until delivered and is charged as usual. Your address is kept while that trip needs it; when it ends or is cancelled, it is erased on its own. |
-| You have a Mandao scheduled for later | While your account is being deleted it is not dispatched or charged: when its time comes (or when the 30 days are up) it is cancelled at no charge and the hold on your card is released. If you cancel the deletion before its time, it goes out as you ordered it. |
+| You have a Mandao scheduled for later | It is cancelled at no charge as soon as you ask for the deletion, and what was held on your card is released. If you change your mind, cancel the deletion and order it again. Since Dec 23. |
+| You asked for something the business has not accepted yet (order, booking, reservation, hold, enrollment, price request) | It is cancelled when you ask for the deletion: what was held is released and what was charged goes back in full. The business only sees that it was cancelled. What was already accepted continues and you can cancel it as usual. If you later cancel the deletion, what was cancelled does not come back: ask for it again. |
 | You want to schedule a Mandao, or repeat one every week, with the deletion requested | You can't: "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao." One for "now" works. |
 | Someone was going to add their address through your Mandao link | If they add it while your account is being deleted, that Mandao is cancelled at no charge. |
 | You had a weekly Mandao | While your account is being deleted it is not requested or charged; if you cancel the deletion, the following week goes out. When the 30 days are up it ends. |
+| You had an open appeal | During the 30 days it is answered as usual. If the day comes and no one has decided it, it closes with the account. |
 | You come back with your number | You start a new account. |
 | You had another account that To'Latino merged into this one | What stayed on that other account is deleted too, after the same 30 days. Meanwhile, if you delete your account, neither can be merged with another. |
 | That other account had another number | When merging, To'Latino does not keep that number (it may now belong to someone else). The sign-in codes sent to that number delete themselves after 7 days (never more than 30), so by the time your account is deleted none from before is left. |
@@ -128,6 +152,9 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | A business asks you about extra work or to hold more money | Nothing new can be accepted. What you had already accepted stays the same. |
 | You are a business's only owner and ask to delete | From that day the business stops charging layaway installments and home plans, and its Pro is not renewed. What was already accepted is finished. If you cancel the deletion, it goes back to how it was, except what already moved to Free. |
 | After 30 days you have something accepted and unfinished | Everything else is deleted; that operation's data goes when it ends, or at the limit of 90 days from your request. |
+| After 30 days you have a refund on its way or one the bank rejected | Everything else is deleted. Your phone number goes when the refund is finished; until then you can't open a new account with that number. |
+| After 30 days you have unpaid deliveries, a payout on its way or a reward you earned | Same: your phone number waits until you are paid. If we could not pay you within 14 days, someone on the team sees it. |
+| Your account was banned for fraud or safety | It is deleted on its date all the same, and only the phone fingerprint stays. If you are owed money, you are paid first. |
 
 ### FAQ
 - **Can I recover my account after 30 days?** No. That is why you have 30 days to change your mind.

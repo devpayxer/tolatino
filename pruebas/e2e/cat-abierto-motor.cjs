@@ -30,13 +30,14 @@ const parte = (m) => console.log(`\n${m}`);
   const q = (t, p) => conSp(() => C.query(t, p));
   const v1 = async (t, p) => (await q(t, p)).rows[0];
   const B = { db: () => ({ query: q }), tx: (f) => conSp(() => f(C)) };
+  const CFG = { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) };
   const auditados = [];
   let yo = null;
   const AUTO = cargar('apps/web/lib/catalogo-auto-comun.ts'), COMUN = cargar('apps/web/lib/catalogo-sub-comun.ts', { './marcas/indice': cargarApp('apps/web/lib/marcas/indice.ts') });
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': AUTO });
-  const OF = cargar('apps/web/lib/oficios.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
+  const OF = cargar('apps/web/lib/oficios.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './config': CFG, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
   const INS = cargar('apps/web/lib/inscripciones-comun.ts');
-  const SV = cargar('apps/web/lib/servicios.ts', { './db': B, './inscripciones-comun': INS, './salud-pro': {}, './estados': cargar('apps/web/lib/estados.ts') });
+  const SV = cargar('apps/web/lib/servicios.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './db': B, './config': CFG, './inscripciones-comun': INS, './salud-pro': {}, './estados': cargar('apps/web/lib/estados.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './salud-compat': cargarApp('apps/web/lib/salud-compat.ts'), './fe-comun': cargarApp('apps/web/lib/fe-comun.ts') });
   const KS = cargar('apps/web/lib/catalogo-kinds.ts', { './oficios': OF, './servicios': SV, './inscripciones-comun': INS, './catalogo-auto-comun': AUTO, './modulos-editor': cargar('apps/web/lib/modulos-editor.ts') });
   const AS = cargar('apps/web/app/admin/acciones-catalogo-sub.ts', {
     'next/cache': { revalidatePath() {} }, '@/lib/db': B, '@/lib/catalogo-kinds': KS, '@/lib/catalogo-sub': CS, '@/lib/catalogo-sub-comun': COMUN, '@/lib/catalogo-auto-comun': AUTO,
@@ -45,6 +46,10 @@ const parte = (m) => console.log(`\n${m}`);
   const reglas = async (cat) => ({ ...KS.reglasDe(cat), familias: (await CS.familiasDe(cat, true)).map((f) => f.key) });
   try {
     await C.query('begin');
+    // 1071 (DO-2) · Doctores ya trae su catálogo: aquí se aparta entero (dentro de la transacción, que se deshace) para probar el motor con un archivo recién cargado.
+    await C.query(`set local session_replication_role = replica; delete from service_templates where subcategory_id in (select id from subcategories where category_id = 'NEG-SALUD');
+      delete from subcategory_controls where subcategory_id in (select id from subcategories where category_id = 'NEG-SALUD'); delete from subcategory_profiles where subcategory_id in (select id from subcategories where category_id = 'NEG-SALUD');
+      delete from catalog_families where category_id = 'NEG-SALUD'; set local session_replication_role = origin`);
     yo = (await v1(`select u.id::text as id from users u order by u.created_at, u.id limit 1`))?.id ?? null;
 
     parte('1 · El generador');
@@ -89,7 +94,7 @@ const parte = (m) => console.log(`\n${m}`);
 
     parte('3 · validarPerfil con las reglas de la categoría');
     const rs = await reglas('NEG-SALUD'), ra = await reglas('NEG-AUTO');
-    ok(rs.kinds.join() === 'cons,tele,walk,free,proc', `las formas de cobrar de Salud son las de limpiarSP (${rs.kinds.join(', ')})`);
+    ok(rs.kinds.join() === 'cons,tele,walk,free,proc,desde,cotiza,pack', `las formas de cobrar de Salud son las de limpiarSP (${rs.kinds.join(', ')})`);
     ok(KS.kindsDe('NEG-FE').join() === 'clase,fijo,curso' && KS.kindsDe('NEG-EDU').join() === INS.KINDS_INSC_RUB.edu.join() && KS.kindsDe('NEG-FOOD').length === 0, 'Iglesias, inscripciones y Comida: las de su motor (Comida, ninguna)');
     const vp = (r, p) => CS.validarPerfil(r, { cta: 'reservar', ask: {}, biz: [], ...p });
     ok(vp(rs, { familia: 'consulta', kinds: ['cons'] }).ok, 'un perfil de Salud con su familia y su forma de cobrar entra');

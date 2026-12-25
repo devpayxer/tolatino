@@ -10,11 +10,15 @@ _Pantallas: `/panel/{negocio}/hoy` (Hoy), teléfono y escritorio. Comida y Bebid
 - **Buscar:** escribe un nombre o un número de pedido en «Buscar por nombre o número de pedido». Busca en lo que está activo y en lo de las últimas 36
   horas, también lo cancelado o sin respuesta (pestaña **Todos**, que solo sale mientras buscas). Los números de las pestañas cuentan solo lo que
   coincide. No se busca por teléfono: es un dato personal del cliente.
-- **Filtros:** **Delivery**, **Pickup**, **Lo lleva** (**Mi equipo**, **DoorDash** —solo si DoorDash está encendido en tu ciudad— y **App externa**)
+- **Filtros:** **Delivery**, **Recoger**, **Lo lleva** (**Mi equipo**, **DoorDash** —solo si DoorDash está encendido en tu ciudad— y **App externa**)
   y **Programados**. Se pueden combinar. En el teléfono están detrás del botón **Filtros**, que dice cuántos tienes puestos.
 - **20 pedidos por página:** **Ver más** trae los siguientes y **Volver al inicio** regresa a los primeros.
 - **Escritorio:** cada pedido en una fila (número y modo, cliente, quién lo lleva, hora prometida, total y estado) y el detalle a la derecha.
   **Teléfono:** buscador arriba, pestañas que se deslizan y tarjetas compactas.
+- **Antes de aceptar** la fila dice qué pidió (hasta tres platos «y 2 más») y si **trae una nota**. **Rechazar** abre el pedido y pide confirmarlo. Dos
+  toques seguidos en **Aceptar** aceptan solo ese pedido.
+- **Pedidos en pausa:** Hoy lo dice con la hora en que vuelven, y **Reanudar** los abre otra vez (con acceso a «Lo que vendes»).
+- **Esperan tu respuesta** cuenta también las ayudas con un pedido que no has contestado; están abajo, en «Ayuda con pedidos».
 - Las cifras de arriba (esperan tu respuesta, hoy en tu agenda, vendido hoy, vistas) no cambian con la búsqueda ni con los filtros.
 
 ## Qué pasa en cada caso
@@ -24,6 +28,7 @@ _Pantallas: `/panel/{negocio}/hoy` (Hoy), teléfono y escritorio. Comida y Bebid
 | Aceptas un pedido | Pasa de **Por aceptar** a **En cocina**; los dos números se ajustan. |
 | Buscas y no hay nada | «Ningún pedido con ese nombre o número». Borra la búsqueda con la X. |
 | Un filtro deja la pestaña vacía | «Quita un filtro para ver más». Por aceptar sigue mostrando todo. |
+| Cerraste un pedido con «No se pudo entregar» | Dice «No se entregó» y la hora, no «Lo cancelaste». |
 | Eliges DoorDash y tu ciudad no lo tiene | El filtro no sale. |
 | Un miembro del equipo con acceso a «Hoy y pedidos» | Ve exactamente lo mismo que el dueño. Sin ese acceso: «Sin acceso a esta área». |
 | Un pedido de otro negocio | Nunca aparece, ni buscándolo por su número. |
@@ -33,6 +38,9 @@ _Pantallas: `/panel/{negocio}/hoy` (Hoy), teléfono y escritorio. Comida y Bebid
 Más atrás, en Clientes › Pedidos.
 
 **¿Por qué «Hechos hoy» no tiene los de ayer?** Solo cuenta los entregados hoy. Los anteriores están en Clientes › Pedidos.
+
+**¿Qué suma «Vendido hoy»?** Lo que cerraste hoy, pedidos y citas, menos lo devuelto y los cargos de To’Latino. Un pedido aceptado suma cuando se entrega. Un
+«No llegó» suma solo el depósito que te quedas; sin depósito, nada. El alcohol que vuelve a la tienda no suma, y un trámite cerrado antes de terminar suma solo lo que se cobró en la app. La cita de una silla rentada no suma aquí: la cobra quien la renta.
 
 **¿Se pierde mi búsqueda al actualizarse la pantalla?** No. La pestaña, la búsqueda y los filtros viven en la dirección de la página.
 
@@ -51,6 +59,10 @@ Más atrás, en Clientes › Pedidos.
 - **20 orders per page:** **See more** brings the next ones and **Back to the top** returns to the first.
 - **Desktop:** each order on a row (number and mode, customer, who carries it, promised time, total and status) with the detail on the right.
   **Phone:** search on top, swipeable tabs and compact cards.
+- **Before you accept**, the row says what they ordered (up to three dishes “and 2 more”) and whether it **has a note**. **Decline** opens the order and asks
+  you to confirm. Two quick taps on **Accept** accept only that order.
+- **Orders paused:** Today says so with the time they come back, and **Resume** opens them again (with access to “What you sell”).
+- **Awaiting you** also counts order help requests you have not answered; they are below, under “Order help”.
 - The figures at the top (awaiting your answer, on today’s agenda, sold today, views) do not change with search or filters.
 
 ### What happens in each case
@@ -60,6 +72,7 @@ Más atrás, en Clientes › Pedidos.
 | You accept an order | It moves from **To accept** to **Cooking**; both counts adjust. |
 | You search and find nothing | “No order with that name or number”. Clear the search with the X. |
 | A filter leaves the tab empty | “Remove a filter to see more”. To accept still shows everything. |
+| You closed an order with “Could not deliver” | It says “Not delivered” and the time, not “You cancelled it”. |
 | You pick DoorDash and your city does not have it | The filter does not appear. |
 | A team member with access to “Today and orders” | Sees exactly what the owner sees. Without that access: “No access to this area”. |
 | An order from another business | Never appears, even searching its number. |
@@ -69,5 +82,8 @@ Más atrás, en Clientes › Pedidos.
 ones are in Clients › Orders.
 
 **Why does “Done today” not have yesterday’s?** It counts only what was delivered today. Earlier ones are in Clients › Orders.
+
+**What does “Sold today” add up?** What you closed today, orders and bookings, minus refunds and To’Latino’s fees. An accepted order counts once it is delivered. A
+“No-show” counts only the deposit you keep; with no deposit, nothing. Alcohol that goes back to the store does not count, and a case closed before it is finished counts only what was charged in the app. A booking with someone who rents a chair does not count here: they collect it.
 
 **Is my search lost when the screen refreshes?** No. The tab, search and filters live in the page address.

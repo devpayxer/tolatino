@@ -22,7 +22,7 @@ const casos = [
   ['buscarPlatosComoLaFicha', VP, "${m}.hidden_by_admin is null and ${m}.takes_bookings`;", "${m}.takes_bookings`;"],
   // (2) las fichas leen de ahí y su puerta sigue
   ['buscarPlatosComoLaFicha', 'apps/web/lib/pedir.ts', 'where i.business_id = $1 and ${PLATO_VIVO("i")}', "where i.business_id = $1 and i.module = 'menu' and i.removed_at is null"],
-  ['buscarPlatosComoLaFicha', 'apps/web/lib/salud-publico.ts', 'from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by', "from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null order by"],
+  ['buscarPlatosComoLaFicha', 'apps/web/lib/salud-publico.ts', 'from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} and (', "from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and ("],
   ['buscarPlatosComoLaFicha', 'apps/web/lib/oficios-publico.ts', 'if (!mods.includes("svc") || off.svc) return null;', 'if (!mods.includes("svc")) return null;'],
   ['buscarPlatosComoLaFicha', 'apps/web/lib/citas.ts', 'servicios: L.filter((s) => !s.extra && s.hacen.length)', 'servicios: L.filter((s) => !s.extra)'],
   // (3) Buscar con todas las reglas
@@ -46,7 +46,7 @@ const casos = [
   ['letraGrandeDelServidor', ACC, 'export async function letraGrande(on: boolean): Promise<ResP> {\n  const u = await quien();\n  if (!u) return NO;', 'export async function letraGrande(on: boolean): Promise<ResP> {\n  const u = await yo();\n  if (!u) return NO;'],
   ['letraGrandeDelServidor', ACC, 'update users set big_text = $2 where id = $1`, [u.id, on === true]', 'update users set big_text = $2 where id = $1`, [u.id, !!on || true]'],
   // apartadosEnMiCuenta
-  ['apartadosEnMiCuenta', AP, '  await barrerApartados({ userId });\n  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(', '  return (await db().query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>('],
+  ['apartadosEnMiCuenta', AP, '  await barrerApartados({ userId });\n  return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>(', '  return (await txAcceso({ usuario: userId }, (t) => t.query<Omit<ApartadoCuenta, "encargo"> & { enc: { f: string; p: string; r: string | null; futuro: boolean } | null }>('],
   ['apartadosEnMiCuenta', AP, "where o.user_id = $1 and o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed')", "where o.kind = 'hold' and o.status in ('pending', 'change_proposed', 'confirmed', 'done')"],
   ['apartadosEnMiCuenta', AP, 'case when b.works_from_home then null else b.address end as dir', 'b.address as dir'],
   ['apartadosEnMiCuenta', PED, 'apartadosActivos(u.id, lang)', 'Promise.resolve([])'],

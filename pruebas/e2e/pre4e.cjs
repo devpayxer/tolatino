@@ -25,6 +25,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   sql(`update user_homes set is_default = false where user_id = ${MARISOL} and removed_at is null`);
   sql(`update user_homes h set is_default = true, kind = 'casa' from user_addresses a where a.id = h.address_id and h.user_id = ${MARISOL} and h.removed_at is null and a.street = '112 W Oak St' and a.removed_at is null`);
   const b = await chromium.launch(); const err = [];
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122');
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); globalThis.__p = [m]; await entrar(m, '5705550122');
   m.on('pageerror', e => err.push(e.message)); m.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
   // ── Pedir ──
@@ -95,7 +96,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   const reenv = () => sql(`select r.status || '|' || t.status || '|' || (r.respond_by > now() + interval '23 hours') from service_requests r join request_targets t on t.request_id = r.id where r.number = '${P2}'`);
   for (let i = 0; i < 60 && reenv() !== 'sent|sent|true'; i++) await new Promise((r) => setTimeout(r, 250)); // «ENVIADO» puede salir antes de guardarse (barajada, 18 nov)
   ok(reenv() === 'sent|sent|true', 'mandado otra vez: 24 h nuevas');
-  await clic(m.getByRole('button', { name: 'Ya no lo necesito' })); await m.getByText('CANCELADO').first().waitFor(); ok(true, 'ya no lo necesito → cancelado');
+  await clic(m.getByRole('button', { name: 'Ya no lo necesito' })); await clic(m.getByRole('button', { name: 'Sí, cancelarla' })); await m.getByText('CANCELADO').first().waitFor(); ok(true, 'ya no lo necesito → cancelado');
   // ── Hogar: «No lo hacemos» ──
   await m.goto(B + `/n/${H}/preestimado?s=${sql(`select id from items where business_id = 'plomeria-rodriguez' and name->>'es' = 'Visita y diagnóstico' and removed_at is null order by id limit 1`)}`); await m.getByText('Tu casa').first().waitFor();
   await clic(m.getByRole('button', { name: 'Baño', exact: true }));

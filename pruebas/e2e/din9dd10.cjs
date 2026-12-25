@@ -49,28 +49,28 @@ const D = cargar('apps/web/lib/db.ts'); const db = D.db();
 const q = async (s, v = []) => (await db.query(s, v)).rows; const q1 = async (s, v = []) => (await q(s, v))[0];
 const pista = async (f) => { try { await f(); return null; } catch (e) { return e.hint || e.code || String(e.message).slice(0, 80); } };
 class ErrorStripe extends Error {}
-const PAS = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const PAS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true, avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const VER = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': D, './pasarela': { pasarela: PAS } });
 function cargarPedidos() {
   const valores = async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await q1(`select cfg_int($1) as v`, [k])).v); return o; };
   const config = { valores, valor: async (k) => (await valores(k))[k], cfgSql: (k) => `cfg_int('${k}')` };
   const DE = cargar('apps/web/lib/dias-especiales.ts'), MV = cargar('apps/web/lib/menu-ventas.ts'), VP = cargar('apps/web/lib/visible-publico.ts');
-  const MENU = cargar('apps/web/lib/menu.ts', { './db': D, './menu-ventas': MV });
+  const MENU = cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': D, './menu-ventas': MV });
   const MARG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: PAS } });
   const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: PAS }, './admin': { auditar: async () => undefined } });
   const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
   const DD = { driveSePuede: async () => ({ ok: false }), soloPickupDrive: async () => null };
-  const PEDIR = cargar('apps/web/lib/pedir.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
+  const PEDIR = cargar('apps/web/lib/pedir.ts', { './alergia-pedido': { leerPeticion: () => ({ ok: true, peticion: null }), errorAlergia: () => null }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': {}, './config': config, './db': D, './menu': MENU,
     './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
-    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
-  const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
+    './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './apartado-soltar-comun': cargar('apps/web/lib/apartado-soltar-comun.ts'), './pedido-tarde-comun': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/pedido-tarde-comun.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
+  const MER = require('../lib/merc-visto.cjs')(cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU,
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG,
-    './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD });
+    './drive-dinero': DR, './drive-dinero-calculo': K, './drive-despacho': DD }));
   return { PEDIR, MER };
 }
 const COLS = () => sql(`select string_agg(quote_ident(column_name), ', ' order by ordinal_position) from information_schema.columns where table_schema = 'public' and table_name = 'items' and column_name not in ('id', 'business_id', 'name', 'restricted', 'age_min') and is_generated = 'NEVER' and identity_generation is null`);
@@ -81,7 +81,7 @@ const copiar = (src, es, en, precio) => {
   return id;
 };
 const pa = (pi) => q1(`select a.status, a.amount_cents::int as amt, (select s.status from sim_intents s where s.id = a.pi) as sim from payment_actions a where a.pi = $1`, [pi]);
-const ultimaPA = (u) => q1(`select pi, status, amount_cents::int as amt, base_idem from payment_actions where user_id = $1::uuid and kind = 'en_sesion' order by created_at desc, pi desc limit 1`, [u]);
+const ultimaPA = (u) => q1(`select pi, status, amount_cents::int as amt, base_idem, idem from payment_actions where user_id = $1::uuid and kind = 'en_sesion' order by created_at desc, pi desc limit 1`, [u]);
 const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from operations where user_id = $1::uuid`, [u])).n);
 
 (async () => {
@@ -135,7 +135,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     const PA2 = await ultimaPA(U);
     const v1b = await pa(PA1.pi);
     ok(PA2.pi !== PA1.pi && PA2.amt === PA1.amt + 125 + (PA2.amt - PA1.amt - 125) && PA2.amt > PA1.amt, `el segundo toque es OTRO intento (otra clave) por el monto nuevo (${money(PA1.amt)} → ${money(PA2.amt)})`);
-    ok(PA2.base_idem !== PA1.base_idem, 'con otra clave (la llave del banco es otra)');
+    ok(PA1.idem && PA2.idem && PA2.idem !== PA1.idem, 'con otra clave en el banco (la de la pantalla puede ser la misma: la da el servidor, S-65)');
     ok(v1b.status === 'soltada' && v1b.sim === 'canceled', `la verificación del intento anterior se soltó ANTES de retener la nueva (${v1b.status}, intención ${v1b.sim})`);
     await clic(hoja.getByRole('button', { name: 'Confirmar con mi banco' }));
     await m.waitForURL(/\/pedido\/\d+$/, { timeout: 20000 });
@@ -295,7 +295,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
       const esperado = ex ? Math.min(await cobros.comisionDeRegla(db, 'merc', ex.held, om.regla), ex.held) : -1;
       const vieja = ex ? await cobros.comision(db, 'merc', ex.held) : -1;
       ok(ra.ok && ex && ex.held > 0 && px?.centavos === ex.held, `el peso real (3 lb) pasa lo retenido (${money(hold)}): con su OK se retienen ${ex ? money(ex.held) : '?'} más en la misma tarjeta (${ra.ok ? 'ok' : ra.msg?.es})`);
-      ok(px && px.comision === esperado && px.idem === `merc-mas-${om.id}-${ex.held}-${PM4.slice(-24)}`, `lo de más lleva la comisión de la regla que el pedido congeló (${om.regla ?? 'la de fábrica'}): ${px?.comision}¢ = comisionDeRegla ${esperado}¢ (la de fee_rules: ${vieja}¢)`);
+      ok(px && px.comision === esperado && new RegExp(`^merc-mas-${om.id}-1-${PM4.slice(-24)}$`).test(px.idem), `lo de más lleva la comisión de la regla que el pedido congeló (${om.regla ?? 'la de fábrica'}): ${px?.comision}¢ = comisionDeRegla ${esperado}¢ (la de fee_rules: ${vieja}¢)`);
       ok(await pista(() => db.query(`update operations set total_cents = total_cents + 1 where id = $1::bigint`, [om.id])) === 'pedido_total', 'UPDATE total_cents de un pedido del mercado → la base lo rechaza (pedido_total)');
     }
 

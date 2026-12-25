@@ -24,8 +24,14 @@ import { impuestoDeGrupo, sinTasa, usd as money } from "@/lib/dinero-comun";
 import { nombreUnidad, porUnidad } from "@/lib/unidad-venta";
 import type { MenuFicha } from "@/lib/unidades-menu";
 import { Lleva } from "./Lleva";
+import { BuscaMenu, type BuscaMn } from "./BuscaMenu";
+import { FotosPlato } from "./FotosPlato";
+import { buscaMenu } from "@/lib/busca-menu";
+import { FILTROS_DIETA, cumple } from "@/lib/dieta";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const foto = (u: string | null, w: number): CSSProperties => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
+/* 99 es el tope de un pedido, no lo que queda. */
+const quedan = (it: PItem, cap: number, es: boolean) => cap >= 99 && it.left == null ? (es ? "Hasta 99 por pedido." : "Up to 99 per order.") : es ? `Solo quedan ${cap}.` : `Only ${cap} left.`;
 const stop = (e?: { stopPropagation?: () => void }) => e?.stopPropagation?.();
 
 /* ── Carrito en el teléfono (por negocio, 24 h) ── */
@@ -67,8 +73,8 @@ export function entrega(m: MenuPublico, lines: Linea[], modo: Modo, es: boolean)
   const corto = lines.map((l) => m.items[l.id]).find((it) => it?.encargo && lines.filter((x) => x.id === it.id).reduce((a, x) => a + x.q, 0) < it.encargo.min);
   const cortoT = corto?.encargo ? E2(`«${corto.name}» se encarga desde ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`, `“${corto.name}” starts at ${corto.encargo.min}${corto.encargo.pack > 1 ? ` ${unidad(E2, corto.encargo.pack, corto.encargo.min)}` : ""}.`) : "";
   const sinT = C.sin ? sinTasa({ es: C.sin.name, en: C.sin.name })[es ? "es" : "en"] : "";
-  const blk = !lines.length ? "" : sinT ? sinT : cortoT ? cortoT : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide pickup.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
-    : bad ? E2(`«${bad.name}» es solo ${dl ? "pickup" : "delivery"}: cambia a ${dl ? "Pickup" : "Delivery"} o quítalo.`, `“${bad.name}” is ${dl ? "pickup" : "delivery"} only: switch to ${dl ? "Pickup" : "Delivery"} or remove it.`)
+  const blk = !lines.length ? "" : sinT ? sinT : cortoT ? cortoT : fuera ? E2(`Tu dirección queda a ${m.dir!.mi} mi y ${m.negocio.nombre} lleva hasta ${D!.zone} mi. Pide para recoger.`, `Your address is ${m.dir!.mi} mi away and ${m.negocio.nombre} delivers up to ${D!.zone} mi. Order pickup.`)
+    : bad ? E2(`«${bad.name}» es solo ${dl ? "para recoger" : "delivery"}: cambia a ${dl ? "Recoger" : "Delivery"} o quítalo.`, `“${bad.name}” is ${dl ? "pickup" : "delivery"} only: switch to ${dl ? "Pickup" : "Delivery"} or remove it.`)
     : minMiss ? E2(`Delivery desde ${money(D!.min)}: agrega ${money(minMiss)} más.`, `Delivery from ${money(D!.min)}: add ${money(minMiss)} more.`) : "";
   const blkS = !blk ? "" : sinT || cortoT ? E2("Revisa tu pedido", "Check your order") : fuera ? E2("No llega a tu dirección", "Does not reach your address") : bad ? E2("Revisa tu pedido", "Check your order") : `${E2("Mínimo ", "Minimum ")}${money(D!.min)}${E2(" · faltan ", " · add ")}${money(minMiss)}`;
   const hasFree = !!blk || (dl && C.sub > 0 && !!D!.free);
@@ -144,7 +150,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const gd = useGuardados(m?.guardados, opts.sesion, (id) => `/n/${biz}?${m?.negocio.pro ? "tab=menu&" : ""}plato=${id}`, es);
   const tt = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), to = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => { if (m) { setCartS(limpiar(m, carritoGuardado(biz))); setModoG(modoGuardado(biz)); setListo(true); } }, [m, biz]);
+  // C-6, pieza 3 · Buscar dentro del menú, y lo que se cayó del pedido guardado porque el menú cambió (antes se iba sin decirlo).
+  const [busQ, setBusQ] = useState(""), [busF, setBusF] = useState<string[]>([]), [caidos, setCaidos] = useState<{ n: number; nombres: string[] } | null>(null);
+  useEffect(() => { if (m) { const g0 = carritoGuardado(biz), q0 = limpiar(m, g0), C0 = g0.filter((l) => !q0.includes(l)); setCaidos(C0.length ? { n: C0.length, nombres: [...new Set(C0.map((l) => m.items[l.id]?.name).filter((x): x is string => !!x))] } : null); setCartS(q0); setModoG(modoGuardado(biz)); setListo(true); } }, [m, biz]);
   const setCart = useCallback((c: Linea[]) => { setCartS(c); guardarCarrito(biz, c); }, [biz]);
   const flash = useCallback((msg: string, undo: Linea[] | null = null) => {
     setToast({ msg, undo }); clearTimeout(tt.current); tt.current = setTimeout(() => setToast(null), undo ? 4000 : 1800);
@@ -208,6 +216,8 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   // Un plato que es solo pickup no se pide en delivery (y al revés): sale atenuado con su etiqueta.
   const offOf = (it: PItem) => (it.encargo ? !it.pick && !(est.encargos.entrega && it.dlv) : dl ? !it.dlv : !it.pick) || it.ago || it.nosell || it.hrsOff;
   const { unit } = calc(m, []);
+  const noSePide = (it: PItem): string => it.ago ? E2("Agotado hoy", "Sold out today") : it.sinCobro ? E2("No se puede pedir ahora", "Can’t be ordered now") : it.nosell ? E2("Solo en el local", "In store only") : it.hrsOff ? it.hrsC ?? E2("Fuera de su horario", "Outside its hours")
+    : offOf(it) ? (it.pick ? E2("Solo para recoger", "Pickup only") : it.dlv ? E2("Solo con entrega", "Delivery only") : E2("No se puede pedir ahora", "Can’t be ordered now")) : !puede(it) ? est.closedT || E2("Sin pedidos en línea", "No online orders") : "";
   const miss = (it: PItem, c: Record<string, number[]>) => it.grp.filter((gk) => m.grps[gk]!.req && !(c[gk] || []).length);
   const sumTxt = (it: PItem, c: Record<string, number[]>) => it.grp.flatMap((gk) => (c[gk] || []).map((i) => m.grps[gk]!.o[i]?.l ?? "")).join(" · ");
   const capOf = (it: PItem) => Math.min(it.left ?? 99, it.maxQ || 99);
@@ -217,7 +227,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const push = (c0: Linea[], id: string, c: Record<string, number[]>, q: number, nt = "", cp?: Record<string, string>) => {
     const it = m.items[id]!, cap = capOf(it), had = c0.filter((l) => l.id === id).reduce((a, l) => a + l.q, 0);
     if (had + q > cap) {
-      setTimeout(() => flash(it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${it.maxQ} por pedido.`, `Up to ${it.maxQ} per order.`) : E2(`Solo quedan ${cap}.`, `Only ${cap} left.`)), 0);
+      setTimeout(() => flash(it.maxQ && it.maxQ <= (it.left ?? 99) ? E2(`Máximo ${it.maxQ} por pedido.`, `Up to ${it.maxQ} per order.`) : quedan(it, cap, es)), 0);
       q = cap - had; if (q <= 0) return c0;
     }
     const clave = (l: { id: string; ch: Record<string, number[]>; nt: string; c?: Record<string, string> }) => l.id + JSON.stringify(l.ch) + l.nt + JSON.stringify(l.c ?? {});
@@ -226,9 +236,9 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     return c1;
   };
   const expand = (id: string, desk = false) => { setAbierto(id); if (desk) return; clearTimeout(to.current); to.current = setTimeout(() => setAbierto(null), 3500); };
-  // 9t-2 · Dice si la abrió: desde Buscar (?plato=), un plato que no se puede pedir ahora deja la ficha en su menú.
+  // 9t-2 · Dice si la abrió: desde Buscar (?plato=), uno que ya no está en la carta deja la ficha en su menú.
   const open = (id: string, desk = false): boolean => {
-    const it = m.items[id]; if (!it || offOf(it) || !puede(it)) return false;
+    const it = m.items[id]; if (!it) return false; // el plato se abre siempre: si no se puede pedir, su botón dice por qué
     setSel(id); setCh({}); setQty(Math.max(1, (it.encargo?.min ?? 1) - qOf(id))); setNote(""); setEdit(null); setCustom(false); setAsk(null); setCartOpen(false); setVista(desk ? "dlg" : "sheet");
     setCampos({}); setCampoErr(null); setSubiendo(false); setOtraVez(false);
     return true;
@@ -251,10 +261,10 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     const c = cart.map((l) => ({ ...l })); c[LL[0]![1]]!.q -= 1; setCart(c); expand(id, desk);
   };
   const tagsOf = (it: PItem) => [
-    est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
+    est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO RECOGER", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
     ...(it.encargo ? etiquetasEncargo(E2, it.encargo) : []),
     it.ago ? { label: E2("AGOTADO HOY", "SOLD OUT TODAY"), tone: "danger" } : null,
-    it.nosell && !it.ago ? { label: E2("SOLO EN EL LOCAL", "IN STORE ONLY"), tone: "neutral" } : null,
+    it.sinCobro && !it.ago ? { label: E2("NO SE PUEDE PEDIR AHORA", "CAN’T BE ORDERED NOW"), tone: "neutral" } : it.nosell && !it.ago ? { label: E2("SOLO EN EL LOCAL", "IN STORE ONLY"), tone: "neutral" } : null,
     it.edad > 0 && !it.nosell ? { label: "21+", tone: "ink" } : null, // 9al-8 · el alcohol que la base deja vender: se confirma la edad al pagar
     it.left != null && !it.ago && !it.nosell && it.left > 0 && it.left <= (est.low || 3) ? { label: E2(`QUEDAN ${it.left}`, `ONLY ${it.left} LEFT`), tone: "danger" } : null,
     m.pop.includes(it.id) ? { label: "POPULAR", tone: "neutral" } : null,
@@ -275,7 +285,11 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     };
   };
   const pop = m.pop.map((id) => card(m.items[id]!));
-  const cats = m.secs.map((s) => ({ k: s.id, title: s.name, note: s.note, items: s.items.map((id) => card(m.items[id]!)) }));
+  const dichoDe = (id: string) => m.mas?.[id]?.d ?? {};
+  const halla = buscaMenu({ secs: m.secs, platos: m.items, dicho: dichoDe, q: busQ, filtros: busF });
+  const cats = m.secs.map((s) => ({ k: s.id, title: s.name, note: s.note, items: s.items.filter((id) => !halla || halla.has(id)).map((id) => card(m.items[id]!)) })).filter((c) => !halla || c.items.length);
+  const busca: BuscaMn | null = Object.keys(m.items).length < 6 ? null : { q: busQ, onQ: setBusQ, filtros: busF, ofrece: FILTROS_DIETA.filter((f) => Object.keys(m.items).some((id) => cumple(dichoDe(id), f.id))).map((f) => f.id),
+    onFiltro: (id) => setBusF((F) => (F.includes(id) ? F.filter((x) => x !== id) : [...F, id])), n: halla ? halla.size : null, onLimpiar: () => { setBusQ(""); setBusF([]); } };
   const catSel = cat ?? (pop.length ? "pop" : cats[0]?.k ?? "");
   const jump = (k: string, desk: boolean) => {
     setCat(k); saltando.current = Date.now() + 900;
@@ -287,7 +301,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - hueco, behavior: "smooth" });
     }, 0);
   };
-  const chips = (pop.length ? [{ k: "pop", l: E2("Populares", "Popular") }] : []).concat(m.secs.map((s) => ({ k: s.id, l: s.name })))
+  const chips = (pop.length && !halla ? [{ k: "pop", l: E2("Populares", "Popular") }] : []).concat(m.secs.filter((s) => !halla || cats.some((c) => c.k === s.id)).map((s) => ({ k: s.id, l: s.name })))
     .map((c) => ({ ...c, on: catSel === c.k, onClick: () => jump(c.k, false), onDesk: () => jump(c.k, true) }));
 
   /* La hoja del plato */
@@ -295,7 +309,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const ms = it ? miss(it, ch) : [], u = it ? unit(it, ch) : 0;
   const shortN = (gk: string) => m.grps[gk]!.name.replace(/^(Elige (la |el )?|Choose (the )?)/i, "").toLowerCase();
   const add = () => {
-    if (!it || ms.length || subiendo) return;
+    if (!it || ms.length || subiendo || noSePide(it)) return;
     const nt = note.trim();
     let cp: Record<string, string> | undefined;
     if (it.encargo) {
@@ -322,9 +336,10 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       onValor: (k: string, v: string) => { setCampos((s) => ({ ...s, [k]: v })); setCampoErr((x) => (x?.campo === k ? null : x)); },
       nota: [est.encargos.entrega && it.dlv ? E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Al pagar eliges el día y cómo te llega.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. At checkout you pick the day and how you get it.`) : E2(`Se hace por encargo: pídelo ${diasAntes(E2, it.encargo.lead)}. Eliges el día al pagar y lo recoges en el negocio.`, `Made to order: order ${diasAntes(E2, it.encargo.lead)}. You pick the day at checkout and pick it up at the business.`),
         it.encargo.pack > 1 ? E2(`Se vende por ${unidad(E2, it.encargo.pack)}.`, `Sold by the ${unidad(E2, it.encargo.pack)}.`) : "", it.encargo.min > 1 ? `${minimoTexto(E2, it.encargo).replace(/^./, (x) => x.toUpperCase())}.` : ""].filter(Boolean).join(" "),
-    } : null, tags: tagsOf(it), img: it.img, isCustom: custom, qty, note,
+    } : null, tags: tagsOf(it), img: it.img, fotos: m.mas?.[it.id]?.f ?? [], isCustom: custom, qty, note,
     // 9m · «Lleva o es» (L246): lo que el negocio marcó en su panel (Menú › Para el cliente), como etiquetas; ayuda con las alergias.
-    lleva: it.tags, contiene: m.mas?.[it.id]?.sug === true,
+    lleva: it.tags, dieta: m.mas?.[it.id]?.d ?? {}, contiene: m.mas?.[it.id]?.sug === true,
+    elegidas: it.grp.flatMap((gk) => (ch[gk] || []).map((i) => m.dOp?.[gk]?.[i] ?? {})), // C-6 · lo que dicen las opciones elegidas; {} = no lo ha dicho
     customNote: E2("Empezamos con lo de la anterior. Cambia lo que quieras; se agrega aparte.", "We started from your last one. Change anything; it is added separately."),
     tNote: it.extra && !it.encargo ? E2(`Se hace al momento: tarda unos ${it.extra} minutos.`, `Made to order: takes about ${it.extra} minutes.`) : "",
     groups: it.grp.map((gk) => {
@@ -342,10 +357,10 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
         },
       };
     }),
-    disabled: ms.length > 0 || subiendo,
-    cta: ms.length === 1 ? `${E2("Elige: ", "Choose: ")}${shortN(ms[0]!)}` : ms.length ? E2(`Elige ${ms.length} opciones`, `Choose ${ms.length} options`) : `${edit != null ? E2("Guardar cambios · ", "Save changes · ") : E2("Agregar · ", "Add · ")}${money(u * qty)}`,
+    no: noSePide(it), disabled: ms.length > 0 || subiendo || !!noSePide(it),
+    cta: noSePide(it) || (ms.length === 1 ? `${E2("Elige: ", "Choose: ")}${shortN(ms[0]!)}` : ms.length ? E2(`Elige ${ms.length} opciones`, `Choose ${ms.length} options`) : `${edit != null ? E2("Guardar cambios · ", "Save changes · ") : E2("Agregar · ", "Add · ")}${money(u * qty)}`),
     onNote: (v: string) => setNote(v.slice(0, 200)),
-    onInc: () => { const c2 = Math.min(20, capOf(it)); if (qty + 1 > c2) { flash(it.maxQ && it.maxQ === c2 ? E2(`Máximo ${c2} por pedido.`, `Up to ${c2} per order.`) : E2(`Solo quedan ${c2}.`, `Only ${c2} left.`)); return; } setQty(qty + 1); },
+    onInc: () => { const c2 = Math.min(99, capOf(it)); if (qty + 1 > c2) { flash(it.maxQ && it.maxQ === c2 ? E2(`Máximo ${c2} por pedido.`, `Up to ${c2} per order.`) : quedan(it, c2, es)); return; } setQty(qty + 1); },
     onDec: () => setQty(Math.max(1, (it.encargo?.min ?? 1) - (qOf(it.id) - (edit != null ? cart[edit]?.q ?? 0 : 0)), qty - 1)), onAdd: add,
     saved: gd.guardado(it.id), onSave: () => { void gd.cambiar(it.id).then((x) => { if (x) flash(x); }); },
     onClose: () => { setVista(""); if (edit != null && backCart) setCartOpen(true); setEdit(null); },
@@ -358,7 +373,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     return {
       i, name: li.name, img: li.img, q: l.q, price: money(unit(li, l.ch) * l.q), sum: [nombreUnidad(E2, m.mas?.[l.id]?.u), sumTxt(li, l.ch), li.encargo ? resumenCampos(es, li.encargo.campos, l.c) : "", l.nt ? `“${l.nt}”` : ""].filter(Boolean).join(" · "),
       onEdit: (desk = false) => { setSel(l.id); setCh(l.ch); setQty(l.q); setNote(l.nt); setCampos(l.c ?? {}); setCampoErr(null); setSubiendo(false); setOtraVez(false); setEdit(i); setBackCart(cartOpen); setCartOpen(false); setVista(desk ? "dlg" : "sheet"); },
-      onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(E2(`Solo quedan ${capOf(it2)}.`, `Only ${capOf(it2)} left.`)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
+      onInc: () => { const it2 = m.items[l.id]!; if (qOf(l.id) + 1 > capOf(it2)) return flash(quedan(it2, capOf(it2), es)); setCart(cart.map((x, j) => (j === i ? { ...x, q: x.q + 1 } : x))); },
       // P-2 · Por debajo del mínimo no se queda: se quita la línea (con «Deshacer»).
       onDec: () => {
         if (li.encargo && qOf(l.id) <= li.encargo.min && linesOf(l.id).length === 1) { setCart(cart.filter((_, j) => j !== i)); flash(E2(`Quitaste ${li.name}`, `Removed ${li.name}`), cart); return; }
@@ -371,7 +386,8 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
   const llega = dl && D ? [est.now + D.d1 + C.extra, est.now + D.d2 + C.extra] : null;
   const etaL = hayEnc ? E2("Por encargo · eliges el día al pagar", "Made to order · pick the day at checkout") : est.later && est.openAt != null ? E2(`Abre a las ${hora(est.openAt)}`, `Opens at ${hora(est.openAt)}`)
     : llega ? E2(`Llega entre ${hora(llega[0]!)} y ${hora(llega[1]!)}`, `Arrives ${hora(llega[0]!)}–${hora(llega[1]!)}`) : E2(`Listo a las ${hora(listoA)}`, `Ready at ${hora(listoA)}`);
-  const etaCaps = !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
+  // Cerrado hoy, en pausa o ya sin pedidos: la barra dice eso, no una hora de llegada que nadie va a cumplir.
+  const etaCaps = !hayEnc && !est.canOrd && est.closedT ? est.closedT.toUpperCase() : !hayEnc && est.later && est.openAt != null ? E2(`ABRE A LAS ${hora(est.openAt)} · PROGRAMA TU PEDIDO`, `OPENS AT ${hora(est.openAt)} · SCHEDULE YOUR ORDER`) : etaL.toUpperCase();
   const ENT = entrega(m, cart, modo, es);
 
   /* Preguntas «otra igual o con cambios» y «cuál quitas» */
@@ -389,7 +405,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       })) : AL.map(([l, i]) => ({
         sum: sm(l), price: money(unit(ai, l.ch) * l.q), q: l.q,
         onMinus: () => { const c = cart.map((x) => ({ ...x })); if (c[i]!.q === 1) { c.splice(i, 1); if (AL.length <= 2) setAsk(null); } else c[i]!.q -= 1; setCart(c); },
-        onPlus: () => { if (aq + 1 > capOf(ai)) return flash(E2(`Solo quedan ${capOf(ai)}.`, `Only ${capOf(ai)} left.`)); const c = cart.map((x) => ({ ...x })); c[i]!.q += 1; setCart(c); },
+        onPlus: () => { if (aq + 1 > capOf(ai)) return flash(quedan(ai, capOf(ai), es)); const c = cart.map((x) => ({ ...x })); c[i]!.q += 1; setCart(c); },
       })),
       onCustom: () => { const last = AL[AL.length - 1]![0]; setAsk(null); setSel(A.id); setCh(JSON.parse(JSON.stringify(last.ch))); setQty(1); setNote(last.nt); setEdit(null); setCustom(true); setVista(A.desk ? "dlg" : "sheet"); },
       sameK: AL.length > 1 ? E2("REPETIR UNA DE ESTAS", "REPEAT ONE OF THESE") : E2("OTRA IGUAL", "SAME AGAIN"),
@@ -405,14 +421,29 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     } else if (open(p.id, desk) && p.otra) setOtraVez(true);
   };
 
+  // A-2 · D3 · Lo que se suma al pagar con tarjeta: se nombra, sin montos (los calcula el pago; la propina la elige la persona ahí).
+  const R = m.cargos, conSvc = R.max > 0 && (R.bp > 0 || R.min > 0), conPeq = R.pequeno > 0 && R.bajo > 0;
+  const cargos = [conSvc && conPeq ? E2("Con tarjeta se suman el cargo de servicio y, en pedidos chicos, el de pedido pequeño.", "By card, a service fee is added, plus a small order fee on small orders.")
+    : conSvc ? E2("Con tarjeta se suma el cargo de servicio.", "By card, a service fee is added.") : conPeq ? E2("Con tarjeta, los pedidos chicos llevan el cargo de pedido pequeño.", "By card, small orders carry a small order fee.") : "",
+    dl && est.dlv?.tip ? E2("Ahí eliges la propina.", "You choose the tip there.") : ""].filter(Boolean).join(" ");
+
+  // Con encargo o alcohol se paga como dice su texto; lo demás, lo que viene puesto al pagar: la tarjeta si el negocio cobra con ella, o efectivo.
+  const especial = hayEnc ? (est.encargos.entrega ? E2("Por encargo: al pagar eliges el día, la hora y si lo recoges o te lo llevan. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: at checkout you pick the day, the time, and pickup or delivery. By card, the total is held when you send it and charged when the business accepts.") : E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts."))
+    : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : "";
+  const payNote = especial ? [especial, m.tarjeta ? cargos : ""].filter(Boolean).join(" ")
+    : m.tarjeta ? [E2("Al pagar viene puesta la tarjeta. El impuesto ya está en el total.", "At checkout your card comes selected. Tax is already in the total."), cargos].filter(Boolean).join(" ")
+    : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app.");
+
   return {
     // Abrir un plato desde fuera del menú (Novedades · «Pedir · $X»).
     abrir: open,
-    m, es, E2, est, canOrd, listo, sesion: opts.sesion, onSubiendo: setSubiendo, cart, pop, cats, chips, sh, lines, has: lines.length > 0, empty: !lines.length, count: C.count,
+    m, es, E2, est, canOrd, listo, sesion: opts.sesion, onSubiendo: setSubiendo, cart, busca, pop: halla ? [] : pop, cats,
+    caidos: caidos ? { t: caidos.nombres.length === caidos.n ? E2(`Quitamos ${caidos.nombres.join(", ")} de tu pedido: el menú cambió. Si lo quieres, agrégalo otra vez.`, `We removed ${caidos.nombres.join(", ")} from your order: the menu changed. Add it again if you still want it.`)
+      : E2(`Quitamos ${caidos.n} ${caidos.n === 1 ? "plato" : "platos"} de tu pedido: ya no ${caidos.n === 1 ? "está" : "están"} en el menú como lo pediste.`, `We removed ${caidos.n} ${caidos.n === 1 ? "dish" : "dishes"} from your order: no longer on the menu the way you ordered.`), onCerrar: () => { setCaidos(null); guardarCarrito(biz, cart); } } : null, chips, sh, lines, has: lines.length > 0, empty: !lines.length, count: C.count,
     countL: items(C.count), countCaps: items(C.count).toUpperCase(), sub: money(C.sub), tax: money(C.tax), total: money(ENT.total), totalC: ENT.total,
     modo, dl, fee: ENT.fee ? money(ENT.fee) : E2("Gratis", "Free"), ENT,
     hayEnc, encargos: est.encargos,
-    modes: (hayEnc ? ([] as Modo[]) : est.modes).map((k) => ({ k, l: k === "delivery" ? "Delivery" : "Pickup", icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { setModoG(k); guardarModo(biz, k); } })),
+    modes: (hayEnc ? ([] as Modo[]) : est.modes).map((k) => ({ k, l: k === "delivery" ? "Delivery" : E2("Recoger", "Pickup"), icon: k === "delivery" ? "truck" : "bag", on: k === modo, onClick: () => { setModoG(k); guardarModo(biz, k); } })),
     taxL: C.taxPct != null ? E2(`Impuestos (${C.taxPct}%)`, `Taxes (${C.taxPct}%)`) : E2("Impuestos", "Taxes"), etaCaps, etaL, listoA,
     cta: lines.length ? (ENT.blk ? ENT.blkS : `${E2("Ir a pagar · ", "Go to checkout · ")}${money(ENT.total)}`) : E2("Agrega platos para pedir", "Add dishes to order"),
     onPay: () => { if (!lines.length) return; if (ENT.blk) { flash(ENT.blk); return; } setCartOpen(false); setVista(""); opts.onPay(); },
@@ -424,7 +455,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
       order: E2("Tu pedido", "Your order"), sub: "Subtotal", total: "Total", fee: E2("Envío", "Delivery"), pop: E2("Populares", "Popular"), req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE"),
       kitchen: E2("Instrucciones para la cocina", "Kitchen instructions"), kitchenPh: E2("Ej.: sin cebolla, la salsa aparte", "E.g. no onion, sauce on the side"),
       undo: E2("Deshacer", "Undo"), empty: E2("Tu pedido está vacío", "Your order is empty"), emptySub: E2("Agrega platos del menú.", "Add dishes from the menu."),
-      payNote: hayEnc ? (est.encargos.entrega ? E2("Por encargo: al pagar eliges el día, la hora y si lo recoges o te lo llevan. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: at checkout you pick the day, the time, and pickup or delivery. By card, the total is held when you send it and charged when the business accepts.") : E2("Por encargo: eliges el día y la hora al pagar, y lo recoges en el negocio. Con tarjeta, el total se retiene al enviar y se cobra cuando el negocio acepta.", "Made to order: you pick the day and time at checkout and pick it up at the business. By card, the total is held when you send it and charged when the business accepts.")) : cart.some((l) => (m.items[l.id]?.edad ?? 0) > 0) ? E2("Tu pedido lleva alcohol: se paga con tarjeta en la app y la identificación se revisa al entregar.", "Your order has alcohol: it is paid by card in the app and ID is checked at handover.") : dl ? E2("Pagas en efectivo al recibir: no se cobra nada en la app.", "You pay cash on delivery: nothing is charged in the app.") : E2("Pagas en el local al recoger: no se cobra nada en la app.", "You pay at the store when you pick up: nothing is charged in the app."),
+      payNote,
       edit: E2("Editar", "Edit"), customT: E2("Otra, con cambios", "Another, with changes"), customS: E2("Empieza con lo de la última y cambia lo que quieras.", "Starts from your last one; change what you want."),
       noAsk: E2("Repetir la última sin preguntar en este pedido", "Repeat the last one without asking in this order"), done: E2("Listo", "Done"), close: E2("Cerrar", "Close"),
     },
@@ -479,6 +510,18 @@ function Cerrado({ mn, className = "" }: { mn: Mn; className?: string }) {
   );
 }
 
+/* C-6, pieza 3 · Lo que se cayó del pedido guardado, dicho en la misma nota de «cerrado». */
+function Caidos({ mn, className = "" }: { mn: Mn; className?: string }) {
+  if (!mn.caidos) return null;
+  return (
+    <div data-caidos="" role="status" className={`flex items-start gap-[11px] rounded-2xl bg-ink/5 py-1 pl-3.5 pr-1 ${className}`}>
+      <span className="grid flex-none pt-3"><Icon name="info" size={17} /></span>
+      <div className="min-w-0 flex-1 text-pretty py-3 text-[12.5px] font-semibold leading-[1.5]">{mn.caidos.t}</div>
+      <button type="button" aria-label={mn.lbl.close} onClick={mn.caidos.onCerrar} className="grid size-11 flex-none place-items-center"><Icon name="close" size={14} strokeWidth={2.2} /></button>
+    </div>
+  );
+}
+
 /* Ficha · menú (móvil) */
 /* C-008 · menú «C» (canvas, Comida/Mercado/Tienda en la ficha nueva): cada plato en su tarjeta con foto y + (`card`) y «Lo más pedido» más grande.
    Sin `card`, la lista de siempre (la ficha Free). */
@@ -486,7 +529,9 @@ export function MenuMovil({ mn, card = false }: { mn: Mn; card?: boolean }) {
   return (
     <div data-screen-label="Ficha · menú" className="lg:hidden">
       <Cerrado mn={mn} className="mx-5 mt-4" />
+      <Caidos mn={mn} className="mx-5 mt-4" />
       {mn.canOrd && <div className="px-5 pt-4"><Modo mn={mn} /></div>}
+      {mn.busca && <BuscaMenu b={mn.busca} es={mn.es} className="px-5 pt-4" />}
       {/* 23 nov · En la ficha nueva (card) arriba ya hay pegados el nombre (44) y las pestañas (50): las categorías se pegan debajo, no detrás. */}
       <div data-mchips="" className={`sticky z-[15] mt-3 border-b border-ink/[.07] bg-white py-[11px] ${card ? "top-[151px]" : "top-[57px]"}`}>
         <div className="hs flex gap-2 overflow-x-auto px-5">{mn.chips.map((c) => <span key={c.k} data-chip={c.k} className="flex flex-none [&>*]:transition-colors [&>*]:duration-300 [&>*]:ease-out"><Chip variant={c.on ? "selected" : "filter"} onClick={c.onClick}>{c.l}</Chip></span>)}</div>
@@ -509,7 +554,7 @@ export function MenuMovil({ mn, card = false }: { mn: Mn; card?: boolean }) {
           </div>
           {c.items.map((it) => (
             <div key={it.id} className={card ? "mt-2.5 grid min-w-0" : "grid min-w-0"}>
-              <MenuItemRow lang={mn.es ? "ES" : "EN"} card={card} name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} selected={it.selected} open={it.open}
+              <MenuItemRow lang={mn.es ? "ES" : "EN"} card={card} name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} abre selected={it.selected} open={it.open}
                 onOpen={it.onOpen} onPlus={it.onPlus} onMinus={it.onMinus} onExpand={it.onExp} />
             </div>
           ))}
@@ -573,6 +618,7 @@ export function MenuDesk({ mn, unaColumna, pegaEn = 20 }: { mn: Mn; unaColumna: 
   return (
     <div className="hidden lg:block">
       <Cerrado mn={mn} className="mt-6" />
+      <Caidos mn={mn} className="mt-6" />
       <div data-screen-label="Ficha · menú · desktop" className="grid grid-cols-[170px_minmax(0,1fr)] items-start gap-8 pt-6">
         <div className="sticky flex flex-col" style={{ top: pegaEn }}>{/* 23 nov · En la ficha nueva el índice se pega debajo del nombre y las pestañas (pegaEn), no detrás. */}
           {mn.chips.map((c) => (
@@ -581,6 +627,7 @@ export function MenuDesk({ mn, unaColumna, pegaEn = 20 }: { mn: Mn; unaColumna: 
           ))}
         </div>
         <div className="min-w-0">
+          {mn.busca && <BuscaMenu b={mn.busca} es={mn.es} className="mb-6" />}
           {mn.pop.length > 0 && (
             <div data-msec="d-pop">
               <div className="font-display text-[20px] font-extrabold leading-none tracking-[-0.03em]">{mn.lbl.pop}</div>
@@ -598,7 +645,7 @@ export function MenuDesk({ mn, unaColumna, pegaEn = 20 }: { mn: Mn; unaColumna: 
               <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5">
                 {c.items.map((it) => (
                   <div key={it.id} className="grid min-w-0">
-                    <MenuItemRow lang={mn.es ? "ES" : "EN"} card name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} selected={it.selected} open={it.open}
+                    <MenuItemRow lang={mn.es ? "ES" : "EN"} card name={it.name} desc={it.desc} price={it.price} was={it.was} tags={it.tags} image={it.image} qty={it.qty} forms={it.forms} off={it.off} abre selected={it.selected} open={it.open}
                       onOpen={it.onDesk} onPlus={it.onPlusD} onMinus={it.onMinusD} onExpand={it.onExp} onEnter={it.onEnter} onLeave={it.onLeave} />
                   </div>
                 ))}
@@ -641,7 +688,8 @@ function Plato({ mn }: { mn: Mn }) {
   const E2 = (a: string, b: string) => dosIdiomas(mn.es, a, b);
   const cuerpo = (
     <>
-      <div className="relative bg-photo-bg" style={{ height: sh.desk ? 230 : 210, ...foto(sh.img, 540) }}>
+      <div className="relative bg-photo-bg" style={{ height: sh.desk ? 230 : 210, ...(sh.fotos.length ? {} : foto(sh.img, 540)) }}>
+        {sh.fotos.length > 0 && <FotosPlato fotos={sh.fotos} alto={sh.desk ? 230 : 210} es={mn.es} nombre={sh.name} />}
         {!sh.desk && <div className="absolute left-1/2 top-2.5 -ml-[19px] h-1 w-[38px] rounded-[9px] bg-white/85" />}
         <button type="button" aria-label={mn.lbl.close} onClick={sh.onClose} className="absolute right-3.5 top-3.5 grid size-11 place-items-center rounded-xl bg-white/95"><Icon name="close" size={15} strokeWidth={2.4} /></button>
       </div>
@@ -652,7 +700,7 @@ function Plato({ mn }: { mn: Mn }) {
           {sh.tags.map((t) => <Tag key={t.label} tone={t.tone}>{t.label}</Tag>)}
         </div>
         {sh.desc && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{sh.desc}</p>}
-        <Lleva tags={sh.lleva} contiene={sh.contiene} es={mn.es} />
+        <Lleva d={sh.dieta} tags={sh.lleva} contiene={sh.contiene} es={mn.es} elegidas={sh.elegidas} />
         {sh.isCustom && (
           <div className="mt-3 flex items-start gap-[9px] rounded-[13px] bg-action/[.07] px-[13px] py-[11px]">
             <span className="grid flex-none pt-px"><Icon name="edit" size={15} color="var(--tl-action)" /></span>
@@ -680,8 +728,8 @@ function Plato({ mn }: { mn: Mn }) {
     <div className={`flex flex-none items-center gap-[11px] border-t border-line bg-white ${sh.desk ? "px-5 py-3.5" : "px-4 pb-[22px] pt-3"}`}>
       {/* 9t · Guardar el plato: el cuadro del corazón de la barra de la vacante (50 px), a la izquierda del contador (decisión del 19 nov). */}
       <CorazonGuardar etiqueta={E2("Guardar plato", "Save dish")} guardado={sh.saved} onClick={sh.onSave} />
-      <div className="flex-none"><QtyStepper decLabel={mn.E2("Uno menos", "One less")} incLabel={mn.E2("Uno más", "One more")} value={sh.qty} onDec={sh.onDec} onInc={sh.onInc} /></div>
-      <div className="flex min-w-0 flex-1"><Button block disabled={sh.disabled} onClick={sh.onAdd}>{sh.cta}</Button></div>
+      {!sh.no && <div className="flex-none"><QtyStepper decLabel={mn.E2("Uno menos", "One less")} incLabel={mn.E2("Uno más", "One more")} value={sh.qty} onDec={sh.onDec} onInc={sh.onInc} /></div>}
+      <div data-no-se-pide={sh.no ? "" : undefined} className="flex min-w-0 flex-1"><Button block disabled={sh.disabled} onClick={sh.onAdd}>{sh.cta}</Button></div>
     </div>
   );
   if (sh.desk) return (

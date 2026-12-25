@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, DOC_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { cacheConAviso } from "./cache-aviso";
 import { db } from "./db";
 import { CTE, COLUMNAS, DESDE, FOTOS, conFotos, POR_PAGINA, type ConFotosJ, type Resultado } from "./categoria";
@@ -102,6 +103,10 @@ const termino = (a: string, prefijo: boolean) => {
 export const tsq = (grupos: Grupo[], y: boolean, vivo = false) =>
   grupos.map((g, i) => `(${g.a.map((a) => termino(a, vivo && i === grupos.length - 1)).join(" | ")})`).join(y ? " & " : " | ");
 
+/* 23 dic (BUS-3) · La dirección va en el documento con su propio peso (D, 1120: solo ella). «church» son las iglesias, no los 80 negocios de Church St: primero se
+   busca SIN la dirección (pesos A, B y C) y solo si nada encaja se mira también la calle, así «wyoming» sigue encontrando lo de Wyoming St. */
+export const sinDireccion = (q: string) => q.replace(/([a-z0-9]+)(:\*)?/g, (_m, w: string, p?: string) => `${w}:${p ? "*" : ""}ABC`);
+
 /* Intenciones que filtran negocios (prototipo BZ). */
 const FILTRO: Record<string, string> = {
   open: `negocio_abierto(b.id, t.t)`,
@@ -110,19 +115,22 @@ const FILTRO: Record<string, string> = {
   dlv: `b.filter_values && array['delivery','envio']`,
   pk: `b.filter_values @> array['pickup']`,
   walk: `b.filter_values && array['walkin','walk']`,
-  casa: `(b.filter_values && array['domicilio'] or b.works_from_home)`,
+  casa: `(${CON_FILTRO("b", "&&", "array['domicilio']")} or b.works_from_home)`,
   h24: `b.filter_values && array['h24','24h']`,
   // «Habla español»: solo filtra en categorías donde algún negocio lo marca (en las demás, todos lo hablan).
   esp: `(b.filter_values && array['esp','medesp'] or not exists (select 1 from businesses x where x.category_id = b.category_id and x.filter_values && array['esp','medesp']))`,
   medicaid: `b.filter_values @> array['medicaid']`,
   medicare: `b.filter_values @> array['medicare']`,
   chip: `b.filter_values @> array['chip']`,
+  ebt: `b.filter_values @> array['ebt']`,
   sinseg: `b.filter_values && array['sinseguro','escala']`,
-  sinssn: `b.filter_values && array['sinssn','itin']`,
-  free: `b.filter_values && array['gratis','sincover','gratis1','diagfree','presfree']`,
+  sinssn: CON_FILTRO("b", "&&", "array['sinssn','itin']"),
+  free: CON_FILTRO("b", "&&", "array['gratis','sincover','gratis1','diagfree','presfree']"),
 };
 
-export type Opciones = { punto: Punto; cat?: string | null; quitar?: string[]; orden?: "rel" | "near" | "best"; pagina?: number; limite?: number; vivo?: boolean };
+export type Opciones = { punto: Punto; cat?: string | null; quitar?: string[]; orden?: "rel" | "near" | "best"; pagina?: number; limite?: number; vivo?: boolean;
+  /* H-2 · El oficio del problema (lib/buscar-problema.ts): además de lo que encaja por texto, los negocios que lo tienen; y nunca «lo que más se parece». */
+  oficio?: string | null };
 export type Hallado = Resultado & { score: number };
 
 /* Negocios que encajan. Pro primero; dentro, por puntaje (o distancia / calificación). */
@@ -132,30 +140,37 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
   const ord = orden === "near" ? "mi asc nulls last" : orden === "best" ? "(case when reviews >= 5 then rating else 0 end) desc, reviews desc" : "score_q desc";
   // 9t · Entran al texto de la consulta (limit/offset): siempre enteros acotados aquí, venga de donde venga la llamada.
   const limite = Math.max(1, Math.min(50, Math.trunc(Number(o.limite ?? POR_PAGINA)) || POR_PAGINA)), off = Math.max(0, Math.min(Math.trunc(Number(o.pagina ?? 0)) || 0, 99)) * limite;
-  const correr = async (y: boolean) => {
+  const correr = async (y: boolean, calle = false, desde = off) => {
     const params: unknown[] = [o.punto.ciudad];
     const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
     const conTexto = E.grupos.length > 0;
-    const q = conTexto ? add(tsq(E.grupos, y, o.vivo)) : null;
+    const q = conTexto ? add(calle ? tsq(E.grupos, y, o.vivo) : sinDireccion(tsq(E.grupos, y, o.vivo))) : null;
     // 9t-2 · Por lo que vende cuenta su NOMBRE (prototipo: el negocio encaja por el nombre del plato, no por su descripción).
     const qn = conTexto ? add(soloNombre(tsq(E.grupos, y, o.vivo))) : null;
     const pre = conTexto ? add(`${E.grupos[0]!.w}%`) : null;
+    const ofi = o.oficio ? add(o.oficio) : null;
     // 9t-2 · Un negocio encaja por su documento o por algo que su ficha muestra (pp: NEGOCIOS_POR_PLATO, la regla de Buscar › Platos y servicios).
-    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : [])];
+    // El oficio se mira por lo que se enseña, y basta con él: quien lo tiene no necesita además que el texto encaje.
+    const porOficio = ofi ? [TIENE_SUB_A_LA_VISTA("b", `array[${ofi}]`)] : [];
+    const encaja = [...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : []), ...porOficio];
+    const aLaVista = [...(q ? [`${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', ${q})`, "b.id in (select id from pp)"] : []), ...porOficio];
+    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(encaja.length ? [`(${encaja.join(" or ")})`, `(${aLaVista.join(" or ")})`] : [])];
     const score = q
-      ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', b.search_doc, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
+      ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', ${DOC_A_LA_VISTA("b")}, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
          + (case when b.id in (select id from pp) then 2 else 0 end)`
       : `1 + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)`;
     const r = await db().query<Hallado & ConFotosJ & { total: string; score_q: number }>(
       // nosemgrep: tolatino-sql-con-texto-interpolado — filtros de FILTRO (mapa fijo), add() devuelve $n (también qn de NEGOCIOS_POR_PLATO, fijo), orden por comparación, límite y página enteros acotados
       `${CTE(o.punto)},${qn ? ` pp as (${NEGOCIOS_POR_PLATO(qn)}),` : ""} base as (select ${COLUMNAS}, ${score} as score_q ${DESDE}${w.length ? " and " + w.join(" and ") : ""})
        select base.*, count(*) over () as total, ${FOTOS("base")} from base
-        order by pro desc, ${ord}, id limit ${limite} offset ${off}`, params);
+        order by pro desc, ${ord}, id limit ${limite} offset ${desde}`, params);
     return { items: r.rows.map(({ total: _t, score_q, ...x }) => conFotos({ ...x, score: Number(score_q) }) as Hallado), total: Number(r.rows[0]?.total ?? 0) };
   };
-  if (!E.grupos.length && !filtros.length) return { items: [], total: 0, parcial: false };
-  const a = await correr(true);
-  if (a.total || E.grupos.length < 2) return { ...a, parcial: false };
+  if (!E.grupos.length && !filtros.length && !o.oficio) return { items: [], total: 0, parcial: false };
+  let a = await correr(true);
+  // La calle, solo si nada más encaja. En una página que no es la primera, vacío puede ser «ya no hay más»: lo decide la primera.
+  if (!a.total && E.grupos.length && (off === 0 || !(await correr(true, false, 0)).total)) a = await correr(true, true);
+  if (a.total || E.grupos.length < 2 || o.oficio) return { ...a, parcial: false };
   const b = await correr(false);
   return { ...b, total: Math.min(b.total, 20), parcial: b.total > 0 };
 }
@@ -191,13 +206,13 @@ export function resaltar(orig: string, grupos: Grupo[]): [string, string, string
   return best ? [orig.slice(0, best[0]), orig.slice(best[0], best[0] + best[1]), orig.slice(best[0] + best[1])] : [orig, "", ""];
 }
 
-type Sub = { id: string; cat: string; es: string; en: string; n: number; catEs: string; catEn: string; catCorto: string; catCortoEn: string; icon: string; foto: string | null };
+export type Sub = { id: string; cat: string; es: string; en: string; n: number; catEs: string; catEn: string; catCorto: string; catCortoEn: string; icon: string; foto: string | null };
 let subsCache: { at: number; ciudad: string; subs: Sub[] } | null = null;
 /* Subcategorías con cuántos negocios activos tienen en la ciudad (60 s en memoria). 9n · Sin las de una categoría apagada en la ciudad. */
-async function subcategorias(ciudad: string): Promise<Sub[]> {
+export async function subcategorias(ciudad: string): Promise<Sub[]> {
   if (subsCache && subsCache.ciudad === ciudad && Date.now() - subsCache.at < 60_000) return subsCache.subs;
   const r = await db().query<Sub>(
-    `with n as (select unnest(subcategory_ids) as id, count(*)::int as n from businesses where city_id = $1 and status = 'active' group by 1)
+    `with n as (select unnest(${SUBS_A_LA_VISTA("b")}) as id, count(*)::int as n from businesses b where b.city_id = $1 and b.status = 'active' group by 1)
      select s.id, s.category_id as cat, s.name->>'es' as es, s.name->>'en' as en, coalesce(n.n, 0) as n,
             c.name->>'es' as "catEs", c.name->>'en' as "catEn", c.short->>'es' as "catCorto", c.short->>'en' as "catCortoEn", c.icon,
             (select x.photo from jsonb_to_recordset(c.page->'rows'->0->'items') as x(match jsonb, photo text) where x.match->'subs' ? s.id limit 1) as foto

@@ -41,14 +41,14 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
     const it = await v1(`select id::text, name->>'es' as es from items where business_id = $1 and module = 'svc' and sell and status = 'live' and removed_at is null and price_cents > 0 and svc_kind = 'fijo' order by items.id limit 1`, [HOG]);
     await q(`update items set template_id = $2 where id = $1`, [it.id, TP.id]);
     const licencia = (o = {}) => q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on, state)
-      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), b.city_id, $4::date, $5 from businesses b where b.id = $1 returning id::text`, [HOG, o.kind ?? KIND, o.st ?? 'valid', o.vence ?? null, o.estado ?? null]).then((r) => r.rows[0].id);
+      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), b.city_id, $4::date, $5 from businesses b where b.id = $1 returning id::text`, [HOG, o.kind ?? KIND, o.st ?? 'valid', o.vence ?? (o.st && o.st !== 'valid' ? null : '2031-01-01'), o.estado ?? null]).then((r) => r.rows[0].id);
     const aNJ = async () => { await q(`insert into cities select (jsonb_populate_record(c, '{"id":"nj-prueba","state":"NJ","status":"on"}')).* from cities c where c.id = 'hzl'`); await q(`update businesses set city_id = 'nj-prueba' where id = $1`, [HOG]); };
 
     console.log('A · El estado del cliente (P4)');
     await deshecho(async () => {
       await licencia();
       await q(`update items set svc_kind = 'visita' where id = $1`, [it.id]); // se pide un pre-estimado sin precio cerrado
-      const dir = async (estado, zip) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, state) values ($1, 'Calle de prueba 1', $2, $3) returning id::text`, [cliente, zip, estado])).id;
+      const dir = async (estado, zip) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, state, geo, geo_quality) values ($1, 'Calle de prueba 1', $2, $3, (select geo from businesses where id = $4), 'numero') returning id::text`, [cliente, zip, estado, HOG])).id;
         await q(`update user_homes set removed_at = now() where user_id = $1 and removed_at is null`, [cliente]);
         return { dir: a, casa: (await v1(`insert into user_homes (user_id, address_id, is_default) values ($1, $2, true) returning id::text`, [cliente, a])).id }; };
       const E = L('estado-cliente'), S = L('solicitudes'), NO = /estado de tu dirección/;
@@ -136,18 +136,19 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
       const s0 = { id: equipo, role: 'admin', roleName: 'Admin', nick: 'equipo', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['lic'], puede: () => true };
       const AC = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...comun, 'apps/web/lib/admin.ts': { ...L('admin'), staff: async () => s0, auditar: async (_c, e) => { aud.push(e); } } });
       // En una sola transacción now() no se mueve: la revisión anterior se pone en el pasado, como será en la vida real.
+      const visto = async (id) => (await v1(`select ${L('licencias-comun').VISTO_LIC_SQL('l')} as v from licenses l where l.id = $1`, [id])).v;
       const caso = async (id) => (await q(`update licenses set checked_at = now() - interval '1 day' where id = $1`, [id]), await v1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, assigned_to) select 'lic', 'license', $1, id, city_id, $3 from businesses where id = $2 returning id::text`, [id, HOG, equipo])).id;
       const id = await licencia({ st: 'review' }), lic = async () => v1(`select status, expires_on::text as vence, next_review::text as rev, biz_reason, status_reason from licenses where id = $1`, [id]), us = (iso) => `${iso.slice(5, 7)}/${iso.slice(8)}/${iso.slice(0, 4)}`;
       const f = await v1(`select (fecha_en_ciudad(city_id, now()) + 40)::text as en40, (fecha_en_ciudad(city_id, now()) - 1)::text as ayer from businesses where id = $1`, [HOG]);
-      let k = await caso(id), r = await AC.decidirLicencia(k, 'valid', '', { vence: '02/30/2027' }); ok(!r.ok, `un día que no existe no entra (${r.mensaje})`);
-      r = await AC.decidirLicencia(k, 'valid', '', { vence: us(f.ayer) }); ok(!r.ok && (await lic()).status === 'review', `ni uno que ya pasó (${r.mensaje})`);
-      r = await AC.decidirLicencia(k, 'valid', '', { vence: us(f.en40) }); let x = await lic();
+      let k = await caso(id), r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id), vence: '02/30/2027' }); ok(!r.ok, `un día que no existe no entra (${r.mensaje})`);
+      r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id), vence: us(f.ayer) }); ok(!r.ok && (await lic()).status === 'review', `ni uno que ya pasó (${r.mensaje})`);
+      r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id), vence: us(f.en40) }); let x = await lic();
       ok(r.ok && x.status === 'valid' && x.vence === f.en40 && x.rev === f.en40, `verificada con su fecha; la próxima revisión no pasa de ella (${r.mensaje})`);
       ok(avisos.at(-1)?.tpl === 'biz_licencia_ok' && avisos.at(-1).b === HOG && aud.at(-1).after.vence === f.en40, 'el negocio recibe su aviso y queda en la auditoría');
       ok((await v1(`select permiso_vigente($1, $2) as v`, [HOG, CLASE])).v === true, 'y desde ese momento el permiso cuenta');
-      const nA = avisos.length; k = await caso(id); r = await AC.decidirLicencia(k, 'valid', ''); ok(r.ok && (await lic()).vence === f.en40 && avisos.length === nA, 'revisarla otra vez sin escribir fecha conserva la que tenía y no repite el aviso');
-      await q(`update licenses set checked_at = now() + interval '5 seconds', expires_on = $2::date where id = $1`, [id, f.ayer]); k = await caso(id); r = await AC.decidirLicencia(k, 'valid', ''); ok(!r.ok, `una con la fecha pasada no se da por buena sin fecha nueva (${r.mensaje})`);
-      r = await AC.decidirLicencia(k, 'not_found', 'Busqué en el registro, nota interna', { razon: 'nombre' }); x = await lic();
+      const nA = avisos.length; k = await caso(id); r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id) }); ok(r.ok && (await lic()).vence === f.en40 && avisos.length === nA, 'revisarla otra vez sin escribir fecha conserva la que tenía y no repite el aviso');
+      await q(`update licenses set checked_at = now() + interval '5 seconds', expires_on = $2::date where id = $1`, [id, f.ayer]); k = await caso(id); r = await AC.decidirLicencia(k, 'valid', '', { visto: await visto(id) }); ok(!r.ok, `una con la fecha pasada no se da por buena sin fecha nueva (${r.mensaje})`);
+      r = await AC.decidirLicencia(k, 'not_found', 'Busqué en el registro, nota interna', { razon: 'nombre', visto: await visto(id) }); x = await lic();
       ok(r.ok && x.status === 'not_found' && x.biz_reason === 'nombre' && x.status_reason === 'Busqué en el registro, nota interna', 'rechazada: el motivo para el negocio y la nota interna van aparte');
       ok(avisos.at(-1).tpl === 'biz_licencia_no' && /otra persona o negocio/.test(avisos.at(-1).v.motivo.es) && !JSON.stringify(avisos.at(-1)).includes('nota interna'), 'el aviso lleva el motivo de la lista, nunca la nota interna');
       ok(!JSON.stringify(await L('licencias').licenciasDe(HOG)).includes('nota interna'), 'y al panel tampoco llega');

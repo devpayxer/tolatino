@@ -2,7 +2,7 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { enmascarar } from "./reclamos";
-import { KIND_REPARTO } from "./reparto-comun";
+import { efectivoFaltaSql, efectivoNegocioSql, KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 
@@ -65,6 +65,7 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
              or ($4 = 'incid' and exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')))
         and ($5::timestamptz is null or (p.desde, u.id) < ($5::timestamptz, $6::uuid))
       order by p.desde desc, u.id desc limit ${POR_PAGINA_DLV + 1}`, [C, q, dig.length >= 3 ? dig : "", f.est, ca, cid]);
+  if (f.q && !r.rows.length) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: dig, texto: f.q }, "repartidores.lista", { alEscribir: true }); // S-45
   const filas = r.rows.slice(0, POR_PAGINA_DLV).map(({ desde_ts, ...x }) => ({ ...x, tel: telDe(s, x.tel), cursor: `${desde_ts}|${x.id}` }));
   const cab = (await db().query<{ total: number; linea: number; sancion: number; incid: number }>(
     `select count(distinct d.user_id)::int as total, count(distinct d.user_id) filter (where d.online and d.status = 'active')::int as linea,
@@ -77,7 +78,7 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
 
 /* ── Incidencias (la pestaña y la cola) ── */
 export type Incidencia = { id: string; kind: string; nota: Bi; status: string; numero: string | null; negocio: string | null; negocioId: string | null; rep: string; repId: string;
-  at: string; resolucion: string | null; quien: string | null; foto: string | null; prueba: string | null;
+  at: string; tz: string; resolucion: string | null; quien: string | null; foto: string | null; prueba: string | null;
   /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · La entrega es de su persona (el repartidor) o de un negocio suyo: la pantalla no ofrece «Resolver»
      (resolverIncidencia lo exige) y lo dice. Una lectura de sus cuentas y otra de sus negocios por página. Guardián equipoNoActuaSobreSuNegocio. */
   suya?: boolean; suyoNeg?: boolean };
@@ -89,7 +90,7 @@ async function marcarIncidencias(s: Staff, filas: Incidencia[]): Promise<Inciden
 // 9w-12i1 · La foto de la incidencia: la de la entrega del pedido o, en un Envío o Mandao, la del tramo (la devolución de «Nadie en el origen» primero).
 const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.status, o.number as numero, b.name as negocio, b.id as "negocioId",
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Repartidor') as rep, u.id::text as "repId",
-            to_char(i.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, i.resolution as resolucion,
+            to_char(i.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(i.city_id) as tz, i.resolution as resolucion,
             nullif(trim(coalesce(r.first_name, '') || ' ' || left(coalesce(r.last_name, ''), 1)), '') as quien,
             coalesce((select p.media_id::text from delivery_proofs p where p.operation_id = i.operation_id and p.kind = 'foto'),
                      (select lp.media_id::text from delivery_leg_proofs lp join delivery_legs l on l.id = lp.leg_id where l.operation_id = i.operation_id and lp.media_id is not null
@@ -136,7 +137,7 @@ export type Rep360 = {
   /* 9w-1 · negocio y negocioId nulos: la fila independiente (de To'Latino, sin negocio). */
   equipos: { id: string; negocio: string | null; negocioId: string | null; estado: string; vehiculo: string | null; enLinea: boolean; desde: string | null; motivo: string | null }[];
   kpi: { entregas30: number; enCurso: number; problemas30: number; conPrueba30: number; ofertas30: number; aceptadas30: number };
-  entregas: { numero: string; negocio: string; estado: string; at: string; prueba: string | null; foto: string | null; efectivo: number | null }[];
+  entregas: { numero: string; negocio: string; estado: string; at: string; tz: string; prueba: string | null; foto: string | null; efectivo: number | null; alNegocio: number | null; falto: number | null }[];
   incid: Incidencia[];
   sanciones: { id: string; kind: string; until: string | null; reason: string; at: string; por: string | null; lifted: string | null; liftReason: string | null; vigente: boolean }[];
   /* 30 nov (0258 · revisión de Fable, I2) · Es su propia persona (su cuenta, una fusionada o la cuenta en que terminó): ni sancionar ni levantar desde aquí. */
@@ -146,7 +147,7 @@ export type Rep360 = {
   indep: { estado: string; motivo: MotivoIndep | null } | null;
   /* 9w-12l2 · La calificación de los Mandaos que llevó (mandao_orders.stars): el promedio y la cuenta de los de las ciudades del rol, y las 10 últimas (número, estrellas,
      cuándo y si trae nota; la nota escrita no sale: puede traer datos de quien lo pidió). Sin calificaciones: n = 0. */
-  calif: { promedio: number | null; n: number; ultimas: { numero: string; estrellas: number; conNota: boolean; en: string }[] };
+  calif: { promedio: number | null; n: number; ultimas: { numero: string; estrellas: number; conNota: boolean; en: string; tz: string }[] };
 };
 export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
   if (!UUIDRE.test(uid)) return null;
@@ -169,9 +170,9 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
           + (select count(*)::int from delivery_offer_targets t where t.user_id = $1 and t.created_at > now() - interval '30 days') as "ofertas30",
         (select count(*)::int from delivery_offers f join delivery_drivers d on d.id = f.accepted_driver where d.user_id = $1 and f.created_at > now() - interval '30 days') as "aceptadas30"`, [uid]),
     db().query<Rep360["entregas"][number]>(`select o.number as numero, b.name as negocio, case when o.status = 'done' then 'Entregado' when o.status = 'confirmed' then 'En curso' else 'Cancelado' end as estado,
-        to_char(coalesce(o.done_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
+        to_char(coalesce(o.done_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz,
         (select string_agg(p.kind, ',' order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
-        (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo
+        (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo, ${efectivoNegocioSql()} as "alNegocio", ${efectivoFaltaSql()} as falto
         from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} order by o.id desc limit 20`, [uid]),
     db().query<Incidencia>(`${INC_SQL} where i.driver_user = $1 order by i.created_at desc limit 50`, [uid]),
     db().query<Rep360["sanciones"][number]>(`select s.id::text, s.kind, to_char(s.until at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as until, s.reason, to_char(s.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
@@ -181,7 +182,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
     db().query<{ estado: string; crudo: string | null }>(INDEP_SQL, [uid]),
     db().query<{ promedio: string | null; n: number }>(`select round(avg(m.stars)::numeric, 1)::text as promedio, count(*)::int as n from mandao_orders m
         where m.rated_driver = $1::uuid and m.stars is not null and ($2::text[] is null or m.city_id = any($2::text[]))`, [uid, C]),
-    db().query<Rep360["calif"]["ultimas"][number]>(`select o.number as numero, m.stars::int as estrellas, m.note is not null as "conNota", to_char(m.rated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as en
+    db().query<Rep360["calif"]["ultimas"][number]>(`select o.number as numero, m.stars::int as estrellas, m.note is not null as "conNota", to_char(m.rated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as en, zona_ciudad(m.city_id) as tz
         from mandao_orders m join operations o on o.id = m.operation_id where m.rated_driver = $1::uuid and m.stars is not null and ($2::text[] is null or m.city_id = any($2::text[]))
         order by m.rated_at desc, m.operation_id desc limit 10`, [uid, C]),
   ]);
@@ -257,6 +258,8 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
   const r = await tx(async (c): Promise<ResD & { quitados?: { biz: string; numero: string }[] }> => {
     if (await esSuPersona(c, s.id, uid)) return { ok: false, mensaje: E2("Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That driver account is yours, or was merged with yours: another team member decides it.") };
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`dlv-sancion:${uid}`]);
+    // S-113 · Una cuenta unida a otra ya no recibe sanciones: van a la que quedó (la base también lo exige, 0714). Si se está uniendo ahora, espera.
+    if ((await c.query<{ status: string }>(`select status from users where id = $1::uuid for key share`, [uid])).rows[0]?.status === "merged") return { ok: false, mensaje: E2("Esa cuenta se unió con otra: sanciona la que quedó.", "That account was merged into another: sanction the one that stayed.") };
     if (kind !== "aviso" && (await c.query(`select repartidor_sancionado($1::uuid) as k`, [uid])).rows[0]?.k === (kind === "baneo" ? "baneo" : "suspension")) return { ok: false, mensaje: "Ya tiene esa sanción vigente." };
     const inc = incidente && /^\d{1,18}$/.test(incidente) ? incidente : null;
     await c.query(`insert into driver_sanctions (user_id, city_id, kind, until, reason, incident_id, by_user) values ($1, $2, $3, case when $3 = 'suspension' then now() + make_interval(days => $4) end, $5, $6::bigint, $7)`,

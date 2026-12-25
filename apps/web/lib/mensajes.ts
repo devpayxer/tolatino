@@ -1,8 +1,12 @@
 import "server-only";
-import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
+import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { cfgSql } from "./config";
+import { FOTO_NEG } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { tapar } from "./compa/tapar";
+import { BORRADO_POR_PLAZO, SE_BORRA } from "./salud-mensajes";
 import { normalizarDatos } from "./texto-datos";
 import { soloLectura } from "./vista-equipo";
 import { detectarIdioma, idiomaTexto } from "./traductor";
@@ -10,7 +14,7 @@ import { detectarIdioma, idiomaTexto } from "./traductor";
 /* Mensajes cliente ↔ negocio (bloque 2p; modelo ChatThread · Message; Mi cuenta USR-MENSAJES / USR-CHAT-NEG; Panel v2 sec
    «msg»). Reglas, todas en el servidor:
    - Una conversación por vecino y negocio. Escribe cualquier vecino con cuenta a un negocio activo con dueño; el negocio
-     contesta (no escribe en frío). El contexto es el pedido o la reservación más reciente, si viene de ahí.
+     contesta (no escribe en frío; Profesionales sí puede escribir primero sobre una consulta suya: ESCRIBE_SQL). El contexto es el pedido o la reservación más reciente, si viene de ahí.
    - Sin teléfonos en el texto (de nadie): el negocio comparte el suyo con un botón y queda como mensaje del sistema.
    - Límites: 20 mensajes cada 10 minutos por persona; 8 conversaciones nuevas al día. Un negocio puede bloquear.
    - Respuesta automática fuera de horario (si el negocio la enciende): una cada 12 horas por conversación.
@@ -67,11 +71,11 @@ async function ponerFoto(c: PoolClient, fo: FotoTomada, msgId: string, quien: st
 const FOTO_NO = no("Esa foto ya no se puede mandar. Elígela otra vez.", "That photo can no longer be sent. Pick it again.");
 
 /* ── Vecino ── */
-export type Hilo = { id: string; negocio: string; nombre: string; foto: string | null; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number };
+export type Hilo = { id: string; negocio: string; nombre: string; foto: string | null; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; borra: string | null };
 export async function misHilos(userId: string, antes?: string | null): Promise<{ hilos: Hilo[]; mas: string | null }> {
   const L = (await qAcceso<Hilo & { cur: string }>({ usuario: userId }, 
-    `select t.id::text, t.business_id as negocio, b.name as nombre, t.context as ctx, t.last_text as last, t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.user_unread as unread,
-            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto,
+    `select t.id::text, t.business_id as negocio, b.name as nombre, t.context as ctx, t.last_text as last, t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.user_unread as unread, ${ISO(SE_BORRA)} as borra,
+            ${FOTO_NEG("b")} as foto,
             ${ISO("t.last_at")} || '|' || t.id as cur
        from chat_threads t join businesses b on b.id = t.business_id
       where t.user_id = $1 and t.last_text is not null and ($2::text is null or (t.last_at, t.id) < (split_part($2, '|', 1)::timestamptz, split_part($2, '|', 2)::bigint))
@@ -92,7 +96,7 @@ type FilaMsj = Omit<Msj, "foto" | "fotoEst"> & { fid: string | null; fst: string
 const MSJS = `select /* pantalla */ m.id::text, m.sender as de, case when m.hidden_at is null then m.body else '' end as t, m.hidden_at is not null as oculto, ${ISO("m.created_at")} as at, m.compa,
        case when m.sender = 'business' then (select coalesce(nullif(trim(coalesce(u.first_name, '')), ''), 'Equipo') from users u where u.id = m.sender_user_id) end as quien,
        case when m.hidden_at is null then m.lang end as lang, case when m.hidden_at is null then m.media_id::text end as fid, x.status as fst, x.uploaded_by::text as fsub
-  from chat_messages m left join media x on x.id = m.media_id where m.thread_id = $1 __filtro__ order by m.id desc limit 120`;
+  from chat_messages m left join media x on x.id = m.media_id where m.thread_id = $1 and m.hidden_reason is distinct from '${BORRADO_POR_PLAZO}' __filtro__ order by m.id desc limit 120`;
 /* Lo que la pantalla recibe de cada foto (nunca quién la subió). La vista de solo lectura del equipo (9n-23) no ve las fotos: la dirección
    privada no la dejaría pasar (no es miembro del negocio); sale «Foto» sin la foto. */
 function conFoto(L: FilaMsj[], yo: string | null): Msj[] {
@@ -107,27 +111,30 @@ function conFoto(L: FilaMsj[], yo: string | null): Msj[] {
 }
 
 export type Conversacion = { id: string | null; negocio: { id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean }; ctx: Bi | null; msjs: Msj[]; bloqueado: boolean; puede: boolean; motivo: Bi | null;
-  compaEscribe: boolean };
+  compaEscribe: boolean;
+  emergencia: boolean; salud: boolean; borra: string | null };   // la línea fija del 911 y el 988: Doctores, abogados y Profesionales (donde El Compa no contesta solo)
 /* La conversación del vecino con un negocio (aunque todavía no exista: se crea al primer mensaje). Marca leído. */
 export async function conversacionCliente(userId: string, negocio: string, opId?: string | null): Promise<Conversacion | null> {
-  const b = (await db().query<{ id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean; activo: boolean; dueño: boolean }>(
-    `select b.id, b.name as nombre, coalesce(c.name ->> 'es', b.category_id) as cat, s.rating_avg::float as rating, b.status = 'active' as activo,
+  const b = (await db().query<{ id: string; nombre: string; foto: string | null; cat: string; rating: number | null; abierto: boolean; activo: boolean; dueño: boolean; salud: boolean }>(
+    `select b.id, b.name as nombre, b.category_id = 'NEG-SALUD' as salud, coalesce(c.name ->> 'es', b.category_id) as cat, s.rating_avg::float as rating, b.status = 'active' as activo,
             coalesce(negocio_abierto(b.id, now() at time zone ci.timezone), false) as abierto,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as "dueño",
-            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto
+            ${FOTO_NEG("b")} as foto
        from businesses b join cities ci on ci.id = b.city_id left join categories c on c.id = b.category_id left join business_stats_cache s on s.business_id = b.id
       where b.id = $1`, [String(negocio ?? "")])).rows[0];
   if (!b) return null;
-  const t = (await qAcceso<{ id: string; ctx: Bi | null; blocked: boolean; unread: number; escribe: boolean }>({ usuario: userId }, 
-    `select id::text, context as ctx, blocked_at is not null as blocked, user_unread as unread, coalesce(compa_pending_until < now() + interval '2 minutes', false) as escribe
-       from chat_threads where user_id = $1 and business_id = $2`, [userId, b.id])).rows[0];
+  const t = (await qAcceso<{ id: string; ctx: Bi | null; blocked: boolean; unread: number; escribe: boolean; borra: string | null }>({ usuario: userId }, 
+    `select id::text, ${ISO(SE_BORRA)} as borra, context as ctx, blocked_at is not null as blocked, user_unread as unread, coalesce(compa_pending_until < now() + interval '2 minutes', false) as escribe
+       from chat_threads t where user_id = $1 and business_id = $2`, [userId, b.id])).rows[0];
   let ctx = t?.ctx ?? null;
   if (opId) ctx = (await contextoDe(userId, b.id, opId))?.ctx ?? ctx;
   const msjs = t ? conFoto((await qAcceso<FilaMsj>({ usuario: userId }, MSJS.replace("__filtro__", ""), [t.id])).rows.reverse(), userId) : [];
   if (t?.unread) await qAcceso({ usuario: userId }, `update chat_threads set user_unread = 0, user_read_at = now() where id = $1`, [t.id]);
   const puede = b.activo && b.dueño && !t?.blocked;
+  // Si la lectura falla, la conversación abre igual y la línea sale: de más no hace daño.
+  const emergencia = await (await import("./compa/respuesta-auto")).lineaEmergencia(b.id).catch(() => true);
   return {
-    id: t?.id ?? null, negocio: { id: b.id, nombre: b.nombre, foto: b.foto, cat: b.cat, rating: b.rating, abierto: b.abierto }, ctx, msjs, bloqueado: !!t?.blocked, puede, compaEscribe: !!t?.escribe,
+    id: t?.id ?? null, negocio: { id: b.id, nombre: b.nombre, foto: b.foto, cat: b.cat, rating: b.rating, abierto: b.abierto }, ctx, msjs, bloqueado: !!t?.blocked, puede, compaEscribe: !!t?.escribe, salud: b.salud, borra: t?.borra ?? null, emergencia,
     motivo: puede ? null : t?.blocked ? { es: "Este negocio no recibe mensajes tuyos.", en: "This business does not take messages from you." }
       : !b.dueño ? { es: "Este negocio todavía no está en To’Latino: llámalo.", en: "This business is not on To’Latino yet: call them." }
       : { es: "Este negocio no recibe mensajes ahora.", en: "This business is not taking messages now." },
@@ -162,7 +169,7 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
   if (!b || !b.activo || !b.dueño) return no("Este negocio no recibe mensajes ahora.", "This business is not taking messages now.");
   const [r10, nuevosHoy, previo] = await Promise.all([
     qAcceso<{ n: number }>({ usuario: userId }, `select count(*)::int as n from chat_messages where sender_user_id = $1 and sender = 'user' and created_at > now() - interval '10 minutes'`, [userId]),
-    qAcceso<{ n: number }>({ usuario: userId }, `select count(*)::int as n from chat_threads where user_id = $1 and created_at > now() - interval '1 day'`, [userId]),
+    qAcceso<{ n: number }>({ usuario: userId }, `select count(*)::int as n from chat_threads t where t.user_id = $1 and t.created_at > now() - interval '1 day' and exists (select 1 from chat_messages m where m.thread_id = t.id and m.sender = 'user')`, [userId]),
     qAcceso<{ id: string }>({ usuario: userId }, `select id::text from chat_threads where user_id = $1 and business_id = $2`, [userId, b.id]),
   ]);
   if ((r10.rows[0]?.n ?? 0) >= 20) return no("Estás escribiendo muy rápido. Espera unos minutos.", "You are writing too fast. Wait a few minutes.");
@@ -171,6 +178,7 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
   // tope, límites). Cualquier falla = no: todo sigue como antes.
   // 9n-7 · Con «Si no contestas en N min» o «Siempre, al instante» El Compa también contesta con el negocio abierto: el servidor decide el CUÁNDO.
   const compa = await (await import("./compa/respuesta-auto")).compaCuando(b.id, previo.rows[0]?.id ?? null, userId).catch(() => null);
+  const crisis = await (await import("./compa/respuesta-auto")).compaCrisis(b.id, L.t).catch(() => false);
   const yo = (await db().query<{ nombre: string | null; lang: string }>(`select nullif(trim(coalesce(first_name, '') || ' ' || left(coalesce(last_name, ''), 1)), '') as nombre, coalesce(lang, 'es') as lang from users where id = $1`, [userId])).rows[0];
   // 9t · El idioma del texto (para «Ver traducción»), ANTES de abrir la transacción: enviar nunca espera al traductor con la base tomada.
   const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), yo?.lang) : null;
@@ -197,7 +205,8 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
                           operation_id = coalesce($3, operation_id), context = coalesce($4::jsonb, context) where id = $1`, [t.id, corto(L.t || FOTO_TXT), ctx?.op ?? null, ctx ? JSON.stringify(ctx.ctx) : null]);
     let auto = false;
     // 7f · El Compa contesta aparte (sin que nadie espere): se marca el hilo y NO sale la fija. Si no, la respuesta fija de siempre.
-    if (compa === "ahora") await c.query(`update chat_threads set compa_pending_until = coalesce(compa_pending_until, now()) where id = $1`, [t.id]);
+    if (crisis) await c.query(`update chat_threads set compa_pending_until = coalesce(compa_pending_until, now()) where id = $1`, [t.id]);
+    else if (compa === "ahora") await c.query(`update chat_threads set compa_pending_until = coalesce(compa_pending_until, now()) where id = $1`, [t.id]);
     // 9n-7 · «Si no contestas en N min»: la espera empieza con el primer mensaje sin contestar (los que siguen no la alargan).
     else if (compa === "espera") await c.query(`update chat_threads set compa_wait_until = coalesce(compa_wait_until, now() + make_interval(mins => cfg_int('compa_auto_espera_min'))) where id = $1`, [t.id]);
     else if (b.auto && !b.abierto && !t.auto_reciente) { await ponerRespuestaFija(c, t.id, b.name, yo?.lang === "en" ? "en" : "es"); auto = true; }
@@ -206,32 +215,30 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
   if (!r.ok) return r;
   if ("avisar" in r && r.avisar) {
     await qAcceso({ usuario: userId }, `update chat_threads set biz_notified_at = now() where id = $1`, [r.id]);
-    await avisarEquipo(b.id, { cliente: yo?.nombre ?? { es: "Un cliente", en: "A customer" }, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, r.id!).catch(() => undefined);
+    await (await import("./avisos")).avisarHilo(b.id, "biz_msg", { cliente: yo?.nombre ?? { es: "Un cliente", en: "A customer" }, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, r.id!).catch(() => undefined);
   }
-  return { ok: true, id: r.id, compa: compa === "ahora", tapado: L.tapado, revision: "revision" in r && !!r.revision };   // 9n-7 · «espera» no corre el turno ya: lo hace el barrido al vencer
+  return { ok: true, id: r.id, compa: compa === "ahora" || crisis, tapado: L.tapado, revision: "revision" in r && !!r.revision };   // 9n-7 · «espera» no corre el turno ya: lo hace el barrido al vencer
 }
 /* La respuesta fija fuera de horario (2p), tal cual: la usa enviarCliente y, si El Compa no pudo contestar al final (se apagó o llegó al tope
    entre el mensaje y su respuesta), lib/compa también, para que el cliente reciba exactamente lo de siempre. */
 export const textoFijo = (nombre: string, lang: "es" | "en") => (lang === "en" ? `Thanks for writing to ${nombre}. We are closed now; we will reply when we open.` : `Gracias por escribir a ${nombre}. Ahora estamos cerrados; te contestamos cuando abramos.`);
+/* Iglesias (Seguridad · S-36): detrás de la fija va su horario de misas o cultos de siempre (lib/fe-horario.ts). Sale solo de su herramienta: no mira el mensaje. */
 export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre: string, lang: "es" | "en") {
-  const txt = textoFijo(nombre, lang);
+  const fe = (await c.query<{ id: string }>(`select t.business_id as id from chat_threads t join businesses b on b.id = t.business_id where t.id = $1 and b.category_id = 'NEG-FE'`, [threadId])).rows[0];
+  const H = fe ? await horarioHabitualFe(c, fe.id) : [];
+  const txt = `${textoFijo(nombre, lang)}${textoHorarioFe(H, lang)}`;
   await c.query(`insert into chat_messages (thread_id, sender, body) values ($1, 'auto', $2)`, [threadId, txt]);
   await c.query(`update chat_threads set last_at = now(), last_from = 'auto', last_text = $2 where id = $1`, [threadId, corto(txt)]);
 }
-/* Avisa al dueño y a quien del equipo lleva Mensajes. */
-async function avisarEquipo(negocio: string, v: Record<string, string | { es: string; en: string }>, threadId: string) {
-  const { avisar } = await import("./avisos");
-  const L = (await db().query<{ id: string }>(
-    `select distinct user_id::text as id from business_members where business_id = $1 and status = 'active' and (kind = 'owner' or 'all' = any(panel_access) or 'msg' = any(panel_access))`, [negocio])).rows;
-  for (const u of L) await avisar(u.id, "biz_msg", v, { href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId] });
-}
 
-/* ── Negocio ── */
+/* ── Negocio ──
+   23 dic (S-73) · En la vista del equipo (soloLectura) salen cuántos mensajes hay, con quién y la fecha; el texto no se lee de la base. El equipo lee una
+   conversación solo desde su caso abierto (Colas › Mensajes reportados). Guardián panelEquipoSoloLectura. */
 export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean };
 export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
   const [L, k] = await Promise.all([
     qAcceso<HiloNeg & { cur: string }>({ negocio }, 
-      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, t.last_text as last,
+      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, case when $4::boolean then null else t.last_text end as last,
               t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
               t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
@@ -239,29 +246,35 @@ export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "t
          from chat_threads t join users u on u.id = t.user_id
         where t.business_id = $1 and t.last_text is not null and ($2 = 'todas' or t.biz_unread > 0)
           and ($3::text is null or (t.last_at, t.id) < (split_part($3, '|', 1)::timestamptz, split_part($3, '|', 2)::bigint))
-        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null]),
+        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura()]),
     qAcceso<{ n: number; auto: boolean }>({ negocio }, `select (select count(*)::int from chat_threads where business_id = $1 and biz_unread > 0) as n, (select chat_auto_reply from businesses where id = $1) as auto`, [negocio]),
   ]);
   const mas = L.rows.length > 40 ? L.rows[39]!.cur : null;
   return { hilos: L.rows.slice(0, 40).map(({ cur: _c, ...h }) => { void _c; return h; }), mas, sinLeer: k.rows[0]?.n ?? 0, auto: !!k.rows[0]?.auto };
 }
-export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; equipo: { id: string; nombre: string }[] };
-export async function conversacionNegocio(negocio: string, threadId: string, yo?: string | null): Promise<ConvNeg | null> {
-  const t = (await qAcceso<{ id: string; quien: string; ctx: Bi | null; unread: number; lleva: string | null; llevaId: string | null; bloqueado: boolean; tel: boolean }>({ negocio }, 
-    `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, t.biz_unread as unread,
+export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; borra: string | null; equipo: { id: string; nombre: string }[];
+  tapada?: { n: number; desde: string | null; hasta: string | null } };
+export async function conversacionNegocio(negocio: string, threadId: string, yo?: string | null, opNum?: string | null): Promise<ConvNeg | null> {
+  const t = (await qAcceso<{ id: string; quien: string; uid: string; ctx: Bi | null; unread: number; lleva: string | null; llevaId: string | null; bloqueado: boolean; tel: boolean; borra: string | null }>({ negocio }, 
+    `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.user_id::text as uid, t.context as ctx, t.biz_unread as unread,
             t.assigned_user_id::text as "llevaId", (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
-            t.blocked_at is not null as bloqueado, t.phone_shared_at is not null as tel
+            t.blocked_at is not null as bloqueado, t.phone_shared_at is not null as tel, ${ISO(SE_BORRA)} as borra
        from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return null;
+  if (soloLectura()) {
+    const k = (await qAcceso<{ n: number; desde: string | null; hasta: string | null }>({ negocio }, `select count(*)::int as n, ${ISO("min(m.created_at)")} as desde, ${ISO("max(m.created_at)")} as hasta from chat_messages m where m.thread_id = $1`, [t.id])).rows[0];
+    return { id: t.id, quien: t.quien, ctx: t.ctx, msjs: [], lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, equipo: [], tapada: k ?? { n: 0, desde: null, hasta: null }, borra: t.borra };
+  }
   const [M, E] = await Promise.all([
     qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", ""), [t.id]),
     db().query<{ id: string; nombre: string }>(
-      `select m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '')), ''), m.display_name, 'Equipo') as nombre from business_members m join users u on u.id = m.user_id
-        where m.business_id = $1 and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or 'all' = any(m.panel_access) or 'msg' = any(m.panel_access)) order by (m.kind = 'owner') desc, m.id`, [negocio]),
+      `select m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '')), ''), m.display_name, 'Equipo') as nombre from equipo_hoy e join business_members m on m.id = e.member_id join users u on u.id = e.user_id
+        where e.business_id = $1 and e.partes && array['all', 'msg']::text[] order by (m.kind = 'owner') desc, m.id`, [negocio]),
   ]);
   // 9n-23 · En la vista del equipo (solo lectura) abrir la conversación no la marca leída: sigue «sin leer» para el dueño.
   if (t.unread && !soloLectura()) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0, biz_read_at = now() where id = $1`, [t.id]);
-  return { id: t.id, quien: t.quien, ctx: t.ctx, msjs: conFoto(M.rows.reverse(), yo ?? null), lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, equipo: E.rows };
+  const ctx = opNum ? (await contextoDe(t.uid, negocio, opNum))?.ctx ?? t.ctx : t.ctx; // C-11a · de qué mesa o pedido se le escribe
+  return { id: t.id, quien: t.quien, ctx, msjs: conFoto(M.rows.reverse(), yo ?? null), lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, borra: t.borra, equipo: E.rows };
 }
 export async function nuevosNegocio(negocio: string, threadId: string, desde: string, yo?: string | null): Promise<Msj[]> {
   const t = (await qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
@@ -271,8 +284,47 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
   return L;
 }
 
-/* El negocio contesta (quien tenga Mensajes en el panel). */
-export async function enviarNegocio(negocio: string, nombreNegocio: string, userId: string, threadId: string, texto: unknown, foto?: unknown): Promise<ResM> {
+/* C-11a · El negocio le escribe primero a su cliente, solo por algo que ese cliente tiene con él: una mesa o un pedido en curso, o cerrado hace 7 días o menos. Lo que quedó sin marcar
+   se cuenta desde su hora: una mesa vieja que nadie cerró no deja escribir para siempre. Con la conversación bloqueada, no. */
+const HACE_POCO = `(case when o.status in ('pending', 'change_proposed', 'confirmed') then greatest(o.scheduled_at, o.sent_at) else coalesce(o.done_at, o.cancelled_at, o.updated_at) end) > now() - interval '7 days'`;
+async function aQuienEscribe(negocio: string, numero: string): Promise<{ uid: string; city: string } | null> {
+  return (await qAcceso<{ uid: string; city: string }>({ negocio },
+    `select o.user_id::text as uid, o.city_id as city from operations o join users u on u.id = o.user_id
+      where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order') and u.status in ('active', 'muted') and ${HACE_POCO}
+        and not exists (select 1 from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id and t.blocked_at is not null) order by o.id desc limit 1`, [negocio, String(numero ?? "").slice(0, 20)])).rows[0] ?? null;
+}
+export const puedeEscribirle = async (negocio: string, numero: string): Promise<boolean> => !!(await aQuienEscribe(negocio, numero));
+/* Abre la conversación (o la que ya tenían, sin tocarle nada). El cliente no ve nada hasta el primer mensaje. Nadie más se puede buscar ni escribir desde aquí. */
+export async function abrirHiloDe(negocio: string, numero: string): Promise<ResM> {
+  const num = String(numero ?? "").slice(0, 20), o = await aQuienEscribe(negocio, num);
+  if (!o) return no("No se le puede escribir por esto: ya pasaron 7 días o tienes la conversación bloqueada.", "You can't message them about this: 7 days have passed or you blocked the conversation.");
+  const x = await contextoDe(o.uid, negocio, num);
+  const t = (await qAcceso<{ id: string }>({ negocio },
+    `insert into chat_threads (user_id, business_id, city_id, operation_id, context) values ($1, $2, $3, $4, $5::jsonb)
+     on conflict (user_id, business_id) do update set last_at = chat_threads.last_at returning id::text`, [o.uid, negocio, o.city, x?.op ?? null, x ? JSON.stringify(x.ctx) : null])).rows[0];
+  return t ? { ok: true, id: t.id } : no("No se pudo abrir la conversación.", "Could not open the conversation.");
+}
+
+/* PR-1 · Profesionales escribe primero, solo sobre una consulta suya viva (o recién cerrada): la persona sale de la consulta, nunca del panel, y va a la misma conversación de siempre, con
+   sus filtros y límites. No de una cancelada o rechazada, ni a quien el negocio bloqueó. Con alias o. */
+const ESCRIBE_SQL = `o.kind = 'appointment' and o.details->>'rubro' = 'pro' and persona_recibe(o.user_id) and negocio_recibe(o.business_id) and (o.status in ('pending', 'change_proposed', 'confirmed')
+    or o.status = 'done' and o.done_at > now() - interval '7 days'
+    or o.status = 'expired' and o.status_detail = 'sinmarcar' and o.updated_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")}))`;
+const CITA_HILO = /^C-\d{1,10}$/;
+export async function puedeEscribir(quien: Acceso, negocio: string, numero: string): Promise<boolean> {
+  if (soloLectura()) return false;
+  return !!(await qAcceso(quien, `select 1 from operations o where o.business_id = $1 and o.number = $2 and ${ESCRIBE_SQL}
+     and not exists (select 1 from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id and t.blocked_at is not null)`, [negocio, numero])).rowCount;
+}
+async function hiloDeConsulta(c: PoolClient, negocio: string, numero: string): Promise<string | null> {
+  return (await c.query<{ id: string }>(
+    `insert into chat_threads (user_id, business_id, city_id, operation_id, context)
+     select o.user_id, o.business_id, o.city_id, o.id, jsonb_build_object('es', 'Cita #' || o.number, 'en', 'Booking #' || o.number) from operations o where o.business_id = $1 and o.number = $2 and ${ESCRIBE_SQL}
+     on conflict (user_id, business_id) do update set operation_id = excluded.operation_id, context = excluded.context where chat_threads.blocked_at is null returning id::text`, [negocio, numero])).rows[0]?.id ?? null;
+}
+
+/* El negocio contesta (quien tenga Mensajes en el panel). `threadId`: la conversación, o el número de una consulta (C-…) para escribir primero. */
+export async function enviarNegocio(negocio: string, nombreNegocio: string, userId: string, threadId: string, texto: unknown, foto?: unknown, opNum?: string | null): Promise<ResM> {
   if (conTelefono(tapar(String(texto ?? "")).texto)) return no("Sin teléfonos en el texto: usa «Compartir mi teléfono».", "No phone numbers in the text: use “Share my phone”.");
   const f = fotoId(foto);
   const L = limpiar(texto, !!f);
@@ -283,22 +335,33 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
   const app = L.t ? (await qAcceso<{ lang: string | null }>({ negocio }, `select lang from users where id = $1`, [userId])).rows[0]?.lang : null;
   const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), app) : null;
   const r = await txAcceso({ negocio }, async (c) => {
-    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city from chat_threads where id = $1 and business_id = $2 for update`, [Number(threadId) || 0, negocio])).rows[0];
+    if (f && CITA_HILO.test(threadId)) return "foto" as const; // al escribir primero, solo texto: una foto rechazada dejaría la conversación abierta y vacía
+    const hilo = CITA_HILO.test(threadId) ? await hiloDeConsulta(c, negocio, threadId) : threadId;
+    if (!hilo) return "cita" as const;
+    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null; bloq: boolean; vacia: boolean }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city, blocked_at is not null as bloq, last_text is null as vacia from chat_threads where id = $1 and business_id = $2 for update`, [Number(hilo) || 0, negocio])).rows[0];
     if (!t) return null;
+    if (t.bloq) return "bloq" as const; // no podría contestar
+    // El primer mensaje sale con la misma regla que abrir (una consulta ya pasó la suya, arriba): una conversación vacía guardada no sirve para escribirle meses después.
+    if (t.vacia && !CITA_HILO.test(threadId) && !(await c.query(`select 1 from operations o where o.business_id = $1 and o.user_id = $2::uuid and o.kind in ('table', 'order') and ${HACE_POCO} limit 1`, [negocio, t.user])).rowCount) return "tarde" as const;
+    const x = opNum ? await contextoDe(t.user, negocio, opNum) : null;
     const fo = f ? await tomarFoto(c, f, userId) : null;
     if (f && !fo) return "foto" as const;
     const m = (await c.query<{ id: string }>(`insert into chat_messages (thread_id, sender, sender_user_id, body, media_id, lang) values ($1, 'business', $2, $3, $4::uuid, $5) returning id::text`,
       [t.id, userId, L.t, fo?.id ?? null, lang])).rows[0]!;
     if (fo) await ponerFoto(c, fo, m.id, userId, t.city);
     await c.query(`update chat_threads set last_at = now(), last_from = 'business', last_text = $2, user_unread = user_unread + 1, biz_unread = 0, biz_read_at = now(),
-                          assigned_user_id = coalesce(assigned_user_id, $3) where id = $1`, [t.id, corto(L.t || FOTO_TXT), userId]);
+                          assigned_user_id = coalesce(assigned_user_id, $3), operation_id = coalesce($4::bigint, operation_id), context = coalesce($5::jsonb, context) where id = $1`,
+      [t.id, corto(L.t || FOTO_TXT), userId, x?.op ?? null, x ? JSON.stringify(x.ctx) : null]);
     return { ...t, revision: fo?.status === "review" };
   });
   if (r === "foto") return FOTO_NO;
+  if (r === "tarde") return no("Ya pasaron 7 días de su mesa o su pedido: no puedes empezar tú la conversación.", "7 days have passed since their table or order: you can't start the conversation.");
+  if (r === "bloq") return no("Bloqueaste a esta persona: desbloquéala para escribirle.", "You blocked this person: unblock them to message them.");
+  if (r === "cita") return no("Ya no puedes escribirle por esta consulta.", "You can no longer message them about this consultation.");
   if (!r) return no("No encontramos esa conversación.", "We could not find that conversation.");
   if (r.unread === 0) {
     const { avisar } = await import("./avisos");
-    await avisar(r.user, "msg_user", { negocio: nombreNegocio, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, { href: `/cuenta/mensajes/${negocio}`, ref: ["chat", r.id] }).catch(() => undefined);
+    await avisar(r.user, "msg_user", { negocio: nombreNegocio, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, { deNegocio: negocio, href: `/cuenta/mensajes/${negocio}`, ref: ["chat", r.id], negocio }).catch(() => undefined);
   }
   return { ok: true, id: r.id, tapado: L.tapado, revision: r.revision };
 }
@@ -319,7 +382,7 @@ export async function compartirTelefono(negocio: string, userId: string, threadI
 }
 export async function asignarHilo(negocio: string, threadId: string, a: string | null): Promise<ResM> {
   if (a) {
-    const ok = (await db().query(`select 1 from business_members where business_id = $1 and user_id = $2 and status = 'active' and (kind = 'owner' or 'all' = any(panel_access) or 'msg' = any(panel_access))`, [negocio, a])).rowCount;
+    const ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['msg'])`, [negocio, a])).rowCount;
     if (!ok) return no("Esa persona no lleva Mensajes en tu equipo.", "That person does not handle Messages on your team.");
   }
   const r = await qAcceso({ negocio }, `update chat_threads set assigned_user_id = $3 where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio, a]);
@@ -355,7 +418,7 @@ export async function reportarChat(userId: string, threadId: string, lado: "user
     // 5c: si ya la había reportado y el caso se cerró, el reporte se vuelve a abrir (antes fallaba con la llave única).
     await c.query(`insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, by_business, reason, note) values ('chat', $1, $2, $3, $4, $5, $6, $7)
                    on conflict (target_kind, target_id, reporter_user_id) do update set status = 'open', reason = excluded.reason, note = excluded.note, decided_by = null, decided_at = null, created_at = now()`,
-      [t.id, t.biz, t.city, userId, lado === "business", motivo, String(nota ?? "").trim().slice(0, 300) || null]);
+      [t.id, t.biz, t.city, userId, lado === "business", motivo, tapar(String(nota ?? "").trim()).texto.slice(0, 300) || null]);
     // Abre el caso en la cola «Mensajes reportados» (uno abierto por conversación).
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('chat', 'chat_thread', $1, $2, $3)
                    on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [t.id, t.biz, t.city]);
@@ -374,9 +437,9 @@ export async function avisarFotoAprobada(media: string, staffId: string): Promis
        from chat_messages m join chat_threads t on t.id = m.thread_id join businesses b on b.id = t.business_id join users u on u.id = t.user_id
       where m.media_id = $1::uuid`, [media])).rows[0];
   if (!x || x.bloqueado) return;
-  if (x.de === "user") await avisarEquipo(x.biz, { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, texto: FOTO_TXT }, x.tid);
+  if (x.de === "user") await (await import("./avisos")).avisarHilo(x.biz, "biz_msg", { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, texto: FOTO_TXT }, x.tid);
   else if (x.de === "business") {
     const { avisar } = await import("./avisos");
-    await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid] });
+    await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { deNegocio: x.biz, href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid], negocio: x.biz });
   }
 }

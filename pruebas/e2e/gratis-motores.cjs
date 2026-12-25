@@ -53,6 +53,7 @@ async function enLaBase() {
   try {
     await C.query('begin');
     const yo = (await v1(`select id::text from users where phone = '+1${CLIENTA}'`)).id;
+    await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1 and kind = 'appointment' and sent_at > now() - interval '1 day'`, [yo]); // lo que Marisol pidió en otras pruebas no gasta su tope del día (0720)
     // Lo que cada motor pide de la clienta: su carro, su casa y que no tenga solicitudes sin contestar.
     await q(`insert into user_vehicles (user_id, year, make, model, size, is_default) values ($1, 2019, 'toyota', 'Corolla', 's', true)`, [yo]);
     const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) select $1, '100 W Broad St', '18201', city_id from businesses where id = 'hermanos-diaz-multiservicios' returning id`, [yo])).id;
@@ -79,10 +80,10 @@ await q(`update business_members set chair_deposit_cents = null where business_i
       hogar: (s, x = {}) => intenta(D, HORAS, (i, m) => VI.enviarVisita(yo, 'hermanos-diaz-multiservicios', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, acceso: 'casa', clave: id(), ...x }, E)),
       salud: (s, x = {}) => intenta(D, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id(), ...x }, E)),
       profesionales: (s, x = {}) => intenta(D, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id(), ...x }, E)),
-      fiestas: (s, x = {}) => intenta(D.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, clave: id(), ...x }, E, null)),
+      fiestas: (s, x = {}) => intenta(D.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, clave: id(), ...x }, E, null)),
       transporte: (s, x = {}) => intenta(D.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, clave: id(), visto: { total: 9999999 }, ...x }, E)),
-      noche: (s, x = {}) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, clave: id(), ...x }, E)),
-      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
+      noche: (s, x = {}) => intenta(D.slice(0, 6), [540, 570, 600, 630] /* minutos desde el mediodía */, (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, visto: { total: 1e8, deposito: 1e8, cover: 1e8, hr: false }, clave: id(), ...x }, E)),
+      educacion: async (s, x = {}) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', clave: id(), ...x }, E, null),
     };
 
     console.log('\n1 · Una reserva «Gratis» por motor, en un negocio que retiene');

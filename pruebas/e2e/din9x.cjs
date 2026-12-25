@@ -124,7 +124,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
     const det = detV(extra);
     const pi = `pi_sim_9x_${RUN}_${num}`;
     const op = primero(sql(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, party_size, subtotal_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, pay_status)
-        values ('${num}', 'trip', 'hzl', '${BV}', '${U.id}', 'confirmed', (select run_at from trip_runs where id = ${SAL}), 120, '${det}'::jsonb, 1, 4500, 4500, 'app', gen_random_uuid(), true, now(), 'held') returning id),
+        values ('${num}', 'trip', 'hzl', '${BV}', '${U.id}', 'confirmed', (select run_at from trip_runs where id = ${SAL}), 120, '${det}'::jsonb, 1, 4500, 4500, 'app', gen_random_uuid(), true, now() - interval '3 hours', 'held') returning id),
       s as (insert into run_seats (operation_id, run_id, seats) select id, ${SAL}, 1 from o),
       i as (insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, refunded_cents, card, capture_method) values ('${pi}', 4500, 0, 'acct_sim_${BV}', 'requires_capture', 0, 0, 'pm_sim_visa_${l4}', 'manual')),
       p as (insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated)
@@ -142,7 +142,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       // La página del viaje antes de sembrarlo (la acción vive en esa ruta; lo que muestre ahora no importa): la siembra va justo antes de la acción.
       await entrarComo(m, V.tel); await m.goto(B + `/viaje/${V.num}`);
       Object.assign(V, viaje(V, V.num, l4));
-      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar']);
+      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar', 2250]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by || '|' || cancel_reason from operations where number = '${V.num}'`) === 'cancelled|user|tarde', `${V.num} (···· ${l4}): el cliente canceló tarde`);
       V.pid = pidDe(V.num);
       await m.context().close();
@@ -173,7 +173,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, V3.tel); await m.goto(B + `/viaje/${V3.num}`);
       Object.assign(V3, viaje(V3, V3.num, '4242', { avisoCobro: true }));
-      const r = await accion(m, 'viajeAccion', [V3.num, 'cancelar']);
+      const r = await accion(m, 'viajeAccion', [V3.num, 'cancelar', 2250]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancel_reason from operations where number = '${V3.num}'`) === 'cancelled|tarde' && pago(V3.num) === 'partially_refunded|4500|2250' && det(V3.num, 'cobroMitad') === '2250',
         `${V3.num}: canceló tarde con el aviso ya reclamado: la regla se aplicó igual ($22.50 cobrados, $22.50 devueltos: ${pago(V3.num)})`);
       ok(cuantos(V3.num, 'viaje_cx') === '0' && cuantos(V3.num, 'biz_viaje_cx') === '0', `${V3.num}: ni viaje_cx ni biz_viaje_cx (viajes.ts: el reclamo ya estaba tomado)`);
@@ -193,7 +193,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         select id from o`));
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, E3.tel); await m.goto(B + `/privado/${E3.num}`);
-      const r = await accion(m, 'evpClienteAccion', [E3.num, 'cancelar']);
+      const r = await accion(m, 'evpClienteAccion', [E3.num, 'cancelar', null, 10000]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by || '|' || cancel_reason from operations where number = '${E3.num}'`) === 'cancelled|user|tarde' && det(E3.num, 'perdio') === 'true' && pago(E3.num) === 'captured|10000|0',
         `${E3.num}: canceló tarde con el aviso ya reclamado: el depósito se queda con el restaurante (${pago(E3.num)})`);
       ok(cuantos(E3.num, 'evp_cancelado') === '0' && cuantos(E3.num, 'evp_biz_cx') === '0', `${E3.num}: ni evp_cancelado ni evp_biz_cx (evento-privado.ts: el reclamo ya estaba tomado)`);
@@ -254,7 +254,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
   // 9 dic (modo por cuenta) · un id real (pi_ sin _sim_) solo va a Stripe con la clave puesta: la del Stripe de mentira lleva una (de mentira); la del
   // simulador, ninguna (como el sandbox sin clave).
   const conClave = { llaveYa: () => 'clave-de-mentira', llave: async () => 'clave-de-mentira' };
-  const pasarelaCon = (stripe, llaves) => cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+  const pasarelaCon = (stripe, llaves) => cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
     '../tiendas/revision': { pagoBloqueado: async () => null }, ...(llaves ? { '../llaves-proveedores': llaves } : {}) });
   const PS = pasarelaCon(async () => { throw new Error('sin Stripe'); }), PM = pasarelaCon(stripeMentira, conClave);
   // (revisión de 483a3af) · Los avisos de la cancelación tarde que el barrido manda cuando aplica la regla (cobros › avisarTardeCobrada): se anotan aquí;
@@ -268,7 +268,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
   const evpM = { avisarEvpTardeCobrado: async (num, queda, cobrado, partes = { cli: true, neg: true }) => { AV.push(['e', num, queda, cobrado, partes]); return quedo(num, partes); } };
   // El aviso lo mandó esta prueba (de mentira, UNO) o el barrido del servidor (la fila real), nunca los dos ni ninguno; y el reclamo quedó anotado.
   const unAviso = (num, tpl, L) => det(num, 'avisoCobro') === 'true' && ((L.length === 1 && cuantos(num, tpl) === '0') || (L.length === 0 && cuantos(num, tpl) === '1'));
-  const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasM,
+  const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasM,
     './viajes': viajesM, './evento-privado': evpM,
     './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC,
     './mercado': { repararMercado: async () => undefined }, './apartados': { repararApartados: async () => undefined }, './estimados': { repararEstimados: async () => undefined } });
@@ -651,7 +651,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         : (FALLA_TOPE.has(String(a?.[0])) && /'reglaCompletarIntentos', \$2::int\)/.test(q)) ? Promise.reject(new Error('la base no dejó volver el tope atrás')) : x.query(q, a)) });
       const DR = { ...D, db: () => envolver(D.db()), tx: (fn) => D.tx((c) => fn(envolver(c))) };
       const alertasR = { ...alertasM, alertar: (k, suj, x) => (FALLA_AL.has(suj) ? Promise.reject(new Error('la base no anotó la alerta')) : FALLA_AL1.delete(suj) ? Promise.reject(new Error('la base no anotó la alerta (una vez)')) : alertasM.alertar(k, suj, x)) };
-      const cobrosR = cargar('apps/web/lib/cobros.ts', { './db': DR, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasR,
+      const cobrosR = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': DR, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasR,
         './viajes': viajesM, './evento-privado': evpM, './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC,
         './mercado': { repararMercado: async () => undefined }, './apartados': { repararApartados: async () => undefined }, './estimados': { repararEstimados: async () => undefined } });
       const intentos = (x, k) => sql(`update operations set details = details || jsonb_build_object('reglaCompletarIntentos', ${k}) where id = ${x.op}`);
@@ -846,7 +846,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA_U.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso'))
           : /^update notifications set sms_id/.test(q) ? Promise.reject(new Error('la base no anotó el SMS en su aviso')) : x.query(q, a)) }; } };
         // El push: el destino de verdad usa su parámetro de canales ($3); sin canales encendidos, ningún teléfono (el stub sin el parámetro rompía la consulta).
-        const avisosR = cargar('apps/web/lib/avisos.ts', { './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => { SMSF.n++; return null; } },
+        const avisosR = cargar('apps/web/lib/avisos.ts', { './silencio': cargar('apps/web/lib/silencio.ts'), './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './aviso-neutro': { neutroDe: async () => null }, './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => { SMSF.n++; return null; } },
           './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
           './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
         // Un aviso con SMS siempre (crit, sin push): la fila queda, el SMS se pide y anotarlo en su aviso falla después → quedó (true), una fila, y su estado
@@ -865,7 +865,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         const viajesH = { avisarViajeTardeCobrado: async (num, regla, partes = { cli: true, neg: true }) => ({
           cli: !partes.cli || (await avisosR.avisar(U.id, 'cuenta_tel_cambio', { ultimos: '0000' }, { ref: ['trip', num], unaVez: `cobrada:prueba-cli:${num}` })) !== false,
           neg: !partes.neg || (await avisosR.avisarNegocio(BH, 'cuenta_tel_cambio', { ultimos: '0000' }, { ref: ['trip', num], unaVez: `cobrada:prueba:${num}` })) !== false }) };
-        const cobrosH = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasM,
+        const cobrosH = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasM,
           './viajes': viajesH, './evento-privado': evpM, './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC,
           './mercado': { repararMercado: async () => undefined }, './apartados': { repararApartados: async () => undefined }, './estimados': { repararEstimados: async () => undefined } });
         // Reciente al sembrarla (el barrido del servidor no la toma: cobro y cancelación de menos de 5 minutos) y envejecida justo antes de la pasada.

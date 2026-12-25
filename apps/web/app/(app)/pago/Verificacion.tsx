@@ -4,6 +4,7 @@
    renovación de Pro, confirmCardPayment con la tarjeta guardada): To'Latino nunca ve lo que la persona escribe en su banco. En el sandbox, el «banco»
    simulado contesta con dos botones. Después, el servidor mira la respuesta en Stripe (nunca le cree a la pantalla) y la pantalla vuelve a enviar lo
    mismo con la misma llave: nada se cobra dos veces. Cerrar no cobra nada: lo retenido se suelta solo si no se confirma a tiempo. */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { bancoSimulado, verificarPago } from "./acciones";
@@ -50,7 +51,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
   const noFuiYo = async () => {
     if (ocupado) return;
     setOcupado(true); setError("");
-    try { await despues(await bancoSimulado(v.pi, false)); } finally { setOcupado(false); }
+    try { await despues(await conRed(() => bancoSimulado(v.pi, false))); } finally { setOcupado(false); }
   };
   const cuerpo = (
     <div className="flex flex-col gap-3.5" data-pantalla="PAGO-3DS">
@@ -65,7 +66,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
         {v.que === "dia"
           ? E2(`Para quedarte la renta un día más se cobran ${money(v.monto)}, y tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To keep the rental one more day, ${money(v.monto)} is charged, and your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "tarde"
-          ? E2(`Para cobrar ${money(v.monto)} por los días tarde de tu renta, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} for the late days of your rental, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
+          ? E2(`Para cobrar ${money(v.monto)} y cerrar tu renta, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} and close your rental, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "plan"
           ? E2(`Para cobrar ${money(v.monto)} de tu plan, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} for your plan, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "patrocinio"

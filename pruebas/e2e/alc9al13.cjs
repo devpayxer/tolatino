@@ -41,13 +41,13 @@ const errApp = async (acc, s, v = []) => { try { await enApp(async (c) => { awai
 const atrasar = async (s, v = []) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(s, v); await c.query('commit'); } finally { c.release(); } };
 
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': DA, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [];
 const avisos = { avisar: async (_u, t, v) => { avisados.push({ t, v }); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push({ t, v }); return true; },
   avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': DA, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
@@ -63,8 +63,8 @@ const ID = cargar('apps/web/lib/alcohol-id.ts', { './acceso-db': AC, './alcohol-
 let AE = null, RP = null, caer = false;
 const aeNom = { __esModule: true, motivoEntrega: (...a) => AE.motivoEntrega(...a), volverConAlcohol: (...a) => AE.volverConAlcohol(...a) };
 const config = { valor: async (k) => ({ entrega_codigo_intentos: 5, oferta_seg: 60, rep_mensajes_max: 20 })[k] ?? 30, valores: async () => ({}), cfgSql: (k) => `cfg_int('${k}')` };
-RP = cargar('apps/web/lib/repartidor.ts', { './db': DA, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
-  './drive-despacho': { driveVivo: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
+RP = cargar('apps/web/lib/repartidor.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(DA), './db': DA, './avisos': avisos, './cobros': cobros, './config': config, './correo/recibos': { reciboPedido: async () => undefined },
+  './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
   './alcohol-entrega': aeNom });
 const rpNom = { __esModule: true, liquidarVueltaMercado: async (id) => { if (caer) { caer = false; throw new Error('el proceso cayó'); } return RP.liquidarVueltaMercado(id); } };
 AE = cargar('apps/web/lib/alcohol-entrega.ts', { './acceso-db': AC, './alcohol-id': ID, './db': DA, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom,

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { entrarYVolver, RUTA_ADMIN } from "@/lib/sesion-termino";
 import { hayAdmin, miembroEquipo } from "@/lib/admin";
 import { yo } from "@/lib/cuenta";
 import { Arranque } from "./Arranque";
@@ -19,8 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await yo();
-  if (!u) redirect("/entrar");
-  if (!u.first_name) redirect("/entrar");
+  if (!u?.first_name) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   const m = await miembroEquipo();
   if (!m) {
     const en = (await idioma()) === "en", E2 = (es: string, eng: string) => dosIdiomas(!en, es, eng);
@@ -46,7 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     `select id, name as nombre from cities where (cardinality($1::text[]) = 0 or id = any($1::text[])) order by (status = 'on') desc, sort, name`, [s.ciudadesRol])).rows;
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <Shell yo={{ nombre, rol: s.roleName.toUpperCase(), iniciales }} grupos={grupos} casos={{ ...(await casosAbiertos(s)), tomar: s.puede("colas", "aprobar") }} ciudades={ciudades} vista={s.ciudadVista} lang={lang}>
+    <Shell yo={{ nombre, rol: ((lang === "en" && s.roleNameEn) || s.roleName).toUpperCase(), iniciales }} grupos={grupos} casos={{ ...(await casosAbiertos(s)), tomar: s.puede("colas", "aprobar") }} ciudades={ciudades} vista={s.ciudadVista} lang={lang}>
       <Pendiente>{children}</Pendiente>
     </Shell>
     </AnchoInicial>

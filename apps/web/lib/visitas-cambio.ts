@@ -2,11 +2,14 @@ import "server-only";
 import { db } from "./db";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { vencerCitas } from "./citas-flujo";
+import { filtroHoy, licenciados } from "./citas-salud";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { moverHora, propuestaAbierta, YA_HAY_PROPUESTA } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
+import { EN, noCabeMover, PLAZO_CAMBIO } from "./plazo-negocio";
 import { cambioTarde, noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
 
-/* 22 dic · Cambiar la hora de una cita de Auto o Hogar ya hecha, con las mismas reglas que Belleza (lib/citas.ts enviarCita con `cambiar`):
+/* 22 dic · Cambiar la hora de una cita de Auto, Hogar o Doctores (DO-3, S8) ya hecha, con las mismas reglas que Belleza (lib/citas.ts enviarCita con `cambiar`):
    · pendiente = la misma solicitud con la hora nueva (y su plazo para responder empieza otra vez);
    · confirmada = el negocio acepta o no (citas-flujo › citaCambio) y mientras tanto la hora de antes sigue guardada; si el negocio confirma al instante, cambia ya;
    · una sola petición abierta por cita; su propia hora no cuenta como ocupada; la misma persona del equipo.
@@ -19,7 +22,7 @@ const no = (es: string, en: string, x: { hora?: true } = {}): ResCambio => ({ ok
 const NUM = /^C-\d{1,10}$/, NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const YA = no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here.");
 
-/* La cita SUYA, de ese negocio y de Auto o Hogar. `bloquear`: con la fila tomada (for update), dentro de la transacción que la cambia. */
+/* La cita SUYA, de ese negocio y de Auto, Hogar o Doctores. `bloquear`: con la fila tomada (for update), dentro de la transacción que la cambia. */
 async function suya(c: Q, userId: string, negocio: string, numero: string, bloquear: boolean): Promise<Fila | null> {
   // nosemgrep: tolatino-sql-con-texto-interpolado — lo único que se interpola es « for update of o», fijo aquí; los datos van en $1…$3
   return (await c.query<Fila>(
@@ -29,20 +32,22 @@ async function suya(c: Q, userId: string, negocio: string, numero: string, bloqu
             exists (select 1 from service_requests r where r.number = o.details #>> '{pre,num}' and r.user_id = o.user_id and r.mode = 'tr') as dos,
             exists (select 1 from service_requests r where r.number = o.details #>> '{pre,num}' and r.user_id = o.user_id and r.form ? 'flota') as flota
        from operations o join cities ci on ci.id = o.city_id
-      where o.number = $1 and o.user_id = $2 and o.business_id = $3 and o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar')${bloquear ? " for update of o" : ""}`, [numero, userId, negocio])).rows[0] ?? null;
+      where o.number = $1 and o.user_id = $2 and o.business_id = $3 and o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar', 'salud')${bloquear ? " for update of o" : ""}`, [numero, userId, negocio])).rows[0] ?? null;
 }
 const porque = (o: Fila): NoCambia | null => noCambia(o.det, { dos: o.dos, flota: o.flota });
 const aDom = (o: Fila) => o.det.rubro === "hogar" || o.det.dom === true;
 
 /* El negocio de esa cita puede mover horas y la persona que la tiene sigue recibiendo. El tope del mes de Free no cuenta: la cita ya se contó al reservarla. */
 async function agenda(c: Q, o: Fila): Promise<{ ok: true; x: Ctx; per: Persona; libres: (k: number) => Hueco[] } | { ok: false; msg: Bi }> {
-  const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR"], { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
+  const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR", "NEG-SALUD"], { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
   const off = x ? await puedeVisita(c, x) : "apagado";
   if (!x || (off && off !== "tope")) return { ok: false, msg: { es: "Este negocio no cambia citas en línea por ahora. Llama o escríbele.", en: "This business is not changing bookings online right now. Call or message them." } };
-  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe);
+  // Doctores · la misma regla que al pedirla (citas-salud › preparar): si el consultorio trabaja con personas con licencia, quien tiene la cita tiene que conservar la suya.
+  const salud = o.det.rubro === "salud", lic = salud ? await licenciados(c, o.biz) : null;
+  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe && (!lic?.size || lic.has(p.id)));
   if (!per) return { ok: false, msg: { es: `Quien tiene tu cita ya no recibe citas en línea. Llama o escríbele a ${x.name} para cambiarla.`, en: `Whoever has your booking no longer takes online bookings. Call or message ${x.name} to change it.` } };
   const occ = await ocupadas(c, x, o.id), dom = aDom(o);
-  return { ok: true, x, per, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ); return dom ? franjas(h) : h; } };
+  return { ok: true, x, per, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ); return dom ? franjas(h) : salud ? h.filter(filtroHoy(x, k, o.det.tele === true)) : h; } };
 }
 
 export type HorasCambio = (Pick<HorasVisita, "dias" | "sl" | "sig"> & { auto: boolean }) | { no: Bi };
@@ -72,20 +77,23 @@ export async function cambiarVisita(userId: string, negocio: string, numero: str
     if (K) return await mal({ ok: false, msg: noCambiaTxt(K, (await c.query<{ name: string }>(`select name from businesses where id = $1`, [negocio])).rows[0]!.name) });
     const A = await agenda(c, o);
     if (!A.ok) return await mal({ ok: false, msg: A.msg });
+    const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return await mal({ ok: false, msg: freno }); // S-85
     const abierta = await propuestaAbierta(c, o.id); // una sola, de cualquiera de los dos lados
     if (abierta) return await mal({ ok: false, msg: YA_HAY_PROPUESTA[abierta] });
     const ymd = fecha(A.x.hoy, i), dom = aDom(o);
     if (ymd === o.ymd && m === hm2m(o.hm)) return await mal(no("Esa es la hora que ya tienes. Elige otra.", "That is the time you already have. Pick another."));
     if (!A.libres(i).some((h) => h.m === m && h.free)) return await mal(no(dom ? "Esa franja ya no está libre. Elige otra." : "Esa hora ya no está libre. Elige otra.", dom ? "That window is no longer open. Pick another." : "That time is no longer open. Pick another.", { hora: true }));
+    const tarde = await noCabeMover(c, o.id);
+    if (tarde) return await mal({ ok: false, msg: tarde });
     if (o.status === "pending" || (A.x.pol.auto && !cambioTarde(o, A.x.pol.cxh))) {
-      if (!(await moverHora(c, { id: o.id, ymd, m, tz: A.x.tz, exp: A.x.pol.exp, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } }))) return await mal(YA);
+      if (!(await moverHora(c, { id: o.id, ymd, m, tz: A.x.tz, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } }))) return await mal(YA);
       await c.query("commit");
       return { ok: true, numero, st: o.status === "pending" ? "pend" : "ok" };
     }
-    // Confirmada: la petición vence con el plazo del negocio, y nunca después de la hora de antes ni de la nueva.
+    // Confirmada: la petición vence con el plazo del negocio (con el local abierto), siempre antes de la hora de antes y de la nueva.
     await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
-                   values ($1::bigint, 'time', $2::jsonb, $3, 'customer', least(now() + make_interval(hours => $4::int), $5::timestamptz, (($6::date + make_interval(mins => $7::int)) at time zone $8)))`,
-      [o.id, JSON.stringify({ ymd, m, member: o.mid }), userId, A.x.pol.exp, o.start, ymd, m, A.x.tz]);
+                   values ($1::bigint, 'time', $2::jsonb, $3, 'customer', ${PLAZO_CAMBIO("$8", "$4::timestamptz", EN("$5", "$6", "$7"))})`,
+      [o.id, JSON.stringify({ ymd, m, member: o.mid }), userId, o.start, ymd, m, A.x.tz, negocio]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'change_requested', 'user', $2)`, [o.id, userId]);
     await c.query("commit");
     return { ok: true, numero, st: "ok", cambio: "pend" };

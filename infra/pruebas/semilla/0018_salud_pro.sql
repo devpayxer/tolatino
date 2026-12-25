@@ -676,7 +676,7 @@ insert into business_members (business_id, kind, display_name, role, status, sho
      and not exists (select 1 from business_members where business_id = 'centro-medico-quisqueya' and display_name = 'Marisol Peña');
 insert into health_settings (business_id, insurers, uninsured, cash_cents, langs, tele, sliding, no_id, interp, walk_wait_min)
   select b.id, x.ins, b.filter_values @> '{sinseguro}' or cardinality(x.ins) = 0,
-         least(40000, greatest(2000, round(coalesce((b.category_attrs->>'cash')::numeric, 85) * 100 / 500) * 500))::int, '{es,en}',
+         case when jsonb_typeof(b.category_attrs->'cash') = 'number' then least(40000, greatest(2000, round((b.category_attrs->>'cash')::numeric * 100 / 500) * 500))::int end, '{es,en}',
          'tele' = any(b.filter_values), 'escala' = any(b.filter_values), 'sinid' = any(b.filter_values), 'interp' = any(b.filter_values),
          case when b.category_attrs ? 'wait' then least(180, greatest(0, (b.category_attrs->>'wait')::int)) end
     from businesses b, lateral (select coalesce(array(select v from jsonb_array_elements_text(case when jsonb_typeof(b.category_attrs->'ins') = 'array' then b.category_attrs->'ins' else '[]'::jsonb end) v
@@ -684,13 +684,16 @@ insert into health_settings (business_id, insurers, uninsured, cash_cents, langs
    where b.is_demo and b.category_id = 'NEG-SALUD'
   on conflict (business_id) do update set insurers = excluded.insurers, uninsured = excluded.uninsured, cash_cents = excluded.cash_cents, tele = excluded.tele, sliding = excluded.sliding,
      no_id = excluded.no_id, interp = excluded.interp, walk_wait_min = excluded.walk_wait_min where health_settings.updated_by is null;
-insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent)
+insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent, said)
   select b.id, case when k.n between 46 and 48 then 1 when k.n between 39 and 41 then 2 when k.n = 38 or k.n between 42 and 45 then 14 when k.n between 56 and 59 then 21
                     when k.n in (25, 26, 49, 50, 54, 55) then 7 else 2 end,
          case when k.n between 46 and 48 then 90 when k.n = 38 or k.n between 42 and 45 then 30 else 0 end, true,
-         case when k.n between 27 and 30 then 6 end, k.n between 27 and 30, 'plan' = any(b.filter_values), 'urgente' = any(b.filter_values)
+         case when k.n between 27 and 30 then 6 end, k.n between 27 and 30, 'plan' = any(b.filter_values), 'urgente' = any(b.filter_values), array['days', 'warr', 'est', 'cmp', 'plan', 'urgente'] || case when k.n between 27 and 30 then array['cos'] else '{}'::text[] end
     from businesses b, lateral (select coalesce(substring(b.subcategory_ids[1] from '^NEG-PRO-(\d{2})$')::int, 4) as n) k
    where b.is_demo and b.category_id = 'NEG-PRO'
   on conflict (business_id) do update set days = excluded.days, warranty_days = excluded.warranty_days, estimate_first = excluded.estimate_first, insurers_n = excluded.insurers_n,
-     compares = excluded.compares, payment_plan = excluded.payment_plan, urgent = excluded.urgent where pro_settings.updated_by is null;
+     compares = excluded.compares, payment_plan = excluded.payment_plan, urgent = excluded.urgent, said = excluded.said where pro_settings.updated_by is null;
+-- DO-2 · con qué seguros no cuesta cada servicio «gratis con tu seguro» (la misma regla de la 1074)
+update items i set svc_attrs = coalesce(i.svc_attrs, '{}'::jsonb) || jsonb_build_object('seg', to_jsonb(h.insurers))
+  from health_settings h where h.business_id = i.business_id and i.module = 'svc' and i.svc_kind = 'free' and cardinality(h.insurers) > 0 and i.business_id in (select id from businesses where is_demo) and not coalesce(i.svc_attrs, '{}'::jsonb) ? 'seg';
 commit;

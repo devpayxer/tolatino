@@ -59,7 +59,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   ok(sql(`select r.status || '|' || r.accepted_business_id from service_requests r where r.number = '${E}'`) === `taken|${H}`, 'la tomó la plomería');
   ok(sql(`select count(*) from request_targets t join service_requests r on r.id = t.request_id where r.number = '${E}' and t.status not in ('taken', 'lost')`) === '0', 'los demás quedan «la tomó otro»');
   ok(sql(`select count(*) from notifications where tpl = 'em_ok' and ref_id = '${C}'`) === '1', 'aviso al cliente: va en camino');
-  await m.goto(B + `/pre/${E}`); await m.getByText('ACEPTÓ · VA EN CAMINO').first().waitFor(); ok(!!(await vis(m.getByText(/Llega en unos \d+ min/))), 'cliente: aceptó, llega en ~N min, salida con recargo');
+  await m.goto(B + `/pre/${E}`); await m.getByText('ACEPTÓ · VA EN CAMINO').first().waitFor(); ok(!!(await vis(m.getByText(/Llega cerca de las \d{1,2}:\d\d [AP]M\. Si no llega, desde las \d{1,2}:\d\d [AP]M puedes buscar a otro\. Salida \$/))), 'cliente: aceptó, a qué hora llega y desde cuándo puede buscar a otro, con la salida');
   await m.screenshot({ path: OUT + 'e4-emergencia-acepto-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Ver en camino' })); await m.waitForURL(new RegExp(`/cita/${C}`)); await m.getByText('VA EN CAMINO').first().waitFor(); ok(true, 'Tu visita: VA EN CAMINO');
   // ── Carrera: dos negocios aceptan a la vez → gana uno ──
@@ -79,14 +79,19 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   const gano = sql(`select accepted_business_id from service_requests where id = ${rid}`), perd = gano === H ? r2 : h;
   ok(!!(await vis(perd.getByText('Ya la tomó otro negocio.'))), `el otro ve «Ya la tomó otro negocio» (ganó ${gano})`);
   // ── Nadie en 15 min ──
+  // Las dos visitas de arriba ya terminaron: con quien va en camino no se manda otra urgencia del mismo rubro (24 dic, 0738).
+  sql(`update operations set status = 'done', status_detail = null, done_at = now() where status = 'confirmed' and id in (select operation_id from service_requests where number in ('${E}', '${E2n}'))`);
   const E3 = 'E-' + sql(`select nextval('service_request_seq')`);
   const rid3 = sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by, created_at) values ('${E3}', 'em', ${MARISOL}, 'hzl', 'NEG-HOGAR', 'hogar', '${casa}', '{"svc":{"es":"Sin calefacción","en":"No heat"},"k":"emer","ek":"e:calef","nota":"","cuando":"now","casa":{"dir":"112 W Oak St, 18201","tenure":"dueno"}}'::jsonb, now() - interval '1 minute', now() - interval '2 days') returning id`).split('\n')[0];
   sql(`insert into request_targets (request_id, business_id, item_id, sort) values (${rid3}, '${H}', ${itemH}, 0)`);
   await m.goto(B + `/pre/${E3}`); await m.getByText('NADIE DISPONIBLE').first().waitFor(); ok(!!(await vis(m.getByText('LLAMA DIRECTO'))), 'nadie en 15 min: NADIE DISPONIBLE · llama directo');
   ok(sql(`select count(*) from notifications where tpl = 'em_nadie' and ref_id = '${E3}'`) === '1', 'aviso: nadie disponible, no se cobró nada');
   await m.screenshot({ path: OUT + 'e5-emergencia-nadie-m.png', fullPage: true });
-  await clic(m.getByRole('button', { name: 'Mandarla otra vez' })); await m.getByText('BUSCANDO QUIEN VAYA').first().waitFor();
+  await clic(m.getByRole('button', { name: 'Mandarla otra vez' }));
+  // 0770 · Esta no trae guardado el precio que vio (como una pedida antes): primero se le enseña el de hoy y dice que sí.
+  await m.getByText('CONFIRMA EL PRECIO').first().waitFor(); ok(sql(`select status from service_requests where id = ${rid3}`) === 'nobody', 'sin saber qué precio vio, se le enseña el de hoy antes de mandarla');
+  await clic(m.getByRole('button', { name: 'Mandarla con este precio' })); await m.getByText('BUSCANDO QUIEN VAYA').first().waitFor();
   ok(sql(`select status || '|' || (respond_by > now() + interval '14 minutes') from service_requests where id = ${rid3}`) === 'sent|true', 'mandada otra vez: 15 min nuevos');
-  await clic(m.getByRole('button', { name: 'Ya no la necesito' })); await m.getByText('CANCELADA').first().waitFor(); ok(true, 'ya no la necesito → cancelada');
+  await clic(m.getByRole('button', { name: 'Ya no la necesito' })); await clic(m.getByRole('button', { name: 'Sí, cancelarla' })); await m.getByText('CANCELADA').first().waitFor(); ok(true, 'ya no la necesito → cancelada');
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); limpiar(); await b.close(); console.log('OK');
 })().catch(async e => { console.error(e); try { for (const p of globalThis.__p || []) { await p.screenshot({ path: OUT + 'fail-' + Math.random().toString(36).slice(2, 6) + '.png', fullPage: true }); console.log('url', p.url()); } } catch {} try { limpiar(); } catch {} process.exit(1); });

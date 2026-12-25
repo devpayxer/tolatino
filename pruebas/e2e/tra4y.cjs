@@ -32,7 +32,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // Salidas que una corrida anterior movió a la 1:30 PM: se mandan lejos al pasado (no chocan con la de esta corrida).
   sql(`update trip_runs set status = 'cancelled', run_at = run_at - interval '400 days' - make_interval(mins => id::int) where business_id = '${V}' and extract(minute from run_at at time zone 'America/New_York') = 30 and run_at > now() - interval '3 days'`);
   // 9b-3 · Lo retenido sale de SU tarjeta: barajada en una base nueva, Marisol no tenía ninguna (guardián tarjetaPropia).
-  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122');
+  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122'); require('../lib/negocio-nuevo.cjs').tarjeta('5705550288');
   const b = await chromium.launch(); const err = [];
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(m, '5705550122');
   m.on('pageerror', e => err.push(e.message)); m.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
@@ -84,7 +84,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // ── 3. La última plaza no se vende dos veces: queda 1 asiento y dos reservas llegan a la vez (dos teléfonos) ──
   sql(`update trip_runs set seats_outside = 11 where id = ${R1}`); // 14 − 11 fuera − 2 en la app = 1 libre
   const y = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(y, '5705550122');
-  const h2 = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(h2, '5705550122');
+  const h2 = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(h2, '5705550288'); // S-65 · otra persona: la misma en dos teléfonos lleva una sola llave y le sale «Ya lo pediste» (llave-del-servidor)
   await reservar(y, d2, '1:00 PM', 1, false); await reservar(h2, d2, '1:00 PM', 1, false);
   const [a1, a2] = await Promise.all([clic(y.getByRole('button', { name: 'Reservar', exact: true })), clic(h2.getByRole('button', { name: 'Reservar', exact: true }))]).then(async () => {
     await new Promise((r) => setTimeout(r, 4000)); return [y.url(), h2.url()]; });

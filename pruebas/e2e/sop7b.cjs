@@ -331,7 +331,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   await p.goto(B + '/admin/soporte?tab=macros');
   ok((await texto(p)).includes(tit) && (await texto(p)).includes('APAGADA'), 'Macros: la lista con la apagada');
   await p.screenshot({ path: OUT + 'e7b-macros-1360.png', fullPage: true });
-  // El equipo ve la foto (y queda en la auditoría).
+  // El equipo ve la foto (y queda en la auditoría). S-73 · La de un caso ya resuelto, solo después de decir por qué lo vuelve a leer.
+  if (caso(TK1, 'status') === 'resolved') {
+    ok((await p.request.get(B + `/api/ayuda/foto/${foto[0]}`)).status() === 404, 'caso resuelto: sin motivo, la foto no sale');
+    ok(/"ok":true/.test(await accion(p, 'sopReleer', [TK1, 'La persona volvió a escribir'])), 'dice por qué lo vuelve a leer');
+  }
   ok((await p.request.get(B + `/api/ayuda/foto/${foto[0]}`)).status() === 200 && sql(`select count(*) from audit_entries where action = 'soporte.foto.ver' and target_id = '${TK1}'`) >= '1', 'el equipo ve la foto y queda en la auditoría');
   await p.goto(B + '/admin/soporte');
   await p.screenshot({ path: OUT + 'e7b-admin-cola-1360.png', fullPage: true });

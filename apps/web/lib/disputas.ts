@@ -9,7 +9,11 @@ import { pasarela } from "./pagos/pasarela";
    y avisa al dueño. To'Latino responde con la evidencia que ya tiene del pedido (línea de tiempo, lo que se pidió, la
    entrega, los mensajes) o acepta la devolución. Estados: needs_response → under_review → won | lost | accepted. */
 type Bi = { es: string; en: string };
+import { descuentoVisita } from "./cuenta-cita";
+import { EN_SILLA } from "./dinero-silla";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 import { usd as money } from "./dinero-comun";
+import { horaAdmin } from "./hora-admin";
 import type { ComoPago } from "./pago-local";
 export const MOTIVO: Record<string, Bi> = {
   fraudulent: { es: "Dice que no hizo la compra", en: "Says they did not make the purchase" },
@@ -20,7 +24,8 @@ export const MOTIVO: Record<string, Bi> = {
   subscription_canceled: { es: "Dice que canceló", en: "Says they cancelled" },
   general: { es: "Otro motivo del banco", en: "Other bank reason" },
 };
-const ESTADO_STRIPE: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "lost", charge_refunded: "accepted" };
+/* 24 dic · warning_closed: el banco cerró la consulta sin contracargo, el dinero se queda como estaba (won); como «lost», lo que se debía devolver parecía ya devuelto por el banco. */
+const ESTADO_STRIPE: Record<string, string> = { warning_needs_response: "needs_response", needs_response: "needs_response", warning_under_review: "under_review", under_review: "under_review", won: "won", lost: "lost", warning_closed: "won", charge_refunded: "accepted" };
 
 async function abrirCaso(c: PoolClient, disputa: string, negocio: string | null, ciudad: string | null) {
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('disputa', 'dispute', $1, $2, $3, 'alta')
@@ -81,9 +86,34 @@ export async function candadoDeDisputa(c: Pick<PoolClient, "query">, stripeId: s
 // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
   // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
 // disputa, y dice si quedó: el webhook falla si no y el reintento lo manda. undefined si no hay a quién avisar.
+/* S-105 · El cobro de una cita: el aviso habla de la cita, la abre, y le llega a quien tiene ese dinero: quien renta la silla (solo a esa persona) o, si es del negocio, a sus dueños. En lo
+   delicado, el neutro. Dice si quedó, como avisarNegocio; undefined si nadie lo puede recibir. null: no es una cita, sigue el aviso de siempre. Quien renta y no tiene «Hoy y pedidos» no
+   abre el panel: su enlace es el de su cuenta de cobro. */
+type TplCita = readonly [siempre: string, neutro: string];
+async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: TplCita, v: Record<string, string | Bi>, unaVez: string): Promise<boolean | undefined | null> {
+  const x = (await db().query<{ num: string; neutro: boolean; silla: boolean; mid: string | null; uid: string | null; activa: boolean; panel: boolean }>(
+    `select o.number as num, ${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla, m.id::text as mid, m.user_id::text as uid, coalesce(m.status = 'active', false) as activa,
+            coalesce(equipo_hoy_puede(o.business_id, m.user_id, '{ord}'), false) as panel
+       from operations o left join business_members m on m.id = coalesce(o.member_id, (select z.de_member from cita_relevos z where z.operation_id = o.id order by z.id desc limit 1)) where o.id = $1::bigint and o.kind = 'appointment'`, [d.op])).rows[0];
+  if (!x) return null;
+  const tpl = x.neutro ? neutro : siempre, vars = { num: x.num, ...v }, cita = `/panel/${d.biz}/hoy?det=cita:${x.num}`, ref: [string, string] = ["appointment", x.num], A = await import("./avisos");
+  if (!x.silla) return A.avisarNegocio(d.biz, tpl, vars, { href: cita, ref, unaVez });
+  if (!x.uid) return undefined;
+  const href = x.panel ? cita : x.activa ? `/cuenta/silla/${x.mid}` : undefined;
+  return (await A.avisar(x.uid, tpl, vars, { ...(href ? { href } : {}), ref, unaVez })) !== false;
+}
+const CITA_ABRE: TplCita = ["biz_cita_disputa", "biz_sal_disputa"], CITA_FIN: TplCita = ["biz_cita_disputa_fin", "biz_sal_disputa_fin"];
+/* S-72 (1247) · Boletos que vendió un dueño anterior: la disputa es de su dinero y se le dice a esa persona, no a quien lleva el negocio hoy. null: es del dueño de hoy (o no son boletos). */
+async function deAntes(op: string): Promise<{ uid: string | null; n: string } | null> {
+  return (await qAcceso<{ uid: string | null; n: string }>({ sistema: "disputas" }, `select v.uid::text, b.name as n from operations o join businesses b on b.id = o.business_id cross join lateral evt_venta_dueno(o.id) v where o.id = $1::bigint and not v.hoy`, [op])).rows[0] ?? null;
+}
 export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
   if (!r.biz || !r.op) return undefined;
+  const cita = await avisarDeCita({ biz: r.biz, op: r.op }, CITA_ABRE, { monto: money(monto) }, `disputa-${r.id}`).catch(() => false);
+  if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
+  const antes = await deAntes(r.op);
+  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_antes", { num, monto: money(monto), negocio: antes.n }, { href: "/soporte", unaVez: `disputa-${r.id}` }).catch(() => false) : undefined;
   return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(monto) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
 }
 
@@ -137,6 +167,8 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
   await c.query(`update disputes set closed_at = now(), updated_at = now() where id = $1::bigint and closed_at is null`, [x.id]);
   if (st === "lost") await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_lost'`, [x.id]);
   if (st === "won") await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_won'`, [x.id]);
+  // S-98 · Lo que se le debía y esperaba al banco se mira en la vuelta siguiente, no a las horas: su cita no se queda diciendo que el depósito sigue cobrado.
+  await c.query(`update refund_dues set next_at = now() where status <> 'done' and next_at > now() and operation_id = (select operation_id from disputes where id = $1::bigint)`, [x.id]);
   const k = CERRADA[st];
   if (k) {
     const q = (await c.query<{ id: string }>(
@@ -146,14 +178,67 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
       [x.id, x.city, JSON.stringify({ disputa: x.antes, caso: "abierto" }), JSON.stringify({ disputa: st, caso: "cerrado", quien: "sistema", cola: q.id })]);
   }
 }
-/* El aviso del resultado (ganada o perdida) al dueño. 3 dic (n2) · Con su llave (unaVez: uno por disputa y dueño) y diciendo si quedó, como el de la
+/* El aviso del resultado (ganada o perdida) a quien tiene ese dinero. 3 dic (n2) · Con su llave (unaVez: uno por disputa y dueño) y diciendo si quedó, como el de la
    disputa nueva: el webhook falla si no quedó y el reintento lo vuelve a pedir (antes: .catch(() => undefined) sin llave; si el proceso moría entre el
    commit y el aviso, el dueño no se enteraba nunca). undefined si no hay aviso que dar (no está ganada ni perdida, o no hay a quién). */
 export async function avisarCierreDisputa(d: { id: string; biz: string | null; op: string | null; st: string }): Promise<boolean | undefined> {
   const st = d.st;
   if (!["won", "lost"].includes(st) || !d.biz || !d.op) return undefined;
+  const resultado = st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" };
+  const cita = await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-fin-${d.id}`).catch(() => false);
+  if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
-  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+  const antes = await deAntes(d.op);
+  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_end_antes", { num, resultado, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-fin-${d.id}` }).catch(() => false) : undefined;
+  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+}
+
+/* 24 dic · Hasta hoy, una consulta que el banco cerraba sin contracargo quedaba como «perdida» y se le dijo al negocio que ganó el cliente. A cada perdida se le pregunta su estado real una
+   vez: si era una consulta, pasa a ganada (0611 solo lo deja en ese caso), la devolución fallida que se dio por pagada por el banco vuelve a quedar sin resolver y el negocio recibe la corrección. */
+export async function revisarConsultas(n = 20): Promise<{ miradas: number; corregidas: number }> {
+  const L = (await qAcceso<{ id: string; sid: string }>({ sistema: "disputas" }, `select id::text, stripe_dispute_id as sid from disputes where status = 'lost' and checked_at is null order by disputes.updated_at, disputes.id limit $1`, [n])).rows;
+  let miradas = 0, corregidas = 0;
+  for (const d of L) try {
+    const st = await pasarela.disputaEstado(d.sid);
+    if (st === null) { await alFinal(d.id); continue; } // no contestó: al final de la fila
+    miradas++;
+    const r = await txAcceso({ sistema: "disputas" }, async (c) => {
+      await candadoDeDisputa(c, d.sid);
+      const x = (await c.query<{ id: string; biz: string | null; op: string | null; city: string | null; pid: string | null }>(`select id::text, business_id as biz, operation_id::text as op, city_id as city, payment_id::text as pid from disputes where id = $1::bigint and status = 'lost' and checked_at is null for update`, [d.id])).rows[0];
+      if (!x) return null;
+      if (st !== "warning_closed") { await c.query(`update disputes set checked_at = now() where id = $1::bigint`, [x.id]); return null; }
+      await c.query(`update disputes set status = 'won', inquiry_closed_at = now(), checked_at = now(), updated_at = now() where id = $1::bigint`, [x.id]);
+      const dv = (await c.query<{ id: string }>(`update refunds set chargeback_at = null, chargeback_dispute_id = null where chargeback_dispute_id = $1::bigint returning id::text`, [x.id])).rows;
+      // Otra disputa perdida de verdad en el mismo cobro sigue mandando en él, y cubre lo suyo.
+      if (x.pid && !(await c.query(`select 1 from disputes where payment_id = $1::bigint and status in ('lost', 'accepted') limit 1`, [x.pid])).rowCount) await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = $1::bigint and failure_code = 'dispute_lost'`, [x.pid]);
+      else if (x.pid) await c.query(`select refunds_al_banco($1::bigint)`, [x.pid]);
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('system', null, 'disputa.consulta_corregida', 'dispute', $1, $2, $3::jsonb, $4::jsonb)`,
+        [x.id, x.city, JSON.stringify({ disputa: "lost" }), JSON.stringify({ disputa: "won", banco: st, devoluciones_sin_resolver: dv.map((z) => z.id) })]);
+      // La alerta de cada devolución que vuelve a faltar se había cerrado sola con la disputa: se abre otra vez aquí mismo. La que resolvió una persona del equipo no se toca.
+      const falta = !dv.length ? [] : (await c.query<{ id: string; amt: number }>(`select r.id::text, r.amount_cents as amt from refunds r where r.id = any($1::bigint[]) and r.status = 'failed' and r.chargeback_at is null
+          and coalesce((select n.action from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'refund_failed' and a.subject_id = r.id::text order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano')`, [dv.map((z) => z.id)])).rows;
+      const avisa: Alerta[] = [];
+      for (const z of falta) { const a = { monto: z.amt, negocio: x.biz, ciudad: x.city, detalle: DE_CONSULTA(z.amt) }; if (await (await import("./dinero-alertas")).alertarEnTx(c, "refund_failed", z.id, a)) avisa.push(a); }
+      return { ...x, avisa };
+    });
+    if (!r) continue;
+    corregidas++;
+    for (const a of r.avisa) await (await import("./dinero-alertas")).avisarAlEquipo("refund_failed", a);
+    await avisarCorreccion(r);
+  } catch (e) { console.error("consulta del banco sin revisar", d.id, e); await alFinal(d.id).catch(() => undefined); } // una que falla no frena a las demás
+  // El aviso que se cortó después de guardar: con su llave sale una sola vez.
+  for (const r of (await qAcceso<{ id: string; biz: string | null; op: string | null }>({ sistema: "disputas" }, `select id::text, business_id as biz, operation_id::text as op from disputes where inquiry_closed_at > now() - interval '2 days' order by disputes.id limit 50`)).rows) await avisarCorreccion(r);
+  return { miradas, corregidas };
+}
+const alFinal = (id: string) => txAcceso({ sistema: "disputas" }, (c) => c.query(`update disputes set updated_at = now() where id = $1::bigint`, [id]));
+type Alerta = { monto: number; negocio: string | null; ciudad: string | null; detalle: Bi };
+const DE_CONSULTA = (cents: number): Bi => ({ es: `El banco solo hizo una consulta y no le devolvió nada a la persona: su devolución de ${money(cents)} sigue sin llegar. Devuélvela otra vez.`, en: `The bank only made an inquiry and returned nothing to the person: their ${money(cents)} refund still has not arrived. Refund it again.` });
+async function avisarCorreccion(d: { id: string; biz: string | null; op: string | null }) {
+  if (!d.biz || !d.op) return;
+  const resultado = { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" };
+  if ((await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-consulta-${d.id}`).catch(() => false)) !== null) return;
+  const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
+  await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-consulta-${d.id}` }).catch(() => false);
 }
 
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
@@ -171,7 +256,7 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
        from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id join users u on u.id = o.user_id
        join cities c on c.id = o.city_id left join payments p on p.id = d.payment_id where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return null;
-  const hora = (iso: string) => new Intl.DateTimeFormat("es-US", { timeZone: o.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const hora = (iso: string) => horaAdmin(iso, false, { timeZone: o.tz });
   // 9n · La prueba de la entrega (foto privada o el código del cliente), con su hora: va en la constancia.
   const PE = (await db().query<{ kind: string; at: string }>(`select kind, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_proofs where operation_id = (select operation_id from disputes where id = $1::bigint) order by at`, [disputa]).catch(() => ({ rows: [] as { kind: string; at: string }[] }))).rows;
   const [L, E, M] = await Promise.all([
@@ -224,23 +309,24 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
 /* 22 dic (D4) · Las líneas del recibo de una cita: lo reservado (si el estimado no lo reemplazó), cada línea aprobada en lo final y sin su impuesto, y el descuento del
    diagnóstico o la visita. Subtotal = total − impuesto, siempre; si algo no se explica con las líneas (el precio final de un «desde»), va dicho como ajuste. */
 async function reciboCita(op: string, L: { q: number; n: string; t: number }[], staffId: string | null | undefined): Promise<{ lineas: string[]; sub: number; pie: string[] } | null> {
-  const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; cierra: boolean; app: number; falta: number | null; como: ComoPago | null; dep: number }>(quienDisp(staffId),
-    `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, o.status = 'done' and o.status_detail = 'done' as cierra, cita_en_persona(o.id) as falta, o.local_paid as como,
+  const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; minimo: boolean; cierra: boolean; app: number; falta: number | null; ya: number | null; como: ComoPago | null; dep: number }>(quienDisp(staffId),
+    `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, coalesce(e.visit_min, false) as minimo, o.status = 'done' and o.status_detail = 'done' as cierra, cita_por_pagar(o.id) as falta, cita_en_persona(o.id) - cita_por_pagar(o.id) as ya, o.local_paid as como,
             case when o.details->>'rubro' in ('auto', 'hogar') then cita_deposito(o.id) else 0 end as dep,
             coalesce((select sum(p.amount_cents) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as app
-       from operations o left join lateral (select x.base_cents, x.credit_cents from estimates x where x.operation_id = o.id and x.status <> 'superseded' order by x.version desc limit 1) e on true
+       from operations o left join lateral (select x.base_cents, x.credit_cents, x.visit_min from estimates x where x.operation_id = o.id and x.status <> 'superseded' order by x.version desc limit 1) e on true
       where o.id = $1::bigint and o.kind = 'appointment'`, [op])).rows[0];
   if (!o) return null;
-  const E = o.cierra ? (await db().query<{ n: string; t: number; extra: boolean }>(
-    `select l.title->>'es' as n, l.is_extra as extra, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
+  const E = o.cierra ? (await db().query<{ n: string; t: number; fin: number; extra: boolean }>(
+    `select l.title->>'es' as n, l.is_extra as extra, coalesce(l.final_cents, l.line_total_cents) as fin, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
        from estimate_lines l where l.operation_id = $1::bigint and l.decision = 'ok' and (l.is_extra or l.estimate_id = (select x.id from estimates x where x.operation_id = $1::bigint and x.status <> 'superseded' order by x.version desc limit 1)) order by l.is_extra, l.sort, l.id`, [op])).rows : [];
   const reemplaza = o.cierra && o.base === 0, F: [string, number][] = [...(reemplaza ? [] : L.map((x): [string, number] => [`${x.q} x ${x.n}`, x.t])), ...E.map((x): [string, number] => [`1 x ${x.n} (${x.extra ? "approved extra / extra aprobado" : "approved / aprobado"})`, x.t])];
-  if (o.credit && E.some((x) => !x.extra)) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -o.credit]);
+  const desc = descuentoVisita(o.credit, E.reduce((n, x) => n + x.fin, 0), E.some((x) => !x.extra), o.minimo); // la misma cuenta que el total
+  if (desc) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -desc]);
   const sub = o.total - o.tax, dif = sub - F.reduce((n, [, t]) => n + t, 0);
   if (dif && !L.length && !reemplaza) F.unshift(["Booked service / Servicio reservado", dif]);
   else if (dif) F.push([dif > 0 && o.cierra && o.dep === o.total ? "Deposit kept by the business / Depósito que se queda el negocio" : "Adjustment to the final price / Ajuste al precio final", dif]);
   const m = (n: number) => (n < 0 ? `-${money(-n)}` : money(n));
-  return { lineas: F.map(([n, t]) => `${n}  ${m(t)}`), sub, pie: [`Card payments in the app / Tarjeta en la app: ${money(o.app)}`, ...(o.falta ? [`${!o.como ? "Payable to the business in person / Se le paga al negocio en persona" : o.como === "unpaid" ? "Not paid yet, according to the business / Sin pagar todavía, según el negocio" : "Paid to the business in person, according to the business / Pagado al negocio en persona, según el negocio"}: ${money(o.falta)}`] : [])] };
+  return { lineas: F.map(([n, t]) => `${n}  ${m(t)}`), sub, pie: [`Card payments in the app / Tarjeta en la app: ${money(o.app)}`, ...(o.ya ? [`Paid to the business in person, according to the business / Pagado al negocio en persona, según el negocio: ${money(o.ya)}`] : []), ...(o.falta ? [`${!o.como ? "Payable to the business in person / Se le paga al negocio en persona" : o.como === "unpaid" ? "Not paid yet, according to the business / Sin pagar todavía, según el negocio" : "Paid to the business in person, according to the business / Pagado al negocio en persona, según el negocio"}: ${money(o.falta)}`] : [])] };
 }
 type Archivo = { kind: "recibo" | "conversacion" | "entrega" | "foto_entrega"; cuerpo: Buffer; nombre: string; mime?: "application/pdf" | "image/jpeg" };
 const TEL = /\+?1?\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}/g;
@@ -249,11 +335,12 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   if (!e) return [];
   const { pdfTexto } = await import("./pdf-simple");
   const o = (await db().query<{ op: string; num: string; total: number; sub: number; tax: number; env: number; tip: number; negocio: string; dir: string | null }>(
-    `select o.id::text as op, o.number as num, o.total_cents as total, coalesce(o.subtotal_cents, 0) as sub, coalesce(o.tax_cents, 0) as tax, coalesce(o.delivery_cents, 0) as env, coalesce(o.tip_cents, 0) as tip,
+    `select o.id::text as op, o.number as num, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, coalesce(case when o.mayoreo then k.sub else o.subtotal_cents end, 0) as sub, coalesce(case when o.mayoreo then k.tax else o.tax_cents end, 0) as tax, coalesce(case when o.mayoreo then k.envio else o.delivery_cents end, 0) as env, coalesce(o.tip_cents, 0) as tip,
             b.name as negocio, b.address as dir
-       from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id where d.id = $1::bigint`, [disputa])).rows[0];
+       from disputes d join operations o on o.id = d.operation_id join businesses b on b.id = o.business_id left join lateral mayoreo_cuenta(o.id) k on o.mayoreo where d.id = $1::bigint`, [disputa])).rows[0];
   if (!o) return [];
-  const L = (await db().query<{ q: number; n: string; t: number }>(`select qty as q, coalesce(linea_nombre(item_id, name, operation_id) ->> 'es', name::text, '') as n, line_total_cents as t from operation_lines where operation_id = $1::bigint order by id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
+  // Al por mayor: las cajas que de verdad quedaron (con «Tengo menos» o «Faltó algo» son menos que las pedidas).
+  const L = (await db().query<{ q: number; n: string; t: number }>(`select l.qty - coalesce(m.q_falta, 0) as q, coalesce(linea_nombre(l.item_id, l.name, l.operation_id) ->> 'es', l.name::text, '') as n, l.line_total_cents - coalesce(m.q_falta, 0) * coalesce(l.unit_price_cents, 0) as t from operation_lines l left join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = $1::bigint and (m.line_id is null or l.status = 'ok' and l.qty > m.q_falta) order by l.id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
   // 22 dic (D4) · Una cita cobra lo reservado, lo aprobado del estimado y de «algo más», menos el descuento: el recibo lleva esas líneas y cuadra con su total final.
   const cita = await reciboCita(o.op, L, staffId);
   const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 
@@ -272,7 +359,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   const entrega = pdfTexto(`Delivery and timeline / Entrega y línea de tiempo · #${o.num}`, [...e.lineas, ...(e.envio ? ["", `Delivered to / Entregado en: ${e.envio}`] : [])]);
   // 9n · La foto de la entrega (L1690): la misma imagen privada que tomó el repartidor (sin metadatos), si todavía está en el almacén.
   const foto: Archivo[] = [];
-  const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
+  const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null and not retencion_viva(m.id)`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
   if (fm) { try { foto.push({ kind: "foto_entrega", cuerpo: await (await import("./medios")).leerObjeto(fm.url), nombre: `foto-entrega-${o.num}.jpg`, mime: "image/jpeg" }); } catch { /* sin almacén: va la constancia */ } }
   return [{ kind: "recibo", cuerpo: recibo, nombre: `recibo-${o.num}.pdf` }, { kind: "conversacion", cuerpo: conversacion, nombre: `conversacion-${o.num}.pdf` }, { kind: "entrega", cuerpo: entrega, nombre: `entrega-${o.num}.pdf` }, ...foto];
 }

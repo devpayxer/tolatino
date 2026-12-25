@@ -2,6 +2,7 @@
 /* APP-NEG-PEDIDO-AYUDA · móvil y desktop (prototipo helpVals, pedido entregado): qué pasó (falta, equivocado, frío, dañado y,
    en delivery, tarde o no llegó; pago; otro), qué platos y cuántos, qué te gustaría y un detalle. Todo es una solicitud al
    negocio: responde en las horas de Configuración (ayuda_negocio_h, `plazoH`); si no, To'Latino revisa. Con tarjeta, la devolución vuelve a la tarjeta; en el local, se arregla con el negocio. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 const CON_FOTO = new Set<Motivo>(["danado", "equivocado", "falta"]); // P-2b · solo en un encargo; el servidor lo vuelve a mirar
 const POR_PLATO = new Set<Motivo>(["falta", "equivocado", "frio", "danado"]);
 
-export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntregado, lineas, plazoH, es }: { p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; noEntregado: boolean /* P-2b · el negocio lo cerró sin entregarlo */; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
+export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, soloNoListo, tambienNoLlego, noRecogido, noEntregado, lineas, plazoH, es }: { soloNoListo: boolean; tambienNoLlego: boolean; noRecogido: boolean; /* S-89 */ p: PedidoVista; puede: boolean; delivery: boolean; repone: boolean /* P-2b · un encargo no se repone */; conFoto: boolean; soloNoLlego: boolean; noEntregado: boolean /* P-2b · el negocio lo cerró sin entregarlo */; lineas: ItemAyuda[]; plazoH: number; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [k, setK] = useState<Motivo | null>(null), [sel, setSel] = useState<Record<string, number>>({}), [quiere, setQuiere] = useState<Quiere>("avisar");
@@ -34,10 +35,11 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntr
     danado: ["water", E2("Llegó dañado o derramado", "Damaged or spilled"), E2("Derramado, aplastado o con el envase roto", "Spilled, crushed or broken container")],
     tarde: ["clock", E2("Llegó tarde", "Arrived late"), E2("Después de la hora que te dijeron", "After the time they told you")],
     nollego: ["home", E2("No me llegó", "It never arrived"), noEntregado ? E2("El negocio dice que no se entregó y no estás de acuerdo", "The business says it was not delivered and you disagree") : soloNoLlego ? E2("Ya debió llegar y no lo tienes", "It should have arrived by now and you don't have it") : E2("Lo marcaron entregado y no lo tienes", "Marked delivered and you don't have it")],
+    nolisto: ["clock", E2("No estaba listo", "It was not ready"), noRecogido ? E2("Fuiste y no te lo dieron, o no estaba", "You went and it was not there or not ready") : E2("Ya pasó su hora y no te lo dieron", "Its time has passed and you did not get it")],
     pago: ["card", E2("Problema con el pago", "Payment issue"), p.pago ? E2(`Lo que se cobró en tu ${p.pago.tarjeta ?? "tarjeta"}`, `What was charged to your ${p.pago.tarjeta ?? "card"}`) : E2("Lo que pagaste al recibir o en el local", "What you paid on delivery or in store")],
     otro: ["chat", E2("Otro problema", "Something else"), E2(`Cuéntale a ${p.negocio.nombre} qué pasó`, `Tell ${p.negocio.nombre} what happened`)],
   };
-  const keys: Motivo[] = noEntregado ? ["nollego", "pago", "otro"] : soloNoLlego ? ["nollego"] : delivery ? ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"] : ["falta", "equivocado", "frio", "danado", "pago", "otro"];
+  const keys: Motivo[] = noRecogido ? ["nolisto", "pago", "otro"] : soloNoListo ? ["nolisto", ...(tambienNoLlego ? ["nollego" as const] : [])] : noEntregado ? ["nollego", "pago", "otro"] : soloNoLlego ? ["nollego"] : delivery ? ["falta", "equivocado", "frio", "danado", "tarde", "nollego", "pago", "otro"] : ["falta", "equivocado", "frio", "danado", "pago", "otro"];
   const porPlato = !!k && POR_PLATO.has(k), items = lineas.filter((l) => (sel[l.n] ?? 0) > 0).map((l) => ({ n: l.n, q: sel[l.n]! }));
   const pasos = !k ? [] : porPlato ? ["platos", "det"] : ["det"], step = pasos[paso] ?? "home";
   const reponer = repone && (porPlato || k === "nollego");
@@ -60,7 +62,7 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntr
     <div className="px-1 text-pretty text-[13px] font-medium leading-[1.55] text-ink/60">{E2(`Todo es una solicitud a ${p.negocio.nombre}: responde en ${horasTxt(plazoH, true)}; si no, To’Latino revisa.`, `Everything is a request to ${p.negocio.nombre}: they reply within ${horasTxt(plazoH, false)}; if not, To’Latino reviews it.`)}</div>
     <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
       {keys.map((x, j) => (
-        <button key={x} type="button" onClick={() => { setK(x); setPaso(0); setSel({}); setFoto(""); setQuiere(repone && (POR_PLATO.has(x) || x === "nollego") ? "reponer" : delivery && x === "nollego" ? "devolver" : "avisar"); }} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${j ? "border-t border-ink/[.07]" : ""}`}>
+        <button key={x} type="button" onClick={() => { setK(x); setPaso(0); setSel({}); setFoto(""); setQuiere(repone && (POR_PLATO.has(x) || x === "nollego") ? "reponer" : (delivery && x === "nollego") || x === "nolisto" ? "devolver" : "avisar"); }} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${j ? "border-t border-ink/[.07]" : ""}`}>
           <span className="grid size-10 flex-none place-items-center rounded-xl bg-[rgba(75,55,245,.1)]"><Icon name={R[x][0]} size={18} color="var(--tl-action)" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold">{R[x][1]}</span><span className="mt-0.5 block text-[12px] font-medium text-ink/60">{R[x][2]}</span></span>
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />
@@ -88,7 +90,7 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntr
         <div className={K}>{E2("¿QUÉ TE GUSTARÍA?", "WHAT WOULD YOU LIKE?")}</div>
         <div className="mt-2.5 flex flex-col gap-2">
           {([...(reponer ? [["reponer", E2("Que me lo repongan", "Replace it"), E2("Pides que te lo vuelvan a mandar, sin costo", "You ask them to send it again, at no cost")]] : []),
-            ["devolver", !repone && k === "nollego" ? E2("Que me devuelvan el dinero", "Refund my money") : E2("Que me devuelvan lo de esos platos", "Refund those dishes"), p.pago ? E2(`Si lo aprueban, vuelve a tu ${p.pago.tarjeta ?? "tarjeta"} en 3 a 5 días hábiles`, `If approved, it goes back to your ${p.pago.tarjeta ?? "card"} in 3 to 5 business days`) : E2("Pagaste al recibir o en el local: lo arreglas con el negocio", "You paid on delivery or in store: you settle it with the business")],
+            ["devolver", (!repone && k === "nollego") || k === "nolisto" ? E2("Que me devuelvan el dinero", "Refund my money") : E2("Que me devuelvan lo de esos platos", "Refund those dishes"), p.pago ? E2(`Si lo aprueban, vuelve a tu ${p.pago.tarjeta ?? "tarjeta"} en 3 a 5 días hábiles`, `If approved, it goes back to your ${p.pago.tarjeta ?? "card"} in 3 to 5 business days`) : E2("Pagaste al recibir o en el local: lo arreglas con el negocio", "You paid on delivery or in store: you settle it with the business")],
             ["avisar", E2("Solo quiero que lo sepan", "I just want them to know"), E2("Para que no vuelva a pasar", "So it doesn't happen again")]] as [Quiere, string, string][]).map(([v, l, s]) => (
             <button key={v} type="button" role="radio" aria-checked={quiere === v} onClick={() => setQuiere(v)} className={`flex items-center gap-3 rounded-[14px] border px-3.5 py-3 text-left ${quiere === v ? "border-ink border-[1.5px]" : "border-ink/[.1]"}`}>
               <span className={`box-border grid size-5 flex-none place-items-center rounded-full border-[1.5px] ${quiere === v ? "border-ink bg-ink" : "border-ink/25"}`}>{quiere === v && <span className="size-2 rounded-full bg-white" />}</span>
@@ -120,14 +122,14 @@ export function Ayuda({ p, puede, delivery, repone, conFoto, soloNoLlego, noEntr
           <button type="button" aria-label={E2("Volver", "Back")} onClick={volver} className="grid size-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={18} strokeWidth={2} /></button>
           <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{titulo}</div><div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{meta}</div></div>
         </div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{cuerpo}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{cuerpo}</div>
         {boton && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 pb-5 pt-3 backdrop-blur-[14px]"><div className="flex">{boton}</div></div>}
       </div>
       <div data-screen-label="APP-NEG-PEDIDO-AYUDA · desktop" className="mx-auto hidden max-w-[720px] lg:block">
         <button type="button" onClick={volver} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{step === "home" ? E2("Volver al pedido", "Back to order") : E2("Ayuda con el pedido", "Order help")}</button>
         <div className="mt-4 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{meta}</div>
         <h1 className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.04em]">{titulo}</h1>
-        <div className="mt-[18px] flex flex-col gap-3.5">{error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{cuerpo}{boton && <div className="flex max-w-[320px]">{boton}</div>}</div>
+        <div className="mt-[18px] flex flex-col gap-3.5">{error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}{cuerpo}{boton && <div className="flex max-w-[320px]">{boton}</div>}</div>
       </div>
     </div>
   );

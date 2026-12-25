@@ -34,7 +34,7 @@ async function crearTaller(br, { nombre, subs, op = 'local', ciudad = 'rdg', h24
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(); p.setDefaultNavigationTimeout(240000);
   await entrar(p, tel);
   const foto = sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${uid}', '/auto-fam-' || gen_random_uuid() || '.jpg', '${uid}', 'visible') returning id`).split('\n')[0];
-  const d = { v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-AUTO', subs, own: {}, sel: {}, cust: [], via: 'list', op,
+  const d = { v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-AUTO', subs, own: { work: { local: 'taller', casa: 'casa', ambos: 'ambos', rento: 'rento' }[op], ...(op === 'local' || op === 'ambos' ? { bays: 2 } : {}) }, sel: {}, cust: [], via: 'list', op,
     addr: '412 N Wyoming St', ref: '', zone: 15, join: null, joinName: '', days: null, tpl: null, cita: false, cover: foto, gallery: [], promo: '', promoOk: false, zip: '18201',
     ...(esp ? { esp } : {}), ...(h24 ? { tool: { h24: true, zone: 20 } } : {}) };
   await p.goto(B + '/publica', GO);
@@ -135,7 +135,9 @@ async function cicloReservar(br, fin, { nombre, subs, op = 'local', ciudad = 'rd
 /* «Pedir a hasta 3» (/presupuestos): lo que necesitas, fotos si se piden, y los datos de flota si es de flota. Devuelve el número (Q-…). */
 async function presupuestar(p, id, svc, { nota = 'Prueba de familia', fotos = false, flota = false, seguro = false, traslado = null } = {}) {
   await p.goto(B + `/n/${id}/presupuestos?s=${svc}`, GO); await p.getByLabel('Qué necesitas').waitFor({ timeout: 90000 }).catch(async () => { throw new Error('«Pedir a hasta 3» no salió en ' + p.url() + ': ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 600)); });
-  await p.getByLabel('Qué necesitas').fill(nota);
+  // 24 dic · Se llega con «domcontentloaded»: lo escrito antes de que React conecte el campo se pinta pero no cuenta («0 / 500») y el botón sigue apagado.
+  await (await require('./hidratado.cjs').hidratado(p.getByLabel('Qué necesitas'), 60000)).fill(nota); // (hidratado.cjs)
+  if (await p.getByLabel('Qué necesitas').inputValue() !== nota) throw new Error('la nota no quedó escrita');
   if (seguro) await clic(p.getByRole('button', { name: 'Sí, va por seguro' }));
   if (flota) {
     await p.getByLabel('Cuántos vehículos').fill('12');
@@ -152,7 +154,7 @@ async function presupuestar(p, id, svc, { nota = 'Prueba de familia', fotos = fa
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.getByText(/1 \/ 6/).first().waitFor({ timeout: 60000 }).catch(() => {}); }
   const enviar = p.getByRole('button', { name: /^Pedir \d? ?cotizaci/ }).last();
   for (let i = 0; i < 60 && await enviar.isDisabled(); i++) await p.waitForTimeout(500);
-  if (await enviar.isDisabled()) throw new Error('el botón de pedir cotizaciones sigue apagado: ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 1400));
+  if (await enviar.isDisabled()) throw new Error('el botón de pedir cotizaciones sigue apagado: ' + ((await p.locator('body').innerText()).replace(/\n+/g, ' | ').match(/(?:TE FALTA|STILL NEEDED).{0,400}/) || ['sin «te falta»'])[0] + ' · ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 1400));
   await enviar.click(); await p.waitForURL(/\/pre\/[A-Z]-\d+/, { timeout: 120000 });
   return (p.url().match(/[A-Z]-\d+/) || [''])[0];
 }

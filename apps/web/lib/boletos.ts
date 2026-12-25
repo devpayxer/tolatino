@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import { firmarQR, matrizQR } from "./boletos-qr";
 import { validarCodigo, normalizarCodigo } from "./codigos-evt";
 import { comision, type Suelta } from "./cobros";
@@ -12,6 +13,7 @@ import { textoParteFuera } from "./partes-vivas";
 import { bi, diaCorto, dinero, sumarDias, valeL, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 6c · Boletos, mesas, extras y códigos: apartar, comprar en nuestra hoja, el boleto y Mis boletos (fase6-eventos.md §3 y §4 6c).
    El servidor decide TODO: precio, existencias, apartado, código, comisión y quién ve qué. El teléfono manda ids y cantidades
@@ -54,7 +56,7 @@ export async function filaVenta(q: Q, fecha: string): Promise<FilaVenta | null> 
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             to_char(bol_venta_hasta(e, d) at time zone ci.timezone, 'FMHH12:MI AM') as hasta, f.dark,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, e.kind, e.span_days as span, e.start_date::text as inicio,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img
+            ${FOTO_EVENTO("e")} as img
        from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format
        left join business_stats_cache st on st.business_id = b.id
       where d.id = $1::bigint`, [fecha])).rows[0] ?? null;
@@ -448,6 +450,9 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     // preguntarle nada a Stripe (ni la huella). Una tarjeta sin lado aquí (real en el sandbox sin clave, simulada en producción) sigue a la pasarela, que
     // la rechaza como siempre («no es de prueba»).
     if (pasarela.modoDe(pm) !== "apagado" && !pasarela.mismoLado(pm, v.cuenta)) throw no(`${pasarela.mezcla.es} No se cobró nada.`, `${pasarela.mezcla.en} Nothing was charged.`, { tarjeta: true, codigo: "modo" });
+    // 23 dic (TAR-1) · La tarjeta sigue guardada (pudo quitarla en otra pestaña con esta pantalla abierta): si no, se elige otra y el apartado sigue igual.
+    const tv = await tarjetaParaCobrar(userId, pm);
+    if (!tv.ok) throw no(`${tv.mensaje.es} No se cobró nada.`, `${tv.mensaje.en} Nothing was charged.`);
     // Mientras paga, el apartado no vence (2 min de margen); el contador de la pantalla es solo pantalla.
     if (h.st === "held" && h.vivo) await db().query(`update ticket_holds set expires_at = greatest(expires_at, now() + interval '2 minutes') where id = $1::uuid and status = 'held' and expires_at > now()`, [holdId]);
     // 6d · Una oferta de la lista de espera vencida no se vuelve a apartar: ya pasó a la siguiente persona.
@@ -728,7 +733,7 @@ async function eventoDeFecha(fid: string, es: boolean): Promise<OrdenVista["even
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, ${DIRECCION_EVENTO("e", "b")} as addr, ${PUNTO_EVENTO("e", "b")}, e.min_age as edad, f.dark,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img, b.name as org,
+            ${FOTO_EVENTO("e")} as img, b.name as org,
             to_char(d.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as start, to_char(d.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "end",
             d.ends_at <= now() as pasado, d.local_date = (now() at time zone ci.timezone)::date as hoy
        from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format where d.id = $1::bigint`, [fid])).rows[0];
@@ -747,7 +752,7 @@ export async function misBoletos(userId: string, es: boolean): Promise<MisBoleto
     `select o.number as num, e.slug, d.id::text as fid, e.title, d.local_date::text as ldate,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, f.dark,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img,
+            ${FOTO_EVENTO("e")} as img,
             count(t.id)::int as n, bool_or(t.table_id is not null) as mesa, count(t.id) filter (where t.status in ('valid', 'used'))::int as vivos,
             count(t.id) filter (where t.status = 'refunded')::int as dev, array_agg(t.code order by (t.status = 'valid') desc, t.id) as codigos, d.ends_at <= now() as pasado,
             o.user_id <> $1 as recibido, count(t.id) filter (where t.status = 'replaced')::int as transferidos,
@@ -792,10 +797,11 @@ export async function boletoParaPase(ticketId: string): Promise<BoletoPase | nul
 /* ── Panel › Eventos › la ficha: lo vendido (evView). Solo de su negocio; compradores con nombre + inicial (sin teléfono ni correo). ── */
 export type VentasPanel = {
   venta: EstadoVenta | null; aviso: string; pro: boolean; cobros: boolean;
-  kpi: { vendidos: number; capacidad: number; mesas: number; mesasCap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number };
+  kpi: { vendidos: number; capacidad: number; mesas: number; mesasCap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number; antes: number };
   tipos: { id: string; n: string; p: number; vendidos: number; quedan: number; cap: number }[];
   mesas: { n: string; quien: string; num: string }[];
-  compradores: { quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number }[];
+  /* S-72 · antes: la compró a un dueño anterior: entra igual, pero su dinero no es del de hoy (ni lo ve ni lo devuelve). */
+  compradores: { quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; antes: boolean }[];
   fecha: string | null;
 };
 export async function ventasPanel(negocio: string, eventoId: string, fechaVer: string | null = null): Promise<VentasPanel | null> {
@@ -818,36 +824,37 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
       `select /* pantalla */ et.zone as n, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num
          from tickets t join event_tables et on et.id = t.table_id join operations o on o.id = t.operation_id join users u on u.id = o.user_id
         where t.event_id = $1::bigint and t.status in ('valid', 'used') and ($2::bigint is null or t.event_date_id = $2::bigint) order by t.id limit 60`, [eventoId, f]),
-    qAcceso<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number }>({ negocio }, 
+    qAcceso<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; antes: number }>({ negocio }, 
       `select (select count(*)::int from tickets where event_id = $1::bigint and ticket_type_id is not null and status in ('valid', 'used') and kind = 'paid' and ($3::bigint is null or event_date_id = $3::bigint)) as vendidos,
               (select coalesce(sum(s.quantity), 0)::int from ticket_stock s join ticket_types t on t.id = s.ticket_type_id where t.event_id = $1::bigint and not t.off and ($3::bigint is null or s.event_date_id = $3::bigint)) as capacidad,
               (select count(*)::int from tickets where event_id = $1::bigint and table_id is not null and status in ('valid', 'used') and ($3::bigint is null or event_date_id = $3::bigint)) as mesas,
               (select coalesce(sum(s.quantity), 0)::int from table_stock s join event_tables t on t.id = s.table_id where t.event_id = $1::bigint and not t.off and ($3::bigint is null or s.event_date_id = $3::bigint)) as mesascap,
-              count(o.id)::int as ordenes, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as bruto,
+              -- S-72 (1247) · Los conteos son de todo el evento (la puerta los necesita); el dinero, solo de lo que vendió el dueño de hoy.
+              count(o.id)::int as ordenes, count(o.id) filter (where not h.hoy)::int as antes, coalesce(sum(p.amount_cents - p.refunded_cents) filter (where h.hoy), 0)::int as bruto,
               -- 6d · La comisión que To'Latino cede cuando el organizador devuelve no se cuenta (ticket_refund_lines.fee_waived_cents).
-              coalesce(sum(p.fee_cents - coalesce((select sum(l.fee_waived_cents) from ticket_refund_lines l where l.operation_id = o.id), 0)), 0)::int as comision,
-              coalesce(sum(o.discount_cents), 0)::int as descuentos,
-              (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l join operations z on z.id = l.operation_id where z.kind = 'tickets' and z.status = 'confirmed' and (z.details->>'event_id')::bigint = $1::bigint
+              coalesce(sum(p.fee_cents - coalesce((select sum(l.fee_waived_cents) from ticket_refund_lines l where l.operation_id = o.id), 0)) filter (where h.hoy), 0)::int as comision,
+              coalesce(sum(o.discount_cents) filter (where h.hoy), 0)::int as descuentos,
+              (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l join operations z on z.id = l.operation_id where z.kind = 'tickets' and z.status = 'confirmed' and evt_tramo_de_hoy(z.business_id, evt_tramo(z.business_id, z.sent_at)) and (z.details->>'event_id')::bigint = $1::bigint
                   and ($3::bigint is null or (z.details->>'event_date_id')::bigint = $3::bigint) and l.options->0->>'k' = 'a') as extras,
-              (select coalesce(sum(price_cents), 0)::int from tickets where event_id = $1::bigint and table_id is not null and status in ('valid', 'used') and ($3::bigint is null or event_date_id = $3::bigint)) as depositos
-         from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
+              (select coalesce(sum(t.price_cents), 0)::int from tickets t join operations z on z.id = t.operation_id where t.event_id = $1::bigint and t.table_id is not null and t.status in ('valid', 'used') and evt_tramo_de_hoy(z.business_id, evt_tramo(z.business_id, z.sent_at)) and ($3::bigint is null or t.event_date_id = $3::bigint)) as depositos
+         from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') cross join lateral (select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy) h
         where o.kind = 'tickets' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint)`, [eventoId, negocio, f]),
-    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number }>({ negocio }, 
+    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; antes: boolean }>({ negocio }, 
       `select /* pantalla */ coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.ticket_type_id is not null and t.status <> 'replaced') as boletos,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') as vivos,
-              coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status in ('pending', 'done')), 0)::int as devuelto,
+              not h.hoy as antes, case when h.hoy then coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status in ('pending', 'done')), 0) else 0 end::int as devuelto,
               exists (select 1 from tickets t where t.operation_id = o.id and t.table_id is not null) as mesa,
               exists (select 1 from operation_lines l where l.operation_id = o.id and l.options->0->>'k' = 'a') as extras,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-         from operations o join users u on u.id = o.user_id
+         from operations o join users u on u.id = o.user_id cross join lateral (select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy) h
         where o.kind = 'tickets' and o.pay_mode = 'app' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint
           and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint) order by o.id desc limit 100`, [eventoId, negocio, f]),
   ]);
   const k = K.rows[0]!;
   return {
     venta: est, aviso: est ? textoVenta(est, v!.hasta, true) : "", pro: !!v?.pro, cobros: !!v?.cuenta, fecha: d?.fid ?? null,
-    kpi: { vendidos: k.vendidos, capacidad: k.capacidad, mesas: k.mesas, mesasCap: k.mesascap, ordenes: k.ordenes, bruto: k.bruto, comision: k.comision, descuentos: k.descuentos, extras: k.extras, depositos: k.depositos, neto: Math.max(0, k.bruto - k.comision) },
+    kpi: { vendidos: k.vendidos, capacidad: k.capacidad, mesas: k.mesas, mesasCap: k.mesascap, ordenes: k.ordenes, bruto: k.bruto, comision: k.comision, descuentos: k.descuentos, extras: k.extras, depositos: k.depositos, neto: Math.max(0, k.bruto - k.comision), antes: k.antes },
     tipos: T.rows.map((t) => ({ id: t.id, n: t.n.es, p: t.p, vendidos: t.vendidos, quedan: t.quedan, cap: t.cap })),
     mesas: M.rows.map((m) => ({ n: m.n.es, quien: m.quien, num: m.num })),
     compradores: C.rows,

@@ -3,6 +3,7 @@
    publicación como PostCard del sistema de diseño con lo propio de su tipo (oferta, hoy hay, aviso, encuesta, novedad con
    botón), votos + y −, comentarios con la respuesta del negocio, guardar (ofertas) y compartir. El servidor decide qué se
    ve (en vivo, quién lo ve) y el precio de la oferta (el mismo que se cobra). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
@@ -22,6 +23,8 @@ type N = "Icon" | "Button" | "Chip" | "Tag" | "PostCard";
 const { Icon, Button, Chip, Tag, PostCard } = UI as unknown as Record<N, ComponentType<any>>;
 
 import { usd as money } from "@/lib/dinero-comun";
+import { fechaConSigla, fechaEn } from "@/lib/zona";
+import { hoyEn } from "@/lib/fecha-local";
 const sc1 = (s: string) => { const t = s.toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 const T = (es: boolean): Record<Post["kind"], [string, string, string]> => ({
   oferta: [es ? "OFERTA" : "DEAL", "ink", es ? "Ofertas" : "Deals"], hoy: [es ? "HOY HAY" : "TODAY", "signal", es ? "Hoy hay" : "Today"],
@@ -55,9 +58,9 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
   const ago = (h: number) => h < 1 ? E2("AHORA", "NOW") : h < 24 ? E2(`HACE ${h} H`, `${h} H AGO`) : h < 48 ? E2("AYER", "YESTERDAY") : E2(`HACE ${Math.floor(h / 24)} DÍAS`, `${Math.floor(h / 24)} DAYS AGO`);
   const hasta = (iso: string | null) => {
     if (!iso) return E2("Sin fecha", "No end");
-    const d = new Date(iso), hoy = new Date(), mismo = d.toDateString() === hoy.toDateString();
-    const hora = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(d);
-    return mismo ? E2(`Hasta hoy · ${hora}`, `Until today · ${hora}`) : E2(`Hasta el ${new Intl.DateTimeFormat("es-US", { weekday: "short", day: "numeric", month: "short" }).format(d).replace(/\./g, "")} · ${hora}`, `Until ${new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(d)} · ${hora}`);
+    const d = new Date(iso), mismo = hoyEn(v.tz, d) === hoyEn(v.tz);
+    const hora = fechaConSigla(d, false, v.tz, { hour: "numeric", minute: "2-digit" }, v.tzYo);
+    return mismo ? E2(`Hasta hoy · ${hora}`, `Until today · ${hora}`) : E2(`Hasta el ${fechaEn(d, true, v.tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "")} · ${hora}`, `Until ${fechaEn(d, false, v.tz, { weekday: "short", month: "short", day: "numeric" })} · ${hora}`);
   };
   const TT = T(es), kinds = [...new Set(v.posts.map((p) => p.kind))];
   const lista = v.posts.filter((p) => f === "all" || p.kind === f);
@@ -126,7 +129,7 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
           {P.opts.map((o, j) => {
             const pc = tot ? Math.round((100 * o.n) / tot) : 0, on = P.mine === j;
             return (
-              <button key={j} type="button" disabled={voto} onClick={() => hacer(() => novEncuesta(p.id, j))} className="relative box-border flex min-h-[46px] items-center gap-2.5 overflow-hidden rounded-xl bg-paper px-3.5 py-3 text-left">
+              <button key={j} type="button" disabled={voto || P.aparato} onClick={() => hacer(() => novEncuesta(p.id, j))} className="relative box-border flex min-h-[46px] items-center gap-2.5 overflow-hidden rounded-xl bg-paper px-3.5 py-3 text-left">
                 <span className="absolute inset-y-0 left-0 transition-[width] duration-[400ms]" style={{ width: voto ? `${pc}%` : "0%", background: on ? "rgba(75,55,245,.14)" : "rgba(11,14,18,.05)" }} />
                 <span className={`relative min-w-0 flex-1 text-[13.5px] leading-[1.3] ${on ? "font-extrabold" : "font-bold"}`}>{o.l}</span>
                 {voto && <span className="relative font-display text-[13px] font-bold tracking-[-0.02em]">{pc}%</span>}
@@ -134,8 +137,9 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
             );
           })}
           <div className="mt-1 text-[12.5px] font-medium leading-[1.4] text-ink/60">
-            {sc1(`${tot} ${E2("VOTOS", "VOTES")}${P.closesH != null ? E2(` · CIERRA EN ${P.closesH} H`, ` · CLOSES IN ${P.closesH} H`) : ""}${voto ? E2(" · YA VOTASTE", " · YOU VOTED") : ""}`)}
+            {sc1(`${tot} ${E2("VOTOS", "VOTES")}${P.closesH != null ? E2(` · CIERRA EN ${P.closesH} H`, ` · CLOSES IN ${P.closesH} H`) : ""}${P.mine != null ? E2(" · YA VOTASTE", " · YOU VOTED") : ""}`)}
           </div>
+          {P.aparato ? <div className="text-[12.5px] font-medium leading-[1.4] text-ink/60">{E2("Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.", "Someone already voted from this phone. A poll counts one vote per device.")}</div> : null}
         </div>
       );
     }
@@ -227,7 +231,7 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
           {[["all", E2("Todo", "All")] as [string, string], ...kinds.map((k) => [k, TT[k][2]] as [string, string])].map(([k, l]) => <Chip key={k} variant={f === k ? "selected" : "filter"} onClick={() => { setF(k); setOpen(null); }}>{l}</Chip>)}
         </div>
       )}
-      {err && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{err}</div>}
+      {err && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{err}</div>}
       {lista.map((p) => {
         const fotos = p.fotos;
         return (

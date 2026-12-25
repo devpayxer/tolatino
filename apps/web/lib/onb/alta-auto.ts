@@ -1,11 +1,12 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
+import { gruaSinMarcarVale, marcasU } from "@/lib/solicitudes";
 import { perfilesDe } from "@/lib/catalogo-sub";
 import { ESP_GUARDA } from "@/lib/catalogo-auto-comun";
 import { espAplicar, herramientaAplicar, recalcularFiltros, tienePrecio, type Attrs, type HerramientaIn } from "@/lib/oficios";
 import { CHIP_ESP, GARANTIAS, PREG_ESP, TOPE_ALTA, zonaAuto, type AutoAlta, type Sigue } from "./alta-auto-comun";
-import { datosAltaCat, dondeOficio, insertarFilas, pedidasDe, plantillasCat, type FilaCat } from "./alta-catalogo";
+import { datosAltaCat, dondeOficio, insertarFilas, nombreIgual, pedidasDe, plantillasCat, type FilaCat } from "./alta-catalogo";
 
 /* E-1 · Alta de un taller de Auto (servidor). La pantalla manda solo ids de plantilla, nombres de servicios propios y las respuestas del perfil; aquí
    se vuelve a leer TODO del Catálogo (service_templates encendidas de sus subcategorías vivas o fusionadas en ellas, subcategory_profiles) y se
@@ -46,8 +47,12 @@ export async function altaAuto(c: PoolClient, x: EntradaAlta): Promise<number> {
   }
   // Lo que agregó él (sin plantilla): de su primera especialidad, con la forma de cobrar más simple que su perfil admite; también sin precio.
   const p0 = perfiles.get(conPerfil[0]!.id)!, k0 = p0.kinds.includes("fijo") ? "fijo" : p0.kinds.find((k) => k !== "grua") ?? p0.kinds[0]!;
+  const yaEsta = new Set(filas.flatMap((f) => [nombreIgual(f.name.es), nombreIgual(f.name.en)]));
   for (const cu of x.cust) {
     if (filas.length >= TOPE_ALTA) break;
+    const nm = nombreIgual(cu.n);
+    if (yaEsta.has(nm)) continue; // AUT-66 · ya está marcado de la lista, o lo escribió dos veces
+    yaEsta.add(nm);
     const a = dondeOficio(p0, x.op, k0, {});
     if (a) filas.push({ sub: conPerfil[0]!.id, tpl: null, mod: "svc", name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: k0, dur: k0 === "grua" ? null : 60, a, unit: null, sk: null });
   }
@@ -80,16 +85,20 @@ export async function loQueSigue(negocio: string, c: Q = db()): Promise<Sigue[]>
        from businesses b left join trade_settings t on t.business_id = b.id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-AUTO") return [];
   const perfiles = await perfilesDe(b.subs ?? [], c);
-  if (!perfiles.size) return [];
-  const I = (await c.query<{ k: string; cents: number; dur: number | null; a: Attrs; sub: string | null; sell: boolean }>(
-    `select coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, svc_attrs as a, subcategory_id as sub, sell and status = 'live' as sell
+  const I = (await c.query<{ id: string; tpl: string | null; k: string; cents: number; dur: number | null; a: Attrs; sub: string | null; sell: boolean }>(
+    `select id::text, template_id::text as tpl, coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, svc_attrs as a, subcategory_id as sub, sell and status = 'live' as sell
        from items where business_id = $1 and module = 'svc' and removed_at is null and not is_extra`, [negocio])).rows;
   const vivo = (i: (typeof I)[number]) => i.sell && tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a);
   const fam = new Set([...perfiles.values()].map((p) => p.familia)), base = `/panel/${negocio}`, svc = `${base}/vendes/servicios`;
+  // 24 dic · Quien va donde está el carro necesita su punto en el mapa, sea cual sea su especialidad (o sin ninguna): sin él no se le reserva a domicilio.
+  const urg = fam.has("urgencia"), aDom = I.some((i) => i.a?.w === "dom"), punto: Sigue = { k: "punto", ok: b.punto, href: `${base}/pagina/dir`, ...(aDom && !urg ? { dom: "auto" as const } : {}) };
+  if (!perfiles.size) return aDom ? [punto] : [];
   const sinPrecio = I.filter((i) => i.sub && !tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a)).length;
+  const G = I.filter((i) => i.k === "grua" && vivo(i)); // AUT-75 · cuenta la que recibe alguna urgencia: marcada, o la única que no hace falta marcar
   const out: Sigue[] = [{ k: "precio", ok: sinPrecio === 0 && I.some(vivo), n: sinPrecio, href: svc }];
-  if (fam.has("urgencia")) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros` }, { k: "punto", ok: b.punto, href: `${base}/pagina` },
-    { k: "grua", ok: I.some((i) => i.k === "grua" && vivo(i)), href: svc });
+  if (urg) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros/plan` }, punto,
+    { k: "grua", ok: G.some((i) => marcasU(i.a).length > 0 || gruaSinMarcarVale(i, G)), href: svc });
+  else if (aDom) out.push(punto);
   const cot = new Set([...perfiles.values()].filter((p) => ["cotiza", "piezas", "flota"].includes(p.familia)).map((p) => p.sub));
   if (cot.size) out.push({ k: "cotiza", ok: I.some((i) => i.sub != null && cot.has(i.sub) && vivo(i)), href: svc });
   if (fam.has("llantas")) out.push({ k: "medida", ok: I.some((i) => i.a?.pm === true), href: svc });

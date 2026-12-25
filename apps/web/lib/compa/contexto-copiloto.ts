@@ -54,7 +54,7 @@ const SISTEMA_PUBLICO: Record<string, (v: Record<string, string>) => string> = {
   devuelto: (v) => `To'Latino le devolvió ${v.monto ?? ""} a su tarjeta`,
 };
 const ORDEN_MOT: Record<string, string> = { falta: "Falta algo", equivocado: "Llegó algo equivocado", frio: "Llegó frío o mal preparado", danado: "Llegó dañado o derramado", tarde: "Llegó tarde",
-  nollego: "No le llegó", pago: "Problema con el pago", otro: "Otro problema" };
+  nollego: "No le llegó", nolisto: "No estaba listo", pago: "Problema con el pago", otro: "Otro problema" };
 const ORDEN_Q: Record<string, string> = { reponer: "Que se lo repongan", devolver: "Que le devuelvan lo de esos platos", avisar: "Solo quiere que lo sepan" };
 const DECISION: Record<string, string> = { ok: "aceptó", alt: "propuso otra solución", no: "dijo que no puede" };
 
@@ -100,7 +100,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (pago) publico.push(`cobrado ${pago.cobrado} ya devuelto ${pago.ya_devuelto}`);
   const resumen = k.summary ? paraModelo(k.summary, 500) : null;
   if (resumen) delCaso.push(resumen);
-  const queda = k.pago ? k.pago.amount - k.pago.devuelto : 0;
+  const queda = k.pago && !k.pago.disputa ? k.pago.queda : 0;
   const puedeDevolver = k.puedeDevolver && !!pago && queda > 0;
   const dev = k.tope == null ? "hasta lo cobrado" : k.tope === 0 ? "no devuelve" : `hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya se devolvieron ${money(k.devueltoCaso)})` : ""}`;
   const macros = k.macros.filter((m) => m.on).sort((a, b) => Number(b.topic === k.tema) - Number(a.topic === k.tema)).slice(0, 12);
@@ -136,13 +136,15 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
+  if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga
+  if (h.reason == null || h.total == null) return null; // S-73 · lo tapado de Salud no llega al modelo
   const u = (await db().query<{ lang: string | null }>(`select lang from users where id = $1::uuid`, [h.uid])).rows[0];
   if (await sensible(h.num, h.uid, null)) return null;
   const lang: Lang = u?.lang === "en" ? "en" : "es", nombre = paraModelo(String(h.quien ?? "").split(" ")[0] ?? "", 40);
   const negocio = k.negocio?.name ? paraModelo(k.negocio.name, 80) : "";
   const tipo = KIND[h.k] ?? { es: "operación", en: "transaction" }, numero = `${/^\d/.test(h.num) ? "#" : ""}${h.num}`;
   const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub);
-  const quiere = h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
+  const quiere = h.k === "order" && h.wants === "devolver" && !h.items.length ? "Que le devuelvan el dinero del pedido" : h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
   // P-2b · Un encargo se hizo para una fecha: no se repone. El borrador lo sabe y no promete otro.
   const encargo = h.k === "order" && !!h.encargo;
   const cuerpo = h.body ? paraModelo(h.body) : "", resp = h.reply ? paraModelo(h.reply) : "";

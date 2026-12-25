@@ -1,6 +1,6 @@
 # Cotizaciones y piezas de Auto en tu panel · Auto quotes and part requests in your dashboard
 
-_Pantallas: Panel › Hoy (la solicitud en espera, el detalle `sol:{número}`, **Respondidas** y **Apartados**) y Tu herramienta. Versión: 20 dic 2026.
+_Pantallas: Panel › Hoy (la solicitud en espera, el detalle `sol:{número}`, **Respondidas** y **Apartados**) y Tu herramienta. Versión: 23 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
@@ -53,18 +53,24 @@ Una persona puede tener hasta 3 apartados abiertos en tu negocio.
 | **NO LO HACES** | Respondiste que no haces el trabajo. |
 | **NO LA TIENES** | Respondiste que no tienes la pieza. |
 
+**Lo que ves de la persona.** Su nombre, su nota, su vehículo y sus fotos se ven mientras puedes responder, mientras tu respuesta vale y si te eligió. En una vencida, cerrada o que no haces te queda tu historial: número, qué pidieron, estado, fecha y lo que respondiste.
+
+**Si te eligen y no puedes.** Al tocar **No puedo** (o cancelar la cita), la persona puede elegir a otro de los que respondieron y tú ya no sales como opción. Si no te eligieron y el elegido no puede, tu respuesta vuelve a **VISTA** mientras tu precio valga.
+
 **Qué ves de la persona y hasta cuándo.** Ves su nombre con la inicial del apellido, su vehículo, lo que contó, sus respuestas y sus fotos **solo mientras tu aviso está
 vivo**: sin responder dentro de tu plazo, o respondido mientras tu precio vale. También si te elige. **Nunca ves su teléfono ni su dirección antes de que te
 elija.** Cuando tu aviso deja de estar vivo, el detalle muestra el estado, el número, la fecha y tu propia respuesta; ya no el nombre ni lo de la persona.
 En el detalle de una solicitud cerrada o vencida verás «Esta solicitud ya se cerró.» o «Esta solicitud ya venció.»
 
 **Avisos.** Cuando la persona elige a otro negocio te llega «Eligieron a otro negocio». Si el equipo de To'Latino cierra una solicitud te llega «To'Latino cerró la
-solicitud {número}: ya no hay nada que responder. Motivo: …».
+solicitud …: ya no hay nada que responder. Motivo: …».
 
 **Los plazos y topes de esta página** (cuántas horas tienes para responder, cuántas horas vale el precio de una pieza y se guarda apartada, cuántas solicitudes
 recibe un negocio al día) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+**¿Qué total queda en la cita?** El que contestaste. Si «desde» y «hasta» son iguales, ese es el total, con los extras que elija la persona: no lleva estimado. Toca
+**Empezar** y, si hace falta más, **Encontré algo más**: si la persona lo aprueba, se suma a lo cotizado. Si elige una opción que cobras por unidad, la cita dice «Desde». Si fue un rango, o el servicio es «Desde» o «Se cotiza», la cita dice el rango o «Desde» y no pasa a **Lista** hasta que mandes el estimado y la persona conteste.
 **¿Se cobra algo en la app?** No. Una pieza se paga en caja cuando la persona la recoge. La cotización es un rango para comparar.
 **¿Por qué no me llegan solicitudes?** Revisa que tu negocio sea de Auto, activo y Pro, que tengas el servicio, que no hayas pausado las cotizaciones y que no
 hayas llegado al tope del día.
@@ -123,18 +129,24 @@ Settings. One person can have up to 3 open holds at your business.
 | **YOU DON’T DO IT** | You replied that you do not do the job. |
 | **YOU DON’T HAVE IT** | You replied that you do not have the part. |
 
+**What you see about the person.** Their name, note, vehicle and photos show while you can reply, while your reply is good and if they chose you. On one that expired, closed or that you don't do, you keep your history: number, what they asked for, status, date and what you replied.
+
+**If they choose you and you can't.** When you tap **Can't** (or cancel the appointment), the person can choose another of the ones that replied and you are no longer an option. If you weren't chosen and the chosen one can't, your reply goes back to **SEEN** while your price is good.
+
 **What you see of the person and until when.** You see their name with the initial of their last name, their vehicle, what they told you, their answers and their photos
 **only while your alert is alive**: not yet replied within your deadline, or replied while your price is good. Also if they choose you. **You never see their phone or
 their address before they choose you.** When your alert is no longer alive, the detail shows the status, the number, the date and your own reply; no longer the name or
 anything from the person. On a closed or expired request you will see «This request is already closed.» or «This request has expired.»
 
 **Alerts.** When the person chooses another business you get «They chose another business». If the To'Latino team closes a request you get «To'Latino closed request
-{number}: there is nothing left to reply to. Reason: …».
+…: there is nothing left to reply to. Reason: …».
 
 **The deadlines and limits on this page** (how many hours you have to reply, how many hours the price of a part is good and the part is held, how many requests a
 business gets per day) are today's: To'Latino sets them in its Settings and the screen always says the one that applies at that moment.
 
 ### FAQ
+**What total stays on the booking?** The one you answered. If “from” and “to” are the same, that is the total, with the extras the person chooses: it takes no estimate. Tap
+**Start** and, if more is needed, **Found something else**: if they approve it, it is added to the quote. If they choose an option you charge per unit, the booking says “From”. If it was a range, or the service is “From” or “Quoted”, the booking shows the range or “From” and cannot move to **Ready** until you send the estimate and the person answers.
 **Is anything charged in the app?** No. A part is paid at the counter when the person picks it up. A quote is a range to compare.
 **Why am I not getting requests?** Check that your business is Auto, active and Pro, that you have the service, that you have not paused quotes and that you have
 not reached the daily limit.

@@ -211,7 +211,7 @@ async function base() {
     ok(/nada se borra/.test((await falla(`delete from delivery_drivers where id = $1::bigint`, [di.id])) ?? ''), 'una fuente no se borra (status = removed)');
     ok(!(await TE.proponerTerminos(NEG, ua, di.id, { turno: 'Siempre', pagoCents: 1, periodo: 'weekly' })).ok, 'a un independiente no se le proponen términos de negocio');
     ok(/fijo de ese negocio/.test((await falla(`insert into driver_terms (driver_id, business_id, city_id, shift, pay_per_delivery_cents, pay_period, proposed_by) values ($1::bigint, $2, 'hzl', 'Siempre', 1, 'weekly', $3)`, [di.id, NEG, ua])) ?? ''), 'ni por la base');
-    const REP = cargar('apps/web/lib/repartidor.ts', { './db': B, './cobros': {}, './config': {}, './ruta': {}, './dinero-comun': { usd: (n) => `$${n}` }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
+    const REP = cargar('apps/web/lib/repartidor.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(B), './db': B, './cobros': {}, './config': {}, './ruta': {}, './dinero-comun': { usd: (n) => `$${n}` }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
     const CH = cargar('apps/web/lib/chofer.ts', { './db': B, './viajes': {}, './transporte-comun': {} });
     const negocios = (await suelta(`select id from businesses order by id`)).rows.map((x) => x.id);
     let aparece = 0;
@@ -238,7 +238,7 @@ async function base() {
     // Revisión de 9w-1 (2 y 3): Super Admin › Repartidores abre, suspende y banea al independiente, y la sanción SÍ lo desconecta.
     const dc = await fijo(uc, 'Ciro Prueba');
     await suelta(`update delivery_drivers set online = true where id = $1::bigint`, [dc.id]);
-    const ADMIN = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': SIN_AUDITAR, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => {}, avisarNegocio: async () => {} } });
+    const ADMIN = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': SIN_AUDITAR, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => {}, avisarNegocio: async () => {} } });
     const S = { id: ua, role: 'admin', cities: [], puede: () => true };
     const r360 = await ADMIN.rep360(S, uc);
     ok(r360 && r360.equipos.some((e) => e.id === di.id && e.negocio === null && e.negocioId === null), 'Super Admin › Repartidores abre al independiente (su fila sale sin negocio)');

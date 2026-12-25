@@ -9,13 +9,15 @@ import type { BusquedaVivo, SinRepartidor } from "@/lib/envios-panel";
 import type { Terminos } from "@/lib/repartidor-terminos";
 import type { RepPanel } from "@/lib/repartidor";
 import { envAsignar, envCancelar, envCompartir, envLinkNuevo, envLinkQuitar, envLlamar, envSinRepartidor, envVolverABuscar, envYaListo } from "./acciones-envios";
+import type { CambioPrecio } from "@/lib/dinero-comun";
 import { repProponer, repQuitar } from "./acciones-repartidores";
 import { bloquesCobrosIndep, bloquesEnviosLista, bloquesEnvioDetalle, bloquesRepartidorDetalle, bloquesSinRepartidor, type RepFila, type TerminosForm } from "./envios-bloques";
 import { uuid } from "@/lib/uuid";
+import { notaCobros } from "./cobros-permiso";
 import type { Ctx, Sec } from "./Panel";
 
 export type EnvPanel = { filas?: FilaPanel[]; siguiente?: string | null; cobros?: CobroIndep | null; sinRep?: SinRepartidor | null;
-  det?: { e: EnvioVisto; linkVigente: boolean; buscarRestan: number; listo: boolean; busqueda?: BusquedaVivo | null; llamarTramo?: string | null; tramoSin?: string | null; equipo?: { id: string; nombre: string; enLinea: boolean }[] } | null };
+  det?: { e: EnvioVisto; linkVigente: boolean; buscarRestan: number; listo: boolean; cobrado?: boolean; busqueda?: BusquedaVivo | null; llamarTramo?: string | null; tramoSin?: string | null; equipo?: { id: string; nombre: string; enLinea: boolean }[] } | null };
 /* Una llave por confirmación de «Cancelar»: la misma llave otra vez nunca cancela ni devuelve dos veces (el servidor la guarda en la auditoría). */
 const nuevaLlave = () => uuid();
 type Filtro = "todos" | "activos" | "historial";
@@ -47,6 +49,8 @@ export function envioDetalle(c: Ctx): Sec | null {
   const B: Bloque[] = bloquesEnvioDetalle({ E2, e, listo: det.listo, linkVigente: det.linkVigente, volver: () => c.closeDet(), busqueda: det.busqueda, equipo: det.equipo,
     ocupado: c.pending, confirmaCancelar: confirma, no: () => c.setUi({ envCanc: undefined }),
     // Con un repartidor en camino se cancela como siempre («Cancelar · $3 para el repartidor»); sin él, se abre la confirmación que cancela CON devolución completa.
+    // S-50 · Con algo ya cobrado, cancelar devuelve dinero: sin «Cobros» no se abre la confirmación; se dice por qué.
+    sinCobros: conRepartidorEnCamino ? null : notaCobros(c, det.cobrado === true),
     cancelar: () => (conRepartidorEnCamino ? void c.run(() => envCancelar(id, n), E2("Envío cancelado.", "Shipment cancelled.")) : c.setUi({ envCanc: { n, llave: nuevaLlave() } })),
     confirmar: () => { if (canc) void c.run(() => envCancelar(id, n, canc.llave), (r: { texto?: { es: string; en: string } }) => r?.texto?.[lang], () => c.setUi({ envCanc: undefined })); },
     asignar: (rid) => { if (det.tramoSin) void c.run(() => envAsignar(id, n, det.tramoSin!, rid), E2("Asignado a tu equipo. Le llega la oferta.", "Assigned to your team. They get the offer.")); },
@@ -82,12 +86,12 @@ export function repartidorDetalle(c: Ctx, rid: string): Sec | null {
   const t = r.terminos?.find((x) => x.estado === "propuesta" || x.estado === "vigente") ?? r.terminos?.[0] ?? null;
   const fila: RepFila = { id: r.id, nombre: r.nombre, tel: r.tel, vehiculo: r.vehiculo, estado: r.estado, enLinea: r.enLinea, codigo: r.codigo, vence: r.vence, hoy: r.hoy.entregas,
     terminos: t ? { turno: t.turno, pagoCents: t.pagoCents, periodo: t.periodo, estado: t.estado } : null };
-  const f = (c.ui.repT as (TerminosForm & { rid: string; error?: { es: string; en: string } }) | undefined);
+  const f = (c.ui.repT as (TerminosForm & { rid: string; error?: { es: string; en: string }; confirma?: CambioPrecio[] }) | undefined);
   const forma: TerminosForm = f?.rid === rid ? f : { turno: t?.turno ?? "", pago: t ? (t.pagoCents / 100).toFixed(2) : "", periodo: t?.periodo ?? "weekly" };
   const quitar = c.ui.repQ === rid;
   return { blocks: bloquesRepartidorDetalle({ E2, r: fila, f: forma, error: f?.rid === rid ? f.error : null, confirmaQuitar: quitar, volver: () => c.closeDet(),
     set: (p) => c.setUi({ repT: { ...forma, ...p, rid } }),
-    proponer: () => void c.run(async () => { const x = await repProponer(id, rid, forma.turno, forma.pago, forma.periodo); c.setUi({ repT: x.ok ? undefined : { ...forma, rid, error: x.mensaje } }); return x; }, E2("Propuesta enviada. La persona la ve y acepta o no.", "Proposal sent. The person sees it and accepts or not.")),
+    proponer: () => void c.run(async () => { const x = await repProponer(id, rid, forma.turno, forma.pago, forma.periodo, f?.confirma ?? null); c.setUi({ repT: x.ok ? undefined : { ...forma, rid, error: x.mensaje, confirma: "confirma" in x ? x.confirma : undefined } }); return x; }, E2("Propuesta enviada. La persona la ve y acepta o no.", "Proposal sent. The person sees it and accepts or not.")),
     quitar: () => c.setUi({ repQ: rid }), no: () => c.setUi({ repQ: undefined }),
     confirmar: () => void c.run(() => repQuitar(id, rid, ""), E2("Quitado. Lo que tenía asignado queda sin repartidor.", "Removed. Their assigned orders are unassigned."), () => { c.setUi({ repQ: undefined }); c.closeDet(); }) }), ed: null };
 }

@@ -18,12 +18,12 @@ export const TIPO_COMISION: Record<string, Bi> = {
   bol: { es: "boletos", en: "tickets" }, apt: { es: "apartados y layaway", en: "holds and layaway" }, rsv: { es: "reservaciones de mesa", en: "table reservations" },
   plan: { es: "planes del hogar", en: "home plans" }, renta: { es: "rentas", en: "rentals" }, fiesta: { es: "depósitos de fiestas", en: "party deposits" },
   viaje: { es: "viajes, envíos y mudanzas", en: "trips, shipping and moving" }, noche: { es: "reservas de la noche", en: "nightlife bookings" },
-  insc: { es: "inscripciones", en: "enrollments" }, evp: { es: "eventos privados", en: "private events" },
+  insc: { es: "inscripciones", en: "enrollments" }, evp: { es: "eventos privados", en: "private events" }, mayor: { es: "pedidos al por mayor", en: "wholesale orders" },
 };
 // Qué operaciones cobra cada comisión (operations.kind) y, para las de pedidos, qué categoría de negocio las tiene.
 const OPS: Record<string, string[]> = {
   ped: ["order"], merc: ["market_order"], cita: ["appointment", "quote", "visit"], bol: ["tickets"], apt: ["hold"], rsv: ["table"], plan: ["plan"], renta: ["rental"],
-  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"],
+  fiesta: ["party"], viaje: ["trip", "shipment"], noche: ["night"], insc: ["enrollment"], evp: ["private_event"], mayor: [], // P-3 · mayor: los mayoristas confirmados por el equipo, vendan ya o no; sin confirmar pagan la de Mercados (merc)
 };
 const CAT: Record<string, string> = { ped: "NEG-FOOD", merc: "NEG-MERC" };
 const pct = (bp: number) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`;
@@ -31,15 +31,17 @@ const TANDA = 200;
 
 type Cambio = { fuente: "fee" | "margen"; id: string; kinds: string[]; ciudad: string | null; antes: number; despues: number; desde: string; desdeEn: string };
 
+/* El día en que cambia una comisión es de To'Latino, el mismo para todos los negocios: el aviso, su anulación y la auditoría dicen la misma fecha. */
+export const diaComision = (col: "effective_from" | "r.effective_from" | "r.voided_from", formato: string) => `to_char(${col} at time zone 'America/New_York', '${formato}')`;
 /* Los cambios de comisión programados (todavía no rigen) y sin anular, de los últimos 31 días. */
 async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): Promise<Cambio[]> {
   const out: Cambio[] = [];
   if (!soloId || soloId.fuente === "fee") {
     const F = (await db().query<{ id: string; kind: string; bp: number; antes: number; desde: string; desde_en: string }>(
       `select r.id::text, r.kind, r.rate_bp as bp,
-              coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from < r.effective_from and p.id <> r.id order by p.effective_from desc, p.id desc limit 1), 0) as antes,
-              to_char(r.effective_from at time zone 'America/New_York', 'DD/MM/YYYY') as desde, to_char(r.effective_from at time zone 'America/New_York', 'MM/DD/YYYY') as desde_en
-         from fee_rules r where r.effective_from > now() and r.created_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint)
+              coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from < r.effective_from and p.voided_at is null and p.id <> r.id order by p.effective_from desc, p.id desc limit 1), 0) as antes,
+              ${diaComision("r.effective_from", "DD/MM/YYYY")} as desde, ${diaComision("r.effective_from", "MM/DD/YYYY")} as desde_en
+         from fee_rules r where r.effective_from > now() and r.voided_at is null and r.created_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint)
         order by r.id limit 50`, [soloId?.fuente === "fee" ? soloId.id : null])).rows;
     for (const r of F) if (r.bp !== r.antes && OPS[r.kind]) out.push({ fuente: "fee", id: r.id, kinds: [r.kind], ciudad: null, antes: r.antes, despues: r.bp, desde: r.desde, desdeEn: r.desde_en });
   }
@@ -56,18 +58,23 @@ async function programados(soloId?: { fuente: "fee" | "margen"; id: string }): P
   return out;
 }
 
+/* Al por mayor (mayor) cada mayorista paga la menor entre esa tasa y la de sus pedidos de siempre: antes y despues son las SUYAS, y si no le cambia, no se le avisa. */
+type Falta = { id: string; nombre: string; city: string; antes: number | null; despues: number | null };
 /* Los negocios a los que les toca un cambio y todavía no tienen su aviso (por tandas). */
-async function faltan(x: Cambio, k: string): Promise<{ id: string; nombre: string; city: string }[]> {
+async function faltan(x: Cambio, k: string): Promise<Falta[]> {
   const kind = x.kinds[0]!, ops = x.kinds.flatMap((y) => OPS[y] ?? []), cats = x.kinds.map((y) => CAT[y]).filter(Boolean);
-  return (await qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },
-    `select b.id, b.name as nombre, b.city_id as city from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
+  return (await qAcceso<Falta>({ sistema: "comision-aviso" },
+    `select b.id, b.name as nombre, b.city_id as city, case when $6::boolean then mayoreo_comision_de(b.id, true) end as antes, case when $6::boolean then least($7::int, mayoreo_comision_de(b.id, false)) end as despues from businesses b join stripe_accounts a on a.business_id = b.id and a.charges_enabled
       where b.status = 'active' and ($1::text is null or b.city_id = $1::text)
-        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])))
+        and (b.category_id = any($2::text[]) or exists (select 1 from operations o where o.business_id = b.id and o.kind = any($3::text[])) or $6::boolean and mayorista_estado(b.id) = 'confirmado')
         -- Un cambio de fee_rules de pedidos no toca una ciudad con Márgenes propios (ahí la comisión de pedidos es la de su regla).
         and not ($4::boolean and (select comision_bp from margen_vigente(b.city_id)) is not null)
+        and not ($6::boolean and mayoreo_comision_de(b.id, true) is not distinct from least($7::int, mayoreo_comision_de(b.id, false)))
         and not exists (select 1 from notif_once n where n.key = $5::text || b.id)
+        -- ADM-40 · Si la anularon mientras salía por tandas, la siguiente ya no sale.
+        and not exists (select 1 from fee_rules fv where fv.id = $8::bigint and fv.voided_at is not null)
       order by b.id limit ${TANDA}`,
-    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k])).rows;
+    [x.ciudad, cats, ops, x.fuente === "fee" && (kind === "ped" || kind === "merc"), k, kind === "mayor", x.despues, x.fuente === "fee" ? x.id : null])).rows;
 }
 
 /* Manda lo que falta de un cambio (o de todos los programados). Devuelve cuántos negocios quedaron avisados en esta vuelta. Nunca lanza por un negocio. */
@@ -84,7 +91,7 @@ export async function avisarCambiosDeComision(soloId?: { fuente: "fee" | "margen
       let hechos = 0;
       for (const b of L) {
         try {
-          const v = { negocio: b.nombre, tipo, antes: pct(x.antes), despues: pct(x.despues), fecha: { es: x.desde, en: x.desdeEn }, donde: x.ciudad ? { es: " en tu ciudad", en: " in your city" } : "" };
+          const v = { negocio: b.nombre, tipo, antes: pct(b.antes ?? x.antes), despues: pct(b.despues ?? x.despues), fecha: { es: x.desde, en: x.desdeEn }, donde: x.ciudad ? { es: " en tu ciudad", en: " in your city" } : "" };
           if (await avisarNegocio(b.id, "biz_comision_cambio", v, { href: `/panel/${b.id}/cobros`, ref: ["fee_rule", `${x.fuente}:${x.id}`], unaVez: `${k}${b.id}` })) {
             await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`${k}${b.id}`]);
             n++; hechos++;
@@ -92,6 +99,42 @@ export async function avisarCambiosDeComision(soloId?: { fuente: "fee" | "margen
         } catch (e) { console.error(`[comision-aviso] ${k}${b.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
       }
       if (L.length < TANDA || !hechos) break;
+    }
+  }
+  return n;
+}
+
+/* ADM-40 (23 dic) · Una comisión programada que se ANULÓ: a cada negocio que recibió el aviso de ese cambio (la marca comision:fee:<regla>:<negocio>, o la de uno de sus
+   dueños) le llega que ya no cambia y en cuánto sigue, una vez (comision-anulada:<regla>:<negocio>). A quien no le llegó el primero, nada. En el acto al anular y, lo
+   que falte, por el barrido. Plantilla biz_comision_anulada (1165), ES/EN. Guardián deshacerAntesDeQuePase. */
+export async function avisarComisionesAnuladas(soloId?: string): Promise<number> {
+  const { avisarNegocio } = await import("./avisos");
+  let n = 0;
+  const L = (await db().query<{ id: string; kind: string; sigue: number; desde: string; desde_en: string }>(
+    `select r.id::text, r.kind, ${diaComision("r.voided_from", "DD/MM/YYYY")} as desde, ${diaComision("r.voided_from", "MM/DD/YYYY")} as desde_en,
+            coalesce((select p.rate_bp from fee_rules p where p.kind = r.kind and p.effective_from <= now() and p.voided_at is null order by p.effective_from desc, p.id desc limit 1), 0) as sigue
+       from fee_rules r where r.voided_at > now() - interval '31 days' and ($1::bigint is null or r.id = $1::bigint) order by r.id limit 50`, [soloId ?? null])).rows;
+  for (const x of L) {
+    const tipo = TIPO_COMISION[x.kind], antes = `comision:fee:${x.id}:`, k = `comision-anulada:${x.id}:`;
+    if (!tipo) continue;
+    for (let vuelta = 0; vuelta < 25; vuelta++) {
+      const B = (await qAcceso<{ id: string; nombre: string }>({ sistema: "comision-aviso" },
+        `select b.id, b.name as nombre from businesses b
+          where b.status = 'active' and not exists (select 1 from notif_once n where n.key = $2::text || b.id)
+            and (exists (select 1 from notif_once n where n.key = $1::text || b.id)
+              or exists (select 1 from business_members m join notif_once n on n.key = $1::text || b.id || ':' || m.user_id::text where m.business_id = b.id and m.kind = 'owner' and m.status = 'active'))
+          order by b.id limit ${TANDA}`, [antes, k])).rows;
+      let hechos = 0;
+      for (const b of B) {
+        try {
+          const v = { negocio: b.nombre, tipo, antes: pct(x.sigue), fecha: { es: x.desde, en: x.desde_en } };
+          if (await avisarNegocio(b.id, "biz_comision_anulada", v, { href: `/panel/${b.id}/cobros`, ref: ["fee_rule", `anulada:${x.id}`], unaVez: `${k}${b.id}` })) {
+            await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`${k}${b.id}`]);
+            n++; hechos++;
+          }
+        } catch (e) { console.error(`[comision-aviso] ${k}${b.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+      }
+      if (B.length < TANDA || !hechos) break;
     }
   }
   return n;

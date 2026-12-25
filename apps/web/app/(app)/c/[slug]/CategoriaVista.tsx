@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { Icon, IconoCategoria, ICONO_DE_SUBCATEGORIA, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
+import { fechaEn } from "@/lib/zona";
 import { armarTarjetas } from "@/lib/tarjetas";
 import { dondeTarjeta } from "@/lib/tarjeta";
 import { cifras, mosaicos, prepararCategoria, resultados, ORDENES, type Filtro, type Orden, type Pagina, type Resultado } from "@/lib/categoria";
@@ -7,7 +8,7 @@ import { CFGS, condsEstado, contar, contarSubs, contextoVista, leerEstado, type 
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
-import { ctaEtiqueta, ctaPatrocinado } from "@/lib/catalogo-sub-comun";
+import { ctaEtiqueta, ctaPatrocinado, ctaTienda } from "@/lib/catalogo-sub-comun";
 import { ESP, espPublica } from "@/lib/catalogo-auto-comun";
 import { contexto } from "@/lib/eventos";
 import { diaFiesta } from "@/lib/fiestas-comun";
@@ -78,7 +79,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   /* Toda categoría con la experiencia encendida (perfilSub solo llega entonces, lib/categoria.ts): el botón de cada patrocinado es el de su subcategoría
      principal (perfilSub.cta); sin perfil, el de siempre. */
   const botonDe = (v: { perfilSub?: { cta: string; cita?: boolean } | null; tags: string[]; phone: string | null }) => {
-    const c = v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
+    const c = cat === "NEG-TIENDA" ? (({ llamar: "llamar", reservar: "reservar", ver: null } as const)[ctaTienda(v.perfilSub?.cta, !!v.phone, v.perfilSub?.cita === true) ?? "ver"]) : v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
     return (c ? ctaEtiqueta(c, !es) : "") || cfg.boton[lang];
   };
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: botonDe(vit[i]!), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));
@@ -140,7 +141,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     for (const g of P.chapters) for (const x of g.items) if (x.key === k) return x.label[lang];
     return P.band?.sub_key === k ? P.band.title[lang] : k;
   };
-  const diaViaje = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short" });
+  const diaViaje = (d: string) => fechaEn(d, es, null, { weekday: "short", day: "numeric", month: "short" });
   if (viaje?.destino) chips.push({ id: "destino", label: L(`A ${viaje.destino.label.es}`, `To ${viaje.destino.label.en || viaje.destino.label.es}`), href: href({ destino: null }) });
   if (viaje?.dia) chips.push({ id: "dia", label: diaViaje(viaje.dia), href: href({ dia: null }) });
   if (sub) chips.push({ id: sub, label: nombreSub(sub), href: href({ sub: null }) });
@@ -287,7 +288,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   return (
     <Armazon clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifrasTxt} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
-        pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results") }}
+        pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       banda={banda || tuFechaChip || buscarViaje ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{buscarViaje}{banda}{tuFechaChip}</div> : undefined}
       pestanas={tabsUi} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={pestana ? pestana.titulo : ""} anchoItem={anchoItem}
       spons={patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}

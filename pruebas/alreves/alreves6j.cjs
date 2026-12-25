@@ -40,7 +40,7 @@ const casos = [
   ['configDesdeUnLugar', PP, 'E2(`El modo puerta se activa el día del evento: ${P.ventanaH} ${P.ventanaH === 1 ? "hora" : "horas"} antes', 'E2(`El modo puerta se activa el día del evento: 2 horas antes'],
   // listaConTopeLoQueImporta
   ['listaConTopeLoQueImporta', 'apps/web/lib/evt.ts', "where e.business_id = $1 and not ${ES_PASADO}", "where e.business_id = $1"],
-  ['listaConTopeLoQueImporta', 'apps/web/lib/evt-liquidacion.ts', 'order by (d.starts_at > now()), d.starts_at desc limit 60', 'order by d.starts_at desc limit 60'],
+  ['listaConTopeLoQueImporta', 'apps/web/lib/evt-liquidacion.ts', 'order by (d.starts_at > now()), d.starts_at desc, t.tramo limit 60', 'order by d.starts_at desc, t.tramo limit 60'],
 ];
 let bien = 0;
 for (const [g, f, a, b] of casos) {

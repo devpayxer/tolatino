@@ -52,7 +52,7 @@ export async function inversa(lat: number, lng: number): Promise<Inversa | null>
    de PIN_MAX_M de eso (sin ubicación del servidor, el pin vale cerca del centro de su código postal). Lo usan Mis direcciones, Publica tu negocio y
    el panel (la dirección del negocio). */
 type Q = { query: PoolClient["query"] };
-export type Punto9m = { error: false; lat: number | null; lng: number | null; calidad: Calidad | null; movido: boolean; lugar: string | null; estado: string | null } | { error: true };
+export type Punto9m = { error: false; lat: number | null; lng: number | null; calidad: Calidad | null; movido: boolean; lugar: string | null; estado: string | null; hallada: boolean /* 0782: la calle está en el mapa (no solo su código postal) */ } | { error: true };
 export async function puntoFinal(c: Q, street: string, zip: string, pin: { lat: number; lng: number } | null): Promise<Punto9m> {
   const u = (await c.query<{ lat: number; lng: number; calidad: Exclude<Calidad, "puerta">; lugar: string | null; estado: string | null }>(
     `select lat, lng, calidad, lugar, estado from dir_resolver($1, $2)`, [street, zip])).rows[0];
@@ -66,7 +66,7 @@ export async function puntoFinal(c: Q, street: string, zip: string, pin: { lat: 
     if (d > (u ? PIN_MAX_M : 3000)) return { error: true };
     lat = pin.lat; lng = pin.lng; calidad = "puerta"; movido = true;
   }
-  return { error: false, lat, lng, calidad, movido, lugar: u?.lugar ?? z?.place ?? null, estado: u?.estado ?? z?.state ?? null };
+  return { error: false, lat, lng, calidad, movido, lugar: u?.lugar ?? z?.place ?? null, estado: u?.estado ?? z?.state ?? null, hallada: !!u };
 }
 
 export async function misDirecciones(userId: string): Promise<Direccion[]> {
@@ -169,8 +169,8 @@ export async function borrarDireccion(userId: string, id: string): Promise<boole
 
 /* El número de vecino («N.º 1,241 en Hazleton»): su lugar por fecha de entrada entre los de su ciudad. Derivado. */
 export async function numeroVecino(userId: string) {
-  const r = await db().query<{ n: number; ciudad: string | null; founder: boolean }>(
+  const r = await db().query<{ n: number; ciudad: string | null; estado: string | null; founder: boolean; tz: string }>(
     `select (select count(*)::int from users v where v.home_city_id is not distinct from u.home_city_id and v.created_at <= u.created_at and v.status <> 'deleted') as n,
-            c.name as ciudad, u.founder from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId]);
+            c.name as ciudad, c.state as estado, u.founder, coalesce(c.timezone, 'America/New_York') as tz from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId]);
   return r.rows[0] ?? null;
 }

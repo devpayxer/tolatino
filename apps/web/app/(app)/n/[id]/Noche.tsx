@@ -6,7 +6,7 @@
    DJ, promotor y salón: «Para tu fecha» y «Pedir fecha» (Mensajes). Anotarse y pedir mesa en la app llegan con 4nc. */
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType, type MouseEvent } from "react";
-import { coverTexto, diaNoche, filaCorta, filaCuando, filaEtiqueta, hNoche, LINEA_NOCHE, precioNoche, usdN } from "@/lib/noche-comun";
+import { coverTexto, diaNoche, filaCorta, filaCuando, filaEtiqueta, hNoche, LINEA_NOCHE, nocheCorta, precioNoche, usdN } from "@/lib/noche-comun";
 import type { NochePublica, SvcNoche } from "@/lib/noche-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -19,7 +19,7 @@ const stop = (e?: MouseEvent) => e?.stopPropagation();
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 
 type Acc = { llegar: () => void; escribir: () => void; llamar: () => void; reservar: (svc: string, pax: number) => void; ir: (href: string) => void };
-export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc: Acc) {
+export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   const [pax, setPax] = useState(2);
@@ -67,7 +67,7 @@ export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc
   const cta = np.porFecha ? { l: E2("Pedir fecha", "Ask for a date"), icon: "bubble", go: acc.escribir }
     : (np.lista || np.mesas) && pro ? { l: E2("Lista y mesas", "List & tables"), icon: "drink", go: null } : pro ? { l: E2("Cómo llegar", "Directions"), icon: "pin", go: acc.llegar } : { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar };
   return { np, es, E2, nm, pro, secs, notes: notes.slice(0, 4), td, desde, linea, cuando, tabL, hoja, pax, setPax, acc, cta,
-    abrir: (id: string, k: string, ev?: MouseEvent) => hacer(k, id, ev), cerrar: () => setHoja(null), top: np.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, k: string, ev?: MouseEvent) => hacer(k, id, ev), cerrar: () => setHoja(null), top: np.servicios.slice(0, tope).map(item), total: np.servicios.length };
 }
 export type No = NonNullable<ReturnType<typeof useNoche>>;
 
@@ -131,10 +131,34 @@ const Nota = ({ ic, t }: { ic: string; t: string }) => (
   <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-[13px]"><span className="grid flex-none pt-px"><Icon name={ic} size={17} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{t}</span></div>
 );
 
+/* «Esta semana»: cada noche que abre, con su cover, quién toca y sus boletos. */
+export function NoSemana({ v }: { v: No }) {
+  const { np, E2, nm, es } = v;
+  if (!np.semana.length) return null;
+  return (
+    <div data-screen-label="Ficha · Noche · esta semana">
+      <div className="font-mono text-[11px] font-extrabold tracking-[0.14em] text-ink/60">{E2("ESTA SEMANA", "THIS WEEK")}</div>
+      <div className="mt-3 rounded-[18px] border border-ink/[.08] bg-white px-4">
+        {np.semana.map((n, i) => (
+          <div key={n.fecha} data-noche={n.fecha} className={`flex items-center gap-3 py-3.5 ${i ? "border-t border-ink/[.06]" : ""}`}>
+            <div className="min-w-0 flex-1">
+              <div className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{[nocheCorta(n.fecha, es), n.cover == null ? "" : n.cover ? `cover ${usdN(n.cover)}` : E2("sin cover", "no cover")].filter(Boolean).join(" · ").toUpperCase()}</div>
+              <div className="mt-1 break-words text-[14px] font-bold leading-[1.35]">{n.artista ? nm(n.artista) : E2("Abierto", "Open")}</div>
+              {n.nota && <div className="mt-0.5 break-words text-[12.5px] font-medium leading-[1.45] text-ink/60">{nm(n.nota)}</div>}
+            </div>
+            {n.href && <Button variant="soft" size="md" onClick={() => v.acc.ir(n.href!)}>{n.boletos ? E2("Boletos", "Tickets") : E2("Ver evento", "See event")}</Button>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function NoTab({ v, desk }: { v: No; desk: boolean }) {
   return (
     <div data-screen-label={desk ? "Ficha · esta noche · desktop" : "Ficha · esta noche"} className={desk ? "flex max-w-[760px] flex-col gap-4 pt-6" : "flex flex-col gap-4 px-5 pt-[18px]"}>
       <NoNoche v={v} />
+      <NoSemana v={v} />
       {v.notes.map(([ic, t]) => <Nota key={t} ic={ic} t={t} />)}
       <div className="flex flex-col gap-[22px]">
         {v.secs.map((sc) => (
@@ -233,6 +257,7 @@ export function NoResumen({ v, desk, onAll }: { v: No; desk: boolean; onAll?: ()
       <div data-screen-label={desk ? "Resumen desktop · servicios" : "Resumen · servicios"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div></>}
+      {!v.pro && np.semana.length > 0 && <div className="mt-6"><NoSemana v={v} /></div>}
       {!v.pro && !np.porFecha && !e && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Aún no publica el cover en To’Latino: pregúntalo en la puerta.", "No cover posted on To’Latino yet: ask at the door.")}</div>}
       {v.pro && facts.length > 0 && (
         <div data-screen-label="Resumen · datos de la noche" className="mt-6 rounded-[18px] border border-ink/[.08] bg-white px-4">

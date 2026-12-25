@@ -1,4 +1,5 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -84,7 +85,8 @@ const restaurar = () => { try { sql(`update delivery_settings set delivery=false
   ok(op(n1, "status||'|'||stage||'|'||cash_collected_cents") === `done|delivered|${total}`, 'entregado y el efectivo cobrado queda registrado');
   // 7 · El negocio ve el cuadre de efectivo
   await d.goto(B + P + '/entrega'); await d.getByText(/EFECTIVO DE HOY/).first().waitFor();
-  ok(!!(await vis(d.getByText(`$${(total / 100).toFixed(2)}`).first())) || !!(await vis(d.getByText(`$${total / 100}`).first())), 'cuadre: el efectivo de Juan hoy');
+  const alNeg = total - +sql(`select tip_cents from operations where number = '${n1}'`); // JW · el corte va sin la propina: se la quedó él
+  ok(!!(await vis(d.getByText(`$${(alNeg / 100).toFixed(2)}`).first())) || !!(await vis(d.getByText(`$${alNeg / 100}`).first())), 'cuadre: el efectivo de Juan hoy, sin su propina');
   await d.screenshot({ path: OUT + 'r7-cuadre-d.png', fullPage: true });
   // 8 · Sin señal: el paso se guarda y se envía al volver
   const n2 = await pedir();

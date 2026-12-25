@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { cfgSql, valores } from "./config";
 import { normalizarTelefono } from "./cuenta";
@@ -7,6 +8,7 @@ import { db, tx, type AlGuardar } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { YA_CANCELADO, bi, cuandoBi, dinero, type Bi } from "./evt-comun";
 import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
+import { DEL_BANCO, EN_DISPUTA, quedaDe } from "./cobro-queda";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
 
@@ -61,7 +63,7 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
   const cfg = await valores("bol_transferir_h");
   const { cifrar, huella } = await import("./cifrado");
   const token = randomBytes(24).toString("base64url");
-  let r: { id: string; title: Bi; dia: string; h0: number; city: string; mesa: boolean; admits: number; de: string | null; code: string };
+  let r: { id: string; title: Bi; dia: string; h0: number; city: string; mesa: boolean; admits: number; de: string | null; code: string } | { ya: true };
   try {
     r = await tx(async (c) => {
       const yo = (await c.query<{ phone: string; de: string | null }>(`select u.phone, ${QUIEN_AV("u")} as de from users u where u.id = $1`, [userId])).rows[0];
@@ -79,6 +81,8 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
       if (b.st !== "valid") throw no("Este boleto ya no se puede transferir.", "This ticket can no longer be transferred.");
       if (!b.vivo) throw no("Esta fecha ya no está en pie: el boleto no se transfiere.", "This date is no longer on: the ticket cannot be transferred.");
       if (!b.abierto) throw no(`Se transfiere hasta ${cfg.bol_transferir_h} h antes del evento. Ya pasó.`, `Transfers close ${cfg.bol_transferir_h} h before the event. That has passed.`);
+      // Seguridad · S-65
+      if (b.pend && (await c.query(`select 1 from ticket_transfers where ticket_id = $1::bigint and status = 'pending' and kind = 'transfer' and from_user_id = $2 and to_phone_hash = $3`, [b.id, userId, huella(tel)])).rowCount) return { ya: true as const };
       if (b.pend) throw no("Este boleto ya va en camino a otra persona. Deshazlo primero.", "This ticket is already on its way to someone. Undo that first.");
       // El tope al día lo decide la base en el momento (Configuración, sin caché).
       const t0 = (await c.query<{ n: number; max: number }>(`select count(*)::int as n, ${cfgSql("bol_transferencias_dia_max")} as max from ticket_transfers where from_user_id = $1 and kind = 'transfer' and created_at > now() - interval '1 day'`, [userId])).rows[0]!;
@@ -93,11 +97,13 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
       return { id: x.id, title: b.title, dia: b.dia, h0: b.h0, city: b.city, mesa: b.mesa, admits: b.admits, de: yo.de, code };
     });
   } catch (e) { return atrapa(e); }
+  if ("ya" in r) return { ok: true, a: `••${tel.slice(-2)}` };
   // 8g · El pase de Wallet ya quedó tocado en la transacción (trigger de 0129): que salga ya.
   pasesPronto();
-  const { avisarTelefono } = await import("./avisos");
-  await avisarTelefono(tel, "bol_transfer_in", { de: r.de ?? { es: "Vecino", en: "Neighbor" }, cuantos: cuantosL(1, r.mesa, r.admits), evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: `${await base()}/eventos/recibir/${token}` },
-    { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.id], city: r.city });
+  // Seguridad · S-45 · El aviso sale después de responder: contesta y tarda igual tenga o no cuenta ese teléfono.
+  const { avisarTelefono } = await import("./avisos"), url = `${await base()}/eventos/recibir/${token}`;
+  await (await import("./tras-responder")).trasResponder("aviso bol_transfer_in", () => avisarTelefono(tel, "bol_transfer_in", { de: r.de ?? { es: "Vecino", en: "Neighbor" }, cuantos: cuantosL(1, r.mesa, r.admits), evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: url },
+    { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.id], city: r.city }));
   return { ok: true, a: `••${tel.slice(-2)}` };
 }
 
@@ -161,7 +167,7 @@ export async function verTransferencia(token: string, viewer: { id: string; phon
             (select n.code from tickets n where n.id = x.new_ticket_id) as nuevo, ${QUIEN("u")} as de, b.name as org,
             tt.name as tn, et.zone as mz, t.admits, case when x.kind = 'comp' then (select count(*)::int from tickets z where z.operation_id = x.operation_id and z.kind = 'comp' and z.status in ('valid', 'used')) else 1 end as cuantas,
             e.slug, d.id::text as fid, e.title, d.local_date::text as dia, ${H0("d")} as h0, case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, f.dark, e.min_age as edad, ci.timezone as tz,
-            (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img, (${EN_PIE}) as ok
+            ${FOTO_EVENTO("e")} as img, (${EN_PIE}) as ok
        from ticket_transfers x join tickets t on t.id = x.ticket_id join event_dates d on d.id = x.event_date_id join events e on e.id = d.event_id join businesses b on b.id = e.business_id
        join cities ci on ci.id = d.city_id join event_formats f on f.key = e.format join users u on u.id = x.from_user_id
        left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
@@ -305,6 +311,11 @@ export async function previoCancelar(userId: string, numero: string, es: boolean
 async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string; k: Calc; por: "buyer" | "business" | "event_cancelled" | "event_moved"; actor: string | null; idem: string; motivo: string; logKind: "cancelado" | "devuelto"; byKind: "user" | "business" | "staff" | "system";
   estados?: "valid" | "vivos" }): Promise<string> {
   const ids = x.k.boletos.map((b) => b.id);
+  // S-98 · Con el cobro tomado: con una disputa abierta no sale nada, y lo que ya devolvió el banco no vuelve a salir. (Cancelar el evento entero lo mira antes: anula los boletos.)
+  await c.query(`select 1 from payments where id = $1::bigint for update`, [x.pid]);
+  const q = await quedaDe(c as PoolClient, x.pid);
+  if (q.disputa) throw no(EN_DISPUTA.es, EN_DISPUTA.en);
+  if (q.banco > 0 && x.k.total > q.queda) throw no(DEL_BANCO.es, DEL_BANCO.en);
   const rf = (await c.query<{ id: string }>(
     `insert into refunds (payment_id, amount_cents, reason, initiated_by, actor_id, status, idem_key, fee_absorbed_by) values ($1::bigint, $2, $3, $4, $5, 'pending', $6, 'platform') returning id::text`,
     [x.pid, x.k.total, x.motivo.slice(0, 300), x.por, x.actor, x.idem])).rows[0]!.id;
@@ -348,9 +359,11 @@ export async function ejecutarDevolucion(refundId: string): Promise<boolean> {
   // 9k · Resuelta a mano (el cliente ya recibió su dinero fuera de Stripe): nunca se vuelve a pedir a Stripe (sería pagar dos veces).
   if (r.mano) return false;
   if (r.vieja) return false;
+  // S-98 · Si el banco abrió una disputa (o ya devolvió este cobro) antes de mandarla, no se manda: queda fallida (los boletos siguen devueltos) y la alerta le llega al equipo.
+  if ((await qAcceso({ sistema: "devolucion-boletos" }, `select 1 from refunds r where r.id = $1::bigint and r.sent_at is null and (cobro_en_disputa(r.payment_id) or (cobro_al_banco(r.payment_id) > 0 and (select p.amount_cents from payments p where p.id = r.payment_id) - cobro_devuelto(r.payment_id) < cobro_al_banco(r.payment_id)))`, [r.id])).rowCount) return void await fallarDevolucionBoletos(r.id, "charge_disputed", true), false;
   // 9t7 · Que se manda y con qué dato buscable, ANTES de la llamada y en una sentencia (el dato, solo la primera vez); la llave, la de la fila u otra si la
   // consulta dijo que nunca llegó (llaveDe).
-  const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return false;
   const x = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.pg, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, codigo: "error" }));
   if (!x.ok) {
@@ -407,7 +420,7 @@ export async function cerrarDevolucionBoletos(refundId: string, stripeId: string
    Stripe da por fallida una hecha (cobros › devolucionFallidaEnStripe, 9t3): la devolución 'failed' (su llave libre), la cancelación del evento resta lo
    que contaba y la operación lo dice; los boletos se quedan devueltos (no se reponen solos ni se devuelve otra vez sola). Después, la alerta refund_failed
    con qué boletos y de quién: lo decide una persona del equipo. */
-export async function fallarDevolucionBoletos(refundId: string, codigo: string): Promise<boolean> {
+export async function fallarDevolucionBoletos(refundId: string, codigo: string, sinMandar = false): Promise<boolean> {
   const nunca = codigo !== "consulta_fallido";
   const h = await tx(async (c) => {
     await ponerAcceso(c, { sistema: "devolucion-boletos" });
@@ -416,8 +429,8 @@ export async function fallarDevolucionBoletos(refundId: string, codigo: string):
     await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
     const r = (await c.query<{ id: string; amt: number; idem: string; biz: string | null; city: string | null; op: string }>(
       `update refunds r set status = 'failed', last_error = $2, idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text from payments p
-        where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and p.id = r.payment_id
-       returning r.id::text, r.amount_cents as amt, split_part(r.idem_key, '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city, p.operation_id::text as op`, [refundId, codigo.slice(0, 60)])).rows[0];
+        where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and (not $3::boolean or r.sent_at is null) and p.id = r.payment_id
+       returning r.id::text, r.amount_cents as amt, split_part(r.idem_key, '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city, p.operation_id::text as op`, [refundId, codigo.slice(0, 60), sinMandar])).rows[0];
     if (!r) return null;
     const cx = /^evtcx-(\d{1,18})-\d{1,18}$/.exec(r.idem);
     if (cx) await c.query(`update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2) where id = $1::bigint`, [cx[1], r.amt]);
@@ -563,14 +576,16 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   try {
     hecho = await tx(async (c) => {
       await ponerAcceso(c, { negocio });
-      const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string | null; pst: string | null; fee: number }>(
-        `select o.id::text, o.city_id as city, o.details->>'event_date_id' as fid, o.user_id::text as uid, e.title, b.name as org, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
+      const o = (await c.query<{ id: string; city: string; fid: string; uid: string; title: Bi; org: string; pid: string | null; pst: string | null; fee: number; hoy: boolean }>(
+        `select o.id::text, evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy, o.city_id as city, o.details->>'event_date_id' as fid, o.user_id::text as uid, e.title, b.name as org, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
            from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id join businesses b on b.id = o.business_id
            left join payments p on p.operation_id = o.id and p.kind = 'full'
           where o.number = $1 and o.kind = 'tickets' and o.business_id = $2 and o.pay_mode = 'app' and o.status = 'confirmed' for update of o`, [numero, negocio])).rows[0];
       if (!o) throw no("Esa orden no existe.", "That order does not exist.");
       const ya = (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where idem_key = $1`, [idem])).rows[0];
       if (ya) return { rf: "", fid: o.fid, title: o.title, n: 0, total: ya.amt, uid: o.uid, org: o.org, holders: [] };
+      // S-72 (1247) · Lo que vendió un dueño anterior sale de su pago, y el boleto devuelto volvería a la venta para el de hoy: no lo decide quien no lo cobró.
+      if (!o.hoy) throw no("Estos boletos los vendió el dueño anterior y el dinero es suyo: quien los compró puede cancelarlos o pedir ayuda desde su orden, y lo decide To'Latino.", "The previous owner sold these tickets and the money is theirs: the buyer can cancel them or ask for help from their order, and To'Latino decides.");
       if (!o.pid || !["captured", "partially_refunded"].includes(o.pst ?? "")) throw no("Esta orden no tiene un cobro que devolver.", "This order has no charge to refund.");
       const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.code = any($2::text[]) order by t.id for update of t`, [o.id, codes])).rows;
       if (sel.length !== codes.length) throw no("Uno de esos boletos no es de esta orden.", "One of those tickets is not in this order.");
@@ -595,13 +610,13 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   const devolucion = await mandarDevolucion(hecho.rf);
   const { avisar } = await import("./avisos");
   await avisar(hecho.uid, "bol_devuelto", { negocio: hecho.org, monto: dinero(hecho.total), evento: hecho.title, cuantos: cuantosL(hecho.n, false, 1), dinero: dineroDevolucion(devolucion, hecho.total) }, { href: `/eventos/orden/${numero}`, ref: ["tickets", numero] });
-  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: "", evento: hecho.title, motivo: { es: "El organizador devolvió este boleto a quien lo pagó", en: "The organizer refunded this ticket to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
+  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: hecho.title, motivo: { es: "El organizador devolvió este boleto a quien lo pagó", en: "The organizer refunded this ticket to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
   await (await import("./espera")).ofrecer(hecho.fid).catch(() => 0);
   return { ok: true, monto: hecho.total, devolucion };
 }
 
 /* ── Cortesías (Panel › Dar cortesía, evCompDet): nombre, teléfono opcional, cuántas (1–10); el tipo de boleto del que salen. ── */
-export async function darCortesia(negocio: string, actorId: string, eventoId: string, x: { nombre?: unknown; tel?: unknown; q?: unknown; tipo?: unknown }, alGuardar?: AlGuardar<{ numero: string; sms: boolean }>): Promise<Res<{ numero: string; sms: boolean }>> {
+export async function darCortesia(negocio: string, actorId: string, eventoId: string, x: { nombre?: unknown; tel?: unknown; q?: unknown; tipo?: unknown }, alGuardar?: AlGuardar<{ numero: string; sms: boolean }>): Promise<Res<{ numero: string; sms: boolean; ya?: true }>> {
   if (!ID.test(String(eventoId))) return falla("Ese evento no existe.", "That event does not exist.");
   const nombre = limpiarNombre(x?.nombre);
   if (nombre.length < 2) return falla("Escribe a nombre de quién va.", "Write who it is for.");
@@ -612,7 +627,7 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
   const tipo = x?.tipo != null && ID.test(String(x.tipo)) ? String(x.tipo) : null;
   const { cifrar, huella } = await import("./cifrado");
   const token = randomBytes(24).toString("base64url");
-  let r: { numero: string; city: string; title: Bi; dia: string; h0: number; org: string; xid: string | null };
+  let r: { numero: string; city: string; title: Bi; dia: string; h0: number; org: string; xid: string | null } | { ya: string };
   try {
     r = await tx(async (c) => {
       const d = (await c.query<{ fid: string; eid: string; city: string; title: Bi; dia: string; h0: number; org: string; venue: string }>(
@@ -622,6 +637,13 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
       if (!d) throw no("Las cortesías se dan para una fecha publicada que no ha pasado.", "Comps are given for a published date that has not passed.");
       // Tope por fecha: la fila de la fecha bloqueada (dos cortesías a la vez no pasan del tope).
       await c.query(`select 1 from event_dates where id = $1::bigint for update`, [d.fid]);
+      // Seguridad · S-65
+      const igual = (await c.query<{ num: string }>(
+        `select o.number as num from operations o join tickets t on t.operation_id = o.id where o.business_id = $1 and o.user_id = $2::uuid and o.kind = 'tickets' and o.sent_at > now() - interval '10 minutes'
+            and t.event_date_id = $3::bigint and t.kind = 'comp' and t.status in ('valid', 'used') and t.comp_name = $4 and ($5::bigint is null or t.ticket_type_id = $5::bigint)
+            and (select x.to_phone_hash from ticket_transfers x where x.operation_id = o.id and x.kind = 'comp' order by x.id limit 1) is not distinct from $6::text
+          group by o.id, o.number having count(*) = $7::int order by o.id desc limit 1`, [negocio, actorId, d.fid, nombre, tipo, tel ? huella(tel) : null, q])).rows[0];
+      if (igual) return { ya: igual.num };
       const k0 = (await c.query<{ n: number; max: number }>(`select coalesce(sum(admits), 0)::int as n, ${cfgSql("evt_cortesias_max")} as max from tickets where event_date_id = $1::bigint and kind = 'comp' and status in ('valid', 'used')`, [d.fid])).rows[0]!;
       const ya = k0.n;
       if (ya + q > k0.max) throw no(`Hasta ${k0.max} cortesías por fecha (ya diste ${ya}).`, `Up to ${k0.max} comps per date (you gave ${ya}).`);
@@ -656,10 +678,11 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
       return { numero, city: d.city, title: d.title, dia: d.dia, h0: d.h0, org: d.org, xid };
     });
   } catch (e) { return atrapa(e); }
+  if ("ya" in r) return { ok: true, numero: r.ya, sms: !!tel, ya: true };
   if (tel && r.xid) {
-    const { avisarTelefono } = await import("./avisos");
-    await avisarTelefono(tel, "bol_cortesia", { negocio: r.org, cuantos: q === 1 ? { es: "1 entrada", en: "1 entry" } : { es: `${q} entradas`, en: `${q} entries` }, evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: `${await base()}/eventos/recibir/${token}` },
-      { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.xid], city: r.city });
+    const { avisarTelefono } = await import("./avisos"), url = `${await base()}/eventos/recibir/${token}`, ref: [string, string] = ["ticket_transfer", r.xid];
+    await (await import("./tras-responder")).trasResponder("aviso bol_cortesia", () => avisarTelefono(tel, "bol_cortesia", { negocio: r.org, cuantos: q === 1 ? { es: "1 entrada", en: "1 entry" } : { es: `${q} entradas`, en: `${q} entries` }, evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: url },
+      { href: `/eventos/recibir/${token}`, ref, city: r.city }));
   }
   return { ok: true, numero: r.numero, sms: !!tel };
 }
@@ -705,7 +728,7 @@ export async function despuesPanel(negocio: string, eventoId: string): Promise<D
       `select /* pantalla */ o.number as num, ${QUIEN("u")} as quien, r.amount_cents as monto, (select count(*)::int from ticket_refund_lines l where l.refund_id = r.id and l.ticket_id is not null) as boletos,
               r.initiated_by as por, r.status as estado, ${ISO("r.created_at")} as at
          from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id join users u on u.id = o.user_id
-        where o.kind = 'tickets' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint order by r.id desc limit 60`, [eventoId, negocio]),
+        where o.kind = 'tickets' and o.business_id = $2 and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and (o.details->>'event_id')::bigint = $1::bigint order by r.id desc limit 60`, [eventoId, negocio]),
     db().query<{ hechas: number; pend: number }>(
       `select count(*) filter (where x.status = 'claimed')::int as hechas, count(*) filter (where x.status = 'pending')::int as pend from ticket_transfers x join tickets t on t.id = x.ticket_id
         where x.kind = 'transfer' and t.event_id = $1::bigint`, [eventoId]),
@@ -726,5 +749,5 @@ export async function boletosOrdenPanel(negocio: string, numero: string): Promis
   return (await db().query<{ code: string; tipo: string; precio: number; estado: string; quien: string }>(
     `select /* pantalla */ t.code, coalesce(tt.name->>'es', et.zone->>'es', '') as tipo, t.price_cents as precio, t.status as estado, ${QUIEN("u")} as quien
        from tickets t join operations o on o.id = t.operation_id left join users u on u.id = t.holder_user_id left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id
-      where o.number = $1 and o.business_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app' and t.status <> 'replaced' order by t.table_id nulls first, t.id`, [numero, negocio])).rows;
+      where o.number = $1 and o.business_id = $2 and o.kind = 'tickets' and o.pay_mode = 'app' and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and t.status <> 'replaced' order by t.table_id nulls first, t.id`, [numero, negocio])).rows;
 }

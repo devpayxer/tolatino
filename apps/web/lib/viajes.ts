@@ -1,15 +1,18 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
-import { sinParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
+import { sinCobro } from "./encendido-pendiente";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { db, tx } from "./db";
+import { AHORA_PIDE } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { cfgSql, valor } from "./config";
 import { destinatarioDe, fotosDe, precioDe, type Precio } from "./envios";
@@ -23,6 +26,7 @@ import { enteroONulo } from "./llave-sql";
 import { apartarCupoGratis, sinCupo, viajesEnLinea } from "./viajes-gratis";
 import { precioCambio } from "./total-servicio";
 import { direccionCita } from "./lugar-auto";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 import { cambioAbierto, type CambioV } from "./viajes-cambio-leer";
 import { alCancelarViaje, alEquipo, cancelarEntero, candadoViaje, cerrarViaje, devolverEntero, SALIDA_VIAJE_SQL, type AvisosViaje, type RelojViaje, type SalidaViaje } from "./viajes-salidas";
 
@@ -85,7 +89,7 @@ export type BookingViaje = {
   aj: { bags: number; extra: number | null; nino: boolean }; enApp: boolean; booking: boolean; zone: number | null; dirs: { id: string; t: string; enZona: boolean; def: boolean }[];
 };
 export async function bookingViaje(negocio: string, svcId: string, userId: string | null): Promise<BookingViaje | null> {
-  const c = db(), x = await contexto(c, negocio, ["NEG-TRANS"]);
+  const c = db(), x = sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"]));
   if (!x) return null;
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
@@ -148,11 +152,12 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
-    // TR-2 · El mismo envío dos veces a la vez: el segundo espera y recibe el viaje del primero (sin contar otro cupo ni tocar la retención del bueno).
-    await c.query(`select pg_advisory_xact_lock(hashtext('viaje-clave:' || $1 || ':' || $2))`, [userId, f.clave]);
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
-    const x = await contexto(c, negocio, ["NEG-TRANS"]), s = x ? await servicio(c, negocio, String(f.svc)) : null;
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "viaje", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
+    const x = sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"])), s = x ? await servicio(c, negocio, String(f.svc)) : null;
     if (!x || !s) { await c.query("rollback"); return no("Ese servicio no se reserva en línea.", "That service is not booked online."); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
@@ -213,11 +218,14 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (enApp) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
-      if (!pm) { await c.query("rollback"); return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true }); }
+      if (!pm) { await c.query("rollback"); return no(...AHORA_PIDE, { tarjeta: true, precio: true }); }
       fee = Math.min(await comision(c, "viaje", tot), tot);
+      const tv = await tarjetaParaCobrar(userId, pm);
+      if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se retuvo nada.`, `${tv.mensaje.en} Nothing was held.`); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null), idem = `viaje-${f.clave}-${pm.slice(-24)}`;
+      await ponerAcceso(c, { usuario: userId }); // payment_actions tiene RLS: sin declararse no se vería la retención vieja
       if (!(await soltarOtroMonto(c, { base: idem, monto: tot, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
-      ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
+      ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem: `viaje-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se retuvo nada.`, `${ret.mensaje.en} Nothing was held.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -232,8 +240,10 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
                $12, $12, $13, least(now() + case when $5::date = (now() at time zone $7)::date then interval '2 hours' else interval '24 hours' end, ($5::date + make_interval(mins => $6::int)) at time zone $7),
                $16, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.day, m, x.tz, Math.min(600, Math.max(15, s.dur)), nota, JSON.stringify(det), Math.min(500, Math.max(1, people)), tot, enApp || (s.k === "cotiza" && !!x.cuenta) ? "app" : "local", f.clave, entorno !== "produccion", cupo.mes])).rows[0]!.id;
-    if (dest) await ponerAcceso(c, { usuario: userId }); // E5 · op_private tiene RLS: el cliente guarda su destinatario
-    if (dest) await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', $2)`, [op, cifrar(JSON.stringify(dest))]);
+    if (dest) {
+      await ponerAcceso(c, { usuario: userId }); // E5 · op_private tiene RLS: el cliente guarda su destinatario
+      await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', $2)`, [op, cifrar(JSON.stringify(dest))]);
+    }
     if (fotos.length) {
       const u = await c.query(`update media set owner_kind = 'trip', owner_id = $1, sort = array_position($3::uuid[], id) where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]);
       if (u.rowCount !== fotos.length) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
@@ -243,6 +253,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       [op, s.id, JSON.stringify(s.name), Math.max(1, calc.seats || calc.boxes || 1), s.cents, tot]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: tot, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "full" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "viaje", negocio, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     return { ok: true, numero, ...(v.bajo ? { bajo: true } : {}) };
@@ -562,17 +573,18 @@ export async function pasoSalida(negocio: string, run: string, paso: "tarde" | "
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
-export async function cancelarSalida(negocio: string, run: string, motivo: string, actorId: string): Promise<ResV & { n?: number; devolucion?: DevCuenta }> {
+export async function cancelarSalida(negocio: string, run: string, motivo: string, actorId: string, pagar: boolean): Promise<ResV & { n?: number; devolucion?: DevCuenta }> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!ID.test(run)) return no("Esa salida no existe.", "That departure does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: los pasajeros lo ven.", "Write the reason: passengers see it.");
-  let ops: { id: string; num: string; pay: string | null }[] = [];
+  let ops: { id: string; num: string; status: string; pay: string | null }[] = [];
   const r = await tx(async (c): Promise<ResV> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [run]);
     const R = (await c.query<{ st: string }>(`select status as st from trip_runs where id = $1::bigint and business_id = $2 for update`, [run, negocio])).rows[0];
     if (!R || R.st !== "scheduled") return no("Esa salida ya cambió.", "That departure already changed.");
-    ops = (await c.query<{ id: string; num: string; pay: string | null }>(
-      `select o.id::text, o.number as num, o.pay_status as pay from run_seats s join operations o on o.id = s.operation_id where s.run_id = $1::bigint and s.status in ('held', 'boarded', 'noshow') and o.status in ('pending', 'change_proposed', 'confirmed') for update of o`, [run])).rows;
+    ops = (await c.query<{ id: string; num: string; status: string; pay: string | null }>(
+      `select o.id::text, o.number as num, o.status, o.pay_status as pay from run_seats s join operations o on o.id = s.operation_id where s.run_id = $1::bigint and s.status in ('held', 'boarded', 'noshow') and o.status in ('pending', 'change_proposed', 'confirmed') for update of o`, [run])).rows;
+    const sinPermiso = faltaCobros(ops, pagar); if (sinPermiso) return sinPermiso;
     for (const o of ops) {
       await c.query(`update run_seats set status = 'cancelled', updated_at = now() where operation_id = $1::bigint and run_id = $2::bigint`, [o.id, run]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'salida', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
@@ -595,7 +607,7 @@ export async function cancelarSalida(negocio: string, run: string, motivo: strin
   return { ok: true, n: ops.length, devolucion };
 }
 /* 23 dic (TR-1, regla 1) · El negocio cancela un vehículo completo, una mudanza o una caja que no ha recogido, con motivo: vuelve todo. El asiento se cancela con su salida. */
-export async function negocioCancela(negocio: string, numero: string, motivo: string, actorId: string): Promise<ResV & { devolucion?: DevCuenta }> {
+export async function negocioCancela(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean): Promise<ResV & { devolucion?: DevCuenta }> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: tu cliente lo ve.", "Write the reason: your customer sees it.");
@@ -607,6 +619,7 @@ export async function negocioCancela(negocio: string, numero: string, motivo: st
     if (!o || o.status !== "confirmed") return no("Este viaje ya cambió.", "This trip already changed.");
     if (o.det.run) return no("Este pasajero va en una salida: cancela la salida.", "This passenger is on a departure: cancel the departure.");
     if (o.det.k === "caja" && o.detail) return no("Ya recogiste la caja: entrégala o escribe a Soporte.", "You already picked up the box: deliver it or write to Support.");
+    const sinPermiso = faltaCobros(o, pagar); if (sinPermiso) return sinPermiso;
     id = o.id;
     return (await cancelarEntero(c, { id, razon: "negocio", motivo: mot, sinMarcar: false, por: "business", actorId, nota: { es: `El negocio canceló: ${mot}`, en: `The business cancelled: ${mot}` } })) ? ok1 : no("Este viaje ya cambió.", "This trip already changed.");
   });
@@ -743,7 +756,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
 /* ── El panel: Hoy › Salidas y los que esperan respuesta ── */
 export type FilaViaje = { numero: string; st: string; who: string; svc: Bi; k: string; ymd: string; m: number; adults: number; kids: number; childSeat: boolean; bagsExtra: number; tot: number; resp: number | null; detalle: string | null; run: string | null; abordo: string | null;
   pasada: boolean }; // terminó y nadie marcó cómo
-export type SalidaPanel = { run: string; svc: Bi; ymd: string; m: number; total: number; fuera: number; booked: number; st: string; tarde: number | null; chofer: string | null; pasajeros: FilaViaje[] };
+export type SalidaPanel = { run: string; svc: Bi; ymd: string; m: number; total: number; fuera: number; booked: number; st: string; tarde: number | null; chofer: string | null; dinero: boolean; pasajeros: FilaViaje[] };
 export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]; salidas: SalidaPanel[]; privados: FilaViaje[]; choferes: { id: string; nombre: string }[] }> {
   await barrerViajes({ negocio });
   const L = (await db().query<FilaViaje>(
@@ -760,6 +773,7 @@ export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]
   const R = runs.length ? (await db().query<Omit<SalidaPanel, "pasajeros">>(
     `select r.id::text as run, i.name as svc, (r.run_at at time zone c.timezone)::date::text as ymd, (extract(hour from r.run_at at time zone c.timezone) * 60 + extract(minute from r.run_at at time zone c.timezone))::int as m,
             r.seats_total as total, r.seats_outside as fuera, r.seats_booked as booked, r.status as st, r.driver_id::text as chofer,
+            exists (select 1 from run_seats s join operations o on o.id = s.operation_id where s.run_id = r.id and s.status in ('held', 'boarded', 'noshow') and ((o.status = 'confirmed' and o.pay_status = 'held') or o.pay_status in ('captured', 'partially_refunded'))) as dinero,
             case when r.late_until is null then null else (extract(hour from r.late_until at time zone c.timezone) * 60 + extract(minute from r.late_until at time zone c.timezone))::int end as tarde
        from trip_runs r join items i on i.id = r.item_id join cities c on c.id = r.city_id where r.id = any($1::bigint[]) order by r.run_at`, [runs])).rows : [];
   return { esperan: L.filter((x) => x.st === "pending" || x.st === "change_proposed"), salidas: R.map((r) => ({ ...r, pasajeros: L.filter((x) => x.st === "confirmed" && x.run === r.run) })),

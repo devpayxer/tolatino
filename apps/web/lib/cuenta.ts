@@ -4,8 +4,12 @@ import { isIP } from "node:net";
 import { cookies, headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { db, tx } from "./db";
+import { motivoBi, sinPunto } from "./motivos-plantilla";
 import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
+import { anularCodigos, CODIGO_MIN, codigoVivo, emitirCodigo, gastarCodigo, huellaCodigo, MAX_FALLOS_DIA, REENVIO_SEG, topeDePedir, type FinCodigo, type ResCodigo } from "./codigos";
+import { TOPE_ENTRAR, TOPE_HOY, TOPE_VIVO } from "./codigos-textos";
 import { cookieSegura } from "@/lib/cookie-segura";
+import { fechaEn } from "@/lib/zona";
 
 /* Cuenta: teléfono verificado con código de 6 números, sesión persistente por dispositivo (decisión E).
    Seguridad: el código y el token solo se guardan como huella; límites de intentos por teléfono y por IP;
@@ -16,11 +20,6 @@ export const COOKIE = "tl_s";
    credencial (no abre nada en el servidor). */
 export const COOKIE_BOLETOS = "tl_bk";
 const SESION_DIAS = 180;
-const CODIGO_MIN = 10;
-const MAX_INTENTOS = 5;
-const REENVIO_SEG = 30;
-const MAX_POR_TELEFONO_HORA = 5;
-const MAX_POR_IP_HORA = 20;
 
 export class ErrorCuenta extends Error {
   constructor(public codigo: string, public espera?: number, public detalle?: { es: string; en: string }, public extra?: Record<string, unknown>) {
@@ -39,7 +38,7 @@ export async function dispositivo(crear: boolean): Promise<string | null> {
   jar.set("tl_dev", n, { path: "/", maxAge: 5 * 365 * 86400, sameSite: "lax", httpOnly: true, secure: await cookieSegura() });
   return n;
 }
-const fechaCorta = (d: string | Date, en = false) => new Date(d).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "long", year: "numeric", timeZone: "America/New_York" });
+const fechaCorta = (d: string | Date, tz: string, en = false) => fechaEn(d, !en, tz, { day: "numeric", month: "long", year: "numeric" });
 
 /* (570) 555-0134 → +15705550134. Solo EE. UU. por ahora (+1, área 2–9). */
 export function normalizarTelefono(entrada: string): string | null {
@@ -48,7 +47,6 @@ export function normalizarTelefono(entrada: string): string | null {
   return /^[2-9]\d{9}$/.test(diez) ? `+1${diez}` : null;
 }
 
-const huellaCodigo = (tel: string, codigo: string) => createHmac("sha256", secretoAuth()).update(`${tel}:${codigo}`).digest("hex");
 const huellaToken = (t: string) => createHash("sha256").update(t).digest("hex");
 /* La huella de la sesión de esta petición (para marcar «este» en Privacidad y no cerrarla desde ahí). */
 export async function sesionActual(): Promise<string | null> { const t = (await cookies()).get(COOKIE)?.value; return t ? huellaToken(t) : null; }
@@ -66,63 +64,50 @@ export async function ipCliente(): Promise<string | null> {
 }
 
 /* Paso 1: pedir el código. Devuelve el código solo en modo pruebas (sandbox). */
-export async function pedirCodigo(entrada: string, proposito: "login" | "phone_change" | "account_delete" | "llavero" | "data_export" = "login"): Promise<{ reenviarEn: number; codigoPrueba?: string }> {
+export async function pedirCodigo(entrada: string, proposito: FinCodigo = "login", negocio?: string): Promise<{ reenviarEn: number; codigoPrueba?: string }> {
   const tel = normalizarTelefono(entrada);
   if (!tel) throw new ErrorCuenta("telefono_invalido");
-  const ip = await ipCliente();
-  const r = await db().query<{ ultimo: number | null; tel_hora: number; ip_hora: number }>(
-    `select extract(epoch from now() - max(created_at) filter (where phone = $1))::float as ultimo,
-            count(*) filter (where phone = $1 and created_at > now() - interval '1 hour')::int as tel_hora,
-            count(*) filter (where ip = $2::inet and created_at > now() - interval '1 hour')::int as ip_hora
-       from otp_codes where (phone = $1 or ip = $2::inet) and created_at > now() - interval '1 hour'`,
-    [tel, ip],
-  );
-  const x = r.rows[0];
-  if (x?.ultimo != null && x.ultimo < REENVIO_SEG) throw new ErrorCuenta("espera", Math.ceil(REENVIO_SEG - x.ultimo));
-  if ((x?.tel_hora ?? 0) >= MAX_POR_TELEFONO_HORA || (x?.ip_hora ?? 0) >= MAX_POR_IP_HORA) throw new ErrorCuenta("demasiados");
+  const ip = await ipCliente(), aparato = await dispositivo(true); // el código queda atado a este aparato (S-94)
+  // Los topes de pedir, antes de nada (y otra vez al guardarlo, con el candado: lib/codigos.ts).
+  const alto = (t: Awaited<ReturnType<typeof topeDePedir>>) => { if (t) throw new ErrorCuenta(t.codigo, t.seg, t.hoy ? TOPE_HOY : t.vivo ? TOPE_VIVO : t.codigo === "demasiados" ? TOPE_ENTRAR : undefined); };
+  alto(await topeDePedir(db(), tel, proposito, { aparato, ip }));
 
   // 8i · Una cuenta de revisión de Apple o Google (activa, con su interruptor y su secreto): su código FIJO, sin SMS y sin mostrarlo nunca en
   // pantalla (ni en el modo pruebas). Si no puede entrar ahora, sigue el camino normal (lib/tiendas/revision.ts; guardián revisionAcotada).
   if (proposito === "login") {
     const rev = await tx((c) => import("./tiendas/revision").then((m) => m.codigoParaPedir(c, tel, ip)));
-    if (rev === "tope") throw new ErrorCuenta("demasiados");
+    if (rev === "tope") throw new ErrorCuenta("demasiados", undefined, TOPE_ENTRAR);
     if (rev && rev !== "normal") {
-      await db().query(
-        `insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at) values ($1, 'login', $2, $3::inet, 'revision', now() + make_interval(mins => $4))`,
-        [tel, huellaCodigo(tel, rev.codigo), ip, CODIGO_MIN],
-      );
+      alto(await emitirCodigo({ tel, fin: "login", huella: huellaCodigo(tel, rev.codigo), aparato, ip, canal: 'revision' }));
       return { reenviarEn: REENVIO_SEG };
     }
   }
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  await db().query(
-    `insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at)
-     values ($1, $6, $2, $3::inet, $4, now() + make_interval(mins => $5))`,
-    [tel, huellaCodigo(tel, codigo), ip, MODO_SMS === "pruebas" ? "pruebas" : "sms", CODIGO_MIN, proposito],
-  );
+  alto(await emitirCodigo({ tel, fin: proposito, huella: huellaCodigo(tel, codigo), aparato, ip, canal: MODO_SMS === "pruebas" ? "pruebas" : "sms" }));
   // 9l · El SMS del código sale por el único camino de los SMS (plantilla cuenta_codigo; reintentos mientras no venza). En el sandbox, el simulador.
-  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla());
+  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === "biz_transfer" ? negocio : undefined);
   if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };
   if (!sms || sms.estado === "sin_proveedor" || sms.estado === "fallo") throw new ErrorCuenta("sin_proveedor");
   return { reenviarEn: REENVIO_SEG };
 }
+/* S-94 · Un teléfono llegó al tope de fallos del día: al dueño en la app (campana y push, sin SMS) y a los Admins, una vez al día. Nunca lanza ni detiene a quien entra. */
+async function avisarTopeDelDia(tel: string): Promise<void> {
+  try {
+    const { huella } = await import("./cifrado"), { avisar } = await import("./avisos");
+    if (!(await db().query(`insert into notif_once (key) values ('intentos:' || $1 || ':' || floor(extract(epoch from now()) / 86400)::bigint) on conflict do nothing`, [huella(`intentos:${tel}`)])).rowCount) return;
+    const u = (await db().query<{ id: string }>(`select id::text from users where phone = $1 and status <> 'deleted' limit 1`, [tel])).rows[0];
+    if (u) await avisar(u.id, "cuenta_intentos", {}, { href: "/cuenta/ajustes/privacidad", ref: ["user", u.id] });
+    const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active'`)).rows;
+    for (const a of equipo) await avisar(a.id, "equipo_intentos", { fin: tel.slice(-4), n: String(MAX_FALLOS_DIA) }, { href: u ? `/admin/usuarios/${u.id}` : "/admin/usuarios", ref: ["intentos", tel.slice(-4)] });
+  } catch (e) { console.error("[codigos] no se pudo avisar del tope del día:", (e as Error).message); }
+}
+/* Gasta un código de cualquier otro fin, dentro de la transacción de quien llama y desde el aparato que lo pidió. Lo que no es «ok» se RETORNA, no se lanza. */
+export async function consumirCodigo(c: import("pg").PoolClient, tel: string, fin: Exclude<FinCodigo, "login">, codigo: string): Promise<ResCodigo> {
+  return gastarCodigo(c, tel, fin, codigo, { aparato: await dispositivo(false), ip: await ipCliente(), alLlegar: () => void avisarTopeDelDia(tel) });
+}
 /* El idioma de la pantalla (la cookie del botón ES/EN): el del SMS del código cuando el teléfono todavía no tiene cuenta. */
 async function langPantalla(): Promise<"es" | "en"> {
   try { return (await cookies()).get("tl_lang")?.value === "en" ? "en" : "es"; } catch { return "es"; }
-}
-
-/* Revisa un código (cambiar teléfono, borrar la cuenta) dentro de una transacción: el último vigente de ese propósito,
-   con tope de intentos y comparación de tiempo constante. */
-export async function consumirCodigo(c: import("pg").PoolClient, tel: string, proposito: "phone_change" | "account_delete" | "llavero" | "data_export", codigo: string): Promise<"ok" | "codigo_incorrecto" | "codigo_vencido" | "demasiados"> {
-  if (!/^\d{6}$/.test(codigo)) return "codigo_incorrecto";
-  const f = (await c.query<{ id: number; code_hash: string; attempts: number }>(
-    `select id, code_hash, attempts from otp_codes where phone = $1 and purpose = $2 and used_at is null and expires_at > now() order by created_at desc limit 1 for update`, [tel, proposito])).rows[0];
-  if (!f) return "codigo_vencido";
-  if (f.attempts >= MAX_INTENTOS) return "demasiados";
-  const a = Buffer.from(f.code_hash, "hex"), b = Buffer.from(huellaCodigo(tel, codigo), "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) { await c.query("update otp_codes set attempts = attempts + 1 where id = $1", [f.id]); return "codigo_incorrecto"; }
-  await c.query("update otp_codes set used_at = now() where id = $1", [f.id]);
-  return "ok";
 }
 
 /* Paso 2: verificar el código → crea la cuenta si no existe y abre la sesión. */
@@ -133,40 +118,43 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
   const h = await headers();
   const dev = await dispositivo(true);
 
+  const H = await import("./huella-baneo");
+  let marcado: Awaited<ReturnType<typeof H.mirarHuella>> = null; // KR · un número de un baneo grave de antes
+  let hoy = false; // lo frenó el tope del día, no el de la hora
   const res = await tx(async (c) => {
-    const o = await c.query<{ id: number; code_hash: string; attempts: number; channel: string }>(
-      `select id, code_hash, attempts, channel from otp_codes
-        where phone = $1 and purpose = 'login' and used_at is null and expires_at > now()
-        order by created_at desc limit 1 for update`,
-      [tel],
-    );
-    const fila = o.rows[0];
-    if (!fila) throw new ErrorCuenta("codigo_vencido");
-    if (fila.attempts >= MAX_INTENTOS) throw new ErrorCuenta("demasiados");
+    const fila = await codigoVivo(c, tel, "login", dev);
+    if (!fila) return { error: "codigo_vencido" as const };
     // 8i · El código fijo de una cuenta de revisión vale solo si la cuenta SIGUE activa y el interruptor SIGUE encendido.
     const rev = fila.channel === "revision" ? await import("./tiendas/revision") : null;
     if (rev && !(await rev.codigoSigueValiendo(c, tel, ip))) {
-      await c.query("update otp_codes set used_at = now() where id = $1", [fila.id]);
+      await anularCodigos(c, tel, "login");
       return { error: "codigo_vencido" as const };
     }
-    const a = Buffer.from(fila.code_hash, "hex");
-    const b = Buffer.from(huellaCodigo(tel, codigo), "hex");
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
-      await c.query("update otp_codes set attempts = attempts + 1 where id = $1", [fila.id]);
-      if (rev) { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "rechazado", "código incorrecto", ip); }
-      return { error: "codigo_incorrecto" as const };
+    const v = await gastarCodigo(c, tel, "login", codigo, { aparato: dev, ip, alLlegar: () => void avisarTopeDelDia(tel), porHoy: () => { hoy = true; } });
+    if (v !== "ok") {
+      if (rev && v === "codigo_incorrecto") { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "rechazado", "código incorrecto", ip); }
+      return { error: v };
     }
-    await c.query("update otp_codes set used_at = now() where id = $1", [fila.id]);
     if (rev) { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "entro", null, ip); }
-    return abrirSesionEn(c, { dev: dev as string, ip, ua: h.get("user-agent"), via: "codigo" }, async () => (await c.query<EntradaCuenta>(
-      `insert into users (phone, phone_verified_at) values ($1, now())
-       on conflict (phone) do update set phone_verified_at = coalesce(users.phone_verified_at, now()), last_seen_at = now()
+    return abrirSesionEn(c, { dev: dev as string, ip, ua: h.get("user-agent"), via: "codigo" }, async () => {
+      await c.query("savepoint alta");
+      const x = (await c.query<EntradaCuenta>(
+      `insert into users (phone, phone_verified_at, last_seen_at) values ($1, now(), now())
+       on conflict (phone) do update set phone_verified_at = case when users.status = 'deleted' then null else coalesce(users.phone_verified_at, now()) end, last_seen_at = case when users.status = 'deleted' then users.last_seen_at else now() end
        returning id, first_name, cuenta_estado(status, status_until) as status, status_until as until, delete_at, (xmax = 0) as nuevo`,
       [tel],
-    )).rows[0]!);
+      )).rows[0]!;
+      // KR · Se mira después de crearla: si una purga soltaba el número a la vez, aquí ya se ve su huella. Si coincide se deshace el alta, nunca el código gastado.
+      marcado = x.nuevo ? await H.mirarHuella(c, tel) : null;
+      await c.query(marcado ? "rollback to savepoint alta" : "release savepoint alta");
+      return marcado ? null : x;
+    });
   });
-  if ("error" in res) throw new ErrorCuenta(res.error!, undefined, "detalle" in res ? res.detalle : undefined,
-    "sancion" in res && res.sancion ? { apelar: await apelarDesdeEntrar(res.sancion.uid, res.sancion.id) } : undefined);
+  if (marcado) throw new ErrorCuenta("numero_revision", undefined, H.TEXTO_NUMERO, { revision: H.vistaDe(marcado, dev) });
+  // S-92 · Con el código ya probado, la cuenta suspendida puede ver lo suyo (lib/cuenta-suspendida.ts): una ficha aparte, nunca una sesión.
+  if ("sancion" in res && res.sancion) await (await import("./cuenta-suspendida")).abrirSuspendida(res.sancion.uid, dev as string);
+  if ("error" in res) throw new ErrorCuenta(res.error!, undefined, "detalle" in res ? res.detalle : hoy ? TOPE_HOY : res.error === "demasiados" ? TOPE_ENTRAR : undefined,
+    "sancion" in res && res.sancion ? { apelar: await apelarDesdeEntrar(res.sancion.uid, res.sancion.id), suspendida: true } : undefined);
   await ponerSesion(res.token);
   return { nuevo: res.nuevo, nombre: res.nombre, id: res.id };
 }
@@ -215,26 +203,37 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
   // 9d · D5: pasados los 30 días (el barrido la purga en el minuto siguiente) ya no entra: después, nada vuelve. El mismo teléfono, purgada la
   // cuenta, es una cuenta nueva (su teléfono quedó vacío).
   const vencida = !!user.delete_at && new Date(user.delete_at).getTime() <= Date.now();
-  if (vencida && !["suspended", "banned"].includes(user.status))
-    return { error: "cuenta_bloqueada" as const, detalle: { es: "Esta cuenta se borró. Si vuelves a entrar en unos minutos, empiezas una cuenta nueva.", en: "This account was deleted. If you sign in again in a few minutes, you start a new account." } };
+  // S-115 · Con un dinero por darle, su teléfono espera (1174, 1343): se le dice. La suspendida o baneada tampoco sigue: ya no hay nada suyo que ver ni apelar.
+  if (vencida) {
+    const debe = (await c.query<{ d: boolean }>(`select cuenta_con_dinero($1::uuid) as d`, [user.id])).rows[0]!.d;
+    return { error: "cuenta_bloqueada" as const, detalle: debe
+      ? { es: "Esta cuenta se borró. Guardamos solo tu teléfono hasta terminar de darte un dinero que es tuyo. Si tienes dudas, escríbele a Soporte.", en: "This account was deleted. We keep only your phone number until we finish paying you money that is yours. If you have questions, contact Support." }
+      : ["suspended", "banned"].includes(user.status) ? { es: "Esta cuenta se borró.", en: "This account was deleted." }
+      : { es: "Esta cuenta se borró. Si vuelves a entrar en unos minutos, empiezas una cuenta nueva.", en: "This account was deleted. If you sign in again in a few minutes, you start a new account." } };
+  }
   if (["suspended", "banned", "deleted_pending", "deleted", "merged"].includes(user.status)) {
     const sx = (await c.query<{ id: string; reason: string }>(
       `select id::text, reason from sanctions where target_kind = 'user' and target_id = $1::text and lifted_at is null and kind in ('susp14', 'ban') order by starts_at desc limit 1`, [user.id])).rows[0];
+    const tz = (await c.query<{ z: string }>(`select zona_persona($1::uuid) as z`, [user.id])).rows[0]!.z;
     const m = sx?.reason;
-    const por = m ? { es: ` Motivo: ${m}.`, en: ` Reason: ${m}.` } : { es: "", en: "" };
+    const mb = m ? motivoBi(m) : null; // TAR-4 · la plantilla del equipo, en cada idioma
+    const por = mb ? { es: ` Motivo: ${sinPunto(mb.es)}.`, en: ` Reason: ${sinPunto(mb.en)}.` } : { es: "", en: "" };
     const det = user.status === "suspended" && user.until
-      ? { es: `Tu cuenta está suspendida hasta el ${fechaCorta(user.until)}.${por.es}`, en: `Your account is suspended until ${fechaCorta(user.until, true)}.${por.en}` }
+      ? { es: `Tu cuenta está suspendida hasta el ${fechaCorta(user.until, tz)}.${por.es}`, en: `Your account is suspended until ${fechaCorta(user.until, tz, true)}.${por.en}` }
       : user.status === "deleted_pending" && user.delete_at
-        ? { es: `Esta cuenta se está borrando: se borra del todo el ${fechaCorta(user.delete_at)}. Si fue un error, escríbele a Soporte antes.`, en: `This account is being deleted: it is fully erased on ${fechaCorta(user.delete_at, true)}. If this is a mistake, contact Support before then.` }
+        ? { es: `Esta cuenta se está borrando: se borra del todo el ${fechaCorta(user.delete_at, tz)}. Si fue un error, escríbele a Soporte antes.`, en: `This account is being deleted: it is fully erased on ${fechaCorta(user.delete_at, tz, true)}. If this is a mistake, contact Support before then.` }
         : { es: `Esta cuenta no puede entrar.${por.es} Escríbele a Soporte.`, en: `This account can't sign in.${por.en} Contact Support.` };
     // 9n-7 · Con la suspensión o el baneo vivo, quien probó su teléfono (código por SMS) puede apelarlo desde «Entrar» (verificarCodigo).
     return { error: "cuenta_bloqueada" as const, detalle: det, ...(sx && ["suspended", "banned"].includes(user.status) && ctx.via === "codigo" ? { sancion: { uid: user.id, id: sx.id } } : {}) };
   }
-  // Entrar antes de los 30 días cancela el borrado que pidió la persona (no el de To'Latino).
+  // Un silencio o una suspensión que ya venció se levanta sola.
+  // Si le queda otra sanción viva, la cuenta queda con esa.
+  if ((await c.query(`update users set status = 'active', status_until = null where id = $1 and status in ('muted', 'suspended') and status_until <= now()`, [user.id])).rowCount)
+    await (await import("./apelaciones")).ponerCuentaAlDia(c, user.id);
+  // Entrar antes de los 30 días cancela el borrado que pidió la persona (no el de To'Latino). S-92 · Va después de levantar lo vencido: quien
+  // lo pidió estando suspendida también lo cancela al volver.
   if ((await c.query(`update users set delete_at = null, delete_reason = null where id = $1 and status = 'active' and delete_at > now() and coalesce(delete_reason, '') <> 'admin' returning 1`, [user.id])).rowCount)
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'undelete', null, 'entró', 'user')`, [user.id]);
-  // Un silencio o una suspensión que ya venció se levanta sola.
-  await c.query(`update users set status = 'active', status_until = null where id = $1 and status in ('muted', 'suspended') and status_until <= now()`, [user.id]);
 
   const token = randomBytes(32).toString("base64url");
   // 8a · La sesión de una cáscara dice qué app, qué plataforma y qué versión (rótulo TLApp; solo informativo: Usuarios 360° › Sesiones,
@@ -258,6 +257,7 @@ export async function ponerSesion(token: string): Promise<void> {
     path: "/",
     maxAge: SESION_DIAS * 86400,
   });
+  await (await import("./cuenta-suspendida")).cerrarSuspendida(); // S-92 · quien entra no encuentra abierta la cuenta suspendida de otra persona
   // 6h · La llave de los boletos sin señal de ESTA sesión (nueva en cada entrada: lo guardado por otra cuenta en el teléfono no se lee).
   (await cookies()).set(COOKIE_BOLETOS, randomBytes(32).toString("base64url"), { httpOnly: false, sameSite: "strict", secure: seguro, path: "/cuenta/boletos", maxAge: SESION_DIAS * 86400 });
 }
@@ -273,6 +273,8 @@ export function appDeSesion(ua: string | null): { app: string; platform: string;
 /* 9t · `letra`: «Letra más grande» (Mi cuenta › Ajustes; users.big_text): el marco de la app la aplica en el servidor, sin parpadeo. */
 export type Yo = { id: string; phone: string; first_name: string | null; last_name: string | null; nick: string | null; lang: string; estado: string; hasta: string | null; letra?: boolean };
 
+/* ADM-3 · La actividad de la sesión pone también users.last_seen_at, en la misma ida y vuelta y solo si tiene más de 10 min (no una escritura por página). Si otra
+   transacción tiene la fila de la persona, no la espera (skip locked): la pone la próxima vez. */
 export async function yo(): Promise<Yo | null> {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t || t.length > 100) return null;
@@ -281,7 +283,11 @@ export async function yo(): Promise<Yo | null> {
   try { ua = (await headers()).get("user-agent"); } catch { /* fuera de una petición */ }
   const ap = appDeSesion(ua);
   const r = await db().query<Yo>(
-    `update sessions s set last_seen_at = now(),
+    `with libre as (select u.id from sessions x join users u on u.id = x.user_id
+                    where x.token_hash = $1 and x.signed_out_at is null and not x.blocked and x.expires_at > now() and cuenta_estado(u.status, u.status_until) in ('active', 'muted')
+                      and (u.last_seen_at is null or u.last_seen_at < now() - interval '10 minutes') for no key update of u skip locked),
+          visto as (update users u set last_seen_at = now() from libre where u.id = libre.id)
+     update sessions s set last_seen_at = now(),
             app_version = case when $2::text is not null and s.app = $4 and s.platform = $5 then $2 else s.app_version end,
             app_build = case when $3::int is not null and s.app = $4 and s.platform = $5 then $3 else s.app_build end
        from users u
@@ -291,6 +297,13 @@ export async function yo(): Promise<Yo | null> {
     [huellaToken(t), ap.version, ap.build, ap.app, ap.platform],
   );
   return r.rows[0] ?? null;
+}
+
+/* S-129 · Sin sesión: ¿es porque la cuenta de esta cookie no puede entrar ahora (no porque salió o venció)? La puerta lo usa para borrar del teléfono la lista guardada. */
+export async function cuentaDetenida(): Promise<boolean> {
+  const t = (await cookies()).get(COOKIE)?.value;
+  if (!t || t.length > 100) return false;
+  return !!(await db().query(`select 1 from sessions s where s.token_hash = $1 and not cuenta_entra(s.user_id)`, [huellaToken(t)])).rowCount;
 }
 
 export async function guardarPerfil(p: { first: string; last: string; nick?: string }): Promise<void> {
@@ -312,7 +325,7 @@ export async function guardarPerfil(p: { first: string; last: string; nick?: str
 export async function salir(): Promise<void> {
   const jar = await cookies();
   const t = jar.get(COOKIE)?.value;
-  if (t) await db().query("update sessions set signed_out_at = now() where token_hash = $1 and signed_out_at is null", [huellaToken(t)]);
+  if (t) await db().query("update sessions set signed_out_at = now(), salio_solo = true where token_hash = $1 and signed_out_at is null", [huellaToken(t)]);
   jar.delete(COOKIE);
   // 6h · Sin esta llave, los boletos guardados para verlos sin señal ya no se leen en el teléfono (además, la app borra la base al salir).
   jar.delete({ name: COOKIE_BOLETOS, path: "/cuenta/boletos" });
@@ -334,38 +347,11 @@ export async function mismoOrigen(): Promise<boolean> {
 /* Reclamar negocio (decisión R1): código por SMS al TELÉFONO DEL NEGOCIO, mismo motor que el de entrar (huella,
    vencimiento, intentos, límites). Prueba que quien reclama tiene acceso a ese teléfono; una persona aprueba igual. */
 export async function codigoReclamo(telNegocio: string): Promise<{ reenviarEn: number; codigoPrueba?: string }> {
-  const tel = normalizarTelefono(telNegocio);
-  if (!tel) throw new ErrorCuenta("telefono_invalido");
-  const ip = await ipCliente();
-  const r = await db().query<{ ultimo: number | null; tel_hora: number; tel_dia: number; ip_hora: number }>(
-    `select extract(epoch from now() - max(created_at) filter (where phone = $1))::float as ultimo,
-            count(*) filter (where phone = $1 and created_at > now() - interval '1 hour')::int as tel_hora,
-            count(*) filter (where phone = $1 and created_at > now() - interval '1 day')::int as tel_dia,
-            count(*) filter (where ip = $2::inet and created_at > now() - interval '1 hour')::int as ip_hora
-       from otp_codes where purpose = 'claim_call' and (phone = $1 or ip = $2::inet) and created_at > now() - interval '1 day'`, [tel, ip]);
-  const x = r.rows[0];
-  if (x?.ultimo != null && x.ultimo < REENVIO_SEG) throw new ErrorCuenta("espera", Math.ceil(REENVIO_SEG - x.ultimo));
-  if ((x?.tel_hora ?? 0) >= 3 || (x?.tel_dia ?? 0) >= 5 || (x?.ip_hora ?? 0) >= 5) throw new ErrorCuenta("demasiados");
-  const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  await db().query(
-    `insert into otp_codes (phone, purpose, code_hash, ip, channel, expires_at) values ($1, 'claim_call', $2, $3::inet, $4, now() + make_interval(mins => $5))`,
-    [tel, huellaCodigo(tel, codigo), ip, MODO_SMS === "pruebas" ? "pruebas" : "sms", CODIGO_MIN]);
-  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla()); // 9l · el único camino de los SMS
-  if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };
-  if (!sms || sms.estado === "sin_proveedor" || sms.estado === "fallo") throw new ErrorCuenta("sin_proveedor");
-  return { reenviarEn: REENVIO_SEG };
+  return pedirCodigo(telNegocio, "claim_call"); // sus topes, aparte y más cortos: lib/codigos.ts
 }
 /* Verifica el código del reclamo dentro de la transacción de quien llama (para crear el reclamo en la misma). */
 export async function verificarCodigoReclamo(c: import("pg").PoolClient, telNegocio: string, codigo: string): Promise<"ok" | "codigo_incorrecto" | "codigo_vencido" | "demasiados"> {
   const tel = normalizarTelefono(telNegocio);
   if (!tel || !/^\d{6}$/.test(codigo)) return "codigo_incorrecto";
-  const f = (await c.query<{ id: number; code_hash: string; attempts: number }>(
-    `select id, code_hash, attempts from otp_codes where phone = $1 and purpose = 'claim_call' and used_at is null and expires_at > now()
-      order by created_at desc limit 1 for update`, [tel])).rows[0];
-  if (!f) return "codigo_vencido";
-  if (f.attempts >= MAX_INTENTOS) return "demasiados";
-  const a = Buffer.from(f.code_hash, "hex"), b = Buffer.from(huellaCodigo(tel, codigo), "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) { await c.query("update otp_codes set attempts = attempts + 1 where id = $1", [f.id]); return "codigo_incorrecto"; }
-  await c.query("update otp_codes set used_at = now() where id = $1", [f.id]);
-  return "ok";
+  return consumirCodigo(c, tel, "claim_call", codigo);
 }

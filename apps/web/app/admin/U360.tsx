@@ -9,6 +9,7 @@ import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import type { ParteVista } from "@/lib/ver-como";
 import type { Usuario360 } from "@/lib/admin-usuarios";
 import type { Comunidad360 } from "@/lib/admin-vecinos";
 import type { Cifras360, Dinero360 } from "@/lib/admin-usuarios";
@@ -16,7 +17,8 @@ import type { Monedas360, Puntos360 } from "@/lib/admin-gam";
 import type { Actividad360 } from "@/lib/evt-admin";
 import { diaCorto } from "@/lib/evt-comun";
 import { usrAjustarMonedas, usrAjustarPuntos, usrPisoRango } from "./acciones-gam";
-import { ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
+import { PLANT_COM } from "@/lib/motivos-plantilla";
+import { opcionesSancion, ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
 import {
   cambiarCiudadUsuario, cerrarSesiones, enviarMensaje, dispositivoAccion, exportarDatos, llaveRevocar, pushRevocar, levantar, notaUsuario, pedirBorrado, pedirFusion, quitarFotoPerfil, restablecerVerificacion, restaurarCuenta, sancionar, usrCasoRed, verComo,
 } from "./acciones-usuarios";
@@ -27,15 +29,18 @@ import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
 import type { Vehiculo360 } from "@/lib/vehiculos";
+import type { Casa360 } from "@/lib/mi-casa";
+import { metaCasa } from "@/lib/casa-comun";
 import { MARCAS } from "@/lib/catalogo-auto-comun";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
+import { botonRetirar } from "./retirar-pedido";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import type { CompaUsuario } from "@/lib/compa/admin-compa";
 import { useAhora } from "@/lib/ahora";
-import { bajarPorPost } from "@/lib/bajar-post";
 
 import { tec } from "@/lib/tec";
+import { fechaCasa } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,15 +75,16 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "usuario.red.caso": E2("abrió un caso de red de cuentas de", "opened an account-network case for"),
   "usuario.evt.caso": E2("abrió un caso de Eventos de", "opened an Events case for"),
   "usuario.ver_como": E2("vio en solo lectura los datos de", "viewed read-only the data of"),
+  "usuario.fusion.negada": E2("pidió fusionar, y no se pudo, la cuenta de", "requested merging, and it was not possible, the account of"),
   "usuario.fusion.pedir": E2("pidió fusionar la cuenta de", "requested merging the account of"),
   "usuario.fusionar": E2("fusionó la cuenta de", "merged the account of")
 });
 const CAMBIO_K: Record<string, string> = { phone: "Teléfono", city: "Ciudad", email: "Correo", name: "Nombre" };
-const fechaL = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fechaL = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const OK = "var(--tl-open-text)", WARN = "var(--tl-pro-ink)", BAD = "var(--tl-danger)";
 
-export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [] }: { veh?: Vehiculo360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
+export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [], casas = [] }: { veh?: Vehiculo360[]; casas?: Casa360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
   cif?: Cifras360 | null; din?: Dinero360 | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
@@ -88,14 +94,10 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
   const [toast, setToast] = useToast();
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [pend] = useTransition();
-  const [comoVista, setComoVista] = useState<{ k: string; n: number; filas: Record<string, unknown>[] }[] | null>(null);
-  // 28 nov · «Exportar sus datos» vuelve con el id del enlace: se baja AQUÍ, con la acción ya terminada (no revalida: nada del router llegando), y la
-  // pantalla se refresca cuando la descarga ya arrancó, no a la vez. Con refrescar(router) justo detrás del envío, Safari (iPhone, iPad) cortaba
-  // la descarga y el enlace de un uso quedaba gastado sin archivo (lib/bajar-post.ts; guardián bajarSinCarrera).
-  const hecho = (r: ResAdm & { enlace?: string }) => {
+  const [comoVista, setComoVista] = useState<ParteVista[] | null>(null);
+  const hecho = (r: ResAdm) => {
     setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null);
-    if (r.enlace) bajarPorPost(`/api/admin/usuarios/archivo/${encodeURIComponent(r.enlace)}`, () => refrescar(router));
-    else refrescar(router);
+    refrescar(router);
   };
   const P = u.puede, ir = (t: string) => router.push(`/admin/usuarios/${u.id}${t === "resumen" ? "" : `?tab=${t}`}`, { scroll: false });
   const nombre = u.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), corto = u.nombre?.split(" ")[0] ?? u.phone_b;
@@ -122,16 +124,25 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     avisos.push(<A.AdminNote key="d" tone="bad" icon="trash" cta={gracia && P.admin ? E2("Restaurar", "Restore") : undefined}
       onCta={() => setConf({ titulo: E2(`Restaurar la cuenta de ${corto}`, `Restore ${corto}’s account`), sub: E2("Vuelve a como estaba y puede entrar otra vez.", "It goes back to how it was and they can sign in again."), nota: "interna", hacer: (m) => restaurarCuenta(u.id, m) })}>
       {gracia ? E2(`Borrada. Período de gracia hasta el ${fecha(u.delete_at)}: hasta entonces se puede restaurar. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada» (lo pide la ley) y los pagos con tarjeta quedan en Stripe.`, `Deleted. Grace period until ${fecha(u.delete_at)}: until then it can be restored. After that everything of theirs is deleted; their orders and charges remain as “Deleted account” (required by law) and card payments stay in Stripe.`) : u.status === "merged" ? E2("Fusionada con otra cuenta: ya no entra.", "Merged into another account: can no longer sign in.") : E2("Borrada.", "Deleted.")}</A.AdminNote>);
+    // KR · Baneada y ya borrada: el baneo se levanta aquí; la cuenta sigue borrada.
+    const ban = u.status === "deleted" ? vigentes.find((s) => s.kind === "ban") : undefined;
+    if (ban) avisos.push(<A.AdminNote key="b" tone="warn" icon="lock" cta={P.retirar ? E2("Levantar el baneo", "Lift the ban") : undefined}
+      onCta={() => setConf({ titulo: E2("¿Por qué se levanta el baneo?", "Why is the ban being lifted?"), sub: E2("La cuenta sigue borrada. Si guardábamos la huella de su teléfono, se borra y ese número puede volver a usarse.", "The account stays deleted. If we kept its phone fingerprint, it is deleted and the number can be used again."), plantillas: PLANT_COM(E2).levantar, nota: "interna", hacer: (m) => levantar(u.id, m) })}>
+      {ban.ban_class === "fraude" || ban.ban_class === "seguridad" ? E2(`Estaba baneada (${ban.ban_class}). Al borrarse queda solo la huella de su teléfono, para reconocer el número si vuelve.`, `It was banned (${ban.ban_class === "fraude" ? "fraud" : "safety"}). Once deleted, only its phone fingerprint is kept, to recognize the number if it comes back.`) : E2("Estaba baneada. No queda huella de su teléfono.", "It was banned. No phone fingerprint is kept.")}</A.AdminNote>);
   } else if (u.estado !== "ok") {
     const v = vigentes[0], hasta = v?.ends_at ? E2(` hasta el ${fecha(v.ends_at)}`, ` until ${fecha(v.ends_at)}`) : "";
     const lo = u.estado === "susp" || u.estado === "ban" ? E2("Lo ve al intentar entrar.", "They see it when trying to sign in.") : E2("Lo ve en su cuenta.", "They see it in their account.");
     avisos.push(<A.AdminNote key="s" tone="bad" icon="warning" cta={P.retirar ? E2("Levantar", "Lift") : undefined}
-      onCta={() => setConf({ titulo: E2("¿Por qué se levanta?", "Why is it being lifted?"), nota: "interna", hacer: (m) => levantar(u.id, m) })}>
+      onCta={() => setConf({ titulo: E2("¿Por qué se levanta?", "Why is it being lifted?"), sub: E2("Terminan todas sus sanciones vigentes y, si apeló, su apelación se cierra a su favor. La persona recibe el motivo.", "All current sanctions end and, if they appealed, the appeal is closed in their favor. The person gets the reason."), plantillas: PLANT_COM(E2).levantar, nota: "persona", hacer: (m) => levantar(u.id, m) })}>
       {`${stL.charAt(0)}${stL.slice(1).toLowerCase()}${hasta}${v ? `: ${v.reason}` : ""} · ${lo}`}</A.AdminNote>);
   }
   const pedido = u.cambiosSensibles.find((c) => c.status === "pending");
   if (pedido) avisos.push(<A.AdminNote key="p" tone="warn" icon="edit" cta={pedido.caso ? E2("Ver", "View") : undefined} onCta={() => router.push(`/admin/colas?caso=${pedido.caso}`)}>
-    {E2(`Pedido de borrado en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Deletion request in Sensitive changes (#${pedido.id}): another team member applies it.`)}</A.AdminNote>);
+    {pedido.type === "mergeUser" ? E2(`Pedido de fusión con otra cuenta en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Request to merge with another account in Sensitive changes (#${pedido.id}): another team member applies it.`)
+      : pedido.type === "deleteUser" ? E2(`Pedido de borrado en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Deletion request in Sensitive changes (#${pedido.id}): another team member applies it.`)
+      : E2(`Cambio pendiente en Cambios sensibles (#${pedido.id}): lo aplica otra persona del equipo.`, `Pending change in Sensitive changes (#${pedido.id}): another team member applies it.`)}</A.AdminNote>);
+  // ADM-20 · Los que pidió esta persona, también se retiran desde aquí.
+  for (const c of u.cambiosSensibles) if (c.retira && c.caso) avisos.push(<PanelBloques key={`rt-${c.id}`} bloques={[{ type: "acts", items: [botonRetirar(E2, c.caso, setConf, pend)] }]} />);
 
   const alertas = u.compartidos.length + (u.phone_ok ? 0 : 1);
   const tabs: Bloque = { type: "tabs", items: ([["resumen", E2("Resumen", "Summary")], ["act", E2("Actividad", "Activity")], ...(din !== undefined ? [["din", E2("Dinero", "Money")] as [string, string]] : []), ["seguridad", E2("Seguridad", "Security"), alertas], ["confianza", E2("Confianza", "Trust"), vigentes.length], ["privacidad", E2("Privacidad", "Privacy")], ...(alc !== undefined ? [["alc", E2("Alcohol", "Alcohol")] as [string, string]] : []), ["comunidad", E2("Comunidad", "Community")], ...(sop ? [["soporte", E2("Soporte", "Support")] as [string, string]] : []), ...(cpa !== undefined ? [["compa", "El Compa"] as [string, string]] : [])] as [string, string, number?][])
@@ -148,7 +159,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     const cambiosCiudad = u.cambios.filter((c) => c.kind === "city"), cambiosTel = u.cambios.filter((c) => c.kind === "phone");
     cuerpo = (
       <>
-        <PanelBloques bloques={[{ type: "group", k: `${E2("DISPOSITIVOS Y SESIONES", "DEVICES AND SESSIONS")} · ${u.dispositivos.length}`, first: true, link: puedeS && abiertas ? E2("Cerrar todas", "Close all") : undefined,
+        <PanelBloques bloques={[{ type: "group", k: `${E2("DISPOSITIVOS Y SESIONES", "DEVICES AND SESSIONS")} · ${u.dispositivos.length}`, first: true, link: puedeS && (abiertas || u.dispositivos.some((d) => d.recordada)) ? E2("Cerrar todas", "Close all") : undefined,
           onLink: () => setConf({ titulo: E2(`Cerrar todas las sesiones de ${corto}`, `Close all of ${corto}’s sessions`), sub: E2("Tiene que entrar otra vez en cada dispositivo, con el código por SMS o con su llave de acceso.", "They have to sign in again on each device, with the SMS code or their passkey."), cta: E2("Cerrar todas", "Close all"), nota: "interna", hacer: (m) => cerrarSesiones(u.id, m) }) }]} />
         {u.dispositivos.length ? <PanelBloques bloques={[{ type: "rows", items: u.dispositivos.map((d, i) => {
           const bloq = d.dev_bloq || d.bloqueada;
@@ -158,6 +169,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
             tag: bloq ? E2("BLOQUEADO", "BLOCKED") : i === 0 && u.compartidos.length && d.device ? E2("COMPARTIDO", "SHARED") : d.abiertas ? E2("ABIERTA", "OPEN") : null, tone: bloq || (i === 0 && u.compartidos.length) ? "danger" : "signal",
             acts: puedeS ? [
               ...(d.abiertas && !bloq ? [{ l: E2("Cerrar sesión", "Close session"), icon: "lock", onClick: () => setConf({ titulo: E2(`Cerrar sesión en ${d.nombre}`, `Close session on ${d.nombre}`), plantillas: [E2("Lo pidió la persona", "The person asked for it"), E2("Posible acceso de otra persona", "Possible access by someone else"), E2("Teléfono perdido o robado", "Lost or stolen phone")], nota: "interna", hacer: (m) => dispositivoAccion(u.id, d.sid, "cerrar", m) }) }] : []),
+              // S-94 · La persona ya salió de ahí, pero ese aparato todavía entra con menos frenos que uno nuevo: el equipo puede quitárselo.
+              ...(d.recordada && !d.abiertas && !bloq ? [{ l: E2("Olvidar dispositivo", "Forget device"), icon: "lock", onClick: () => setConf({ titulo: E2(`Olvidar ${d.nombre}`, `Forget ${d.nombre}`), sub: E2("La persona ya cerró sesión ahí, pero todavía se le recuerda. Al olvidarlo, para entrar pasa por los mismos límites que un dispositivo nuevo.", "They already signed out there, but it is still remembered. Once forgotten, it signs in under the same limits as a new device."), plantillas: [E2("Lo pidió la persona", "The person asked for it"), E2("Posible acceso de otra persona", "Possible access by someone else"), E2("Teléfono perdido o robado", "Lost or stolen phone")], nota: "interna", hacer: (m) => dispositivoAccion(u.id, d.sid, "cerrar", m) }) }] : []),
               ...(P.retirar ? [bloq
                 ? { l: E2("Desbloquear", "Unblock"), icon: "check", onClick: () => setConf({ titulo: `${E2("Desbloquear", "Unblock")} ${d.nombre}`, nota: "interna", hacer: (m) => dispositivoAccion(u.id, d.sid, "desbloquear", m) }) }
                 : { l: E2("Bloquear", "Block"), icon: "ban", onClick: () => setConf({ titulo: `${E2("Bloquear", "Block")} ${d.nombre}`, sub: E2("Ninguna cuenta puede entrar desde este dispositivo.", "No account can sign in from this device."), peligro: true, plantillas: [E2("Teléfono perdido o robado", "Lost or stolen phone"), E2("Actividad sospechosa", "Suspicious activity"), E2("Cuentas vinculadas al mismo dispositivo", "Accounts linked to the same device")], nota: "interna", hacer: (m) => dispositivoAccion(u.id, d.sid, "bloquear", m) }) }] : []),
@@ -202,6 +215,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           titulo: E2(`Cambiar la ciudad de ${corto}`, `Change ${corto}’s city`), sub: E2("Se salta la regla de 30 días. Si la ciudad aún no abre, queda en su lista de espera.", "It skips the 30-day rule. If the city isn’t open yet, they go on its waitlist."),
           elegir: { label: E2("CIUDAD NUEVA", "NEW CITY"), items: u.ciudades.filter((c) => c.id !== u.city_id).map((c) => ({ k: c.id, l: `${c.name}${c.status !== "on" ? E2(" · lista de espera", " · waitlist") : ""}` })) },
           nota: "interna", hacer: (m, e) => cambiarCiudadUsuario(u.id, e ?? "", m) }) }] }]} /> : null}
+        {/* S-55 · Quién del equipo abrió esta ficha (staff_reads): la misma pieza que «QUIÉN LA LEYÓ» de El Compa. */}
+        <PanelBloques bloques={[{ type: "rows", k: E2("QUIÉN ABRIÓ ESTA FICHA", "WHO OPENED THIS PROFILE"), items: u.lecturas.map((r, i) => ({ key: `lec${i}`, icon: "users", t: r.quien ?? E2("Alguien del equipo", "Someone on the team"), s: haceUsr(r.at, ahora, en), chev: false, compact: true })) }]} />
       </>);
   } else if (tab === "confianza") {
     const REP: Record<string, string> = { no_es: E2("No es de este negocio", "Not from this business"), inapropiado: E2("Contenido inapropiado", "Inappropriate content"), datos: E2("Muestra datos personales", "Shows personal data"), spam: E2("Es publicidad o spam", "Ad or spam"), otro: E2("Otro motivo", "Other reason") };
@@ -261,7 +276,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
               { k: E2("REGLA", "RULE"), v: E2(`Máximo ${pts.tope} puntos al día`, `Up to ${pts.tope} points a day`) }, { k: E2("PISO DEL RANGO", "RANK FLOOR"), v: `${pts.piso} · ${E2("el rango no baja solo", "rank doesn’t drop on its own")}` }] },
             ...(P.editar && !intocable && !borrada ? [{ type: "acts" as const, items: [
               { l: E2("Ajustar puntos", "Adjust points"), v: "secondary", icon: "star", onClick: () => setConf({ titulo: `${E2("Puntos", "Points")} · ${corto}`, sub: E2(`Ahora: ${pts.total.toLocaleString("en-US")}. Tu rol ajusta hasta ${topeAjuste.toLocaleString("en-US")} de una vez. La persona ve el ajuste y el motivo. Queda en la auditoría.`, `Now: ${pts.total.toLocaleString("en-US")}. Your role adjusts up to ${topeAjuste.toLocaleString("en-US")} at once. The person sees the adjustment and the reason. It stays in the audit log.`),
-                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 4 }, cta: E2("Aplicar", "Apply"),
+                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 14 }, cta: E2("Aplicar", "Apply"),
                 plantillas: [E2("Puntos de un voto de cuentas del mismo dispositivo", "Points from a vote by accounts on the same device"), E2("Error del sistema", "System error"), E2("Devolver lo que se restó por error", "Return what was subtracted by mistake")], nota: "persona", hacer: (m, e, v) => usrAjustarPuntos(u.id, e, v, m) }) },
               ...(P.admin ? [{ l: E2("Cambiar rango", "Change rank"), v: "secondary", icon: "shield", onClick: () => setConf({ titulo: `${E2("Rango", "Rank")} · ${corto}`, sub: E2("Coronel (9) lo da el equipo a quien modera con buen criterio. Bajarlo solo por fraude. General del Barrio sale del cierre de la Tabla. La persona ve el motivo.", "The team gives Coronel (9) to those who moderate with good judgment. Lower it only for fraud. General del Barrio comes from the Leaderboard close. The person sees the reason."),
                 elegir: { label: E2("RANGO", "RANK"), items: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ k: String(n), l: String(n) })) }, cta: E2("Cambiar", "Change"), peligro: true,
@@ -278,7 +293,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
             { type: "kv", cols: desk ? 3 : 2, items: [{ k: E2("SALDO", "BALANCE"), v: `${mon.saldo.toLocaleString("en-US")} ${E2("monedas", "coins")}` }, { k: E2("CÓDIGOS VIVOS", "LIVE CODES"), v: String(mon.codigos) }, { k: E2("VALOR", "VALUE"), v: E2("Sin valor en dinero · no se compran ni se cambian", "No cash value · can’t be bought or exchanged") }] },
             ...(P.editar && !intocable && !borrada ? [{ type: "acts" as const, items: [
               { l: E2("Ajustar monedas", "Adjust coins"), v: "secondary", icon: "ticket", onClick: () => setConf({ titulo: `${E2("Monedas", "Coins")} · ${corto}`, sub: E2(`Ahora: ${mon.saldo.toLocaleString("en-US")}. Tu rol ajusta hasta ${topeMonedas.toLocaleString("en-US")} de una vez; nunca por debajo de 0. La persona ve el ajuste y el motivo. Queda en la auditoría.`, `Now: ${mon.saldo.toLocaleString("en-US")}. Your role adjusts up to ${topeMonedas.toLocaleString("en-US")} at once; never below 0. The person sees the adjustment and the reason. It stays in the audit log.`),
-                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 4 }, cta: E2("Aplicar", "Apply"),
+                elegir: { label: E2("TIPO", "TYPE"), items: [{ k: "c", l: E2("Sumar", "Add") }, { k: "d", l: E2("Restar", "Subtract") }] }, valor: { k: E2("CANTIDAD", "AMOUNT"), ini: "", max: 14 }, cta: E2("Aplicar", "Apply"),
                 plantillas: [E2("Error del sistema", "System error"), E2("Devolver un canje que el negocio no respetó", "Return a redemption the business didn’t honor"), E2("Monedas por una cuenta duplicada", "Coins from a duplicate account")], nota: "persona", hacer: (m, e, v) => usrAjustarMonedas(u.id, e, v, m) }) },
             ] }] : []),
             { type: "group", k: E2("MONEDAS · MOVIMIENTOS", "COINS · ACTIVITY") },
@@ -347,7 +362,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         : { type: "note", tone: "info", icon: "card", t: E2("Todavía no ha guardado una tarjeta.", "Hasn’t saved a card yet.") } as Bloque,
       { type: "note", tone: "info", icon: "lock", t: E2("El número completo lo guarda Stripe; aquí solo se ven los últimos 4.", "Stripe keeps the full number; only the last 4 show here.") },
       din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
-        s: `${new Date(c.at).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
+        s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
         r: usd(c.cents), tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${c.biz}?tab=din`) })) } as Bloque
         : { type: "note", tone: "info", icon: "dollar", t: E2("Sin cobros con tarjeta.", "No card charges.") } as Bloque,
     ]} />;
@@ -387,10 +402,9 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
       <>
         <PanelBloques bloques={[{ type: "group", k: E2("SUS ARCHIVOS (DESCARGAR MIS DATOS)", "THEIR FILES (DOWNLOAD MY DATA)"), first: true }]} />
         {P.exportar ? <PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Exportar sus datos", "Export their data"), icon: "folder", off: pend, onClick: () => setConf({
-          titulo: E2(`Exportar los datos de ${corto}`, `Export ${corto}’s data`), sub: E2("Para un pedido de privacidad que llegó por Soporte. Es el mismo archivo que la persona pide en Mi cuenta: lo que el mapa de datos dice que se exporta, en JSON y CSV.", "For a privacy request that came through Support. It’s the same file the person requests in My account: what the data map says is exported, in JSON and CSV."), cta: E2("Descargar", "Download"),
-          // 26 nov · Se baja como «Descargar mis datos» de la persona: un formulario POST al mismo sitio con el id del enlace (un uso, vence en minutos);
-          // antes el ZIP llegaba entero en base64 en la respuesta de la acción (guardián exportacionEnFlujo). Lo manda `hecho`, con la acción ya terminada.
-          nota: "interna", hacer: (m) => exportarDatos(u.id, m) }) }] }]} /> : u.yoMismo ? null : <A.AdminNote tone="info" icon="lock">{E2("Tu rol no exporta datos.", "Your role doesn’t export data.")}</A.AdminNote>}
+          titulo: E2(`Exportar los datos de ${corto}`, `Export ${corto}’s data`), sub: E2("Para un pedido de privacidad que llegó por Soporte: hace falta su caso abierto. El archivo le llega a la persona, que lo baja en Mi cuenta; el equipo no lo recibe.", "For a privacy request that came through Support: their open case is required. The file goes to the person, who downloads it in My account; the team doesn’t receive it."),
+          valor: { k: E2("CASO DE SOPORTE (TK-…)", "SUPPORT CASE (TK-…)"), ini: "", max: 15 }, cta: E2("Pedir su archivo", "Request their file"),
+          nota: "interna", hacer: (m, _e, v) => exportarDatos(u.id, m, v) }) }] }]} /> : u.yoMismo ? null : <A.AdminNote tone="info" icon="lock">{E2("Tu rol no exporta datos.", "Your role doesn’t export data.")}</A.AdminNote>}
         {x?.archivos.length ? <A.AdminList rows={x.archivos.map((e) => ({ icon: "folder", title: `${e.negocio ? `${E2("Del negocio", "From the business")} ${e.negocio}` : E2("Su archivo", "Their file")} · ${E2("pedido", "requested")} ${fecha(e.pedido)}`,
           sub: [e.equipo ? E2(`Lo pidió ${e.equipo} (equipo)`, `Requested by ${e.equipo} (team)`) : E2("Lo pidió la persona", "Requested by the person"), e.bytes ? `${Math.max(1, Math.round(e.bytes / 1024))} KB` : null, e.bajado ? `${E2("bajado", "downloaded")} ${fecha(e.bajado)}` : null].filter(Boolean).join(" · "),
           tag: EST_ARCH[e.estado]?.[0] ?? e.estado.toUpperCase(), tone: EST_ARCH[e.estado]?.[1] ?? "neutral" }))} />
@@ -399,7 +413,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         <PanelBloques bloques={[{ type: "group", k: E2("BORRADO A LOS 30 DÍAS", "DELETION AFTER 30 DAYS") }]} />
         {x?.purga ? <>
           <PanelBloques bloques={[{ type: "kv", cols: desk ? 3 : 2, items: [
-            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
+            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : x.purga.devolucion ? E2("Falta devolverle un dinero: su teléfono se guarda hasta entonces", "A refund is still owed: their phone is kept until then") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
             { k: E2("FILAS", "ROWS"), v: String(x.purga.filas) }, { k: E2("TABLAS REVISADAS", "TABLES CHECKED"), v: String(x.purga.tablas) }, { k: E2("NEGOCIOS SIN DUEÑO", "BUSINESSES WITHOUT OWNER"), v: String(x.purga.negocios) }, { k: E2("FOTOS FUERA DEL ALMACÉN", "PHOTOS REMOVED FROM STORAGE"), v: String(x.purga.fotos - x.purga.fotosEsperan - x.purga.fotosCompartidas) },
           ] }]} />
           {/* 29 nov (0246) · Las fotos salen del almacén después del commit de la purga; la que no salió espera su reintento (el barrido). */}
@@ -416,9 +430,10 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
 
         {u.yoMismo ? null : <PanelBloques bloques={[{ type: "group", k: E2("VER COMO (SOLO LECTURA)", "VIEW AS (READ-ONLY)"), link: comoVista ? E2("Cerrar", "Close") : undefined, onLink: () => setComoVista(null) }]} />}
         {u.yoMismo ? null : comoVista ? (comoVista.length ? comoVista.map((pt) => <div key={pt.k}><PanelBloques bloques={[{ type: "group", k: `${pt.k.toUpperCase().replace(/_/g, " ")} · ${pt.n}` }]} />
+          {pt.tapada ? <A.AdminNote tone="info" icon="lock">{pt.tapada === "rol" ? E2("Tu rol ve solo cuántos hay.", "Your role only sees how many there are.") : E2("Es privado: solo se ve cuántos hay.", "This is private: only the count is shown.")}</A.AdminNote> : null}
           <A.AdminList rows={pt.filas.map((f, i) => ({ icon: "search", title: resumen(f) || "—", sub: i === 0 && pt.n > 3 ? E2(`y ${pt.n - 3} más`, `and ${pt.n - 3} more`) : undefined }))} /></div>)
           : <A.AdminNote tone="info" icon="search">{E2("No tiene nada guardado aparte de su cuenta.", "Nothing stored besides their account.")}</A.AdminNote>)
-          : <PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Ver como (solo lectura)", "View as (read-only)"), icon: "search", onClick: () => setConf({ titulo: E2(`Ver lo que guardamos de ${corto}`, `See what we store about ${corto}`), sub: E2("Lo mismo que trae su archivo, sin poder cambiar nada. El motivo queda en la auditoría antes de ver.", "The same as their file, without being able to change anything. The reason goes into the audit log before you see it."), cta: E2("Ver", "View"),
+          : <PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Ver como (solo lectura)", "View as (read-only)"), icon: "search", onClick: () => setConf({ titulo: E2(`Ver lo que guardamos de ${corto}`, `See what we store about ${corto}`), sub: E2("Cuántos hay de cada cosa, con quién y la fecha, según tu rol. Nunca lo que escribió: una conversación se lee solo desde su caso abierto. El motivo queda en la auditoría antes de ver.", "How many there are of each thing, with whom and the date, depending on your role. Never what they wrote: a conversation is only read from its open case. The reason goes into the audit log before you see it."), cta: E2("Ver", "View"),
             plantillas: [E2("Pedido de privacidad por Soporte", "Privacy request through Support"), E2("Revisar un reclamo de la persona", "Review a complaint from the person")], nota: "interna", hacer: async (m) => { const r = await verComo(u.id, m); if (r.ok && "partes" in r && r.partes) setComoVista(r.partes); return r; } }) }] }]} />}
 
         <PanelBloques bloques={[{ type: "group", k: E2("TÉRMINOS QUE ACEPTÓ", "TERMS ACCEPTED") }]} />
@@ -437,7 +452,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
             `${fecha(f.at)} · requested by ${f.pidio ?? "team"} · approved by ${f.aprobo ?? "team"} · ${Object.values(f.tablas).reduce((a, n) => a + n, 0)} rows moved${q ? ` · ${q} ${q === 1 ? "row stayed on the merged account: it pointed to the account that remained or that account already had it" : "rows stayed on the merged account: they pointed to the account that remained or that account already had them"}` : ""}`))(Object.values(f.quedan ?? {}).reduce((a, n) => a + n, 0)), chevron: true,
           onClick: () => router.push(`/admin/usuarios/${f.desde === u.id ? f.hacia : f.desde}?tab=privacidad`) }))} /> : null}
         {P.editar && !borrada && !intocable && !x?.pedidoFusion ? <PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Fusionar con otra cuenta", "Merge with another account"), icon: "users", onClick: () => setConf({
-          titulo: E2(`Fusionar la cuenta de ${corto} en otra`, `Merge ${corto}’s account into another`), sub: E2("Sus pedidos, cobros, direcciones, guardados, reseñas y publicaciones pasan a la cuenta del teléfono que escribas; esta queda fusionada y ya no entra. Entra a Cambios sensibles: lo aplica otra persona del equipo.", "Their orders, charges, addresses, saved items, reviews and posts move to the account of the phone you enter; this one is merged and can no longer sign in. It goes to Sensitive changes: another team member applies it."),
+          titulo: E2(`Fusionar la cuenta de ${corto} en otra`, `Merge ${corto}’s account into another`), sub: E2("Sus pedidos, cobros, boletos que todavía entran, direcciones, guardados, reseñas y publicaciones pasan a la cuenta del teléfono que escribas; la tarjeta guardada no pasa. Esta queda fusionada y ya no entra. Entra a Cambios sensibles: lo aplica otra persona del equipo.", "Their orders, charges, tickets still valid, addresses, saved items, reviews and posts move to the account of the phone you enter; the saved card does not. This one is merged and can no longer sign in. It goes to Sensitive changes: another team member applies it."),
           cta: E2("Enviar a la cola", "Send to the queue"), valor: { k: E2("TELÉFONO DE LA OTRA CUENTA (10 NÚMEROS)", "OTHER ACCOUNT’S PHONE (10 DIGITS)"), ini: "", max: 14 }, plantillas: [E2("Cambió de número y abrió otra cuenta", "Changed number and opened another account"), E2("Lo pidió la persona por Soporte", "The person asked through Support")],
           nota: "interna", hacer: (m, _e, v) => pedirFusion(u.id, v, m) }) }] }]} />
           : !u.yoMismo && !x?.pedidoFusion && !x?.fusiones.length ? <A.AdminNote tone="info" icon="users">{borrada ? E2("Una cuenta borrada o fusionada no se fusiona.", "A deleted or merged account can’t be merged.") : E2("Tu rol no fusiona cuentas.", "Your role doesn’t merge accounts.")}</A.AdminNote> : null}
@@ -453,8 +468,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
       nota: "interna", hacer: (m, e, v) => enviarMensaje(u.id, e ?? "push", v, m) }) });
     if (P.retirar && !borrada && u.estado !== "ban" && !intocable) acts.push({ l: E2("Sancionar", "Sanction"), v: "danger", icon: "warning", onClick: () => setConf({
       titulo: E2(`Sanción a ${corto}`, `Sanction for ${corto}`), peligro: true, plantillas: PLU,
-      elegir: { label: E2("SANCIÓN", "SANCTION"), items: ORDEN_SANCIONES.filter((k) => !SANCIONES[k].admin || P.admin).map((k) => ({ k, l: `${bi(SANCIONES[k])} · ${subS(k)}` })) },
-      nota: "persona", hacer: (m, e) => sancionar(u.id, (e ?? "") as Sancion, m) }) });
+      elegir: { label: E2("SANCIÓN", "SANCTION"), items: opcionesSancion(ORDEN_SANCIONES.filter((k) => !SANCIONES[k].admin || P.admin), (k) => ({ t: bi(SANCIONES[k]), s: subS(k) }), en) },
+      nota: "persona", hacer: (m, e) => sancionar(u.id, e ?? "", m) }) });
     if (P.editar && !borrada && !intocable && !pedido) acts.push({ l: E2("Borrar datos", "Delete data"), icon: "trash", onClick: () => setConf({
       titulo: E2("Pedido de borrado", "Deletion request"), sub: E2("Entra a Cambios sensibles; otra persona lo aprueba. Luego hay 30 días de gracia para restaurarla. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada» (lo pide la ley) y los pagos con tarjeta quedan en Stripe.", "It goes to Sensitive changes; another person approves it. Then there are 30 grace days to restore it. After that everything of theirs is deleted; their orders and charges remain as “Deleted account” (required by law) and card payments stay in Stripe."),
       cta: E2("Enviar a la cola", "Send to the queue"), nota: "interna", hacer: (m) => pedirBorrado(u.id, m) }) });
@@ -483,6 +498,13 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           <A.AdminList rows={veh.map((x) => ({ icon: "car", title: `${x.year} ${MARCAS.find((m) => m[0] === x.make && m[0] !== "otra")?.[1] ?? ""} ${x.model}`.replace(/\s+/g, " "),
             sub: [x.mileage != null ? `${x.mileage.toLocaleString("en-US")} mi` : E2("Sin millaje", "No mileage"), x.placa4 ? `${E2("PLACA", "PLATE")} ••${x.placa4}` : "", x.vin4 ? `VIN ••${x.vin4}` : ""].filter(Boolean).join(" · "),
             tag: x.quitado ? E2("QUITADO", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitado ? "neutral" : "signal" }))} />
+        </> : null}
+        {/* 23 dic (Hogar H-7) · Sus casas: sin la calle ni lo que anotó. */}
+        {casas.length ? <>
+          <PanelBloques bloques={[{ type: "group", k: E2("SUS CASAS", "THEIR HOMES") }]} />
+          <A.AdminList rows={casas.map((x) => ({ icon: "home", title: x.zip ? `ZIP ${x.zip}` : E2("Sin dirección", "No address"),
+            sub: [metaCasa(x, !en), E2(`${x.equipos} ${x.equipos === 1 ? "equipo" : "equipos"}`, `${x.equipos} ${x.equipos === 1 ? "item" : "items"}`), E2(`${x.recs} ${x.recs === 1 ? "recordatorio" : "recordatorios"}`, `${x.recs} ${x.recs === 1 ? "reminder" : "reminders"}`)].join(" · "),
+            tag: x.quitada ? E2("QUITADA", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitada ? "neutral" : "signal" }))} />
         </> : null}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}
         {/* 30 nov (0258) · La de su propia persona sale arriba, en cada pestaña (avisos). */}

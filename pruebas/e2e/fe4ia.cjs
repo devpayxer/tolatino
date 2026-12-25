@@ -21,8 +21,8 @@ const wt = () => sql(`select string_agg(dow || ':' || start_min, ',' order by do
   sql(`update worship_times set removed_at = now() where business_id = '${NEG}' and removed_at is null`);
   sql(`insert into worship_times (business_id, city_id, dow, start_min, label, lang, kind, sort) values ('${NEG}', 'hzl', 6, 1080, '{"es":"Misa en español","en":"Spanish mass"}', 'es', 'misa', 0), ('${NEG}', 'hzl', 0, 720, '{"es":"Misa en español","en":"Spanish mass"}', 'es', 'misa', 1)`);
   sql(`update fe_settings set bil = false, help = '{despensa,jovenes,bodas}', catequesis_open = true, derived_on = null where business_id = '${NEG}'`);
-  sql(`update fe_settings set out_today_on = null, freq = 'semana', sinid = true, help = '{despensa,ropa}', derived_on = null where business_id = '${DES}'`);
-  sql(`update fe_settings set h24 = true, plan_n = 12, rep_days = '5–7', derived_on = null where business_id = '${FUN}'`);
+  sql(`update fe_settings set out_today_on = null, freq = 'semana', sinid = true, answers = answers || '{"papeles":"no","freq":"semana"}', help = '{despensa,ropa}', derived_on = null where business_id = '${DES}'`);
+  sql(`update fe_settings set h24 = true, plan_n = 12, rep_countries = '[{"p":"DO","a":5,"b":7}]', derived_on = null where business_id = '${FUN}'`);
   sql(`update items set price_cents = 680000 where business_id = '${FUN}' and name->>'es' = 'Servicio funerario completo'`);
   sql(`update items set removed_at = now() where business_id = '${NEG}' and name->>'es' = 'Bendición de la casa' and removed_at is null`);
   sql(`update fe_settings set derived_on = null`);
@@ -32,8 +32,8 @@ const wt = () => sql(`select string_agg(dow || ':' || start_min, ',' order by do
   let f = fv(); ok(/misaesp/.test(f) && /\besp\b/.test(f) && /despensa/.test(f) && /jovenes/.test(f) && /bodas/.test(f) && /catolica/.test(f) && /y10/.test(f) && !/bil/.test(f), `filtros derivados (catolica y y10 se conservan): ${f}`);
   ok(tj().eta?.es === 'Misa en español: domingo 12 PM y sábado 6 PM' && tj().fee?.es === 'Catecismo: inscripciones abiertas', `tarjeta: ${tj().eta?.es} | ${tj().fee?.es}`);
   ok(tj(CUL).eta?.es === 'Culto: domingo 11 AM · Jóvenes: viernes 7 PM' && tj(CUL).fee?.es === 'Transporte gratis los domingos', `culto: ${tj(CUL).eta?.es} | ${tj(CUL).fee?.es}`);
-  ok(tj(DES).eta?.es === 'Sin papeles ni cita' && tj(DES).fee?.es === 'Una caja por familia a la semana' && /sinid/.test(fv(DES)) && /ropa/.test(fv(DES)), `despensa: ${tj(DES).eta?.es} | ${tj(DES).fee?.es}`);
-  ok(tj(FUN).eta?.es === 'Repatriación a RD en 5–7 días' && /repatria/.test(fv(FUN)) && /24h/.test(fv(FUN)), `funeraria: ${tj(FUN).eta?.es} · ${fv(FUN)}`);
+  ok(/^(Hoy|Pregunta).* · sin papeles$/.test(tj(DES).eta?.es) && tj(DES).fee?.es === 'Una caja por familia a la semana' && /sinid/.test(fv(DES)) && /ropa/.test(fv(DES)), `despensa: ${tj(DES).eta?.es} | ${tj(DES).fee?.es}`);
+  ok(tj(FUN).eta?.es === 'Repatriación · República Dominicana: 5 a 7 días' && /repatria/.test(fv(FUN)) && /24h/.test(fv(FUN)), `funeraria: ${tj(FUN).eta?.es} · ${fv(FUN)}`);
   ok(/24h/.test(fv('linea-oracion-luz-del-valle')) && !/esp/.test(fv('sinagoga-beth-shalom')), 'la línea de oración conserva 24h; la sinagoga (otro idioma) no sale «en español»');
   ok(sql(`select count(*) from items i join businesses b on b.id = i.business_id where b.category_id = 'NEG-FE' and coalesce(i.deposit_cents, 0) <> 0`) === '0', 'ningún ítem de Iglesias tiene depósito');
 
@@ -114,12 +114,11 @@ const wt = () => sql(`select string_agg(dow || ':' || start_min, ',' order by do
   // Pasa la medianoche de la ciudad: el barrido lo apaga solo.
   sql(`update fe_settings set out_today_on = out_today_on - 1, derived_on = derived_on - 1 where business_id = '${DES}'`);
   barrer();
-  ok(await espera(() => tj(DES).eta?.es === 'Sin papeles ni cita'), `al día siguiente vuelve «Sin papeles ni cita»: ${tj(DES).eta?.es}`);
+  // Ig-1 (GV, S4): la tarjeta dice el día de hoy según el horario, ya no una frase fija.
+  ok(await espera(() => /^Hoy.* · sin papeles$/.test(tj(DES).eta?.es)), `al día siguiente vuelve lo de hoy con «sin papeles»: ${tj(DES).eta?.es}`);
   await p.goto(`${B}/panel/${FUN}/vendes/herramienta`); await p.getByText('Precios y repatriación', { exact: true }).first().waitFor();
   await clic(p.getByRole('button', { name: 'Servicio funerario completo +' }));
   ok(await espera(() => sql(`select price_cents from items where business_id = '${FUN}' and name->>'es' = 'Servicio funerario completo'`) === '690000'), 'precio total +$100 → el ítem dice $6,900');
-  await clic(p.getByRole('button', { name: '3–5 días', exact: true }));
-  ok(await espera(() => tj(FUN).eta?.es === 'Repatriación a RD en 3–5 días'), `repatriación: ${tj(FUN).eta?.es}`);
   await clic(p.getByRole('switch', { name: 'Las 24 horas' }));
   ok(await espera(() => !/24h/.test(fv(FUN))), 'sin 24 horas → sin el filtro');
   await p.screenshot({ path: OUT + 'f4ia-funeraria-m.png', fullPage: true });

@@ -1,5 +1,6 @@
 import "server-only";
 import { avisar } from "./avisos";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import { db, tx } from "./db";
 import { cfgSql } from "./config";
 import { bi, diaCorto, hora, type Bi } from "./evt-comun";
@@ -33,10 +34,10 @@ function traducir(e: unknown): { ok: false; msg: Bi; lleno?: boolean } | null {
   return null;
 }
 
-type Datos = { evento: string; title: Bi; slug: string; ldate: string; h0: number; hasta: number; lugar: string };
+type Datos = { visible: boolean; evento: string; title: Bi; slug: string; ldate: string; h0: number; hasta: number; lugar: string };
 async function datos(fechaId: string): Promise<Datos | null> {
   return (await db().query<Datos>(
-    `select e.id::text as evento, e.title, e.slug, d.local_date::text as ldate,
+    `select e.id::text as evento, e.title, e.slug, d.listable as visible, d.local_date::text as ldate,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             (extract(hour from (d.doors_at + make_interval(mins => cfg_int('rsvp_guarda_min'))) at time zone ci.timezone) * 60
              + extract(minute from (d.doors_at + make_interval(mins => cfg_int('rsvp_guarda_min'))) at time zone ci.timezone))::int as hasta,
@@ -101,14 +102,14 @@ export async function misEventos(userId: string, es: boolean) {
       `select d.id::text as fid, e.slug, e.title, d.local_date::text as ldate,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               case when e.venue_mode = 'other' then e.venue_name else b.name end as lugar, r.party,
-              (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as foto
+              ${FOTO_EVENTO("e")} as foto
          from rsvps r join event_dates d on d.id = r.event_date_id join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
         where r.user_id = $1 and r.status = 'going' and d.ends_at > now() and d.listable order by d.starts_at limit 50`, [userId]),
     db().query<{ eid: string; slug: string; title: Bi; ldate: string; h0: number; lugar: string; foto: string | null }>(
       `select distinct on (e.id) e.id::text as eid, e.slug, e.title, d.local_date::text as ldate,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               case when e.venue_mode = 'other' then e.venue_name else b.name end as lugar,
-              (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as foto
+              ${FOTO_EVENTO("e")} as foto
          from favorites f join events e on e.id = entero_o_nulo(f.target_id) join event_dates d on d.event_id = e.id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
         where f.user_id = $1 and f.kind = 'event' and d.listable and d.ends_at > now() order by e.id, d.starts_at limit 50`, [userId]),
   ]);
@@ -119,18 +120,21 @@ export async function misEventos(userId: string, es: boolean) {
   };
 }
 
+/* S-46 · Una fecha sigue en pie para quien ya va: publicada, o de un evento que el equipo ocultó por otra cosa que no sea seguridad (lo ya aceptado se cumple). */
+const EN_PIE_RSVP = `(d.listable or exists (select 1 from events eo where eo.id = d.event_id and d.status = 'scheduled' and eo.status in ('live', 'paused')
+  and eo.hidden_cause is distinct from 'seguridad' and eo.hidden_at is not null and puerta_sigue(d.id)))`;
 /* ── Barrido ── */
 /* Pasadas las puertas + rsvp_guarda_min, el lugar ya no se guarda (POL_GRATIS); al abrir puertas, el aviso de hasta cuándo. */
 export async function vencerRsvp() {
   const v = await db().query(`update rsvps set status = 'expired' where id in (select id from rsvps where status = 'going' and hold_until <= now() order by hold_until limit 2000)`);
   const P = (await db().query<{ id: string; user: string; fid: string; en: boolean }>(
     `update rsvps r set doors_notified_at = now() from event_dates d
-      where d.id = r.event_date_id and r.status = 'going' and r.doors_notified_at is null and d.doors_at <= now() and r.hold_until > now() and d.listable
+      where d.id = r.event_date_id and r.status = 'going' and r.doors_notified_at is null and d.doors_at <= now() and r.hold_until > now() and ${EN_PIE_RSVP}
         and r.id in (select x.id from rsvps x join event_dates y on y.id = x.event_date_id where x.status = 'going' and x.doors_notified_at is null and y.doors_at <= now() and x.hold_until > now() limit 500)
       returning r.id::text, r.user_id::text as user, r.event_date_id::text as fid, (select u.lang = 'en' from users u where u.id = r.user_id) as en`)).rows;
   for (const x of P) {
     const d = await datos(x.fid);
-    if (d) await avisar(x.user, "rsvp_vence", vars(d, x.en), { href: `/eventos/${d.slug}?fecha=${x.fid}`, ref: ["event", d.evento] });
+    if (d) await avisar(x.user, "rsvp_vence", vars(d, x.en), { href: d.visible ? `/eventos/${d.slug}?fecha=${x.fid}` : "/cuenta/avisos", ref: ["event", d.evento] });
   }
   return { vencidos: v.rowCount ?? 0, puertas: P.length };
 }
@@ -142,7 +146,7 @@ export async function barrerRecordatoriosEvt() {
   const R = (await db().query<{ user: string; fid: string; en: boolean }>(
     `update rsvps r set reminded_at = now() where r.id in (
        select x.id from rsvps x join event_dates d on d.id = x.event_date_id join cities ci on ci.id = d.city_id
-        where x.status = 'going' and x.reminded_at is null and d.listable and x.created_at < now() - interval '1 hour' and ${MANANA} limit 500)
+        where x.status = 'going' and x.reminded_at is null and ${EN_PIE_RSVP} and x.created_at < now() - interval '1 hour' and ${MANANA} limit 500)
      returning r.user_id::text as user, r.event_date_id::text as fid, (select u.lang = 'en' from users u where u.id = r.user_id) as en`)).rows;
   // 29 nov (revisión de 7fe2ab8, M1) · Aquí NO va entero_o_nulo: el barrido parte de las fechas de mañana y busca sus favoritos por
   // favorites_objetivo_idx (kind, target_id) con `f.target_id = e.id::text` (recorre la llave y busca por la columna de texto indexada). Con
@@ -156,7 +160,7 @@ export async function barrerRecordatoriosEvt() {
      on conflict do nothing returning user_id::text as user, event_date_id::text as fid, (select u.lang = 'en' from users u where u.id = user_id) as en`)).rows;
   for (const [tpl, L] of [["rsvp_recordatorio", R], ["evt_guardado_cerca", G]] as const) for (const x of L) {
     const d = await datos(x.fid);
-    if (d) await avisar(x.user, tpl, vars(d, x.en), { href: `/eventos/${d.slug}?fecha=${x.fid}`, ref: ["event", d.evento] });
+    if (d) await avisar(x.user, tpl, vars(d, x.en), { href: d.visible ? `/eventos/${d.slug}?fecha=${x.fid}` : "/cuenta/avisos", ref: ["event", d.evento] });
   }
   return { recordatorios: R.length, guardados: G.length };
 }

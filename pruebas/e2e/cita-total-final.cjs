@@ -9,7 +9,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { telLibre, medios, sql, tarjeta } = require('../lib/negocio-nuevo.cjs');
-const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const { hastaD1, direccionE1 } = require('../lib/alta-hasta-d1.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/', OUT = (process.env.CAP_DIR || ENT.S + '/cap') + '/'; fs.mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -35,7 +35,7 @@ async function publicar(br, cat, sub, nombre) {
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(), tel = telLibre();
   await hastaD1(p, B, tel, cat, [sub], `${nombre} ${tel.slice(-4)}`);
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 });
-  const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
+  await direccionE1(p);
   await p.waitForTimeout(500); await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(1200);
@@ -85,6 +85,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('1 · Sin tarjeta');
     const h1 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', desde: true }); await aprobar(H, h1); await extra(H, h1);
+    for (const v of [null, '', -100, 'x']) if ((await accion(H.p, FINAL, [H.id, h1, { [linea(h1)]: v }]))?.ok !== false) throw new Error(`ASSERT lo final vacío o que no vale no se guarda: ${v}`); // 24 dic · vacío no es $0
     bien(await accion(H.p, FINAL, [H.id, h1, { [linea(h1)]: 15075 }]), 'lo final'); bien(await paso(H, h1, 'listo'), 'listo');
     ok(plata(h1) === '8900|0|8900', 'antes de cerrar, el total es el de la reserva');
     await c.goto(B + `/cita/${h1}`); await c.getByText('Al terminar').first().waitFor({ timeout: 20000 }); let t = await texto(c);
@@ -102,7 +103,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const a1 = cita(A.id, 'auto', dia, 8900, { k: 'diag' }); await aprobar(A, a1); bien(await paso(A, a1, 'listo'), 'listo'); bien(await accion(c, CLIENTE, [a1, 'recibi']), 'recibí');
     ok(plata(a1) === '20100|600|8900' && op(a1, `status || '|' || (local_paid is null)`) === 'done|true', '«recibí»: el mismo total final; cómo pagó queda por decir');
     const antes = plata(a1); await A.p.goto(B + `/panel/${A.id}/hoy?det=cita:${a1}`); await visto(A.p.getByText('¿CÓMO TE PAGÓ?')).waitFor({ timeout: 20000 }); await c.goto(B + `/cita/${a1}`); await c.getByText('Tu dinero').first().waitFor({ timeout: 20000 });
-    ok(/SE PAGA AL NEGOCIO/i.test(await texto(c)) && !/PAGADO/.test(await texto(c)) && /\$201/.test(await texto(c)) && plata(a1) === antes, 'leer el estimado después da lo mismo, y nadie dice «pagado» sin que el negocio lo diga');
+    ok(/PAGASTE EN TOTAL \$0 POR PAGAR \$201/.test(await texto(c)) && /todavía no anotó cómo pagaste/.test(await texto(c)) && !/PAGADO/.test(await texto(c)) && plata(a1) === antes, 'leer el estimado después da lo mismo, y nadie dice «pagado» sin que el negocio lo diga');
 
     console.log('2 · Depósito, sin aprobar y sin estimado');
     const a2 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 2000, paso: 'work' }); await extra(A, a2); bien(await paso(A, a2, 'listo'), 'listo'); bien(await paso(A, a2, 'entregado', { pago: 'card' }), 'entregado');
@@ -126,9 +127,10 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('3 · Un solo cierre');
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
-    for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
+    for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p), dice = n === A && p === 'nollego' ? /^Esta cita ya cambió/ : /se cierra cuando la entregas/; if (r?.ok !== false || !dice.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
+    // AUT-19 · «No llegó» sí existe en el taller, pero solo antes de recibir el carro: aquí ya está recibido y contesta que la cita cambió.
     ok(true, '«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar, y nada cambia');
-    sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
+    sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); bien(await paso(H, h2, 'llegue'), 'llegué'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${h2}')`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
     ok(op(h2, 'status_detail') === 'noshow' && plata(h2) === '8900|0|8900' && (await accion(H.p, PAGO, [H.id, h2, 'cash']))?.ok === false, '«No había nadie» no guarda total ni cómo se pagó');
 
     console.log('4 · Con tarjeta');
@@ -190,8 +192,10 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
       const S = await (await br.newContext(v)).newPage(); await entrar(S, '5705550199');
       await S.goto(B + `/admin/transacciones?q=${h1}`); await visto(S.getByText(new RegExp(h1))).waitFor({ timeout: 20000 }); const x = await texto(S);
       if (n === 'computadora') ok(/\$203\.75/.test(x) && /efectivo/i.test(x) && !/\$407\.50/.test(x), 'Transacciones: $203.75, en efectivo');
+      sql(`insert into booking_policies (business_id, expires_h) values ('${H.id}', 4) on conflict (business_id) do update set expires_h = 4`);
       await S.goto(B + `/admin/negocios/${H.id}?tab=oper`); const y = visto(S.getByText(new RegExp(`${h1}.*203\\.75`))); await y.waitFor({ timeout: 20000 });
       if (n === 'computadora') ok(/efectivo/i.test(await texto(S)), 'la 360: lo mismo');
+      ok(/Plazo para contestar una cita: 4 h con el local abierto/.test(await texto(S)), `la 360: el plazo que eligió el negocio para contestar una cita (${n})`); // 23 dic (H-1b)
       await foto(S, y, `360-${n}`);
     }
 

@@ -95,6 +95,13 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     ok(await ve(r, 'Confirma') || await ve(r, 'CONFIRMA'), 'Rosa: confirma dónde y cuándo'); await shot(r, 'link-confirmar');
     const malo = await mk(); await malo.goto(B + '/envio/' + 'x'.repeat(30)); ok(await ve(malo, 'Este link ya no abre'), 'un link que no existe no abre y no dice por qué'); await shot(malo, 'link-no-abre');
     { const tx = await r.locator('body').innerText(); ok(!/570555|118 E Broad/.test(tx), 'sin teléfonos ni dirección de Marta en el link'); }
+    // El link abierto cuando ya pasó el tiempo de escoger la hora (el Mandao se corre 8 días atrás y vuelve a su fecha): el aviso rojo, el botón apagado y nada de «Falta: el día».
+    { const mueve = (q) => sql(`set session_replication_role = replica; ${q}`), id = sql(`select operation_id from shipments s join operations o on o.id = s.operation_id where o.number = '${numero}'`), [cr, wm] = sql(`select created_at::text || '|' || when_mode from shipments where operation_id = ${id}`).split('|');
+      mueve(`update shipments set created_at = created_at - interval '8 days', when_mode = 'counterpart' where operation_id = ${id}`);
+      try { await r.reload(); ok(await ve(r, /Ya pasó el tiempo para escoger la hora/), 'el link tarde: dice que ya pasó el tiempo de escoger la hora'); await shot(r, 'link-tarde');
+        ok(await r.locator('[data-te-falta]').count() === 0 && await r.getByRole('button', { name: 'Confirmar', exact: true }).isDisabled(), 'y no pide un día que no hay: el botón, apagado');
+      } finally { mueve(`update shipments set created_at = '${cr}', when_mode = '${wm}' where operation_id = ${id}`); }
+      await r.reload(); ok(await r.locator('[data-te-falta]').innerText() === 'Falta: elige tu calle de la lista', 'a tiempo: la línea dice lo que de verdad falta'); }
     await r.getByPlaceholder(/Wyoming/i).first().fill('113 N Wyo'); await esp(2500); await shot(r, 'link-sugerencias'); await r.getByRole('option').first().click(); await esp(800);
     await shot(r, 'link-lleno'); await tap(r, 'Confirmar'); await esp(2500);
     const leg = sql(`select l.id from delivery_legs l join operations o on o.id = l.operation_id where o.number = '${numero}' and l.seq = 1`);

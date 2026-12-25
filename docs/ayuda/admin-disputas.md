@@ -25,8 +25,10 @@ aceptar con «Transacciones: aprobar» (Finanzas y Admin). Versión: 21 nov 2026
 | Stripe no acepta la respuesta | No cambia nada; inténtalo otra vez. |
 | La disputa cambió mientras respondías o aceptabas (el banco la cerró u otra persona la respondió) | Lo que llegó del banco no se pisa: «La disputa cambió mientras tanto (ahora: …)». Lo que mandaste a Stripe queda en la auditoría con el estado que encontró. Actualiza y mira el caso. |
 | Stripe la pasa a «en revisión» por tu misma respuesta antes de anotarla | Se anota tu respuesta; el estado ya era el correcto. |
-| El pedido no tiene foto de entrega | Va la constancia con la línea de tiempo (la foto llega con el Repartidor). |
+| El pedido no tiene foto de entrega | Va la constancia con la línea de tiempo (y, si el cliente dio su código de 4 cifras, lo dice). Cuando el repartidor tomó foto en la entrega y todavía está guardada, va también al banco como archivo aparte. |
 | La disputa es de una cita | El recibo lleva lo reservado, cada trabajo aprobado, los extras, el descuento y el impuesto, y dice cuánto pasó por la app y cuánto se paga en persona. |
+| Queda trabajo aprobado por cobrar de una cita en disputa | No se cobra mientras el banco decide, y te llega una alerta. Cuando el banco contesta se cobra solo, si la retención sigue viva. Si venció, resuélvelo con el negocio y la persona. |
+| Resuelves una cita que nadie marcó y tiene una disputa abierta | No se cierra todavía y te llega una alerta que lo dice. Al contestar el banco se cierra sola con lo que resolviste. |
 | El banco decide | Llega por Stripe: ganada (el dinero se queda) o perdida; el negocio recibe el resultado. Si su caso seguía abierto en la cola, se cierra solo (una vez), con el resultado y en la auditoría como «sistema». |
 | Sandbox | La disputa y el resultado se simulan desde Transacciones; el «banco» del simulador recibe los mismos archivos. |
 | La disputa es de un cobro tuyo (lo pagó tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | Sale sin «Responder» ni «Aceptar» y con el candado: «Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.» |
@@ -57,12 +59,14 @@ Los archivos se guardan en el almacén privado (nunca públicos) y quedan anotad
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Responding twice | Not allowed: "This dispute was already answered or closed." |
+| Responding twice | Not allowed: "This dispute was already answered or closed." (in Spanish on screen) |
 | Stripe does not accept the response | Nothing changes; try again. |
 | The dispute changed while you were responding or accepting (the bank closed it or someone else answered) | What came from the bank is not overwritten: «The dispute changed meanwhile (now: …)» (in Spanish on screen). What you sent to Stripe is in the audit with the status it found. Refresh and check the case. |
 | Stripe moves it to «under review» because of your own response before it is recorded | Your response is recorded; the status was already right. |
-| The order has no delivery photo | The delivery record goes with the timeline (the photo will come with the Repartidor app). |
+| The order has no delivery photo | The delivery record goes with the timeline (and says so if the customer gave their 4-digit code). When the driver took a photo at delivery and it is still stored, it also goes to the bank as a separate file. |
 | The dispute is about a booking | The receipt lists what was booked, each approved job, the extras, the credit and the tax, and says how much went through the app and how much is paid in person. |
+| Approved work on a disputed booking is still to be charged | It is not charged while the bank decides, and you get an alert. Once the bank answers it charges on its own, if the hold is still alive. If it expired, sort it out with the business and the person. |
+| You resolve a booking nobody marked and it has an open dispute | It does not close yet and you get an alert saying so. Once the bank answers, it closes on its own with what you resolved. |
 | The bank decides | It arrives through Stripe: won (the money stays) or lost; the business receives the result. If its case was still open in the queue, it closes by itself (once), with the result and in the audit as «system». |
 | Sandbox | The dispute and the result are simulated from Transactions; the simulator's "bank" receives the same files. |
 | The dispute is about a charge of yours (paid by your account or one To'Latino merged into yours, or the order is yours) | It shows no «Respond» or «Accept» and a lock: «That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it.» |

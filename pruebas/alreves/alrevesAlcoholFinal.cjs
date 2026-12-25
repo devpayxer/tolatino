@@ -46,7 +46,7 @@ const casos = [
   ['packages/db/migrations/0439_alcohol_articulos_reglas.sql', 'create trigger alcohol_rules_sin_truncate before truncate', 'create trigger alcohol_rules_sin_truncatex before truncate', 'vaciar las reglas con truncate', 'falta el disparador alcohol_rules_sin_truncate'],
   [RS, "begin raise exception '% es solo de inserción', tg_table_name; end $$;", "begin if tg_op = 'DELETE' then raise exception '% es solo de inserción', tg_table_name; end if; return new; end $$;", 'la historia deja editar (solo rechaza borrar)', 'reparto_solo_insercion solo lanza'],
   // (6) La clase de una línea la copia la base.
-  ['apps/web/lib/mercado.ts', 'update operation_lines set weight_final = $2, weigh_photo_id = $3::uuid', 'update operation_lines set alcohol_class = null, weight_final = $2, weigh_photo_id = $3::uuid', 'la app vacía la clase de una línea', 'la app escribe operation_lines.alcohol_class'],
+  ['apps/web/lib/mercado.ts', "update operation_lines set status = 'out', weight_final = null", "update operation_lines set alcohol_class = null, status = 'out', weight_final = null", 'la app vacía la clase de una línea', 'la app escribe operation_lines.alcohol_class'],
   // (10) Hoy Drive nunca lleva alcohol.
   [...mas('create or replace function drive_prohibido_bq(p_business text) returns jsonb language sql stable as $$ select null::jsonb $$;'), 'abrir Drive al alcohol sin el OK (F7)', 'existe drive_prohibido_bq'],
   [DP, 'x.age_min > 0', "x.age_min > 0 and not flag_en_ciudad('alcohol.drive', b.city_id)", 'Drive lleva 21+ con un interruptor', 'drive_prohibido consulta la licencia, la regla del negocio o un interruptor'],

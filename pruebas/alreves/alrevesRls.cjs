@@ -30,7 +30,7 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   CA = 'apps/web/lib/comision-aviso.ts', EL = 'apps/web/lib/evt-liquidacion.ts', PB = 'apps/web/lib/pagos-banco.ts', PE = 'apps/web/lib/pedidos.ts',
   ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts',
   M70 = 'packages/db/migrations/0470_rls_tanda2_mensajes.sql', MJ = 'apps/web/lib/mensajes.ts', SMS = 'apps/web/lib/sms/index.ts',
-  M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
+  M1247 = 'packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql', M1333 = 'packages/db/migrations/1333_liquidacion_por_tramo_y_congelado.sql', M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -47,7 +47,7 @@ const casos = [
   [M70, 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo())) with check', 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario())) with check'],
   [M70, 'create policy acceso on phone_messages to tolatino_app using ((select acceso_ve_todo())) with check ((select acceso_ve_todo()));', 'create policy acceso on phone_messages to tolatino_app using (acceso_ve_todo()) with check (acceso_ve_todo());'],
   [M70, 'alter table delivery_messages force row level security;\n', ''],
-  [M70, "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
+  ['packages/db/migrations/1046_vivienda_justa_revision.sql', "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
   [M70, 'alter function chat_messages_vivo() security definer set search_path = public, pg_temp;\n', ''],
   [J, '"chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"', '"zz_chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"'],
   [J, '"support_messages": { "clase": "mensajes", "politica": "soporte_mensaje"', '"support_messages": { "clase": "mensajes", "politica": "compa_mensaje"'],
@@ -77,8 +77,9 @@ const casos = [
   [M71, 'acceso_usuario() is not distinct from p.user_id or', 'acceso_usuario() is not null or'],
   [M71, "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
-  [M71, 'alter function refunds_tope() security definer set search_path = public, pg_temp;\n', ''],
-  [M71, 'alter function evt_liq_calc(bigint) security definer set search_path = public, pg_temp;\n', ''],
+  ['packages/db/migrations/0617_devolver_con_disputa.sql', 'function refunds_tope() returns trigger language plpgsql security definer set search_path = public, pg_temp as', 'function refunds_tope() returns trigger language plpgsql as'], // la 0617 la define entera
+  // 1247 la define otra vez (el cálculo de cada dueño): el caso va sobre la última definición, la que vale
+  [M1247, 'out vivos_cx int) language sql stable security definer set search_path = public, pg_temp as $$\n  with p as (', 'out vivos_cx int) language sql stable as $$\n  with p as ('],
   [M71, 'alter view evt_ventas_negocio_dia set (security_invoker = true);\n', ''],
   ['apps/web/lib/barrido.ts', '({ sistema: "barrido" }, ', '('],
   // Seguridad · S-02 (0471) · El nombre se resuelve en su archivo o por su import real: una consulta sin declarar sigue cayendo aunque su función se
@@ -103,22 +104,23 @@ const casos = [
   [M4, 'alter table stripe_accounts force row level security;\n', ''],
   [M69, 'using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)) with check', 'using ((select acceso_ve_todo()) or business_id = (select acceso_negocio())) with check'],
   [M69, 'with check ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false));', 'with check (true);'],
-  [M4, 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
+  [M1333, 'event_settlements_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp', 'event_settlements_antes() returns trigger language plpgsql'],
   // 0474 · la última definición de negocio_cuenta_cobro (la que mira el guardián) es la de 0474.
   [M74, 'select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a'],
   [M74, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],
   [J, '    "stripe_accounts": { "clase": "pago", "politica": "negocio"', '    "zz_stripe_accounts": { "clase": "pago", "politica": "negocio"'],
   [J, '"stripe_accounts": { "clase": "pago", "politica": "negocio"', '"stripe_accounts": { "clase": "pago", "politica": "persona"'],
   [PC, 'qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts', 'db().query<{ a: string }>(`select stripe_account_id as a from stripe_accounts'],
-  [AD, '      await ponerAcceso(c, { equipo: s.id });\n      const r = await c.query(`update stripe_accounts', '      const r = await c.query(`update stripe_accounts'],
+  [AD, '      await ponerAcceso(c, { equipo: s.id });\n      const n = q ?', '      const n = q ?'],
   // La cuenta y su pausa son de la plataforma: el negocio no borra la fila ni cambia la pausa (stripe_accounts_quien); el disparador, siempre.
   [M4, "  if tg_op = 'DELETE' then\n    raise exception 'acceso: la cuenta de cobro del negocio la quita solo el equipo o el sistema' using errcode = '42501';\n  end if;\n", ''],
   [M4, '\n     or new.paused_by is distinct from old.paused_by or new.paused_at', '\n     or new.paused_at'],
   [M4, 'before update or delete on stripe_accounts for each row', 'before update on stripe_accounts for each row'],
   [M4, 'if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return coalesce(new, old); end if;', 'if coalesce(acceso_es_dueno() or acceso_ve_todo() or acceso_negocio() is not null, false) then return coalesce(new, old); end if;'],
   // Cada lectura o escritura de la cuenta de cobro del negocio declara quién pide (el sistema, el negocio o el equipo): sin ella, el guardián la nombra.
-  [CA, 'qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },', 'db().query<{ id: string; nombre: string; city: string }>('],
-  [EL, '        await ponerAcceso(c, { sistema: "evt-liquidacion" });\n', ''],
+  [CA, 'qAcceso<Falta>({ sistema: "comision-aviso" },', 'db().query<Falta>('],
+  // 1247 · dentro de la transacción del martes la cuenta ya se lee por una función que corre como su dueño: el caso va sobre la lectura directa del mismo archivo
+  [EL, 'qAcceso<{ biz: string; dest: string }>({ sistema: "liquidacion" },', 'db().query<{ biz: string; dest: string }>('],
   [PB, 'qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string | null }>('],
   [PE, 'qAcceso<FilaAjustesPed>({ negocio },', 'db().query<FilaAjustesPed>('],
   [ADI, 'qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },', 'db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>('],
@@ -146,7 +148,6 @@ const casos = [
   [J, '    "member_payout_accounts": { "clase": "pago", "politica": "silla"', '    "zz_member_payout_accounts": { "clase": "pago", "politica": "silla"'],
   [PAG, 'qAcceso<{ n: number }>({ usuario: u.id }, `select count(*)::int as n from payment_methods', 'db().query<{ n: number }>(`select count(*)::int as n from payment_methods'],
   [SE, '  await ponerAcceso(c, { sistema: "stripe" });\n', ''],
-  [CO, '  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });\n', ''],
   [SI, 'await qAcceso({ usuario: userId }, `insert into member_payout_accounts', 'await db().query(`insert into member_payout_accounts'],
   // Seguridad · S-02 · la tanda 2: la política de cada tabla es la de su lista, forzada, y cada consulta declara quién pide.
   [M69, 'create policy acceso on dm_threads to tolatino_app\n  using ((select acceso_ve_todo()) or coalesce((select acceso_usuario()) in (a_user_id, b_user_id), false))', 'create policy acceso on dm_threads to tolatino_app\n  using (true)'],
@@ -267,9 +268,13 @@ const nuevas = [
   ["create or replace function negocio_cuenta_cobro(p_negocio text) returns table (cuenta text, cobra boolean, pausada boolean) language sql stable security definer set search_path = public, pg_temp as $$ select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio $$;", /negocio_cuenta_cobro\(\) responde solo/],
   ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
+// 24 dic · Con 275 casos pasaba de los 25 min del corredor: va en dos partes, un caso sí y otro no (alrevesRlsB.cjs corre la 2). Entre las dos corren TODOS; lo de la base, en la 1.
+const PARTE = globalThis.ALREVES_RLS_PARTE ?? 1, toca = () => cuenta++ % 2 === PARTE - 1; let cuenta = 0;
+if (!fs.existsSync(path.join(__dirname, 'alrevesRlsB.cjs'))) { console.log('  ✗ falta alrevesRlsB.cjs: la otra mitad de los casos no correría'); process.exit(1); }
 let bien = 0, total = 0;
 const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
 for (const [f, a, b] of casos) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, f);
   if (!fs.existsSync(ruta)) { console.log(`  ✗ ${G}: no existe ${f}`); continue; }
@@ -298,6 +303,7 @@ const interp = [
   ['el patrón viejo con una lista cerrada sin RLS («tabla: "notifications"») pasa', [[ANOTAR_HOY, ANOTAR_VIEJO], [FIRMA, 'async function salirSms(tabla: "notifications",']], null],
 ];
 for (const [que, cambios, esperado] of interp) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, AV), orig = fs.readFileSync(ruta, 'utf8');
   const falta = cambios.find(([a]) => !orig.includes(a));
@@ -312,24 +318,52 @@ for (const [que, cambios, esperado] of interp) {
 // (a) el callback de noAplica de planes.ts, que recibe su propia `c`, vuelve a anotar el pago sin declarar (pagoDelPlan sin su ponerAcceso) y cae
 // aunque el cierre de al lado sí declare; (b) la transacción de «cambiar la tarjeta» de una renta, sin la suya, cae aunque el bloque declare en otra.
 // Revisión de cobros (B2-1) · (c) quién pide antes de anotarDevolucionPago no es cualquier id: uno leído de una fila (no de la sesión ni del parámetro) cae.
+const PON_V = '      await ponerAcceso(c, { usuario: userId }); // E5 · op_private tiene RLS: el cliente guarda su destinatario\n',
+  INS_V = "      await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'destinatario', $2)`, [op, cifrar(JSON.stringify(dest))]);\n", ANTES_V = PON_V + INS_V, // S-65 declara antes, en la misma función: para probar la de abajo se quita (o, en un control, es ella la que cambia)
+  S65 = '    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS\n';
+const ZZ = 'async function zzAlReves() { await tx(async (c) => { await registrarRetencion(c, {} as never); }); }\nvoid zzAlReves;\nexport async function registrarRetencion('; // quien llama sin declarar
 const finos = [
   ['el callback de noAplica de planes sin declarar cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const seq', '  const seq',
     /planes\.ts:\d+ — terminarCobroPlan llama pagoDelPlan\(c, …\) .*desde una función que recibe «c» sin declarar quién pide en ella/],
   ['la transacción de la tarjeta de una renta sin declarar cae', 'apps/web/lib/rentas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });\n      const r = (await c.query<{ cf: boolean }>(', '      const r = (await c.query<{ cf: boolean }>(',
     /rentas\.ts:\d+ — consulta a una tabla con RLS en rentaCliente con «c» sin declarar quién pide en la función que recibe esa transacción/],
-  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', 'cancelada?: string }> => {\n    await ponerAcceso(c, { equipo: s.id });', 'cancelada?: string }> => {\n    await ponerAcceso(c, { usuario: fila.uid });',
+  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', '}> => {\n    await ponerAcceso(c, { equipo: s.id });', '}> => {\n    await ponerAcceso(c, { usuario: fila.uid });',
     /acciones-colas\.ts:\d+ — anotarDevolucionPago\(c, …\): quién pide \(\{ usuario: fila\.uid \}\) sale de la sesión/],
+  // Seguridad · S-36 · la declaración va antes de la consulta y en su misma rama; dos ramas valen si las dos declaran.
+  ['S-36 · la declaración después de la consulta cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, INS_V + PON_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la declaración en otra rama («if» sin llaves) cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, "      if (fotos.length) " + PON_V.trim() + "\n" + INS_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la declaración en el bloque de otra rama cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, "      if (fotos.length) {\n" + PON_V + "      }\n" + INS_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · la declaración tras «&&» cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, "      fotos.length && await ponerAcceso(c, { usuario: userId });\n" + INS_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  ['S-36 · una sola mitad de un if / else cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, "      if (fotos.length) await ponerAcceso(c, { usuario: userId }); else await Promise.resolve();\n" + INS_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],
+  // La llamada queda antes de su declaración: inscribirme declara además antes (las dos mitades del if de la matrícula), así que esas dos se quitan también.
+  ['S-36 · la llamada antes de la declaración cae', 'apps/web/lib/inscripciones.ts', [
+    [S65, ""],
+    ["      await ponerAcceso(c, { usuario: userId });\n      await guardarNotaFe(c, op, nota);\n", "      await guardarNotaFe(c, op, nota);\n      await ponerAcceso(c, { usuario: userId });\n"],
+    ["      await ponerAcceso(c, { usuario: userId }); // el libro de cobros tiene RLS\n", ""],
+    ["      await ponerAcceso(c, { usuario: userId });\n      await soltarOtroMonto(c, { base: `insc-${f.clave}-`", "      await soltarOtroMonto(c, { base: `insc-${f.clave}-`"],
+  ], null,
+    /inscripciones\.ts:\d+ — inscribirme llama guardarNotaFe\(c, …\) .*sin declarar quién pide .*antes de la llamada y en su misma rama/],
+  ['S-36 · control: las dos mitades de un if / else declaran', 'apps/web/lib/viajes.ts', [[S65, "    if (fotos.length) await ponerAcceso(c, { usuario: userId }); else await ponerAcceso(c, { sistema: \"viajes\" });\n"], [ANTES_V, INS_V]], null, null],
+  ['S-36 · control: las dos salidas de «? :» declaran', 'apps/web/lib/viajes.ts', [[S65, "    await (fotos.length ? ponerAcceso(c, { usuario: userId }) : ponerAcceso(c, { sistema: \"viajes\" }));\n"], [ANTES_V, INS_V]], null, null],
+  ['S-36 · control: «si no la hay, la pone»', 'apps/web/lib/viajes.ts', [[S65, "    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });\n"], [ANTES_V, INS_V]], null, null],
+  // Quien reserva ya declara antes de cobrar (S-65): el motor de cobros se prueba con una llamada que no declara. Si registrarRetencion declara él, pasa; si no, cae.
+  ['S-02 · registrarRetencion sin declarar cae', 'apps/web/lib/cobros.ts', [['  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });\n', ''], ['export async function registrarRetencion(', ZZ]], null,
+    /cobros\.ts:\d+ — .*registrarRetencion/],
+  ['S-02 · control: registrarRetencion declara él, y esa misma llamada pasa', 'apps/web/lib/cobros.ts', [['export async function registrarRetencion(', ZZ]], null, null],
 ];
 for (const [que, f, a, b, esperado] of finos) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
-  if (orig.split(a).length !== 2) { console.log(`  ✗ ${G} (fino): no encontré una sola vez el texto a cambiar en ${f}: ${a.trim().slice(0, 70)}`); continue; }
-  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  const cambios = Array.isArray(a) ? a : [[a, b]], falta = cambios.find(([x]) => orig.split(x).length !== 2); // cada texto, una sola vez
+  if (falta) { console.log(`  ✗ ${G} (fino): no encontré una sola vez el texto a cambiar en ${f}: ${falta[0].trim().slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, cambios.reduce((s, [x, y]) => s.replace(x, () => y), orig));
   let r; try { r = guardian(); } finally { fs.writeFileSync(ruta, orig); }
-  const si = r.falla && r.lineas.some((l) => esperado.test(l));
+  const si = esperado ? r.falla && r.lineas.some((l) => esperado.test(l)) : !r.falla; // sin «esperado»: un control que tiene que pasar
   console.log(`  ${si ? '✓' : '✗'} ${G} (fino): ${que}${si ? '' : ' → ' + (r.lineas.join(' | ') || r.out || '(el guardián no falló)').trim().slice(0, 300)}`); if (si) bien++;
 }
 for (const [sql, esperado] of nuevas) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, NUEVA);
   if (fs.existsSync(ruta)) { console.log(`  ✗ ${G}: ${NUEVA} ya existe (no la piso)`); continue; }
@@ -341,7 +375,8 @@ for (const [sql, esperado] of nuevas) {
 
 // (2) Contra la base, en una transacción que se deshace (nada queda): el dueño siembra, y como tolatino_app (set local role) se mira qué ve cada quien.
 let base = null; try { base = ENT.DB; } catch { base = null; }
-if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
+if (PARTE !== 1) { /* la base la mira la parte 1 */ }
+else if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
 else {
   const [t1, t2, t3] = require('../lib/telefono-libre.cjs').telefonosLibres('570555', 3).map((x) => '+1' + x); // tres libres (la transacción se deshace)
   // Seguridad · S-03 · Quién pide va firmado (lib/acceso-db.ts): aquí se firma igual, con la llave de la base, en una función temporal; y una firma hecha
@@ -723,6 +758,8 @@ rollback;
   const negada = /new row violates row-level security policy/.test(err);
   console.log(`  ${negada ? '✓' : '✗'} base: la persona no puede escribir una fila de otra (with check)${negada ? '' : ' → ' + err.trim().slice(0, 200)}`); if (negada) bien++;
 }
+console.log(`\nparte ${PARTE} de 2 · ${cuenta} casos sembrados entre las dos`);
 console.log(`\n${bien}/${total} al revés`);
 require('../lib/alreves-fin.cjs')(R, { heredar: true });
 if (bien !== total) process.exit(1);
+module.exports = { parte: PARTE, bien, total, cuenta }; // lo comprueba alrevesRlsB.cjs

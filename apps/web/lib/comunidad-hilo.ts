@@ -1,14 +1,18 @@
 import "server-only";
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import type { PoolClient } from "pg";
+import { CARA_NEG } from "./foto-se-ve";
 import { avisar, avisarMuchos } from "./avisos";
 import { avisarCom } from "./avisos-comunidad";
 import { db, tx } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { cfgSql, valor } from "./config";
 import { revisarComentario } from "./comunidad-filtro";
 import { nombreConMarca, porcentajes, type Anf, type Pub } from "./comunidad-comun";
 import { ID, ISO, autores, corto, encuesta, esSuNegocio, no, quien, sinBloqueos, type Res } from "./comunidad";
 import { efectoSancion, limiteDia, noPuede, revisarAlEscribir } from "./moderacion";
 import { detectarIdioma, idiomaTexto } from "./traductor";
+import { candadoEncuesta, DE_SU_APARATO_SQL, YA_VOTO_APARATO } from "./voto-aparato";
 import { puntosDelVoto, puntosMejorRespuesta, recalcularRango } from "./puntos";
 
 /* Comunidad · el hilo (APP-COM-POST; fase5-comunidad.md §4 5b): comentar, responder, recomendar un negocio en el comentario,
@@ -48,8 +52,8 @@ const CCOLS = `
   case when c.created_at > now() - make_interval(mins => ${EDITAR}) then ${ISO(`c.created_at + make_interval(mins => ${EDITAR})`)} end as editar_hasta,
   c.parent_id::text as parent, c.reply_to_id::text as reply_to, c.score::text || '|' || c.id as cur_top, c.id::text as cur_new,
   b.id as biz_id, b.name as biz_name, coalesce(bs.verified, false) as biz_ver, bs.rating_avg::float8 as biz_rating, bs.review_count as biz_reviews, sc.name as biz_sub,
-  coalesce(b.logo_url, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1)) as biz_foto`;
-const CJOINS = `left join businesses b on b.id = c.business_id left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = b.subcategory_ids[1]`;
+  ${CARA_NEG("b")} as biz_foto`;
+const CJOINS = `left join businesses b on b.id = c.business_id left join business_stats_cache bs on bs.business_id = b.id left join subcategorias_vivas sc on sc.id = ${SUBS_A_LA_VISTA("b")}[1]`;
 type FilaCm = {
   id: string; autor: string; body: string; lang: Cm["lang"]; at: string; up: number; dn: number; score: number; status: Cm["estado"]; parent: string | null; reply_to: string | null;
   cur_top: string; cur_new: string; biz_id: string | null; biz_name: string | null; biz_ver: boolean; biz_rating: number | null; biz_reviews: number | null; biz_sub: Bi | null; biz_foto: string | null;
@@ -231,6 +235,13 @@ export async function comentar(userId: string, postId: string, e: EntradaCm, don
     // 5d · La sanción viva decide (silencio: no comenta; «bloquear publicación»: sí comenta) y el límite del día (los borrados cuentan).
     const ef = await efectoSancion(c, userId);
     if (!ef.comentar) return noPuede(ef, { es: "comentar", en: "comment" });
+    // Seguridad · S-65
+    await unoPorUno(c, "comentar", userId);
+    const igual = (await c.query<{ id: string }>(
+      `select id::text from com_comments where author_user_id = $1::uuid and created_at > now() - interval '10 minutes' and post_id = $2::bigint and parent_id is not distinct from $3::bigint and reply_to_id is not distinct from $4::bigint
+          and body = $5 and business_id is not distinct from $6::text and status = 'visible' order by com_comments.id desc limit 1`,
+      [userId, p.id, e.parent ?? null, e.replyTo && e.replyTo !== e.parent ? e.replyTo : null, e.body.trim(), e.business ? String(e.business) : null])).rows[0];
+    if (igual) return { ok: true as const, id: igual.id, crisis: false };
     const lim = await limiteDia(c, userId, "comentarios");
     if (!lim.ok) return lim;
     let parentAutor: string | null = null, replyAutor: string | null = null, replyTo: string | null = null;
@@ -264,7 +275,7 @@ export async function comentar(userId: string, postId: string, e: EntradaCm, don
     if (String(err?.constraint ?? "").endsWith("_datos")) return no("No publiques teléfonos ni datos de nadie.", "Don't post phone numbers or anyone's details.", "texto");
     throw err;
   });
-  if (!r.ok || !("avisos" in r)) return r;
+  if (!r.ok || !("avisos" in r) || !r.avisos) return r;
   // Después de guardar (los avisos nunca rompen el comentario). 18 dic · Agrupados como Facebook (lib/avisos-comunidad.ts): los comentarios por
   // publicación, las respuestas por comentario; las menciones, una por una. Llevan justo al comentario (#c<id>).
   const yo = (await autores([userId]))(userId), texto = (e.body.trim() || "").slice(0, 80) || "—";
@@ -341,10 +352,11 @@ export async function ediciones(cmId: string, viewer: string): Promise<Version[]
   return out.reverse();
 }
 
-/* Voto + / − en una publicación o un comentario: uno por persona; el mismo toque lo quita; el otro signo lo cambia; lo propio no
+/* Voto + / − en una publicación (en un comentario, solo +): uno por persona; el mismo toque lo quita; el otro signo lo cambia; lo propio no
    se vota; si otra cuenta del mismo dispositivo ya votó, el voto queda callado (no mueve nada). Lo decide la base (com_votar). */
 export async function votar(userId: string, kind: "post" | "comment", id: string, v: 1 | -1, device: string | null, donde: string | null): Promise<Res<{ score: number; up: number; miVoto: number }>> {
   if (!ID.test(id) || (v !== 1 && v !== -1) || (kind !== "post" && kind !== "comment")) return no("Eso ya no está.", "That is gone.");
+  if (kind === "comment" && v !== 1) return no("En los comentarios solo hay «Me gusta».", "Comments only have “Like”.");
   const r = await tx(async (c) => {
     const t = kind === "post" ? await tocable(c, userId, id) : await comentarioTocable(c, userId, id);
     if (!t) return kind === "post" ? no("Esa publicación ya no está.", "That post is gone.") : no("Ese comentario ya no está.", "That comment is gone.");
@@ -426,8 +438,10 @@ export async function meSirvio(userId: string, postId: string, commentId: string
   return { ok: true, mejor: r.mejor };
 }
 
-/* Encuesta: un voto por persona, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor. */
-export async function votarEncuesta(userId: string, id: string, opt: number, donde: string | null): Promise<Res<{ encuesta: NonNullable<Pub["encuesta"]> }>> {
+/* Encuesta: un voto por persona y por aparato, no se cambia; abierta hasta su cierre (la base también lo impone). Devuelve los % del servidor. A quien ya no puede votar porque se votó desde su
+   aparato (lib/voto-aparato.ts), no: los ve al cerrar, porque con pocos votos dirían qué votó la otra persona. */
+type VotoEnc = { ok: true; encuesta: NonNullable<Pub["encuesta"]> } | (Extract<Res, { ok: false }> & { encuesta?: NonNullable<Pub["encuesta"]> });
+export async function votarEncuesta(userId: string, id: string, opt: number, device: string | null, donde: string | null): Promise<VotoEnc> {
   if (!ID.test(id) || !Number.isInteger(opt) || opt < 0 || opt > 3) return no("Esa encuesta ya no está.", "That poll is gone.");
   return tx(async (c) => {
     const p = await tocable(c, userId, id);
@@ -435,10 +449,18 @@ export async function votarEncuesta(userId: string, id: string, opt: number, don
     const fuera = await fueraDeSuCiudad(c, userId, p.city_id, donde);
     if (fuera) return fuera;
     if (!p.abierta) return no("Esta encuesta ya cerró.", "This poll is closed.");
-    const r = await c.query(`insert into com_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
-    if (!r.rowCount) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");
+    await candadoEncuesta(c, "comunidad", id);
+    const v = (await c.query<{ mio: boolean; aparato: boolean }>(
+      `select exists (select 1 from com_poll_votes m where m.post_id = $1::bigint and m.user_id = $2::uuid) as mio,
+              exists (select 1 from com_poll_votes va where va.post_id = $1::bigint and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "$3::uuid")}) as aparato`, [id, userId, device])).rows[0]!;
+    if (v.mio) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");
+    if (!v.aparato) {
+      const r = await c.query(`insert into com_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
+      if (!r.rowCount) return no("Ya votaste: tu voto no se cambia.", "You already voted: your vote is final.");
+    }
     const x = (await c.query<{ opts: string[]; conteo: number[]; cierra: string; cerrada: boolean }>(
       `select poll_options as opts, poll_counts as conteo, ${ISO("poll_ends_at")} as cierra, poll_ends_at <= now() as cerrada from com_posts where id = $1::bigint`, [id])).rows[0]!;
+    if (v.aparato) return { ...no(YA_VOTO_APARATO.es, YA_VOTO_APARATO.en), encuesta: encuesta(x.opts, x.conteo, null, x.cierra, x.cerrada, true) };
     return { ok: true as const, encuesta: encuesta(x.opts, x.conteo, opt, x.cierra, x.cerrada) };
   }).catch((e) => {
     if (/ya cerró/.test(String(e?.message))) return no("Esta encuesta ya cerró.", "This poll is closed.");
@@ -470,8 +492,8 @@ export async function barrerEncuestas() {
     const total = p.conteo.reduce((a, x) => a + x, 0), pc = porcentajes(p.conteo), max = Math.max(0, ...p.conteo);
     const gana = p.opts.filter((_, i) => total && p.conteo[i] === max);
     const res = (es: boolean) => !total ? (es ? "Nadie votó." : "Nobody voted.")
-      : gana.length > 1 ? (es ? `Empate entre ${gana.map((g) => `«${g}»`).join(" y ")}, de ${total} votos.` : `Tie between ${gana.map((g) => `«${g}»`).join(" and ")}, of ${total} votes.`)
-      : (es ? `Ganó «${gana[0]}» con ${pc[p.conteo.indexOf(max)]}% de ${total} votos.` : `«${gana[0]}» won with ${pc[p.conteo.indexOf(max)]}% of ${total} votes.`);
+      : gana.length > 1 ? (es ? `Empate entre ${gana.map((g) => `«${g}»`).join(" y ")}, de ${total} ${total === 1 ? "voto" : "votos"}.` : `Tie between ${gana.map((g) => `«${g}»`).join(" and ")}, of ${total} ${total === 1 ? "vote" : "votes"}.`)
+      : (es ? `Ganó «${gana[0]}» con ${pc[p.conteo.indexOf(max)]}% de ${total} ${total === 1 ? "voto" : "votos"}.` : `«${gana[0]}» won with ${pc[p.conteo.indexOf(max)]}% of ${total} ${total === 1 ? "vote" : "votes"}.`);
     // Quienes votaron (sin quien tenga un bloqueo con quien la publicó: el aviso trae su texto).
     const quienes = (await db().query<{ u: string }>(`select v.user_id::text as u from com_poll_votes v where v.post_id = $1::bigint and ${sinBloqueos("$2::uuid", "v.user_id")}`, [p.id, p.autor])).rows.map((x) => x.u);
     const texto = p.body.slice(0, 60);

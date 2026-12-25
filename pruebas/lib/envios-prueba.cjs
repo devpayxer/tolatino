@@ -177,7 +177,7 @@ async function armar(C, o) {
   // mentira es Stripe (soltarSuelta): SUELTA.fallan[pi] = n hace que las n siguientes de ESA retención vuelvan «retenida» (Stripe no la soltó),
   // SUELTA.cobrada.add(pi) que vuelva «cobrada»; SUELTA.pis anota cada llamada. SUELTOS anota cada tramo que se intentó soltar.
   const SUELTA = { fallan: {}, cobrada: new Set(), pis: [] };
-  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/pasarela': { pasarela: {} },
+  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/pasarela': { pasarela: {} },
     './pagos/verificacion': {}, './cobros': { soltarSuelta: async (pi, o) => { SUELTA.pis.push({ pi, luego: o.luego, ultimo: o.ultimo });
       if (SUELTA.cobrada.has(pi)) return { e: 'cobrada', cobrado: o.monto };
       if ((SUELTA.fallan[pi] ?? 0) > 0) { SUELTA.fallan[pi]--; return { e: 'retenida', alertada: !!o.ultimo }; }
@@ -190,7 +190,7 @@ async function armar(C, o) {
   // NADIE.f la pone pruebas/lib/mandao-prueba.cjs con SU mandao-cliente (sin ella, el despacho de estas pruebas no avisa a nadie más).
   // 9w-12o1 · NADIE.idas: el aviso de las idas corridas (mandao-cliente.ts › avisarIdasCorridas), también con SU mandao-cliente.
   const NADIE = { f: null, idas: null };
-  const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
+  const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('./pase-real.cjs')(B), './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
     './mandao-cliente': { avisarNadieALaOtra: async (leg) => (NADIE.f ? NADIE.f(leg) : 0), avisarIdasCorridas: async () => (NADIE.idas ? NADIE.idas() : 0) },
     './ruta': { puntosDeRepartidores: async (ids) => new Map((await suelta(`select user_id::text as u, st_y(last_geom::geometry) as lat, st_x(last_geom::geometry) as lng from driver_profiles where user_id = any($1::uuid[]) and online and last_geom is not null`, [ids])).rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }])) },
     './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) },

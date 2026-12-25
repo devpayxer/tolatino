@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { cfgSql } from "./config";
 import { centroSQL, PUNTO_PUBLICO, type Punto } from "./punto";
 import { db } from "./db";
@@ -6,7 +7,8 @@ import { foto } from "./directorio";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { estado, hora12, restoDelEstado } from "./tarjeta";
-import { licenciasDe, tarjetaLey } from "./licencias";
+import { confianzaDe, garantiaHoy } from "./confianza";
+import { licenciasDe, tarjetaLey, tarjetaPorVerificar } from "./licencias";
 import { videosVivos, type VideoVivo } from "./video-negocio";
 import { historiasDeNegocios } from "./hoy";
 import type { Historia } from "./hoy-comun";
@@ -56,16 +58,17 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     subs: string[]; tags: string[]; attrs: Record<string, unknown>; about: Bi | null; founded: number | null; phone: string | null;
     address: string | null; radius: number | null; from_home: boolean; lat: number | null; lng: number | null; mi: number | null;
     open: boolean; ciudad: string; estado: string; dow: number; hm: string; dia: number; mes: number; logo: string | null; cerrado_hoy: boolean; cerrado_temp: boolean; chat: boolean;
-    st: string; staff_off: boolean;
+    st: string; staff_off: boolean; items_free: number;
   }>(
     `select b.id, b.category_id as cat, b.city_id as city, b.name, s.plan, s.verified, s.rating_avg::float as rating, s.review_count as reviews,
-            b.subcategory_ids as subs, b.filter_values as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
+            ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
             case when b.works_from_home then null else b.address end as address, b.service_radius_mi as radius, b.works_from_home as from_home,
             ${PUNTO_PUBLICO("b")},
             case when b.geo_publico is null then null else round((st_distance(b.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
             negocio_abierto(b.id, now() at time zone c.timezone) as open,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
             c.name as ciudad, c.state as estado,
+            ${cfgSql("free_items")} as items_free,
             extract(dow from now() at time zone c.timezone)::int as dow, to_char(now() at time zone c.timezone, 'HH24:MI') as hm,
             extract(day from now() at time zone c.timezone)::int as dia, extract(month from now() at time zone c.timezone)::int as mes,
             b.logo_url as logo, coalesce(b.closed_on = (now() at time zone c.timezone)::date, false) as cerrado_hoy, coalesce(b.temp_closed_until > now(), false) as cerrado_temp,
@@ -77,7 +80,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const b = r.rows[0];
   if (!b) return null;
 
-  const [fotos, horas, subs, faqs, enlaces, gente, amen, lic, vids, hist] = await Promise.all([
+  const [fotos, horas, subs, faqs, enlaces, gente, amen, lic, vids, hist, confH] = await Promise.all([
     db().query<{ url: string }>(`select url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort limit ${b.plan === "pro" ? cfgSql("pro_fotos") : cfgSql("free_fotos")}`, [id]),
     db().query<Dia>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     db().query<{ n: string }>(`select name->>$2 as n from subcategorias_vivas where id = any($1::text[]) order by array_position($1::text[], id)`, [b.subs, lang]),
@@ -86,7 +89,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     // Quién está detrás (Tu página · Equipo): solo quien aceptó y sale en la página, el dueño primero.
     db().query<{ kind: string; name: string; nick: string | null; role: Bi | null; photo: string | null; bio: Bi | null }>(
       `select kind, display_name as name, nickname as nick, role, photo_url as photo, bio from business_members
-        where business_id = $1 and status = 'active' and show_on_page and hidden_by_admin is null
+        where business_id = $1 and status = 'active' and show_on_page and hidden_by_admin is null and leaving is null
           and not exists (select 1 from businesses x where x.id = $1 and (x.staff_hidden or coalesce(x.modules_off, '{}'::jsonb) ? 'staff'))
         order by (kind = 'owner') desc, sort, id limit 8`, [id]),
     // En el local (Quiénes somos · EN TU NEGOCIO): claves del catálogo.
@@ -97,6 +100,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     // C-001 · Pro: el video aprobado (portada) y la historia de Hoy (el anillo del logo en la ficha de siempre).
     b.plan === "pro" ? videosVivos([id]) : Promise.resolve(new Map()),
     b.plan === "pro" ? historiasDeNegocios([id]) : Promise.resolve(new Map()),
+    // H-3 · Hogar: lo que declara, lo verificado y la garantía general. Sale también en Free: es lo que se mira antes de dejar entrar a alguien en casa.
+    b.cat === "NEG-HOGAR" ? Promise.all([confianzaDe([id]), garantiaHoy(id, null)]) : Promise.resolve(null),
   ]);
   const pro = b.plan === "pro", n = b.reviews, dias = horas.rows, ahora = { dow: b.dow, hm: b.hm };
   const urls = fotos.rows.map((x) => x.url);
@@ -146,19 +151,25 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const tras = (pref: string) => (eta.indexOf(pref) === 0 ? eta.slice(pref.length + 1) : "");
   const cols: { k: string; v: string }[] = [];
   if (dl && tras("Delivery")) cols.push({ k: "DELIVERY", v: tras("Delivery") });
-  if (pk && tras("Pickup")) cols.push({ k: "PICKUP", v: tras("Pickup") });
+  const listo = tras("Recoger") || tras("Pickup");
+  if (pk && listo) cols.push({ k: L("RECOGER", "PICKUP"), v: listo });
   if (dl && /\$/.test(fee)) cols.push({ k: L("ENVÍO", "FEE"), v: fee.replace("Delivery ", "") });
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
-  if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") });
-  const modos = [dl ? "delivery" : null, pk ? "pickup" : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
+  const hogar = b.cat === "NEG-HOGAR"; // el trabajo es en la casa de quien lo pide: no hay «local» donde pagar
+  if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: hogar ? L("Al negocio, en persona", "To the business, in person") : L("En el local", "In store") });
+  const varias = [dl, pk, di].filter(Boolean).length > 1; // KP · con más de una forma, las cortas: «Recoger o comer aquí» (en el teléfono chico, dos líneas)
+  const modos = [dl ? "delivery" : null, pk ? L(varias ? "recoger" : "para recoger", "pickup") : null, di ? L(varias ? "comer aquí" : "para comer aquí", "dine-in") : null].filter(Boolean) as string[];
   const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
   const tituloHoy = b.cerrado_temp ? L("Cerrado temporalmente", "Temporarily closed") : b.cerrado_hoy ? L("Cerrado hoy", "Closed today") : b.open
     ? (prox.cierra ? L(`Abierto hasta las ${hora12(prox.cierra)}`, `Open until ${hora12(prox.cierra)}`) : L("Abierto las 24 horas", "Open 24 hours"))
     : prox.abre ? (prox.dias === 0 ? L(`Abre a las ${hora12(prox.abre)}`, `Opens at ${hora12(prox.abre)}`) : prox.dias === 1 ? L(`Abre mañana a las ${hora12(prox.abre)}`, `Opens tomorrow at ${hora12(prox.abre)}`) : L(`Abre el ${DIA_LARGO("es")[(b.dow + prox.dias) % 7]!.toLowerCase()} a las ${hora12(prox.abre)}`, `Opens ${DIA_LARGO("en")[(b.dow + prox.dias) % 7]!.charAt(0)}${DIA_LARGO("en")[(b.dow + prox.dias) % 7]!.slice(1).toLowerCase()} at ${hora12(prox.abre)}`))
     : L("Cerrado", "Closed");
+  const modosTxt = ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : "";
   const hoyCard = {
+    ...({ modos: modosTxt } as { modos?: string }), // A-2 · para volver a decir el pago cuando el negocio cobra con tarjeta (hoyConTarjeta)
+    ...({ ofrece: { dl, pk, di } } as { ofrece?: { dl: boolean; pk: boolean; di: boolean } }), // C-1 · lo que dice ofrecer, para hoySinPedidos cuando no se puede pedir en la app
     eyebrow: `${L("HOY", "TODAY")} · ${fecha}`, title: tituloHoy, dot: b.open ? "var(--tl-open)" : "var(--tl-danger)",
-    sub: `${ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : ""}${L("Pagas en el local.", "You pay in store.")}`, cols,
+    sub: `${modosTxt}${hogar ? L("Pagas al terminar la visita.", "You pay when the visit is done.") : L("Pagas en el local.", "You pay in store.")}`, cols,
   };
 
   // Semana simple (Free) y el horario de cada día.
@@ -169,15 +180,15 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
 
   const enCasa = b.from_home || (b.cat === "NEG-HOGAR" && !!b.radius);
   return {
-    id: b.id, cat: b.cat, pro, nombre: b.name, verificado: b.verified, abierto: b.open, telefono: b.phone, lat: b.lat, lng: b.lng, situacion: b.st,
+    id: b.id, cat: b.cat, pro, itemsFree: b.items_free, nombre: b.name, verificado: b.verified, abierto: b.open, telefono: b.phone, lat: b.lat, lng: b.lng, situacion: b.st,
     mensajes: b.chat, // Mensajes (2p): solo negocios con dueño en To'Latino
     hero: foto(urls[0] ?? null, 650), mosaico: [urls[1] ?? urls[0] ?? null, urls[2] ?? urls[0] ?? null].map((u) => foto(u, 650)),
     video: pro ? (vids as Map<string, VideoVivo>).get(b.id) ?? null : null, historia: pro ? (hist as Map<string, Historia>).get(b.id) ?? null : null,
     logo: pro && b.logo ? b.logo : null, iniciales, fotos: urls.map((u) => foto(u, 350)!), nFotos: urls.length,
     subsLinea: subs.rows.map((x) => x.n).join(" · "),
     s1: n >= 5 ? (b.rating?.toFixed(1) ?? "") : n > 0 ? String(n) : L("Nuevo", "New"), s1Estrella: n >= 5,
-    s1Sub: n >= 5 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : n > 0 ? L("RESEÑAS", "REVIEWS") : "EN TO'LATINO",
-    metaD: `${n >= 5 ? `★ ${b.rating?.toFixed(1)} (${n} ${L("RESEÑAS", "REVIEWS")})` : n > 0 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : L("NUEVO EN TO'LATINO", "NEW ON TO'LATINO")} · ${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}`,
+    s1Sub: n >= 5 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : n > 1 ? L("RESEÑAS", "REVIEWS") : n === 1 ? L("RESEÑA", "REVIEW") : "EN TO'LATINO",
+    metaD: `${n >= 5 ? `★ ${b.rating?.toFixed(1)} (${n} ${L("RESEÑAS", "REVIEWS")})` : n > 0 ? `${n} ${n === 1 ? L("RESEÑA", "REVIEW") : L("RESEÑAS", "REVIEWS")}` : L("NUEVO EN TO'LATINO", "NEW ON TO'LATINO")} · ${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}`,
     estado: st.text, // C-006 · el estado junto al nombre dice el porqué cuando no es el horario de siempre (cierre temporal o día especial).
     estadoCorto, estadoNota: nota.toUpperCase(), estadoResto: nota ? `· ${nota}` : "",
     dist: b.mi != null ? `${b.mi} mi` : "—", ciudad: b.ciudad.toUpperCase(),
@@ -200,8 +211,45 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     equipo: pro ? gente.rows.map((x, i) => ({ id: `m${i}`, name: x.name, role: x.role?.[lang] || x.role?.es || (x.kind === "owner" ? L("Dueño", "Owner") : ""), foto: x.photo, owner: x.kind === "owner" })) : [],
     amen: pro ? amen.rows.map((a) => ({ icon: a.icon ?? "check", l: a.l })) : [],
     amenK: enCasa ? L("CÓMO TRABAJA", "HOW THEY WORK") : L("EN EL LOCAL", "AT THE PLACE"),
-    ley: pro && b.cat === "NEG-PRO" ? tarjetaLey(lic, Array.isArray(b.attrs.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null, lang) : null,
+    conf: confH ? { l: confH[0].get(id) ?? [], garantia: confH[1] } : null,
+    ley: pro && b.cat === "NEG-PRO" ? leyDe(lic, Array.isArray(b.attrs.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null, lang) : null,
   };
+}
+
+/* 23 dic · Lo que el dueño declaró y el equipo todavía no revisó se dice así («por verificar»), y sin el icono de verificada. */
+function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang: Lang) {
+  // Solo la que vale hoy, o la que nadie ha revisado todavía; una vencida, no encontrada, revocada o que dejó de contar por falta de fecha no dice qué puede hacer.
+  const val = lic.filter((l) => l.vale), rv = lic.filter((l) => l.status === "review" && !l.checked), rev = !val.length && rv.length > 0;
+  const x = rev ? tarjetaPorVerificar(rv, cant, lang) : tarjetaLey(val, cant, lang);
+  return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
+}
+
+/* A-2 · La tarjeta de HOY no dice «en el local» si el negocio cobra con tarjeta en la app. La página lo sabe con lo que ya cargó (menú, mercado o
+   tienda). otra: con qué más se paga (efectivo «siempre», solo al «recoger» o solo en la «entrega»; «local» = se paga en la caja de la tienda; null = solo tarjeta). */
+export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k: string; v: string }[] }>(hoy: H, otra: "siempre" | "recoger" | "entrega" | "local" | null, lang: Lang): H {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), k = L("PAGO", "PAYMENT");
+  const frase = otra === "siempre" ? L("Pagas con tarjeta en la app o en efectivo.", "You pay by card in the app or in cash.")
+    : otra === "recoger" ? L("Pagas con tarjeta en la app, o en efectivo al recoger.", "You pay by card in the app, or in cash at pickup.")
+    : otra === "entrega" ? L("Pagas con tarjeta en la app, o en efectivo al recibir.", "You pay by card in the app, or in cash on delivery.")
+    : otra === "local" ? L("Pagas con tarjeta en la app o en el local.", "You pay by card in the app or in store.") : L("Pagas con tarjeta en la app.", "You pay by card in the app.");
+  const v = otra === "siempre" ? L("Tarjeta o efectivo", "Card or cash") : otra === "recoger" ? L("Tarjeta; efectivo al recoger", "Card; cash at pickup") : otra === "entrega" ? L("Tarjeta; efectivo al recibir", "Card; cash on delivery") : otra === "local" ? L("Tarjeta o en el local", "Card or in store") : L("Tarjeta en la app", "Card in the app");
+  return { ...hoy, sub: `${hoy.modos ?? ""}${frase}`, cols: hoy.cols.map((c) => (c.k === k ? { k, v } : c)) };
+}
+
+/* C-1 · Ofrece delivery o recoger pero NO puede recibir pedidos en la app (sin el módulo, sin forma de cobro o sin pedidos Free este mes): la tarjeta de HOY
+   lo dice («pide llamando») y no promete costo de envío, tampoco dentro del texto que escribió el negocio («en 45 min · envío hoy $4.99»). Si no ofrece ninguna
+   de las dos, la tarjeta queda como estaba. sinEnvio: un mercado Gratis con el mes lleno tampoco ofrece el envío. */
+export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, conTelefono: boolean, lang: Lang, sinEnvio = false): H {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), { dl: dl0 = false, pk = false, di = false } = hoy.ofrece ?? {}, dl = dl0 && !sinEnvio;
+  if (!dl0 && !pk) return hoy;
+  const que = dl && pk ? L("Delivery o recoger", "Delivery or pickup") : dl ? "Delivery" : L("Recoger", "Pickup");
+  const como = conTelefono ? L("pide llamando", "call to order") : L("pide en el local", "order in store");
+  const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT") && !(sinEnvio && c.k === "DELIVERY"))
+    .map((c) => ({ ...c, v: c.v.split(" · ").filter((x) => !/env[ií]o|delivery|\$/i.test(x)).join(" · ") })).filter((c) => c.v);
+  const local = L("EN EL LOCAL", "DINE-IN");
+  if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
+  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
+  return { ...hoy, sub: `${dl || pk ? `${que}: ${como}. ` : ""}${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */
@@ -230,9 +278,9 @@ async function relacionados(id: string, lang: Lang, desde: string) {
     // nosemgrep: tolatino-sql-con-texto-interpolado — desde es centroSQL(p) (números validados) o «c.center»
     `select o.id, l.kind, case when l.a_id = $1 then l.note_a->>$2 else l.note_b->>$2 end as nota, o.name, s.verified, s.rating_avg::float as rating,
             s.review_count as reviews, case when o.geo_publico is null then null else round((st_distance(o.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
-            case when o.works_from_home then null else o.address end as address, negocio_abierto(o.id, now() at time zone c.timezone) as open, o.filter_values as tags,
+            case when o.works_from_home then null else o.address end as address, negocio_abierto(o.id, now() at time zone c.timezone) as open, ${FILTROS_A_LA_VISTA("o")} as tags,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = o.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            (select string_agg(x.n, ' · ' order by x.p) from (select sc.name->>$2 as n, array_position(o.subcategory_ids, sc.id) as p from subcategorias_vivas sc where sc.id = any(o.subcategory_ids) order by 2 limit 2) x) as subs,
+            (select string_agg(x.n, ' · ' order by x.p) from (select sc.name->>$2 as n, array_position(${SUBS_A_LA_VISTA("o")}, sc.id) as p from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("o")}) order by 2 limit 2) x) as subs,
             o.service_radius_mi as radius, o.works_from_home as from_home, ${PUNTO_PUBLICO("o")}, o.phone
        from business_links l
        join businesses o on o.id = case when l.a_id = $1 then l.b_id else l.a_id end and o.status = 'active'
@@ -243,13 +291,13 @@ async function relacionados(id: string, lang: Lang, desde: string) {
     [id, lang],
   );
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b);
-  const SV: Record<string, string> = { delivery: "Delivery", pickup: "Pickup", dinein: L("Para comer aquí", "Dine-in"), catering: "Catering" };
+  const SV: Record<string, string> = { delivery: "Delivery", pickup: L("Recoger", "Pickup"), dinein: L("Para comer aquí", "Dine-in"), catering: "Catering" };
   return r.rows.map((x) => {
     const suc = x.kind === "sucursal", movil = x.from_home && !!x.radius;
     return {
       id: x.id, grupo: suc ? L("SUCURSALES", "LOCATIONS") : L("DEL MISMO DUEÑO", "SAME OWNER"), tag: suc ? L("SUCURSAL", "LOCATION") : L("MISMO DUEÑO", "SAME OWNER"),
       nombre: x.name, verificado: x.verified, foto: foto(x.foto, 420),
-      meta: `★ ${x.rating?.toFixed(1) ?? "—"} (${x.reviews}) · ${movil ? L(`A DOMICILIO · HASTA ${x.radius}`, `MOBILE · UP TO ${x.radius}`) : x.mi ?? "—"} MI · ${suc ? (x.address ?? "").replace(/, Hazleton PA$/, "") : x.subs ?? ""}`.toUpperCase(),
+      meta: `★ ${x.rating?.toFixed(1) ?? "—"} (${x.reviews}) · ${movil ? L(`A DOMICILIO · HASTA ${x.radius}`, `MOBILE · UP TO ${x.radius}`) : x.mi ?? "—"} MI${((d) => (d ? ` · ${d}` : ""))(suc ? (x.address ?? "").replace(/, Hazleton PA$/, "") : x.subs ?? "")}`.toUpperCase(),
       abierto: x.open, nota: x.nota ?? "", chips: x.tags.filter((k) => SV[k]).slice(0, 3).map((k) => SV[k]!),
       cta: suc ? L("Ver sucursal", "See location") : L("Ver negocio", "See business"),
       movil, telefono: x.phone, lat: x.lat, lng: x.lng,

@@ -7,7 +7,7 @@ const MR = archivoUltimaFn('puerta_rehacer');
 const M = 'packages/db/migrations/0113_puerta_sin_conexion.sql', L = 'apps/web/lib/puerta-paquete.ts', RP = 'apps/web/app/api/puerta/paquete/route.ts',
   C = 'apps/web/app/(puerta)/puerta/sin-conexion/local.ts', H = 'apps/web/app/(puerta)/puerta/sin-conexion/usePuertaLocal.ts', BR = 'apps/web/lib/barrido.ts', Y = 'apps/web/lib/puerta-sync.ts',
   P = 'apps/web/lib/puerta.ts', PA = 'apps/web/lib/puerta-admin.ts', SW = 'apps/web/public/puerta/sw.js', SB = 'apps/web/public/sw-boletos.js', K1 = 'apps/web/app/(puerta)/puerta/sin-conexion/page.tsx',
-  K2 = 'apps/web/app/(sin-senal)/cuenta/boletos/sin-conexion/page.tsx', BS = 'apps/web/lib/boletos-sin-conexion.ts', CU = 'apps/web/lib/cuenta.ts', AJ = 'apps/web/app/(app)/cuenta/ajustes/Ajustes.tsx';
+  K2 = 'apps/web/app/(sin-senal)/cuenta/boletos/sin-conexion/page.tsx', BS = 'apps/web/lib/boletos-sin-conexion.ts', CU = 'apps/web/lib/cuenta.ts', AJ = 'apps/web/app/(app)/cuenta/ajustes/Ajustes.tsx', SA = 'apps/web/app/(app)/cuenta/useSalir.tsx', UL = 'apps/web/app/(puerta)/puerta/sin-conexion/usePuertaLocal.ts';
 const casos = [
   // paqueteMinimo
   ['paqueteMinimo', M, "         v.arrived_n, v.arrived_n, null::text, null::text, v.updated_at", "         v.arrived_n, v.arrived_n, u.phone, null::text, v.updated_at"],
@@ -24,7 +24,7 @@ const casos = [
   ['paqueteMinimo', C, 'datos: await cifrar(k, e) };', 'datos: { iv: new Uint8Array(12) as Uint8Array<ArrayBuffer>, c: new TextEncoder().encode(JSON.stringify(e)).buffer as ArrayBuffer } };'],
   ['paqueteMinimo', C, '  if (!pub || !(await verificarEd(pub, new TextEncoder().encode(`TLPK1\\n${sobre.j}`), b64url(sobre.sig)))) throw new Error("paquete_firma");\n', ''],
   ['paqueteMinimo', C, '  if (Date.parse(f.vence) < Date.now()) { await borrarSesion(s); return null; }\n', ''],
-  ['paqueteMinimo', H, 'if (r.j.cerrada) await olvidar(!!r.j.revocada); return false;', 'return false;'],
+  ['paqueteMinimo', H, 'if (r.j.cerrada) await olvidar(!!r.j.revocada, !!r.j.ajena); return false;', 'return false;'],
   ['paqueteMinimo', BR, '["puertaPaquetes", () => paq.vencerPaquetes()],', ''],
   // choqueDePuertaDeterminista
   ['choqueDePuertaDeterminista', MR, ') q order by q.eff, q.srv, q.id', ') q order by q.srv, q.id'],
@@ -49,7 +49,16 @@ const casos = [
   ['sinConexionSinDatosAjenos', BS, 'estadoFg: string; titulo: string;', 'estadoFg: string; precio: number; titulo: string;'],
   ['sinConexionSinDatosAjenos', BS, '    if (!v) { await ALM.vaciar("b"); return; }\n', ''], // 9b-3 · desde 8a vacía con lib/nativo/almacen
   ['sinConexionSinDatosAjenos', CU, '  jar.delete({ name: COOKIE_BOLETOS, path: "/cuenta/boletos" });\n', ''],
-  ['sinConexionSinDatosAjenos', AJ, 'await olvidarSinConexion(); await fetch("/api/cuenta/salir"', 'await fetch("/api/cuenta/salir"'],
+  ['sinConexionSinDatosAjenos', SA, '    await olvidarSinConexion();\n', ''],
+  ['sinConexionSinDatosAjenos', SA, 'try { await fetch("/api/cuenta/salir"', 'try { await olvidarSinConexion(); await fetch("/api/cuenta/salir"'],
+  ['sinConexionSinDatosAjenos', UL, '{ await L.soloCola(s); return "ajena"; }', 'return "ajena";'],
+  ['sinConexionSinDatosAjenos', 'apps/web/app/(puerta)/puerta/sin-conexion/local.ts', 'await ALM.quitar("paquetes", s); }', 'void s; }'],
+  ['sinConexionSinDatosAjenos', SA, 'const q = seguro ? null : await loQueQueda();', 'const q = null as { escaneos: number; pasos: number } | null;'],
+  ['sinConexionSinDatosAjenos', SA, 'for (const s of S) if ((await soltarSesion(s)) === "ajena") ajenas.add(s);', 'void soltarSesion;'],
+  ['sinConexionSinDatosAjenos', AJ, '  const salir = useSalir(es, ui);', '  const salir = async () => { await fetch("/api/cuenta/salir", { method: "POST" }); };'],
+  ['sinConexionSinDatosAjenos', UL, 'if (!r.j.ok) { if (r.j.ajena) { await L.soloCola(s); return "ajena"; } if (r.j.cerrada) break; return false; }', 'if (!r.j.ok) break;'],
+  ['sinConexionSinDatosAjenos', 'apps/web/lib/nativo/almacen.ts', 'else { await P.vaciar("paquetes"); await P.vaciar("meta");', 'else { await P.vaciar("meta");'],
+  ['sinConexionSinDatosAjenos', 'apps/web/app/repartidor/sin-conexion/local.ts', '!dueno || !x.de || x.de === dueno', 'true'],
   // escaneoIdempotente (ampliado)
   ['escaneoIdempotente', M, "    if sc.session_id <> p_session then raise exception 'puerta_id_ajeno: ese escaneo es de otra puerta'; end if;\n", ''],
   ['escaneoIdempotente', M, "  sc := puerta_repetido(p_scan);\n  if sc.id is not null then\n    if sc.session_id", "  s := puerta_sesion_cola(p_session, p_user);\n  sc := puerta_repetido(p_scan);\n  if sc.id is not null then\n    if sc.session_id"],

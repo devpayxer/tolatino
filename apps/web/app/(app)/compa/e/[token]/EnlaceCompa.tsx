@@ -11,6 +11,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { EstadoEnlace } from "@/lib/compa/enlace";
 import { enlaceUsar } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { fechaEn } from "@/lib/zona";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const C = UI as unknown as Record<"CompaFrame" | "CompaSysLine" | "CompaMsg" | "CompaSlot" | "CompaActionCard" | "RequestCard" | "Button", ComponentType<any>>;
@@ -18,10 +19,9 @@ type Bi = { es: string; en: string };
 type Linea = { k: "sys" | "note"; t: string };
 
 // 9c · El ancho sin salto al cargar: app/_ancho/Ancho.tsx.
-const hora = (iso: string, _es: boolean) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
-
-export function EnlaceCompa({ es, token, nombre, e }: { es: boolean; token: string; nombre: string | null; e: EstadoEnlace }) {
+export function EnlaceCompa({ es, tz, token, nombre, e }: { es: boolean; tz: string; token: string; nombre: string | null; e: EstadoEnlace }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = (x: Bi) => (es ? x.es : x.en);
+  const hora = (iso: string) => fechaEn(iso, false, tz, { hour: "numeric", minute: "2-digit" });
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
   const [hecho, setHecho] = useState<Linea[]>([]), [busy, setBusy] = useState(false), [vivo, setVivo] = useState(e.k === "ok");
   const ok = e.k === "ok" ? e : null, canal = ok ? (ok.canal === "whatsapp" ? "WhatsApp" : "SMS") : null;
@@ -52,7 +52,7 @@ export function EnlaceCompa({ es, token, nombre, e }: { es: boolean; token: stri
       <C.Button size="md" block icon="chat" onClick={() => router.push("/soporte/compa")}>{E2("Pregúntale al Compa", "Ask El Compa")}</C.Button>
       <C.Button size="md" block variant="secondary" onClick={() => router.push("/")}>{E2("Ir al inicio", "Go home")}</C.Button></div></C.CompaSlot>);
   } else {
-    cuerpo.push(<C.CompaSysLine key="sys">{E2(`DESDE ${canal!.toUpperCase()} · UN SOLO USO · VENCE A LAS ${hora(ok.vence, true)}`, `FROM ${canal!.toUpperCase()} · ONE USE · EXPIRES AT ${hora(ok.vence, false)}`)}</C.CompaSysLine>);
+    cuerpo.push(<C.CompaSysLine key="sys">{E2(`DESDE ${canal!.toUpperCase()} · UN SOLO USO · VENCE A LAS ${hora(ok.vence)}`, `FROM ${canal!.toUpperCase()} · ONE USE · EXPIRES AT ${hora(ok.vence)}`)}</C.CompaSysLine>);
     cuerpo.push(<C.CompaMsg key="hola">{`${nombre ? E2(`Hola, ${nombre}.`, `Hi, ${nombre}.`) : E2("Hola.", "Hi.")} ${ok.tipo === "cancel_request"
       ? E2(`Esto es lo que te preparé por ${canal}. Hasta que lo confirmes, no cambia nada.`, `This is what I prepared for you by ${canal}. Nothing changes until you confirm it.`)
       : E2(`Esto es lo que me pediste por ${canal}.`, `This is what you asked me for by ${canal}.`)}`}</C.CompaMsg>);
@@ -68,7 +68,7 @@ export function EnlaceCompa({ es, token, nombre, e }: { es: boolean; token: stri
   }
   for (const [i, h] of hecho.entries()) cuerpo.push(h.k === "sys" ? <C.CompaSysLine key={`h${i}`}>{h.t}</C.CompaSysLine> : <C.CompaMsg key={`h${i}`}>{h.t}</C.CompaMsg>);
   const disc = <>{E2("EL COMPA ES UNA IA Y PUEDE EQUIVOCARSE. LO QUE MUEVE DINERO O CAMBIA TU CUENTA LO REVISA UNA PERSONA.", "EL COMPA IS AN AI AND CAN MAKE MISTAKES. ANYTHING THAT MOVES MONEY OR CHANGES YOUR ACCOUNT IS REVIEWED BY A PERSON.")}
-    {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "none" }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
+    {" "}<a href="/ayuda/privacidad-de-el-compa" data-privacidad style={{ color: "var(--tl-action)", textDecoration: "underline", textUnderlineOffset: 2 }}>{E2("QUÉ VE Y QUIÉN LO LEE", "WHAT IT SEES AND WHO READS IT")}</a></>;
   return (
     <div data-pantalla="APP-COMPA-ENLACE" data-enlace={e.k} data-screen-label={`El Compa · enlace de ${canal ?? "mensaje"} · ${desk ? "desktop" : "móvil"}`} className="bg-paper">
       <C.CompaFrame lang={es ? "ES" : "EN"} mode="page" desktop={desk} top={0} title="El Compa" sub={canal ? E2(`TE ESCRIBIÓ POR ${canal.toUpperCase()} · IA`, `WROTE TO YOU BY ${canal.toUpperCase()} · AI`) : E2("ASISTENTE DE IA", "AI ASSISTANT")}

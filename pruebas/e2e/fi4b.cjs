@@ -27,6 +27,8 @@ const limpiar = () => { sql(`update user_vehicles set removed_at = now() where u
   await clic(hoja.getByRole('button', { name: 'Agrega tu vehículo' }));
   const vh = m.locator('[data-screen-label="Mi vehículo"]'); await vh.waitFor();
   await clic(vh.getByText('Honda', { exact: true })); await clic(vh.getByText('CR-V', { exact: true })); await clic(vh.getByText('2016', { exact: true }));
+  ok((await (await vis(vh.getByLabel('MEDIDA DE LAS GOMAS'))).inputValue()) === '', 'la medida de las gomas no se llena sola');
+  await clic(vh.getByText('Usar 225/65R17', { exact: true }));
   await (await vis(vh.getByLabel('Millaje'))).fill('84200');
   await m.screenshot({ path: OUT + 'f3-vehiculo-m.png' });
   await clic(vh.getByRole('button', { name: 'Guardar vehículo' })); await vh.waitFor({ state: 'detached' });

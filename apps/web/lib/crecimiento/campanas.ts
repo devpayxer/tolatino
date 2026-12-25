@@ -6,6 +6,7 @@ import { BASE_URL, enlaceBaja, encolar } from "../correo";
 import { marco } from "../correo/plantillas";
 import { db, tx } from "../db";
 import { CANALES, PLANTILLA, TIPOS_CAMPANA, bien, mal, rutaPropia, type Bi, type Canal, type Res, type Segmento, ITEMS_SEGMENTO } from "./comun";
+import { fechaHoraReal, NO_EXISTE } from "../fecha-real";
 
 /* 9h · Campañas (fase9-apertura.md §4 9h; admin-dashboard.md ADM-MKT; prototipo secMkt «Campañas»): segmento → plantilla → canal (en la app, push, SMS o
    correo). Las reglas las decide el servidor, siempre (guardián campanaConPermiso):
@@ -74,6 +75,7 @@ export async function crearCampana(s: Staff, p: Nueva): Promise<Res<{ id?: strin
   if (motivo.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   const seg = segmentoDe(p.segmento), cuando = limpio(p.cuando, 16);
   if (cuando && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(cuando)) return mal("La fecha va como AAAA-MM-DD HH:MM.", "The date goes as YYYY-MM-DD HH:MM.");
+  if (cuando && !fechaHoraReal(cuando)) return mal(NO_EXISTE.es, NO_EXISTE.en);
   const cfg = await valores("campana_aprobar_desde");
   return tx(async (c) => {
     const ci = (await c.query<{ tz: string; at: string; pasado: boolean; lejos: boolean }>(
@@ -207,12 +209,12 @@ export async function campanasProgramadas(): Promise<number> {
 }
 
 /* ── El Super Admin ── */
-export type CampanaAdm = { id: string; nombre: string; city: string; tipo: string; canal: Canal; estado: string; seg: Segmento; titulo: Bi; texto: Bi; href: string | null; cuando: string | null; personas: number | null;
+export type CampanaAdm = { id: string; nombre: string; city: string; tz: string; tipo: string; canal: Canal; estado: string; seg: Segmento; titulo: Bi; texto: Bi; href: string | null; cuando: string | null; personas: number | null;
   enviados: number; tope: number; sinCorreo: number; abiertos: number; quien: string | null; aprobo: string | null; creadaPorMi: boolean; razon: string | null; at: string };
 export async function campanasAdmin(s: Staff, ciudad: string | null, cursor: string | null, n = 20): Promise<{ filas: CampanaAdm[]; mas: string | null }> {
   const c = cursor && ID.test(cursor) ? cursor : null;
   const r = await db().query<CampanaAdm>(
-    `select k.id::text, k.name as nombre, k.city_id as city, k.kind as tipo, k.channel as canal, k.status as estado, k.segment as seg, k.title as titulo, k.body as texto, k.href,
+    `select k.id::text, k.name as nombre, k.city_id as city, zona_ciudad(k.city_id) as tz, k.kind as tipo, k.channel as canal, k.status as estado, k.segment as seg, k.title as titulo, k.body as texto, k.href,
             to_char(k.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando, k.audience_n as personas, k.sent_n as enviados,
             coalesce(r.tope, 0) as tope, coalesce(r.sin, 0) as "sinCorreo", coalesce(o.n, 0) as abiertos, k.retired_reason as razon,
             to_char(k.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, k.created_by = $4::uuid as "creadaPorMi",

@@ -10,10 +10,10 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Lo que ganas por cada entrega** lo fija la tarifa de tu ciudad **antes** de que aceptes: el pago del viaje que ves en la oferta es el que entra a tu
   saldo cuando entregas. Lo calcula el servidor; nadie lo cambia después.
 - **Las propinas son 100 % tuyas.** To'Latino no se queda con nada de una propina. Solo la recibe quien llevó ese pedido.
-- **Si cancelan un Mandao con el repartidor ya en camino a recoger** (antes de «Recogí»; ya recogido no se puede cancelar), el cargo de cancelación de la tarifa va entero a ti y aparece en tu saldo. Si nadie recibe y lo regresas al lugar de recogida, esa **vuelta** se paga aparte: lo mismo que el viaje, entera para ti (la paga quien lo pidió, sin cargo de To'Latino), y sale en tu libro como «Vuelta de un envío». Hasta que ese pago se asienta, el viaje dice **Por confirmar**.
+- **Si quien pidió un Mandao lo cancela contigo en camino a recoger** (antes de «Recogí»; ya recogido no se puede cancelar), puede haber un cargo de cancelación, que va entero a ti y aparece en tu saldo. Es gratis en los primeros minutos después de que aceptas (de fábrica, 2). Después se cobra si ya marcaste que llegaste a recoger o si ya te acercaste a la recogida (de fábrica, 150 metros); si no te has movido o no hay tu ubicación, sigue gratis. Si nadie recibe y lo regresas al lugar de recogida, esa **vuelta** se cobra aparte a quien lo pidió: lo mismo que el viaje, entera para ti (sin cargo de To'Latino), y sale en tu libro como «Vuelta de un envío». Si su tarjeta no pasa, no se cobra sola: el equipo de To'Latino lo revisa y decide si te lo paga con un ajuste a tu saldo. Hasta que ese pago se asienta, el viaje dice **Por confirmar**.
 - **Tu saldo es la suma de tus movimientos.** Cada entrega, propina, pago o ajuste es un movimiento que nunca se borra ni se cambia. Si hay un error se
   corrige con otro movimiento que dice por qué.
-- **El pago del lunes.** Cada lunes To'Latino te manda todo lo disponible de la semana anterior a tu banco. Llega en 1 a 2 días hábiles. Recibes un
+- **El pago del lunes.** Cada lunes To'Latino te manda a tu banco todo lo que tienes disponible en ese momento (lo que no cobraste antes, de esa semana o de otras). Llega en 1 a 2 días hábiles. Recibes un
   aviso «Te mandamos …» con el monto y el banco.
 - **«Cobrar ahora».** Si no quieres esperar al lunes, puedes pedir lo disponible al momento a tu tarjeta de débito. Llega en minutos y tiene un cargo
   que ves **antes** de confirmar (un monto fijo en pagos chicos, un porcentaje en los grandes). Hay un mínimo y un número de veces por día. De fábrica
@@ -34,6 +34,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   entrega vale **lo que estaba acordado en el momento de entregarla**: si tu negocio cambia lo acordado, lo ya entregado no cambia. Un viaje que terminó **Devuelto** también cuenta como entrega. Una entrega que
   hiciste cuando todavía no había nada acordado se cuenta aparte («1 sin acordado») y no suma. Por negocio ves lo acordado por entrega, cada cuánto se
   paga y lo de la semana. Mientras no tengas nada acordado vigente, Ganancias solo cuenta tus **entregas** y **propinas**.
+- **Si repartes para un negocio y cobras en efectivo,** la propina te la quedas en el momento y le entregas el resto al negocio. Ganancias cuenta la
+  propina que de verdad te quedó: si el cliente dio menos, lo que faltó salió primero de ella. La propina con tarjeta la recibe tu negocio y te la paga.
 - **Un reclamo en un viaje.** Si el equipo de To'Latino te reclama una parte de un viaje (por ejemplo, un pedido incompleto), el viaje en Ganancias
   dice **reclamo -$…** y el movimiento **Reclamo** baja tu saldo. Lo que ganaste por el viaje no cambia en su fila: el reclamo es un movimiento aparte,
   con su nota.
@@ -61,8 +63,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   minutos y, cuando sale, entra a tu saldo. No tienes que hacer nada. Si el banco del cliente la **rechaza**, esa propina no se cobró y no entra; el equipo
   de To'Latino lo ve y lo revisa.
 - **Algo que ya se cobró no llegó a tu saldo** (un corte justo al entregar): se asienta solo en unos minutos, una sola vez.
-- **Cancelan un pedido que ya recogiste:** si es una cancelación con cargo, ese cargo es tuyo y entra a tu saldo. Si lo que se había cobrado era el
-  viaje, el equipo de To'Latino lo revisa y decide; no desaparece.
+- **Ya recogiste un Envío o Mandao y quieren cancelarlo:** no se puede. Ni quien lo pidió ni el equipo de To'Latino cancelan un viaje ya recogido, y no
+  hay cargo de cancelación. Si hay un problema, lo resuelve soporte.
 - **Solo tú ves tu saldo y tus movimientos.** Nadie más del lado de los repartidores los ve. Del equipo de To'Latino, solo quien tiene el permiso de
   transacciones.
 
@@ -80,8 +82,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   y se cobra al «Devuelto» (9w-12h1), entera para el repartidor, y entra a su saldo como «Vuelta de un envío». Si esa tarjeta no pasa (rechazo, el banco
   pide verificar sin la persona en la app, o la cuenta se está borrando), no se cobra solo: queda la alerta de dinero «vuelta:<tramo>» y una persona
   decide un ajuste al repartidor. La vuelta del pedido que se cancela sola (la ida no se entregó) suelta lo que tenía apartado.
-- **Envíos de negocios:** el cobro al negocio todavía no existe (9w-10): esos viajes del independiente, su vuelta incluida, quedan **Por confirmar** y no
-  entran a su saldo, y su propina tampoco. Lo de arriba describe cómo funciona cuando eso quede conectado; no se le dice a nadie una fecha.
+- **Envíos de negocios:** el cobro al negocio todavía no existe (9w-10): sin dinero retenido, el despacho no le ofrece esos viajes a ningún independiente: hoy solo los llevan los
+  repartidores fijos del negocio. Lo de arriba describe cómo funciona cuando eso quede conectado; no se le dice a nadie una fecha.
 
 ## English
 
@@ -95,10 +97,10 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
 - **What you earn per delivery** is set by your city's rate **before** you accept: the trip pay you see in the offer is what goes into your balance when
   you deliver. The server calculates it; nobody changes it afterwards.
 - **Tips are 100% yours.** To'Latino keeps nothing from a tip. Only the driver who carried that order gets it.
-- **If a Mandao is canceled with the driver already on the way to pick it up** (before «Picked up»; once picked up it cannot be canceled), the rate's cancellation fee goes to you in full and shows in your balance. If nobody receives it and you take it back to the pickup place, that **return trip** is paid separately: the same as the trip, all for you (whoever ordered pays it, with no To'Latino fee), and it shows in your ledger as «Return trip». Until that pay is posted, the trip says **To confirm**.
+- **If whoever ordered a Mandao cancels it while you are on the way to pick it up** (before «Picked up»; once picked up it cannot be canceled), there may be a cancellation fee, which goes to you in full and shows in your balance. It is free in the first minutes after you accept (2 by default). After that it is charged if you already marked that you arrived at the pickup or you already got closer to it (150 meters by default); if you have not moved or there is no location for you, it stays free. If nobody receives it and you take it back to the pickup place, that **return trip** is charged separately to whoever ordered it: the same as the trip, all for you (no To'Latino fee), and it shows in your ledger as «Return trip». If their card does not go through, it is not charged on its own: the To'Latino team reviews it and decides whether to pay you with an adjustment to your balance. Until that pay is posted, the trip says **To confirm**.
 - **Your balance is the sum of your activity.** Every delivery, tip, payout or adjustment is an entry that is never deleted or changed. A mistake is
   fixed with another entry that says why.
-- **Monday payout.** Every Monday To'Latino sends everything available from the previous week to your bank. It arrives in 1 to 2 business days. You get
+- **Monday payout.** Every Monday To'Latino sends to your bank everything you have available at that moment (whatever you did not cash out before, from that week or earlier). It arrives in 1 to 2 business days. You get
   a «We sent you …» notice with the amount and the bank.
 - **«Cash out now».** If you do not want to wait for Monday, you can cash out what is available to your debit card. It arrives in minutes and has a fee
   you see **before** confirming (a fixed amount for small payouts, a percentage for large ones). There is a minimum and a number of times per day. By
@@ -120,6 +122,8 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
   what you already delivered does not change. A trip that ended **Returned** also counts as a delivery. A delivery you made when nothing was agreed yet is counted apart ("1 with no agreement") and adds
   nothing. By business you see what was agreed per delivery, how often it is paid and this week's total. While you have nothing agreed in force,
   Earnings only counts your **deliveries** and **tips**.
+- **If you deliver for a business and collect cash,** you keep the tip on the spot and hand the rest to the business. Earnings counts the tip you
+  really kept: if the customer gave less, what was missing came out of it first. Card tips go to your business, which pays them to you.
 - **A claim on a trip.** If the To'Latino team claims part of a trip from you (for example, an incomplete order), the trip in Earnings says **claim
   -$…** and the **Claim** entry lowers your balance. What you earned for the trip does not change in its row: the claim is a separate entry, with its note.
 - **«To confirm».** When a trip ends, an independent driver's pay appears in the balance once the server posts it to your ledger; until then the trip says
@@ -146,8 +150,8 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
   within minutes and, when it goes through, it goes to your balance. You do not have to do anything. If the customer's bank **declines** it, that tip was not
   charged and does not come in; the To'Latino team sees it and reviews it.
 - **Something already charged did not reach your balance** (a cut right when delivering): it is posted on its own within minutes, only once.
-- **An order you already picked up is canceled:** if it is a cancellation with a fee, that fee is yours and goes into your balance. If what had been
-  charged was the trip, the To'Latino team reviews it and decides; it does not disappear.
+- **You already picked up a delivery or Mandao and they want to cancel it:** it cannot be done. Neither whoever ordered it nor the To'Latino team can
+  cancel a trip that was already picked up, and there is no cancellation fee. If there is a problem, support handles it.
 - **Only you see your balance and activity.** No other driver sees them. On the To'Latino team, only those with the transactions permission.
 
 ### FAQ

@@ -4,9 +4,10 @@ import { consumirCodigo, mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { ENTORNO } from "@/lib/entorno";
 import { olvidarLlaves } from "@/lib/llaves-proveedores";
-import { esTipo, esTipoProveedor, firmaRepetida, FirmaRepetida, guardar, guardarTexto, llaveroListo, MAX_BYTES, revisarArchivo, revisarTexto, TIPOS } from "@/lib/tiendas/llavero";
+import { esTipo, esTipoProveedor, firmaRepetida, FirmaRepetida, guardar, guardarTexto, LlaveNoSirve, llaveroListo, MAX_BYTES, revisarArchivo, revisarTexto, TIPOS } from "@/lib/tiendas/llavero";
 import { llegoPorHttps } from "@/lib/tiendas/tuberia";
 import { leerFormulario } from "@/lib/subida";
+import { diaReal, NO_EXISTE } from "@/lib/fecha-real";
 
 /* 8a · Subir una llave al llavero de las tiendas (Super Admin › Sistema › Integraciones › Llaves de las tiendas). Solo un Admin con
    integ:editar, desde nuestra página, con el código que acaba de pedir (propósito «llavero», un uso) — todo revisado AQUÍ, en el servidor.
@@ -33,12 +34,13 @@ export async function POST(req: Request) {
   if (!(archivo instanceof File)) return no("Elige el archivo de la llave.", 400);
   if (motivo.length < 3) return no("Escribe el motivo: queda en la auditoría.", 400);
   if (vence && !/^\d{4}-\d{2}-\d{2}$/.test(vence)) return no("La fecha de vencimiento es AAAA-MM-DD.", 400);
+  if (vence && !diaReal(vence)) return no(NO_EXISTE.es, 400);
   if (archivo.size > MAX_BYTES) return no("El archivo es demasiado grande (64 KB).", 413);
   const b = Buffer.from(await archivo.arrayBuffer());
   const extra: Record<string, string> = {};
   for (const k of ["equipo", "emisor", "alias"]) { const v = limpio(f.get(k), 80); if (v) extra[k] = v; }
   const rev = revisarArchivo(tipo, archivo.name, b, extra);
-  if (!rev.ok) { b.fill(0); return no(rev.msg, 400); }
+  if (!rev.ok) { b.fill(0); return no(rev.msg, 400, rev.en); }
   // 8g · El certificado del pase: se comprueba contra la solicitud que generó el servidor y se le junta su llave y el intermedio de Apple.
   const cert = tipo === "pass_type_cert" ? await (await import("@/lib/pases/certificado")).revisarCertificado(b) : null;
   if (cert && !cert.ok) { b.fill(0); return no(cert.msg, 400); }
@@ -47,8 +49,9 @@ export async function POST(req: Request) {
     if (cod !== "ok") return { error: cod };
     if (cert?.ok) return (await import("@/lib/pases/certificado")).completar(c, cert.x, s.id, motivo);
     return guardar(c, { tipo, contenido: b, meta: rev.meta, vence: vence || null, actor: s.id, motivo });
-  });
+  }).catch((e: unknown) => { if (e instanceof LlaveNoSirve) return { noSirve: e.msg }; throw e; }); // la transacción se deshizo: el código no se gastó
   b.fill(0);
+  if ("noSirve" in r) return no(r.noSirve.es, 409, r.noSirve.en);
   // 23 nov · Las copias en memoria de las llaves de push y de Wallet se olvidan aquí mismo (los demás procesos, por el aviso de la base, 0213).
   if (!("error" in r)) { (await import("@/lib/push/llaves")).olvidarLlavesTienda(); (await import("@/lib/pases/credenciales")).olvidarCredenciales(); }
   if ("error" in r) return no(r.error === "codigo_vencido" ? "El código venció: pide otro." : r.error === "demasiados" ? "Demasiados intentos: pide otro código." : "El código no es correcto.", 403);

@@ -20,8 +20,15 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   nota; el negocio lo corrige y lo reenvía) · **No aprobar** (motivo; el negocio lo recibe por SMS y puede apelar). Motivos: falta la edad
   mínima · la capacidad supera el aforo del local · la descripción promete algo que no se puede garantizar · la foto no corresponde al
   evento · otro.
-- **Ocultar del módulo / Volver a mostrar** (con motivo): sale de Eventos y de su página; el panel del negocio dice «OCULTO POR TO'LATINO»
+- **Ocultar del módulo / Volver a mostrar** (con motivo; al ocultar se elige si es por seguridad o por otra cosa): sale de Eventos y de su página; el panel del negocio dice «OCULTO POR TO'LATINO»
   y le llega el aviso con la apelación. Volver a mostrar devuelve el estado que tenía.
+- **Ocultar por «Seguridad o posible estafa»:** antes de confirmar ves a cuántas personas se les devuelve y cuánto. Al confirmar, lo que no ha empezado se
+  cancela, a cada comprador se le devuelve todo lo que pagó, cargos incluidos, y se le avisa que se canceló (nunca por qué), y los **pagos de eventos del organizador
+  se congelan**. Una fecha que ya empezó o ya pasó no se devuelve sola: va a **Colas › Pagos de eventos retenidos**, con las devoluciones que faltan y las que no
+  salieron, para mirarla caso por caso. **Soltar los pagos** o **Mantener congelados**, con motivo (Transacciones · aprobar), desde ese caso, la ficha del evento o
+  Liquidaciones. Un pago que ya se había mandado no se manda otra vez: se mira en Stripe si llegó. Volver a mostrar el evento no revive lo cancelado ni suelta los
+  pagos. Con **Otra cosa** no se cancela ni se devuelve nada: quien ya compró entra igual. Un evento oculto por otra cosa puede pasar a seguridad con **Es por
+  seguridad**.
 - **Organizadores:** **Verificar** (sus eventos se publican al enviarlos, sin revisión previa) / **Quitar verificado**; **Bloquear
   publicación** (no envía ni publica; aviso con motivo y apelación) / **Permitir publicar**.
 - **Colas › Eventos a revisar:** cada evento nuevo o cambio que importa de un organizador sin verificar; «Tomar», el plazo y las mismas
@@ -62,6 +69,8 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   motivo. **Descongelar** la abre otra vez.
 - **Cancelar y devolver todo** (Eventos · retirar, Admin): regla del módulo, cancela el evento → **devolución total** a cada comprador (boletos,
   mesa y extras; la comisión no se cobra; el costo de la tarjeta lo pone To'Latino); avisa a cada persona por SMS. Con motivo; queda en la auditoría.
+- **Un evento de un negocio que cambió de dueño** tiene una liquidación por cada dueño que vendió (la fila dice «dueño anterior» y su nombre): cada una con su cuenta, sus disputas y su deuda. Quien vendió esos boletos y hoy es del
+  equipo no decide nada sobre ellos. Si la cuenta de un dueño anterior no recibe pagos por más de 14 días, sale en el Inicio: hay que escribirle, porque ya no entra al panel.
 - **Liquidaciones** (pestaña de Eventos y boletos; Transacciones · ver): lo que se le paga a cada organizador por fecha: POR PAGAR · RETENIDAS ·
   PAGADO EN 30 DÍAS · POR DESCONTAR; filtros Pendientes · Retenidas · En camino · Pagadas · Ajustadas; **Retener** y **Soltar** con motivo
   (Transacciones · aprobar); **Exportar CSV** (Transacciones · exportar, auditado). Una disputa abierta, una cuenta que no recibe pagos o **una
@@ -124,7 +133,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 - **Cifras:** BRUTO BOLETOS dice la comisión vigente (la regla «bol» de Planes, hoy 5 % + $1).
 - **La ficha del evento › CUPOS** (de UNA fecha: la próxima, o elige otra en «FECHA QUE ESTÁS VIENDO»): cada tipo de boleto, mesa y el aforo del día
   con vendidos / cupo, apartados y lo que queda. **Ajustar cupo** (Eventos · editar): escribe el cupo nuevo y el motivo. **Nunca baja de lo vendido
-  + apartado** (lo dice antes de guardar y la base lo vuelve a imponer). Manda sobre lo que guarde el organizador para esa fecha (si vuelve a guardar
+  + apartado** (lo dice antes de guardar y la base lo vuelve a imponer). En el aforo del día, 0 es «Sin límite». Manda sobre lo que guarde el organizador para esa fecha (si vuelve a guardar
   su editor, el ajuste de To'Latino se queda). El organizador recibe «To'Latino ajustó tu evento» con el motivo y su panel lo dice.
 - **VENTA EN LÍNEA HASTA** y **Extender ventas** (Eventos · editar): si el organizador cierra la venta un día antes o al abrir las puertas, puedes
   dejarla abierta hasta las puertas o hasta que empieza. **Nunca después del inicio: en la puerta no se venden boletos (D1).** Con motivo, aviso al
@@ -179,8 +188,15 @@ adds payouts by status and cancellations.
 - **Review:** **Approve** (it shows in Events and on its page; the business is notified, also by SMS) · **Ask for changes** (reason from the list + note; the
   business fixes it and sends it again) · **Do not approve** (reason; the business gets it by SMS and can appeal). Reasons: minimum age is missing · the
   capacity exceeds the venue's capacity · the description promises something that cannot be guaranteed · the photo does not match the event · other.
-- **Hide from the module / Show again** (with a reason): it leaves Events and its page; the business panel says «HIDDEN BY TO'LATINO» and the business gets
+- **Hide from the module / Show again** (with a reason; when hiding, you pick whether it is for safety or for another reason): it leaves Events and its page; the business panel says «HIDDEN BY TO'LATINO» and the business gets
   the notice with the appeal. Showing again brings back the status it had.
+- **Hide with «Safety or a possible scam»:** before you confirm, you see how many people get refunded and how much. When you confirm, whatever has not started is
+  canceled, every buyer gets back everything they paid, fees included, and is told it was canceled (never why), and the organizer's **event payouts are
+  frozen**. A date that already started or happened is not refunded on its own: it goes to **Queues › Held event payouts**, with the refunds still to go and those that
+  failed, to be reviewed case by case. **Release the payouts** or **Keep frozen**, with a reason (Transactions · approve), from that case, the event page or
+  Payouts. A payout already sent is not sent again: check in Stripe whether it arrived. Showing the event again does not bring back what was canceled and does not
+  release the payouts. With **Something else** nothing is canceled or refunded: people who already bought still get in. An event hidden for something else can be
+  moved to safety with **It’s for safety**.
 - **Organizers:** **Verify** (their events are published when sent, with no prior review) / **Remove verified**; **Block publishing** (they cannot send or
   publish; notice with the reason and appeal) / **Allow publishing**.
 - **Queues › Events to review:** every new event or change that matters from an unverified organizer; «Take», the deadline and the same decisions. Each
@@ -220,6 +236,8 @@ adds payouts by status and cancellations.
   reason. **Unfreeze** opens them again.
 - **Cancel and refund everything** (Events · remove, Admin): module rule, it cancels the event → **full refund** to every buyer (tickets, table and extras; the
   commission is not charged; To'Latino covers the card cost); each person is notified by SMS. With a reason; it goes in the audit log.
+- **An event of a business that changed owners** has one payout per owner who sold (the row says “previous owner” and their name): each with its own account, disputes and debt. Whoever sold those tickets and is now on
+  the team decides nothing about them. If a previous owner's account can't receive payouts for more than 14 days, it shows on the Home screen: write to them, since they no longer have the dashboard.
 - **Payouts** (tab of Events and tickets; Transactions · view): what is paid to each organizer by date: TO PAY · HELD · PAID IN 30 DAYS · TO DEDUCT; filters
   Pending · Held · On its way · Paid · Adjusted; **Hold** and **Release** with a reason (Transactions · approve); **Export CSV** (Transactions · export,
   audited). An open dispute, an account that cannot receive payouts, or **a ticket refund Stripe marked as failed that nobody resolved** (since 2 Dec: «A ticket refund failed and isn’t resolved») holds and releases on its own (the refund, once refunded again or marked «Refunded outside» in Plans › Revenue › Alerts, or when the bank already returned it through a dispute; **Release** doesn't release it: «This hold releases on its own when the refund is resolved»; after more than 14 days —Settings › Events— it shows on the Home); the first big event of a new organizer and anything
@@ -280,7 +298,7 @@ one that applies at that moment.
 - **Figures:** TICKET GROSS says the current commission (the «bol» rule in Plans, today 5 % + $1).
 - **Event page › CAPACITY** (for ONE date: the next one, or pick another in «DATE YOU'RE VIEWING»): each ticket type, table and the day's capacity with
   sold / capacity, held and what is left. **Adjust capacity** (Events · edit): type the new capacity and the reason. **It never goes below sold + held** (it
-  says so before saving and the database enforces it again). It overrides what the organizer saves for that date (if their editor saves again, To'Latino's
+  says so before saving and the database enforces it again). For the day's capacity, 0 means «No limit». It overrides what the organizer saves for that date (if their editor saves again, To'Latino's
   adjustment stays). The organizer gets «To'Latino adjusted your event» with the reason and their panel says so.
 - **ONLINE SALES UNTIL** and **Extend sales** (Events · edit): if the organizer closes sales a day before or when doors open, you can leave them open until
   doors or until it starts. **Never after the start: tickets are not sold at the door (D1).** With a reason, notice to the organizer, EVENT CHANGES and audit.

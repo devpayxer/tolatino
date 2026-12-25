@@ -3,11 +3,12 @@
 _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartidor, bloque Dinero). Permiso: ver con «Planes: ver»; cambiar, anular y el mal tiempo con «Planes: aprobar»; pausar pagos con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cinco tarjetas por ciudad**: lo que cobra el viaje, el tiempo, la hora pico y la zona, el mal tiempo, el cargo del cliente y lo que gana el repartidor. Cada valor se mueve con − / +; un punto marca lo que cambió.
+- **Cinco tarjetas por ciudad**: lo que gana el independiente (por entrega, por milla, por minuto y el mínimo), los extras (hora pico, zona y mal tiempo), lo que paga el cliente (cargo de delivery, millas incluidas, milla extra y cargo de servicio), envíos y Mandaos, y los límites (distancia máxima y tiempo para aceptar). Cada valor se mueve con − / +; un punto marca lo que cambió.
 - **El simulador** cotiza un viaje de ejemplo con los valores que estás editando y termina en **TO'LATINO GANA** o **TO'LATINO PIERDE**. No hace su propia cuenta: llama a la misma función de la base con la que se cotiza de verdad.
 - **Guardar** pide revisar los cambios y un **motivo** (de 3 a 200 letras). Queda una versión nueva de la tarifa y una línea en la auditoría; el mensaje dice «Tarifa guardada · ya la ven los repartidores».
 - **Historial**: cada versión, quién la guardó, cuándo y por qué.
 - **Mal tiempo**: se prende por 1 a 24 horas, con motivo; se apaga igual.
+- **Quién paga el viaje del independiente** (el cliente, el negocio, o el negocio hasta un monto) ya se puede elegir, pero se aplica cuando los pedidos de comida y del mercado los lleven repartidores independientes. Hoy no se cobra ni se resta nada.
 - **Pausar o reanudar pagos** de un repartidor (Repartidor 360° › Dinero), con motivo.
 
 ## Qué pasa en cada caso
@@ -43,11 +44,12 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 ## English
 
 ### What it does
-- **Five cards per city**: trip price, time, peak hour and zone, bad weather, the customer's fee and what the driver earns. Each value moves with − / +; a dot marks what changed.
+- **Five cards per city**: what the independent earns (per delivery, per mile, per minute and the minimum), extras (peak hours, zone and bad weather), what the customer pays (delivery fee, included miles, extra mile and service fee), shipments and Mandaos, and limits (maximum distance and time to accept). Each value moves with − / +; a dot marks what changed.
 - **The simulator** quotes a sample trip with the values you are editing and ends in **TO'LATINO WINS** or **TO'LATINO LOSES**. It does no math of its own: it calls the same database function that quotes for real.
-- **Saving** asks you to review the changes and give a **reason** (3 to 200 characters). A new version of the rate is stored, with an audit entry; the message says "Rate saved · drivers already see it".
+- **Saving** asks you to review the changes and give a **reason** (3 to 200 characters). A new version of the rate is stored, with an audit entry; the message says "Rate saved · drivers see it now".
 - **History**: every version, who saved it, when and why.
 - **Bad weather**: on for 1 to 24 hours, with a reason; off the same way.
+- **Who pays for the independent's trip** (the customer, the business, or the business up to an amount) can already be chosen, but it applies once food and market orders are carried by independent drivers. Today nothing is charged or deducted.
 - **Pause or resume payouts** for a driver (Driver 360° › Money), with a reason.
 
 ### What happens in each case

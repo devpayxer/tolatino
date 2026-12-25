@@ -58,8 +58,8 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
     const D = require(process.env.CONTRATO_OUT + '/db.js'), db0 = D.db, sim = new Map();
     const qSim = async (sql, v = []) => {
       const t = sql.trim();
-      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata\) values \(\$1, \$2, \$3, \$4, \$5, \$6, \$8, \$7::jsonb\)$/.test(t)) { sim.set(v[0], { id: v[0], status: v[4], obo: v[7] }); return { rows: [], rowCount: 1 }; }
-      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata\) values/.test(t)) { sim.set(v[0], { id: v[0], status: v[4], obo: v[8] }); return { rows: [], rowCount: 1 }; }
+      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata\) values \(\$1, \$2, \$3, \$4, \$5, \$6, \$8, \$7::jsonb\) on conflict \(id\) do nothing$/.test(t)) { if (sim.has(v[0])) return { rows: [], rowCount: 0 }; sim.set(v[0], { id: v[0], status: v[4], obo: v[7] }); return { rows: [], rowCount: 1 }; }
+      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata\) values .* on conflict \(id\) do nothing$/.test(t)) { if (sim.has(v[0])) return { rows: [], rowCount: 0 }; sim.set(v[0], { id: v[0], status: v[4], obo: v[8] }); return { rows: [], rowCount: 1 }; }
       if (/^select (id, )?status from sim_intents where id = \$1$/.test(t)) { const x = sim.get(v[0]); return { rows: x ? [{ id: x.id, status: x.status }] : [], rowCount: x ? 1 : 0 }; }
       return db0().query(sql, v);
     };
@@ -107,6 +107,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
   const bdd = await pasarela.buscarRecobroDrive('drive-rev-1', { pi }); ok(bdd.ok === true && ('hallado' in bdd || 'varios' in bdd), 'drive: reversals de la transferencia del cargo (metadata tl_drive)');
   const bdg = await pasarela.buscarRecobroDrive('drive-dd-ret-1', { grupo: 'drive-op-1', cuenta: acct }); ok(bdg.ok === true && ('hallado' in bdg || 'varios' in bdg), 'drive: transfers por transfer_group (metadata tl_drive)');
   ok(await pasarela.disputaResponder('dp_123', { texto: 'Delivered as ordered.', producto: '1 x Mofongo', cliente: 'Marisol P', fecha: '2026-11-06', envio: '420 N Wyoming St, 18201' }), 'disputa: responder con evidencia (disputes, submit)');
+  ok(typeof (await pasarela.disputaEstado('dp_123')) === 'string', 'disputa: leer su estado (disputes)');
   ok(await pasarela.disputaAceptar('dp_123'), 'disputa: aceptar (disputes/close)');
   const dp = await (await fetch(process.env.STRIPE_API_BASE + '/v1/disputes/dp_123', { headers: { authorization: 'Bearer sk_test_123' } })).json();
   const nuestros = Object.keys(evidenciaStripe({ texto: 'x', producto: 'x', cliente: 'x', fecha: 'x', envio: 'x' })), deStripe = Object.keys(dp.evidence || {});

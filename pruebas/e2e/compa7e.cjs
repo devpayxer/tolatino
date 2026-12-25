@@ -118,10 +118,14 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
   ok(!(await recibido(pm)), 'nada de esa pregunta llegó al modelo');
   const m2 = await preguntar(pm, MU, '¿Cómo cambio mi horario?');
   ok(m2[0].startsWith(DUENO_L) && !(await ir(pm).count()), 'horario (Tu página, otra parte) → «Eso lo ve el dueño», sin enlace');
+  // 23 dic (H-1b) · Una cita sin contestar: El Compa del panel dice hasta cuándo, con la hora que guardó la base.
+  const CITA = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, pay_mode, client_key, scheduled_at, sent_at, respond_by) select 'E7E' || (extract(epoch from now())::bigint % 1000000), 'appointment', city_id, id, '${JU}', 'pending', 'local', gen_random_uuid(), now() + interval '5 days', now(), now() + interval '3 hours' from businesses where id = '${NEG}' returning number`).split('\n')[0];
   const m3 = await preguntar(pm, MU, '¿Dónde apruebo las solicitudes?');
   ok((await ir(pm).count()) === 1 && /Ir a Hoy/.test(await ir(pm).first().innerText()), `lo suyo sí: «Ir a Hoy» («${m3[0].slice(0, 40)}…»)`);
   const sm = await recibido(pm);
   const dm = JSON.parse(sm.bloques[0].replace(/^<datos_de_la_cuenta>\n/, '').replace(/\n<\/datos_de_la_cuenta>$/, '').replace(/‹/g, '<').replace(/›/g, '>'));
+  ok(/^antes de (?:las? \d|mañana a las? \d)/.test(dm.cifras.primera_cita_por_contestar ?? ''), `y hasta cuándo contesta la primera cita («${dm.cifras.primera_cita_por_contestar}»)`);
+  sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${CITA}'`);
   const codigos = dm.puedes_abrir.map((x) => x.codigo).sort().join(',');
   ok(codigos === 'clientes,compa,encargos,hoy,mas', `el modelo solo recibió SUS secciones: ${codigos}`);
   ok(!('plan' in dm) && !('conversaciones_sin_leer' in dm.cifras) && 'solicitudes_por_aprobar' in dm.cifras && /solo Hoy y pedidos/.test(dm.tu_rol), 'cifras solo de su parte (solicitudes; sin mensajes ni plan) y su rol');
@@ -240,7 +244,12 @@ const DUENO_L = 'Eso lo ve el dueño del negocio: tu parte del panel no lo inclu
   // 7f · Mensajes suma la fila «El Compa contesta por ti» (respuestas automáticas), que dice la verdad sobre ESAS respuestas cuando el canal,
   // la ciudad, el negocio o el tope las apagan; esta prueba es del asistente del panel: esa fila (y su nota) se comparan aparte en compa7f.
   const sinFila7f = (t) => t.replace(/ ?(Encendido · fuera de tu horario|Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre\.|Apagado\. Contesta horario, menú y cómo pedir con los datos de tu página\.|Lo apagó To’Latino\. Escríbele a Soporte\.)( ENCENDIDO)?/g, '').replace(/ ?Cuando El Compa está encendido, contesta él y no sale la respuesta fija\./g, '');
-  const foto = async (p) => { const r = {}; for (const x of PAGS) { await p.goto(B + `/panel/${NEG}${x}`); await p.waitForLoadState('networkidle'); r[x] = sinFila7f(norm(await p.innerText('main'))); } return r; };
+  // 23 dic · Desde A-2 el panel deja abierta su conexión en vivo: la red nunca queda en silencio ('networkidle' no llega). Se espera a que la pantalla deje de cambiar.
+  const quieto = async (p) => { await p.waitForLoadState('load'); let a = null; for (let i = 0; i < 40; i++) { const t = await p.innerText('main').catch(() => null); if (t && t === a) return; a = t; await new Promise((r) => setTimeout(r, 400)); } throw new Error('la pantalla no deja de cambiar: ' + p.url()); };
+  // La franja en vivo de A-2 (lo que espera respuesta, «Sin conexión en vivo») va y viene con la conexión, y tantas cargas seguidas pasan su tope (60 en 10 min): no es de
+  // El Compa. En esta parte el panel la lleva apagada (404, su respuesta de «apagado»), igual en las dos fotos; la franja tiene su prueba, a2-vivo-panel.
+  await pd.route('**/api/panel/vivo*', (r) => r.fulfill({ status: 404, body: '' }));
+  const foto = async (p) => { const r = {}; for (const x of PAGS) { await p.goto(B + `/panel/${NEG}${x}`); await quieto(p); r[x] = sinFila7f(norm(await p.innerText('main'))); } return r; };
   // Precondición propia: ningún pedido ni reservación PENDIENTE del negocio que otra prueba dejó con su plazo corriendo: al vencer entre la foto de
   // antes y la de después, la insignia de la pestaña «Pedidos» / «Reservaciones» desaparece sin que El Compa tenga que ver (confirmación barajada del CI).
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), updated_at = now() where business_id = '${NEG}' and kind in ('order', 'table') and status in ('pending', 'change_proposed')`);

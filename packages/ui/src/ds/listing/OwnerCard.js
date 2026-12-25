@@ -214,12 +214,12 @@ function TodayCard({
   onLink,
   desktop
 }) {
-  const Cols = /*#__PURE__*/React.createElement("div", {
+  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(3,minmax(0,1fr))',
       gap: desktop ? 12 : 10,
-      ...(desktop ? {} : {
+      ...(desktop || !cols.length ? {} : {
         marginTop: 14,
         paddingTop: 13,
         borderTop: '1px solid rgba(11,14,18,.07)'

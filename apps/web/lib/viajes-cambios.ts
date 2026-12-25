@@ -4,6 +4,7 @@ import { Fallos, porTandas } from "./barrido-uno";
 import { devolverAlCancelar } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, usdTxt } from "./devolucion-cancelar";
+import { montoDe } from "./monto";
 import type { Bi } from "./transporte-comun";
 import { cambioAbierto } from "./viajes-cambio-leer";
 import { candadoViaje } from "./viajes-salidas";
@@ -32,8 +33,8 @@ export async function proponerCambio(negocio: string, numero: string, x: { run?:
     if (await cambioAbierto(c, o.id)) return no("Ya le pediste un cambio: espera su respuesta.", "You already asked for a change: wait for the reply.");
     let p: { ymd: string | null; m: number | null; run: string | null; cents: number | null };
     if (x.cents != null) {
-      const cents = Math.round(Number(x.cents));
-      if (!Number.isFinite(cents) || cents < 100 || cents >= o.tot) return no(`Escribe un precio menor que ${usdTxt(o.tot)}.`, `Write a price lower than ${usdTxt(o.tot)}.`);
+      const cents = montoDe(x.cents, o.tot);
+      if (!cents || cents < 100 || cents >= o.tot) return no(`Escribe un precio menor que ${usdTxt(o.tot)}.`, `Write a price lower than ${usdTxt(o.tot)}.`);
       if (o.pay === "held") return no("El cobro todavía no termina. Prueba en unos minutos.", "The charge has not finished yet. Try again in a few minutes.");
       p = { ymd: null, m: null, run: null, cents };
     } else if (o.det.k === "asiento") {

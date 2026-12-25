@@ -105,9 +105,9 @@ _Para nosotros: LAUNCH «El texto final de las 14 páginas de docs/legal/»._
 
 #### A-05 · Cookies sin aviso de consentimiento
 
-**La pregunta.** Con solo cookies propias y necesarias, ¿basta la página de Cookies, sin banner de consentimiento, según las leyes de privacidad de los estados donde abre To'Latino?
+**La pregunta.** Con solo cookies propias, ¿basta la página de Cookies, sin banner de consentimiento, según las leyes de privacidad de los estados donde abre To'Latino?
 
-**Qué hace hoy To'Latino.** Seis cookies propias: sesión (180 días), un número al azar del navegador para la analítica propia y frenar el abuso (5 años), idioma, ciudad, la llave para abrir boletos sin señal y el código de una invitación (30 días). Además guardamos en el navegador el carrito, el borrador de «Publica tu negocio» y los boletos sin señal. No cargamos publicidad ni herramientas de seguimiento de otras empresas; la analítica es propia y no sale de To'Latino.
+**Qué hace hoy To'Latino.** Ocho cookies propias: sesión (180 días), un número al azar del navegador para la analítica propia y frenar el abuso (5 años), idioma, ciudad, la llave para abrir boletos sin señal el código de una invitación (30 días), el código QR por el que llegó la persona (30 días) y el ancho de la pantalla (1 año). Además guardamos en el navegador el carrito, el borrador de «Publica tu negocio» y los boletos sin señal. No cargamos publicidad ni herramientas de seguimiento de otras empresas; la analítica es propia y no sale de To'Latino.
 
 **Qué asumimos.** El plan asume que no hace falta banner (fase 9, §6 #12); queda marcado «[pendiente]» en la página de Cookies para que usted lo confirme.
 
@@ -121,7 +121,7 @@ _Para nosotros: LAUNCH «El texto final de las 14 páginas de docs/legal/»._
 
 **La pregunta.** ¿Es aceptable cómo tratamos los mensajes privados entre vecinos (se guardan; el equipo solo los lee si alguien reporta la conversación y cada lectura queda anotada), y qué deben decir los Términos y la Privacidad al respecto?
 
-**Qué hace hoy To'Latino.** Un vecino solo puede escribir a quien lo sigue. El equipo no lee las conversaciones; solo abre una si una persona la reporta, desde la cola de moderación, y cada lectura queda anotada. Nada se borra: el equipo oculta un mensaje con motivo. Una foto elegida para un mensaje y nunca enviada se borra a las 24 horas. Al borrar la cuenta, a los 30 días se purgan sus mensajes. No hay un plazo de borrado propio mientras la cuenta exista.
+**Qué hace hoy To'Latino.** Un vecino solo puede escribir a quien lo sigue. El equipo solo abre una conversación si una persona la reporta. Además puede leer un mensaje oculto que su autor apela, mientras la apelación está abierta, y ver una foto de mensaje que la revisión automática retiene. Cada lectura queda anotada. Si un banco disputa un pedido, el chat con el negocio sobre ese pedido va en la evidencia. Nada se borra: el equipo oculta un mensaje con motivo. Una foto elegida para un mensaje y nunca enviada se borra a las 24 horas. Al borrar la cuenta, a los 30 días se purgan sus mensajes. No hay un plazo de borrado propio mientras la cuenta exista.
 
 **Qué asumimos.** El plan asume «lectura solo con reporte» y que los Términos y la Privacidad deben decirlo; el plazo de conservación no lo hemos fijado.
 
@@ -151,7 +151,7 @@ _Para nosotros: LAUNCH «Grabación de sesiones (rrweb, con consentimiento)»._
 
 **La pregunta.** ¿Están bien las reglas de la Comunidad y la moderación (reportar, ocultar con aviso, apelar) para conservar la protección de la Sección 230 y la de moderación de buena fe? ¿Qué debe decir el apartado «Lo que publicas y la ley», hoy en blanco?
 
-**Qué hace hoy To'Latino.** Seis reglas (hablar de tu ciudad, recomendar por experiencia y no el propio negocio, nada de ventas ni rifas, no publicar datos de otros, respeto, 911 para emergencias). Cualquier vecino reporta; lo reportado deja de verse para quien lo reportó y una persona lo revisa en 48 horas. Con cinco reportes de cuentas y dispositivos distintos en 24 horas se oculta mientras se revisa. Reglas automáticas (odio, estafa, inmigración, autolesión, textos repetidos) solo marcan para que una persona decida; los teléfonos, correos y números privados se frenan al escribir. Las sanciones suben de advertencia a silencio, bloqueo para publicar, suspensión y cierre. Lo oculto lo sigue viendo su autor y nada se borra. Se puede apelar una vez, hasta 14 días después, y la decide otra persona del equipo en 72 horas. Ninguna persona revisa una publicación antes de que salga (las fotos sí pasan por una revisión automática, ver A-11).
+**Qué hace hoy To'Latino.** Seis reglas (hablar de tu ciudad, recomendar por experiencia y no el propio negocio, nada de ventas ni rifas, no publicar datos de otros, respeto, 911 para emergencias). Cualquier vecino reporta; la publicación o el comentario reportado deja de verse para quien lo reportó; si reporta a una persona, deja de ver lo que publica; una conversación reportada la sigue viendo. Una persona lo revisa en 48 horas. Con cinco reportes de cuentas y dispositivos distintos en 24 horas se oculta mientras se revisa. Reglas automáticas (odio, estafa, inmigración, autolesión, textos repetidos) solo marcan para que una persona decida; los teléfonos, correos y números privados se frenan al escribir. Las sanciones suben de advertencia a silencio, bloqueo para publicar, suspensión y cierre. Lo oculto lo sigue viendo su autor y nada se borra, salvo la foto de un mensaje que quita el equipo, que deja de verse y no se apela desde la app. Se puede apelar una vez, hasta 14 días después (una sanción, solo mientras está vigente), y la decide otra persona del equipo en 72 horas. Ninguna persona revisa una publicación antes de que salga (las fotos sí pasan por una revisión automática, ver A-11).
 
 **Qué asumimos.** El borrador de Reglas dice que lo que publica cada vecino es de quien lo publica y que To'Latino lo modera pero no lo escribe. Que eso preserve las protecciones de la Sección 230 es lo que le pedimos que confirme.
 
@@ -179,7 +179,7 @@ _Para nosotros: LAUNCH «Agente designado DMCA registrado en la Copyright Office
 
 **La pregunta.** ¿Qué protocolo debe seguir To'Latino cuando detecte o le reporten material de abuso sexual infantil (reporte al CyberTipline de NCMEC, preservación, quién lo hace y con qué acceso)?
 
-**Qué hace hoy To'Latino.** El material se oculta al instante y se preserva con acceso restringido. Un administrador lo reporta a mano; no hay envío automático al CyberTipline. Los reportes de abuso infantil saltan al frente de la cola de moderación. No existe todavía un protocolo escrito para el equipo.
+**Qué hace hoy To'Latino.** En construcción: se enciende antes de abrir la Comunidad. No existe todavía un protocolo escrito para el equipo.
 
 **Qué asumimos.** El plan cita la obligación de 18 U.S.C. § 2258A y la preservación; no hemos fijado un plazo de preservación.
 
@@ -1287,9 +1287,9 @@ _For us: LAUNCH "El texto final de las 14 páginas de docs/legal/" (in Spanish, 
 
 ##### A-05 · Cookies without a consent notice
 
-**The question.** With only first-party, necessary cookies, is the Cookies page enough, with no consent banner, under the privacy laws of the states where To'Latino opens?
+**The question.** With only first-party cookies, is the Cookies page enough, with no consent banner, under the privacy laws of the states where To'Latino opens?
 
-**What To'Latino does today.** Six first-party cookies: session (180 days), a random browser number for our own analytics and abuse prevention (5 years), language, city, the key to open tickets offline and an invitation code (30 days). We also store in the browser the cart, the "Publish your business" draft and offline tickets. We load no advertising or tracking tools from other companies; analytics are our own and never leave To'Latino.
+**What To'Latino does today.** Eight first-party cookies: session (180 days), a random browser number for our own analytics and abuse prevention (5 years), language, city, the key to open tickets offline, an invitation code (30 days), the QR code the person came from (30 days) and the screen width (1 year). We also store in the browser the cart, the "Publish your business" draft and offline tickets. We load no advertising or tracking tools from other companies; analytics are our own and never leave To'Latino.
 
 **What we assume.** The plan assumes no banner is needed (phase 9, §6 #12); it is marked "[pending]" on the Cookies page for you to confirm.
 
@@ -1303,7 +1303,7 @@ _For us: LAUNCH "El texto final de las 14 páginas de docs/legal/" (in Spanish, 
 
 **The question.** Is it acceptable how we handle private messages between neighbors (they are stored; staff read them only if someone reports the conversation, and each reading is logged), and what should the Terms and Privacy say about it?
 
-**What To'Latino does today.** A neighbor can only write to someone who follows them. Staff do not read conversations; they open one only if a person reports it, from the moderation queue, and every reading is logged. Nothing is deleted: staff hide a message with a stated reason. A photo chosen for a message and never sent is deleted after 24 hours. When an account is deleted, its messages are purged after 30 days. There is no deletion period of its own while the account exists.
+**What To'Latino does today.** A neighbor can only write to someone who follows them. Staff open a conversation only if a person reports it. They can also read a hidden message its author appeals, while the appeal is open, and see a photo in a message that the automatic review holds. Every reading is logged. If a bank disputes an order, the chat with the business about that order goes in the evidence. Nothing is deleted: staff hide a message with a stated reason. A photo chosen for a message and never sent is deleted after 24 hours. When an account is deleted, its messages are purged after 30 days. There is no deletion period of its own while the account exists.
 
 **What we assume.** The plan assumes "reading only with a report" and that the Terms and Privacy must say so; we have not set a retention period.
 
@@ -1333,7 +1333,7 @@ _For us: LAUNCH "Grabación de sesiones (rrweb, con consentimiento)" (in Spanish
 
 **The question.** Are the Community rules and moderation (report, hide with notice, appeal) sound for keeping Section 230 protection and good-faith moderation protection? What should the section "What you post and the law", currently blank, say?
 
-**What To'Latino does today.** Six rules (talk about your city, recommend from experience and never your own business, no sales or raffles, do not post other people's data, respect, 911 for emergencies). Any neighbor can report; what is reported stops showing for the reporter and a person reviews it within 48 hours. Five reports from different accounts and devices within 24 hours hide it while it is reviewed. Automatic rules (hate, scams, immigration, self-harm, repeated text) only flag it for a person to decide; phone numbers, emails and private numbers are stopped as they are typed. Sanctions rise from a warning to a mute, a ban on posting, a suspension and account closure. Hidden content stays visible to its author and nothing is deleted. A person can appeal once, up to 14 days later, and another team member decides within 72 hours. No person reviews a post before it appears (photos do pass an automatic review, see A-11).
+**What To'Latino does today.** Six rules (talk about your city, recommend from experience and never your own business, no sales or raffles, do not post other people's data, respect, 911 for emergencies). Any neighbor can report; the reported post or comment stops showing for the reporter; if they report a person, they stop seeing what that person posts; they still see a reported conversation. A person reviews it within 48 hours. Five reports from different accounts and devices within 24 hours hide it while it is reviewed. Automatic rules (hate, scams, immigration, self-harm, repeated text) only flag it for a person to decide; phone numbers, emails and private numbers are stopped as they are typed. Sanctions rise from a warning to a mute, a ban on posting, a suspension and account closure. Hidden content stays visible to its author and nothing is deleted, except a photo in a message that staff remove, which stops showing and cannot be appealed from the app. A person can appeal once, up to 14 days later (a sanction, only while it is in force), and another team member decides within 72 hours. No person reviews a post before it appears (photos do pass an automatic review, see A-11).
 
 **What we assume.** The draft Rules say that what each neighbor posts belongs to whoever posts it and that To'Latino moderates it but does not write it. Whether that preserves Section 230 protection is what we ask you to confirm.
 
@@ -1361,7 +1361,7 @@ _For us: LAUNCH "Agente designado DMCA registrado en la Copyright Office»; «5d
 
 **The question.** What protocol should To'Latino follow when it detects, or is told about, child sexual abuse material (report to NCMEC's CyberTipline, preservation, who does it and with what access)?
 
-**What To'Latino does today.** The material is hidden immediately and preserved with restricted access. An administrator reports it by hand; there is no automatic submission to the CyberTipline. Child-abuse reports jump to the front of the moderation queue. There is not yet a written protocol for the team.
+**What To'Latino does today.** Under construction: it is turned on before the Community opens. There is not yet a written protocol for the team.
 
 **What we assume.** The plan cites the obligation in 18 U.S.C. § 2258A and preservation; we have not set a preservation period.
 

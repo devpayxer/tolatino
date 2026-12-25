@@ -16,16 +16,16 @@ export async function retenerEscaneos(): Promise<number> {
 export async function retenerDocReclamo(): Promise<number> {
   const F = (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(
     `select m.id::text, m.url, m.w, m.var_widths from claims c join media m on m.id = c.doc_media
-      where c.decided_at is not null and c.decided_at < now() - make_interval(days => cfg_int('retener_doc_reclamo_dias')) and m.purged_at is null
+      where c.decided_at is not null and c.decided_at < now() - make_interval(days => cfg_int('retener_doc_reclamo_dias')) and m.purged_at is null and not foto_se_queda(m.id)
       limit 100`)).rows;
   if (!F.length) return 0;
   const { mediosListos } = await import("../medios");
-  const { borrarConVariantes } = await import("../fotos-privadas");
-  for (const m of F) {
+  const { borrarConVariantes } = await import("../fotos-privadas"), { conFotoLibre } = await import("../foto-libre");
+  for (const m of F) await conFotoLibre(m.id, async () => {
     // F3b · Con la maestra salen sus variantes (privado/r/<id>.w<ancho>.webp).
     if (mediosListos() && m.url.startsWith("privado/")) await borrarConVariantes(m.url, m.w, m.var_widths);
     await db().query(`update media set status = 'removed', removed_reason = coalesce(removed_reason, 'Documento del reclamo (retención)'), url = 'privado/borrada', purged_at = now() where id = $1::uuid`, [m.id]);
-  }
+  });
   return F.length;
 }
 
@@ -51,6 +51,24 @@ export async function retenerCodigos(): Promise<number> {
     `delete from otp_codes where ctid in (select ctid from otp_codes where created_at < now() - make_interval(days => cfg_int('retener_codigos_dias')) limit 5000)`)).rowCount ?? 0;
 }
 
+/* Quién del equipo abrió qué (staff_reads, 1222): pasados retener_lecturas_meses sale (lecturas_retener en la base; lo reciente la base no lo deja borrar). */
+export async function retenerLecturas(): Promise<number> {
+  return (await db().query<{ n: number }>(`select lecturas_retener(5000) as n`)).rows[0]?.n ?? 0;
+}
+/* La petición de alergia de un pedido (C-6, 0855; dato de salud): retener_alergia_dias después de cerrarse, la base borra los alérgenos y la nota y deja que hubo
+   petición y qué se contestó. Tiene RLS y la función exige al sistema: se declara. */
+export async function retenerAlergias(): Promise<number> {
+  const { qAcceso } = await import("../acceso-db");
+  return (await qAcceso<{ n: number }>({ sistema: "retencion" }, `select alergias_retener(1000) as n`)).rows[0]?.n ?? 0;
+}
+
+/* Fiestas FI-1a (0905): a los retener_fiesta_dias de la fecha sale lo personal de cada fiesta, termine como termine; con una ayuda o una disputa abierta, espera. Por tandas. */
+export async function retenerFiestas(): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < 10; i++) { const n = (await db().query<{ n: number }>(`select fiestas_retener(500) as n`)).rows[0]?.n ?? 0; total += n; if (n < 500) break; }
+  return total;
+}
+
 /* La pasada del barrido: cada retención aparte (si una falla, las demás siguen; el barrido anota el error). */
 export async function barrerRetenciones() {
   const out: Record<string, number | string> = {};
@@ -60,6 +78,9 @@ export async function barrerRetenciones() {
   await una("sesiones", () => retenerSesiones());
   await una("busquedas", () => retenerBusquedas());
   await una("codigos", () => retenerCodigos());
+  await una("lecturas", () => retenerLecturas());
+  await una("alergias", () => retenerAlergias());
+  await una("fiestas", () => retenerFiestas());
   if (Object.values(out).some((v) => typeof v === "string")) throw new Error(`retenciones: ${JSON.stringify(out)}`);
   return out;
 }

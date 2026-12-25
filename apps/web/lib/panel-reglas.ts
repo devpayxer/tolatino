@@ -7,13 +7,13 @@ type Bi = [string, string];
 /* ── Fuerza del perfil (prototipo strength(), L989) ───────────────────────────────────────────────────────────────
    11 reglas, 70 puntos; puntaje = 30 + puntos obtenidos (30 a 100). Las tareas salen en el orden de la tabla. */
 export type EntradaFuerza = {
-  items: number; itemsW: Bi; galeria: number; about: boolean; logo: boolean; sello: boolean; correo: boolean;
+  items: number; itemsW: Bi; porSacar?: number /* servicios guardados que no salen en su página */; galeria: number; about: boolean; logo: boolean; sello: boolean; correo: boolean;
   faqs: number; resenasSinResponder: number; equipo: number; aDomicilio: boolean; diasAbiertos: number; amenidades: number; pro: boolean;
 };
 export type Tarea = { p: number; part: string; t: Bi; g: Bi };
 export function fuerza(x: EntradaFuerza): { sc: number; tasks: Tarea[]; todas: (Tarea & { ok: boolean })[] } {
   const T: [boolean, number, string, Bi, Bi][] = [
-    [x.items >= 3, 12, "mod", [`Agrega 3 o más ${x.itemsW[0]}`, `Add 3 or more ${x.itemsW[1]}`], ["Con 3 o más, la gente compara y se decide.", "With 3 or more, people compare and decide."]],
+    [x.items >= 3, 12, "mod", ...(x.porSacar ? [[`Pon en tu página tus ${x.porSacar} ${x.itemsW[0]} guardados`, `Put your ${x.porSacar} saved ${x.itemsW[1]} on your page`], ["Ábrelos, revisa el precio y márcalos «Se ve en tu página».", "Open them, check the price and turn on “Shows on your page”."]] as [Bi, Bi] : [[`Agrega 3 o más ${x.itemsW[0]}`, `Add 3 or more ${x.itemsW[1]}`], ["Con 3 o más, la gente compara y se decide.", "With 3 or more, people compare and decide."]] as [Bi, Bi])],
     [x.galeria >= 5, 10, "fotos", ["Sube 5 fotos de tu trabajo", "Upload 5 photos of your work"], ["Con 5+ fotos recibes 3× más contactos.", "5+ photos get 3× more contacts."]],
     [x.about, 8, "about", ["Cuenta quiénes son", "Say who you are"], ["La gente elige a quien conoce.", "People choose who they know."]],
     [x.logo, 4, "fotos", ["Pon tu logo", "Add your logo"], ["Así te reconocen en la lista.", "So people recognize you in the list."]],
@@ -46,9 +46,12 @@ export function prueba(until: string | null | undefined, dias: number | null | u
 }
 
 /* Lo que se duerme el día 30 (TLTrial.inv … short), con los números reales del negocio. */
-export function seDuerme(x: { galeria: number; equipo: number; items: number; itemsW: Bi; itemsFree: number; fotosFree: number }, es: boolean) {
+/* KL (24 dic) · En Free, lo que pasa del límite de ítems: el Menú, los carros y las propiedades enseñan solo los primeros; servicios y mercados salen todos
+   (Tienda: sus productos se ven con Pro) (los primeros a la vista y el resto con «Ver todos»), y todos los servicios se reservan. Panel, alta y «se duerme» dicen lo mismo que la página. */
+export const FREE_CORTA = (cat: string | null | undefined) => ["NEG-FOOD", "NEG-DEALER", "NEG-INMUEBLE", "NEG-TIENDA"].includes(cat ?? "");
+export function seDuerme(x: { corta: boolean; galeria: number; equipo: number; items: number; itemsW: Bi; itemsFree: number; fotosFree: number }, es: boolean) {
   const sh: string[] = [];
-  if (x.items > x.itemsFree) { const n = x.items - x.itemsFree; sh.push(es ? `${n} de tus ${x.items} ${x.itemsW[0]}` : `${n} of your ${x.items} ${x.itemsW[1]}`); }
+  if (x.corta && x.items > x.itemsFree) { const n = x.items - x.itemsFree; sh.push(es ? `${n} de tus ${x.items} ${x.itemsW[0]}` : `${n} of your ${x.items} ${x.itemsW[1]}`); }
   if (x.galeria > x.fotosFree) sh.push(es ? `${x.galeria - x.fotosFree} fotos` : `${x.galeria - x.fotosFree} photos`);
   if (x.equipo > 0) sh.push(es ? "tu equipo" : "your team");
   if (!sh.length) sh.push(es ? "tus pestañas y novedades" : "your tabs and updates");

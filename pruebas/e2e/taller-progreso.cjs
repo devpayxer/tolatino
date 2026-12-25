@@ -36,7 +36,7 @@ const parte = (m) => console.log(`\n${m}`);
     if (o.unaVez) { const r = await q(`insert into notif_once (key) values ($1) on conflict do nothing returning key`, [`${o.unaVez}:${uid}`.slice(0, 200)]); if (!r.rowCount) return true; }
     salidos.push({ uid, tpl, v, o }); return true; } };
   const sale = (tpl, num) => salidos.filter((x) => x.tpl === tpl && (!num || x.o.ref?.[1] === num || x.v.num === num)).length;
-  const COB = { comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, soltarRetencion: async () => ({}), devolverAlCancelar: async () => ({}), devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
+  const COB = { CAPTURA_TERMINAL: new Set(['canceled']), alertarNoSeCobra: async () => undefined, comision: async () => 0, cobrarOperacion: async () => undefined, registrarRetencion: async () => undefined, soltarSuelta: async () => undefined, soltarRetencion: async () => ({}), devolverAlCancelar: async () => ({}), devolucionesDe: async () => ({ camino: 0, fallida: 0 }) };
   const DEV = { dineroAlNegocio: () => '', soltadaO: (_s, x) => x, vistaSoltada: () => null };
   // La captura del cobro con tarjeta (revisión de D, dinero): PAGO.ok decide si la pasarela captura o la rechaza.
   const PAGO = { ok: true, n: 0 };
@@ -45,16 +45,17 @@ const parte = (m) => console.log(`\n${m}`);
   const LUGAR = { lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, lugarCita: async () => null, entradaLugar: () => null };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const VH = cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
-  const EST = cargar('apps/web/lib/estimados.ts', { './deposito-sobra': { devolverSobra: async () => ({ ok: true }), PERDIDO: '0' }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './ayuda-acuerdo': REALES.acuerdo(B, COB), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
+  const VH = cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') });
+  const EST = cargar('apps/web/lib/estimados.ts', { './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './ayuda-etapa': REALES.etapa(), './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './deposito-sobra': { devolverSobra: async () => ({ ok: true }), PERDIDO: '0' }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './ayuda-acuerdo': REALES.acuerdo(B, COB), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './acceso-db': ACC, './cobros': COB, './pagos/pasarela': PAS, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': AV,
     './dinero-alertas': { alertarOtroMontoPago: async () => undefined } });
-  const CIT = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
+  const CIT = cargar('apps/web/lib/citas.ts', { './ayuda-etapa': { frenoPorReclamo: async () => null }, './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': ACC, './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT });
   const PL = cargar('apps/web/lib/pago-local.ts');
-  const CIE = cargar('apps/web/lib/cita-cierre.ts', { './cobros': { ...COB, CAPTURA_TERMINAL: new Set() }, './db': B, './acceso-db': ACC, './pago-local': PL }); // 22 dic · el cierre real, con su total final
-  const FL = cargar('apps/web/lib/citas-flujo.ts', { './viaje-purga': { VIAJE_CUMPLIO: 'false' }, './oficios-texto': OT, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }),
+  const CIE = cargar('apps/web/lib/cita-cierre.ts', { './config': CFG, './cobros': { ...COB, CAPTURA_TERMINAL: new Set() }, './db': B, './acceso-db': ACC, './pago-local': PL }); // 22 dic · el cierre real, con su total final
+  const FL = cargar('apps/web/lib/citas-flujo.ts', { './cita-no-llego': {}, './silencio-texto': {}, './urgencia-otra': { urgenciaCliente: async () => null, cayoEm: async () => null, avisarCaida: async () => false, avisarLlego: async () => undefined } /* aquí no hay urgencias */, './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './ayuda-etapa': cargar('apps/web/lib/ayuda-etapa.ts', { './config': CFG }), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': B, './evento-privado-comun': {} }), './citas-quien-regla': cargar('apps/web/lib/citas-quien-regla.ts'), './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './viaje-purga': { VIAJE_CUMPLIO: 'false' }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './oficios-texto': OT, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }),
     './pago-local': PL, './cita-cierre': CIE, './citas-salidas': require('../lib/dobles-salidas.cjs')({ './db': B, './acceso-db': ACC, './cobros': COB, './cita-cierre': CIE }),
+    './devolucion-sola': cargar('apps/web/lib/devolucion-sola.ts', { './acceso-db': ACC, './cobros': COB, './db': B, './devolucion-cancelar': DEV, './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') }),
     './config': CFG, './db': B, './acceso-db': ACC, './cobros': COB, './devolucion-cancelar': DEV, './estimados': { cobrarLiquidacion: (op) => EST.cobrarLiquidacion(op), conEstimado: () => false, planLiquidar: async () => undefined },
     './citas': CIT, './avisos': AV, './vehiculos': VH, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     // D-4 · los recordatorios del carro nacen al entregar, dentro de la transacción: el real (su prueba es veh-recordatorios).
@@ -66,6 +67,7 @@ const parte = (m) => console.log(`\n${m}`);
     const ana = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Ana', 'Prueba', 'hzl', true) returning id::text as id`, [t0])).id;
     const t1 = await tel.telNuevo((x, p) => v1(x, p));
     const beto = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Beto', 'Prueba', 'hzl', true) returning id::text as id`, [t1])).id;
+    const actor = async (n) => (await v1(`select user_id::text as id from business_members where business_id = $1 and kind = 'owner' and status = 'active' and user_id is not null limit 1`, [n])).id, dueno = await actor(NEG); // quien toca es una persona (users.id)
     const miembro = (await v1(`select id::text as id from business_members where business_id = $1 order by business_members.id limit 1`, [NEG])).id;
     const item = (await v1(`select id from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [NEG])).id;
     const carro = await VH.agregar(ana, { year: 2019, make: 'honda', model: 'Accord', size: 's', mileage: 50000 });
@@ -80,7 +82,7 @@ const parte = (m) => console.log(`\n${m}`);
       return { num, id: (await v1(`select id::text as id from operations where number = $1`, [num])).id };
     };
     const ev = (op, kind, note, actor = 'member', at = null) => q(`insert into operation_events (operation_id, kind, actor, actor_id, note, at) values ($1::bigint, $2, $3, $4, $5::jsonb, coalesce($6::timestamptz, now()))`, [op, kind, actor, actor === 'member' ? miembro : null, note ? JSON.stringify(note) : null, at]);
-    const paso = (num, p, mi) => FL.citaPaso(NEG, num, p, miembro, undefined, mi);
+    const paso = (num, p, mi) => FL.citaPaso(NEG, num, p, dueno, undefined, mi);
     const d = async (num) => v1(`select status_detail as d, status as s, details->>'mi_in' as mi_in, (extract(epoch from ready_at))::bigint::text as eta from operations where number = $1`, [num]);
     const mil = async (id) => (await v1(`select mileage as mi from user_vehicles where id = $1::uuid`, [id])).mi;
 
@@ -123,7 +125,7 @@ const parte = (m) => console.log(`\n${m}`);
     ok(r4.ok && (await d(R4.num)).mi_in === null && (await v1(`select count(*)::int as n from vehicle_odometer where operation_id = $1::bigint`, [R4.id])).n === 0, 'sin millaje (es opcional): recibe y no anota nada');
     const R5 = await cita(beto, { vehiculo: otro.id });
     const antesAjeno = await mil(otro.id);
-    await FL.citaPaso('llantera-el-cibao', R5.num, 'recibido', miembro, undefined, 99999);
+    await FL.citaPaso('llantera-el-cibao', R5.num, 'recibido', dueno, undefined, 99999);
     ok((await mil(otro.id)) === antesAjeno && (await d(R5.num)).d === null, 'otro negocio con ese número: ni recibe ni anota millaje');
 
     parte('3. Regla 8 · cita_trabajando y cita_entregada, una vez por cita');
@@ -193,30 +195,34 @@ const parte = (m) => console.log(`\n${m}`);
     parte('5. Cambios 16 y 24b · «Te espera tu OK» (4 h, una vez, solo de día)');
     const tz = async (z) => q(`update cities set timezone = $1 where id = 'hzl'`, [z]);
     const zona = async (hora) => (await v1(`select name from pg_timezone_names where extract(hour from now() at time zone name) = $1 and name !~ '^(posix|Etc|SystemV)' order by name limit 1`, [hora])).name;
+    // 24 dic · El recordatorio vive en lib/estimado-silencio.ts: su llave es de la VERSIÓN que espera, y cuenta como dado cuando su marca está escrita. El plazo entero: pruebas/e2e/estimado-sin-respuesta.cjs.
+    const ES = require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/estimado-silencio.ts', { 'apps/web/lib/db.ts': B, 'apps/web/lib/acceso-db.ts': ACC, 'apps/web/lib/estimados.ts': EST });
+    const AVE = { negocio: async () => {}, cliente: async (num, tpl, v, o) => { const uid = (await v1(`select user_id::text as u from operations where number = $1`, [num])).u; pedidos.push({ uid, tpl, v: { ...v, num }, o }); if ((await q(`insert into notif_once (key) values ($1) on conflict do nothing returning key`, [`${o.unaVez}:${uid}`])).rowCount) salidos.push({ uid, tpl, v: { ...v, num }, o }); } };
+    const avisarEspera = async () => (await ES.barrerEstimadosSinRespuesta(AVE)).avisos;
     const S = await cita(ana, { vehiculo: carro.id, detalle: 'est' });
     await q(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, created_at) values ($1::bigint, 'hzl', 1, 'sent', 0, 0, 0, 0, 0, now() - interval '5 hours')`, [S.id]);
     const S2 = await cita(ana, { vehiculo: carro.id, detalle: 'est' });
     await q(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, created_at) values ($1::bigint, 'hzl', 1, 'sent', 0, 0, 0, 0, 0, now() - interval '3 hours')`, [S2.id]);
     await tz(await zona(3));
-    const noche = await EST.avisarEsperaEstimado();
+    const noche = await avisarEspera();
     ok(noche === 0 && sale('est_espera') === 0, 'a las 3 AM locales no avisa (espera a las 7)');
     await tz(await zona(12));
-    const dia = await EST.avisarEsperaEstimado();
+    const dia = await avisarEspera();
     ok(dia === 1 && sale('est_espera', S.num) === 1 && sale('est_espera', S2.num) === 0, 'a mediodía avisa el de 5 h y no el de 3 h');
-    ok(pedidos.find((x) => x.tpl === 'est_espera').o.unaVez === `est_espera:${S.id}`, 'con su llave por cita');
-    ok((await EST.avisarEsperaEstimado()) === 0 && sale('est_espera') === 1, 'la siguiente vuelta del barrido no lo repite');
+    ok(pedidos.find((x) => x.tpl === 'est_espera').o.unaVez === `est_espera:${S.id}:e${(await v1(`select id from estimates where operation_id = $1::bigint`, [S.id])).id}`, 'con su llave por versión');
+    ok((await avisarEspera()) === 0 && sale('est_espera') === 1, 'la siguiente vuelta del barrido no lo repite');
     await tz(await zona(21));
     await q(`update estimates set created_at = now() - interval '6 hours' where operation_id = $1::bigint`, [S2.id]);
-    ok((await EST.avisarEsperaEstimado()) === 0, 'a las 9 PM locales tampoco');
+    ok((await avisarEspera()) === 0, 'a las 9 PM locales tampoco');
     await tz(await zona(12));
     await q(`update operations set status_detail = 'work' where id = $1::bigint`, [S2.id]);
-    ok((await EST.avisarEsperaEstimado()) === 0, 'si ya respondió (el carro pasó a trabajar) no avisa');
+    ok((await avisarEspera()) === 0, 'si ya respondió (el carro pasó a trabajar) no avisa');
     const X = await cita(ana, { vehiculo: carro.id, detalle: 'xtra' });
     await q(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents, answered_at) values ($1::bigint, 'hzl', 1, 'answered', 0, 0, 0, 0, 0, now())`, [X.id]);
     const est = (await v1(`select id from estimates where operation_id = $1::bigint`, [X.id])).id;
     await q(`insert into estimate_lines (estimate_id, operation_id, sort, urgency, title, why, parts, parts_cents, labor_hours, is_extra, created_at)
              select $1::bigint, $2::bigint, 1, 'now', '{"es":"Balatas","en":"Pads"}'::jsonb, '{"es":"Gastadas","en":"Worn"}'::jsonb, '[]'::jsonb, 0, 1, true, now() - interval '5 hours'`, [est, X.id]).catch((e) => { ok(false, 'la línea extra de la prueba: ' + e.message); });
-    ok((await EST.avisarEsperaEstimado()) === 1 && sale('est_espera', X.num) === 1, '«algo más» (xtra) sin respuesta también avisa');
+    ok((await avisarEspera()) === 1 && sale('xtra_espera', X.num) === 1 && sale('est_espera', X.num) === 0, '«algo más» (xtra) sin respuesta también avisa, con su propio texto');
   } catch (e) { fallas++; console.log('  ✗ EXCEPCIÓN', e.stack || e); }
   finally { await C.query('rollback').catch(() => {}); await C.end(); }
   console.log(`\n${fallas ? 'FALLO' : 'OK'} taller-progreso · ${checks} comprobaciones, ${fallas} fallas`);

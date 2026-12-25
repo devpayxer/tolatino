@@ -3,6 +3,7 @@
 // rutas de «Posible estafa» / Plantones / ayudas, Notificaciones con las plantillas nuevas, Analítica › Iglesias · Bienes Raíces · Autos con
 // sus cifras contra SQL, y el triángulo (Tu herramienta → ficha, tarjeta de categoría y Buscar → Super Admin lo ve y puede pausar u ocultar)
 // en las tres. Escritorio 1360 y un pase en teléfono 390. Deja todo como lo encontró.
+const { hidratado } = require('../lib/hidratado.cjs');
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
@@ -96,11 +97,11 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   ok(await espera(() => Number(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550433' and n.tpl = 'biz_mayores_ok'`)) === m0 + 1), 'el negocio recibe «Vivienda para mayores confirmada»');
 
   // ── 3 · Licencias de las tres: por vencer y vencida vuelven a la cola; «Verificada» mueve la revisión ──
-  const L1 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at) select id, city_id, 'pa_dealer', '{}', 'valid', 'panel', 'PRUEBA-4IG-1', current_date + 5, now() - interval '3 months', now() - interval '3 months' from businesses where id = '${DEA}' returning id`).split('\n')[0];
-  const L2 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at) select id, city_id, 'pa_corredor', '{}', 'valid', 'panel', 'PRUEBA-4IG-2', current_date - 2, now() - interval '3 months', now() - interval '3 months' from businesses where id = '${INM}' returning id`).split('\n')[0];
+  const L1 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_dealer', '{}', 'valid', 'panel', 'PRUEBA-4IG-1', current_date + 5, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${DEA}' returning id`).split('\n')[0];
+  const L2 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_corredor', '{}', 'valid', 'panel', 'PRUEBA-4IG-2', current_date - 2, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${INM}' returning id`).split('\n')[0];
   // 9b-3 · Si la prueba se cae a la mitad, sus licencias de prueba igual se retiran: verificadas, autos4ic e inm4ib (barajadas después) no veían «sin verificar».
   // 9n-7 · y la de cualquier otra categoría con licencia (aquí Transporte: la CDL de un chofer), no solo las tres de 4ig.
-  const L3 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at) select id, city_id, 'cdl', '{}', 'valid', 'panel', 'PRUEBA-9N7-1', current_date + 3, now() - interval '3 months', now() - interval '3 months' from businesses where id = 'aeropuerto-seguro' returning id`).split('\n')[0];
+  const L3 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'cdl', '{}', 'valid', 'panel', 'PRUEBA-9N7-1', current_date + 3, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = 'aeropuerto-seguro' returning id`).split('\n')[0];
   process.on('exit', () => { try { sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2}, ${L3}) and status <> 'withdrawn'`); } catch { /* la base ya no está */ } });
   barrer();
   ok(sql(`select priority from queue_items where queue = 'lic' and subject_id = '${L3}' and status = 'open'`) === 'normal', '9n-7 · el barrido también reabre la licencia por vencer de otra categoría (Transporte)');
@@ -136,7 +137,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const nI = vis30('inm'), nD = vis30('dealer'), nAll = nI + nD;
   const aT = Number(sql(`select count(*) from operations where kind = 'visit' and sent_at > now() - interval '30 days' and confirmed_at is not null`));
   const ns = Number(sql(`select count(*) from operations where kind = 'visit' and sent_at > now() - interval '30 days' and status = 'done' and status_detail = 'noshow'`));
-  const vig = Number(sql(`select count(*) from licenses l join license_kinds k on k.key = l.kind join businesses bz on bz.id = l.business_id where k.category_id in ('NEG-FE','NEG-INMUEBLE','NEG-DEALER') and bz.status = 'active' and l.status = 'valid' and (l.next_review is null or l.next_review >= current_date)`));
+  const vig = Number(sql(`select count(*) from licenses l join license_kinds k on k.key = l.kind join businesses bz on bz.id = l.business_id where k.category_id in ('NEG-FE','NEG-INMUEBLE','NEG-DEALER') and bz.status = 'active' and l.status = 'valid' and licencia_vale(l.id)`));
   const [mn, mok, pn, pok] = sql(`select count(*) filter (where r.answers ? 'mudarOk'), count(*) filter (where (r.answers->>'mudarOk')::int = 1), count(*) filter (where r.answers ? 'puertaOk'), count(*) filter (where (r.answers->>'puertaOk')::int = 1) from reviews r join operations o on o.id = r.operation_id where o.kind = 'visit' and r.status <> 'removed' and r.created_at > now() - interval '30 days'`).split('|').map(Number);
   const pc = (a, b2) => (b2 ? `${Math.round((a / b2) * 100)} %` : '—');
   await ad.goto(B + '/admin/analitica?tab=ia'); await ad.getByText('SOLICITUDES DE VISITA').first().waitFor();
@@ -174,19 +175,24 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
 
   // 7b · Bienes Raíces: «Sin seguro social · aceptas ITIN».
   await yes.goto(`${B}/panel/${INM}/vendes/herramienta`); await yes.getByText('REGLAS · NO SE APAGAN', { exact: true }).first().waitFor();
-  await clic(yes.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  // Br-1 (D11): el requisito es de cada propiedad; se cambia una por una y el filtro del negocio se va cuando ninguna lo tiene.
+  const chips = yes.getByRole('button', { name: 'Sin seguro social', exact: true }), con = () => sql(`select count(*) from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${INM}' and i.removed_at is null and i.status = 'live' and not pl.ssn_required and pl.status in ('available', 'pending')`);
+  const unaPorUna = async (hasta) => { await chips.first().waitFor(); const n = await chips.count(); for (let i = 0; i < n; i++) { if (!(await chips.nth(i).isVisible())) continue;
+    // La que ya estaba como se quiere (otra prueba dejó una que sí lo pide) vuelve con un segundo toque.
+    for (let v = 0; v < 2; v++) { const x0 = Number(con()); await (await hidratado(chips.nth(i))).click(); if (!(await espera(() => Number(con()) !== x0))) return false; if ((Number(con()) > x0) === hasta) break; } } return espera(() => (hasta ? Number(con()) > 0 : con() === '0')); };
+  ok(await unaPorUna(false), 'cada propiedad en renta cambia con su propio toque');
   ok(await espera(() => !/sinssn/.test(fv(INM))), 'Bienes Raíces: apagar «Sin seguro social» quita el filtro');
   await pub.goto(`${B}/n/${INM}`); ok(await contiene(pub, 'Sí, o ITIN'), 'Bienes Raíces → ficha: «¿PIDEN SEGURO SOCIAL? Sí, o ITIN»');
   await pub.goto(`${B}/c/bienes-raices?f=sinssn`); await pub.waitForLoadState('networkidle'); ok(!(await texto(pub)).includes('Rentas Hazleton Latino'), 'Bienes Raíces → la categoría con «Sin seguro social» ya no la lista');
   await pub.goto(`${B}/buscar?cat=bienes-raices&f=sinssn&tab=biz`); await pub.waitForLoadState('networkidle'); ok(!(await texto(pub)).includes('Rentas Hazleton Latino'), 'Bienes Raíces → Buscar «Sin seguro social» ya no la muestra');
-  await clic(yes.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  ok(await unaPorUna(true), 'y se encienden igual, una por una');
   ok(await espera(() => /sinssn/.test(fv(INM))), 'encendido otra vez');
   await pub.goto(`${B}/c/bienes-raices?f=sinssn`); ok(await contiene(pub, 'Rentas Hazleton Latino'), 'la categoría la lista otra vez');
   await pub.goto(`${B}/buscar?cat=bienes-raices&f=sinssn&tab=biz`); ok(await contiene(pub, 'Rentas Hazleton Latino'), 'y Buscar también');
   await ad.goto(`${B}/admin/negocios/${INM}?tab=vende`); ok(await ve(ad.getByText(/sin seguro social/).first()), 'Bienes Raíces → Super Admin 360 lo ve');
   const PN = sql(`select i.name->>'es' from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${INM}' and pl.status = 'available' and i.status = 'live' and i.removed_at is null and i.name->>'es' not like 'Prueba%'
     and not exists (select 1 from operations o where o.kind = 'visit' and o.details->>'item_id' = i.id::text and o.status in ('pending','confirmed','change_proposed')) order by i.id limit 1`);
-  await enFila(ad, PN, 'Ocultar').click(); await decidir(ad, 'Texto contra la vivienda justa', 'Confirmar');
+  await enFila(ad, PN, 'Ocultar').click(); await clic(ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await decidir(ad, 'Texto contra la vivienda justa', 'Confirmar');
   ok(await espera(() => sql(`select status from items where name->>'es' = '${PN}' and business_id = '${INM}' and removed_at is null`) === 'hidden'), `el Super Admin oculta «${PN}»`);
   await pub.goto(`${B}/n/${INM}`); await contiene(pub, 'Rentas Hazleton Latino'); ok(!(await texto(pub)).includes(PN), 'oculta: sale de la ficha');
   await ad.goto(`${B}/admin/negocios/${INM}?tab=vende`); await enFila(ad, PN, 'Volver a mostrar').click(); await (await vis(ad.getByRole('textbox').last())).fill('Prueba 4ig: se revisó'); await clic(ad.getByRole('button', { name: 'Confirmar', exact: true }).last());
@@ -209,7 +215,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const CN = sql(`select i.name->>'es' from vehicle_listings v join items i on i.id = v.item_id where v.business_id = '${DEA}' and v.status = 'lot' and i.status = 'live' and i.removed_at is null and i.name->>'es' not like '%P4IC%'
     and not exists (select 1 from operations o where o.kind = 'visit' and o.details->>'item_id' = i.id::text and o.status in ('pending','confirmed','change_proposed'))
     and (select count(*) from items j where j.business_id = i.business_id and j.name->>'es' = i.name->>'es' and j.removed_at is null) = 1 order by i.id limit 1`);
-  await enFila(ad, CN, 'Ocultar').click(); await decidir(ad, 'Título salvage sin decirlo', 'Confirmar');
+  await enFila(ad, CN, 'Ocultar').click(); await clic(ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await decidir(ad, 'Título salvage sin decirlo', 'Confirmar');
   ok(await espera(() => sql(`select status from items where name->>'es' = '${CN}' and business_id = '${DEA}' and removed_at is null`) === 'hidden'), `el Super Admin oculta «${CN}»`);
   await pub.goto(`${B}/n/${DEA}`); await contiene(pub, 'Autos El Cibao'); ok(!(await texto(pub)).includes(CN), 'oculto: sale de la ficha');
   await ad.goto(`${B}/admin/negocios/${DEA}?tab=vende`); await enFila(ad, CN, 'Volver a mostrar').click(); await (await vis(ad.getByRole('textbox').last())).fill('Prueba 4ig: se revisó'); await clic(ad.getByRole('button', { name: 'Confirmar', exact: true }).last());
@@ -248,6 +254,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const VD = cf.url().match(/D-\d+/)[0], GD = sql(`select details->>'group_id' from operations where number = '${VD}'`);
   ok(sql(`select status || ':' || total_cents || ':' || pay_mode from operations where number = '${VD}'`) === 'pending:0:none', `visita ${VD} pedida: pendiente, $0 y sin pago`);
   await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VD}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'No se puede' }));
+  await clic(detalleOPagina(yes).getByText("No puedo ese día", { exact: true })); // Br-2 · el motivo sale de una lista cerrada
   ok(await espera(() => sql(`select status from operations where number = '${VD}'`) === 'declined'), '«No se puede» → la solicitud queda «no se puede»');
   ok(await espera(() => sql(`select count(*) from operations o where o.kind = 'visit' and o.status in ('pending','confirmed','change_proposed') and o.details->>'group_id' = '${GD}' and o.number = '${VD}'`) === '0'), 'la solicitud ya no ocupa esa hora');
   ok(await espera(() => sql(`select count(*) from notifications where ref_id = '${VD}' and tpl = 'vis_no'`) === '1'), 'le llega «No hay visita a esa hora» (ES/EN, sin cobro)');

@@ -54,6 +54,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     if (l === 'rollback') return c.query(`rollback to savepoint s${sp--}`);
     return c.query(sql, p).then((r) => { if (despues) despues(t, p ?? [], r); return r; });
   }, release: () => undefined };
+  const LIBRE = { conFotoLibre: async (_id, f) => { await f(); return true; }, fotoSeQueda: async () => false }; // S-120 · nadie retiene estas fotos; el de verdad, en retenido-no-se-borra
   const base = { db: () => ({ ...cliente, connect: async () => cliente }), tx: async (fn) => { await cliente.query('begin'); try { const r = await fn(cliente); await cliente.query('commit'); return r; } catch (e) { await cliente.query('rollback'); throw e; } } };
   const UNO = cargar('apps/web/lib/barrido-uno.ts');
   const cfg = (k) => `cfg_int('${k}')`;
@@ -91,7 +92,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 1 · puertaAbre ──
     {
-      const P = cargar('apps/web/lib/puerta.ts', { './db': base, './config': { cfgSql: cfg }, './boletos-qr': {}, './evt-comun': {}, './puerta-comun': { hora12: (x) => x }, './avisos': AVISOS, './noche-reservas': {} });
+      const P = cargar('apps/web/lib/puerta.ts', { './db': base, './config': { cfgSql: cfg }, './boletos-qr': {}, './evt-comun': {}, './puerta-comun': { hora12: (x) => x }, './puerta-aparatos': {}, './avisos': AVISOS, './noche-reservas': {} });
       const F = await fecha('1 hour', '30 minutes');
       const u1 = await usuario('Portero1'), u2 = await usuario('Portero2');
       // Sin el disparador de la invitación (la prueba no pasa por invitar y aceptar: el portero ya está activo).
@@ -105,8 +106,8 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 2 · eventoPrivado ──
     {
-      const EP = cargar('apps/web/lib/evento-privado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
-        './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
+      const EP = cargar('apps/web/lib/evento-privado.ts', { './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': base }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
+        './vista-equipo': { soloLectura: () => false }, './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
       const molde = await q1(`select id from operations where kind = 'private_event' order by id limit 1`);
       if (!molde) throw new Error('la base no tiene un evento privado (falta la semilla de pruebas)');
       const pend = async () => replica(async () => q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, respond_by, scheduled_at, duration_min, party_size, details)
@@ -160,7 +161,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const borradas = [];
       let rotaKey = null;
       const MED = { mediosListos: () => true, borrarObjeto: async (k) => { if (k === rotaKey) throw new Error('almacenamiento 503 (prueba)'); borradas.push(k); } };
-      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
+      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
       const arch = async () => { const u = await usuario('Datos'), k = `privado/exportes/${randomUUID()}.zip`;
         // Sin el disparador (al insertar, la base la deja «pendiente» y sin archivo): uno que falló con su archivo en el almacén, de hace mucho.
         return { k, id: (await replica(() => q1(`insert into data_exports (user_id, status, media_key, requested_at, error) values ($1::uuid, 'fallo', $2, now() - interval '400 days', 'prueba') returning id::text`, [u, k]))).id }; };
@@ -235,7 +236,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const borradas = [];
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './foto-libre': LIBRE, './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': { lenguaDe: async () => 'es' }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': { mediosListos: () => true }, './avisos': AVISOS, './noche-vigilar': {},
         // La llave del almacén la saca la función de verdad (P-2b): aquí se repite, y todas son «privado/a/…», que es su propia llave.
         './fotos-privadas': { DE_URL_PRIVADA: /^\/api\/medios\/privada\/([0-9a-f-]{36})$/, llaveDeUrl: (u) => (/^privado\/[a-z]\/[0-9a-f-]{36}\.jpg$/.test(u) ? u : null),
@@ -303,7 +304,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 12 · soporte: dos casos que pasaron su plazo; el aviso del primero lanza → el segundo recibe el suyo ──
     {
-      const SE = cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': {}, './compa/tapar': {}, './db': base, './panel': {}, './soporte': {}, './soporte-comun': { TEMAS: {} }, './avisos': AVISOS });
+      const SE = cargar('apps/web/lib/soporte-equipo.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './reportar': {}, './admin': {}, './compa/tapar': {}, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': base, './panel': {}, './soporte': {}, './soporte-comun': { TEMAS: {} }, './avisos': AVISOS });
       const staff = await usuario('Soporte'), cliente9 = await usuario('Cliente');
       const caso = async () => (await q1(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, assigned_staff_id, origin)
           values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() - interval '1 hour', $2::uuid, 'form') returning number as num`, [cliente9, staff])).num;
@@ -318,7 +319,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       const turnos = [];
       let rotoH = null;
-      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../db': base, '../config': {}, './interruptores': {}, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
+      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../db': base, '../config': {}, './interruptores': { frenoMensajes: async () => null, casoSql: () => 'null' }, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
         './conversacion': { turnoAuto: async (h) => { if (h === rotoH) throw new Error('modelo caído (prueba)'); turnos.push(h); return { que: 'auto' }; } } });
       const N = await negocio(`c-${RUN2}`);
       const hilo = async () => (await q1(`insert into chat_threads (user_id, business_id, compa_pending_until) values ($1::uuid, $2, '2000-01-01') returning id::text`, [await usuario('Hilo'), N])).id;
@@ -333,7 +334,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       const CA = cargar('apps/web/lib/compa/canales.ts', { '../admin': {}, '../cifrado': { descifrar: () => null, cifrar: () => Buffer.alloc(0), huella: () => '' }, '../config': { valor: async () => 30 }, '../cuenta': {},
         '../db': base, '../entorno': { ENTORNO: 'pruebas' }, './conversacion': {}, './enlace': {}, './canales-proveedor': {}, '../sms': {}, './interruptores': {}, './tapar': { TAPADO: '', tapar: (x) => ({ texto: x }) },
-        './tope': {}, '../barrido-uno': UNO });
+        './tope': {}, '../barrido-uno': UNO, './crisis': {} });
       const ent = async () => (await replica(() => q1(`insert into compa_inbound (provider, channel, provider_msg_id, signature_ok, from_hash, to_number, city_id, kind, body, received_at)
           values ('sim', 'sms', $1, true, $2, '+15705550000', 'hzl', 'text', 'hola', '2000-01-01') returning id::text`, [`b9t9b-${randomUUID()}`, crypto.randomBytes(32).toString('hex')]))).id;
       const E1 = await ent(), E2 = await ent();
@@ -350,7 +351,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const borradas = [];
-      const CP = cargar('apps/web/lib/compa/purga.ts', { '../db': base, '../barrido-uno': UNO, '../medios': MED,
+      const CP = cargar('apps/web/lib/compa/purga.ts', { '../foto-libre': LIBRE, '../db': base, '../barrido-uno': UNO, '../medios': MED,
         '../fotos-privadas': { borrarConVariantes: async (u) => { if (u === rotaUrl) throw new Error('almacenamiento 503 (prueba)'); borradas.push(u); } } });
       const u = await usuario('Borrada');
       const caso = (await replica(async () => q1(`insert into support_cases (number, user_id, city_id, topic, status, sla_due_at, origin, purged_at)
@@ -387,6 +388,10 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const EV = cargar('apps/web/lib/errores/vivo.ts', { '../config': { valor: async () => 1000000 }, '../db': base, '../avisos': AVISOS, '../barrido-uno': UNO });
       const grupo = async () => (await q1(`insert into app_error_groups (fingerprint, app, platform, kind, title, status, count, first_seen)
           values ($1, 'web', 'web', 'js', 'Error de prueba 9t9b', 'nuevo', 900000000, now()) returning id::text`, [crypto.randomBytes(20).toString('hex')])).id;
+      // 24 dic · Los errores que otra prueba de la misma base dejó sin avisar llenaban el lote de diez (la base pone en 0 la cuenta de un grupo nuevo, así que los de aquí van al
+      // final): dentro de esta transacción, que se deshace, quedan como ya avisados.
+      await c.query(`insert into app_error_alerts (group_id, kind, release, events_n, notified_n) select g.id, k.kind, coalesce(case k.kind when 'nuevo' then g.first_build else g.last_build end, ''), 1, 0
+        from app_error_groups g, (values ('nuevo'), ('regresion')) k(kind) on conflict do nothing`);
       const G1 = await grupo(), G2 = await grupo();
       sinVeneno(); veneno = (t, p) => /insert into app_error_alerts/.test(t) && String(p[0]) === G1;
       const msg = await corre(() => EV.barrerErrores(10));
@@ -549,7 +554,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 28 · ofertas: dos ofertas de reparto que vencieron; el aviso al negocio de la primera lanza → el de la segunda sale ──
     {
-      const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': {}, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true', listoParaRepartoSql: () => 'true', NUM_REPARTO: /x/ },
+      const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(base), './config': {}, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true', listoParaRepartoSql: () => 'true', NUM_REPARTO: /x/ },
         './ruta': {}, './avisos': AVISOS, './admin': {}, './ruta-servidor': {} }); // las de 9w-4 (despacho): vencerOfertas no las usa (su-persona la carga real el cargador)
       const [o1, o2] = await opsLibres(2);
       for (const o of [o1, o2]) await replica(() => c.query(`insert into delivery_offers (operation_id, business_id, city_id, expires_at, status) values ($1::bigint, $2, $3, now() - interval '1 minute', 'open')`, [o.id, o.biz, o.city]));
@@ -563,14 +568,14 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       let rotaUrl = null;
       const BCV = { borrarConVariantes: async (u) => { if (u === rotaUrl) throw new Error('almacenamiento 503 (prueba)'); } };
-      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './config': { cfgSql: cfg }, './db': base, './fotos-privadas': BCV, './medios': MED });
+      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './foto-libre': LIBRE, './config': { cfgSql: cfg }, './db': base, './fotos-privadas': BCV, './medios': MED });
       const [o] = await opsLibres(1);
       const E1 = await foto({ kind: 'delivery', owner: o.id, url: 'privado/e/ID.jpg', by: subio2 }), E2 = await foto({ kind: 'delivery', owner: o.id, url: 'privado/e/ID.jpg', by: subio2 });
       sinVeneno(); rotaUrl = `privado/e/${E1}.jpg`;
       const msg = await corre(() => RB.purgarFotosEntrega());
       ok((await mediaDe(E2)).purgada && !(await mediaDe(E1)).purgada, 'fotosEntrega: el almacén no deja borrar la primera foto y la segunda sale');
       ok(resumen(msg, 'fotosEntrega', E1), `fotosEntrega: la tarea sale fallida diciendo cuál (antes try/catch → continue, en silencio; «${msg.slice(0, 140)}»)`);
-      const MP = cargar('apps/web/lib/mensajes-purga.ts', { './db': base, './fotos-privadas': BCV, './medios': MED });
+      const MP = cargar('apps/web/lib/mensajes-purga.ts', { './foto-libre': LIBRE, './db': base, './fotos-privadas': BCV, './medios': MED });
       const M1 = await foto({ kind: 'chat', owner: 'pendiente', url: 'privado/m/ID.jpg', by: subio2 }), M2 = await foto({ kind: 'chat', owner: 'pendiente', url: 'privado/m/ID.jpg', by: subio2 });
       sinVeneno(); rotaUrl = `privado/m/${M1}.jpg`;
       const msg2 = await corre(() => MP.purgarFotosSinEnviar());
@@ -580,7 +585,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 30 · colasTomado: dos casos tomados que vencieron se sueltan con sus dos renglones de auditoría en una sola escritura ──
     {
-      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './config': { cfgSql: cfg }, './db': base, './fotos-privadas': {}, './medios': MED });
+      const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './foto-libre': LIBRE, './config': { cfgSql: cfg }, './db': base, './fotos-privadas': {}, './medios': MED });
       const quien = await usuario('Colas');
       const item = async () => (await q1(`insert into queue_items (queue, subject_kind, subject_id, status, assigned_to, assigned_at, city_id) values ('sop', 'help_request', $1, 'open', $2::uuid, '2000-01-01', 'hzl') returning id::text`,
         [`b9t9b-${randomUUID()}`, quien])).id;
@@ -609,9 +614,9 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 32 · fotosRevision: dos fotos retenidas; la primera lanza → la segunda se vuelve a revisar ──
     {
       const R0 = { on: false, p: {} };
-      const FR = cargar('apps/web/lib/fotos-revision.ts', { './avisos': AVISOS, './db': base, './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './fotos-privadas': {}, './fotos-variantes': {}, './fotos-segunda-opinion': {},
+      const FR = cargar('apps/web/lib/fotos-revision.ts', { './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': base }), './motivos-plantilla': { MOTIVO_VOLVIO: { es: '', en: '' } }, './apelaciones': { cerrarApelacionesDe: async () => [] }, './avisos': AVISOS, './db': base, './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './fotos-privadas': {}, './fotos-variantes': {}, './fotos-segunda-opinion': {},
         './medios': { ...MED, leerObjeto: async () => { throw new Error('almacenamiento 404: NoSuchKey'); } }, './moderacion': { reglasMod: async () => ({ foto1: R0, foto2: { on: true, p: {} }, foto3: R0, foto4: R0 }) }, './moderacion-img': {},
-        './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': MED, './fotos-privadas': {}, './fotos-variantes': {} }) });
+        './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './db': base, './medios': MED, './fotos-privadas': {}, './fotos-variantes': {} }) });
       const ret = async () => { const id = await foto({ kind: 'business', owner: 'b9t9b', url: '/medios/n/ID.jpg', by: subio2, privada: false, status: 'review' });
         await replica(() => c.query(`update media set rev_llave = 'privado/rev/' || id::text || '.jpg', rev_siguiente = null, rev_intentos = 0 where id = $1::uuid`, [id])); return id; };
       const X1 = await ret(), X2 = await ret();
@@ -636,7 +641,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 34 · ayudaDevuelto: dos «Me lo devolvieron» sin respuesta pasado el plazo; el aviso de cierre de la primera lanza → la segunda recibe el suyo ──
     {
-      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+      const AY = cargar('apps/web/lib/ayuda-cita.ts', { './foto-libre': LIBRE, './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': { lenguaDe: async () => 'es' }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: cfg, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
         './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './dinero-comun': {}, './medios': MED, './avisos': AVISOS, './noche-vigilar': {}, './fotos-privadas': {} });
       const ayuda = async (o) => (await replica(async () => q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, outside_refund, outside_pending_at)
           values ('H-' || (800000 + floor(random() * 99999))::int, $1::bigint, $2, $3, $4::uuid, 'otro', 'answered', 'pending', '2000-01-01') returning number as n`, [o.id, o.biz, o.city, o.uid]))).n;
@@ -650,7 +655,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 35 · repartoSolo: dos pedidos para la oferta sola que ya pasaron el tope de ofertas; «nadie» del primero lanza → el segundo sigue ──
     {
-      const RS = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async () => 0 }, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true' }, './repartidor-ofertas': {}, './avisos': AVISOS, './drive-despacho': { respaldoDrive: async () => false } });
+      const RS = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async () => 0 }, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true', yaSalioSql: () => 'false' }, './repartidor-ofertas': {}, './avisos': AVISOS, './drive-despacho': { respaldoDrive: async () => false } });
       const NADIE = /update operations set details = details \|\| jsonb_build_object\('rep_nadie', now\(\)\)/;
       sinVeneno(); falso = (t) => (/from operations o join delivery_settings d on d\.business_id = o\.business_id/.test(t) ? { rows: [{ numero: 'P9T9B-1', biz: 'b9t9b-x', n: 5 }, { numero: 'P9T9B-2', biz: 'b9t9b-x', n: 5 }], rowCount: 2 }
         : /^\s*update operations o set details = o\.details \|\| jsonb_build_object\('rec_prog', now\(\)\)/.test(t) ? { rows: [], rowCount: 0 } : null);

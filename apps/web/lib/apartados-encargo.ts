@@ -1,18 +1,22 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParteFuera } from "./partes-vivas";
 import { esAlcoholSql } from "./alcohol-comun";
-import { cuentaDe, MAX_LINEAS, NO_TASA, SinTasa, tasasDe, type ApartadoVista, type ApartarIn, type QueNegocioApt, type ResNegocioApt } from "./apartados";
+import { agotado, cuentaDe, MAX_LINEAS, NO_TASA, RELOJ, SinTasa, tasasDe, type ApartadoVista, type ApartarIn, type QueNegocioApt, type ResNegocioApt } from "./apartados";
 import { valor } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
+import { deber, tomarCobros } from "./salida-tienda";
 import { sinTasa, usd } from "./dinero-comun";
 import { cancelarEncargoNegocio, errorEncargo, fechasPosibles, guardarEncargo, leerPersonalizado, negocioEncargo, puedeCancelar, reservarEncargo, type LineaEncargo, type Personalizado } from "./encargos";
 import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoRecogido, avisarEncargoVencido, avisarPasoEncargo, cancelarEncargoCliente, terminarAceptar } from "./encargos-ciclo";
 import { diaTexto, momentoTexto } from "./encargos-comun";
 import { notaLinea } from "./nota-linea";
 import { leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { montoVisto } from "./monto-visto";
 import type { FechasEncargo } from "./pedir";
+import { AGOTADO_SQL } from "./menu";
 import { CONTROL_OK } from "./visible-publico";
 
 /* P-2, pieza 4 (DB; plan docs/diseno/plan/productos-p2.md) · Los encargos con fecha de Tiendas: un apartado (A-…) con details.como = 'encargo'. No es el
@@ -49,7 +53,7 @@ export async function fechasEncargoTienda(negocio: string, lineas: LineaEncargo[
 
 /* ── Encargar ── Una transacción: el día con su candado (reservarEncargo) → la tarjeta → la operación y sus líneas → guardarEncargo. Si algo falla después de
    retener, se suelta. */
-export type NoEncargar = { ok: false; msg: Bi; encargo?: { fecha?: true; item?: string; campo?: string } };
+export type NoEncargar = { ok: false; msg: Bi; cambio?: true; encargo?: { fecha?: true; item?: string; campo?: string } };
 export async function encargar(userId: string, f: ApartarIn, entorno: string): Promise<{ ok: true; numero: string } | NoEncargar> {
   if (!UUID.test(String(f?.clave)) || !Array.isArray(f?.lineas)) return no("Revisa tu encargo y vuelve a intentarlo.", "Check your special order and try again.");
   if (f.envio || f.plan) return no("Un encargo se recoge en la tienda y se paga en línea.", "A special order is picked up in store and paid online.");
@@ -70,19 +74,22 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);
       const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1::uuid and client_key = $2::uuid`, [userId, f.clave])).rows[0];
       if (ya) return { ok: true, numero: ya.number };
+      { const cb = await llaveCambiada(c, userId, f.clave, "apartado", f.negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
       const esperando = (await c.query<{ n: number }>(`select count(*)::int as n from operations o where o.user_id = $1::uuid and o.kind = 'hold' and o.status = 'pending' and o.respond_by > now() and ${ES_ENCARGO}`, [userId])).rows[0]!.n;
       if (esperando >= MAX_ESPERANDO) return no(`Tienes ${MAX_ESPERANDO} encargos esperando respuesta. Espera a que te contesten.`, `You have ${MAX_ESPERANDO} special orders waiting for a reply. Wait for an answer.`);
       const res = await reservarEncargo(c, { negocio: f.negocio, userId, modo: "pickup", fecha: f.encargo?.fecha, hora: f.encargo?.hora, lineas: L.map((l) => ({ item: l.item, q: l.qty, campos: l.campos })) });
       if (!res.ok) return { ok: false, msg: res.msg, encargo: { ...(res.fecha ? { fecha: true as const } : {}), ...(res.item ? { item: res.item } : {}), ...(res.campo ? { campo: res.campo } : {}) } };
       const plan = res.plan, ids = [...new Set(L.map((l) => l.item))];
-      const I = new Map((await c.query<{ id: string; n: Bi; p: number; sin: boolean }>(
-        `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p from items
+      const I = new Map((await c.query<{ id: string; n: Bi; p: number; sin: boolean; ago: boolean }>(
+        `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items
           where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' and shop_kind is distinct from 'plan' and ${CONTROL_OK("items")}`,
         [f.negocio, ids, userId])).rows.map((x) => [x.id, x]));
       const falta = ids.find((x) => !I.has(x));
       if (falta) return { ...no("Algo de tu encargo ya no está en la tienda. Revísalo.", "Something in your special order is no longer in the store. Check it."), encargo: { item: falta } };
       const sin = ids.map((x) => I.get(x)!).find((x) => x.sin); // porción C (regla 12) · sin tasa no se vende
       if (sin) { const t = sinTasa(sin.n); return { ...no(t.es, t.en), encargo: { item: sin.id } }; }
+      const ago = ids.map((x) => I.get(x)!).find((x) => x.ago); // TIE-0 · S1 · lo marcado «Agotado» tampoco se encarga
+      if (ago) return { ok: false, msg: agotado(ago.n), encargo: { item: ago.id } };
       // La talla o el color se elige igual que en un apartado; lo que queda hoy no cuenta: se hace para su día.
       const V = (await c.query<{ id: string; item: string; label: string }>(`select id::text, item_id::text as item, label from item_variants where item_id = any($1::bigint[]) and removed_at is null order by item_variants.id`, [ids])).rows;
       for (const l of L) {
@@ -90,9 +97,11 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
         if (vs.length && !vs.some((v) => v.id === l.v)) return { ...no(`Elige la talla de «${it.n.es}».`, `Choose the size of “${it.n.en || it.n.es}”.`), encargo: { item: l.item } };
         if (!vs.length && l.v != null) return { ...no("Ese artículo no tiene tallas.", "That item has no sizes."), encargo: { item: l.item } };
       }
-      // P-1 · El impuesto de cada artículo en la ciudad del negocio, por línea. Si el total que vio no es el de ahora, no se retiene nada.
+      // P-1 · El impuesto de cada artículo en la ciudad del negocio, por línea. Si ahora es más que el total que vio (o no llegó), no se retiene nada (monto-visto.ts).
       const tasa = await tasasDe(c, f.negocio, ids, null), cta = cuentaDe(L.map((l) => ({ p: I.get(l.item)!.p, qty: l.qty, tax: tasa.get(l.item)! })), null);
-      if (f.visto !== cta.total) return no(`Cambió el total: ahora son ${usd(cta.total)}. Revísalo y vuelve a enviarlo.`, `The total changed: it is now ${usd(cta.total)}. Check it and send it again.`);
+      const vio = montoVisto({ total: f.visto }, { total: cta.total });
+      if (!vio.vale) await cob.soltarVerificacionVieja(c, userId, f.clave);
+      if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };
       if (cta.total < 50) return no("Este monto es muy bajo para pagarlo en línea.", "This amount is too low to pay online.");
       const numero = `A-${(await c.query<{ n: string }>(`select nextval('hold_seq')::text as n`)).rows[0]!.n}`;
       const ret = await cob.retenerPedido({ negocio: f.negocio, cuenta: T.cuenta, clave: f.clave, total: cta.total, subtotal: cta.sub, pm, userId, numero, tipo: "apt" }, c);
@@ -107,7 +116,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       const op = (await c.query<{ id: string }>(
         `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, respond_by, customer_note, details, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test)
          values ($1, 'hold', $2, $3, $4::uuid, 'pending', 'sent', 'pickup', $5::timestamptz, $5::timestamptz, $6::timestamptz, $7, $8::jsonb, $9, $10, $11, 'app', $12::uuid, $13) returning id::text`,
-        [numero, T.ciudad, f.negocio, userId, plan.para, plan.respondBy, nota.nota, JSON.stringify({ como: "encargo", dia: plan.fecha, hora: h * 60 + m, sms: f.sms !== false, imp: true }), cta.sub, cta.imp, cta.total, f.clave, entorno !== "produccion"])).rows[0]!.id;
+        [numero, T.ciudad, f.negocio, userId, plan.para, plan.respondBy, nota.nota, JSON.stringify({ ...(vio.bajo ? { bajo: true } : {}), como: "encargo", dia: plan.fecha, hora: h * 60 + m, sms: f.sms !== false, imp: true }), cta.sub, cta.imp, cta.total, f.clave, entorno !== "produccion"])).rows[0]!.id;
       await cob.registrarRetencion(c, { opId: op, userId, negocio: f.negocio, city: T.ciudad, total: cta.total, comision: ret.comision, r: ret, pm });
       const lineas: string[] = [];
       for (const l of L) {
@@ -119,6 +128,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2::uuid, $3::jsonb)`,
         [op, userId, JSON.stringify({ es: `Mandó el encargo · se retuvieron ${usd(cta.total)}`, en: `Sent the special order · ${usd(cta.total)} held` })]);
       nuevo = true;
+      await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
       return { ok: true, numero };
     });
     if (!r.ok && retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);
@@ -199,6 +209,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
   if (a?.que !== "tengo" && a?.que !== "no" && a?.que !== "listo") return no("Un encargo no se cambia: acéptalo como lo pidió o di que no puedes.", "A special order cannot be changed: accept it as requested or say you cannot.");
   const p = PASOS[a.que];
   const r = await tx(async (c): Promise<{ ok: true } | { ok: false; msg: Bi }> => {
+    if (a.que === "no") await tomarCobros(c, x.op);
     const o = await conCandado(c, x.op, negocio);
     if (!o) return no("Ese encargo no existe.", "That special order does not exist.");
     const mal = p.puede(o);
@@ -206,6 +217,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
     await c.query(`update operations set status = case $2::text when 'accepted' then 'confirmed' when 'declined' then 'declined' else status end, stage = case $2::text when 'accepted' then 'accepted' when 'ready' then 'ready' else stage end,
         answered_at = case when $2::text = 'ready' then answered_at else now() end, confirmed_at = case when $2::text = 'accepted' then now() else confirmed_at end, updated_at = now() where id = $1::bigint`, [x.op, p.ev]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, 'business', $3::uuid, $4::jsonb)`, [x.op, p.ev, actorId, JSON.stringify(p.nota)]);
+    if (a.que === "no") await deber(c, { opId: x.op, idem: `ccx-${x.op}`, motivo: { es: "La tienda no pudo aceptar el encargo", en: "The store could not accept the special order" }, por: "business", actorId });
     await alGuardar?.(c);
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
@@ -259,8 +271,10 @@ async function entregarEncargo(x: XApt, negocio: string, a: { codigo?: string | 
 /* ── La tienda no contestó a tiempo ── (apartados › barrerApartados) No toca las existencias: no las había tomado. */
 export async function soltarSinRespuesta(op: string): Promise<boolean> {
   const ok = await tx(async (c) => {
+    await tomarCobros(c, op);
     const u = await c.query(`update operations o set status = 'expired', status_detail = 'sin_respuesta', cancelled_at = now(), cancelled_by = 'system', updated_at = now() where o.id = $1::bigint and o.kind = 'hold' and o.status = 'pending' and o.respond_by <= clock_timestamp() and ${ES_ENCARGO}`, [op]);
     if (u.rowCount) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'expired', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "La tienda no contestó a tiempo", en: "The store did not answer in time" })]);
+    if (u.rowCount) await deber(c, { opId: op, idem: `ccx-${op}`, motivo: { es: "La tienda no contestó a tiempo", en: "The store did not answer in time" }, por: "policy", actorId: null });
     return !!u.rowCount;
   });
   if (ok) await avisarEncargoVencido(op);

@@ -38,6 +38,10 @@ export function pasoSrv(p: { t: string; s?: string; v?: string } & PasoSrv): Ext
 const tecla = (fn?: Fn) => fn ? (e: React.KeyboardEvent<HTMLElement>) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); fn(); } } : undefined;
 const K: CSSProperties = { font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" };
 
+/* 23 dic · Las pestañas son UNA parada del tabulador (la elegida; si no hay, la primera) y entre ellas se va con las flechas. Sin esto, las del Super Admin
+   y las del panel no se alcanzaban con el teclado (axe «scrollable-region-focusable», 50 pantallas). Prueba: axe23d. */
+const foco = (L: { on: boolean }[], i: number) => (L[i]!.on || (i === 0 && !L.some((x) => x.on)) ? 0 : -1);
+
 /* 9c · Las flechas entre pestañas (como __ds_scope.__flechas del sistema y flechas() de apps/web/lib/tec.ts): ← → en círculo, Inicio y Fin. */
 function flechas(e: React.KeyboardEvent<HTMLElement>) {
   const k = e.key;
@@ -63,14 +67,17 @@ export type Bloque =
   | { type: "hero"; t: string; s?: string; kn?: number; ph?: string; ini?: string; st: string; stFg: string; stDot: string; plan?: string; planV?: string; kpis: { v: string; k: string; s?: string; sFg?: string; onClick?: Fn }[]; acts: { l: string; icon: string; bg?: string; fg?: string; onClick?: Fn }[] }
   | { type: "kpis"; cols?: string; items: { k: string; v: string; s?: string; sFg?: string; bg?: string; fg?: string; bd?: string; onClick?: Fn }[] }
   | { type: "tabs"; items: { l: string; n?: string; on: boolean; onClick: Fn }[] }
-  | { type: "chips"; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
-  | { type: "group"; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
+  | { type: "chips"; ancla?: string; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
+  | { type: "group"; ancla?: string; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
   | { type: "rows"; k?: string; link?: string; onLink?: Fn; cols?: string; gap?: string; items: Fila[] }
-  | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn }
+  /* 24 dic · falta: es el porqué de un «Guardar» apagado; el panel en el teléfono la pone en la barra de «Guardar», a la vista. */
+  | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn; falta?: boolean; ver?: boolean /* al salir, la pantalla baja hasta ella */ }
   // 8i · Sin cta: el mismo aviso PRO, solo informativo (dentro de las apps de las tiendas no se ofrece comprar Pro).
   | { type: "lock"; t: string; s: string; cta?: string; onCta?: Fn }
   | { type: "kv"; cols?: number; items: { k: string; v: string; fg?: string }[] }
   // 23 nov · oculto: el campo no muestra lo escrito (una llave que se pega); mismo aspecto, sin autocompletar, sin corrector y sin mayúscula automática.
+  | ({ type: "dinero" } & CampoDineroProps)
+  | ({ type: "cantidad" } & CampoCantidadProps)
   | { type: "field"; k: string; val: string; onChange: (v: string) => void; ph?: string; area?: boolean; rows?: number; count?: string; help?: string; lock?: boolean; pre?: string; suf?: string; im?: string; max?: number; oculto?: boolean }
   /* 21 nov · srv: un paso que GUARDA EN EL SERVIDOR en cada toque (ver pasoSrv). Sin srv, onM/onP mandan (estado local de la pantalla). */
   | { type: "step"; t: string; s?: string; v: string; onM: Fn; onP: Fn; srv?: PasoSrv }
@@ -121,7 +128,20 @@ export type Bloque =
 
 const toque = (on: boolean): CSSProperties => ({ width: 42, height: 24, borderRadius: 99, background: on ? "var(--tl-ink)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: "pointer", transition: "background .2s" });
 const bolita = (on: boolean): CSSProperties => ({ position: "absolute", top: 3, left: 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", transform: `translateX(${on ? 18 : 0}px)`, transition: "transform .2s" });
-const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.08)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
+/* Una nota con `ver`: cuando sale, la pantalla baja hasta ella (una confirmación al final de una hoja larga no se queda sin ver). */
+const llevaAqui = (el: HTMLElement | null) => { el?.scrollIntoView?.({ block: "center" }); };
+const NOTA = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)", "info"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)", "check"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)", "warning"], danger: ["rgba(192,57,43,.06)", "var(--tl-danger)", "warning"], ink: ["var(--tl-ink)", "var(--tl-white)", "bolt"] } as const;
+/* 24 dic · Doble toque en un botón de una fila: al contestar la primera, la lista sube y el segundo toque caía en la MISMA posición sobre la fila de otra persona (aceptaba su pedido).
+   Un toque en el mismo lugar, sobre otra fila y a menos de 600 ms del anterior, no cuenta. El teclado (detail 0) no pasa por aquí. */
+let ultimoToque = { t: 0, x: 0, y: 0, fila: "" };
+const toqueDeRebote = (e: React.MouseEvent | undefined, fila: string): boolean => {
+  if (!e || !e.detail) return false;
+  const a = ultimoToque, t = Date.now(), rebote = t - a.t < 600 && a.fila !== fila && Math.abs(e.clientX - a.x) < 48 && Math.abs(e.clientY - a.y) < 48;
+  if (!rebote) ultimoToque = { t, x: e.clientX, y: e.clientY, fila };
+  return rebote;
+};
+/* El rol y el teclado de lo que se toca; el onClick va en la caja de afuera, y desde aquí sube solo. */
+const BOTON = (fn?: Fn) => (fn ? { role: "button", tabIndex: 0, onKeyDown: tecla(fn) } as const : {});
 const para = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 /* 10 dic (W4, LAUNCH «Interruptores con el mismo patrón en el panel y el admin») · El interruptor del sistema ESPERA SU ACCIÓN. Decenas de `onTg: () => run(… !x.on …)`
@@ -223,6 +243,15 @@ function Paso({ b }: { b: Extract<Bloque, { type: "step" }> }): ReactNode {
     </div>);
 }
 
+/* Lo que va a la derecha de una fila: su etiqueta y, detrás, el precio, la cantidad, el interruptor y la flecha. */
+const etiquetaFila = (x: Fila) => (x.tag ? <Tag tone={x.tone ?? "neutral"}>{x.tag}</Tag> : null);
+const restoFila = (x: Fila, tg: boolean, chev: boolean, gris: string) => <>
+  {x.r ? <span style={{ font: "800 15px/1 Sora,sans-serif", flex: "none", textAlign: "right", color: x.dim ? gris : undefined }}>{x.r}</span> : null}
+  {x.qv !== undefined ? <span onClick={para} style={{ flex: "none" }}><QtyStepper value={x.qv} size="sm" onDec={x.onQm} onInc={x.onQp} /></span> : null}
+  {tg ? <Interruptor on={!!x.tgOn} label={x.t} busy={x.tgBusy} onTg={x.onTg} /> : null}
+  {chev ? <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /> : null}
+  {x.lock ? <Chip variant="pro">PRO</Chip> : null}
+</>;
 export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNode {
   switch (b.type) {
     case "pieza": return <div data-bloque="pieza">{b.el}</div>;
@@ -273,10 +302,10 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
           </div>
         ))}
       </div>);
-    case "head": return (
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, paddingTop: 2 }}>
+    case "head": return ( // 24 dic · En un teléfono angosto (320) el botón baja de renglón en vez de tapar el título.
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 12, paddingTop: 2 }}>
         {b.onBack ? <span role="button" aria-label="Atrás" onClick={b.onBack} tabIndex={0} onKeyDown={tecla(b.onBack)} style={{ width: 36, height: 36, borderRadius: 12, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none", marginTop: 2 }}><Icon name="chevronLeft" size={17} strokeWidth={2} /></span> : null}
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
+        <div style={{ flex: "1 1 100px", minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
           {b.eye ? <span style={{ ...K, color: "rgba(11,14,18,.6)" }}>{b.eye}</span> : null}
           <h1 style={{ margin: 0, font: `800 ${b.h1 ?? h1}px/1.12 Sora,sans-serif`, letterSpacing: "-.035em" }}>{b.t}</h1>
           {b.s ? <span style={{ font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.s}</span> : null}
@@ -309,26 +338,26 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
     case "kpis": return (
       <div style={{ display: "grid", gridTemplateColumns: b.cols ?? "repeat(2,minmax(0,1fr))", gap: 8 }}>
         {b.items.map((x, i) => (
-          <div key={i} role={x.onClick ? "button" : undefined} onClick={x.onClick} style={{ minWidth: 0, padding: "13px 14px", borderRadius: 16, background: x.bg ?? "var(--tl-white)", color: x.fg ?? "var(--tl-ink)", border: x.bd ?? "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 5, cursor: x.onClick ? "pointer" : "default" }}>
+          <div key={i} role={x.onClick ? "button" : undefined} onClick={x.onClick} tabIndex={x.onClick ? 0 : undefined} onKeyDown={tecla(x.onClick)} style={{ minWidth: 0, padding: "13px 14px", borderRadius: 16, background: x.bg ?? "var(--tl-white)", color: x.fg ?? "var(--tl-ink)", border: x.bd ?? "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 5, cursor: x.onClick ? "pointer" : "default" }}>
             <span style={{ font: `700 8.5px ${MONO}`, letterSpacing: ".12em", opacity: 0.62 }}>{x.k}</span>
             <span style={{ font: "800 22px/1 Sora,sans-serif", letterSpacing: "-.03em" }}>{x.v}</span>
-            {x.s ? <span style={{ font: "600 11px/1.3 Manrope,sans-serif", color: x.sFg ?? x.fg ?? "rgba(11,14,18,.6)", opacity: !x.sFg && x.fg ? 0.7 : 1 }}>{x.s}</span> : null}
+            {x.s ? <span style={{ font: "600 11px/1.3 Manrope,sans-serif", color: x.sFg === "var(--tl-danger)" && x.bg === "var(--tl-ink)" ? "var(--tl-pro)" : x.sFg ?? x.fg ?? "rgba(11,14,18,.6)", opacity: !x.sFg && x.fg ? 0.7 : 1 }}>{x.s}</span> : null}
           </div>))}
       </div>);
     case "tabs": return (
       <div className="d2hs" role="tablist" onKeyDown={flechas} style={{ display: "flex", gap: 6, overflowX: "auto", margin: "0 -2px", padding: 2, scrollbarWidth: "none" }}>
         {b.items.map((x, i) => (
-          <span key={i} role="tab" aria-selected={x.on} onClick={x.onClick} style={{ flex: "none", height: 36, padding: "0 13px", borderRadius: 12, background: x.on ? "var(--tl-ink)" : "var(--tl-white)", color: x.on ? "var(--tl-white)" : "var(--tl-ink)", border: x.on ? "1px solid var(--tl-ink)" : "1px solid rgba(11,14,18,.1)", display: "flex", alignItems: "center", gap: 7, font: "700 12.5px Manrope,sans-serif", cursor: "pointer", whiteSpace: "nowrap", boxSizing: "border-box" }}>
+          <span key={i} role="tab" aria-selected={x.on} tabIndex={foco(b.items, i)} onClick={x.onClick} onKeyDown={tecla(x.onClick)} style={{ flex: "none", height: 36, padding: "0 13px", borderRadius: 12, background: x.on ? "var(--tl-ink)" : "var(--tl-white)", color: x.on ? "var(--tl-white)" : "var(--tl-ink)", border: x.on ? "1px solid var(--tl-ink)" : "1px solid rgba(11,14,18,.1)", display: "flex", alignItems: "center", gap: 7, font: "700 12.5px Manrope,sans-serif", cursor: "pointer", whiteSpace: "nowrap", boxSizing: "border-box" }}>
             {x.l}{x.n ? <span style={{ font: `800 10px ${MONO}`, opacity: 0.75 }}>{x.n}</span> : null}
           </span>))}
       </div>);
     case "chips": return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", flexDirection: "column", gap: 8 }}>
         {b.k ? <span style={{ ...K, display: "flex", justifyContent: "space-between", gap: 10 }}><span>{b.k}</span>{b.help ? <span style={{ fontWeight: 600, letterSpacing: ".06em" }}>{b.help}</span> : null}</span> : null}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{b.items.map((x, i) => <Chip key={i} variant={x.v} onClick={x.onClick}>{x.l}</Chip>)}</div>
       </div>);
     case "group": return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: b.first ? 0 : 14, borderTop: b.first ? "none" : "1px solid rgba(11,14,18,.08)", marginTop: b.first ? 0 : 6 }}>
+      <div data-ancla={b.ancla} style={{ scrollMarginTop: 96, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: b.first ? 0 : 14, borderTop: b.first ? "none" : "1px solid rgba(11,14,18,.08)", marginTop: b.first ? 0 : 6 }}>
         <span style={K}>{b.k}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 16, flex: "none" }}>
           {b.link2 ? <span role="button" onClick={b.onLink2} tabIndex={0} onKeyDown={tecla(b.onLink2)} style={{ font: "700 12px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{b.link2}</span> : null}
@@ -341,30 +370,27 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
         {/* 9w-12e · Cada fila es un elemento de la lista (lectores de pantalla: «lista, N elementos»; sin filas, sin rol: una lista vacía no se anuncia). Las pruebas buscan la fila de una persona por
             role=listitem (pruebas/lib/fila.cjs): con un <div> cualquiera, la lista entera puede pasar por la fila y el botón ser el de otra (beta8f). */}
         <div role={b.items.length ? "list" : undefined} style={{ display: "grid", gridTemplateColumns: b.cols ?? "minmax(0,1fr)", gap: b.gap ?? "8px" }}>
-          {b.items.map((x, i) => { const tg = x.tgOn !== undefined, chev = x.chev !== undefined ? x.chev : !!x.onClick && !x.acts && !tg; return (
-            <div key={x.key ?? i} role="listitem" style={{ minWidth: 0, padding: x.compact ? "10px 12px" : "13px 14px", borderRadius: x.compact ? 14 : 17, background: x.bg ?? "var(--tl-white)", border: x.bd ?? "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 11, opacity: x.dim ? 0.55 : 1 }}>
-              <div role={x.onClick ? "button" : undefined} onClick={x.onClick} style={{ display: "flex", alignItems: "center", gap: 12, cursor: x.onClick ? "pointer" : "default" }}>
+          {b.items.map((x, i) => { const tg = x.tgOn !== undefined, dentro = !!x.sel || x.qv !== undefined || tg, gris = "rgba(11,14,18,.6)", chev = x.chev !== undefined ? x.chev : !!x.onClick && !x.acts && !tg, varios = [x.tag, x.r, x.qv !== undefined, tg].filter(Boolean).length > 1; return (
+            <div key={x.key ?? i} role="listitem" style={{ minWidth: 0, padding: x.compact ? "10px 12px" : "13px 14px", borderRadius: x.compact ? 14 : 17, background: x.bg ?? "var(--tl-white)", border: x.bd ?? "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 11 }}>
+              {/* 23 dic · Un botón no lleva otro control dentro: si la fila trae casilla, cantidad o interruptor, el botón es el texto (tocar el resto de la fila hace lo mismo). */}
+              <div {...(dentro ? {} : BOTON(x.onClick))} onClick={x.onClick} style={{ display: "flex", flexWrap: varios ? "wrap" : "nowrap", alignItems: "center", gap: varios ? "9px 12px" : 12, cursor: x.onClick ? "pointer" : "default" }}>
                 {x.sel ? <SelectBox on={x.sel.on} onClick={x.sel.onClick} /> : null}
-                {x.img || x.imgIni ? <span style={{ width: x.imgW ?? "44px", height: x.imgW ?? "44px", borderRadius: 13, backgroundImage: fotoCss(x.img, parseInt(String(x.imgW ?? 44)) || 44), backgroundSize: "cover", backgroundPosition: "center", backgroundColor: "var(--tl-photo-bg)", flex: "none", display: "grid", placeItems: "center", font: "800 15px/1 Sora,sans-serif", color: "rgba(11,14,18,.6)" }}>{x.img ? "" : x.imgIni}</span>
-                  : x.icon ? <span style={{ width: 40, height: 40, borderRadius: 12, background: x.ibg ?? "rgba(75,55,245,.08)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={x.icon} size={18} color={x.ifg ?? "var(--tl-action)"} /></span> : null}
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: x.tFg ?? "var(--tl-ink)", overflowWrap: "anywhere" }}>{x.t}</span>
+                {x.img || x.imgIni ? <span style={{ width: x.imgW ?? "44px", height: x.imgW ?? "44px", borderRadius: 13, backgroundImage: fotoCss(x.img, parseInt(String(x.imgW ?? 44)) || 44), backgroundSize: "cover", backgroundPosition: "center", backgroundColor: "var(--tl-photo-bg)", flex: "none", display: "grid", placeItems: "center", font: "800 15px/1 Sora,sans-serif", color: "rgba(11,14,18,.6)", opacity: x.dim && x.img ? 0.55 : 1 }}>{x.img ? "" : x.imgIni}</span>
+                  : x.icon ? <span style={{ width: 40, height: 40, borderRadius: 12, background: x.ibg ?? "rgba(75,55,245,.08)", display: "grid", placeItems: "center", flex: "none", opacity: x.dim ? 0.55 : 1 }}><Icon name={x.icon} size={18} color={x.ifg ?? "var(--tl-action)"} /></span> : null}
+                {/* HGR-52 · Con dos o más a la derecha (etiqueta, precio, cantidad, interruptor), el texto guarda al menos 110 px: si no caben a su lado, bajan juntos a otro renglón. */}
+                <span {...(dentro ? BOTON(x.onClick) : {})} style={{ flex: varios ? "1000 1 110px" : 1, minWidth: 0 }}>
+                  <span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: x.dim ? gris : x.tFg ?? "var(--tl-ink)", overflowWrap: "anywhere" }}>{x.t}</span>
                   {x.s ? <span style={{ display: "block", marginTop: 3, font: "500 12.5px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)", overflowWrap: "anywhere" }}>{x.s}</span> : null}
                   {x.m ? <span style={{ display: "block", marginTop: 4, font: `600 9.5px ${MONO}`, letterSpacing: ".06em", color: x.mFg ?? "rgba(11,14,18,.6)", overflowWrap: "anywhere" }}>{x.m}</span> : null}
                 </span>
-                {x.tag ? <Tag tone={x.tone ?? "neutral"}>{x.tag}</Tag> : null}
-                {x.r ? <span style={{ font: "800 15px/1 Sora,sans-serif", flex: "none", textAlign: "right" }}>{x.r}</span> : null}
-                {x.qv !== undefined ? <span onClick={para} style={{ flex: "none" }}><QtyStepper value={x.qv} size="sm" onDec={x.onQm} onInc={x.onQp} /></span> : null}
-                {tg ? <Interruptor on={!!x.tgOn} label={x.t} busy={x.tgBusy} onTg={x.onTg} /> : null}
-                {chev ? <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /> : null}
-                {x.lock ? <Chip variant="pro">PRO</Chip> : null}
+                {varios ? <span style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }}>{etiquetaFila(x)}<span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>{restoFila(x, tg, chev, gris)}</span></span> : <>{etiquetaFila(x)}{restoFila(x, tg, chev, gris)}</>}
               </div>
-              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: { stopPropagation?: () => void }) => { e?.stopPropagation?.(); a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
+              {x.acts?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{x.acts.map((a, j) => <Button key={j} variant={a.v ?? "secondary"} size="sm" icon={a.icon ?? undefined} disabled={a.off} onClick={(e?: React.MouseEvent) => { e?.stopPropagation?.(); if (!toqueDeRebote(e, `${x.key ?? ""}|${x.t}|${x.s ?? ""}`)) a.onClick?.(); }}>{a.l}</Button>)}</div> : null}
             </div>); })}
         </div>
       </div>);
     case "note": { const T = NOTA[b.tone ?? "info"]; return (
-      <div style={{ padding: "13px 14px", borderRadius: 16, background: T[0], color: T[1], display: "flex", alignItems: "center", gap: 11 }}>
+      <div ref={b.ver ? llevaAqui : undefined} style={{ padding: "13px 14px", borderRadius: 16, background: T[0], color: T[1], display: "flex", alignItems: "center", gap: 11 }}>
         <Icon name={b.icon ?? T[2]} size={18} color={T[1]} />
         <span style={{ flex: 1, minWidth: 0, font: "600 13px/1.45 Manrope,sans-serif", overflowWrap: "anywhere" }}>{b.t}</span>
         {b.cta ? <span role="button" onClick={b.onCta} tabIndex={0} onKeyDown={tecla(b.onCta)} style={{ font: "800 12.5px Manrope,sans-serif", color: b.tone === "ink" ? "var(--tl-signal)" : "var(--tl-action)", cursor: "pointer", flex: "none" }}>{b.cta}</span> : null}
@@ -384,14 +410,16 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
       <label style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <span style={{ ...K, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}><span style={{ display: "flex", alignItems: "center", gap: 7 }}>{b.k}{b.lock ? <Chip variant="pro">PRO</Chip> : null}</span>{b.count ? <span style={{ fontWeight: 600 }}>{b.count}</span> : null}</span>
         {b.area ? <textarea aria-label={b.k} value={b.val} onChange={(e) => b.onChange(e.target.value.slice(0, b.max ?? 300))} placeholder={b.ph} rows={b.rows ?? 3} disabled={b.lock} style={{ width: "100%", boxSizing: "border-box", padding: "12px 15px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", outline: "none", resize: "none", background: bg, font: "500 14.5px/1.55 Manrope,sans-serif", color: "var(--tl-ink)" }} />
-          : <span style={{ height: 50, padding: "0 15px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", background: bg, display: "flex", alignItems: "center", gap: 8, boxSizing: "border-box" }}>
+          : <span data-foco-marco style={{ height: 50, padding: "0 15px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", background: bg, display: "flex", alignItems: "center", gap: 8, boxSizing: "border-box" }}>
               {b.pre ? <span style={{ font: "800 16px Sora,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.pre}</span> : null}
-              <input aria-label={b.k} value={b.val} onChange={(e) => b.onChange(e.target.value.slice(0, b.max ?? 80))} placeholder={b.ph} disabled={b.lock} inputMode={(b.im ?? "text") as "text"}
+              <input data-foco="caja" aria-label={b.k} value={b.val} onChange={(e) => b.onChange(e.target.value.slice(0, b.max ?? 80))} placeholder={b.ph} disabled={b.lock} inputMode={(b.im ?? "text") as "text"}
                 {...(b.oculto ? { type: "password", autoComplete: "off", spellCheck: false, autoCapitalize: "off", autoCorrect: "off", "data-oculto": "1" } : {})} style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", font: "700 15px Manrope,sans-serif", color: "var(--tl-ink)" }} />
               {b.suf ? <span style={{ font: `700 11px ${MONO}`, color: "rgba(11,14,18,.6)" }}>{b.suf}</span> : null}
             </span>}
         {b.help ? <span style={{ font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.help}</span> : null}
       </label>); }
+    case "dinero": return <CampoDinero {...b} />;
+    case "cantidad": return <CampoCantidad {...b} />;
     case "step": return <Paso b={b} />;
     case "photos": return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -412,9 +440,11 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
       <div style={{ border: "1px solid rgba(11,14,18,.08)", borderRadius: 18, background: "var(--tl-white)", overflow: "hidden" }}>
         {b.items.map((x, i) => (
           <div key={i} style={{ borderBottom: "1px solid rgba(11,14,18,.06)" }}>
-            <div role="button" onClick={x.onOpen} tabIndex={0} onKeyDown={tecla(x.onOpen)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", cursor: "pointer" }}>
+            <div onClick={x.onOpen} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", cursor: "pointer" }}>
+              <span {...BOTON(x.onOpen)} aria-expanded={!!x.open} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
               <span style={{ width: 92, flex: "none", display: "flex", alignItems: "center", gap: 6, font: "700 13.5px Manrope,sans-serif" }}>{x.d}{x.today ? <span style={{ font: `800 8.5px ${MONO}`, letterSpacing: ".1em", color: "var(--tl-action)" }}>{b.todayL}</span> : null}</span>
               <span style={{ flex: 1, minWidth: 0, font: "600 13px Manrope,sans-serif", color: x.hFg ?? "var(--tl-ink)" }}>{x.h}</span>
+              </span>
               <Interruptor on={x.on} label={x.d} onTg={x.onTg} />
             </div>
             {x.open ? (
@@ -447,11 +477,11 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
         {b.cta ? <span role="button" onClick={b.onCta} tabIndex={0} onKeyDown={tecla(b.onCta)} style={{ marginTop: 6, font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{b.cta}</span> : null}
       </div>);
     case "rvar": return (
-      <div style={{ padding: "13px 14px", borderRadius: 17, background: "var(--tl-white)", border: b.open ? "1.5px solid var(--tl-ink)" : "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 11, opacity: b.on ? 1 : 0.7 }}>
+      <div style={{ padding: "13px 14px", borderRadius: 17, background: "var(--tl-white)", border: b.open ? "1.5px solid var(--tl-ink)" : "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 11 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <span role="button" onClick={b.onClick} tabIndex={0} onKeyDown={tecla(b.onClick)} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
-            <span style={{ width: 40, height: 40, flex: "none", borderRadius: 12, background: "rgba(75,55,245,.08)", display: "grid", placeItems: "center" }}><Icon name={b.icon} size={18} color="var(--tl-action)" /></span>
-            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: "var(--tl-ink)" }}>{b.t}</span><span style={{ display: "block", marginTop: 2, font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.s}</span></span>
+            <span style={{ width: 40, height: 40, flex: "none", borderRadius: 12, background: "rgba(75,55,245,.08)", display: "grid", placeItems: "center", opacity: b.on ? 1 : 0.7 }}><Icon name={b.icon} size={18} color="var(--tl-action)" /></span>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: b.on ? "var(--tl-ink)" : "rgba(11,14,18,.6)" }}>{b.t}</span><span style={{ display: "block", marginTop: 2, font: "500 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.s}</span></span>
           </span>
           <Interruptor on={b.on} label={b.t} onTg={b.onTg} stop={false} />
         </div>
@@ -464,10 +494,10 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
     case "evbuy": return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {b.items.map((x, i) => (
-          <div key={x.key ?? i} style={{ padding: "13px 14px", borderRadius: 17, background: "var(--tl-white)", border: x.pend ? "1.5px solid var(--tl-ink)" : x.open ? "1.5px solid rgba(11,14,18,.5)" : "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 10, opacity: x.dim ? 0.6 : 1 }}>
+          <div key={x.key ?? i} style={{ padding: "13px 14px", borderRadius: 17, background: "var(--tl-white)", border: x.pend ? "1.5px solid var(--tl-ink)" : x.open ? "1.5px solid rgba(11,14,18,.5)" : "1px solid rgba(11,14,18,.08)", display: "flex", flexDirection: "column", gap: 10 }}>
             <div role="button" aria-expanded={x.open} onClick={x.onClick} tabIndex={0} onKeyDown={tecla(x.onClick)} style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
-              <span style={{ width: 40, height: 40, flex: "none", borderRadius: 99, background: x.pend ? "rgba(75,55,245,.1)" : "rgba(11,14,18,.06)", color: x.pend ? "var(--tl-action)" : "var(--tl-ink)", display: "grid", placeItems: "center", font: "800 13px Sora,sans-serif", letterSpacing: "-.02em" }}>{x.ini}</span>
-              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: "var(--tl-ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.n}</span>{x.m ? <span style={{ display: "block", marginTop: 3, font: `600 9.5px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.m}</span> : null}</span>
+              <span style={{ width: 40, height: 40, flex: "none", borderRadius: 99, background: x.pend ? "rgba(75,55,245,.1)" : "rgba(11,14,18,.06)", color: x.pend ? "var(--tl-action)" : "var(--tl-ink)", display: "grid", placeItems: "center", font: "800 13px Sora,sans-serif", letterSpacing: "-.02em", opacity: x.dim ? 0.6 : 1 }}>{x.ini}</span>
+              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: x.dim ? "rgba(11,14,18,.6)" : "var(--tl-ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.n}</span>{x.m ? <span style={{ display: "block", marginTop: 3, font: `600 9.5px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.m}</span> : null}</span>
               <span style={{ flex: "none", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 }}>{x.total ? <span style={{ font: "800 15px/1 Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }}>{x.total}</span> : null}{x.tag ? <Tag tone={x.tone ?? "neutral"}>{x.tag}</Tag> : null}</span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -618,18 +648,18 @@ export function PanelBloque({ b, h1 = 24 }: { b: Bloque; h1?: number }): ReactNo
         {b.s ? <span style={{ font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{b.s}</span> : null}
       </div>);
     case "utabs": return (
-      <div className="d2hs" style={{ display: "flex", flexWrap: b.wrap ? "wrap" : "nowrap", columnGap: b.wrap ? 20 : 22, overflowX: "auto", borderBottom: "1px solid rgba(11,14,18,.08)" }}>
+      <div className="d2hs" role="tablist" onKeyDown={flechas} style={{ display: "flex", flexWrap: b.wrap ? "wrap" : "nowrap", columnGap: b.wrap ? 20 : 22, overflowX: "auto", borderBottom: "1px solid rgba(11,14,18,.08)" }}>
         {b.items.map((x, i) => { const fg = x.on ? "var(--tl-ink)" : "rgba(11,14,18,.6)", nbg = x.warn ? "var(--tl-danger)" : x.on ? "var(--tl-ink)" : "rgba(11,14,18,.08)"; return (
-          <span key={i} role="tab" aria-selected={x.on} onClick={x.onClick} style={{ flex: "none", display: "flex", alignItems: "center", gap: 7, height: 42, marginBottom: -1, borderBottom: `2.5px solid ${x.on ? "var(--tl-ink)" : "transparent"}`, color: fg, font: `800 12px ${MONO}`, letterSpacing: ".06em", textTransform: "uppercase", cursor: "pointer", whiteSpace: "nowrap", boxSizing: "border-box" }}>
+          <span key={i} role="tab" aria-selected={x.on} tabIndex={foco(b.items, i)} onClick={x.onClick} onKeyDown={tecla(x.onClick)} style={{ flex: "none", display: "flex", alignItems: "center", gap: 7, height: 42, marginBottom: -1, borderBottom: `2.5px solid ${x.on ? "var(--tl-ink)" : "transparent"}`, color: fg, font: `800 12px ${MONO}`, letterSpacing: ".06em", textTransform: "uppercase", cursor: "pointer", whiteSpace: "nowrap", boxSizing: "border-box" }}>
             <Icon name={x.icon} size={15} color={fg} />{x.l}
             {x.n && x.n !== "0" ? <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999, background: nbg, color: x.warn || x.on ? "var(--tl-white)" : "rgba(11,14,18,.6)", display: "grid", placeItems: "center", font: `800 10px ${MONO}`, letterSpacing: 0, boxSizing: "border-box" }}>{x.n}</span> : null}
           </span>); })}
       </div>);
     case "search": return (
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ flex: 1, minWidth: 0, height: 46, padding: "0 14px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", display: "flex", alignItems: "center", gap: 9, boxSizing: "border-box" }}>
+        <span data-foco-marco style={{ flex: 1, minWidth: 0, height: 46, padding: "0 14px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", background: "var(--tl-white)", display: "flex", alignItems: "center", gap: 9, boxSizing: "border-box" }}>
           <Icon name="search" size={17} color="rgba(11,14,18,.6)" />
-          <input value={b.val} onChange={(e) => b.onChange(e.target.value)} placeholder={b.ph} aria-label={b.ph} style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", font: "600 14.5px Manrope,sans-serif", color: "var(--tl-ink)" }} />
+          <input data-foco="caja" value={b.val} onChange={(e) => b.onChange(e.target.value)} placeholder={b.ph} aria-label={b.ph} style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", font: "600 14.5px Manrope,sans-serif", color: "var(--tl-ink)" }} />
           {b.val ? <span role="button" aria-label="Borrar" onClick={b.onClear} tabIndex={0} onKeyDown={tecla(b.onClear)} style={{ width: 24, height: 24, borderRadius: 8, background: "rgba(11,14,18,.06)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="close" size={12} strokeWidth={2.2} /></span> : null}
         </span>
         {b.link ? <span role="button" onClick={b.onLink} tabIndex={0} onKeyDown={tecla(b.onLink)} style={{ flex: "none", height: 46, padding: "0 14px", borderRadius: 14, background: b.linkOn ? "var(--tl-ink)" : "var(--tl-white)", color: b.linkOn ? "var(--tl-white)" : "var(--tl-ink)", border: "1px solid rgba(11,14,18,.1)", boxSizing: "border-box", display: "flex", alignItems: "center", font: "700 13px Manrope,sans-serif", cursor: "pointer", whiteSpace: "nowrap" }}>{b.link}</span> : null}
@@ -671,3 +701,26 @@ export function PanelBloques({ bloques, h1 }: { bloques: (Bloque | null | false 
   const bs = bloques.filter((b): b is Bloque => !!b), ks = llavesDeBloques(bs);
   return <>{bs.map((b, i) => <PanelBloque key={ks[i]} b={b} h1={h1} />)}</>;
 }
+
+/* 23 dic (ADM-10) · Un monto y una cantidad que se escriben: el campo de siempre («field») con teclado decimal; se ve lo que se escribió y, debajo, lo ya leído («Se lee $6.75») o qué
+   corregir. Lo lee la app con SU lector (cajaDinero y cajaCantidad de apps/web/lib/dinero-comun.ts), el mismo del servidor: aquí no se interpreta nada. */
+export type CampoLeido = { ok: boolean; t: string } | null;
+type CampoNumeroBase = { k: string; val: string; onChange: (v: string) => void; leido: CampoLeido; ph?: string; help?: string; lock?: boolean };
+export type CampoDineroProps = CampoNumeroBase;
+export type CampoCantidadProps = CampoNumeroBase & { suf?: string; entero?: boolean };
+function CampoNumero({ leido, ...b }: CampoNumeroBase & { pre?: string; suf?: string; im: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <PanelBloque b={{ type: "field", max: 20, ...b }} />
+      <span role="status" data-leido={leido ? (leido.ok ? "si" : "no") : undefined} style={{ font: "600 12px/1.4 Manrope,sans-serif", color: leido && !leido.ok ? "var(--tl-danger)" : "var(--tl-ink)" }}>{leido?.t ?? ""}</span>
+    </div>);
+}
+export function CampoDinero({ k, val, onChange, leido, ph, help, lock }: CampoDineroProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock }} pre="$" im="decimal" />; }
+/* La misma caja de dinero, en una fila con − y + (los precios de «Publica tu negocio»): solo «$» y lo escrito; la frase de lo mal leído la pone la fila debajo. */
+export function CampoDineroFila({ k, val, onChange }: Pick<CampoDineroProps, "k" | "val" | "onChange">) {
+  return (<>
+    <span style={{ font: "800 14px Sora,sans-serif" }}>$</span>
+    <input value={val} onChange={(e) => onChange(e.target.value)} inputMode="decimal" aria-label={k} style={{ width: Math.max(22, val.length * 9.5) + "px", border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }} />
+  </>);
+}
+export function CampoCantidad({ k, val, onChange, leido, ph, help, lock, suf, entero }: CampoCantidadProps) { return <CampoNumero {...{ k, val, onChange, leido, ph, help, lock, suf }} im={entero ? "numeric" : "decimal"} />; }

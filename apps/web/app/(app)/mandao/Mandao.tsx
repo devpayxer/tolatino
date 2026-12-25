@@ -3,6 +3,7 @@
    sistema (Icon, Button, Chip, Tag, OrderTracker). La pantalla NUNCA calcula el precio ni el total: enseña la cotización que dice el servidor
    (guardián mandaoPrecioDelServidor); El Compa solo prellena el asistente (guardián compaSoloPrellena): quien paga es la persona, en el último paso.
    Una pieza del tablero sin equivalente en el sistema (el mapa dibujado del seguimiento, el chat con el repartidor) no se inventa: queda en LAUNCH. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar, sinRed } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,7 @@ import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
 import { GenteHoja } from "./GenteHoja";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { prellenarMandao } from "@/lib/mandao-compa";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../llave/useLlave"; // Seguridad · S-65
 import { usd } from "@/lib/dinero-comun";
 import { MetodoPago, tarjetaL, type Tarjeta } from "../pago/MetodoPago";
 import { useVerificacion } from "../pago/Verificacion";
@@ -98,7 +99,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const router = useRouter(), ancho = useAncho(), desk = ancho >= 900, [pend, start] = useTransition();
   const [w, setW] = useState<W | null>(null), [hojaPago, setHojaPago] = useState(false), [tarjetas, setTarjetas] = useState<Tarjeta[]>(inicio.pago?.tarjetas ?? []), [aviso, setAviso] = useState(""), [reglas, setReglas] = useState(false), [compa, setCompa] = useState("");
   const [cot, setCot] = useState<Cot | null>(null), [cotizando, setCotizando] = useState(false), [subiendo, setSubiendo] = useState(false), [errPedido, setErrPedido] = useState("");
-  const clave = useRef(uuid()), fotoRef = useRef<HTMLInputElement>(null);
+  const llave = useLlave("mandao", "nuevo", es, true), clave = llave.clave; // Seguridad · S-65
+  const fotoRef = useRef<HTMLInputElement>(null);
   const [gente, setGente] = useState<Gente[]>(inicio.gente), [hoja, setHoja] = useState<null | "nueva" | string>(null), [editando, setEditando] = useState(false);
   useEffect(() => setGente(inicio.gente), [inicio.gente]);
   const dire = inicio.miDireccion;
@@ -131,7 +133,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (b.gente) x.direccion = gente.find((g) => g.id === b.gente)?.conDireccion ? "guardada" : "laPone";
     x.paso = b.paso; x.vuelta = b.vuelta;
     if (b.categoria) { x.categoria = b.categoria; x.que = b.que || CATS(E2).find((c) => c[0] === b.categoria)?.[1] || ""; }
-    clave.current = uuid(); setCot(null); setW(x); setCompa("");
+    void llave.lista(); setCot(null); setW(x); setCompa("");
     toast(b.gente ? E2("El Compa lo preparó. Revísalo y paga tú.", "El Compa got it ready. Review it and pay yourself.") : E2("¿Para quién es?", "Who is it for?"));
   };
 
@@ -158,10 +160,12 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (!w || !lista || !cot || !cot.ok) return;
     setErrPedido("");
     start(async () => {
+      const sinLlave = await llave.lista(); if (sinLlave) { setErrPedido(llave.dice(sinLlave)); return; }
       const r = await mPedir(entrada(w, cot));
       // 9w-12j1 · El banco pide verificar: la hoja del banco y, confirmada, se vuelve a pedir con la MISMA clave (el mismo Mandao; nunca dos cobros).
       if (V.pide(r, pedir)) return;
-      if (r.ok) { clave.current = uuid(); setW(null); setCot(null); if (r.linkNo) toast(es ? r.linkNo.es : r.linkNo.en); router.push(`/mandao?n=${encodeURIComponent(r.numero)}`); return; }
+      if (!(await llave.contesto(r, r.ok ? `/mandao?n=${encodeURIComponent(r.numero)}` : null))) return;
+      if (r.ok) { setW(null); setCot(null); if (r.linkNo) toast(es ? r.linkNo.es : r.linkNo.en); router.push(`/mandao?n=${encodeURIComponent(r.numero)}`); return; }
       setErrPedido(es ? r.msg.es : r.msg.en);
       if (r.precioCambio) setCot(r.precioCambio);
     });
@@ -211,7 +215,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   );
 
   /* ───────── Inicio ───────── */
-  const iniciar = (t: Tipo | null, g: string | null) => { clave.current = uuid(); setCot(null); setErrPedido(""); setW(w0(t, g)); };
+  const iniciar = (t: Tipo | null, g: string | null) => { void llave.lista(); setCot(null); setErrPedido(""); setW(w0(t, g)); };
   const home = () => inicio.pronto ? (
     // 9dd-5 · Mandao es de la segunda etapa del reparto: con la etapa 1 solo se dice que llega pronto (el servidor ni lee tu gente ni tus Mandaos).
     <Nota>{E2("Mandao llega pronto. Todavía no está disponible.", "Mandao is coming soon. It is not available yet.")}</Nota>
@@ -254,6 +258,14 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const quienOk = !!w && (w.tipo === "between" ? !!(w.de && w.para && w.de !== w.para && gente.find((g) => g.id === w.de)?.conDireccion) : nuevoOk || (!!w.para && dirOk));
   const quienCompleto = quienOk && !lejos && (w?.tipo === "between" || !!dire) && (nuevoOk || !cot || cot.ok);
   const listo = w ? [true, quienCompleto, w.que.trim().length >= 2 && !!w.categoria && w.acepto && (!necesitaFoto || !!w.fotoId), w.cuando !== "later" || (!!w.dia && !!w.hora), !!cot && cot.ok && !cotizando && !!w.pm] : [];
+  // Con «Seguir» o «Pedir» apagado, la barra dice lo primero que falta en ese paso.
+  const faltaPaso = !w || listo[w.paso] ? "" : w.paso === 1
+    ? (w.tipo === "between" && !quienOk ? E2("elige quién manda y quién recibe", "pick who sends and who receives") : w.tipo !== "between" && w.nuevoOn && !nuevoOk ? E2("el nombre y el teléfono (10 números)", "the name and phone (10 digits)")
+      : w.tipo !== "between" && !w.nuevoOn && !w.para ? E2("elige a la persona", "pick the person") : w.tipo !== "between" && !w.nuevoOn && !dirOk ? E2("la dirección", "the address")
+      : lejos ? E2("una dirección que esté cerca", "an address that is close enough") : cot && !cot.ok ? E2("el precio del viaje", "the trip price") : E2("tu dirección guardada", "your saved address"))
+    : w.paso === 2 ? (w.que.trim().length < 2 ? E2("escribe qué es", "write what it is") : !w.categoria ? E2("elige la categoría", "pick the category") : necesitaFoto && !w.fotoId ? E2("la foto de lo que mandas", "a photo of what you are sending") : E2("acepta las reglas de lo que no se manda", "accept the rules about what cannot be sent"))
+    : w.paso === 3 ? E2("el día y la hora", "the day and time")
+    : cotizando ? E2("el precio: se está calculando", "the price: working it out") : !cot || !cot.ok ? E2("el precio del viaje", "the trip price") : E2("la tarjeta", "the card");
   const cuandoTxt = !w ? "" : w.cuando === "asap" ? E2("Ahora", "Now") : w.cuando === "counterpart" ? E2(`${f} escoge la hora`, `${f} picks the time`) : `${diaLargo(w.dia, es)} · ${ventana(w.hora)}`;
   const asistente = () => {
     if (!w) return null;
@@ -295,7 +307,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             {!dire && w.tipo !== "between" ? <Nota tono="danger">{E2("Para esto necesitas tu dirección guardada.", "You need your saved address for this.")} <a href={`/cuenta/direcciones?volver=${encodeURIComponent("/mandao")}`} style={{ color: "inherit", fontWeight: 800 }}>{E2("Agregar mi dirección", "Add my address")}</a></Nota> : null}
             {cot && cot.ok ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-ds-f1efea)", color: "var(--tl-ink)", font: "700 13px Manrope,sans-serif" }} data-cotizacion="viaje">
               <Icon name="pin" size={16} /><span>{cot.sinPrecio ? E2(`El precio sale cuando ${f} ponga su dirección${cot.tope ? ` · como máximo ${usd(cot.tope.cents)}` : ""}`, `The price is set once ${f} adds their address${cot.tope ? ` · at most ${usd(cot.tope.cents)}` : ""}`) : E2(`${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} el viaje`, `${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} the trip`)}</span></div>
-              : cot && !cot.ok ? <div role="alert" data-cotizacion="lejos" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}><Icon name="warning" size={16} /><span>{cot.lejos ? E2(`Muy lejos para un Mandao · ${cot.lejos.millas} mi (hasta ${cot.lejos.max} mi)`, `Too far for a Mandao · ${cot.lejos.millas} mi (up to ${cot.lejos.max} mi)`) : es ? cot.msg.es : cot.msg.en}</span></div>
+              : cot && !cot.ok ? <div role="alert" ref={verAviso} data-cotizacion="lejos" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}><Icon name="warning" size={16} /><span>{cot.lejos ? E2(`Muy lejos para un Mandao · ${cot.lejos.millas} mi (hasta ${cot.lejos.max} mi)`, `Too far for a Mandao · ${cot.lejos.millas} mi (up to ${cot.lejos.max} mi)`) : es ? cot.msg.es : cot.msg.en}</span></div>
               : cotizando ? <div style={{ font: "600 12.5px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Calculando el viaje…", "Working out the trip…")}</div> : null}
           </>) : null}
         {w.paso === 2 ? (
@@ -343,7 +355,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <button type="button" onClick={() => setHojaPago(true)} aria-label={E2("Cambiar la tarjeta", "Change the card")} style={{ ...card(true), padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13px Manrope,sans-serif" }}><Icon name="card" size={15} /><span style={{ flex: 1 }}>{pm ? tarjetaL(pm) : E2("Agregar una tarjeta", "Add a card")}</span><span style={{ color: "var(--tl-action)" }}>{E2("Cambiar", "Change")}</span></button>
             <Nota>{inicio.cancelGratisMin > 0 ? E2(`Mandao no asegura lo que mandas. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `Mandao doesn't insure what you send. Canceling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
               : E2("Mandao no asegura lo que mandas. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "Mandao doesn't insure what you send. Canceling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
-            {errPedido ? <Nota tono="danger">{errPedido}</Nota> : null}
+            {errPedido ? <div role="alert" ref={verAviso}><Nota tono="danger">{errPedido}</Nota></div> : null}
           </>) : null}
       </>
     );
@@ -422,7 +434,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
     if (["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
       const r = await mRepetir(s.numero); if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
       const b = r.borrador, x = w0(b.tipo as Tipo, b.para); x.paso = 2; x.de = b.de; x.categoria = b.categoria; x.que = b.que; x.tamano = b.tamano as W["tamano"]; x.vuelta = b.vuelta; x.nota = b.nota;
-      x.direccion = gente.find((g) => g.id === b.para)?.conDireccion ? "guardada" : "laPone"; clave.current = uuid(); setCot(null); setW(x); }) });
+      x.direccion = gente.find((g) => g.id === b.para)?.conDireccion ? "guardada" : "laPone"; void llave.lista(); setCot(null); setW(x); }) });
     if (s.puedeSemana) acciones.push({ l: E2("Repetir cada semana", "Repeat every week"), ic: "calendar", v: "secondary", on: () => start(async () => { const r = await mRepetirSemana(s.numero); toast(r.ok ? E2("Quedó cada semana", "Set for every week") : es ? r.msg.es : r.msg.en); refrescar(router); }) });
     return (
       <>
@@ -439,7 +451,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
         {s.linkNo && s.fase !== "esperando" ? <Nota tono="danger">{L(s.linkNo)}</Nota> : null}
         {s.origenLlego && !["entregado", "devuelto", "cancelado"].includes(s.fase) ? <Nota tono="ok">{E2("Le llegó el link a quien entrega: ya puede seguir el envío.", "The link reached the person handing it over: they can follow the delivery now.")}</Nota> : null}
-        {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <Nota tono="danger">{errOtra}</Nota> : null}
+        {errOtra && (s.fase === "sin_repartidor" || s.fase === "cancelado") ? <div role="alert" ref={verAviso}><Nota tono="danger">{errOtra}</Nota></div> : null}
         {s.fase === "sin_repartidor" && s.otraVez && "no" in s.otraVez ? <Nota tono="danger">{L(s.otraVez.no)}</Nota> : null}
         {s.puedeCalificar ? <div style={{ ...card(), cursor: "default", padding: 16, display: "flex", flexDirection: "column", gap: 12 }} data-seccion="calificar">
           <div style={{ font: `800 16px ${SORA}` }}>{E2(`¿Cómo te fue con ${s.repartidor?.nombre ?? "el repartidor"}?`, `How was it with ${s.repartidor?.nombre ?? "the driver"}?`)}</div>
@@ -483,9 +495,11 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
       <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: desk && modo !== "asistente" ? "minmax(0,1fr) 360px" : "minmax(0,1fr)", justifyContent: "center", maxWidth: desk ? 1120 : undefined, width: "100%", margin: "0 auto" }}>
         <div style={{ padding: desk ? "24px" : "16px", display: "flex", flexDirection: "column", gap: 12, maxWidth: desk ? 640 : undefined, width: "100%", boxSizing: "border-box", margin: desk && modo === "asistente" ? "0 auto" : undefined }}>
           {modo === "inicio" ? home() : modo === "asistente" ? asistente() : seguir ? seguirVista(seguir) : null}
-          {w ? <div style={{ display: "flex", gap: 10, position: "sticky", bottom: 0, padding: "10px 0 6px", background: "var(--tl-paper)" }}>
+          {w ? <div style={{ position: "sticky", bottom: 0, padding: "10px 0 6px", background: "var(--tl-paper)" }}>
+            {faltaPaso ? <div data-te-falta="" style={{ marginBottom: 8, textAlign: "center", font: "700 12.5px Manrope,sans-serif", color: "var(--tl-pro-ink)" }}>{`${E2("Falta: ", "Still needed: ")}${faltaPaso}`}</div> : null}
+            <div style={{ display: "flex", gap: 10 }}>
             {w.paso > 0 ? <div style={{ flex: 1 }}><Button variant="secondary" size="lg" block onClick={atras}>{E2("Atrás", "Back")}</Button></div> : null}
-            <div style={{ flex: 2 }}><Button variant="primary" size="lg" block disabled={!listo[w.paso] || pend} onClick={sig}>{siguienteL}</Button></div></div> : null}
+            <div style={{ flex: 2 }}><Button variant="primary" size="lg" block disabled={!listo[w.paso] || pend} onClick={sig}>{siguienteL}</Button></div></div></div> : null}
         </div>
         {desk && modo !== "asistente" && !inicio.pronto ? <div style={{ padding: "24px 24px 24px 0" }}>{listas()}</div> : null}
       </div>
@@ -508,6 +522,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}><div style={{ font: `800 18px ${SORA}` }}>{E2("Lo que no se puede mandar", "What can't be sent")}</div>
             <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => setReglas(false)} style={{ width: 44, height: 44, borderRadius: 12, border: 0, background: "var(--tl-fill)", cursor: "pointer", display: "grid", placeItems: "center" }}><Icon name="close" size={15} stroke-width={2.2} /></button></div>
           {lista.items.map((r) => <div key={r.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: LINE, font: "700 14px Manrope,sans-serif" }}><Icon name={REGLA_ICON[r.k] ?? "ban"} size={17} color="var(--tl-danger)" />{es ? r.es : r.en}</div>)}</div></div> : null}
+      {llave.hoja}
       {V.hoja}
       {aviso ? <div role="status" aria-live="polite" style={{ position: "fixed", left: "50%", bottom: 96, transform: "translateX(-50%)", zIndex: 90, padding: "11px 16px", borderRadius: 999, background: "var(--tl-ink)", color: "var(--tl-white)", font: "700 12.5px Manrope,sans-serif", maxWidth: "92vw", textAlign: "center" }}>{aviso}</div> : null}
     </div>

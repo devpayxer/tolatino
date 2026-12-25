@@ -10,8 +10,8 @@ update items i set svc_attrs = i.svc_attrs || jsonb_build_object('st', v.st), up
    and (v.biz = i.business_id and (v.nombre is null or v.nombre = i.name->>'es')
         or v.biz is null and i.business_id not in ('van-express-nyc', 'envios-quisqueya-cargo') and not (i.business_id = 'aeropuerto-seguro' and i.name->>'es' in ('A JFK', 'A Newark (EWR)')));
 
-insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review)
-select b.id, k.key, k.title, null, 'MC-91090', 'valid', b.city_id, 'semilla', 2, now(), current_date + 365 from businesses b join license_kinds k on k.key = 'fmcsa_mc'
+insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on)
+select b.id, k.key, k.title, null, 'MC-91090', 'valid', b.city_id, 'semilla', 2, now(), current_date + 365, now(), current_date + 365 from businesses b join license_kinds k on k.key = 'fmcsa_mc'
  where b.id = 'aeropuerto-seguro' and b.is_demo and not exists (select 1 from licenses l where l.business_id = b.id and l.kind = 'fmcsa_mc');
 
 commit;

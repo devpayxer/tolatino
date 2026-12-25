@@ -20,12 +20,13 @@ else echo "  · sin nginx ni docker aquí: el respaldo de nginx no se probó (en
 T=$(mktemp -d); chmod 755 "$T"
 . pruebas/infra/puertos-libres.sh; read -r PA PN < <(puertos_libres 2)
 ID=0f0e0d0c-0b0a-4908-8706-050403020100; OTRA=1f0e0d0c-0b0a-4908-8706-050403020199
-mkdir -p "$T/almacen/n" "$T/almacen/privado/o" "$T/t"
+mkdir -p "$T/almacen/n" "$T/almacen/v" "$T/almacen/privado/v" "$T/almacen/privado/o" "$T/t"
 printf 'JPEG-MAESTRA-%s' "$ID" > "$T/almacen/n/$ID.jpg"
 # F3 · Una foto de destino privado en el almacén de mentira: si nginx la dejara pasar, contestaría 200 (así la prueba no pasa por casualidad).
 printf 'JPEG-PRIVADA-%s' "$ID" > "$T/almacen/privado/o/$ID.jpg"
 printf 'WEBP-PRIVADA-640-%s' "$ID" > "$T/almacen/privado/o/$ID.w640.webp"
 printf 'WEBP-640-%s' "$ID" > "$T/almacen/n/$ID.w640.webp"
+printf 'VIDEO-%s' "$ID" | tee "$T/almacen/v/$ID.mp4" > "$T/almacen/privado/v/$ID.mp4"
 python3 pruebas/infra/medios-nginx.py almacen "$T/almacen" "$PA" & ALM=$!
 CONT=""
 limpiar() {
@@ -88,6 +89,22 @@ for ent in pruebas produccion; do
 
   s=$(pedir "/medios/n/$OTRA.w640.webp" "$WEBP")
   [ "$s" = 404 ] && ok "$ent: una foto que no existe → 404 (no hay maestra que dar)" || no "$ent: una foto que no existe → $s"
+  # Seguridad · S-84 · Sin sesión, el 404 es de nginx y no se guarda; con la cookie de sesión y la dirección de una foto, la pregunta llega a la app.
+  s=$(pedir "/medios/n/$OTRA.jpg" "$WEBP")
+  [ "$s" = 404 ] && [ "$(cab cache-control)" = "private, no-store" ] && ! grep -q APP-FUERA "$T/b" && ok "$ent: sin sesión, 404 sin guardar" || no "$ent: sin sesión → $s [$(cab cache-control | tr '\n' '|')]"
+  conses() { curl -s -m 10 -o "$T/b" -D "$T/h" -H "Accept: ${3:-$WEBP}" -H "Cookie: $2" "http://127.0.0.1:$PN$1" -w '%{http_code}'; }
+  bien=1; for r in "$OTRA.jpg" "$OTRA.w640.webp"; do for acc in "$WEBP" "$SIN"; do
+    s=$(conses "/medios/n/$r" "tl_lang=es; tl_s=abc" "$acc"); [ "$s" = 200 ] && grep -q "APP-FUERA /api/medios/fuera/$OTRA" "$T/b" && [ "$(cab cache-control)" = "private, no-store" ] && [ "$(cuantas cache-control)" = 1 ] || { bien=0; no "$ent: con sesión /medios/n/$r → $s"; }
+  done; done; [ "$bien" = 1 ] && ok "$ent: con sesión, la app decide (la maestra y la variante)"
+  bien=1; for r in "/medios/n/$OTRA.jpg|xtl_s=abc" "/medios/n/$OTRA.jpg|tl_s=" "/medios/n/otra.jpg|tl_s=abc" "/medios/v/$OTRA.mp4|tl_s=abc"; do
+    s=$(conses "${r%|*}" "${r#*|}"); [ "$s" = 404 ] && ! grep -q APP-FUERA "$T/b" || { bien=0; no "$ent: ${r} → $s"; }
+  done; [ "$bien" = 1 ] && ok "$ent: otra cookie u otra dirección no llegan a la app"
+  # Seguridad · S-47 · Un video publicado: caché de cinco minutos (una sola Cache-Control) y el mismo archivo; su original privado y el que no está, 404.
+  s=$(pedir "/medios/v/$ID.mp4" "$WEBP")
+  if [ "$s" = 200 ] && [ "$(cab cache-control)" = "public, max-age=300" ] && [ "$(cuantas cache-control)" = 1 ] && cmp -s "$T/b" "$T/almacen/v/$ID.mp4"; then ok "$ent: un video publicado → cinco minutos de caché"
+  else no "$ent: un video publicado → $s [$(cab cache-control | tr '\n' '|')]"; fi
+  s=$(pedir "/medios/v/$OTRA.mp4" "$WEBP"); s2=$(crudo "/medios/v/../privado/v/$ID.mp4"); s3=$(pedir "/medios/privado/v/$ID.mp4" "$WEBP")
+  [ "$s" = 404 ] && ! cab cache-control | grep -q max-age && [ "$s2" = 404 ] && [ "$s3" = 404 ] && ok "$ent: el que no está y el original privado → 404" || no "$ent: video que no está → $s; el original → $s2 / $s3"
   s=$(pedir "/medios/privado/m/$ID.jpg" "$WEBP")
   [ "$s" = 404 ] && ok "$ent: lo privado nunca sale por aquí (404)" || no "$ent: lo privado → $s"
   # F3 · Una foto de destino privado (cita, solicitud, viaje, balanza, daño, estimado…): ni la maestra ni su variante, ni con la dirección disfrazada.

@@ -1,7 +1,7 @@
 # Panel › Eventos: pausar, cambiar la fecha, cancelar y avisar · Pause, change the date, cancel and notify
 
 _Pantallas: **Panel › Eventos › la ficha del evento** (`/panel/{negocio}/eventos?det=evt:…`), parte «Eventos» del equipo; **cancelar** pide también la
-parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
+parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **VENTA · Vendiendo / Venta pausada** (interruptor): páusala si se llenó el local o hay un problema. La página del evento dice «Venta
@@ -17,13 +17,14 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 11 dic 202
   días hábiles, **To'Latino no cobra su comisión y pone el costo de la tarjeta**, las cortesías se anulan y todos reciben el aviso por SMS.
   **No se puede deshacer.**
 - **AVISOS A LOS QUE VAN · N DE 3**: un texto corto (hasta 160 letras) con **IDEAS** («Abrimos puertas 30 min antes»…). Les llega **en la
-  app** (sin SMS) y sale primero en «Antes de ir» de la página del evento y en su orden. Hasta **3 por fecha** (Configuración).
+  app** (sin SMS) y sale primero en «Antes de ir» de la página del evento y en su orden. Hasta **3 por fecha**.
 - **DINERO DEL EVENTO · POR FECHA**: lo que te toca de cada fecha y cuándo llega (ver «Panel › Cobros de eventos»).
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | Cancelas con 300 órdenes | Se devuelven unas en el acto y el resto en los siguientes minutos, solas. Nada se devuelve dos veces. La ficha dice cuántas van. |
+| Cancelas y parte de los boletos los vendió el dueño anterior | Se devuelve todo a todos. Lo de esos boletos sale del dinero del dueño anterior, y se lo avisamos; la pantalla te dice cuánto sale de tus ventas. Si mueves la fecha, también le avisamos. |
 | Cancelas otra vez un evento (o una fecha) que ya cancelaste: doble toque, otra pestaña, otra persona del equipo a la vez | «Ya está cancelado.» No se hace nada más: una sola cancelación, una sola devolución por orden y un solo aviso a cada comprador. |
 | La tarjeta de un comprador no acepta la devolución en ese momento | Queda «en camino» y se reintenta sola hasta que pase. |
 | Un comprador abrió una disputa con su banco | Ese dinero ya lo lleva el banco: sus boletos se anulan y no se devuelve dos veces. |
@@ -55,13 +56,14 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 11 dic 202
   When you confirm: the date stops showing, **every buyer receives 100 %** (tickets, table and extras) in 3–5 business days, **To'Latino does not charge its
   commission and covers the card cost**, complimentary tickets are voided and everyone gets the notice by SMS. **It cannot be undone.**
 - **NOTICES TO THOSE GOING · N OF 3**: a short text (up to 160 characters) with **IDEAS** («We open doors 30 min early»…). It reaches them **in the app** (no
-  SMS) and shows first in «Before you go» on the event page and in their order. Up to **3 per date** (Configuration).
+  SMS) and shows first in «Before you go» on the event page and in their order. Up to **3 per date**.
 - **EVENT MONEY · BY DATE**: what is yours from each date and when it arrives (see «Panel › Event payouts»).
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | You cancel with 300 orders | Some are refunded right away and the rest in the next few minutes, on their own. Nothing is refunded twice. The event page says how many have gone. |
+| You cancel and the previous owner sold some of the tickets | Everyone gets a full refund. For those tickets it comes out of the previous owner's money, and we tell them; the screen tells you how much comes out of your sales. If you move the date, we also tell them. |
 | You cancel an event (or a date) again that you already cancelled: a double tap, another tab, another team member at the same time | "Already cancelled." Nothing else happens: one cancellation, one refund per order and one notice to each buyer. |
 | A buyer's card does not accept the refund at that moment | It stays «on its way» and is retried on its own until it goes through. |
 | A buyer opened a dispute with their bank | The bank already has that money: their tickets are voided and it is not refunded twice. |

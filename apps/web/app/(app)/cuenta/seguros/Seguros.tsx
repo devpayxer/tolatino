@@ -2,6 +2,7 @@
 /* USR-SEGUROS · Mis seguros. Diseño: la hoja «Tu seguro» de la ficha de Salud (neg-salud-listing.js segVals: TU SEGURO,
    PLAN, NÚMERO DE MIEMBRO · OPCIONAL, ¿PARA QUIÉN ES?) con la lista de Mi cuenta (como Direcciones: el principal arriba,
    «Usar este», quitar). Hueco #6 del plan: la pantalla de Mi cuenta no venía en el diseño; compuesta con sus piezas. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -33,7 +34,7 @@ export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros:
   };
   const paraL = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   const blocks: (Bloque | false)[] = form ? [
-    !!err && { type: "note", tone: "danger", ic: "warning", s: err },
+    !!err && { type: "note", tone: "danger", ic: "warning", s: err, fallo: true },
     { type: "form", fields: [
       { k: E2("TU SEGURO", "YOUR INSURANCE"), v: f.kind, onV: () => undefined, chips: TIPOS.map(([k, a, b]) => ({ l: es ? a : b, on: f.kind === k, onClick: () => set({ kind: f.kind === k ? "" : k, plan: "" }) })),
         h: f.kind === "none" ? E2("Cada consultorio dice su precio sin seguro. Algunos cobran según tus ingresos o no piden papeles.", "Each clinic shows its uninsured price. Some charge by income or ask for no papers.") : undefined },
@@ -42,17 +43,17 @@ export function Seguros({ es, yo, seguros, op }: { es: boolean; yo: Yo; seguros:
         h: E2("Guardamos solo los últimos 4. Los ve el consultorio que confirma tu cita, para revisar tu seguro antes.", "We keep only the last 4. The clinic that confirms your visit sees them, to check your coverage first.") }] : []),
       { k: E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?"), v: f.para, onV: () => undefined, chips: PARA.map(([k, a, b]) => ({ l: es ? a : b, on: f.para === k, onClick: () => set({ para: k }) })) },
     ] },
-    { type: "note", tone: "info", ic: "lock", s: E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan y cuánto pagas.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted and what you pay.") },
+    { type: "note", tone: "info", ic: "lock", s: E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted.") },
     { type: "acts", btns: [[E2("Guardar seguro", "Save insurance"), "primary", "check", guardar, ocupado], ...(seguros.length ? [[E2("Volver", "Back"), "secondary", "chevronLeft", () => { setForm(false); setErr(null); }] as [string, string, string, () => void]] : [])], cols: "repeat(2,minmax(0,220px))" },
   ] : [
     seguros.length ? { type: "rows", rows: seguros.map((x) => ({
       key: x.id, ic: "insurance", al: "flex-start" as const, t: es ? x.nombre.es : x.nombre.en, tag: x.principal ? [E2("PRINCIPAL", "MAIN"), "action"] as [string, string] : null,
       s: [x.last4 ? `••• ${x.last4}` : "", paraL(x.para)].filter(Boolean).join(" · ").toUpperCase(),
-      acts: [...(x.principal ? [] : [[E2("Usar este", "Use this one"), "secondary", () => start(async () => { const r = await seguroUsar(x.id); if (r.ok) { ui.toast(E2("Ahora es tu seguro principal.", "Now your main insurance.")); refrescar(router); } })] as [string, string, () => void]]),
+      acts: [...(x.principal ? [] : [[E2("Usar este", "Use this one"), "secondary", () => start(async () => { const r = await conRed(() => seguroUsar(x.id)); if (r.ok) { ui.toast(E2("Ahora es tu seguro principal.", "Now your main insurance.")); refrescar(router); } else ui.toast(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); })] as [string, string, () => void]]),
         [E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar este seguro?", "Remove this insurance?"), sub: E2("Las citas que ya pediste no cambian.", "Visits you already requested do not change."), yes: E2("Quitar", "Remove"), peligro: true,
-          onYes: () => start(async () => { const r = await seguroQuitar(x.id); if (r.ok) { ui.toast(E2("Seguro quitado.", "Insurance removed.")); refrescar(router); } }) })] as [string, string, () => void]],
-    })) } : { type: "empty", ic: "insurance", t: E2("Sin seguros", "No insurance saved"), s: E2("Guárdalo y en cada consultorio te decimos si lo aceptan y cuánto pagas.", "Save it and at every clinic we tell you if they take it and what you pay.") },
-    { type: "note", tone: "info", ic: "lock", s: E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan y cuánto pagas.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted and what you pay.") },
+          onYes: () => start(async () => { const r = await conRed(() => seguroQuitar(x.id)); if (r.ok) { ui.toast(E2("Seguro quitado.", "Insurance removed.")); refrescar(router); } else ui.toast(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); }) })] as [string, string, () => void]],
+    })) } : { type: "empty", ic: "insurance", t: E2("Sin seguros", "No insurance saved"), s: E2("Guárdalo y en cada consultorio te decimos si lo aceptan.", "Save it and at every clinic we tell you if they take it.") },
+    { type: "note", tone: "info", ic: "lock", s: E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted.") },
     { type: "acts", btns: [[E2("Agregar otro seguro", "Add another insurance"), "primary", "plus", () => setForm(true)]], cols: "minmax(0,260px)" },
   ];
   return (

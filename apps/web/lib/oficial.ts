@@ -3,6 +3,7 @@ import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { pareceEmergencia, revisarPublicacion, diasEncuesta, type Tipo } from "./comunidad-filtro";
 import { valor } from "./config";
+import { fechaHoraReal, NO_EXISTE } from "./fecha-real";
 
 /* La cuenta oficial «To'Latino {Ciudad}» (Super Admin › Contenido › Cuenta oficial; fase5-comunidad.md §4 5e). No es una persona: no
    hay fila en users, no tiene teléfono, no gana puntos ni sale en la Tabla, no se sigue ni recibe mensajes (guardián oficialNoEsPersona).
@@ -20,7 +21,7 @@ const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 export const puedeOficial = (s: Staff, ciudad?: string) =>
   ROLES_OFICIAL.includes(s.role) && s.puede("cont", "editar") && (!ciudad || !s.cities.length || s.cities.includes(ciudad));
 
-export type FilaOficial = { id: string; city_id: string; kind: Tipo; topic: string | null; body: string; publish: string; prog: boolean; fijada: boolean; hasta: string | null;
+export type FilaOficial = { id: string; city_id: string; tz: string; kind: Tipo; topic: string | null; body: string; publish: string; prog: boolean; fijada: boolean; hasta: string | null;
   up: number; dn: number; cms: number; status: string; staff: string | null; votos: number | null };
 export type CuentaOficial = { cuentas: { city_id: string; ciudad: string; name: Bi; bio: Bi }[]; filas: FilaOficial[]; diasEnc: number[] };
 
@@ -31,7 +32,7 @@ export async function cuentaOficial(s: Staff): Promise<CuentaOficial> {
       `select oa.city_id, ci.name as ciudad, oa.name, oa.bio from city_official_accounts oa join cities ci on ci.id = oa.city_id
         where cardinality($1::text[]) = 0 or oa.city_id = any($1::text[]) order by (ci.status = 'on') desc, ci.name`, [s.cities]),
     db().query<FilaOficial>(
-      `select p.id::text, p.city_id, p.kind, p.topic, p.body, ${ISO("p.publish_at")} as publish, p.publish_at > now() as prog,
+      `select p.id::text, p.city_id, zona_ciudad(p.city_id) as tz, p.kind, p.topic, p.body, ${ISO("p.publish_at")} as publish, p.publish_at > now() as prog,
               coalesce(p.pinned_until > now(), false) as fijada, ${ISO("p.pinned_until")} as hasta, p.up_n as up, p.down_n as dn, p.comments_n as cms, p.status,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), null) as staff,
               case when p.kind = 'encuesta' then (select coalesce(sum(x), 0)::int from unnest(p.poll_counts) x) end as votos
@@ -60,6 +61,7 @@ export async function publicarOficial(s: Staff, ciudad: string, p: EntradaOficia
   // «Cuándo sale»: ahora, o una fecha y hora de la ciudad («2026-11-09T09:00»); la base la pasa a su zona horaria.
   const local = p.sale ? String(p.sale).trim() : "";
   if (local && !/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d$/.test(local)) return no("Escribe la fecha y la hora así: 2026-11-09 09:00.");
+  if (local && !fechaHoraReal(local)) return no(NO_EXISTE.es);
   const lang = p.lang === "en" ? "en" : "es", body = String(p.body).trim();
   const opts = kind === "encuesta" ? (p.opts ?? []).map((x) => String(x).trim()).filter(Boolean) : null;
   const topic = kind === "pregunta" ? p.topic || "otro" : p.topic || null;

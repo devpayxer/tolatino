@@ -6,6 +6,8 @@ import { requerir } from "@/lib/admin";
 import { cambiarFlag, type Alcance } from "@/lib/sistema/flags";
 import { cancelarMantenimiento, programarMantenimiento } from "@/lib/sistema/salud";
 import { abrirVidrio } from "@/lib/sistema/vidrio";
+import { formaCambiar } from "@/lib/formas-lugar-admin";
+import { leerNotaNegocio } from "@/lib/nota-negocio";
 import { cerrarIncidente } from "@/lib/sistema/despliegues";
 
 type Res = { ok: true; msg: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } };
@@ -13,6 +15,14 @@ type Res = { ok: true; msg: { es: string; en: string } } | { ok: false; msg: { e
 export async function flagGuardar(key: string, enabled: boolean, scope: Alcance, cities: string[], percent: number, motivo: string): Promise<Res> {
   const s = await requerir("sys", "editar");
   const r = await cambiarFlag(s, String(key ?? "").slice(0, 80), { enabled: !!enabled, scope, cities, percent: Number(percent) }, motivo);
+  if (r.ok) revalidatePath("/admin/sistema/flags");
+  return r;
+}
+
+/* Carril PAÍS (DI) · Una forma de vender, abierta o cerrada en un estado o una ciudad (lib/formas-lugar.ts). */
+export async function formaLugarGuardar(x: { forma: string; estado: string; ciudad: string | null; abierta: boolean; previo: boolean }, motivo: string): Promise<Res> {
+  const s = await requerir("sys", "editar");
+  const r = await formaCambiar(s, x, motivo);
   if (r.ok) revalidatePath("/admin/sistema/flags");
   return r;
 }
@@ -36,6 +46,12 @@ export async function verFotosSalud(ayuda: string, motivo: string): Promise<{ ok
   const s = await requerir("colas", "ver");
   const r = await abrirVidrio(s, { ayuda: String(ayuda ?? "") }, motivo);
   return r.ok ? { ok: true, mensaje: r.msg.es } : { ok: false, mensaje: r.msg.es };
+}
+
+/* S-93 · «Panel del dueño» (vista del equipo): leer la nota que el cliente dejó al negocio, con motivo y rastro (lib/nota-negocio.ts). */
+export async function verNotaNegocio(negocio: string, det: string, motivo: string): Promise<{ ok: true; nota: string } | { ok: false; msg: { es: string; en: string } }> {
+  const s = await requerir("neg", "ver");
+  return leerNotaNegocio(s, String(negocio ?? "").slice(0, 80), String(det ?? "").slice(0, 40), motivo);
 }
 
 /* 9o · Sistema › Despliegues: cerrar un incidente con lo que se hizo (una vez; incident_log solo anota el cierre; auditoría). */

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { misDirecciones, zonaDe } from "@/lib/direcciones";
@@ -6,8 +5,9 @@ import { idioma } from "@/lib/idioma";
 import { rutaPropia } from "@/lib/volver";
 import { yoMarco } from "../yo";
 import { Direcciones } from "./Direcciones";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Direcciones · To'Latino" };
+export const generateMetadata = titulo("Direcciones · To'Latino", "Addresses · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-DIRECCIONES (Mi cuenta › Direcciones): las direcciones de entrega de la persona. */

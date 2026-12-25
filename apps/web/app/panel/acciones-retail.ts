@@ -2,7 +2,10 @@
 /* Tu herramienta de Mercados («Balanza y pedidos») y Tiendas («Tallas y apartados») desde el panel (4n, fase4-mercados-tiendas
    §6): cada toque se guarda. Mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados AQUÍ, una
    línea en la auditoría y los filtros de la categoría recalculados. Lo ya pedido o apartado guarda su copia y no cambia. */
+import { formaExigir } from "@/lib/formas-lugar";
+import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
 import type { PoolClient } from "pg";
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -77,6 +80,8 @@ export async function mercPrecioLb(negocio: string, item: string, cents: number)
 export async function mercAgotado(negocio: string, item: string, agotado: boolean): Promise<Res> {
   return hacer(negocio, "NEG-MERC", async (c, a) => {
     if (!ID.test(String(item))) return no("Ese producto no existe.", "That product does not exist.");
+    const der = !agotado && (await c.query(`select 1 from items where id = $2::bigint and business_id = $1`, [a.negocio.id, item])).rowCount ? await avisoPanel(c, "item", item) : null;
+    if (der) return no(der.es, der.en);
     const r = (await c.query<{ name: string }>(`update items set sold_out = $3, sold_out_until = 'hoy', sold_out_at = case when $3 then now() else null end, updated_at = now()
       where id = $2::bigint and business_id = $1 and module = 'shop' and removed_at is null returning name->>'es' as name`, [a.negocio.id, item, !!agotado])).rows[0];
     if (!r) return no("Ese producto no existe.", "That product does not exist.");
@@ -86,19 +91,21 @@ export async function mercAgotado(negocio: string, item: string, agotado: boolea
 }
 
 /* ── Tiendas · «Tallas y apartados» ── */
-export type TiendaIn = { hold?: number; lay?: boolean; down?: number; pagos?: number; cada?: number; cargo?: number; dev?: number; cash?: boolean; ship?: boolean; shipFee?: number; shipFree?: number; shipDays?: string; payPickup?: boolean };
+export type TiendaIn = { hold?: number; lay?: boolean; down?: number; pagos?: number; cada?: number; cargo?: number; dev?: number; guarda?: number; cash?: boolean; ship?: boolean; shipFee?: number; shipFree?: number; shipDays?: string; payPickup?: boolean };
 export async function tiendaGuardar(negocio: string, p: TiendaIn): Promise<Res> {
   return hacer(negocio, "NEG-TIENDA", async (c, a) => {
     const h0 = (await herramientaRetail(a.negocio.id, c)) as HerrTienda | null;
     if (!h0) return no("No encontramos el negocio.", "Business not found.");
     const h = { ...h0 }, after: Record<string, string> = {};
     if (p?.hold !== undefined) { if (![24, 48, 72].includes(Number(p.hold))) return no("Guardas un apartado 24, 48 o 72 horas.", "You hold an item 24, 48 or 72 hours."); h.hold = Number(p.hold) as HerrTienda["hold"]; after.guardas_un_apartado = `${h.hold} h`; }
+    if (p?.lay && !h0.lay && !(await formaExigir(c, "apartado_abonos", a.negocio.id))) return { ok: false, mensaje: FORMA_CERRADA_PANEL }; // DI (0787)
     if (p?.lay !== undefined) { h.lay = !!p.lay; after.layaway = SI(h.lay); }
     if (p?.down !== undefined) { const n = Math.round(Number(p.down)); if (!(n >= 10 && n <= 50 && n % 5 === 0)) return no("El abono va de 10 % a 50 %.", "The down payment goes from 10% to 50%."); h.down = n; after.abono = `${n} %`; }
     if (p?.pagos !== undefined) { const n = Math.round(Number(p.pagos)); if (!(n >= 2 && n <= 6)) return no("De 2 a 6 pagos.", "From 2 to 6 payments."); h.pagos = n; after.pagos = String(n); }
     if (p?.cada !== undefined) { if (![7, 14, 30].includes(Number(p.cada))) return no("Cada 7, 14 o 30 días.", "Every 7, 14 or 30 days."); h.cada = Number(p.cada) as HerrTienda["cada"]; after.cada = `${h.cada} días`; }
     if (p?.cargo !== undefined) { const n = Math.round(Number(p.cargo)); if (!(n >= 0 && n <= 10)) return no("El cargo por no terminar va de 0 % a 10 %.", "The cancellation fee goes from 0% to 10%."); h.cargo = n; after.cargo_si_no_termina = `${n} %`; }
     if (p?.dev !== undefined) { const n = Math.round(Number(p.dev)); if (!(n >= 0 && n <= 90)) return no("Los cambios van de 0 a 90 días.", "Returns go from 0 to 90 days."); h.dev = n; after.cambios_con_recibo = n ? `${n} días` : "no acepta"; }
+    if (p?.guarda !== undefined) { if (![15, 30, 60, 90].includes(Number(p.guarda))) return no("Lo ya pagado se guarda 15, 30, 60 o 90 días.", "Paid items are kept 15, 30, 60 or 90 days."); h.guarda = Number(p.guarda) as HerrTienda["guarda"]; after.guardas_lo_pagado = `${h.guarda} días`; }
     if (p?.cash !== undefined) { h.cash = !!p.cash; after.efectivo = SI(h.cash); }
     if (p?.ship !== undefined) { h.ship = !!p.ship; after.envio_por_correo = SI(h.ship); }
     if (p?.payPickup !== undefined) {
@@ -113,9 +120,9 @@ export async function tiendaGuardar(negocio: string, p: TiendaIn): Promise<Res> 
     if (!Object.keys(after).length) return no("Nada que guardar.", "Nothing to save.");
     await c.query(`insert into delivery_settings (business_id, pickup, delivery, ship, ship_fee_cents, ship_free_over_cents, ship_days) values ($1, true, false, $2, $3, $4, $5)
                    on conflict (business_id) do update set ship = $2, ship_fee_cents = $3, ship_free_over_cents = $4, ship_days = $5, updated_at = now()`, [a.negocio.id, h.ship, h.shipFee, h.shipFree, h.shipDays]);
-    await c.query(`insert into retail_settings (business_id, hold_hours, layaway, lay_down_pct, lay_payments, lay_every_days, lay_cancel_pct, returns_days, cash, updated_by, pay_pickup) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-                   on conflict (business_id) do update set hold_hours = $2, layaway = $3, lay_down_pct = $4, lay_payments = $5, lay_every_days = $6, lay_cancel_pct = $7, returns_days = $8, cash = $9, updated_by = $10, pay_pickup = $11, updated_at = now()`,
-      [a.negocio.id, h.hold, h.lay, h.down, h.pagos, h.cada, h.cargo, h.dev, h.cash, a.yo.id, h.payPickup]);
+    await c.query(`insert into retail_settings (business_id, hold_hours, layaway, lay_down_pct, lay_payments, lay_every_days, lay_cancel_pct, returns_days, cash, updated_by, pay_pickup, keep_days) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                   on conflict (business_id) do update set hold_hours = $2, layaway = $3, lay_down_pct = $4, lay_payments = $5, lay_every_days = $6, lay_cancel_pct = $7, returns_days = $8, cash = $9, updated_by = $10, pay_pickup = $11, keep_days = $12, updated_at = now()`,
+      [a.negocio.id, h.hold, h.lay, h.down, h.pagos, h.cada, h.cargo, h.dev, h.cash, a.yo.id, h.payPickup, h.guarda]);
     await c.query(`update businesses set category_attrs = jsonb_set(category_attrs, '{hold_hours}', to_jsonb($2::int)) where id = $1`, [a.negocio.id, h.hold]);
     await auditar(c, a, "herramienta.tienda", after);
     return null;

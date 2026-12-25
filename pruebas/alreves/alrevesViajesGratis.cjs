@@ -13,7 +13,7 @@ const casos = [
   [VG, 'pg_advisory_xact_lock(hashtext', 'length((', 'dos a la vez pasan el tope', 'primero el candado'],
   [VG, "coalesce(s.plan, 'free') = 'pro' as pro", 'true as pro', 'todos son Pro', 'lo dice su plan guardado'],
   [VG, "coalesce(s.plan, 'free') <> 'pro'", "coalesce(s.plan, 'free') <> 'free'", 'el candado no lo toma Free', 'todo el que no es Pro'],
-  [V, "select pg_advisory_xact_lock(hashtext('viaje-clave:' || $1 || ':' || $2))", 'select $1::text, $2::text', 'dos toques son dos viajes', 'el mismo envío dos veces'],
+  [V, "select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))", 'select $1::text, $2::text', 'dos toques son dos viajes', 'el mismo envío dos veces'],
   [V, 'if (!cupo.ok) { await c.query("rollback");', 'if (cupo.por === "pausa") { await c.query("rollback");', 'reservar con el tope lleno', 'antes de la tarjeta'],
   [V, 'entorno !== "produccion", cupo.mes]', 'entorno !== "produccion", null]', 'la reserva no cuenta', 'guarda su mes'],
   [V, 'booking: (await viajesEnLinea(c, negocio)).ok && ', 'booking: ', 'la pantalla de reservar no mira', 'bookingViaje'],

@@ -6,9 +6,12 @@ import { db } from "@/lib/db";
 import { guardarVariantesEn } from "@/lib/fotos-privadas";
 import { guardarObjeto, mediosListos } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
+import { canonica } from "@/lib/huella-foto";
 import { conFotoSubida } from "@/lib/subida";
 import { reglasMod } from "@/lib/moderacion";
 import { revisarImagen } from "@/lib/moderacion-img";
+import { conHuella, soltar } from "@/lib/retencion-subida";
+import { COL_DE, deDonde, valoresDe } from "@/lib/foto-propia";
 
 /* 9t · Subir la foto de un mensaje (Mensajes cliente ↔ negocio; la sube el vecino en Mi cuenta o alguien del equipo en el panel). PRIVADA: se
    guarda bajo «privado/m/» (nginx nunca la sirve) y se ve solo por /api/mensajes/foto/{id}, con permiso. Aquí:
@@ -24,6 +27,8 @@ import { revisarImagen } from "@/lib/moderacion-img";
 export const dynamic = "force-dynamic";
 const MAX_FOTO_MSJ = 12 * 1024 * 1024, FOTOS_MSJ_HORA = 30;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
+/* Lo que contesta esta ruta a una foto que no se pudo procesar. */
+const noEsFoto = () => err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
 
 export async function POST(req: NextRequest) {
   if (!(await mismoOrigen())) return err(403, "No permitido.", "Not allowed.");
@@ -42,31 +47,34 @@ export async function POST(req: NextRequest) {
     grande: () => err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max)."),
     sinArchivo: async (x) => (await sinComunidad(x)) ?? err(400, "No llegó la foto.", "The photo did not arrive."),
     antes: async (f) => (await sinComunidad(f.textos))
-      ?? (f.tipo && !/^image\//.test(f.tipo) ? err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.") : null),
+      ?? (f.tipo && !/^image\//.test(f.tipo) ? noEsFoto() : null),
   }, async (f) => {
     const kind = f.textos.para === "dm" ? "dm" : "chat";
     let img: Buffer, w = 0, h = 0;
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      const r = await ab.img.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+      const r = await canonica(ab.img).toBuffer({ resolveWithObject: true });
       img = r.data; w = r.info.width; h = r.info.height;
     } catch {
-      return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
+      return noEsFoto();
     }
-    // La regla `img` (Super Admin › Contenido › Auto-moderación): encendida, el modelo decide; si no responde, revisión manual.
-    const R = await reglasMod();
-    const rv = R.img.on ? await revisarImagen(img, R.img.p.umbral ?? 0.6) : { estado: "ok" as const, desnudez: null, ms: null };
-    const estado = rv.estado === "ok" ? "visible" : "review";
-    const nota = rv.estado === "marcada" ? `El modelo la marcó por desnudez (${Math.round((rv.desnudez ?? 0) * 100)} %). No se ve hasta que la revises.`
-      : rv.estado === "sin_servicio" ? "El modelo no respondió: revisión manual. No se ve hasta que la revises." : null;
-    const id = randomUUID(), clave = `privado/m/${id}.jpg`;
-    await guardarObjeto(clave, img, "image/jpeg");
-    await db().query(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, private, check_note) values ($1, $8, 'pendiente', $2, $3, $4, $5, $6, true, $7)`,
-      [id, clave, w, h, me.id, estado, nota, kind]);
-    // F3b · Sus variantes (la miniatura del chat pide ?w=), al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
-    await guardarVariantesEn(clave, img, w);
-    return NextResponse.json({ ok: true, id, url: `/api/mensajes/foto/${id}`, revision: estado === "review" });
+    // S-47 · Su huella queda en la fila; un contenido retenido se rechaza aquí.
+    const de = deDonde({}, kind);
+    return conHuella({ datos: img, userId: me.id, de, noSePudo: noEsFoto }, async (sha) => {
+      // La regla `img` (Super Admin › Contenido › Auto-moderación): encendida, el modelo decide; si no responde, revisión manual.
+      const R = await reglasMod();
+      const rv = R.img.on ? await revisarImagen(img, R.img.p.umbral ?? 0.6) : { estado: "ok" as const, desnudez: null, ms: null };
+      const estado = rv.estado === "ok" ? "visible" : "review";
+      const nota = rv.estado === "marcada" ? `El modelo la marcó por desnudez (${Math.round((rv.desnudez ?? 0) * 100)} %). No se ve hasta que la revises.`
+        : rv.estado === "sin_servicio" ? "El modelo no respondió: revisión manual. No se ve hasta que la revises." : null;
+      const id = randomUUID(), clave = `privado/m/${id}.jpg`;
+      await guardarObjeto(clave, img, "image/jpeg");
+      await db().query(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, private, check_note, sha256, ${COL_DE}) values ($1, $8, 'pendiente', $2, $3, $4, $5, $6, true, $7, $9, $10, $11::uuid, $12, $13)`,
+        [id, clave, w, h, me.id, estado, nota, kind, sha, ...valoresDe(de)]).catch(soltar(clave));
+      // F3b · Sus variantes (la miniatura del chat pide ?w=), al lado de la maestra y con el mismo permiso; un fallo no tumba la subida.
+      await guardarVariantesEn(clave, img, w);
+      return NextResponse.json({ ok: true, id, url: `/api/mensajes/foto/${id}`, revision: estado === "review" });
+    });
   });
 }

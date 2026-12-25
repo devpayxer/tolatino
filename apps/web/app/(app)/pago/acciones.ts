@@ -1,10 +1,10 @@
 "use server";
 import { randomBytes } from "node:crypto";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { db } from "@/lib/db";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { stripe } from "@/lib/pagos/stripe";
 import { qAcceso } from "@/lib/acceso-db";
+import { quitarLaTarjeta, soltarDeLaTarjeta, usarEstaEnSuLugar, verLoQueDepende, type Dep, type QuitarR } from "@/lib/tarjeta-depende";
 
 /* Guardar una tarjeta para la próxima (PaymentMethod): solo la referencia de Stripe, la marca, los últimos 4 y el
    vencimiento. El número completo nunca llega a To'Latino: lo toma Stripe (o, en el sandbox, se queda en el navegador). */
@@ -39,27 +39,54 @@ export async function guardarTarjeta(pm: string, vence: string): Promise<{ ok: t
   const ya = (await qAcceso<{ pm: string }>({ usuario: u.id }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and status = 'active' and brand = $2 and last4 = $3 and exp = $4`, [u.id, t.marca, t.l4, t.vence])).rows[0];
   if (ya) return { ok: true, tarjeta: { pm: ya.pm, marca: t.marca, ultimos4: t.l4, vence: t.vence, def: n === 0 } };
   // 9k · La huella de la tarjeta (card.fingerprint): la misma tarjeta en otra cuenta da la misma (máximo por persona y la señal de Confianza).
-  await qAcceso({ usuario: u.id }, `insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, card_fingerprint) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+  await qAcceso({ usuario: u.id }, `insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, card_fingerprint) values ($1, $2, $3, $4, $5, $6, $7, $8)
+    on conflict (stripe_pm_id) do update set status = 'active', is_default = excluded.is_default, brand = excluded.brand, last4 = excluded.last4, exp = excluded.exp, detach_due_at = null, detach_tries = 0
+      where payment_methods.user_id = excluded.user_id and payment_methods.status = 'removed'`,
     [u.id, t.pm, t.marca, t.l4, t.vence, n === 0, t.sim, t.huella && /^[A-Za-z0-9_]{6,64}$/.test(t.huella) ? t.huella : null]);
   return { ok: true, tarjeta: { pm: t.pm, marca: t.marca, ultimos4: t.l4, vence: t.vence, def: n === 0 } };
 }
 
-/* 9k · Quitar una tarjeta guardada (L360) desde Mi cuenta › Pagos: queda «removed» (nada se borra) y, con Stripe, se desliga del cliente. Si paga Pro
-   de un negocio, no se quita: primero se cambia la tarjeta del plan. La predeterminada pasa a la más nueva que queda. */
-export async function quitarTarjeta(pm: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
-  if (!(await mismoOrigen())) return no("No se pudo. Recarga la página.", "Could not do it. Reload the page.");
+/* 9k · Quitar una tarjeta guardada (L360) desde Mi cuenta › Pagos: queda «removed» (nada se borra) y, con Stripe, se desliga del cliente. POR-2 · La que paga algo que
+   sigue en pie no se quita: vuelve `depende` con cada cosa y la hoja ofrece usar otra en su lugar (lib/tarjeta-depende.ts decide). */
+const RECARGA = () => no("No se pudo. Recarga la página.", "Could not do it. Reload the page.");
+const ENTRA = () => no("Entra para ver tus tarjetas.", "Sign in to see your cards.");
+const esPm = (x: unknown): x is string => typeof x === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(x);
+export async function quitarTarjeta(pm: string): Promise<QuitarR> {
+  if (!(await mismoOrigen())) return RECARGA();
   const u = await yo();
-  if (!u) return no("Entra para ver tus tarjetas.", "Sign in to see your cards.");
-  if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm ?? ""))) return no("Esa tarjeta no existe.", "That card does not exist.");
-  const t = (await qAcceso<{ id: string; sim: boolean }>({ usuario: u.id }, `select id::text, simulated as sim from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [u.id, pm])).rows[0];
-  if (!t) return no("Esa tarjeta no existe.", "That card does not exist.");
-  const pro = (await db().query<{ n: string }>(`select b.name as n from subscriptions s join businesses b on b.id = s.business_id where s.card_pm = $1 and s.status in ('trial', 'active', 'canceling', 'past_due') limit 1`, [pm])).rows[0];
-  if (pro) return no(`Esta tarjeta paga Pro de ${pro.n}. Cambia primero la tarjeta del plan en el panel.`, `This card pays ${pro.n} Pro. Change the plan's card in the dashboard first.`);
-  if (!t.sim && pasarela.modoDe(pm) === "stripe") { try { await stripe("POST", `/v1/payment_methods/${pm}/detach`, {}); } catch { /* ya desligada: se quita igual de la lista */ } }
-  await qAcceso({ usuario: u.id }, `update payment_methods set status = 'removed', is_default = false where id = $1::bigint and status = 'active'`, [t.id]);
-  await qAcceso({ usuario: u.id }, `update payment_methods set is_default = true where id = (select id from payment_methods where user_id = $1 and status = 'active' order by id desc limit 1)
-                     and not exists (select 1 from payment_methods where user_id = $1 and status = 'active' and is_default)`, [u.id]);
-  return { ok: true };
+  if (!u) return ENTRA();
+  if (!esPm(pm)) return no("Esa tarjeta no existe.", "That card does not exist.");
+  return quitarLaTarjeta(u.id, pm);
+}
+/* Lo que depende de una tarjeta suya, para la hoja «Quitar». */
+export async function dependeDeTarjeta(pm: string): Promise<{ ok: true; depende: Dep[] } | { ok: false; msg: Bi }> {
+  if (!(await mismoOrigen())) return RECARGA();
+  const u = await yo();
+  if (!u) return ENTRA();
+  return { ok: true, depende: esPm(pm) ? await verLoQueDepende(u.id, pm) : [] };
+}
+/* «Usar esta en su lugar»: lo que pagaba `de` pasa a `a` y, si no queda nada, `de` se quita. No cobra nada. */
+export async function usarOtraTarjeta(de: string, a: string): Promise<QuitarR> {
+  if (!(await mismoOrigen())) return RECARGA();
+  const u = await yo();
+  if (!u) return ENTRA();
+  return usarEstaEnSuLugar(u.id, String(de ?? ""), String(a ?? ""));
+}
+/* Apagar la renovación de un patrocinio, terminar un «cada semana» o dejar de pagar un Pro al que ya no se entra. */
+export async function soltarTarjeta(pm: string, tipo: string, id: string): Promise<{ ok: true; msg?: Bi } | { ok: false; msg: Bi }> {
+  if (!(await mismoOrigen())) return RECARGA();
+  const u = await yo();
+  if (!u) return ENTRA();
+  return soltarDeLaTarjeta(u.id, String(pm ?? ""), String(tipo ?? ""), String(id ?? ""));
+}
+
+/* 23 dic (TAR-1) · De las tarjetas que la hoja «Método de pago» enseña, las que la persona ya quitó (en otra pestaña): la hoja las saca de la lista. */
+export async function tarjetasQuitadas(pms: string[]): Promise<string[]> {
+  if (!(await mismoOrigen())) return [];
+  const u = await yo();
+  const L = (Array.isArray(pms) ? pms : []).filter((x) => typeof x === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(x)).slice(0, 20);
+  if (!u || !L.length) return [];
+  return (await qAcceso<{ pm: string }>({ usuario: u.id }, `select stripe_pm_id as pm from payment_methods where user_id = $1 and stripe_pm_id = any($2::text[]) and status = 'removed'`, [u.id, L])).rows.map((x) => x.pm);
 }
 
 /* 9k · 3-D Secure: después de la hoja, el servidor mira la respuesta del banco (Stripe) y, si se confirmó, la verificación queda hecha y la pantalla

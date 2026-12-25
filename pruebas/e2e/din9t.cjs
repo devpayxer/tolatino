@@ -53,7 +53,7 @@ const P = completarPasarela({
 // pasarela de mentira no contesta la consulta (no tiene buscarDevolucion: «sin respuesta»), como antes no se preguntaba; lo que hace con cada respuesta lo
 // prueba din9t7.
 const K = {}, DC = {};
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K }));
@@ -112,7 +112,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
     ok(fall?.status === 'failed' && fall.idem_key.startsWith(`${k}~fallida-`) && !(await dev(k)), 'queda fallida, con su llave libre (la fila guarda la original con «~fallida-»)');
     ok((await pago(c.p)).dev === 0, 'el saldo vuelve a estar libre: el cobro sigue sin devoluciones');
     const r2 = await cobros.devolverPago({ paymentId: c.p, centavos: 5000, por: 'admin', actorId: null, motivo: 'prueba', idem: k });
-    ok(r2.ok && (await dev(k))?.status === 'done' && (await pago(c.p)).dev === 5000 && P.vecesSalio(k) === 1, 'el mismo toque otra vez es otro intento y devuelve todo lo cobrado (la fallida no cuenta)');
+    ok(r2.ok && (await dev(k))?.status === 'done' && (await pago(c.p)).dev === 5000 && P.vecesSalio(k) === 0 && P.vecesSalio(`${k}-r1`) === 1, 'el mismo toque otra vez es otro intento, con otra llave en la pasarela (recuerda la rechazada), y devuelve todo lo cobrado una sola vez');
   }
   {
     const c = await cobro(X), k = `t9t-${crypto.randomUUID()}`;
@@ -207,9 +207,9 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
+  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
-    '@/lib/admin-colas': { colasVisibles: () => ['sop'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
+    '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
   });
   async function caso() {
@@ -246,9 +246,10 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   console.log('3 · Planes › Anular con cobro fallido');
   const verif = { estado: 'requires_action' };
   const PS = completarPasarela({ ...P, intento: async () => verif, liberar: async () => ({ ok: true }) }, D);
-  const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
+  const SU = cargar('apps/web/lib/suscripcion.ts', { './video-archivo': { conciliarPronto: () => undefined }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
   async function plan() {
     const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Plan 9t') returning id`, [`p9t-${crypto.randomBytes(4).toString('hex')}`])).id;
+    await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, X.u]); // paga quien puede pagar
     await db.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, failed_attempts, next_attempt_at, current_period_end) values ($1, 'past_due', 'month', $2, 'pm_fake_9t', 1, now() + interval '2 days', now() - interval '1 day')`, [b, X.u]);
     await db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'pro')`, [b]);
     return b;
@@ -285,7 +286,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
 
   console.log('4 · Disputas');
   const PD = completarPasarela({ ...P, disputaAceptar: async () => true, disputaResponder: async () => true, subirEvidencia: async () => ({ ok: true, id: `file_fake_${crypto.randomBytes(3).toString('hex')}` }) }, D);
-  const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
+  const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: PD }, './avisos': avisos, './pdf-simple': cargar('apps/web/lib/pdf-simple.ts'), './medios': { mediosListos: () => false } });
   async function disputa() {
     const c = await cobro(X);
     return { ...c, d: (await q1(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 5000, 'general', 'needs_response') returning id::text`, [`dp_fake_${c.num}`, c.p, c.op, X.b])).id };

@@ -19,7 +19,7 @@
 //      en Stripe → 'captured' con lo capturado y biz_renta lo dice con esa cifra. El estimado ya cobrado: hold_fallo_suelta y biz_hold_fallo_suelta (0226),
 //      nunca «Pagas eso en el negocio» ni «cóbralo en el local».
 //   5. (26 nov, LAUNCH (2)) Las pantallas de quien suelta con la retención ya COBRADA en el simulador (el servidor de verdad, en el navegador): «No me sirve»
-//      de la noche (ES y EN), «No hay mesa» del panel (ES y EN) y «Cancelar» del apartado dicen lo del aviso («ya se habían cobrado $X»), nunca «se liberó».
+//      de la noche (ES y EN), «No hay mesa» del panel (ES y EN) dicen lo del aviso («ya se habían cobrado $X»), nunca «se liberó»; «Cancelar» del apartado, lo devuelto (S-82).
 //   6. (26 nov, revisión de efe56b9 a) Un aviso que quedó en la campana con su push «pendiente» y sin fila en la cola (encolar falló después de anotarlo):
 //      el barrido del servidor lo encola (push_outbox) y sale (push_status «pruebas» en el sandbox); otra pasada no lo repite.
 //   Al final, las alertas que abrió la prueba se marcan resueltas como lo haría el equipo (notaAlerta).
@@ -59,13 +59,13 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const alertasM = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {},
     './evt-liquidacion': {}, './revision-pasarela': {}, './cobro-fuera': {}, './suscripcion': {}, './renovar-retencion': {} });
   class ErrorStripe extends Error { constructor(tipo, codigo) { super(codigo ?? tipo); this.tipo = tipo; this.codigo = codigo; this.rechazo = null; } }
-  const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+  const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
     '../tiendas/revision': { pagoBloqueado: async () => null } });
   const SUELTA_YA = new Set(), NO_SUELTA = new Set();
   // NO_SUELTA: los intentos del simulador que «Stripe no suelta» en esta prueba (red); el servidor de verdad sí los suelta después (§4).
   const PX = { pasarela: Object.assign(Object.create(PS.pasarela), { liberar: async (pi) => (SUELTA_YA.has(pi) ? { ok: true } : NO_SUELTA.has(pi) ? { ok: false, codigo: 'red' } : PS.pasarela.liberar(pi)) }) };
-  const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': PX, './vista-equipo': { soloLectura: () => false }, './dinero-alertas': alertasM });
-  const PAT = cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': {}, './db': D, './cobros': cobros, './cobro-fuera': {}, './pagos/pasarela': PX, './categoria': {}, './punto': {}, './tarjeta': {} });
+  const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': PX, './vista-equipo': { soloLectura: () => false }, './dinero-alertas': alertasM });
+  const PAT = cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': {}, './db': D, './cobros': cobros, './cobro-fuera': {}, './pagos/pasarela': PX, './categoria': {}, './punto': {}, './tarjeta': {} });
   const VER = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': D, './pasarela': PX, '../cobros': cobros });
   const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': {},
     './pagos/pasarela': PX, './pagos/verificacion': VER, './pedir': {}, './avisos': avisos, './dinero-alertas': alertasM,
@@ -75,9 +75,9 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const DC = cargar('apps/web/lib/devolucion-cancelar.ts');
   const K = { CADA_MIN: 5 }, CFs = { SIN_RESPUESTA: new Set(['red', 'api_error', 'error', 'rate_limit', 'rate_limit_error', 'lock_timeout', 'idempotency_key_in_use', 'idempotency_error', 'processing']) };
   const RR = {}, RE = {}, ES = {};
-  Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
+  Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': D }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './silencio': cargar('apps/web/lib/silencio.ts'), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': D, './evento-privado-comun': cargar('apps/web/lib/evento-privado-comun.ts') }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
     './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM }));
-  Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './deposito-sobra': { devolverSobra: async () => ({ ok: true }), PERDIDO: '0' }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+  Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './ayuda-etapa': REALES.etapa(), './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './deposito-sobra': { devolverSobra: async () => ({ ok: true }), PERDIDO: '0' }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
     './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM, './devolucion-cancelar': DC }));
   Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs, './consulta-pasarela': K, './dinero-alertas': alertasM,
     './rentas': RE, './estimados': ES }));
@@ -271,7 +271,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     ok(AV.slice(nA).every((x) => !/^hold_(fallo|no_renovada)$/.test(x[1])) && AVN.slice(nN).every((x) => x[1] !== 'biz_hold_fallo'), 'nunca «Pagas eso en el negocio» ni «cóbralo en el local» (hold_fallo, hold_no_renovada, biz_hold_fallo)');
     ok(ce.length === 1 && ce[0][2].monto === '$40' && ce[0][2].dinero.es === " La retención no se pudo soltar: ya se habían cobrado $20 en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo."
       && ce[0][2].dinero.en === " The hold could not be released: $20 had already been charged to your card. The To'Latino team already has the alert to review it with you.", `a la persona (ES/EN): «${ce[0]?.[2]?.dinero?.es}»`);
-    ok(ne.length === 1 && /ya se habían cobrado \$20 en su tarjeta\. .* No lo cobres en el local hasta que To'Latino lo revise\.$/.test(ne[0][2].dinero.es) && /\$20 had already been charged to their card\. .* Do not collect it in person until To'Latino reviews it\.$/.test(ne[0][2].dinero.en),
+    ok(ne.length === 1 && /ya se habían cobrado \$20 en su tarjeta\. .* No lo cobres en persona hasta que To'Latino lo revise\.$/.test(ne[0][2].dinero.es) && /\$20 had already been charged to their card\. .* Do not collect it in person until To'Latino reviews it\.$/.test(ne[0][2].dinero.en),
       `al negocio (ES/EN): «${ne[0]?.[2]?.dinero?.es}»`);
     ok(sql(`select count(*) from notif_templates where key in ('hold_fallo_suelta', 'biz_hold_fallo_suelta') and body->>'es' like '%{dinero}' and body->>'en' like '%{dinero}'`) === '2', 'las dos plantillas (0226) existen, con {dinero} en ES y EN');
 
@@ -338,9 +338,9 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
       await entrarComo(pa, UA.tel); await pa.goto(B + `/apartado/${AN}`);
       await pa.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
       await pa.getByRole('button', { name: 'Sí, cancelar' }).first().click();
-      const notaA = "Listo. La retención no se pudo soltar: ya se habían cobrado $30 en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo.";
-      await pa.getByText(notaA).first().waitFor({ timeout: 20000 });
-      ok(!/todavía no se soltó de tu tarjeta: la seguimos/.test(await texto(pa)) && pagoN(AN) === 'captured|3000', `${AN} «Cancelar»: «${notaA}» (${pagoN(AN)})`);
+      const notaA = 'Te devolvimos $30 a tu tarjeta'; // S-82 · lo de la tienda vuelve solo
+      await pa.getByText(notaA).filter({ visible: true }).first().waitFor({ timeout: 20000 });
+      ok(!/todavía no se soltó de tu tarjeta: la seguimos/.test(await texto(pa)) && pagoN(AN) === 'refunded|3000', `${AN} «Cancelar»: «${notaA}» (${pagoN(AN)})`);
       await pa.screenshot({ path: `${ENT.S}/cap/d9z-apartado-cobrada-m.png` });
       await pa.context().close();
     } finally { await b.close(); }

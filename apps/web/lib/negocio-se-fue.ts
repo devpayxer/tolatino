@@ -1,5 +1,6 @@
 import "server-only";
 import { slugCat } from "./directorio";
+import { PRECIO_VALE } from "./fotos-privadas";
 import { db } from "./db";
 import type { Bi } from "./partes-vivas";
 
@@ -10,9 +11,9 @@ import type { Bi } from "./partes-vivas";
    - Lo aceptado se cumple: nada de esto cancela, cobra ni devuelve. Si el negocio vuelve, la franja se quita sola.
    Guardián avisoNegocioSeFue; lo que pasa de verdad, pruebas/e2e/negocio-se-fue.cjs. */
 
-const RUTA: Record<string, string> = { appointment: "/cita", table: "/reserva", order: "/pedido", market_order: "/mercado", hold: "/apartado", party: "/fiesta", trip: "/viaje", night: "/noche", visit: "/vis",
+export const RUTA: Record<string, string> = { appointment: "/cita", table: "/reserva", order: "/pedido", market_order: "/mercado", hold: "/apartado", party: "/fiesta", trip: "/viaje", night: "/noche", visit: "/vis",
   private_event: "/privado", rental: "/renta", enrollment: "/insc", tickets: "/eventos/orden", plan: "/plan", request: "/pre" };
-const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appointment" }, table: { es: "Reservación", en: "Reservation" }, order: { es: "Pedido", en: "Order" }, market_order: { es: "Pedido del mercado", en: "Market order" },
+export const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appointment" }, table: { es: "Reservación", en: "Reservation" }, order: { es: "Pedido", en: "Order" }, market_order: { es: "Pedido del mercado", en: "Market order" },
   hold: { es: "Apartado", en: "Hold" }, party: { es: "Fiesta", en: "Party" }, trip: { es: "Viaje", en: "Trip" }, night: { es: "Tu noche", en: "Your night" }, visit: { es: "Visita", en: "Visit" }, private_event: { es: "Evento privado", en: "Private event" },
   rental: { es: "Renta", en: "Rental" }, enrollment: { es: "Inscripción", en: "Enrollment" }, tickets: { es: "Orden de boletos", en: "Ticket order" }, plan: { es: "Plan", en: "Plan" }, request: { es: "Solicitud", en: "Request" } };
 
@@ -25,7 +26,7 @@ const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind
   and (o.kind not in ('table', 'trip') or coalesce(o.scheduled_at, now()) > now() - case o.kind when 'table' then interval '3 hours' else interval '24 hours' end)
   and (o.kind <> 'rental' or not exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))`;
 /* Una solicitud que ese negocio todavía tenía en sus manos (la urgencia no: dura minutos y se manda a varios). */
-const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con')`;
+const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con') and ${PRECIO_VALE}`;
 
 /* La franja de la página de algo suyo: el nombre del negocio y si ya se lo había aceptado; null = no sale. Es suyo si lo pidió o si lleva uno de sus boletos. */
 export async function franjaSeFue(persona: string, numero: string): Promise<{ negocio: string; aceptado: boolean } | null> {
