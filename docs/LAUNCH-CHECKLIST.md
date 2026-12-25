@@ -2617,3 +2617,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Venta de Autos · AUT-55: el enlace de un carro oculto dice que el negocio no está; que diga que ese carro ya no está a la vista (24 dic).
 - [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
+- [ ] **→ 9b** · Bienes Raíces: un negocio sin ninguna especialidad a la vista conserva la etiqueta «sin seguro social», porque sin especialidades su tipo vuelve a ser «renta» (`filtros_a_la_vista`, 1207) (25 dic).

@@ -48,7 +48,8 @@ const debe = async (r, m) => { r = await r; if (!r.ok) throw new Error(`ASSERT $
   try {
   console.log('1 · Los días y horas que se ofrecen');
   b = rest(1, 1); x = mesa(b, { d: 2, h: 1140 }); r = await V(b, x);
-  ok(r.dias.length === 14 && !(await hay(b, x, 2, 1140)) && (await hay(b, x, 2, 1170)), '14 días; su propia hora no se ofrece y media hora después sí: no se cuenta a sí misma');
+  // Hoy sale solo mientras le queden horas (de noche ya no): los otros 13, siempre.
+  ok(r.dias.filter((z) => z.dia > 0).length === 13 && r.dias.every((z) => z.dia >= 0 && z.dia <= 13) && !(await hay(b, x, 2, 1140)) && (await hay(b, x, 2, 1170)), '14 días; su propia hora no se ofrece y media hora después sí: no se cuenta a sí misma');
   mesa(b, { d: 3, h: 1140, u: EVA }); ok(await hay(b, x, 3, 1140), 'con el salón ocupado, en la terraza'); mesa(b, { d: 3, h: 1140, u: EVA, det: { area: 'terraza' } }); ok(!(await hay(b, x, 3, 1140)) && !(await hay(b, x, 3, 1200)) && (await hay(b, x, 3, 1230)), 'con las dos ocupadas, ninguna hora que se cruce');
   cierra(b, 4); r = await V(b, x); ok(!r.dias.some((z) => z.dia === 4) && r.dias.some((z) => z.dia === 5), 'un día sin reservaciones no se ofrece');
   const otro = rest(); ok((await R.mesaDetalle(otro, x)) === null, 'otro negocio no ve nada'); malo(await P(otro, x, 5, 1080), /no existe/, 'ni propone');

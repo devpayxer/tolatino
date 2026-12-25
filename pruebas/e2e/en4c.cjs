@@ -61,8 +61,8 @@ const limpiar = () => sql(`update operations set status = 'cancelled', cancelled
   ok(await espera(() => det(C), 'confirmed|ready') === 'confirmed|ready', 'Terminé → revisa el trabajo');
   await m.goto(B + `/cita/${C}`); await clic(m.getByRole('button', { name: 'Todo bien' }));
   ok(await espera(() => det(C), 'done|done') === 'done|done', 'cliente: «Todo bien» → terminada');
-  // No había nadie: primero «Llegué», después de esperar al cliente y todavía a tiempo.
-  sql(`update operations set scheduled_at = now() - interval '20 minutes', details = jsonb_set(details, '{win}', to_jsonb((extract(hour from (now() - interval '20 minutes') at time zone 'America/New_York') * 60 + extract(minute from (now() - interval '20 minutes') at time zone 'America/New_York') + 120)::int)) where number = '${N}'`);
+  // No había nadie: primero «Llegué», después de esperar al cliente y todavía a tiempo. Quien deja la llave avisó de que no iba a estar y ahí sale «No pude entrar» (AUT-37, no-pude-entrar-ui): aquí iba a esperar en casa.
+  sql(`update operations set scheduled_at = now() - interval '20 minutes', details = jsonb_set((details - 'accesoNota') || '{"acceso":"casa"}', '{win}', to_jsonb((extract(hour from (now() - interval '20 minutes') at time zone 'America/New_York') * 60 + extract(minute from (now() - interval '20 minutes') at time zone 'America/New_York') + 120)::int)) where number = '${N}'`);
   await h.goto(B + `/panel/${H}/hoy?det=cita:${N}`); await clic(ht.getByRole('button', { name: 'Llegué' })); ok(await espera(() => det(N), 'confirmed|in') === 'confirmed|in', 'Llegué');
   ok(sql(`select count(*) from notifications where tpl = 'cita_llego' and ref_id = '${N}'`) === '1', 'aviso: ya llegó');
   sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${N}')`);
