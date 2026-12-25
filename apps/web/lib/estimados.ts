@@ -559,6 +559,12 @@ async function pasarAEnPersona(opId: string): Promise<void> {
       where p.operation_id = $1::bigint and p.kind in ('estimate', 'extra') and p.status = 'held' and p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} order by p.id`, [opId])).rows;
   for (const p of L) {
     const s = await soltarSuelta(p.pi, { que: { es: `Cita ${p.num} (la tarjeta no se dejó cobrar)`, en: `Appointment ${p.num} (the card could not be charged)` }, monto: p.t, luego: "deja", ultimo: false });
+    // La pasarela dice que ya la había cobrado: se le quita la marca y el barrido la anota como cobrada, con lo que se cobró de verdad (cobrarLiquidacion).
+    if (s.e === "cobrada") {
+      await qAcceso({ sistema: "estimados" }, `update payments set failure_code = null, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $2`, [p.id, p.pi]);
+      await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `suelta:${p.pi}`, { es: "Era el cobro de esta cita: se anota como cobrado.", en: "It was this booking’s charge: it is recorded as charged." });
+      continue;
+    }
     // La que no se pudo soltar pasa al final de la fila: vuelve a los 10 minutos y no tapa a las demás.
     if (s.e !== "liberada") { await qAcceso({ sistema: "estimados" }, `update payments set updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]); continue; }
     const u = await qAcceso({ sistema: "estimados" }, `update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $2`, [p.id, p.pi]);
