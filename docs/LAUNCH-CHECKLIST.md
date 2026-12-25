@@ -2619,5 +2619,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
 - [ ] **→ 9k** · Pruebas INESTABLES del 24 dic (fallaron una vez y pasaron al repetirlas): `compa7d` (tiempo de espera, aquí) y `din9sf-cargos` (corrida 51661679259). Sin causa todavía.
 - [ ] **→ 9k** · «Cáscaras», Android, INESTABLE (51122104907 y 51655587491): `ruta` llega antes de que la página tenga el puente. `apps/mobile/scripts/humo-android.sh` espera 10 s fijos; que espere a `Capacitor.nativePromise`, con tope, y escriba el error en vez de «undefined». Sube solo (herramienta del CI).
+- [ ] **→ 9k** · «Cáscaras», Android, INESTABLE, otra causa (51655587491 con Puerta y la de `main` del 24 dic con la del cliente): la app se cierra al abrir justo tras «Failed to find ColorBuffer» del emulador gráfico. Al repetir, abre bien.
 - [ ] **→ 9k** · En envíos, patrocinio y solicitudes, si el mismo envío llega dos veces a la vez, el segundo recibe un error en vez de la respuesta del primero. No hay doble cobro (24 dic).
 - [ ] **→ 9k** · Seguridad · S-132: antes de encender producción.
