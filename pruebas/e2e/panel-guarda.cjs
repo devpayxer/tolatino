@@ -53,14 +53,17 @@ async function guardar(p) {
   await b.last().click(); await p.waitForTimeout(1300); return 'tocado';
 }
 // Un precio que cambia diez veces o más pide un segundo «Sí, guardar». Se confirma solo si habla de UN cambio y, en un campo, si es el valor que tenía; si no, sigue siendo rojo.
-async function confirmar(p, campo, de) {
+// Y en la base: sin confirmar no se guardó nada, y al confirmar sí.
+const enBase = (z) => sql(`select md5(coalesce((select string_agg((to_jsonb(i) - 'updated_at')::text, '|' order by i.id) from items i where i.business_id = '${z}'), '') || coalesce((select (to_jsonb(b) - 'updated_at' - 'updated_by')::text from booking_policies b where b.business_id = '${z}'), ''))`);
+async function confirmar(p, z, era0, campo, de) {
   const av = await aviso(p), m = /El precio cambia diez veces o más \(([^|]*)\)\. Confírmalo/.exec(av);
   if (!m || m[1].split('→').length !== 2) return av;
   const era = /\$([\d,.]+) →/.exec(m[1]);
   if (campo && (!era || Number(era[1].replace(/,/g, '')) !== Number(de))) return av;
   const b = p.getByRole('button', { name: 'Sí, guardar', exact: true }).locator('visible=true');
   if (!(await b.count())) return `${av} (sin botón para confirmar)`;
-  await b.last().click(); await p.waitForTimeout(1300); return aviso(p);
+  if (enBase(z) !== era0) return `${av} (y ya lo había guardado sin confirmar)`;
+  await b.last().click(); await p.waitForTimeout(1300); return enBase(z) === era0 ? `se confirmó y en la base no cambió nada (${(await aviso(p)).replace(/Guardado|Listo/g, '…')})` : aviso(p);
 }
 // Cada aviso por separado; «Se lee $60» es la ayuda de un campo, no un rechazo.
 const entendible = (av) => { const L = av.split(' | ').filter((x) => !/^Se lee /.test(x)); return L.length > 0 && L.every((x) => NO_ES_FALLO.test(x)); };
@@ -77,18 +80,19 @@ async function pantalla(p, z, u, fallos) {
     for (const v of !campo ? [null] : !de ? [] : ['', /^\d+(\.\d+)?$/.test(de) ? String(Math.floor(Number(de)) + 5) : `${de} x`]) {
       const que = `${z}${u} · ${k.slice(3)}${campo ? (v ? ' (otro valor)' : ' (vacío)') : ''}`;
       await ir(); if (!(await poner(k, v))) break;
-      const antes = await foto(p), g = await guardar(p), av = await (g === 'tocado' ? confirmar(p, campo, de) : aviso(p));
+      const antes = await foto(p), era0 = enBase(z), g = await guardar(p), av = await (g === 'tocado' ? confirmar(p, z, era0, campo, de) : aviso(p));
       if (g === 'apagado') continue;
       if (g === 'solo') await p.waitForTimeout(900);
       await ir(); const re = await foto(p), cambio = dif(base, re), dijo = /Guardado|Listo/i.test(av);
       probados++;
       const quedo = !(k in re) || !(k in antes) || igual(re[k], antes[k]) || (campo && v && !igual(re[k], de));
       if (dijo && !quedo && !(campo && v === '' && re[k] !== de)) fallos.push(`${que}: dice «${av}» y al recargar sigue «${re[k]}»`);
-      if (g === 'tocado' && !dijo && !cambio.length && !entendible(av)) fallos.push(`${que}: no se puede guardar: «${av || 'sin aviso'}»`);
+      if (/sin botón para confirmar|guardado sin confirmar|en la base no cambió nada/.test(av)) fallos.push(`${que}: ${av}`);
+      else if (g === 'tocado' && !dijo && !cambio.length && !entendible(av)) fallos.push(`${que}: no se puede guardar: «${av || 'sin aviso'}»`);
       if (campo && v === '') for (const x of cambio) if (x !== k && x.startsWith('IN ') && base[x] && re[x] === '' && x.replace(/#\d+$/, '') !== k.replace(/#\d+$/, '')) fallos.push(`${que}: también borra «${x.slice(3)}» (${base[x]})`);
       if (cambio.length) { // como estaba: el campo, su valor; la opción, la que estaba puesta; el interruptor, otro toque
         const otra = k.startsWith('CH ') && Object.keys(base).find((x) => x.startsWith('CH ') && base[x] === 'true' && re[x] === 'false');
-        await poner(otra || k, de); if (await guardar(p) === 'tocado') await confirmar(p, false, null); await p.waitForTimeout(600); await ir(); base = await foto(p);
+        await poner(otra || k, de); const era1 = enBase(z); if (await guardar(p) === 'tocado') await confirmar(p, z, era1, false, null); await p.waitForTimeout(600); await ir(); base = await foto(p);
       }
     }
   }
