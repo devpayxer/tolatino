@@ -32,7 +32,7 @@ export function cotizadoVale({ falla, sinComent, archivos }) {
   { const F = "apps/web/lib/citas-flujo.ts", DB = "apps/web/lib/cita-cuenta-db.ts", fl = una(F), db = una(DB);
     si(fl.includes("const falta = sinPrecio(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`"), F, "«Sí, se hizo» a domicilio con el precio abierto no pasa a «Lista»: primero el estimado contestado (sinPrecio)");
     const CS = "apps/web/lib/citas-salidas.ts", cs = una(CS), dec = cs.slice(cs.indexOf("export const DECIDE_EQUIPO"), cs.indexOf("export const REVISA_EQUIPO"));
-    si(dec.includes("or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO(\"o\")}))`;") && cp.includes("in ('auto', 'hogar') and (${CITA_DESDE(o)} or (coalesce(${o}.details->>'nose', '') = 'true' and not ${CONTESTADO(o)})))`;"),
+    si(dec.includes("or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO(\"o\")}) or ${DISPUTA_ABIERTA})`;") && cp.includes("in ('auto', 'hogar') and (${CITA_DESDE(o)} or (coalesce(${o}.details->>'nose', '') = 'true' and not ${CONTESTADO(o)})))`;"),
       CS, "el cliente dice que sí se hizo, el negocio calla y nadie aprobó un precio: lo decide el equipo; cerrarla sola daría por final un precio que nadie acordó");
     si(db.includes("x.k not in ('cotiza', 'desde') and not x.abierto and not x.plan as cero") && db.includes("coalesce(o.details->>'desde', '') = 'true' as abierto"), DB, "una cita con el precio abierto en $0 dice «Se cotiza», no «Sin cargo de visita»"); }
   const quien = archivos.filter((f) => /^apps\/web\/.*\.(ts|tsx)$/.test(f) && !f.includes("/.next/") && /\bvaleCita\(/.test(sinComent(f))).sort().join(" ");

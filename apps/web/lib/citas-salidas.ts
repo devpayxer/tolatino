@@ -288,8 +288,8 @@ const RECLAMO_CONTESTADO = `exists (select 1 from help_requests h where h.operat
 export const DECIDE_EQUIPO = `(exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok')
           or exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('held', 'captured', 'partially_refunded'))
           or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')
-          or ${DISPUTA_ABIERTA}
-          or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO("o")}))`;
+          or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO("o")})
+          or ${DISPUTA_ABIERTA})`;
 /* Lo que se DICE en la pregunta: si nadie contesta, la revisa el equipo. Es lo de arriba, lo que ya tiene el equipo, y la rebaja acordada si el cliente no dijo que sí (si lo dijo, se cierra con ella). */
 export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is not null
           or (o.details #>> '{sm,si}' is null and exists (select 1 from help_requests h where h.operation_id = o.id and h.agreed_state = 'agreed')))`;

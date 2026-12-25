@@ -45,7 +45,7 @@ export function loPrivadoDeLaCita({ readFileSync, existsSync, falla, sinComent, 
   pide(cp, CP, '((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)', "pasada la cita, la línea de tiempo cuenta que siguió sin seguro");
   const EX = "apps/web/lib/datos/exportar.ts", ex = sinComent(EX);
   if (!ex.includes("const DE_DOCTORES = `(coalesce(o.details->>'rubro', '') = 'salud' or exists (select 1 from businesses sb where sb.id = o.business_id and sb.category_id = 'NEG-SALUD'))`;")) falla(G, EX, 0, "el archivo del negocio no sabe cuál cita es de Doctores");
-  if (ex.split("case when ${DE_DOCTORES} then null").length !== 5 || !ex.includes("case when not ${DE_DOCTORES} then o.discount_cents end")) falla(G, EX, 0, "el archivo del negocio trae el importe de una cita de Doctores");
+  if (!ex.includes("siD = (que: string, col: string) => siX(`case when ${DE_DOCTORES} then null else ${que} end`, col);") || !["subtotal_cents", "tax_cents", "discount_cents", "total_cents"].every((k) => new RegExp(`\\$\\{siD\\("[^"]*", "${k}"\\)\\}`).test(ex)) || !ex.includes("sum(case when ${SUYO} and not ${DE_DOCTORES} then")) falla(G, EX, 0, "el archivo del negocio trae el importe de una cita de Doctores");
   // Quién puede nombrar el seguro de una cita (details.seguro.last4): quien la crea y el panel.
   for (const f of codigo) if (/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) && f !== CP && /details->'seguro'->>?'(?:last4|insurer|plan|nombre)'|seguro,(?:last4|insurer|plan|nombre)\}/.test(sinComent(f))) falla(G, f, 0, "lee de quién es el seguro de una cita: de una cita solo se lee si lo aceptaron");
 
