@@ -18924,6 +18924,7 @@
   {"id":"NEG-PANEL-CITAS.e2-1e9f3edc6928","es":"Guardar y avisarle","en":"Save and let them know","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-1f490fdcb66d","es":"a domicilio","en":"at the client’s place","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-1fc1e136e28c","es":"Anotado · en atención.","en":"Noted · in progress.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+  {"id":"NEG-PANEL-CITAS.e2-210bda846c98","es":" · To’Latino lo revisa en 48 h.","en":" · To’Latino reviews it within 48 h.","max_len":60,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-21378ec6d170","es":"EN ATENCIÓN","en":"IN PROGRESS","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-23a50df3c9d1","es":"TU HONORARIO","en":"YOUR FEE","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/panel/Servicios.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-24c0f94883d8","es":"qué día","en":"which day","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
