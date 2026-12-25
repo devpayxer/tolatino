@@ -89,7 +89,7 @@ const casos = [
   [G, TA, 'if (f?.encargo) return', 'if (false) return'],
   [G, TE, "await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);", ''],
   [G, TE, 'await reservarEncargo(c,', 'await reservarDespues(c,'],
-  [G, TE, 'if (!r.ok && retenido) await cob.soltarSuelta(', 'if (false) await cob.otra('],
+  [G, TE, '      await gd.tomar(suya);\n', ''],
   [G, TE, 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', ''],
   [G, TE, ' and age_min = 0 and not ${esAlcoholSql("items")}', ''],
   // Contesta sin candado; aceptado sin cobro; entregado otro día, sin cobrar, sin código, sin tope de intentos o con identificación antes de su hora.

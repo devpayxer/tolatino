@@ -109,6 +109,7 @@ export type ClaveConfig =
   | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
   // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
   | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
+  | "pedido_otra_tarjeta_min" // 25 dic · cuánto se espera la otra tarjeta de un pedido de comida aceptado (1287, lib/pedido-sin-cobro.ts)
   // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
   | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)

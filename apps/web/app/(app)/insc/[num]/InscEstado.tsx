@@ -3,6 +3,7 @@
    NO PUDO · SIN RESPUESTA · CANCELACIÓN PEDIDA · CANCELADA. Pasos (Enviada · Confirmada · En curso · Terminada), tu inscripción (lo que
    se copió al enviar), tu dinero (matrícula retenida / cobrada / liberada / devuelta / se quedó; lo que se paga en el lugar; el plan por
    escrito con las cuotas marcadas) y las acciones: Cómo llegar · Llamar · Cancelar / Cancelar mi membresía (con la regla real). */
+import { rotuloPago } from "@/lib/como-se-pago";
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaInsc } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
@@ -94,7 +95,7 @@ export function InscEstado({ x, es, franja = null, bajo = false }: { bajo?: bool
     ...(x.rubro === "dep" && x.k === "mes" ? [[E2("CONTRATO", "CONTRACT"), contratoTexto({ contrato: x.contrato, salir: x.salir }, es)] as [string, string]] : []),
     ...(x.inscripcion != null && !cerrada ? [[E2("CUOTA DE INSCRIPCIÓN", "SIGNUP FEE"), cuotaEntradaTexto(x.inscripcion, es)] as [string, string]] : []),
     ...(x.g1 ? [[E2("PRIMERA CLASE", "FIRST CLASS"), E2("Gratis", "Free")] as [string, string]] : [])];
-  const matEstado = !x.mat ? "" : x.pago === "held" ? E2("RETENIDA", "HELD") : x.pago === "captured" ? E2("COBRADA", "CHARGED") : liberado ? E2("LIBERADA", "RELEASED") : devuelto ? E2("DEVUELTA", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
+  const matEstado = !x.mat ? "" : ["held", "captured", "failed"].includes(x.pago ?? "") ? rotuloPago(x.estado, x.pago, E2, true)!.toUpperCase() : liberado ? E2("LIBERADA", "RELEASED") : devuelto ? E2("DEVUELTA", "REFUNDED") : x.perdio ? E2("SE QUEDÓ", "KEPT") : "";
   const resto = x.precio - (curso ? x.mat || x.matLocal : 0);
   const vivo = cancelaInsc(x);
   // ND-1 · Cancelada, rechazada o vencida: ya no se dice lo que «queda por pagar» allá (el resto, las cuotas sin pagar, la mensualidad). Lo que sí

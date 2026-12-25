@@ -293,9 +293,10 @@ async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
       return void await avisar(x.uid, "alc_devuelto_banco", { negocio: x.negocio, num: x.num, donde, dinero }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
     }
   }
+  const unaVez = `alc_devuelto:${hecho === null ? "cierre" : "dinero"}:${opId}`; // dos barridos a la vez no lo dicen dos veces
   await (toca > 0
-    ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num] })
-    : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num] })).catch(() => undefined);
+    ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num], unaVez })
+    : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num], unaVez })).catch(() => undefined);
 }
 
 /* La cuenta de lo que vuelve por el alcohol, al centavo: lo que se cobró por él, entero. El cupón nunca toca el alcohol (lib/pedir.ts: su base y su descuento son de lo

@@ -15,13 +15,14 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMerc, MercadoVista } from "@/lib/mercado";
 import type { AjustesPed } from "@/lib/pedidos";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
-import { mercCancelarNegocio, mercNoEntregado, mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
+import { mercCancelarNegocio, mercEnTienda, mercNoEntregado, mercNoHay, mercPaso, mercPesar } from "./acciones-mercado";
 import { avisoTarde, noEntregaBloques, puedeCerrar } from "./NoEntrega";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, motivoCxNegTexto, OTRO_MAX, OTRO_MIN, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
 import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import type { Ctx, Editor } from "./Panel";
+import { tieneCobros } from "./cobros-permiso";
 import { abrirRechazo, minutosBloques, rechazoAbierto, rechazoBloques } from "./Cocina";
 import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
 
@@ -136,6 +137,12 @@ export function mercadoDetalle(c: Ctx): Sec {
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
   out.push(avisoTarde(c, x.tarde));
+  if (x.sinCobro) {
+    const enTienda = tieneCobros(c) && x.sinCobroTienda && x.modo !== "delivery" && (D === "pesado" || D === "listo");
+    out.push({ type: "note", tone: "warn", icon: "card", t: `${E2(`El cobro no está confirmado: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta al cliente.`, `The payment is not confirmed: do not hand it over or send it yet. We already asked the client for another card.`)} ${enTienda ? E2("También puedes cobrarle en la tienda o cancelar el pedido.", "You can also charge them at the store or cancel the order.") : D === "camino" ? E2("Si no la pone, ciérralo con «No se pudo entregar».", "If they do not add one, close it with “Could not deliver”.") : x.st === "pending" ? E2("Si no la pone, toca «No puedo».", "If they do not add one, tap “I can’t”.") : E2("Si no la pone, cancela el pedido.", "If they do not add one, cancel the order.")}` });
+    if (!enTienda && x.tiendaNo && x.modo !== "delivery" && (D === "pesado" || D === "listo")) out.push({ type: "note", tone: "ink", icon: "info", t: x.tiendaNo === "cargos" ? E2("Este no se puede cobrar en la tienda: lleva cargos de la app. Puedes esperar la otra tarjeta o cancelarlo; al cancelar no se le cobra nada.", "This one can't be charged at the store: it includes app fees. You can wait for the other card or cancel it; if you cancel, they are not charged.") : E2("Este no se puede cobrar en la tienda: una parte ya se cobró en la app. Puedes esperar la otra tarjeta o cancelarlo.", "This one can't be charged at the store: part of it was already charged in the app. You can wait for the other card or cancel it.") });
+    if (enTienda) out.push({ type: "acts", items: [{ l: E2("Cobrarle en la tienda", "Charge them at the store"), v: "secondary", icon: "dollar", off: c.pending, onClick: () => c.run(() => mercEnTienda(c.d.id, x.numero), (r: { monto?: number }) => E2(`Listo: paga ${money(r?.monto ?? 0)} en la tienda y ya lo sabe.`, `Done: they pay ${money(r?.monto ?? 0)} at the store and they know.`)) }] });
+  }
   if (x.corrige) out.push({ type: "note", tone: "warn", icon: "scale", t: E2("Cambiaste algo después de mandarlo: el cliente espera el nuevo total. Mándalo otra vez.", "You changed something after sending it: the client is waiting for the new total. Send it again.") });
   if (x.st === "declined" && x.rechazo) out.push({ type: "note", tone: "ink", icon: "close", t: `${E2("No lo aceptaste", "You declined it")}: ${nm(x.rechazo)}.` });
   // C-4a · «No puedo» pide el motivo; aceptado y no listo, «Más minutos».
@@ -193,7 +200,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   const alc = c.alc?.pedido && c.alc.pedido.numero === x.numero ? c.alc.pedido : null;
   if (alc) out.push(...alcoholPedido(c, alc));
   const propio = x.modo !== "delivery" || (D === "camino" && !x.reparto?.rep);
-  if (x.st === "confirmed" && (D === "listo" || D === "camino") && propio && !c.mped?.drive?.vivo) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? E2("Entregado", "Delivered") : E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado"), x.local ? E2("Listo.", "Done.") : E2("Listo: se cobró lo real y se liberó el resto.", "Done: the real total was charged and the rest released.")) }] });
+  if (x.st === "confirmed" && (D === "listo" || D === "camino") && propio && !c.mped?.drive?.vivo) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? E2("Entregado", "Delivered") : E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "entregado"), dicho(E2("Listo.", "Done."))) }] });
   if (t.cobrado) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Cobrado ${money(t.cobrado)}${t.liberado ? ` · liberado ${money(t.liberado)}` : ""}.`, `Charged ${money(t.cobrado)}${t.liberado ? ` · released ${money(t.liberado)}` : ""}.`) });
   // A-1 · «No se pudo entregar». Si la ayuda contestó que se cierra así (lo retenido no se «devuelve»), sale junto a la ayuda con el motivo ya elegido.
   const cerrar = !!ui[`cerrar:${x.numero}`], noEnt = noEntregaBloques(c, { numero: x.numero, v: x.noEntrega, cosa: "pedido", desde: cerrar ? "enc_no_llevado" : undefined, accion: (m, visto) => mercNoEntregado(c.d.id, x.numero, m, visto) });

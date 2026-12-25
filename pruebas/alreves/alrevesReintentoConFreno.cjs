@@ -13,7 +13,7 @@ const casos = [
   [M, "not ((o.status = 'done'", "((o.status = 'done'", FIN],
   [M, 'if (!nadie) await alertarNoSeCobra(opId, p.id, monto, r.codigo!);', 'if (!nadie) await Promise.resolve();', SIN],
   [Y, "and not (((p.kind = 'balance'", "and (((p.kind = 'balance'", FIN],
-  [Y, '${YA_NO_SE_COBRA}', 'false', FIN],
+  [Y, "o.status = 'confirmed')) and ${YA_NO_SE_COBRA})", "o.status = 'confirmed')) and false)", FIN],
   [Y, 'if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'if (r.codigo === "") await cob.alertarNoSeCobra(', SIN],
   [T, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
   [T, 'and not (coalesce(r.settle_cents, 0) > 0', 'and (coalesce(r.settle_cents, 0) > 0', FIN],

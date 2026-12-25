@@ -5,6 +5,7 @@ import { pedidoDe } from "../pedir";
 import { BASE_URL, encolar } from "./index";
 import { marco, type Fila } from "./plantillas";
 import { usd } from "../dinero-comun";
+import { depositoCobrado } from "../deposito-comun";
 import { qAcceso } from "@/lib/acceso-db";
 import { fechaEn } from "@/lib/zona";
 
@@ -28,7 +29,8 @@ export async function reciboPedido(opId: string) {
     const u = await destino(o.user);
     if (!u) return;
     const es = u.lang !== "en", p0 = await pedidoDe(o.user, o.num, es ? "es" : "en");
-    if (!p0) return;
+    // 25 dic · «Pagado con…» solo si se cobró. Si todavía no, el recibo sale cuando se cobre (cobros › cobrarOperacion); si ya no se puede cobrar, no hay recibo.
+    if (!p0 || (p0.pago && !depositoCobrado(p0.pago.estado))) return;
     const p = await (await import("../unidades-menu")).pedidoConUnidades(p0, o.user, es);
     const filas: Fila[] = [...p.lineas.map((l): Fila => [`${l.q} × ${l.name}${l.sum ? ` · ${l.sum}` : ""}`, l.price]), ["Subtotal", p.sub], [p.taxL, p.tax]];
     if (p.envio) filas.push([es ? "Envío" : "Delivery", p.envio]);

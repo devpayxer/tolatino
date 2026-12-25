@@ -1,4 +1,5 @@
 import "server-only";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 
 /* 23 dic (Hogar H-1b; «Tu dinero» de docs/diseno/plan/plazo-del-negocio.md) · Lo que pagó el cliente en una cita cerrada de Auto o de Hogar, en una sola cuenta: la leen su cita, el panel, el
    aviso de entrega y Transacciones. Solo dice lo que ya pasó: no cobra ni devuelve nada, y las pantallas no suman (lib/pago-local.ts pone las palabras).
@@ -17,7 +18,7 @@ export type ReciboCita = {
 };
 const COB = `p.status in ('captured', 'partially_refunded', 'refunded')`;
 /* La retención ya no existe para la tarjeta: la soltó el banco (venció) o el intento quedó cancelado. Con otro motivo se sigue intentando sola. */
-const MUERTA = `(p.status in ('released', 'failed') or p.failure_code in ('canceled', 'no_existe'))`;
+const MUERTA = `(p.status in ('released', 'failed') or p.failure_code in ${CAPTURA_TERMINAL_SQL})`;
 const PROPIA = `(r.idem_key like 'dsb-' || o.id::text || '-p%' or exists (select 1 from help_requests h where h.operation_id = o.id and r.idem_key like 'ayr-' || h.id::text || '-p%'))`;
 /* Las citas de esas numeraciones que llevan esta cuenta (una fila por cita). Quien llama declara quién pide: los cobros tienen RLS. Lo perdido en una disputa se resta igual que en
    lib/deposito-sobra.ts (PERDIDO): la prueba comprueba que es el mismo texto. */

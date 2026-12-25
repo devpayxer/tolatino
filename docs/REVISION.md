@@ -7,6 +7,14 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
+- **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
+- **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
+- **Por decidir:** si el negocio cancela con el repartidor ya en el local, hoy ese viaje no se paga.
+- **Cocina en casa sin permiso:** su página dice «Todavía no recibe pedidos» y no invita a ir a su casa.
+- **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
+- **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
+
 ## 25 dic · Paquete 7: Servicios, la Puerta y la cuenta, Mercados y rentas (sin servir todavía)
 - **Servicios (S-118, S-128, S-130 y S-133).** Quien renta su silla abre solo sus citas y sus clientes; «Voy tarde» con su prueba; el equipo recibe una alerta más en Planes › Ingresos. **Qué mirar:** Tu página › Equipo › alguien que renta su silla › Qué puede hacer; y Dirección y mapa de una cocina que pasa a local.
 - **Teléfonos de la puerta (S-67).** Un teléfono que el negocio revoca no vuelve a abrir su puerta hasta que lo permite el negocio (Panel › Eventos › Teléfonos de la puerta) o el Super Admin, con motivo. La persona sigue en otro aparato distinto que ya usaba desde un día antes; si no, pide permiso. El dueño se permite con su llave de acceso o desde otro aparato suyo conocido; sin ninguno, lo permite el Super Admin tras comprobar quién es. **Elegido por seguro y reversible:** el margen de un día, y que un teléfono del mismo tipo espere permiso.

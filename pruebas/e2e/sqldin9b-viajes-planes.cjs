@@ -36,7 +36,7 @@ const P = {
   async cobrarDirecto(x) { return this.cobrarFuera(x); },
   cobrar: async (pi, n) => ({ ok: true, cobrado: n }), cliente: async () => null, buscarCobro: async () => ({ ok: false }),
 };
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const DC = cargar('apps/web/lib/devolucion-cancelar.ts');
 const CFG = cargar('apps/web/lib/config.ts', { './db': D, './admin': { auditar: async () => undefined }, './cache-aviso': { cacheConAviso: () => ({ olvidar() {}, leer: async () => new Map() }) } });

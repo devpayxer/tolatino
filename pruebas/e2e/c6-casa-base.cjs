@@ -42,6 +42,8 @@ const RUN = randomUUID().slice(0, 8), CASA = 'licencia_alimentos_casa';
     const B1 = await neg('uno', { subs: [LIBRE] }), a = await plato(B1), b = await plato(B1, LIBRE);
     ok(!(await sale(a)) && !(await sale(b)), 'sin permiso no sale, ni con especialidad ni sin ella');
     ok(!(await v1(`select novedad_permitida($1::bigint) as x`, [a])).x && !(await v1(`select articulo_permitido($1, null, null, now()) as x`, [B1])).x, 'ni en una oferta ni en la regla');
+    { const FI = cargarApp('apps/web/lib/ficha.ts', st), pagina = (b) => q('insert into business_stats_cache (business_id) values ($1) on conflict do nothing', [b]); await pagina(B1); const f = await FI.ficha(B1, 'es').catch((e) => ({ tiro: String(e) })), B9 = await neg('con', { subs: [LIBRE] }); await lic(B9, 'comida_casera'); await pagina(B9); const g = await FI.ficha(B9, 'es').catch((e) => ({ tiro: String(e) }));
+      ok(f?.cocinaNo === true && g?.cocinaNo === false && FI.hoyNoVende(f.hoy, 'es').sub === 'Todavía no recibe pedidos.' && !FI.hoyNoVende(f.hoy, 'es').cols.length, 'su página sabe que todavía no puede vender; con el permiso, sí', { f: f?.cocinaNo ?? f, g: g?.cocinaNo ?? g }); }
     const pc = await casaDe(B1);
     ok(pc && pc.estado === 'falta' && pc.ocultos === 2 && pc.opciones.some((o) => o.kind === 'comida_casera'), 'el panel dice qué falta, cuántos no salen y con qué se resuelve (regla 6)', pc);
     ok((await PN.licenciaAdmitida(C, B1, 'NEG-FOOD', 'comida_casera')) !== null, 'y puede mandarla');

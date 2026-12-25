@@ -92,7 +92,7 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
     await campo().first().fill(K); await clic(h.getByRole('button', { name: 'Lo recogió' }));
     ok(await espera(h.getByText(/Cobrado \$54\.98/)), 'código bueno: entrégaselo, cobrado');
     ok(PAY(A) === 'captured|5498|5498', 'cobrado en la base');
-    await m.goto(B + `/apartado/${A}`); ok(await espera(m.getByText('Pagaste $54.98 en línea.')) && !(await m.locator('[data-screen-label="Apartado · código"]').count()), 'cliente: pagado, sin código'); await foto(m, 'estado-cobrado-m');
+    await m.goto(B + `/apartado/${A}`); ok(await espera(m.getByText('Pagaste $54.98.')) && !(await m.locator('[data-screen-label="Apartado · código"]').count()), 'cliente: pagado, sin código'); await foto(m, 'estado-cobrado-m');
 
     // ── 3b. La tarjeta no pasa al entregarlo · el código cerrado y la identificación · cancelado ──
     const otra = async () => {

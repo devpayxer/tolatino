@@ -189,7 +189,7 @@ const P = completarPasarela({
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   holdsCon(pref) { return [...this.holds.keys()].filter((k) => k.startsWith(pref)).length; },
 }, D);
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 const PL = {}, RE = {}, PA = {}, RR = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
@@ -1671,7 +1671,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // 3 dic (0267, revisión de Fable de e59d2ad, M6) · El webhook (lib/stripe-eventos › aplicar, el REAL) con la verificación que ya está 'verificada': la hoja
       // la pasó a verificada y se cortó antes de seguirla (antes el webhook no la seguía nunca: solo quien la pasaba de 'pendiente'); el mismo evento
       // dos veces, otro evento del mismo intento y la hoja a la vez: una sola vez. Lo demás del reproceso: pruebas/e2e/webhook9t.cjs.
-      const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': {}, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas, '@/lib/rentas': RE, '@/lib/planes': PL,
+      const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/correo/recibos': { reciboPedido: async () => undefined }, '@/lib/pedido-sin-cobro': { decirSinCobro: async () => true }, '@/lib/db': D, '@/lib/disputas': {}, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas, '@/lib/rentas': RE, '@/lib/planes': PL,
         '@/lib/patrocinio': PA, '@/lib/suscripcion': {} });
       const evPi = (type, pi) => ({ id: `evt_fake_9t4w_${crypto.randomBytes(5).toString('hex')}`, type, data: { object: { id: pi } } });
       // (a) «Un día más»: la hoja la dejó verificada y se cortó; el webhook (dos veces) la sigue una vez.
@@ -2472,7 +2472,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(avisosA('plan_espera_negocio', 'u', L.num).length === 1 && await eventos(L.op, 'plan_on_hold') === 1 && (await sub(L2.id)).st === 'paused' && avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && await al() === 1,
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
-      const AT = cargar('apps/web/lib/admin-tx.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './cobros': cobros, './ayuda-etapa': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-etapa.ts'), './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
+      const AT = cargar('apps/web/lib/admin-tx.ts', { './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './cobros': cobros, './ayuda-etapa': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-etapa.ts'), './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
       const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);

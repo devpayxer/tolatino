@@ -6,6 +6,7 @@ import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { anotarDevolucionPago, bajarLoRetenido, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, soltarSuelta, tarjetaDe, type Retenida } from "./cobros";
+import { guardia } from "./guardia-retencion";
 import { cfgSql } from "./config";
 import { CONTROL_OK } from "./visible-publico";
 import { db, tx, type AlGuardar } from "./db";
@@ -223,8 +224,8 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
   if (!nota.ok) return { ok: false, msg: nota.msg };
   const T = conTarjeta ? await tarjetaDe(p.negocio) : null;
   if (conTarjeta && !T?.on) return { ...no("Este mayorista no está cobrando con tarjeta ahora.", "This wholesaler is not taking cards right now."), tarjeta: true };
-  let retenido: Retenida | null = null;
   const c = await db().connect();
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await ponerAcceso(c, { sistema: "mayoreo" });
@@ -292,16 +293,16 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (conTarjeta) {
       ret = await retenerPedido({ negocio: b.id, cuenta: T!.cuenta!, clave: p.clave, total: est, subtotal: sub, pm: pm!, userId, numero: num, tipo: "merc", regla: RC.regla, cargos: K.servicio + K.pequeno, bp: r.bp }, c);
       if (!ret.ok) throw new Alto({ ok: false, msg: ret.mensaje, tarjeta: true });
-      retenido = { pi: ret.pi, que: { es: `Pedido al por mayor ${num} (se retuvo y no se guardó)`, en: `Wholesale order ${num} (held and not saved)` }, monto: est, persona: userId, negocio: b.id, ciudad: b.city };
+      const suya: Retenida = { pi: ret.pi, que: { es: "Pedido al por mayor (se retuvo y no se guardó)", en: "Wholesale order (held and not saved)" }, monto: est, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {
         // 3-D Secure: la pantalla verifica y vuelve a enviar con la misma clave.
         await c.query("rollback");
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v) { retenido = null; return { ...no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet."), tarjeta: true, ...v }; }
-        const s = retenido; retenido = null;
-        await soltarSuelta(ret.pi, s);
+        if (v) return { ...no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet."), tarjeta: true, ...v };
+        await soltarSuelta(ret.pi, suya);
         return { ...no("Tu banco pide una verificación extra. Prueba con otra tarjeta.", "Your bank asks for an extra verification. Try another card."), tarjeta: true };
       }
+      await gd.tomar(suya);
     }
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, answer_from, free_quota_month,
@@ -324,13 +325,11 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     for (const x of I) if (x.stk === "qty") await c.query(`update items set stock_left = greatest(0, stock_left - $2::int), updated_at = now() where id = $1::bigint`, [x.id, cajas.get(x.id) ?? 0]);
     await ev(c, op.id, "sent", "user", userId, conTarjeta ? { es: `Se retuvieron ${usd(est)}; se cobran cuando el mayorista acepte`, en: `${usd(est)} held; charged when the wholesaler accepts` } : { es: "Paga en el local al recoger", en: "Pays at the store at pickup" });
     await cerrarLlave(c, userId, p.clave, "mercado", `may:${p.negocio}`, { numero: num }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     await avisarEncargoNuevo(num).catch(() => undefined);
     return { ok: true, numero: num };
   } catch (e) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     if (e instanceof Alto) return e.r;
     const m = errorMayoreo(e);
     if (m) return { ok: false, msg: m };

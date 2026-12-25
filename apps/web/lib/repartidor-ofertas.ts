@@ -6,7 +6,7 @@ import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO, yaSalioSql } from "./reparto-comun";
+import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO, yaSalioSql, totalPagaSql } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 import { puntoValido } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -92,7 +92,7 @@ export async function misOfertas(userId: string): Promise<OfertaRep[]> {
   const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; calle: string | null; mi: number | null; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean; franja: string | null; acordado: number | null }>(
     `select f.id::text, o.number as numero, b.name as bname, b.address as baddr, calle_sin_numero(o.details->'to'->>'street') as calle, (o.details->'to'->>'mi')::float8 as mi, ceil(extract(epoch from f.expires_at - now()))::int as seg,
             (select k.pay_per_delivery_cents from driver_terms k where k.driver_id = d.id and k.accepted_at is not null and k.ended_at is null) as acordado,
-            o.total_cents as total, o.tip_cents as tip, o.pay_mode as pay, o.kind = 'market_order' as merc, ${FRANJA_REP_SQL} as franja,
+            ${totalPagaSql("o")} as total, o.tip_cents as tip, o.pay_mode as pay, o.kind = 'market_order' as merc, ${FRANJA_REP_SQL} as franja,
             (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id and (o.kind = 'order' or l.status = 'ok')) as items,
             f.driver_id is not null as para
        from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 and d.status = 'active'
