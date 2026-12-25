@@ -2,7 +2,7 @@
 /* APP-NEG-EDU-ESTADO con visit (neg-edu-flow.js citaVals L66–73): PENDIENTE («Esperando a …» · «Hoy no pagas nada.») → CONFIRMADA (el día,
    la hora y la dirección · «Llega 5 minutos antes. Ver es gratis.» / «Trae tu licencia de conducir.») → PASÓ (estrellas → reseña) · TE
    PROPONEN UN CAMBIO (Aceptar · No me sirve) · NO PUDO · SIN RESPUESTA · CANCELADA («Ya se rentó» / «Ya se vendió» / «La cancelaste tú»).
-   Pasos Enviada · Confirmada · Pasó. Acciones: Cómo llegar · Calendario · Mensaje · Cancelar (gratis, un toque). La dirección exacta de la
+   Pasos Enviada · Confirmada · Pasó. Acciones: Cómo llegar · Calendario · Mensaje · Cambiar la hora · Cancelar (gratis, un toque). La dirección exacta de la
    propiedad solo llega confirmada (la manda el servidor). Nada se cobra. */
 import { verAviso } from "@/lib/ver-aviso";
 import { cancelaVisita } from "@/lib/puede-cancelar";
@@ -33,9 +33,9 @@ function pie(es: boolean) {
   );
 }
 
-export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: VisVista; es: boolean }) {
+export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: ReactNode; x: VisVista; es: boolean; cambio?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: Bi | null | undefined) => (b ? (es ? b.es : b.en || b.es) : "");
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(cambio && x.estado === "pending" ? dosIdiomas(es, `Listo: cambiaste la hora. Espera a que ${x.negocio.nombre} la confirme.`, `Done: you changed the time. Wait for ${x.negocio.nombre} to confirm it.`) : null);
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await visAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
@@ -142,6 +142,9 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
           {vivo && x.direccion && !x.enCasa && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button>}
           {conf && !x.enPausa && <Button variant="secondary" icon="calendar" onClick={ics}>{E2("Calendario", "Calendar")}</Button>}
           <Button variant="secondary" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${x.negocio.id}?op=${encodeURIComponent(x.numero)}`)}>{E2("Mensaje", "Message")}</Button>
+          {/* AUT-53 · Cambiar la hora sin cancelar; si no se puede, por qué. */}
+          {x.cambio && !x.cambio.no && <Button variant="secondary" icon="edit" disabled={ocupado} onClick={() => router.push(`/vis/${x.numero}/cambiar`)}>{E2("Cambiar la hora", "Change the time")}</Button>}
+          {x.cambio?.no && !x.alt && <div data-pieza="no-cambia" className="text-pretty text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{nm(x.cambio.no)}</div>}
           {vivo && <Button variant="ghost" icon="close" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: cancelada. No se cobró nada.", "Done: cancelled. Nothing was charged."))}>{E2(`Cancelar la ${nm(Q.t).toLowerCase()}`, `Cancel the ${nm(Q.t).toLowerCase()}`)}</Button>}
           {vivo && <div className="text-center text-[11.5px] font-medium text-ink/60">{E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")}</div>}
           {/* 4if · Ayuda (pasó, o confirmada y ya llegó la hora; hasta 7 días). «Me cobraron por ver» va directo a To'Latino. */}

@@ -32,6 +32,7 @@ const casos = [
   [G, 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', 'alSi = conTarjeta ? mas.retiene : sube;', 'alSi = sube;'],
   [G, 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', 'if (est && est.v !== vSel) {', 'if (est && !vSel) {'],
   [G, L + 'citas.ts', 'pago: `cita-${f.clave}-`, ', ''],
+  [G, L + 'visitas.ts', 'pago: `visita-${f.clave}-`, ', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

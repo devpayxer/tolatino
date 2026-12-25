@@ -24,7 +24,7 @@ export function gratisSinDeposito({ falla, sinComent }) {
   // (3) El depósito que se dice es el que se cobra.
   pide(FI, "const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);", "la ficha no dice el depósito de depositoVer, o da por marcada una visita que no lo está");
   pide(FI, 'depositoVer(op, s, 0, auto ? null : casa)', "la lista de servicios no dice el depósito que se cobra");
-  pide(VI, "gratis: !warr && op.servicios.some((x) => x.id === svcId && x.gratis), dep, siNo }, es);", "la reserva no dice el depósito que va a cobrar, o da por marcada una visita que no lo está");
+  pide(VI, "gratis: op.servicios.some((x) => x.id === svcId && x.gratis), dep, siNo }, es);", "la reserva no dice el depósito que va a cobrar, o da por marcada una visita que no lo está");
   pide(SQ, "d.diag.dep = op && v ? depositoDe(op.pol, v, 0,", "la respuesta del presupuesto dice un depósito que no sale de la cuenta que lo cobra");
   pide(SO, "visitaCero({ gratis: d.diag.gratis, dep: d.diag.dep, siNo: d.diag.alt }, es)", "la respuesta del presupuesto no dice el depósito de la visita");
   pide(DB, "case when x.deposito > 0 then x.dep else 0 end as dep", "la cita no dice el depósito que se cobró");

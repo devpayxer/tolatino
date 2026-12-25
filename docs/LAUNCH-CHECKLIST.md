@@ -46,8 +46,10 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9t** · **Código de arranque del primer Admin:** su huella vive en `lib/admin.ts` y solo sirve mientras no exista _E4 (10 dic): mecanismo listo: en producción solo vale ADMIN_ARRANQUE_HUELLA sellada (la del repo nunca), con tope de intentos (5 por persona, 20 por IP en 10 min) y auditoría sin el código; `scripts/produccion/arranque-admin.mjs sellar produccion` genera el código y lo enseña una vez. Falta el paso del día de apertura (paquete §11)._
       ningún Admin. En producción se genera uno nuevo (otra huella) y se usa el día de la apertura. — _9 dic (triaje BLOQUEA): no es código; es un paso del día de apertura: generar la huella nueva de producción y usarla ese día. Sigue abierta hasta la apertura._
 - [ ] **→ 9q** · **Publica tu negocio — lo que falta (bloque 1g-2):** (1) **ubicar la dirección en el mapa** (geocodificar con un
-  servicio propio sobre OpenStreetMap: Photon o Nominatim autoalojado); hoy el negocio publicado no tiene punto, así que no
-  sale como pin y cuenta como «dentro» del radio; (2) **la prueba Pro de 30 días** queda en category_attrs.onb.trial: la
+  servicio propio sobre OpenStreetMap: Photon o Nominatim autoalojado); el que publica no tiene punto hasta que lo pone
+  en «Dirección y mapa», y mientras no sale como pin. Qué pasa sin punto (24 dic): **Auto** no atiende a domicilio (se le pide en «Lo que sigue» y en su
+  panel, y su página lo dice); **Hogar** cuenta como dentro en reservas y planes, y queda fuera de urgencias y cotizaciones (se le pide el punto; una sola
+  regla para Hogar es HGR-45); (2) **la prueba Pro de 30 días** queda en category_attrs.onb.trial: la
   baja a Free al terminar llega con Suscripciones (Dinero); (3) **códigos de promotor** (HZL30 = 60 días, del diseño)
   como tabla del Super Admin; (4) «Tómale foto a tu lista: El Compa la lee» (el prototipo lo simulaba e inventaba
   precios) con El Compa; (5) «Es mío · recuperarlo» abre «Recuperar negocio» (pantalla propia); (6) H1 «Ir a mi panel» y
@@ -2617,3 +2619,12 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Venta de Autos · AUT-55: el enlace de un carro oculto dice que el negocio no está; que diga que ese carro ya no está a la vista (24 dic).
 - [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Super Admin › Transacciones: tras devolver toda una cita, la fila sigue diciendo la comisión entera (C-4835, «$56.23»). Es solo el texto: la comisión se devuelve en proporción (`lib/admin-tx.ts:27`).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «Tiene razón», después de que el equipo devolvió todo, dice «No pagó nada en la app» cuando sí pagó.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «No puedo» rechaza una cita pendiente con un solo toque, sin preguntar.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · «Preguntar algo» desde un pre-estimado abre «Consulta general», sin decir de qué solicitud es.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Mis vehículos sin señal: «Actualizar millaje» dice «Revisa el millaje» y «Quitar» dice «Recarga la página», en vez de «Revisa tu conexión». No se guarda nada en falso (`cuenta/vehiculos/[id]/Historial.tsx:53-54`).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · El aviso de que el equipo quitó un acceso dice «El motivo está en Equipo», y ahí no sale ni el motivo ni que está sin acceso.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Una precalificación u oferta ya pasada ofrece la ayuda de la prueba de manejo («¿El precio en la puerta fue más…?»).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Un taller a domicilio cuya dirección no encuentra el mapa no puede poner el punto a mano en Dirección y mapa: tiene que ponerlo el equipo.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Al cerrar por días con citas dentro, si el dueño no decide qué hacer con ellas, al cliente no se le avisa solo (resto de AUT-85).
