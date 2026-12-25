@@ -34,6 +34,7 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | Pagado con tarjeta | No se cobra nada: dice «Pagado con tarjeta». |
 | Con tarjeta y todavía sin cobrar | Dice «Con tarjeta: el cobro sigue pendiente». No le cobres tú: lo ve el negocio. |
 | El pago no está confirmado y estás en el local | Dice que no te lo lleves todavía y «Recogí» espera. El negocio ya lo sabe: pregúntale si esperas. Si el cliente paga con otra tarjeta, puedes salir; si se paga en efectivo, aquí ves cuánto cobrar. |
+| Vas por un pedido y se cancela porque no se pudo confirmar el pago | Deja de salir en tu app, y en ella y en el aviso lees «Se canceló el pedido… Ese viaje no se paga». To'Latino no paga ese viaje. |
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
 | El negocio cambia de repartidor antes de recogerlo | Pasa directo a la otra persona. Lo saben el cliente, quien lo llevaba y quien lo lleva. |
 | Ya lo recogiste y no puedes seguir | El negocio se lo pasa a otra persona. Mira «Pasar un pedido que ya salió». |
@@ -147,6 +148,7 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 | Paid by card | Nothing is collected: it says "Paid by card." |
 | By card and not charged yet | It says "By card: the charge is still pending." Do not collect it: the business handles it. |
 | The payment is not confirmed and you are at the store | It says not to take it yet and “Picked up” waits. The business already knows: ask them whether to wait. If the client pays with another card, you can go; if it is paid in cash, you see how much to collect here. |
+| You are on your way to an order and it is cancelled because the payment could not be confirmed | It leaves your app, and there and in the notice you read “Order… was cancelled. That trip is not paid.” To'Latino does not pay for that trip. |
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The business changes drivers before pickup | It goes straight to the other person. The customer, the previous driver and the new one are told. |
 | You already picked it up and cannot continue | The business hands it to someone else. See “Passing an order that already left”. |

@@ -249,6 +249,12 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
   });
 }
 
+/* KU (25 dic) · Lo suyo que se canceló hace poco porque no se pudo cobrar: Inicio y Pedidos dicen que ese viaje no se paga. Solo el número: nada del cobro ni de quien pidió. */
+export async function misCanceladosSinPago(userId: string): Promise<string[]> {
+  return (await db().query<{ n: string }>(`select o.number as n from operations o join delivery_drivers d on d.id = o.driver_id
+      where d.user_id = $1::uuid and d.status = 'active' and o.kind in ${KIND_REPARTO} and ${ESTADO_SQL} and o.status = 'cancelled' and o.cancel_reason = 'sin_pago' and o.cancelled_at > now() - interval '3 hours' order by o.cancelled_at desc, o.id desc limit 5`, [userId])).rows.map((x) => x.n);
+}
+
 /* Un paso del repartidor: «Voy por el pedido» (opcional) → «Recogí, voy en camino» → «Llegué» → «Entregado» (con el efectivo cobrado si toca).
    8e · El paso que inicia la entrega («Voy por el pedido», o «Recogí» si no se tocó antes) abre la ruta en vivo y devuelve el token del teléfono
    (lib/ruta.ts): ningún otro camino la abre. El negocio la ve desde ahí; el cliente, desde «Recogí». «Entregado» (o cancelar, o quitar el

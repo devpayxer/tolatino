@@ -56,7 +56,7 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pases = [] }: {
+export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pases = [], sinPago = [] }: {
   yo: string; es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
@@ -68,6 +68,8 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   ramp?: MiRampVista[];
   // repartidor2-6 · Un pedido que ya salió y cambia de repartidor: los que te pasan y los que pasas.
   pases?: PaseRep[];
+  // KU · Los que se cancelaron hace poco sin poder cobrarse (solo el número).
+  sinPago?: string[];
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -730,6 +732,9 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     B.push(...(bloquesMiRamp({ E2, es, ramp }) as Bloque[]));
     B.push({ type: "rows", items: filasCuenta });
   }
+  // KU · Se canceló el que llevaba porque no se pudo cobrar: se dice que ese viaje no se paga, y nada más.
+  if (!det && !viaje && (t === "inicio" || t === "pedidos") && sinPago.length) { const i = B.findIndex((b) => b.type === "head");
+    B.splice(i + 1, 0, ...sinPago.map((n): Bloque => ({ type: "note", tone: "ink", icon: "info", t: E2(`Se canceló el pedido ${numVisible(n)}. Ese viaje no se paga.`, `Order ${numVisible(n)} was cancelled. That trip is not paid.`) }))); }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).
   if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, avisoPanel(err)); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la

@@ -196,14 +196,20 @@ async function avisar(o: Op, numero: string, q: Quien, m: Bi, L0: DevCancelar[])
   const enc = o.encargo && (await (await import("./encargos-ciclo")).avisarEncargoCanceladoNegocio(o.id, m, d)); // P-2 · con la fecha del encargo
   if (!enc) await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },
     { href: `/pedido/${numero}`, ref: ["order", numero], unaVez: `ord_cx_neg:${o.id}` }).catch(() => undefined);
-  if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
+  await avisarRepartidor(A, o, numero, m);
+}
+/* Al repartidor que lo tenía, una vez. KU (25 dic) · Si se canceló porque no se pudo cobrar, se le dice que ese viaje no se paga, y nada del cobro ni de quien pidió. */
+async function avisarRepartidor(A: typeof import("./avisos"), o: Op, numero: string, motivo: Bi) {
+  if (!o.drvUid) return;
+  const sinPago = motivo.es === SIN_PAGO_L.es;
+  await A.avisar(o.drvUid, sinPago ? "drv_cx_viaje" : "drv_ord_cx", { negocio: o.negocio, num: sinPago ? `#${numero}` : numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
 }
 /* S-89 · Al cliente, qué pasó y qué fue de su dinero; al negocio, que ya no lo prepare ni lo mande; al repartidor que lo tenía. Una vez cada uno. */
 async function avisarTarde(A: typeof import("./avisos"), o: Op, numero: string, q: Quien, motivo: Bi, d: DevCancelar) {
   const mi = (t: string) => (t.startsWith("DoorDash") ? t : t.charAt(0).toLowerCase() + t.slice(1)), mot = { es: mi(motivo.es), en: mi(motivo.en) };
   const din = dineroAlCancelar(d), dinNeg = dineroAlCancelarVarios([d], "negocio"), ref: [string, string] = ["order", numero], con = (t: Bi): Bi => ({ es: t.es.trim() ? ` ${t.es.trim()}` : "", en: t.en.trim() ? ` ${t.en.trim()}` : "" });
   await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: `#${numero}`, motivo: mot, dinero: con(din) }, { href: `/pedido/${numero}`, ref, unaVez: `ord_cx_tarde:${o.id}` }).catch(() => undefined);
-  if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref, unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
+  await avisarRepartidor(A, o, numero, motivo);
   const sinPago = motivo.es === SIN_PAGO_L.es, motNeg = sinPago ? { es: mi(MOTIVO_TARDE_L.sin_pago.es), en: mi(MOTIVO_TARDE_L.sin_pago.en) } : mot; // «tu tarjeta» es la de quien pidió
   await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: `#${numero}`, motivo: motNeg, dinero: con(dinNeg), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
     { href: `/panel/${o.bid}/hoy?det=ped:${numero}`, ref, unaVez: `biz_cx_tarde:${o.id}` }).catch(() => undefined);
