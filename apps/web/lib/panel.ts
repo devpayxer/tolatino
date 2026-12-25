@@ -293,7 +293,8 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     precio: pag ? b.precio : null, precioSug: pag ? sugerirPrecio(b.precio_prom, moduloPrecio(b.cat)) : null, fundado: pag ? b.fundado : null,
     // C-019 · «Para quién atiendes» (solo Belleza): category_attrs.who; null = este negocio no lo tiene (no se muestra el control).
     quien: pag && b.cat === "NEG-BELL" ? (quienValido(b.attrs?.who) ?? []) : null, precioAdm: !!b.admin_edits?.price_level, quienAdm: !!b.admin_edits?.quien, amenAll: amen.rows.map((a) => ({ key: a.key, l: a.label[lang] })),
-    owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados, citasSinTope: citasSinTope(b.cat), sinTope: citasSinTope(b.cat) && !b.mods.includes("pedidos"),
+    // HGR-51 · El panel saluda a quien entra (en la vista del equipo de To'Latino, solo lectura, el nombre del dueño); «owner» sigue siendo la persona dueña.
+    saluda: acc.soloVer ? b.owner : acc.yo.first_name, owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados, citasSinTope: citasSinTope(b.cat), sinTope: citasSinTope(b.cat) && !b.mods.includes("pedidos"),
     hoy: { fecha: b.hoy, tz: b.tz, dow: b.dow, hm: b.hm, saludo: ahoraHora < 12 ? (es ? "Buenos días" : "Good morning") : ahoraHora < 19 ? (es ? "Buenas tardes" : "Good afternoon") : es ? "Buenas noches" : "Good evening" },
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !aparte(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !aparte(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,

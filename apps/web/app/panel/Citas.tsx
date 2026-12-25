@@ -214,9 +214,12 @@ export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
   return { pend: [...(c.citas?.sol ?? []).map((x) => solicitudFila(c, x)), ...V.filter((x) => x.st === "pend" || x.chg || x.falta).map((x) => citaRow(c, x))], agenda: V.filter((x) => x.dia === 0 && ["ok", "in", "alt", "road", "work", "ready", "est", "xtra"].includes(x.st) && !x.chg && !x.falta).map((x) => citaRow(c, x, false)) };
 }
 
+/* HGR-54 · La visita que no se cobra aquí porque ya está pagada o va sin cargo: la de un plan y la de una garantía, mientras no lleve nada extra. */
+const yaCubierta = (x: CitaPanel) => (!!x.plan || x.garantiaSinCargo) && !x.total && !x.est?.estimado && !x.est?.extras.length;
 /* El total: con estimado, extras o rebaja, el de la cuenta del servidor (lo final y, si bajó, lo aprobado); si no, lo reservado. Sin precio todavía, se dice. */
 function totalL(c: Ctx, x: CitaPanel): string {
   const { E2 } = c, d = x.est?.dinero, est = x.est?.estimado, def = E2("Por definir", "To be set"), cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, c.es) : null;
+  if (yaCubierta(x)) return x.plan ? E2("Incluida en su plan", "Included in their plan") : E2("Sin cargo · garantía", "No charge · warranty");
   if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : cero ? cero.corto : x.desde ? precioCitaL(x.total, x, c.es) : money(x.total);
   if (x.desde) return precioCitaL(x.total, x, c.es); // S-107 · hasta que el cliente contesta el estimado, el precio sigue abierto (un estimado mandado no lo cierra)
   if (d && (est || x.est!.extras.length || d.rebaja)) return !d.final && est?.st === "sent" ? def : d.final < d.apTotal ? `${money(d.final)} · ${E2("aprobado", "approved")} ${money(d.apTotal)}` : money(d.final);
@@ -539,7 +542,9 @@ export function citaDetalle(c: Ctx): Sec {
     if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
     else if (abierta && porQue) out.push({ type: "note", tone: "info", icon: "card", t: porQue });
     if (x.st === "nos") out.push(...trasNoLlego(c, x));
-    if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
+    if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: yaCubierta(x)
+      ? (x.plan ? E2("La incluye su plan: no cobras nada al terminar. Si hace falta algo más, le preguntas primero.", "Their plan includes it: you collect nothing when done. If something more is needed, ask first.") : E2("Es por garantía, sin cargo: no cobras nada al terminar. Si hace falta algo más, le preguntas primero.", "It is under warranty, at no charge: you collect nothing when done. If something more is needed, ask first."))
+      : auto && !dom
       ? E2(`Nada se hace ni se cobra sin su OK. Cobras el ${loQue(x).es} en el taller${depDicho(c, x, pagado)}.`, `Nothing is done or charged without their OK. Collect the ${loQue(x).en} at the shop${depDicho(c, x, pagado)}.`)
       : E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Cobras el ${loQue(x).es} al terminar${depDicho(c, x, pagado)}.`, `Full price before starting; if something changes, ask first. Collect the ${loQue(x).en} when done${depDicho(c, x, pagado)}.`) });
     // 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: solo con el carro en el taller (in, est, work, xtra); avisa al cliente cuando cambia.

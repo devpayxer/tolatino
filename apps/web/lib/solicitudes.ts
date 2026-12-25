@@ -714,7 +714,7 @@ export async function ligarCita(numero: string, opNumero: string) {
   // Quien la tuvo y dijo que no podía ya lo sabe: no recibe «eligieron a otro».
   const L = (await db().query<{ b: string }>(`select t.business_id as b from request_targets t join service_requests r on r.id = t.request_id
     where r.number = $1 and r.mode in ${MODOS_AUTO_SQL} and r.status = 'used' and t.status = 'closed' and t.closed_from is distinct from 'used'`, [numero])).rows;
-  for (const x of L) await (await import("./avisos")).avisarNegocio(x.b, "pq_cerrado", { cliente: { es: "El cliente", en: "The customer" }, num: numero }, { ref: ["request", numero] }); // a quien no se quedó el trabajo, sin el nombre (S-103)
+  for (const x of L) await (await import("./avisos")).avisarNegocio(x.b, "pq_cerrado", { cliente: { es: "El cliente", en: "The customer" }, num: numero }, { href: `/panel/${x.b}/hoy?det=sol:${numero}`, ref: ["request", numero] }); // a quien no se quedó el trabajo, sin el nombre (S-103)
 }
 /* HGR-20 (24 dic) · El negocio elegido dijo «No puedo» (o canceló la cita): el presupuesto se abre otra vez, dentro de la transacción que cierra esa cita (lib/citas-flujo.ts y
    lib/citas-negocio.ts, con «cita:»+negocio y la fila de la cita tomados; después, la solicitud y sus destinos, como usarPre).
@@ -1638,7 +1638,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
   if (r.ok && aviso) {
     const a = aviso as { uid: string; negocio: string; eta: number; otros: string[]; hora: string; cents: number }, av = await import("./avisos");
     await av.avisar(a.uid, "em_ok", { negocio: a.negocio, eta: String(a.eta), ...(a.cents > 0 ? { vence: a.hora, salida: money(a.cents) } : {}) }, { href: `/cita/${r.cita}`, ref: ["appointment", r.cita] });
-    for (const b of a.otros) await av.avisarNegocio(b, "em_tomada", { num: numero }, { ref: ["request", numero] });
+    for (const b of a.otros) await av.avisarNegocio(b, "em_tomada", { num: numero }, { href: `/panel/${b}/hoy?det=sol:${numero}`, ref: ["request", numero] });
   }
   return r;
 }

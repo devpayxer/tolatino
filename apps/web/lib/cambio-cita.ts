@@ -25,5 +25,11 @@ export const noCambiaTxt = (k: NoCambia, negocio: string): Bi => ({
   traslado: { es: `La hora de un traslado no se cambia desde aquí, porque recogen en un lugar y entregan en otro. Llama o escríbele a ${negocio}.`, en: `A transport time is not changed here, because they pick up in one place and deliver in another. Call or message ${negocio}.` },
   flota: { es: `La hora de una visita de flota no se cambia desde aquí, porque son varios vehículos. Llama o escríbele a ${negocio}.`, en: `A fleet visit time is not changed here, because it covers several vehicles. Call or message ${negocio}.` },
 }[k]);
+/* HGR-56 · Cómo se mueve de verdad una visita desde su pantalla (cita/[num]/Estado.tsx). La pantalla y El Compa leen estas mismas condiciones
+   (con lib/como-cambia.ts): no se ofrece «otra hora» donde no hay botón. */
+export type Vp = { fijos: boolean; puede: boolean; conFilas: boolean; tarde: string | null; estado: string | null; pagada: boolean } | null;
+export const vpTardeDe = (vp: Vp) => !!vp?.conFilas && vp.puede && (vp.tarde === "tarde" || vp.tarde === "camino");
+/* La visita ya pagada que se puede cambiar de día (o usar el mes que viene) desde «Cancelar cita». `pagada` = como-cambia.ts › planPagadaDe. */
+export const vpDosDe = (vp: Vp, pagada: boolean) => pagada && !!vp?.puede && !vp.fijos && !vpTardeDe(vp) && vp.estado !== "review";
 /* La página donde se cambia la hora: Auto y Hogar en su reserva (/visita); Belleza en la suya (/cita). Guardián cambiarHoraSuPagina. */
 export const paginaCambiar = (negocio: string, numero: string, rubro: "auto" | "hogar" | null) => `/n/${negocio}/${rubro ? "visita" : "cita"}?cambiar=${encodeURIComponent(numero)}`;

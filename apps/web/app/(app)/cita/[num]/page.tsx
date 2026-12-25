@@ -11,6 +11,7 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaCita } from "@/lib/puede-cancelar";
+import { planPagadaDe } from "@/lib/como-cambia";
 import { urgenciaVista } from "@/lib/urgencia-otra";
 import { txAcceso } from "@/lib/acceso-db";
 import { visitaDelPlan } from "@/lib/plan-botones";
@@ -37,7 +38,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const seg = c.rubro === "hogar" ? await seguridadDe(u.id, num) : null;
   // KG · La visita de un plan que ya se pagó: «Cancelar» lo dice y ofrece escribir o pedir ayuda.
   // KG + JP · Y de dónde sale su dinero, para decir lo que pasa antes de tocar y lo que pasó después (plan-botones › visitaDelPlan).
-  const vp = c.plan ? await txAcceso({ usuario: u.id }, (q) => visitaDelPlan(q, num)) : null, pagada = !!vp?.pagada && cancelaCita(c) && c.cancelar.razon !== "lic_vencida" && c.cancelar.razon !== "no_llego";
+  const vp = c.plan ? await txAcceso({ usuario: u.id }, (q) => visitaDelPlan(q, num)) : null, pagada = planPagadaDe(c, vp);
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
   const cuenta = await cuentaCita({ usuario: u.id }, num); // HGR-14 · la misma cuenta que ve el negocio
   return <><Estado pagada={pagada} vp={vp} cuenta={cuenta} seguridad={seg ? <NoMeSientoSeguro numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} presu={presu} /><MomentoAvisos es={lang === "es"} /></>;
