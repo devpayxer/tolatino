@@ -67,7 +67,7 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(L + "otra-tarjeta.ts", "con el banco callado, la otra tarjeta no se da por cobrada", 'const espera = o.kind === "order" && !cobrado;', "el banco todavía no confirma el cobro");
   si(L + "renovar-retencion.ts", "la renovación que salió con la vieja ya muerta se pregunta, no se manda otra vez", 'if (f.enviada && f.muerta) return (await resolverRenovacion(f.id, { origen: "barrido" }, x)).quedo;');
   si(L + "renovar-retencion.ts", "la renovación que sobró y no se llegó a soltar la suelta el barrido", "return n + (await soltarSobrantes()) + (await reintentarViejas());", "h.status = 'dropped' and h.stripe_pi is not null and not exists (select 1 from notif_once n where n.key = 'renov_suelta:' || h.id::text)");
-  // (8) Un encargo sin aceptar con la tarjeta muerta se cancela al aceptarlo: a nadie se le promete arreglar el pago después.
+  // (9) Un encargo sin aceptar con la tarjeta muerta se cancela al aceptarlo: a nadie se le promete arreglar el pago después.
   si(L + "cobro-dicho.ts", "el encargo que ya no se puede cobrar se dice como es", "enc = antes && o.encargo;", 'enc ? "cobro_no" : antes ? "cobro_solto"', ": enc ? { es: `Si lo aceptas".replace("`", '"'));
   // (4)
   si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
